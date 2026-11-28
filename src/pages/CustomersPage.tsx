@@ -108,11 +108,11 @@ export default function CustomersPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 font-display">Customer Directory</h2>
-          <p className="text-sm text-slate-500">
+          <h2 className="text-lg font-bold text-slate-900 font-display">Customer Directory</h2>
+          <p className="text-xs text-slate-500">
             Track retail customer profiles, lifetime purchase volume, and receipt history.
           </p>
         </div>
@@ -120,7 +120,7 @@ export default function CustomersPage() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
           >
             <Plus className="w-4 h-4" />
             Register Customer
@@ -128,7 +128,7 @@ export default function CustomersPage() {
         )}
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl p-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-3">
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -136,30 +136,30 @@ export default function CustomersPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search customers by name, phone number, or email..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
           />
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className={selectedCustomer ? 'lg:col-span-7' : 'lg:col-span-12'}>
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                    <th className="py-3 px-4">Customer</th>
-                    <th className="py-3 px-4">Contact</th>
-                    <th className="py-3 px-4 text-right">Orders</th>
-                    <th className="py-3 px-4 text-right">Lifetime Spend</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
+                    <th className="py-2.5 px-4">Customer</th>
+                    <th className="py-2.5 px-4">Contact</th>
+                    <th className="py-2.5 px-4 text-right">Orders</th>
+                    <th className="py-2.5 px-4 text-right">Lifetime Spend</th>
+                    <th className="py-2.5 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-sm">
                   {filteredCustomers.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-12 text-center text-slate-500">
-                        <UserCheck className="w-8 h-8 mx-auto text-slate-300 mb-2" />
+                      <td colSpan={5} className="py-10 text-center text-slate-500">
+                        <UserCheck className="w-7 h-7 mx-auto text-slate-300 mb-2" />
                         No customers registered yet.
                       </td>
                     </tr>
@@ -174,13 +174,13 @@ export default function CustomersPage() {
                             isSelected ? 'bg-emerald-50/50' : 'hover:bg-slate-50/70'
                           }`}
                         >
-                          <td className="py-3 px-4">
-                            <p className="font-semibold text-slate-900">{c.fullName}</p>
-                            <p className="text-xs text-slate-500">
+                          <td className="py-2.5 px-4">
+                            <p className="text-xs font-semibold text-slate-900">{c.fullName}</p>
+                            <p className="text-[11px] text-slate-500">
                               Branch: {branchMap.get(c.branchId) || c.branchId}
                             </p>
                           </td>
-                          <td className="py-3 px-4 text-xs text-slate-600 space-y-0.5">
+                          <td className="py-2.5 px-4 text-xs text-slate-600 space-y-0.5">
                             {c.phone && (
                               <p className="font-mono flex items-center gap-1">
                                 <Phone className="w-3 h-3" /> {c.phone}
@@ -193,13 +193,13 @@ export default function CustomersPage() {
                             )}
                             {!c.phone && !c.email && <span>—</span>}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-800">
+                          <td className="py-2.5 px-4 text-right font-mono text-xs tabular-nums text-slate-800">
                             {c.transactionCount}
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                          <td className="py-2.5 px-4 text-right font-mono text-xs tabular-nums font-semibold text-slate-900">
                             {formatMoney(c.totalPurchasesMinor, currency)}
                           </td>
-                          <td className="py-3 px-4 text-right">
+                          <td className="py-2.5 px-4 text-right">
                             {canEdit && (
                               <button
                                 type="button"
@@ -227,8 +227,8 @@ export default function CustomersPage() {
         {/* Purchase History Panel */}
         {selectedCustomer && (
           <div className="lg:col-span-5">
-            <div className="bg-white border border-slate-200 rounded-xl p-5 sticky top-20">
-              <div className="flex items-start justify-between border-b border-slate-200 pb-4 mb-4">
+            <div className="bg-white border border-slate-200 rounded-xl p-4 sticky top-20">
+              <div className="flex items-start justify-between border-b border-slate-200 pb-3 mb-3">
                 <div>
                   <h3 className="text-base font-bold text-slate-900">{selectedCustomer.fullName}</h3>
                   <p className="text-xs text-slate-500 mt-0.5">

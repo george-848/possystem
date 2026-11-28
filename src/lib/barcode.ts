@@ -5,12 +5,202 @@ export interface ParsedScanInput {
   quantity: number;
 }
 
+export type ScannerTerminatorMode = 'enter_or_tab' | 'enter' | 'tab' | 'idle_only';
+
+export interface ScannerInputConfig {
+  wedgeEnabled: boolean;
+  prefixStrip: string;
+  suffixStrip: string;
+  interKeyDelayMs: number;
+  autoSubmitDelayMs: number;
+  terminatorKey: ScannerTerminatorMode;
+  minScanLength: number;
+  stripLeadingZeros: boolean;
+  soundEnabled: boolean;
+  autoFocusAfterScan: boolean;
+}
+
+export const DEFAULT_SCANNER_CONFIG: ScannerInputConfig = {
+  wedgeEnabled: true,
+  prefixStrip: '',
+  suffixStrip: '',
+  interKeyDelayMs: 75,
+  autoSubmitDelayMs: 0,
+  terminatorKey: 'enter_or_tab',
+  minScanLength: 3,
+  stripLeadingZeros: false,
+  soundEnabled: true,
+  autoFocusAfterScan: true,
+};
+
+export interface ScannerSpeedPreset {
+  id: string;
+  label: string;
+  description: string;
+  patch: Partial<ScannerInputConfig>;
+}
+
+export const SCANNER_SPEED_PRESETS: ScannerSpeedPreset[] = [
+  {
+    id: 'usb_fast',
+    label: 'Fast USB Wedge (35ms)',
+    description: 'Wired USB scanners with Enter/Tab suffix',
+    patch: {
+      interKeyDelayMs: 35,
+      autoSubmitDelayMs: 0,
+      terminatorKey: 'enter_or_tab',
+    },
+  },
+  {
+    id: 'balanced',
+    label: 'Balanced Standard (75ms)',
+    description: 'Default for mixed USB & handheld scanners',
+    patch: {
+      interKeyDelayMs: 75,
+      autoSubmitDelayMs: 0,
+      terminatorKey: 'enter_or_tab',
+    },
+  },
+  {
+    id: 'bluetooth',
+    label: 'Bluetooth / Wireless (150ms)',
+    description: 'Higher delay window for wireless scanners',
+    patch: {
+      interKeyDelayMs: 150,
+      autoSubmitDelayMs: 0,
+      terminatorKey: 'enter_or_tab',
+    },
+  },
+  {
+    id: 'no_terminator',
+    label: 'Auto-Flush (No Enter Key)',
+    description: 'Submits automatically 110ms after scan burst ends',
+    patch: {
+      interKeyDelayMs: 90,
+      autoSubmitDelayMs: 110,
+      terminatorKey: 'idle_only',
+    },
+  },
+];
+
+export function getScannerConfigStorageKey(organizationId: string, branchId: string): string {
+  return `lb_scanner_config_${organizationId || 'default'}_${branchId || 'default'}`;
+}
+
+export function loadScannerConfig(organizationId: string, branchId: string): ScannerInputConfig {
+  if (typeof window === 'undefined') return DEFAULT_SCANNER_CONFIG;
+  try {
+    const raw = window.localStorage.getItem(getScannerConfigStorageKey(organizationId, branchId));
+    if (!raw) return DEFAULT_SCANNER_CONFIG;
+    const parsed = JSON.parse(raw) as Partial<ScannerInputConfig>;
+    return {
+      wedgeEnabled:
+        typeof parsed.wedgeEnabled === 'boolean'
+          ? parsed.wedgeEnabled
+          : DEFAULT_SCANNER_CONFIG.wedgeEnabled,
+      prefixStrip: typeof parsed.prefixStrip === 'string' ? parsed.prefixStrip : '',
+      suffixStrip: typeof parsed.suffixStrip === 'string' ? parsed.suffixStrip : '',
+      interKeyDelayMs: clampInt(parsed.interKeyDelayMs, 20, 300, DEFAULT_SCANNER_CONFIG.interKeyDelayMs),
+      autoSubmitDelayMs: clampInt(parsed.autoSubmitDelayMs, 0, 500, DEFAULT_SCANNER_CONFIG.autoSubmitDelayMs),
+      terminatorKey:
+        parsed.terminatorKey === 'enter' ||
+        parsed.terminatorKey === 'tab' ||
+        parsed.terminatorKey === 'idle_only' ||
+        parsed.terminatorKey === 'enter_or_tab'
+          ? parsed.terminatorKey
+          : DEFAULT_SCANNER_CONFIG.terminatorKey,
+      minScanLength: clampInt(parsed.minScanLength, 1, 16, DEFAULT_SCANNER_CONFIG.minScanLength),
+      stripLeadingZeros: Boolean(parsed.stripLeadingZeros),
+      soundEnabled:
+        typeof parsed.soundEnabled === 'boolean'
+          ? parsed.soundEnabled
+          : DEFAULT_SCANNER_CONFIG.soundEnabled,
+      autoFocusAfterScan:
+        typeof parsed.autoFocusAfterScan === 'boolean'
+          ? parsed.autoFocusAfterScan
+          : DEFAULT_SCANNER_CONFIG.autoFocusAfterScan,
+    };
+  } catch {
+    return DEFAULT_SCANNER_CONFIG;
+  }
+}
+
+export function saveScannerConfig(
+  organizationId: string,
+  branchId: string,
+  config: ScannerInputConfig
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      getScannerConfigStorageKey(organizationId, branchId),
+      JSON.stringify(config)
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clampInt(val: unknown, min: number, max: number, fallback: number): number {
+  const n = typeof val === 'number' ? val : Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.max(min, Math.min(max, Math.round(n)));
+}
+
+/**
+ * Normalizes scanner payload by trimming control whitespace and stripping
+ * configured prefix/suffix tokens (supports comma-separated lists).
+ */
+export function normalizeScannerInput(
+  raw: string,
+  config?: Partial<Pick<ScannerInputConfig, 'prefixStrip' | 'suffixStrip' | 'stripLeadingZeros'>>
+): string {
+  let cleaned = raw.replace(/[\r\n\t\x02\x03]+/g, '').trim();
+  if (!cleaned) return '';
+
+  const prefixes = (config?.prefixStrip || '')
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+
+  for (const prefix of prefixes) {
+    if (cleaned.startsWith(prefix)) {
+      cleaned = cleaned.slice(prefix.length).trim();
+      break;
+    }
+  }
+
+  const suffixes = (config?.suffixStrip || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+
+  for (const suffix of suffixes) {
+    if (cleaned.endsWith(suffix)) {
+      cleaned = cleaned.slice(0, cleaned.length - suffix.length).trim();
+      break;
+    }
+  }
+
+  if (config?.stripLeadingZeros && /^0+\d+$/.test(cleaned)) {
+    cleaned = cleaned.replace(/^0+(?=\d)/, '');
+  }
+
+  return cleaned;
+}
+
 /**
  * Parses scanner or cashier keyboard input.
- * Supports optional quantity multipliers such as "3*89012345" or "2xSKU-001".
+ * Supports optional scanner prefix/suffix stripping and quantity multipliers
+ * such as "3*89012345" or "2xSKU-001".
  */
-export function parseScanInput(raw: string): ParsedScanInput {
-  const cleaned = raw.replace(/[\r\n\t]+/g, '').trim();
+export function parseScanInput(
+  raw: string,
+  config?: Partial<Pick<ScannerInputConfig, 'prefixStrip' | 'suffixStrip' | 'stripLeadingZeros'>>
+): ParsedScanInput {
+  const cleaned = normalizeScannerInput(raw, config);
   if (!cleaned) {
     return { code: '', quantity: 1 };
   }
@@ -18,7 +208,7 @@ export function parseScanInput(raw: string): ParsedScanInput {
   const multiplierMatch = cleaned.match(/^(\d{1,3})\s*[*xX]\s*(.+)$/);
   if (multiplierMatch) {
     const qty = Number.parseInt(multiplierMatch[1], 10);
-    const code = multiplierMatch[2].trim();
+    const code = normalizeScannerInput(multiplierMatch[2], config);
     if (qty >= 1 && code.length > 0) {
       return { code, quantity: qty };
     }

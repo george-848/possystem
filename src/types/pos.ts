@@ -65,6 +65,7 @@ export interface Branch {
   email?: string;
   managerName?: string;
   operatingHours?: string;
+  storageLocations?: string[];
   status: RecordStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -166,6 +167,7 @@ export interface BranchInventory {
   reorderLevel: number;
   costPriceMinor: number;
   sellingPriceMinor: number;
+  storageLocation?: string;
   updatedAt?: unknown;
 }
 
@@ -309,6 +311,11 @@ export interface StockTransfer {
   organizationId: string;
   sourceBranchId: string;
   destinationBranchId: string;
+  sourceLocation?: string;
+  destinationLocation?: string;
+  currentTransitLocation?: string;
+  dispatchCarrier?: string;
+  estimatedArrival?: string;
   status: TransferStatus;
   notes?: string;
   requestedBy: string;
@@ -325,6 +332,8 @@ export interface TransferItem {
   organizationId: string;
   productId: string;
   productName: string;
+  sourceLocation?: string;
+  destinationLocation?: string;
   requestedQuantity: number;
   receivedQuantity: number;
   damagedQuantity: number;

@@ -181,11 +181,11 @@ export default function AuditLogsPage() {
   const visibleLogs = filteredLogs.slice(0, 200);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 font-display">Security & Audit Trail</h2>
-          <p className="text-sm text-slate-500">
+          <h2 className="text-lg font-bold text-slate-900 font-display">Security & Audit Trail</h2>
+          <p className="text-xs text-slate-500">
             Immutable chronological log of authentication events, checkout sales, stock movements, and RBAC changes.
           </p>
         </div>
@@ -195,7 +195,7 @@ export default function AuditLogsPage() {
             type="button"
             onClick={handleExportCsv}
             title={`Export ${filteredLogs.length} filtered audit event(s) as CSV`}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             Export CSV
@@ -204,7 +204,7 @@ export default function AuditLogsPage() {
             type="button"
             onClick={handleExportPdf}
             title={`Export ${filteredLogs.length} filtered audit event(s) as PDF`}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors whitespace-nowrap"
           >
             <FileText className="w-3.5 h-3.5" />
             Export PDF
@@ -212,8 +212,8 @@ export default function AuditLogsPage() {
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-        <div className="flex flex-col lg:flex-row gap-3">
+      <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
+        <div className="flex flex-col lg:flex-row gap-2.5">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -221,14 +221,14 @@ export default function AuditLogsPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search action, user email, resource ID, or event details..."
-              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+              className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
             />
           </div>
           <select
             aria-label="Filter by resource type"
             value={resourceFilter}
             onChange={(e) => setResourceFilter(e.target.value)}
-            className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+            className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
           >
             <option value="all">All Resource Types</option>
             {resourceTypes.map((rt) => (
@@ -241,7 +241,7 @@ export default function AuditLogsPage() {
             aria-label="Filter by branch"
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
-            className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+            className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
           >
             <option value="all">All Branches</option>
             {authorizedBranches.map((b) => (
@@ -252,7 +252,7 @@ export default function AuditLogsPage() {
           </select>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-100">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
             <label className="inline-flex items-center gap-1.5">
               <span>From:</span>
@@ -260,7 +260,7 @@ export default function AuditLogsPage() {
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white font-mono text-xs text-slate-800"
+                className="px-2 py-1 border border-slate-200 rounded-lg bg-white font-mono text-xs text-slate-800"
               />
             </label>
             <label className="inline-flex items-center gap-1.5">
@@ -269,14 +269,14 @@ export default function AuditLogsPage() {
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="px-2.5 py-1.5 border border-slate-200 rounded-lg bg-white font-mono text-xs text-slate-800"
+                className="px-2 py-1 border border-slate-200 rounded-lg bg-white font-mono text-xs text-slate-800"
               />
             </label>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={clearFilters}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50"
               >
                 <X className="w-3 h-3" />
                 Clear Filters
@@ -297,43 +297,43 @@ export default function AuditLogsPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                <th className="py-3 px-4">Timestamp</th>
-                <th className="py-3 px-4">Actor</th>
-                <th className="py-3 px-4">Action</th>
-                <th className="py-3 px-4">Resource</th>
-                <th className="py-3 px-4">Branch</th>
-                <th className="py-3 px-4">Details</th>
+                <th className="py-2.5 px-4">Timestamp</th>
+                <th className="py-2.5 px-4">Actor</th>
+                <th className="py-2.5 px-4">Action</th>
+                <th className="py-2.5 px-4">Resource</th>
+                <th className="py-2.5 px-4">Branch</th>
+                <th className="py-2.5 px-4">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-slate-100 text-xs">
               {visibleLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-500">
-                    <FileSpreadsheet className="w-8 h-8 mx-auto text-slate-300 mb-2" />
+                  <td colSpan={6} className="py-10 text-center text-slate-500">
+                    <FileSpreadsheet className="w-7 h-7 mx-auto text-slate-300 mb-2" />
                     No audit events match your filter.
                   </td>
                 </tr>
               ) : (
                 visibleLogs.map((log) => (
                   <tr key={log.logId} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4 text-xs font-mono text-slate-600 whitespace-nowrap tabular-nums">
+                    <td className="py-2.5 px-4 text-xs font-mono text-slate-600 whitespace-nowrap tabular-nums">
                       {formatDateTime(log.createdAt)}
                     </td>
-                    <td className="py-3 px-4 text-xs">
+                    <td className="py-2.5 px-4 text-xs">
                       <p className="font-medium text-slate-900">{log.userEmail || log.userId}</p>
                       <p className="font-mono text-slate-400">{log.userId.slice(0, 12)}...</p>
                     </td>
-                    <td className="py-3 px-4 font-mono text-xs font-semibold text-emerald-700">
+                    <td className="py-2.5 px-4 font-mono text-xs font-semibold text-emerald-700">
                       {log.action}
                     </td>
-                    <td className="py-3 px-4 text-xs">
+                    <td className="py-2.5 px-4 text-xs">
                       <span className="font-semibold text-slate-800">{log.resourceType}</span>
                       <span className="block font-mono text-slate-500">{log.resourceId}</span>
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-600">
+                    <td className="py-2.5 px-4 text-xs text-slate-600">
                       {getBranchLabel(log.branchId)}
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-700 max-w-md">
+                    <td className="py-2.5 px-4 text-xs text-slate-700 max-w-md">
                       {log.details || '—'}
                     </td>
                   </tr>

@@ -1,4 +1,5 @@
 import {
+  deleteField,
   doc,
   runTransaction,
   serverTimestamp,
@@ -239,6 +240,7 @@ export async function adjustBranchInventory(params: {
   reorderLevel?: number;
   costPriceMinor?: number;
   sellingPriceMinor?: number;
+  storageLocation?: string;
   reason?: string;
 }): Promise<void> {
   const currentUser = auth.currentUser;
@@ -295,26 +297,40 @@ export async function adjustBranchInventory(params: {
           ? Number(invSnap.data().sellingPriceMinor)
           : prodData?.sellingPriceMinor ?? 0);
 
+      const normalizedStorageLocation =
+        params.storageLocation !== undefined
+          ? params.storageLocation.trim().slice(0, 80)
+          : undefined;
+
       if (invSnap.exists()) {
-        tx.update(invRef, {
+        const updatePayload: Record<string, unknown> = {
           quantityAvailable: newQty,
           reorderLevel: finalReorder,
           costPriceMinor,
           sellingPriceMinor,
           updatedAt: serverTimestamp(),
-        });
+        };
+        if (normalizedStorageLocation !== undefined) {
+          updatePayload.storageLocation =
+            normalizedStorageLocation === '' ? deleteField() : normalizedStorageLocation;
+        }
+        tx.update(invRef, updatePayload);
       } else {
-        tx.set(invRef, {
-          inventoryId,
-          organizationId: params.organizationId,
-          branchId: params.branchId,
-          productId: params.productId,
-          quantityAvailable: newQty,
-          reorderLevel: finalReorder,
-          costPriceMinor,
-          sellingPriceMinor,
-          updatedAt: serverTimestamp(),
-        });
+        tx.set(
+          invRef,
+          cleanOptional({
+            inventoryId,
+            organizationId: params.organizationId,
+            branchId: params.branchId,
+            productId: params.productId,
+            quantityAvailable: newQty,
+            reorderLevel: finalReorder,
+            costPriceMinor,
+            sellingPriceMinor,
+            storageLocation: normalizedStorageLocation || undefined,
+            updatedAt: serverTimestamp(),
+          })
+        );
       }
 
       const deltaQty = newQty - prevQty;
@@ -374,6 +390,7 @@ export interface BulkStockAdjustmentItemInput {
   reorderLevel?: number;
   costPriceMinor?: number;
   sellingPriceMinor?: number;
+  storageLocation?: string;
 }
 
 export interface BulkStockAdjustmentResult {
@@ -474,26 +491,39 @@ export async function bulkAdjustBranchInventory(params: {
 
         for (const row of prepared) {
           const inventoryId = `${params.branchId}_${row.item.productId}`;
+          const normalizedLoc =
+            row.item.storageLocation !== undefined
+              ? row.item.storageLocation.trim().slice(0, 80)
+              : undefined;
           if (row.invExists) {
-            tx.update(row.invRef, {
+            const bulkUpdatePayload: Record<string, unknown> = {
               quantityAvailable: row.newQty,
               reorderLevel: row.finalReorder,
               costPriceMinor: row.costPriceMinor,
               sellingPriceMinor: row.sellingPriceMinor,
               updatedAt: serverTimestamp(),
-            });
+            };
+            if (normalizedLoc !== undefined) {
+              bulkUpdatePayload.storageLocation =
+                normalizedLoc === '' ? deleteField() : normalizedLoc;
+            }
+            tx.update(row.invRef, bulkUpdatePayload);
           } else {
-            tx.set(row.invRef, {
-              inventoryId,
-              organizationId: params.organizationId,
-              branchId: params.branchId,
-              productId: row.item.productId,
-              quantityAvailable: row.newQty,
-              reorderLevel: row.finalReorder,
-              costPriceMinor: row.costPriceMinor,
-              sellingPriceMinor: row.sellingPriceMinor,
-              updatedAt: serverTimestamp(),
-            });
+            tx.set(
+              row.invRef,
+              cleanOptional({
+                inventoryId,
+                organizationId: params.organizationId,
+                branchId: params.branchId,
+                productId: row.item.productId,
+                quantityAvailable: row.newQty,
+                reorderLevel: row.finalReorder,
+                costPriceMinor: row.costPriceMinor,
+                sellingPriceMinor: row.sellingPriceMinor,
+                storageLocation: normalizedLoc || undefined,
+                updatedAt: serverTimestamp(),
+              })
+            );
           }
 
           const movementId = makeId('mov');
@@ -553,6 +583,7 @@ export async function bulkAdjustBranchInventory(params: {
               reorderLevel: singleItem.reorderLevel,
               costPriceMinor: singleItem.costPriceMinor,
               sellingPriceMinor: singleItem.sellingPriceMinor,
+              storageLocation: singleItem.storageLocation,
               reason: trimmedReason,
             });
             result.updatedCount += 1;

@@ -279,7 +279,7 @@ export function ProductsPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900 font-display">
@@ -292,7 +292,7 @@ export function ProductsPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/categories"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
           >
             <Tags className="w-3.5 h-3.5 text-emerald-600" />
             All Categories ({categories.length})
@@ -302,7 +302,7 @@ export function ProductsPage() {
               <button
                 type="button"
                 onClick={() => setShowCatModal(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
               >
                 <FolderPlus className="w-3.5 h-3.5" />
                 Add Category
@@ -310,7 +310,7 @@ export function ProductsPage() {
               <button
                 type="button"
                 onClick={() => setShowImportModal(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
               >
                 <Upload className="w-3.5 h-3.5 text-emerald-600" />
                 Import Excel / CSV
@@ -319,7 +319,7 @@ export function ProductsPage() {
                 type="button"
                 disabled={!productQuotaAllowed}
                 onClick={openCreateModal}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 New Product
@@ -332,7 +332,7 @@ export function ProductsPage() {
       <QuotaStatusBar resource="products" label="Product Catalog SKUs" />
 
       {/* Filters */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center gap-3">
+      <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -340,13 +340,13 @@ export function ProductsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, SKU, barcode, brand..."
-            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
           />
         </div>
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"
+          className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
         >
           <option value="all">All Branches</option>
           {branches.map((b) => (
@@ -358,7 +358,7 @@ export function ProductsPage() {
         <select
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value)}
-          className="px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"
+          className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
         >
           <option value="all">All Categories</option>
           {categories.map((c) => (
@@ -370,7 +370,7 @@ export function ProductsPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'active' | 'archived' | 'all')}
-          className="px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"
+          className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
         >
           <option value="active">Active Only</option>
           <option value="archived">Archived</option>
@@ -384,15 +384,15 @@ export function ProductsPage() {
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
               <tr>
-                <th className="text-left px-5 py-3 font-medium">Product</th>
-                <th className="text-left px-5 py-3 font-medium">SKU / Barcode</th>
-                <th className="text-left px-5 py-3 font-medium">Category</th>
-                <th className="text-left px-5 py-3 font-medium">Branches</th>
-                <th className="text-right px-5 py-3 font-medium">Cost</th>
-                <th className="text-right px-5 py-3 font-medium">Selling</th>
-                <th className="text-right px-5 py-3 font-medium">Branch Stock</th>
-                <th className="text-left px-5 py-3 font-medium">Status</th>
-                <th className="text-right px-5 py-3 font-medium">Actions</th>
+                <th className="text-left px-4 py-2.5 font-medium">Product</th>
+                <th className="text-left px-4 py-2.5 font-medium">SKU / Barcode</th>
+                <th className="text-left px-4 py-2.5 font-medium">Category</th>
+                <th className="text-left px-4 py-2.5 font-medium">Branches</th>
+                <th className="text-right px-4 py-2.5 font-medium">Cost</th>
+                <th className="text-right px-4 py-2.5 font-medium">Selling</th>
+                <th className="text-right px-4 py-2.5 font-medium">Branch Stock</th>
+                <th className="text-left px-4 py-2.5 font-medium">Status</th>
+                <th className="text-right px-4 py-2.5 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -404,9 +404,9 @@ export function ProductsPage() {
                     : p.availableBranchIds.map((id) => branchCodeMap.get(id) || id).join(', ');
                 return (
                 <tr key={p.productId} className="hover:bg-slate-50">
-                  <td className="px-5 py-3">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 overflow-hidden">
+                  <td className="px-4 py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 overflow-hidden">
                         {(() => {
                           const safeImg = sanitizeHttpUrl(p.imageUrl);
                           return safeImg ? (
@@ -429,26 +429,26 @@ export function ProductsPage() {
                       </div>
                     </div>
                   </td>
-                  <td className="px-5 py-3 font-mono text-xs text-slate-700">
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-700">
                     <div>{p.sku}</div>
                     {p.barcode && <div className="text-[11px] text-slate-400">{p.barcode}</div>}
                   </td>
-                  <td className="px-5 py-3 text-xs text-slate-600">
+                  <td className="px-4 py-2.5 text-xs text-slate-600">
                     {(p.categoryId && categoryMap.get(p.categoryId)) || 'Uncategorized'}
                   </td>
-                  <td className="px-5 py-3 font-mono text-xs text-slate-600">
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-600">
                     {branchLabels}
                   </td>
-                  <td className="px-5 py-3 text-right font-mono text-xs tabular-nums text-slate-600">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-600">
                     {formatMoney(p.costPriceMinor, sym)}
                   </td>
-                  <td className="px-5 py-3 text-right font-mono text-xs tabular-nums font-semibold text-slate-900">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-semibold text-slate-900">
                     {formatMoney(p.sellingPriceMinor, sym)}
                   </td>
-                  <td className="px-5 py-3 text-right font-mono text-xs tabular-nums">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums">
                     {stockInBranch.get(p.productId) ?? 0}
                   </td>
-                  <td className="px-5 py-3 text-xs capitalize">
+                  <td className="px-4 py-2.5 text-xs capitalize">
                     <span
                       className={
                         p.status === 'active'
@@ -459,8 +459,8 @@ export function ProductsPage() {
                       {p.status}
                     </span>
                   </td>
-                  <td className="px-5 py-3 text-right">
-                    <div className="inline-flex items-center gap-2">
+                  <td className="px-4 py-2.5 text-right">
+                    <div className="inline-flex items-center gap-1.5">
                       {canEdit && (
                         <button
                           type="button"
@@ -488,7 +488,7 @@ export function ProductsPage() {
               })}
               {filteredProducts.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-5 py-10 text-center text-xs text-slate-500">
+                  <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500">
                     No products found for this branch filter.
                   </td>
                 </tr>

@@ -130,23 +130,23 @@ export function CashRegisterPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
         <h2 className="text-lg font-bold text-slate-900 font-display">
-          Cash Register & Cashier Shifts
+          Cash Register &amp; Cashier Shifts
         </h2>
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-500 mt-0.5">
           Track opening floats, cash sales, refunds, drawer deposits/withdrawals, and shift sign-off
         </p>
       </div>
 
       {/* Active Shift Card */}
       {myOpenSession ? (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-          <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-6 space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <Wallet className="w-5 h-5 text-emerald-600" />
+                <Wallet className="w-4 h-4 text-emerald-600" />
                 <h3 className="text-sm font-semibold text-slate-900">
                   Active Open Shift — {myOpenSession.cashierName}
                 </h3>
@@ -154,40 +154,40 @@ export function CashRegisterPage() {
               <span className="text-xs font-mono text-emerald-700 font-semibold">OPEN</span>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 pt-2">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
               <div>
-                <p className="text-xs text-slate-500">Opening Balance</p>
-                <p className="text-base font-bold font-mono tabular-nums">
+                <p className="text-[11px] text-slate-500">Opening Balance</p>
+                <p className="text-sm font-bold font-mono tabular-nums">
                   {formatMoney(myOpenSession.openingBalanceMinor, sym)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Cash Sales</p>
-                <p className="text-base font-bold font-mono tabular-nums text-emerald-700">
+                <p className="text-[11px] text-slate-500">Cash Sales</p>
+                <p className="text-sm font-bold font-mono tabular-nums text-emerald-700">
                   +{formatMoney(myOpenSession.cashSalesMinor, sym)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Cash Refunds</p>
-                <p className="text-base font-bold font-mono tabular-nums text-rose-700">
+                <p className="text-[11px] text-slate-500">Cash Refunds</p>
+                <p className="text-sm font-bold font-mono tabular-nums text-rose-700">
                   -{formatMoney(myOpenSession.cashRefundsMinor, sym)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Deposits</p>
-                <p className="text-base font-bold font-mono tabular-nums">
+                <p className="text-[11px] text-slate-500">Deposits</p>
+                <p className="text-sm font-bold font-mono tabular-nums">
                   +{formatMoney(myOpenSession.cashDepositsMinor, sym)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Withdrawals</p>
-                <p className="text-base font-bold font-mono tabular-nums">
+                <p className="text-[11px] text-slate-500">Withdrawals</p>
+                <p className="text-sm font-bold font-mono tabular-nums">
                   -{formatMoney(myOpenSession.cashWithdrawalsMinor, sym)}
                 </p>
               </div>
               <div>
-                <p className="text-xs text-slate-500">Expected Closing</p>
-                <p className="text-base font-bold font-mono tabular-nums text-slate-900">
+                <p className="text-[11px] text-slate-500">Expected Closing</p>
+                <p className="text-sm font-bold font-mono tabular-nums text-slate-900">
                   {formatMoney(myOpenSession.expectedClosingBalanceMinor, sym)}
                 </p>
               </div>
@@ -196,12 +196,12 @@ export function CashRegisterPage() {
             {/* Deposit / Withdrawal Form */}
             <form
               onSubmit={(e) => void handleCashMovement(e)}
-              className="pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2"
+              className="pt-3 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2"
             >
               <select
                 value={moveType}
                 onChange={(e) => setMoveType(e.target.value as 'deposit' | 'withdrawal')}
-                className="sm:col-span-3 px-2.5 py-2 text-xs border border-slate-200 rounded-lg bg-white"
+                className="sm:col-span-3 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
               >
                 <option value="deposit">Cash Deposit (+)</option>
                 <option value="withdrawal">Cash Withdrawal (-)</option>
@@ -214,19 +214,19 @@ export function CashRegisterPage() {
                 value={moveAmtStr}
                 onChange={(e) => setMoveAmtStr(e.target.value)}
                 placeholder={`Amount (${sym})`}
-                className="sm:col-span-3 px-2.5 py-2 text-xs font-mono border border-slate-200 rounded-lg"
+                className="sm:col-span-3 px-2.5 py-1.5 text-xs font-mono border border-slate-200 rounded-lg"
               />
               <input
                 type="text"
                 value={moveNotes}
                 onChange={(e) => setMoveNotes(e.target.value)}
                 placeholder="Reason / Voucher ref"
-                className="sm:col-span-4 px-2.5 py-2 text-xs border border-slate-200 rounded-lg"
+                className="sm:col-span-4 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg"
               />
               <button
                 type="submit"
                 disabled={busy}
-                className="sm:col-span-2 px-3 py-2 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800"
+                className="sm:col-span-2 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-lg hover:bg-slate-800 whitespace-nowrap"
               >
                 Record
               </button>
@@ -236,7 +236,7 @@ export function CashRegisterPage() {
           {canClose && (
             <form
               onSubmit={(e) => void handleCloseShift(e)}
-              className="bg-white border border-slate-200 rounded-xl p-6 space-y-4"
+              className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3"
             >
               <div className="flex items-center gap-2">
                 <Lock className="w-4 h-4 text-slate-700" />
@@ -256,13 +256,13 @@ export function CashRegisterPage() {
                   required
                   value={closingCountStr}
                   onChange={(e) => setClosingCountStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg"
                 />
               </div>
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full py-2.5 px-4 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50"
+                className="w-full py-2 px-4 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50"
               >
                 {busy ? 'Closing...' : 'Submit Closing Count'}
               </button>
@@ -273,7 +273,7 @@ export function CashRegisterPage() {
         canOpen && (
           <form
             onSubmit={(e) => void handleOpenShift(e)}
-            className="bg-white border border-slate-200 rounded-xl p-6 max-w-md space-y-4"
+            className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 max-w-md space-y-3"
           >
             <div className="flex items-center gap-2">
               <Plus className="w-4 h-4 text-emerald-600" />
@@ -292,13 +292,13 @@ export function CashRegisterPage() {
                 required
                 value={openingFloatStr}
                 onChange={(e) => setOpeningFloatStr(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                className="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 rounded-lg"
               />
             </div>
             <button
               type="submit"
               disabled={busy}
-              className="px-5 py-2.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50"
+              className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50"
             >
               {busy ? 'Opening...' : 'Open Register Shift'}
             </button>
@@ -308,45 +308,45 @@ export function CashRegisterPage() {
 
       {/* Session History Table */}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200">
+        <div className="px-4 py-2.5 border-b border-slate-200">
           <h3 className="text-sm font-semibold text-slate-900">Branch Cash Session History</h3>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
               <tr>
-                <th className="text-left px-5 py-2.5 font-medium">Cashier</th>
-                <th className="text-left px-5 py-2.5 font-medium">Opened</th>
-                <th className="text-right px-5 py-2.5 font-medium">Opening</th>
-                <th className="text-right px-5 py-2.5 font-medium">Expected</th>
-                <th className="text-right px-5 py-2.5 font-medium">Actual</th>
-                <th className="text-right px-5 py-2.5 font-medium">Variance</th>
-                <th className="text-left px-5 py-2.5 font-medium">Status</th>
-                <th className="text-right px-5 py-2.5 font-medium">Actions</th>
+                <th className="text-left px-4 py-2.5 font-medium">Cashier</th>
+                <th className="text-left px-4 py-2.5 font-medium">Opened</th>
+                <th className="text-right px-4 py-2.5 font-medium">Opening</th>
+                <th className="text-right px-4 py-2.5 font-medium">Expected</th>
+                <th className="text-right px-4 py-2.5 font-medium">Actual</th>
+                <th className="text-right px-4 py-2.5 font-medium">Variance</th>
+                <th className="text-left px-4 py-2.5 font-medium">Status</th>
+                <th className="text-right px-4 py-2.5 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {branchSessions.map((cs) => (
                 <tr key={cs.sessionId} className="hover:bg-slate-50">
-                  <td className="px-5 py-3 text-xs font-semibold text-slate-900">
+                  <td className="px-4 py-2.5 text-xs font-semibold text-slate-900">
                     {cs.cashierName || cs.cashierId}
                   </td>
-                  <td className="px-5 py-3 font-mono text-xs text-slate-500">
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-500">
                     {formatDateTime(cs.openedAt)}
                   </td>
-                  <td className="px-5 py-3 text-right font-mono text-xs tabular-nums">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums">
                     {formatMoney(cs.openingBalanceMinor, sym)}
                   </td>
-                  <td className="px-5 py-3 text-right font-mono text-xs tabular-nums">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums">
                     {formatMoney(cs.expectedClosingBalanceMinor, sym)}
                   </td>
-                  <td className="px-5 py-3 text-right font-mono text-xs tabular-nums">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums">
                     {cs.actualClosingBalanceMinor !== undefined
                       ? formatMoney(cs.actualClosingBalanceMinor, sym)
                       : '—'}
                   </td>
                   <td
-                    className={`px-5 py-3 text-right font-mono text-xs tabular-nums font-semibold ${
+                    className={`px-4 py-2.5 text-right font-mono text-xs tabular-nums font-semibold ${
                       (cs.differenceMinor || 0) === 0 ? 'text-slate-600' : 'text-rose-700'
                     }`}
                   >
@@ -354,10 +354,10 @@ export function CashRegisterPage() {
                       ? formatMoney(cs.differenceMinor, sym)
                       : '—'}
                   </td>
-                  <td className="px-5 py-3 text-xs capitalize font-medium text-slate-700">
+                  <td className="px-4 py-2.5 text-xs capitalize font-medium text-slate-700">
                     {cs.status}
                   </td>
-                  <td className="px-5 py-3 text-right">
+                  <td className="px-4 py-2.5 text-right">
                     <div className="inline-flex items-center justify-end gap-1.5">
                       {(cs.status === 'closed' || cs.status === 'approved') && (
                         <button
@@ -397,7 +397,7 @@ export function CashRegisterPage() {
               ))}
               {branchSessions.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-5 py-10 text-center text-xs text-slate-500">
+                  <td colSpan={8} className="px-4 py-8 text-center text-xs text-slate-500">
                     No cash register sessions opened for this branch yet.
                   </td>
                 </tr>

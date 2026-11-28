@@ -64,7 +64,7 @@ export function SalesPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900 font-display">
@@ -76,7 +76,7 @@ export function SalesPage() {
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center gap-3">
+      <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[220px]">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -84,14 +84,14 @@ export function SalesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search receipt number, cashier, or customer..."
-            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg"
+            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
           />
         </div>
         {isSuperAdmin && (
           <select
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
-            className="px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"
+            className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
           >
             <option value="active">Active Branch Only</option>
             <option value="all">All Branches</option>
@@ -109,37 +109,37 @@ export function SalesPage() {
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
               <tr>
-                <th className="text-left px-5 py-3 font-medium">Receipt No.</th>
-                <th className="text-left px-5 py-3 font-medium">Date</th>
-                <th className="text-left px-5 py-3 font-medium">Branch</th>
-                <th className="text-left px-5 py-3 font-medium">Cashier</th>
-                <th className="text-left px-5 py-3 font-medium">Customer</th>
-                <th className="text-left px-5 py-3 font-medium">Payment</th>
-                <th className="text-left px-5 py-3 font-medium">Status</th>
-                <th className="text-right px-5 py-3 font-medium">Total</th>
-                <th className="text-right px-5 py-3 font-medium">Receipt</th>
+                <th className="text-left px-4 py-2.5 font-medium">Receipt No.</th>
+                <th className="text-left px-4 py-2.5 font-medium">Date</th>
+                <th className="text-left px-4 py-2.5 font-medium">Branch</th>
+                <th className="text-left px-4 py-2.5 font-medium">Cashier</th>
+                <th className="text-left px-4 py-2.5 font-medium">Customer</th>
+                <th className="text-left px-4 py-2.5 font-medium">Payment</th>
+                <th className="text-left px-4 py-2.5 font-medium">Status</th>
+                <th className="text-right px-4 py-2.5 font-medium">Total</th>
+                <th className="text-right px-4 py-2.5 font-medium">Receipt</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredSales.map((s) => (
                 <tr key={s.saleId} className="hover:bg-slate-50">
-                  <td className="px-5 py-3 font-mono text-xs font-semibold text-slate-900">
+                  <td className="px-4 py-2.5 font-mono text-xs font-semibold text-slate-900">
                     {s.transactionNumber}
                   </td>
-                  <td className="px-5 py-3 font-mono text-xs text-slate-500">
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-500">
                     {formatDateTime(s.createdAt)}
                   </td>
-                  <td className="px-5 py-3 text-xs text-slate-600">
+                  <td className="px-4 py-2.5 text-xs text-slate-600">
                     {branchMap.get(s.branchId)?.branchCode || s.branchId}
                   </td>
-                  <td className="px-5 py-3 text-xs text-slate-700">{s.cashierName || 'Staff'}</td>
-                  <td className="px-5 py-3 text-xs text-slate-600">
+                  <td className="px-4 py-2.5 text-xs text-slate-700">{s.cashierName || 'Staff'}</td>
+                  <td className="px-4 py-2.5 text-xs text-slate-600">
                     {s.customerName || 'Walk-in'}
                   </td>
-                  <td className="px-5 py-3 text-xs capitalize text-slate-600">
+                  <td className="px-4 py-2.5 text-xs capitalize text-slate-600">
                     {s.paymentMethod.replace('_', ' ')}
                   </td>
-                  <td className="px-5 py-3 text-xs capitalize">
+                  <td className="px-4 py-2.5 text-xs capitalize">
                     <span
                       className={
                         s.saleStatus === 'completed'
@@ -150,10 +150,10 @@ export function SalesPage() {
                       {s.saleStatus.replace('_', ' ')}
                     </span>
                   </td>
-                  <td className="px-5 py-3 text-right font-mono text-xs font-semibold tabular-nums text-slate-900">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs font-semibold tabular-nums text-slate-900">
                     {formatMoney(s.totalMinor, sym)}
                   </td>
-                  <td className="px-5 py-3 text-right">
+                  <td className="px-4 py-2.5 text-right">
                     <div className="inline-flex items-center justify-end gap-1.5">
                       <button
                         type="button"
@@ -177,7 +177,7 @@ export function SalesPage() {
               ))}
               {filteredSales.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-5 py-10 text-center text-xs text-slate-500">
+                  <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500">
                     No sales records match the current filters.
                   </td>
                 </tr>

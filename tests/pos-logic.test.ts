@@ -20,6 +20,7 @@ import {
   findProductByScanCode,
   isProductAssignedToBranch,
   isProductAvailableAtBranch,
+  normalizeScannerInput,
   parseScanInput,
 } from '../src/lib/barcode.ts';
 import {
@@ -564,6 +565,126 @@ async function runTests() {
     }),
     '15%'
   );
+
+  // 13. Configurable barcode scanner prefix/suffix/leading-zero normalization
+  assert.equal(
+    normalizeScannerInput('\x02]C1005449000000996#\r\n', {
+      prefixStrip: ']C1, $',
+      suffixStrip: '#, ;',
+      stripLeadingZeros: true,
+    }),
+    '5449000000996'
+  );
+  assert.deepEqual(
+    parseScanInput('3*]C1SKU-001#', {
+      prefixStrip: ']C1',
+      suffixStrip: '#',
+    }),
+    { code: 'SKU-001', quantity: 3 }
+  );
+  assert.deepEqual(
+    parseScanInput('$3*SKU-001#', {
+      prefixStrip: '$',
+      suffixStrip: '#',
+    }),
+    { code: 'SKU-001', quantity: 3 }
+  );
+
+  // 14. Stock transfer locations, storage zones & route filtering
+  const {
+    parseStorageLocationsInput,
+    getBranchStorageLocations,
+    filterStockTransfersByLocation,
+    buildTransferRouteSummary,
+  } = await import('../src/lib/transferLocations.ts');
+
+  assert.deepEqual(
+    parseStorageLocationsInput('Main Sales Floor, Backroom Storage, main sales floor, Cold Room; Dock A'),
+    ['Main Sales Floor', 'Backroom Storage', 'Cold Room', 'Dock A']
+  );
+
+  const brAccra = {
+    branchId: 'br_acc',
+    organizationId: 'org_1',
+    branchCode: 'ACC-01',
+    branchName: 'Accra Central',
+    address: '14 Independence Ave',
+    city: 'Accra',
+    region: 'Greater Accra',
+    storageLocations: ['Central Warehouse · Bay 1', 'Front Floor'],
+    status: 'active' as const,
+  };
+  const brKumasi = {
+    branchId: 'br_ksi',
+    organizationId: 'org_1',
+    branchCode: 'KSI-01',
+    branchName: 'Kumasi Adum',
+    city: 'Kumasi',
+    region: 'Ashanti',
+    status: 'active' as const,
+  };
+  assert.deepEqual(getBranchStorageLocations(brAccra), ['Central Warehouse · Bay 1', 'Front Floor']);
+  assert.equal(getBranchStorageLocations(brKumasi).length > 0, true);
+
+  const locBranchesMap = new Map([
+    [brAccra.branchId, brAccra],
+    [brKumasi.branchId, brKumasi],
+  ]);
+
+  const sampleTransfers = [
+    {
+      transferId: 'trf_1',
+      transferNumber: 'TRF-20261128-001',
+      organizationId: 'org_1',
+      sourceBranchId: 'br_acc',
+      destinationBranchId: 'br_ksi',
+      sourceLocation: 'Central Warehouse · Bay 1',
+      destinationLocation: 'Receiving Dock B',
+      currentTransitLocation: 'Nkawkaw Highway Checkpoint',
+      dispatchCarrier: 'Van GH-442',
+      estimatedArrival: '17:30',
+      status: 'dispatched' as const,
+      requestedBy: 'uid_1',
+    },
+    {
+      transferId: 'trf_2',
+      transferNumber: 'TRF-20261128-002',
+      organizationId: 'org_1',
+      sourceBranchId: 'br_ksi',
+      destinationBranchId: 'br_acc',
+      sourceLocation: 'Backroom Shelf 3',
+      destinationLocation: 'Front Floor',
+      status: 'received' as const,
+      requestedBy: 'uid_1',
+    },
+  ];
+
+  assert.equal(
+    filterStockTransfersByLocation(sampleTransfers, locBranchesMap, {
+      branchFilter: 'br_acc',
+      direction: 'outbound',
+    }).map((t) => t.transferId).join(','),
+    'trf_1'
+  );
+  assert.equal(
+    filterStockTransfersByLocation(sampleTransfers, locBranchesMap, {
+      branchFilter: 'br_acc',
+      direction: 'inbound',
+    }).map((t) => t.transferId).join(','),
+    'trf_2'
+  );
+  assert.equal(
+    filterStockTransfersByLocation(sampleTransfers, locBranchesMap, {
+      searchQuery: 'Nkawkaw',
+    }).length,
+    1
+  );
+
+  const summary = buildTransferRouteSummary(sampleTransfers[0], locBranchesMap);
+  assert.equal(summary.originAddress, '14 Independence Ave, Accra, Greater Accra');
+  assert.equal(summary.originZone, 'Central Warehouse · Bay 1');
+  assert.equal(summary.transitCheckpoint, 'Nkawkaw Highway Checkpoint');
+  assert.equal(summary.destinationZone, 'Receiving Dock B');
 
   console.log('ALL POS LOGIC & RBAC TESTS PASSED');
 }

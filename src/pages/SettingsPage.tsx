@@ -261,74 +261,78 @@ export default function SettingsPage() {
   const safePreviewLogo = sanitizeImageSrc(logoUrl);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div>
-        <h2 className="text-xl font-bold text-slate-900 font-display">System Settings</h2>
-        <p className="text-sm text-slate-500">
-          Manage organization profile, tax & currency rules, receipt policies, and deployment readiness.
+        <h2 className="text-lg font-bold text-slate-900 font-display">System Settings</h2>
+        <p className="text-xs text-slate-500 mt-0.5">
+          Manage organization profile, tax &amp; currency rules, receipt policies, and deployment readiness.
         </p>
       </div>
 
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-        <button
-          type="button"
-          onClick={() => setTab('org')}
-          className={`px-4 py-2 rounded-lg text-sm font-semibold ${
-            tab === 'org'
-              ? 'bg-slate-900 text-white'
-              : 'bg-white border border-slate-200 text-slate-700'
-          }`}
-        >
-          Organization & Tax
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('pos')}
-          className={`px-4 py-2 rounded-lg text-sm font-semibold ${
-            tab === 'pos'
-              ? 'bg-slate-900 text-white'
-              : 'bg-white border border-slate-200 text-slate-700'
-          }`}
-        >
-          Receipt, Payment & Limits
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('barcode')}
-          className={`px-4 py-2 rounded-lg text-sm font-semibold ${
-            tab === 'barcode'
-              ? 'bg-slate-900 text-white'
-              : 'bg-white border border-slate-200 text-slate-700'
-          }`}
-        >
-          Barcode Print Generation
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('architecture')}
-          className={`px-4 py-2 rounded-lg text-sm font-semibold ${
-            tab === 'architecture'
-              ? 'bg-slate-900 text-white'
-              : 'bg-white border border-slate-200 text-slate-700'
-          }`}
-        >
-          Architecture & Readiness
-        </button>
+      <div className="border-b border-slate-200 overflow-x-auto">
+        <nav className="flex items-center gap-1 min-w-max" aria-label="Settings sections">
+          <button
+            type="button"
+            onClick={() => setTab('org')}
+            className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              tab === 'org'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+            }`}
+          >
+            Organization &amp; Tax
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('pos')}
+            className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              tab === 'pos'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+            }`}
+          >
+            Receipt, Payment &amp; Limits
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('barcode')}
+            className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              tab === 'barcode'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+            }`}
+          >
+            Barcode Print Generation
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('architecture')}
+            className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              tab === 'architecture'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+            }`}
+          >
+            Architecture &amp; Readiness
+          </button>
+        </nav>
       </div>
 
       {tab === 'org' && (
         <form
           onSubmit={(e) => void handleSaveOrg(e)}
-          className="bg-white border border-slate-200 rounded-xl p-6 max-w-3xl space-y-4"
+          className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 max-w-4xl space-y-3.5"
         >
-          <div className="flex items-center gap-2 border-b border-slate-200 pb-3 mb-2">
-            <SettingsIcon className="w-4 h-4 text-emerald-600" />
-            <h3 className="text-sm font-bold text-slate-900">Business Identity, Logo &amp; Financial Rules</h3>
+          <div className="flex items-center gap-2 border-b border-slate-200 pb-2.5">
+            <SettingsIcon className="w-4 h-4 text-emerald-600 shrink-0" />
+            <h3 className="text-sm font-semibold text-slate-900">
+              Business Identity, Logo &amp; Financial Rules
+            </h3>
           </div>
 
           {/* Organization Logo Upload & URL */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="w-16 h-16 rounded-xl border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
+          <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="w-14 h-14 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
               {safePreviewLogo && !logoPreviewError ? (
                 <img
                   src={safePreviewLogo}
@@ -338,7 +342,7 @@ export default function SettingsPage() {
                   className="w-full h-full object-contain p-1"
                 />
               ) : (
-                <Building2 className="w-7 h-7 text-slate-400" />
+                <Building2 className="w-6 h-6 text-slate-400" />
               )}
             </div>
             <div className="flex-1 min-w-0 space-y-2">
@@ -346,12 +350,12 @@ export default function SettingsPage() {
                 <div>
                   <p className="text-xs font-semibold text-slate-800">Organization Logo</p>
                   <p className="text-[11px] text-slate-500">
-                    Displayed in the workspace sidebar, printed sales receipts, and EOD closing reports.
+                    Shown in the workspace sidebar, printed sales receipts, and closing reports.
                   </p>
                 </div>
                 {canManage && (
                   <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer whitespace-nowrap">
                       <ImagePlus className="w-3.5 h-3.5 text-emerald-600" />
                       Upload Logo
                       <input
@@ -368,7 +372,7 @@ export default function SettingsPage() {
                           setLogoUrl('');
                           setLogoPreviewError(false);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-xs font-medium text-rose-700 hover:bg-rose-50"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white text-xs font-medium text-rose-700 hover:bg-rose-50 whitespace-nowrap"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                         Remove
@@ -395,9 +399,9 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Business Name *
               </label>
               <input
@@ -406,11 +410,11 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Registration / TIN
               </label>
               <input
@@ -418,69 +422,68 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={registrationNumber}
                 onChange={(e) => setRegistrationNumber(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Email</label>
               <input
                 type="email"
                 disabled={!canManage}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Phone</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Phone</label>
               <input
                 type="text"
                 disabled={!canManage}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Head Office Address
+              </label>
+              <input
+                type="text"
+                disabled={!canManage}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
               />
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Head Office Address
-            </label>
-            <input
-              type="text"
-              disabled={!canManage}
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Currency Code</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Currency Code</label>
               <input
                 type="text"
                 required
                 disabled={!canManage}
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono disabled:bg-slate-50"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg font-mono disabled:bg-slate-50"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Symbol</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Symbol</label>
               <input
                 type="text"
                 required
                 disabled={!canManage}
                 value={currencySymbol}
                 onChange={(e) => setCurrencySymbol(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono disabled:bg-slate-50"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg font-mono disabled:bg-slate-50"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Tax Rate (%)</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Tax Rate (%)</label>
               <input
                 type="number"
                 step="0.1"
@@ -489,46 +492,46 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={taxRatePct}
                 onChange={(e) => setTaxRatePct(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono disabled:bg-slate-50"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg font-mono tabular-nums disabled:bg-slate-50"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">Tax Label</label>
+              <label className="block text-xs font-medium text-slate-700 mb-1">Tax Label</label>
               <input
                 type="text"
                 disabled={!canManage}
                 value={taxLabel}
                 onChange={(e) => setTaxLabel(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
               />
             </div>
           </div>
 
-          <div className="space-y-2.5 pt-2">
-            <label className="flex items-start gap-2.5 text-sm text-slate-800 cursor-pointer">
+          <div className="space-y-2.5 pt-2 border-t border-slate-100">
+            <label className="flex items-start gap-2.5 text-xs text-slate-800 cursor-pointer">
               <input
                 type="checkbox"
                 disabled={!canManage}
                 checked={taxIncludedInPrice}
                 onChange={(e) => setTaxIncludedInPrice(e.target.checked)}
-                className="mt-1 rounded border-slate-300 text-emerald-600"
+                className="mt-0.5 rounded border-slate-300 text-emerald-600"
               />
               <span>
-                <span className="font-medium block">
+                <span className="font-semibold text-slate-900 block">
                   Deduct tax from actual product price (Tax-Inclusive Pricing)
                 </span>
-                <span className="text-xs text-slate-500">
-                  When checked, {taxLabel || 'VAT'} ({taxRatePct || '0'}%) is extracted from the product&apos;s selling price instead of added on top at checkout.
+                <span className="text-[11px] text-slate-500">
+                  When checked, {taxLabel || 'VAT'} ({taxRatePct || '0'}%) is extracted from the selling price instead of added at checkout.
                 </span>
               </span>
             </label>
 
-            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5 space-y-2">
+            <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 space-y-2">
               <p className="text-xs font-semibold text-slate-800">
                 Receipt &amp; Checkout Tax Display Format
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <label className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-200 bg-white text-xs cursor-pointer">
+                <label className="flex items-start gap-2 p-2 rounded-lg border border-slate-200 bg-white text-xs cursor-pointer">
                   <input
                     type="radio"
                     name="org-tax-display-mode"
@@ -538,15 +541,13 @@ export default function SettingsPage() {
                     className="mt-0.5 text-emerald-600 focus:ring-emerald-500"
                   />
                   <span>
-                    <span className="font-semibold text-slate-900 block">
-                      Display Tax Amount
-                    </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="font-semibold text-slate-900 block">Display Tax Amount</span>
+                    <span className="text-[11px] text-slate-500 font-mono">
                       e.g. {taxLabel || 'VAT'}: {currencySymbol || 'GH₵'}15.00
                     </span>
                   </span>
                 </label>
-                <label className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-200 bg-white text-xs cursor-pointer">
+                <label className="flex items-start gap-2 p-2 rounded-lg border border-slate-200 bg-white text-xs cursor-pointer">
                   <input
                     type="radio"
                     name="org-tax-display-mode"
@@ -559,7 +560,7 @@ export default function SettingsPage() {
                     <span className="font-semibold text-slate-900 block">
                       Display Tax Rate Percentage Only
                     </span>
-                    <span className="text-[11px] text-slate-500">
+                    <span className="text-[11px] text-slate-500 font-mono">
                       e.g. {taxLabel || 'VAT'}: {taxRatePct || '0'}%
                     </span>
                   </span>
@@ -567,7 +568,7 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            <label className="flex items-center gap-2.5 text-sm text-slate-800 cursor-pointer">
+            <label className="flex items-center gap-2.5 text-xs font-medium text-slate-800 cursor-pointer">
               <input
                 type="checkbox"
                 disabled={!canManage}
@@ -580,13 +581,13 @@ export default function SettingsPage() {
           </div>
 
           {canManage && (
-            <div className="pt-3 flex justify-end">
+            <div className="pt-2 border-t border-slate-100 flex justify-end">
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
               >
-                <Save className="w-4 h-4" />
+                <Save className="w-3.5 h-3.5" />
                 {saving ? 'Saving...' : 'Save Organization Settings'}
               </button>
             </div>
@@ -597,74 +598,77 @@ export default function SettingsPage() {
       {tab === 'pos' && (
         <form
           onSubmit={(e) => void handleSavePosSettings(e)}
-          className="bg-white border border-slate-200 rounded-xl p-6 max-w-3xl space-y-4"
+          className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 max-w-4xl space-y-3.5"
         >
-          <h3 className="text-sm font-bold text-slate-900 border-b border-slate-200 pb-3">
-            Receipt Templates, Payment Methods & Approval Controls
+          <h3 className="text-sm font-semibold text-slate-900 border-b border-slate-200 pb-2.5">
+            Receipt Templates, Payment Methods &amp; Approval Controls
           </h3>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Receipt Header
-            </label>
-            <input
-              type="text"
-              disabled={!canManage}
-              value={receiptHeader}
-              onChange={(e) => setReceiptHeader(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Receipt Header
+              </label>
+              <input
+                type="text"
+                disabled={!canManage}
+                value={receiptHeader}
+                onChange={(e) => setReceiptHeader(e.target.value)}
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Receipt Footer
+              </label>
+              <input
+                type="text"
+                disabled={!canManage}
+                value={receiptFooter}
+                onChange={(e) => setReceiptFooter(e.target.value)}
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
+              />
+            </div>
           </div>
+
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Receipt Footer
-            </label>
-            <input
-              type="text"
-              disabled={!canManage}
-              value={receiptFooter}
-              onChange={(e) => setReceiptFooter(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Return & Refund Policy
+            <label className="block text-xs font-medium text-slate-700 mb-1">
+              Return &amp; Refund Policy
             </label>
             <textarea
               rows={2}
               disabled={!canManage}
               value={returnPolicy}
               onChange={(e) => setReturnPolicy(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
+              className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg disabled:bg-slate-50"
             />
           </div>
 
-          <div className="border-t border-slate-200 pt-4 space-y-2.5">
+          <div className="border-t border-slate-200 pt-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-slate-800">
                   Records Shown on Order Receipt
                 </label>
                 <p className="text-[11px] text-slate-500">
-                  Choose which details appear on printed thermal/A4 receipts and downloaded receipt PDFs.
+                  Choose details included on printed thermal/A4 receipts and receipt PDFs.
                 </p>
               </div>
               {canManage && (
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex items-center gap-1.5 text-xs">
                   <button
                     type="button"
                     onClick={() =>
                       setReceiptVisibleFields(RECEIPT_FIELD_OPTIONS.map((o) => o.key))
                     }
-                    className="px-2.5 py-1 rounded border border-slate-200 text-slate-700 hover:bg-slate-50"
+                    className="px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                   >
                     Select All
                   </button>
                   <button
                     type="button"
                     onClick={() => setReceiptVisibleFields(DEFAULT_RECEIPT_VISIBLE_FIELDS)}
-                    className="px-2.5 py-1 rounded border border-slate-200 text-slate-700 hover:bg-slate-50"
+                    className="px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap"
                   >
                     Reset Default
                   </button>
@@ -672,11 +676,11 @@ export default function SettingsPage() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {RECEIPT_FIELD_OPTIONS.map((opt) => (
                 <label
                   key={opt.key}
-                  className="flex items-start gap-2.5 p-2.5 border border-slate-200 rounded-lg text-xs cursor-pointer hover:bg-slate-50/70"
+                  className="flex items-start gap-2 p-2 border border-slate-200 rounded-lg text-xs cursor-pointer hover:bg-slate-50/70"
                 >
                   <input
                     type="checkbox"
@@ -686,16 +690,16 @@ export default function SettingsPage() {
                     className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                   />
                   <span className="min-w-0">
-                    <span className="block font-semibold text-slate-800">{opt.label}</span>
-                    <span className="block text-[11px] text-slate-500">{opt.description}</span>
+                    <span className="block font-semibold text-slate-800 leading-tight">{opt.label}</span>
+                    <span className="block text-[11px] text-slate-500 leading-snug mt-0.5">{opt.description}</span>
                   </span>
                 </label>
               ))}
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-2">
+          <div className="border-t border-slate-200 pt-3">
+            <label className="block text-xs font-semibold text-slate-800 mb-1.5">
               Supported Payment Methods
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -709,26 +713,27 @@ export default function SettingsPage() {
               ).map(([key, label]) => (
                 <label
                   key={key}
-                  className="flex items-center gap-2 p-2.5 border border-slate-200 rounded-lg text-sm"
+                  className="flex items-center gap-2 px-2.5 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 cursor-pointer hover:bg-slate-50"
                 >
                   <input
                     type="checkbox"
                     disabled={!canManage}
                     checked={paymentMethods.includes(key)}
                     onChange={() => toggleMethod(key)}
+                    className="rounded border-slate-300 text-emerald-600"
                   />
                   <span>{label}</span>
                 </label>
               ))}
             </div>
-            <p className="text-[11px] text-slate-500 mt-1.5">
-              Note: Mobile Money, Card, and Bank Transfer operate with manual terminal confirmation until live payment gateway credentials are configured.
+            <p className="text-[11px] text-slate-500 mt-1">
+              Mobile Money, Card, and Bank Transfer confirm manually at the register until live gateway credentials are configured.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Max Cashier Discount (%)
               </label>
               <input
@@ -738,12 +743,12 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={maxCashierDiscountPct}
                 onChange={(e) => setMaxCashierDiscountPct(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono disabled:bg-slate-50"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg font-mono tabular-nums disabled:bg-slate-50"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Expense Approval Threshold ({organization?.currency})
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Expense Approval Limit ({organization?.currency})
               </label>
               <input
                 type="number"
@@ -752,11 +757,11 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={expenseApprovalLimitStr}
                 onChange={(e) => setExpenseApprovalLimitStr(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono disabled:bg-slate-50"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg font-mono tabular-nums disabled:bg-slate-50"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-medium text-slate-700 mb-1">
                 Refund Window (Days)
               </label>
               <input
@@ -766,36 +771,36 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={refundWindowDays}
                 onChange={(e) => setRefundWindowDays(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono disabled:bg-slate-50"
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 rounded-lg font-mono tabular-nums disabled:bg-slate-50"
               />
             </div>
           </div>
 
-          <div className="border-t border-slate-200 pt-4 space-y-3">
-            <label className="flex items-start gap-2.5 p-3 rounded-lg border border-slate-200 bg-slate-50/70 text-sm text-slate-800 cursor-pointer">
+          <div className="border-t border-slate-200 pt-3 space-y-2.5">
+            <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs text-slate-800 cursor-pointer">
               <input
                 type="checkbox"
                 disabled={!canManage}
                 checked={taxIncludedInPrice}
                 onChange={(e) => setTaxIncludedInPrice(e.target.checked)}
-                className="mt-1 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
               />
               <span>
-                <span className="font-semibold text-slate-900 block text-xs">
+                <span className="font-semibold text-slate-900 block">
                   Deduct Tax From Actual Product Price (Tax-Inclusive Mode)
                 </span>
                 <span className="block text-[11px] text-slate-600 mt-0.5">
-                  Checked: product selling price already includes {taxLabel || 'VAT'} ({taxRatePct || '0'}%), so tax is deducted/extracted from that price without increasing the customer&apos;s total. Unchecked: tax is added on top of the product price.
+                  Checked: selling price already includes {taxLabel || 'VAT'} ({taxRatePct || '0'}%). Unchecked: tax is added on top at checkout.
                 </span>
               </span>
             </label>
 
-            <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-2">
+            <div className="rounded-lg border border-slate-200 bg-slate-50/60 p-2.5 space-y-2">
               <p className="text-xs font-semibold text-slate-900">
                 Tax Display Mode on POS Checkout, Receipts &amp; Closing Reports
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <label className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-200 bg-white text-xs cursor-pointer">
+                <label className="flex items-start gap-2 p-2 rounded-lg border border-slate-200 bg-white text-xs cursor-pointer">
                   <input
                     type="radio"
                     name="pos-tax-display-mode"
@@ -808,12 +813,12 @@ export default function SettingsPage() {
                     <span className="font-semibold text-slate-900 block">
                       Show Tax Rate Amount
                     </span>
-                    <span className="text-[11px] text-slate-500">
-                      Displays calculated currency amount ({currencySymbol || 'GH₵'}15.00)
+                    <span className="text-[11px] text-slate-500 font-mono">
+                      Calculated currency amount ({currencySymbol || 'GH₵'}15.00)
                     </span>
                   </span>
                 </label>
-                <label className="flex items-start gap-2 p-2.5 rounded-lg border border-slate-200 bg-white text-xs cursor-pointer">
+                <label className="flex items-start gap-2 p-2 rounded-lg border border-slate-200 bg-white text-xs cursor-pointer">
                   <input
                     type="radio"
                     name="pos-tax-display-mode"
@@ -826,33 +831,34 @@ export default function SettingsPage() {
                     <span className="font-semibold text-slate-900 block">
                       Show Tax Rate Percentage Only
                     </span>
-                    <span className="text-[11px] text-slate-500">
-                      Displays configured rate percentage ({taxRatePct || '0'}%)
+                    <span className="text-[11px] text-slate-500 font-mono">
+                      Configured rate percentage ({taxRatePct || '0'}%)
                     </span>
                   </span>
                 </label>
               </div>
             </div>
 
-            <label className="flex items-center gap-2.5 text-sm text-slate-800 cursor-pointer">
+            <label className="flex items-center gap-2.5 text-xs font-medium text-slate-800 cursor-pointer">
               <input
                 type="checkbox"
                 disabled={!canManage}
                 checked={lowStockNotificationsEnabled}
                 onChange={(e) => setLowStockNotificationsEnabled(e.target.checked)}
+                className="rounded border-slate-300 text-emerald-600"
               />
-              <span>Emit Low-Stock Notifications Automatically on Checkout / Adjustments</span>
+              <span>Emit Low-Stock Notifications Automatically on Checkout &amp; Adjustments</span>
             </label>
           </div>
 
           {canManage && (
-            <div className="pt-3 flex justify-end">
+            <div className="pt-2 border-t border-slate-100 flex justify-end">
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
               >
-                <Save className="w-4 h-4" />
+                <Save className="w-3.5 h-3.5" />
                 {saving ? 'Saving...' : 'Save System Policies'}
               </button>
             </div>
@@ -863,23 +869,23 @@ export default function SettingsPage() {
       {tab === 'barcode' && <BarcodePrintTab />}
 
       {tab === 'architecture' && (
-        <div className="bg-white border border-slate-200 rounded-xl p-6 max-w-3xl space-y-4">
-          <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 max-w-3xl space-y-3">
+          <div className="flex items-center gap-2 border-b border-slate-200 pb-2.5">
             <Server className="w-4 h-4 text-emerald-600" />
-            <h3 className="text-sm font-bold text-slate-900">
-              Multi-Stage Architecture & Deployment Readiness
+            <h3 className="text-sm font-semibold text-slate-900">
+              Multi-Stage Architecture &amp; Deployment Readiness
             </h3>
           </div>
           <div className="divide-y divide-slate-100">
             {archStages.map((s) => (
-              <div key={s.stage} className="py-3 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
+              <div key={s.stage} className="py-2.5 flex items-center justify-between gap-4">
+                <div className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span className="text-sm font-medium text-slate-800">
+                  <span className="text-xs font-medium text-slate-800">
                     Stage {s.stage}: {s.name}
                   </span>
                 </div>
-                <span className="text-xs font-mono font-semibold text-emerald-700 uppercase">
+                <span className="text-[11px] font-mono font-semibold text-emerald-700 uppercase">
                   {s.status}
                 </span>
               </div>

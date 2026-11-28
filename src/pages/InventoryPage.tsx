@@ -17,6 +17,7 @@ import { useToast } from '../contexts/ToastContext';
 import { downloadCsvFile } from '../lib/csv';
 import { isProductAvailableAtBranch } from '../lib/barcode';
 import { formatDateTime, formatMoney, getDateKey } from '../lib/money';
+import { getBranchStorageLocations } from '../lib/transferLocations';
 import {
   adjustBranchInventory,
   bulkAdjustBranchInventory,
@@ -34,6 +35,7 @@ interface BulkAdjustRowState {
   movementType: StockMovementType;
   qtyInput: string;
   reorderInput: string;
+  storageLocation: string;
 }
 
 export function InventoryPage() {
@@ -51,6 +53,7 @@ export function InventoryPage() {
   const [adjType, setAdjType] = useState<StockMovementType>('adjustment_add');
   const [adjQty, setAdjQty] = useState('1');
   const [adjReorder, setAdjReorder] = useState('5');
+  const [adjStorageLocation, setAdjStorageLocation] = useState('');
   const [adjReason, setAdjReason] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -105,6 +108,11 @@ export function InventoryPage() {
       });
   }, [products, branchInventory, activeBranchId]);
 
+  const branchStorageZones = useMemo(
+    () => getBranchStorageLocations(activeBranch),
+    [activeBranch]
+  );
+
   const currentBranchStock = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allBranchStockRows.filter((row) => {
@@ -113,7 +121,9 @@ export function InventoryPage() {
       return (
         row.product.name.toLowerCase().includes(q) ||
         row.product.sku.toLowerCase().includes(q) ||
-        (row.product.barcode && row.product.barcode.toLowerCase().includes(q))
+        (row.product.barcode && row.product.barcode.toLowerCase().includes(q)) ||
+        (row.inventory?.storageLocation &&
+          row.inventory.storageLocation.toLowerCase().includes(q))
       );
     });
   }, [allBranchStockRows, search, onlyLowStock]);
@@ -140,11 +150,12 @@ export function InventoryPage() {
     [stockMovements, activeBranchId]
   );
 
-  const openAdjustFor = (productId: string, reorderLevel: number) => {
+  const openAdjustFor = (productId: string, reorderLevel: number, storageLocation = '') => {
     setAdjProductId(productId);
     setAdjType('adjustment_add');
     setAdjQty('1');
     setAdjReorder(String(reorderLevel));
+    setAdjStorageLocation(storageLocation);
     setAdjReason('');
     setShowAdjust(true);
   };
@@ -167,6 +178,7 @@ export function InventoryPage() {
     const headers = [
       'Branch Code',
       'Branch Name',
+      'Storage Location',
       'Product Name',
       'SKU',
       'Barcode',
@@ -185,6 +197,7 @@ export function InventoryPage() {
       return [
         branchCode,
         branchName,
+        row.inventory?.storageLocation || '',
         row.product.name,
         row.product.sku,
         row.product.barcode || '',
@@ -232,6 +245,7 @@ export function InventoryPage() {
         quantityDelta: delta,
         setExactQuantity: adjType === 'stock_count' ? numericQty : undefined,
         reorderLevel: Math.max(0, Number.parseInt(adjReorder || '5', 10)),
+        storageLocation: adjStorageLocation,
         reason: adjReason,
       });
       notify('success', 'Inventory Updated', `Stock movement recorded for ${prod.name}.`);
@@ -257,6 +271,7 @@ export function InventoryPage() {
     movementType: mode,
     qtyInput: mode === 'stock_count' ? String(row.qty) : '0',
     reorderInput: String(row.reorder),
+    storageLocation: row.inventory?.storageLocation || '',
   });
 
   const openBulkAdjustModal = () => {
@@ -390,6 +405,7 @@ export function InventoryPage() {
             reorderLevel: reorder,
             costPriceMinor: row.costPriceMinor,
             sellingPriceMinor: row.sellingPriceMinor,
+            storageLocation: row.storageLocation,
           };
         }),
       });
@@ -422,44 +438,24 @@ export function InventoryPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900 font-display">
             Branch Inventory — {activeBranch?.branchName} ({activeBranch?.branchCode})
           </h2>
-          <p className="text-xs text-slate-500 font-mono tabular-nums">
+          <p className="text-xs text-slate-500 font-mono tabular-nums mt-0.5">
             Total Branch Valuation (Cost): {formatMoney(stockStats.valuationMinor, sym)}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <div className="flex bg-slate-100 p-1 rounded-lg">
-            <button
-              type="button"
-              onClick={() => setTab('stock')}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                tab === 'stock' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              Stock Levels
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab('movements')}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-colors ${
-                tab === 'movements' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
-              }`}
-            >
-              Movement Ledger ({branchMovements.length})
-            </button>
-          </div>
+        <div className="flex flex-wrap items-center gap-2">
           {canExport && (
             <button
               type="button"
               onClick={handleExportCsv}
               title={`Export ${currentBranchStock.length} filtered inventory item(s) as CSV`}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               Export
@@ -470,7 +466,7 @@ export function InventoryPage() {
               <button
                 type="button"
                 onClick={openBulkAdjustModal}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
               >
                 <Layers className="w-3.5 h-3.5" />
                 Bulk Adjust
@@ -480,10 +476,14 @@ export function InventoryPage() {
                 onClick={() => {
                   const firstRow = allBranchStockRows[0];
                   if (firstRow) {
-                    openAdjustFor(firstRow.product.productId, firstRow.reorder);
+                    openAdjustFor(
+                      firstRow.product.productId,
+                      firstRow.reorder,
+                      firstRow.inventory?.storageLocation || ''
+                    );
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 whitespace-nowrap"
               >
                 <Plus className="w-3.5 h-3.5" />
                 Adjust Stock
@@ -493,12 +493,39 @@ export function InventoryPage() {
         </div>
       </div>
 
+      <div className="border-b border-slate-200 overflow-x-auto">
+        <nav className="flex items-center gap-1 min-w-max" aria-label="Inventory sections">
+          <button
+            type="button"
+            onClick={() => setTab('stock')}
+            className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              tab === 'stock'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+            }`}
+          >
+            Stock Levels
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('movements')}
+            className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              tab === 'movements'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+            }`}
+          >
+            Movement Ledger ({branchMovements.length})
+          </button>
+        </nav>
+      </div>
+
       {tab === 'stock' ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="bg-gradient-to-br from-sky-50/45 via-white to-white border border-sky-200/80 rounded-xl p-3.5">
-              <p className="text-xs font-semibold text-sky-950">Active Monitored SKUs</p>
-              <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-1">
+          <div className="bg-white border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+            <div className="p-3.5">
+              <p className="text-[11px] font-medium text-slate-500">Active Monitored SKUs</p>
+              <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-0.5">
                 {stockStats.totalSkus}
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5">
@@ -509,41 +536,31 @@ export function InventoryPage() {
             <button
               type="button"
               onClick={() => setOnlyLowStock((prev) => !prev)}
-              className={`text-left rounded-xl p-3.5 border transition-colors ${
-                stockStats.lowCount > 0
-                  ? 'bg-gradient-to-br from-rose-50/60 via-white to-white border-rose-200/90 hover:border-rose-300'
-                  : 'bg-gradient-to-br from-emerald-50/45 via-white to-white border-emerald-200/80'
-              }`}
+              className="text-left p-3.5 hover:bg-slate-50/80 transition-colors"
             >
               <div className="flex items-center justify-between gap-2">
-                <p
-                  className={`text-xs font-semibold ${
-                    stockStats.lowCount > 0 ? 'text-rose-950' : 'text-emerald-950'
-                  }`}
-                >
-                  Low Stock Alerts
-                </p>
+                <p className="text-[11px] font-medium text-slate-500">Low Stock Alerts</p>
                 {stockStats.lowCount > 0 && (
-                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
                 )}
               </div>
               <p
-                className={`text-lg font-bold font-mono tabular-nums mt-1 ${
+                className={`text-lg font-bold font-mono tabular-nums mt-0.5 ${
                   stockStats.lowCount > 0 ? 'text-rose-700' : 'text-emerald-700'
                 }`}
               >
                 {stockStats.lowCount} SKU(s)
               </p>
-              <p className="text-[11px] text-slate-600 mt-0.5 tabular-nums">
+              <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
                 {stockStats.lowCount > 0
                   ? `${stockStats.outCount} out of stock · Click to ${onlyLowStock ? 'show all' : 'filter low stock'}`
                   : 'All products are above reorder levels'}
               </p>
             </button>
 
-            <div className="bg-gradient-to-br from-emerald-50/45 via-white to-white border border-emerald-200/80 rounded-xl p-3.5">
-              <p className="text-xs font-semibold text-emerald-950">Total Cost Valuation</p>
-              <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-1">
+            <div className="p-3.5">
+              <p className="text-[11px] font-medium text-slate-500">Total Cost Valuation</p>
+              <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-0.5">
                 {formatMoney(stockStats.valuationMinor, sym)}
               </p>
               <p className="text-[11px] text-slate-500 mt-0.5">
@@ -552,15 +569,15 @@ export function InventoryPage() {
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5">
             <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search SKU, barcode, product name..."
-                className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg"
+                placeholder="Search SKU, barcode, product name, or storage zone/bin..."
+                className="w-full pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg"
               />
             </div>
             <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
@@ -579,13 +596,14 @@ export function InventoryPage() {
               <table className="w-full text-sm">
                 <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
                   <tr>
-                    <th className="text-left px-5 py-3 font-medium">Product</th>
-                    <th className="text-left px-5 py-3 font-medium">SKU</th>
-                    <th className="text-right px-5 py-3 font-medium">Available</th>
-                    <th className="text-right px-5 py-3 font-medium">Reorder Level</th>
-                    <th className="text-left px-5 py-3 font-medium">Stock Status</th>
-                    <th className="text-right px-5 py-3 font-medium">Cost Valuation</th>
-                    <th className="text-right px-5 py-3 font-medium">Action</th>
+                    <th className="text-left px-4 py-2.5 font-medium">Product</th>
+                    <th className="text-left px-4 py-2.5 font-medium">SKU</th>
+                    <th className="text-left px-4 py-2.5 font-medium">Zone / Bin</th>
+                    <th className="text-right px-4 py-2.5 font-medium">Available</th>
+                    <th className="text-right px-4 py-2.5 font-medium">Reorder Level</th>
+                    <th className="text-left px-4 py-2.5 font-medium">Stock Status</th>
+                    <th className="text-right px-4 py-2.5 font-medium">Cost Valuation</th>
+                    <th className="text-right px-4 py-2.5 font-medium">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -596,20 +614,25 @@ export function InventoryPage() {
                         key={row.product.productId}
                         className={
                           row.isOut
-                            ? 'bg-rose-50/60 hover:bg-rose-50/90 transition-colors'
+                            ? 'bg-rose-50/50 hover:bg-rose-50/80 transition-colors'
                             : row.isLow
-                              ? 'bg-amber-50/55 hover:bg-amber-50/85 transition-colors'
+                              ? 'bg-amber-50/45 hover:bg-amber-50/75 transition-colors'
                               : 'hover:bg-slate-50 transition-colors'
                         }
                       >
-                        <td className="px-5 py-3 text-xs font-semibold text-slate-900">
+                        <td className="px-4 py-2.5 text-xs font-semibold text-slate-900">
                           {row.product.name}
                         </td>
-                        <td className="px-5 py-3 font-mono text-xs text-slate-500">
+                        <td className="px-4 py-2.5 font-mono text-xs text-slate-500">
                           {row.product.sku}
                         </td>
+                        <td className="px-4 py-2.5 text-xs text-slate-600">
+                          {row.inventory?.storageLocation || (
+                            <span className="text-slate-400">Unassigned</span>
+                          )}
+                        </td>
                         <td
-                          className={`px-5 py-3 text-right font-mono text-xs font-bold tabular-nums ${
+                          className={`px-4 py-2.5 text-right font-mono text-xs font-bold tabular-nums ${
                             row.isOut
                               ? 'text-rose-700'
                               : row.isLow
@@ -619,16 +642,14 @@ export function InventoryPage() {
                         >
                           {row.qty} {row.product.unit || 'pcs'}
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs text-slate-500 tabular-nums">
+                        <td className="px-4 py-2.5 text-right font-mono text-xs text-slate-500 tabular-nums">
                           {row.reorder}
                         </td>
-                        <td className="px-5 py-3 text-xs">
+                        <td className="px-4 py-2.5 text-xs">
                           {row.isLow ? (
-                            <div
-                              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded font-semibold ${
-                                row.isOut
-                                  ? 'bg-rose-100 text-rose-800'
-                                  : 'bg-amber-100 text-amber-900'
+                            <span
+                              className={`inline-flex items-center gap-1 font-semibold ${
+                                row.isOut ? 'text-rose-700' : 'text-amber-700'
                               }`}
                             >
                               <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -637,23 +658,29 @@ export function InventoryPage() {
                                 {row.isOut
                                   ? ' · Out of stock'
                                   : deficit > 0
-                                    ? ` · ${deficit} below reorder`
+                                    ? ` · ${deficit} below`
                                     : ' · At reorder'}
                               </span>
-                            </div>
+                            </span>
                           ) : (
                             <span className="font-medium text-emerald-700">In Stock</span>
                           )}
                         </td>
-                        <td className="px-5 py-3 text-right font-mono text-xs tabular-nums text-slate-900">
+                        <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-900">
                           {formatMoney(row.valuationMinor, sym)}
                         </td>
-                        <td className="px-5 py-3 text-right">
+                        <td className="px-4 py-2.5 text-right">
                           {canAdjust ? (
                             <button
                               type="button"
-                              onClick={() => openAdjustFor(row.product.productId, row.reorder)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100"
+                              onClick={() =>
+                                openAdjustFor(
+                                  row.product.productId,
+                                  row.reorder,
+                                  row.inventory?.storageLocation || ''
+                                )
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap"
                             >
                               <ArrowDownUp className="w-3 h-3" />
                               Adjust
@@ -667,7 +694,7 @@ export function InventoryPage() {
                   })}
                   {currentBranchStock.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-5 py-10 text-center text-xs text-slate-500">
+                      <td colSpan={8} className="px-4 py-8 text-center text-xs text-slate-500">
                         No inventory rows match your filter.
                       </td>
                     </tr>
@@ -683,42 +710,42 @@ export function InventoryPage() {
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
                 <tr>
-                  <th className="text-left px-5 py-3 font-medium">Timestamp</th>
-                  <th className="text-left px-5 py-3 font-medium">Product</th>
-                  <th className="text-left px-5 py-3 font-medium">Type</th>
-                  <th className="text-right px-5 py-3 font-medium">Delta</th>
-                  <th className="text-right px-5 py-3 font-medium">Prev → New</th>
-                  <th className="text-left px-5 py-3 font-medium">Reason</th>
+                  <th className="text-left px-4 py-2.5 font-medium">Timestamp</th>
+                  <th className="text-left px-4 py-2.5 font-medium">Product</th>
+                  <th className="text-left px-4 py-2.5 font-medium">Type</th>
+                  <th className="text-right px-4 py-2.5 font-medium">Delta</th>
+                  <th className="text-right px-4 py-2.5 font-medium">Prev → New</th>
+                  <th className="text-left px-4 py-2.5 font-medium">Reason</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {branchMovements.map((m) => (
                   <tr key={m.movementId} className="hover:bg-slate-50">
-                    <td className="px-5 py-3 font-mono text-xs text-slate-500">
+                    <td className="px-4 py-2.5 font-mono text-xs text-slate-500">
                       {formatDateTime(m.createdAt)}
                     </td>
-                    <td className="px-5 py-3 text-xs font-medium text-slate-900">
+                    <td className="px-4 py-2.5 text-xs font-medium text-slate-900">
                       {productMap.get(m.productId)?.name || m.productId}
                     </td>
-                    <td className="px-5 py-3 text-xs capitalize text-slate-600">
+                    <td className="px-4 py-2.5 text-xs capitalize text-slate-600">
                       {m.movementType.replace('_', ' ')}
                     </td>
                     <td
-                      className={`px-5 py-3 text-right font-mono text-xs font-semibold tabular-nums ${
+                      className={`px-4 py-2.5 text-right font-mono text-xs font-semibold tabular-nums ${
                         m.quantity >= 0 ? 'text-emerald-700' : 'text-rose-700'
                       }`}
                     >
                       {m.quantity >= 0 ? `+${m.quantity}` : m.quantity}
                     </td>
-                    <td className="px-5 py-3 text-right font-mono text-xs tabular-nums text-slate-600">
+                    <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-600">
                       {m.previousQuantity} → {m.newQuantity}
                     </td>
-                    <td className="px-5 py-3 text-xs text-slate-500">{m.reason || '—'}</td>
+                    <td className="px-4 py-2.5 text-xs text-slate-500">{m.reason || '—'}</td>
                   </tr>
                 ))}
                 {branchMovements.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-xs text-slate-500">
+                    <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500">
                       No stock movements recorded for this branch yet.
                     </td>
                   </tr>
@@ -760,7 +787,10 @@ export function InventoryPage() {
                   const nextId = e.target.value;
                   setAdjProductId(nextId);
                   const match = allBranchStockRows.find((r) => r.product.productId === nextId);
-                  if (match) setAdjReorder(String(match.reorder));
+                  if (match) {
+                    setAdjReorder(String(match.reorder));
+                    setAdjStorageLocation(match.inventory?.storageLocation || '');
+                  }
                 }}
                 className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
               >
@@ -816,6 +846,26 @@ export function InventoryPage() {
                   className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1">
+                Storage Zone / Bin Location
+              </label>
+              <input
+                type="text"
+                list="branch-storage-zones-adjust"
+                maxLength={80}
+                value={adjStorageLocation}
+                onChange={(e) => setAdjStorageLocation(e.target.value)}
+                placeholder="e.g., Main Warehouse · Shelf A2"
+                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+              />
+              <datalist id="branch-storage-zones-adjust">
+                {branchStorageZones.map((zone) => (
+                  <option key={zone} value={zone} />
+                ))}
+              </datalist>
             </div>
 
             <div>
@@ -1009,6 +1059,7 @@ export function InventoryPage() {
                     <th className="text-left px-3 py-2.5 font-medium">Adjustment Mode</th>
                     <th className="text-right px-3 py-2.5 font-medium">Qty / Count</th>
                     <th className="text-right px-3 py-2.5 font-medium">Reorder Level</th>
+                    <th className="text-left px-3 py-2.5 font-medium">Zone / Bin</th>
                     <th className="text-right px-3 py-2.5 font-medium">Resulting Qty</th>
                     <th className="text-right px-4 py-2.5 font-medium">Remove</th>
                   </tr>
@@ -1094,6 +1145,24 @@ export function InventoryPage() {
                             className="w-20 px-2 py-1 text-right font-mono tabular-nums border border-slate-200 rounded-md"
                           />
                         </td>
+                        <td className="px-3 py-2.5">
+                          <input
+                            type="text"
+                            list="branch-storage-zones-adjust"
+                            maxLength={80}
+                            value={row.storageLocation}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setBulkRows((prev) =>
+                                prev.map((r) =>
+                                  r.productId === row.productId ? { ...r, storageLocation: val } : r
+                                )
+                              );
+                            }}
+                            placeholder="Bin / Zone"
+                            className="w-32 px-2 py-1 text-xs border border-slate-200 rounded-md"
+                          />
+                        </td>
                         <td
                           className={`px-3 py-2.5 text-right font-mono tabular-nums font-semibold ${
                             isInvalidNeg
@@ -1126,7 +1195,7 @@ export function InventoryPage() {
                   })}
                   {bulkRows.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="px-5 py-10 text-center text-xs text-slate-500">
+                      <td colSpan={8} className="px-5 py-10 text-center text-xs text-slate-500">
                         No products queued. Use the quick-load buttons or add products above.
                       </td>
                     </tr>

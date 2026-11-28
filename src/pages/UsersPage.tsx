@@ -542,13 +542,13 @@ export default function UsersPage() {
   const pendingInvites = invitations.filter((i) => i.status === 'pending');
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 font-display">
+          <h2 className="text-lg font-bold text-slate-900 font-display">
             Staff Accounts & Access
           </h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-xs text-slate-500">
             Create staff accounts manually with login passwords, role permissions, branch access, and status controls.
           </p>
         </div>
@@ -558,18 +558,18 @@ export default function UsersPage() {
               type="button"
               disabled={!staffQuotaAllowed}
               onClick={openCreateModal}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-semibold whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold whitespace-nowrap shrink-0"
             >
-              <UserPlus className="w-4 h-4" />
+              <UserPlus className="w-3.5 h-3.5" />
               Create Staff User
             </button>
             <button
               type="button"
               disabled={!staffQuotaAllowed}
               onClick={openInviteModal}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 text-sm font-medium whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 text-xs font-medium whitespace-nowrap shrink-0"
             >
-              <MailPlus className="w-4 h-4 text-slate-500" />
+              <MailPlus className="w-3.5 h-3.5 text-slate-500" />
               Google Invite Link
             </button>
           </div>
@@ -663,7 +663,7 @@ export default function UsersPage() {
       )}
 
       {/* Search */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-3">
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -671,7 +671,7 @@ export default function UsersPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search staff by name, email, phone, or assigned role..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg"
+            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
           />
         </div>
       </div>
@@ -682,45 +682,45 @@ export default function UsersPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                <th className="py-3 px-4">Staff Member</th>
-                <th className="py-3 px-4">Role</th>
-                <th className="py-3 px-4">Assigned Branches</th>
-                <th className="py-3 px-4">Overrides</th>
-                <th className="py-3 px-4">Last Verified Login</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-2.5 px-4">Staff Member</th>
+                <th className="py-2.5 px-4">Role</th>
+                <th className="py-2.5 px-4">Assigned Branches</th>
+                <th className="py-2.5 px-4">Overrides</th>
+                <th className="py-2.5 px-4">Last Verified Login</th>
+                <th className="py-2.5 px-4">Status</th>
+                <th className="py-2.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-slate-100 text-xs">
               {filteredUsers.map((u) => {
                 const isSelf = u.uid === userProfile?.uid;
                 const overrideCount =
                   (u.grantedPermissions?.length || 0) + (u.deniedPermissions?.length || 0);
                 return (
                   <tr key={u.uid} className="hover:bg-slate-50/70">
-                    <td className="py-3 px-4">
+                    <td className="py-2.5 px-4">
                       <p className="font-semibold text-slate-900">
                         {u.fullName}{' '}
                         {isSelf && <span className="text-xs text-emerald-700">(You)</span>}
                       </p>
-                      <p className="text-xs text-slate-500 font-mono">{u.email}</p>
+                      <p className="text-[11px] text-slate-500 font-mono">{u.email}</p>
                       {u.phone && <p className="text-[11px] text-slate-400 font-mono">{u.phone}</p>}
                     </td>
-                    <td className="py-3 px-4 font-medium text-slate-800">
+                    <td className="py-2.5 px-4 font-medium text-slate-800">
                       {roleMap.get(u.roleId) || u.roleId}
                     </td>
-                    <td className="py-3 px-4 text-xs text-slate-600 max-w-[240px]">
+                    <td className="py-2.5 px-4 text-xs text-slate-600 max-w-[240px]">
                       {u.branchIds.map((id) => branchMap.get(id) || id).join(', ') || 'Org-wide'}
                     </td>
-                    <td className="py-3 px-4 text-xs font-mono text-slate-600">
+                    <td className="py-2.5 px-4 text-xs font-mono text-slate-600">
                       {overrideCount > 0
                         ? `+${u.grantedPermissions?.length || 0} / -${u.deniedPermissions?.length || 0}`
                         : 'Role default'}
                     </td>
-                    <td className="py-3 px-4 text-xs font-mono text-slate-500">
+                    <td className="py-2.5 px-4 text-xs font-mono text-slate-500">
                       {formatDateTime(u.lastLogin)}
                     </td>
-                    <td className="py-3 px-4">
+                    <td className="py-2.5 px-4">
                       <span
                         className={`text-xs font-semibold capitalize ${
                           u.accountStatus === 'active' ? 'text-emerald-700' : 'text-rose-700'
@@ -729,7 +729,7 @@ export default function UsersPage() {
                         {u.accountStatus}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-right">
+                    <td className="py-2.5 px-4 text-right">
                       <div className="inline-flex items-center gap-1.5">
                         {canEdit && (
                           <button

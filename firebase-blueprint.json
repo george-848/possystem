@@ -43,6 +43,7 @@
         "email": { "type": "string", "maxLength": 160 },
         "managerName": { "type": "string", "maxLength": 120 },
         "operatingHours": { "type": "string", "maxLength": 120 },
+        "storageLocations": { "type": "array" },
         "status": { "type": "string", "enum": ["active", "suspended"] },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -178,6 +179,7 @@
         "reorderLevel": { "type": "number" },
         "costPriceMinor": { "type": "number" },
         "sellingPriceMinor": { "type": "number" },
+        "storageLocation": { "type": "string", "maxLength": 80 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["inventoryId", "organizationId", "branchId", "productId", "quantityAvailable", "reorderLevel", "costPriceMinor", "sellingPriceMinor", "updatedAt"]
@@ -366,6 +368,11 @@
         "organizationId": { "type": "string", "maxLength": 128 },
         "sourceBranchId": { "type": "string", "maxLength": 128 },
         "destinationBranchId": { "type": "string", "maxLength": 128 },
+        "sourceLocation": { "type": "string", "maxLength": 120 },
+        "destinationLocation": { "type": "string", "maxLength": 120 },
+        "currentTransitLocation": { "type": "string", "maxLength": 160 },
+        "dispatchCarrier": { "type": "string", "maxLength": 120 },
+        "estimatedArrival": { "type": "string", "maxLength": 64 },
         "status": { "type": "string", "enum": ["draft", "pending_approval", "approved", "dispatched", "partially_received", "received", "rejected", "cancelled"] },
         "notes": { "type": "string", "maxLength": 400 },
         "requestedBy": { "type": "string", "maxLength": 128 },
@@ -387,6 +394,8 @@
         "organizationId": { "type": "string", "maxLength": 128 },
         "productId": { "type": "string", "maxLength": 128 },
         "productName": { "type": "string", "maxLength": 180 },
+        "sourceLocation": { "type": "string", "maxLength": 80 },
+        "destinationLocation": { "type": "string", "maxLength": 80 },
         "requestedQuantity": { "type": "number" },
         "receivedQuantity": { "type": "number" },
         "damagedQuantity": { "type": "number" }

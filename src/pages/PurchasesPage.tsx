@@ -329,13 +329,13 @@ export default function PurchasesPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 font-display">
+          <h2 className="text-lg font-bold text-slate-900 font-display">
             Purchases & Goods Receiving
           </h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-xs text-slate-500">
             Issue branch purchase orders, approve supplier invoices, and atomically receive goods into stock.
           </p>
         </div>
@@ -343,16 +343,16 @@ export default function PurchasesPage() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
             New Purchase Order
           </button>
         )}
       </div>
 
       {/* Filters */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col md:flex-row gap-3">
+      <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row gap-2.5">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -360,13 +360,13 @@ export default function PurchasesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search PO number, supplier, or invoice..."
-            className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
           />
         </div>
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+          className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
         >
           <option value="all">All Authorized Branches</option>
           {authorizedBranches.map((b) => (
@@ -378,7 +378,7 @@ export default function PurchasesPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+          className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
         >
           <option value="all">All Statuses</option>
           <option value="draft">Draft</option>
@@ -395,21 +395,21 @@ export default function PurchasesPage() {
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                <th className="py-3 px-4">PO Number</th>
-                <th className="py-3 px-4">Supplier / Invoice</th>
-                <th className="py-3 px-4">Branch</th>
-                <th className="py-3 px-4 text-right">Total</th>
-                <th className="py-3 px-4 text-right">Paid</th>
-                <th className="py-3 px-4 text-right">Balance</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-2.5 px-4">PO Number</th>
+                <th className="py-2.5 px-4">Supplier / Invoice</th>
+                <th className="py-2.5 px-4">Branch</th>
+                <th className="py-2.5 px-4 text-right">Total</th>
+                <th className="py-2.5 px-4 text-right">Paid</th>
+                <th className="py-2.5 px-4 text-right">Balance</th>
+                <th className="py-2.5 px-4">Status</th>
+                <th className="py-2.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
+            <tbody className="divide-y divide-slate-100 text-xs">
               {filteredPurchases.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-500">
-                    <ClipboardList className="w-8 h-8 mx-auto text-slate-300 mb-2" />
+                  <td colSpan={8} className="py-10 text-center text-slate-500">
+                    <ClipboardList className="w-7 h-7 mx-auto text-slate-300 mb-2" />
                     No purchase orders found.
                   </td>
                 </tr>
@@ -418,38 +418,38 @@ export default function PurchasesPage() {
                   const balance = Math.max(0, po.totalMinor - po.paidMinor);
                   return (
                     <tr key={po.purchaseId} className="hover:bg-slate-50/70">
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-4">
                         <p className="font-mono font-semibold text-slate-900">{po.purchaseNumber}</p>
-                        <p className="text-xs text-slate-500 font-mono">
+                        <p className="text-[11px] text-slate-500 font-mono">
                           {formatDateTime(po.createdAt)}
                         </p>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-4">
                         <p className="font-medium text-slate-900">{po.supplierName || po.supplierId}</p>
-                        <p className="text-xs text-slate-500 font-mono">
+                        <p className="text-[11px] text-slate-500 font-mono">
                           Inv: {po.invoiceNumber || '—'}
                         </p>
                       </td>
-                      <td className="py-3 px-4 text-xs text-slate-700">
+                      <td className="py-2.5 px-4 text-xs text-slate-700">
                         {branchMap.get(po.branchId) || po.branchId}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
                         {formatMoney(po.totalMinor, currency)}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums text-emerald-700">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-emerald-700">
                         {formatMoney(po.paidMinor, currency)}
                       </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums">
                         <span className={balance > 0 ? 'text-amber-700 font-medium' : 'text-slate-500'}>
                           {formatMoney(balance, currency)}
                         </span>
                       </td>
-                      <td className="py-3 px-4">
+                      <td className="py-2.5 px-4">
                         <span className={`text-xs font-semibold capitalize ${statusColor(po.status)}`}>
                           {po.status.replace('_', ' ')}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-2.5 px-4 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"

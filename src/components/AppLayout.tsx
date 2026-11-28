@@ -47,215 +47,33 @@ interface NavItem {
   icon: React.ComponentType<{ className?: string }>;
   permission: string;
   section: string;
-  iconIdleClass: string;
-  iconActiveClass: string;
-  rowActiveClass: string;
+  isPlatform?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  {
-    to: '/dashboard',
-    label: 'Dashboard',
-    icon: LayoutDashboard,
-    permission: 'dashboard.view',
-    section: 'Core',
-    iconIdleClass: 'bg-emerald-50 text-emerald-600',
-    iconActiveClass: 'bg-emerald-600 text-white shadow-xs',
-    rowActiveClass: 'bg-emerald-50/90 text-emerald-950 font-semibold',
-  },
-  {
-    to: '/pos',
-    label: 'POS Terminal',
-    icon: ShoppingCart,
-    permission: 'sales.create',
-    section: 'Core',
-    iconIdleClass: 'bg-teal-50 text-teal-600',
-    iconActiveClass: 'bg-teal-600 text-white shadow-xs',
-    rowActiveClass: 'bg-teal-50/90 text-teal-950 font-semibold',
-  },
-  {
-    to: '/cash-register',
-    label: 'Cash Register',
-    icon: Wallet,
-    permission: 'cashSessions.view',
-    section: 'Core',
-    iconIdleClass: 'bg-amber-50 text-amber-600',
-    iconActiveClass: 'bg-amber-600 text-white shadow-xs',
-    rowActiveClass: 'bg-amber-50/90 text-amber-950 font-semibold',
-  },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view', section: 'Core' },
+  { to: '/pos', label: 'POS Terminal', icon: ShoppingCart, permission: 'sales.create', section: 'Core' },
+  { to: '/cash-register', label: 'Cash Register', icon: Wallet, permission: 'cashSessions.view', section: 'Core' },
 
-  {
-    to: '/products',
-    label: 'Products & Catalog',
-    icon: Package,
-    permission: 'products.view',
-    section: 'Catalog & Stock',
-    iconIdleClass: 'bg-indigo-50 text-indigo-600',
-    iconActiveClass: 'bg-indigo-600 text-white shadow-xs',
-    rowActiveClass: 'bg-indigo-50/90 text-indigo-950 font-semibold',
-  },
-  {
-    to: '/categories',
-    label: 'Categories',
-    icon: Tags,
-    permission: 'products.view',
-    section: 'Catalog & Stock',
-    iconIdleClass: 'bg-violet-50 text-violet-600',
-    iconActiveClass: 'bg-violet-600 text-white shadow-xs',
-    rowActiveClass: 'bg-violet-50/90 text-violet-950 font-semibold',
-  },
-  {
-    to: '/inventory',
-    label: 'Branch Inventory',
-    icon: Boxes,
-    permission: 'inventory.view',
-    section: 'Catalog & Stock',
-    iconIdleClass: 'bg-sky-50 text-sky-600',
-    iconActiveClass: 'bg-sky-600 text-white shadow-xs',
-    rowActiveClass: 'bg-sky-50/90 text-sky-950 font-semibold',
-  },
-  {
-    to: '/transfers',
-    label: 'Stock Transfers',
-    icon: ArrowLeftRight,
-    permission: 'inventory.transfer',
-    section: 'Catalog & Stock',
-    iconIdleClass: 'bg-cyan-50 text-cyan-600',
-    iconActiveClass: 'bg-cyan-600 text-white shadow-xs',
-    rowActiveClass: 'bg-cyan-50/90 text-cyan-950 font-semibold',
-  },
+  { to: '/products', label: 'Products & Catalog', icon: Package, permission: 'products.view', section: 'Catalog & Stock' },
+  { to: '/categories', label: 'Categories', icon: Tags, permission: 'products.view', section: 'Catalog & Stock' },
+  { to: '/inventory', label: 'Branch Inventory', icon: Boxes, permission: 'inventory.view', section: 'Catalog & Stock' },
+  { to: '/transfers', label: 'Stock Transfers', icon: ArrowLeftRight, permission: 'inventory.transfer', section: 'Catalog & Stock' },
 
-  {
-    to: '/sales',
-    label: 'Sales & Receipts',
-    icon: ReceiptText,
-    permission: 'sales.view',
-    section: 'Transactions',
-    iconIdleClass: 'bg-sky-50 text-sky-600',
-    iconActiveClass: 'bg-sky-600 text-white shadow-xs',
-    rowActiveClass: 'bg-sky-50/90 text-sky-950 font-semibold',
-  },
-  {
-    to: '/refunds',
-    label: 'Returns & Refunds',
-    icon: RotateCcw,
-    permission: 'sales.view',
-    section: 'Transactions',
-    iconIdleClass: 'bg-rose-50 text-rose-600',
-    iconActiveClass: 'bg-rose-600 text-white shadow-xs',
-    rowActiveClass: 'bg-rose-50/90 text-rose-950 font-semibold',
-  },
-  {
-    to: '/purchases',
-    label: 'Purchases',
-    icon: ClipboardList,
-    permission: 'purchases.view',
-    section: 'Transactions',
-    iconIdleClass: 'bg-orange-50 text-orange-600',
-    iconActiveClass: 'bg-orange-600 text-white shadow-xs',
-    rowActiveClass: 'bg-orange-50/90 text-orange-950 font-semibold',
-  },
-  {
-    to: '/suppliers',
-    label: 'Suppliers',
-    icon: Truck,
-    permission: 'suppliers.view',
-    section: 'Transactions',
-    iconIdleClass: 'bg-cyan-50 text-cyan-600',
-    iconActiveClass: 'bg-cyan-600 text-white shadow-xs',
-    rowActiveClass: 'bg-cyan-50/90 text-cyan-950 font-semibold',
-  },
-  {
-    to: '/customers',
-    label: 'Customers',
-    icon: UserCheck,
-    permission: 'customers.view',
-    section: 'Transactions',
-    iconIdleClass: 'bg-teal-50 text-teal-600',
-    iconActiveClass: 'bg-teal-600 text-white shadow-xs',
-    rowActiveClass: 'bg-teal-50/90 text-teal-950 font-semibold',
-  },
-  {
-    to: '/expenses',
-    label: 'Expenses',
-    icon: CreditCard,
-    permission: 'expenses.view',
-    section: 'Transactions',
-    iconIdleClass: 'bg-red-50 text-red-600',
-    iconActiveClass: 'bg-red-600 text-white shadow-xs',
-    rowActiveClass: 'bg-red-50/90 text-red-950 font-semibold',
-  },
+  { to: '/sales', label: 'Sales & Receipts', icon: ReceiptText, permission: 'sales.view', section: 'Transactions' },
+  { to: '/refunds', label: 'Returns & Refunds', icon: RotateCcw, permission: 'sales.view', section: 'Transactions' },
+  { to: '/purchases', label: 'Purchases', icon: ClipboardList, permission: 'purchases.view', section: 'Transactions' },
+  { to: '/suppliers', label: 'Suppliers', icon: Truck, permission: 'suppliers.view', section: 'Transactions' },
+  { to: '/customers', label: 'Customers', icon: UserCheck, permission: 'customers.view', section: 'Transactions' },
+  { to: '/expenses', label: 'Expenses', icon: CreditCard, permission: 'expenses.view', section: 'Transactions' },
 
-  {
-    to: '/reports',
-    label: 'Reports & Analytics',
-    icon: BarChart3,
-    permission: 'reports.view',
-    section: 'Administration',
-    iconIdleClass: 'bg-violet-50 text-violet-600',
-    iconActiveClass: 'bg-violet-600 text-white shadow-xs',
-    rowActiveClass: 'bg-violet-50/90 text-violet-950 font-semibold',
-  },
-  {
-    to: '/branches',
-    label: 'Branches',
-    icon: Store,
-    permission: 'branches.view',
-    section: 'Administration',
-    iconIdleClass: 'bg-emerald-50 text-emerald-600',
-    iconActiveClass: 'bg-emerald-600 text-white shadow-xs',
-    rowActiveClass: 'bg-emerald-50/90 text-emerald-950 font-semibold',
-  },
-  {
-    to: '/users',
-    label: 'Staff & Access',
-    icon: Users,
-    permission: 'users.view',
-    section: 'Administration',
-    iconIdleClass: 'bg-indigo-50 text-indigo-600',
-    iconActiveClass: 'bg-indigo-600 text-white shadow-xs',
-    rowActiveClass: 'bg-indigo-50/90 text-indigo-950 font-semibold',
-  },
-  {
-    to: '/roles',
-    label: 'Roles & Permissions',
-    icon: ShieldCheck,
-    permission: 'roles.view',
-    section: 'Administration',
-    iconIdleClass: 'bg-teal-50 text-teal-600',
-    iconActiveClass: 'bg-teal-600 text-white shadow-xs',
-    rowActiveClass: 'bg-teal-50/90 text-teal-950 font-semibold',
-  },
-  {
-    to: '/audit-logs',
-    label: 'Audit Logs',
-    icon: FileSpreadsheet,
-    permission: 'auditLogs.view',
-    section: 'Administration',
-    iconIdleClass: 'bg-amber-50 text-amber-600',
-    iconActiveClass: 'bg-amber-600 text-white shadow-xs',
-    rowActiveClass: 'bg-amber-50/90 text-amber-950 font-semibold',
-  },
-  {
-    to: '/settings',
-    label: 'System Settings',
-    icon: Settings,
-    permission: 'settings.view',
-    section: 'Administration',
-    iconIdleClass: 'bg-slate-100 text-slate-700',
-    iconActiveClass: 'bg-slate-800 text-white shadow-xs',
-    rowActiveClass: 'bg-slate-100 text-slate-950 font-semibold',
-  },
-  {
-    to: '/billing',
-    label: 'Plan & Billing',
-    icon: Crown,
-    permission: 'settings.view',
-    section: 'Administration',
-    iconIdleClass: 'bg-emerald-50 text-emerald-700',
-    iconActiveClass: 'bg-emerald-700 text-white shadow-xs',
-    rowActiveClass: 'bg-emerald-50/90 text-emerald-950 font-semibold',
-  },
+  { to: '/reports', label: 'Reports & Analytics', icon: BarChart3, permission: 'reports.view', section: 'Administration' },
+  { to: '/branches', label: 'Branches', icon: Store, permission: 'branches.view', section: 'Administration' },
+  { to: '/users', label: 'Staff & Access', icon: Users, permission: 'users.view', section: 'Administration' },
+  { to: '/roles', label: 'Roles & Permissions', icon: ShieldCheck, permission: 'roles.view', section: 'Administration' },
+  { to: '/audit-logs', label: 'Audit Logs', icon: FileSpreadsheet, permission: 'auditLogs.view', section: 'Administration' },
+  { to: '/settings', label: 'System Settings', icon: Settings, permission: 'settings.view', section: 'Administration' },
+  { to: '/billing', label: 'Plan & Billing', icon: Crown, permission: 'settings.view', section: 'Administration' },
 ];
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -312,9 +130,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         icon: ShieldAlert,
         permission: 'dashboard.view',
         section: 'Platform Owner',
-        iconIdleClass: 'bg-slate-900 text-amber-400',
-        iconActiveClass: 'bg-slate-900 text-white shadow-xs',
-        rowActiveClass: 'bg-slate-900 text-white font-semibold',
+        isPlatform: true,
       });
     }
     return base;
@@ -468,11 +284,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   const sidebarContent = (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200 w-64">
-      <div className="px-4 py-3.5 border-b border-slate-200 shrink-0 space-y-2.5">
-        <div className="flex items-center gap-3">
+    <div className="flex flex-col h-full bg-white border-r border-slate-200 w-60">
+      <div className="px-3.5 py-3 border-b border-slate-200 shrink-0 space-y-2">
+        <div className="flex items-center gap-2.5">
           {safeOrgLogo && !logoError ? (
-            <div className="w-9 h-9 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
+            <div className="w-8 h-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
               <img
                 src={safeOrgLogo}
                 alt={organization?.businessName || 'Organization Logo'}
@@ -482,21 +298,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               />
             </div>
           ) : (
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white shrink-0 shadow-xs">
+            <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white shrink-0">
               <Building2 className="w-4 h-4" />
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-bold text-slate-900 truncate font-display">
-              {organization?.businessName || 'Multi-Branch POS System'}
+            <p className="text-[13px] font-bold text-slate-900 truncate font-display leading-tight">
+              {organization?.businessName || 'Multi-Branch POS'}
             </p>
-            <p className="text-[11px] text-slate-500 truncate flex items-center gap-1.5">
-              <span>{userRole?.name || 'Retail Operations'}</span>
-              {entitlements && (
-                <span className="font-mono text-emerald-700 font-semibold">
-                  · {entitlements.plan.name}
-                </span>
-              )}
+            <p className="text-[11px] text-slate-500 truncate">
+              {userRole?.name || 'Operations'}
+              {entitlements && ` · ${entitlements.plan.name}`}
             </p>
           </div>
         </div>
@@ -538,13 +350,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-3.5">
         {sections.map(([sectionName, items]) => (
           <div key={sectionName}>
-            <p className="px-3 mb-1.5 text-[11px] font-semibold text-slate-400 tracking-wide">
+            <p className="px-2.5 mb-1 text-[11px] font-semibold text-slate-400">
               {sectionName}
             </p>
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {items.map((item) => {
                 const Icon = item.icon;
                 const reqFeature = ROUTE_FEATURE_REQUIREMENTS[item.to];
@@ -555,22 +367,26 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     to={item.to}
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
-                      `group flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                      `group flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] transition-colors whitespace-nowrap ${
                         isActive
-                          ? item.rowActiveClass
-                          : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                          ? item.isPlatform
+                            ? 'bg-slate-900 text-white font-semibold'
+                            : 'bg-emerald-50 text-emerald-900 font-semibold'
+                          : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                       }`
                     }
                   >
                     {({ isActive }) => (
                       <>
-                        <span
-                          className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105 ${
-                            isActive ? item.iconActiveClass : item.iconIdleClass
+                        <Icon
+                          className={`w-4 h-4 shrink-0 transition-colors ${
+                            isActive
+                              ? item.isPlatform
+                                ? 'text-emerald-400'
+                                : 'text-emerald-600'
+                              : 'text-slate-400 group-hover:text-slate-700'
                           }`}
-                        >
-                          <Icon className="w-4 h-4 shrink-0" />
-                        </span>
+                        />
                         <span className="truncate flex-1">{item.label}</span>
                         {isLocked && (
                           <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -585,8 +401,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
 
-      <div className="p-3 border-t border-slate-200 space-y-2 shrink-0">
-        <div className="px-2 py-1.5">
+      <div className="px-3 py-2.5 border-t border-slate-200 space-y-1.5 shrink-0">
+        <div className="px-1.5 py-0.5">
           <p className="text-xs font-semibold text-slate-900 truncate">
             {userProfile?.fullName}
           </p>
@@ -595,11 +411,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <button
           type="button"
           onClick={() => void logout()}
-          className="group w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-sm font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
+          className="group w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
         >
-          <span className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 transition-colors group-hover:bg-rose-600 group-hover:text-white">
-            <LogOut className="w-4 h-4" />
-          </span>
+          <LogOut className="w-4 h-4 text-slate-400 group-hover:text-rose-600 shrink-0" />
           Sign Out
         </button>
       </div>
@@ -626,25 +440,25 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="no-print h-16 bg-white border-b border-slate-200 px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-30">
+        <header className="no-print h-14 bg-white border-b border-slate-200 px-4 lg:px-5 flex items-center justify-between gap-4 sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+              className="lg:hidden p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
               aria-label="Open navigation menu"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="min-w-0">
-              <h1 className="text-base font-semibold text-slate-900 truncate">
+            <div className="flex items-baseline gap-2.5 min-w-0">
+              <h1 className="text-[15px] font-semibold text-slate-900 truncate font-display">
                 {currentPageLabel}
               </h1>
-              <p className="text-xs text-slate-500 truncate hidden sm:block">
+              <span className="text-xs text-slate-400 hidden sm:inline truncate">
                 {activeBranch
-                  ? `${activeBranch.branchName} · ${activeBranch.branchCode}`
-                  : 'Select Branch'}
-              </p>
+                  ? `· ${activeBranch.branchName} (${activeBranch.branchCode})`
+                  : ''}
+              </span>
             </div>
           </div>
 
@@ -807,7 +621,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
-        <main className="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 p-3.5 lg:p-5 max-w-[1600px] w-full mx-auto">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 6 }}

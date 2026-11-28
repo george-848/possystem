@@ -20,14 +20,7 @@ import { formatDateTime } from '../lib/money';
 import { createCategory, updateCategory } from '../services/catalogService';
 import type { Category } from '../types/pos';
 
-const CATEGORY_SWATCHES = [
-  'bg-emerald-50 text-emerald-700 border-emerald-200',
-  'bg-indigo-50 text-indigo-700 border-indigo-200',
-  'bg-amber-50 text-amber-700 border-amber-200',
-  'bg-sky-50 text-sky-700 border-sky-200',
-  'bg-violet-50 text-violet-700 border-violet-200',
-  'bg-rose-50 text-rose-700 border-rose-200',
-];
+const CATEGORY_SWATCH = 'bg-emerald-50 text-emerald-700 border-emerald-200';
 
 export default function CategoriesPage() {
   const { organization, activeBranchId, hasPermission } = useAuth();
@@ -156,11 +149,11 @@ export default function CategoriesPage() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 font-display">
+          <h2 className="text-lg font-bold text-slate-900 font-display">
             Product Categories
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
@@ -170,7 +163,7 @@ export default function CategoriesPage() {
         <div className="flex items-center gap-2 shrink-0">
           <Link
             to="/products"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
           >
             <Package className="w-3.5 h-3.5 text-slate-500" />
             View Products
@@ -179,7 +172,7 @@ export default function CategoriesPage() {
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 whitespace-nowrap"
             >
               <FolderPlus className="w-3.5 h-3.5" />
               New Category
@@ -189,80 +182,52 @@ export default function CategoriesPage() {
       </div>
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
-          className="bg-white border border-slate-200 rounded-xl p-4"
-        >
+      <div className="bg-white border border-slate-200 rounded-xl grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200">
+        <div className="p-3.5">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-medium">Total Categories</span>
-            <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <Tags className="w-3.5 h-3.5" />
-            </span>
+            <Tags className="w-3.5 h-3.5 text-emerald-600" />
           </div>
-          <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-2">
+          <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             {summary.total}
           </p>
           <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
             {summary.activeCount} active · {summary.archivedCount} archived
           </p>
-        </motion.div>
+        </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25, delay: 0.05 }}
-          className="bg-white border border-slate-200 rounded-xl p-4"
-        >
+        <div className="p-3.5">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-medium">Categorized SKUs</span>
-            <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <Package className="w-3.5 h-3.5" />
-            </span>
+            <Package className="w-3.5 h-3.5 text-slate-500" />
           </div>
-          <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-2">
+          <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             {summary.categorizedProducts}
           </p>
           <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
             {uncategorizedCount} uncategorized product(s)
           </p>
-        </motion.div>
+        </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25, delay: 0.1 }}
-          className="bg-white border border-slate-200 rounded-xl p-4"
-        >
+        <div className="p-3.5">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-medium">Active in POS Tabs</span>
-            <span className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center">
-              <Boxes className="w-3.5 h-3.5" />
-            </span>
+            <Boxes className="w-3.5 h-3.5 text-slate-500" />
           </div>
-          <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-2">
+          <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             {summary.activeCount}
           </p>
           <p className="text-[11px] text-slate-500 mt-0.5">
             Visible in terminal filter bar
           </p>
-        </motion.div>
+        </div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25, delay: 0.15 }}
-          className="bg-white border border-slate-200 rounded-xl p-4"
-        >
+        <div className="p-3.5">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-medium">Catalog Coverage</span>
-            <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
-              <Tags className="w-3.5 h-3.5" />
-            </span>
+            <Tags className="w-3.5 h-3.5 text-emerald-600" />
           </div>
-          <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-2">
+          <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             {products.length > 0
               ? `${Math.round((summary.categorizedProducts / products.length) * 100)}%`
               : '0%'}
@@ -270,36 +235,36 @@ export default function CategoriesPage() {
           <p className="text-[11px] text-slate-500 mt-0.5 tabular-nums">
             {products.length} total catalog items
           </p>
-        </motion.div>
+        </div>
       </div>
 
-      {/* Search & Filter Bar */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search categories by name or description..."
-            className="w-full pl-9 pr-3 py-2 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
-          />
-        </div>
-        <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+      {/* Search & Underline Filter Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-2">
+        <div className="flex items-center gap-1">
           {(['all', 'active', 'archived'] as const).map((tab) => (
             <button
               key={tab}
               type="button"
               onClick={() => setStatusFilter(tab)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors capitalize whitespace-nowrap ${
+              className={`px-3 py-1.5 text-xs font-semibold border-b-2 -mb-2.5 transition-colors capitalize whitespace-nowrap shrink-0 ${
                 statusFilter === tab
-                  ? 'bg-white text-slate-900 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'border-emerald-600 text-emerald-700'
+                  : 'border-transparent text-slate-500 hover:text-slate-900'
               }`}
             >
               {tab === 'all' ? 'All Categories' : tab}
             </button>
           ))}
+        </div>
+        <div className="relative w-full sm:w-72">
+          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search categories..."
+            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+          />
         </div>
       </div>
 
@@ -331,28 +296,30 @@ export default function CategoriesPage() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
           {filteredCategories.map((c, idx) => {
             const stats = categoryStats.get(c.categoryId) || {
               totalProducts: 0,
               activeProducts: 0,
               stockUnits: 0,
             };
-            const swatch = CATEGORY_SWATCHES[idx % CATEGORY_SWATCHES.length];
             return (
               <motion.div
                 key={c.categoryId}
-                initial={{ opacity: 0, y: 10 }}
+                initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.22, delay: Math.min(idx * 0.03, 0.24) }}
-                whileHover={{ y: -2 }}
-                className="bg-white border border-slate-200 rounded-xl p-5 flex flex-col justify-between gap-4 hover:border-slate-300 transition-colors"
+                transition={{ duration: 0.2, delay: Math.min(idx * 0.025, 0.2) }}
+                className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-3 hover:border-slate-300 transition-colors"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <div
-                        className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${swatch}`}
+                        className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
+                          c.status === 'active'
+                            ? CATEGORY_SWATCH
+                            : 'bg-slate-100 text-slate-400 border-slate-200'
+                        }`}
                       >
                         <Tags className="w-4 h-4" />
                       </div>

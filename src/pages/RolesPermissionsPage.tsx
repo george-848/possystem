@@ -210,24 +210,24 @@ export default function RolesPermissionsPage() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <div className="space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-xl font-bold text-slate-900 font-display">
+          <h2 className="text-lg font-bold text-slate-900 font-display">
             Roles & Access Control Matrix
           </h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-xs text-slate-500">
             Configure organization & branch role policies across all 52 granular permissions and user overrides.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           {dirtyRoleIds.length > 0 && canEditRole && (
             <button
               type="button"
               onClick={() => setConfirmMatrixOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
             >
-              <Save className="w-4 h-4" />
+              <Save className="w-3.5 h-3.5" />
               Save Matrix ({dirtyRoleIds.length})
             </button>
           )}
@@ -235,9 +235,9 @@ export default function RolesPermissionsPage() {
             <button
               type="button"
               onClick={() => setCreateOpen(true)}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-3.5 h-3.5" />
               Create Custom Role
             </button>
           )}
@@ -245,43 +245,43 @@ export default function RolesPermissionsPage() {
       </div>
 
       {/* Sub-navigation */}
-      <div className="flex gap-2 border-b border-slate-200 pb-3">
+      <div className="flex items-center gap-1 border-b border-slate-200">
         <button
           type="button"
           onClick={() => setTab('matrix')}
-          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold ${
+          className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
             tab === 'matrix'
-              ? 'bg-slate-900 text-white'
-              : 'bg-white border border-slate-200 text-slate-700'
+              ? 'border-emerald-600 text-emerald-700'
+              : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
           }`}
         >
-          <ShieldCheck className="w-4 h-4" /> Role Permission Matrix
+          <ShieldCheck className="w-3.5 h-3.5" /> Role Permission Matrix
         </button>
         {canManageUserOverrides && (
           <button
             type="button"
             onClick={() => setTab('overrides')}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               tab === 'overrides'
-                ? 'bg-slate-900 text-white'
-                : 'bg-white border border-slate-200 text-slate-700'
+                ? 'border-emerald-600 text-emerald-700'
+                : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
             }`}
           >
-            <UserCog className="w-4 h-4" /> Individual User Overrides
+            <UserCog className="w-3.5 h-3.5" /> Individual User Overrides
           </button>
         )}
       </div>
 
       {tab === 'matrix' && (
-        <div className="space-y-6">
+        <div className="space-y-4">
           {/* Role Summary Strip */}
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
             {roles.map((role) => {
               const assignedCount = roleUsageCount.get(role.roleId) || 0;
               return (
                 <div
                   key={role.roleId}
-                  className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-3"
+                  className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between gap-2.5"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
@@ -393,8 +393,8 @@ export default function RolesPermissionsPage() {
       )}
 
       {tab === 'overrides' && canManageUserOverrides && activeUserForOverride && (
-        <div className="bg-white border border-slate-200 rounded-xl p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 pb-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
             <div className="flex-1 max-w-md">
               <label className="block text-xs font-semibold text-slate-700 mb-1">
                 Select Staff Account
@@ -406,7 +406,7 @@ export default function RolesPermissionsPage() {
                   setGrantedDraft(null);
                   setDeniedDraft(null);
                 }}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+                className="w-full px-3 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
               >
                 {users.map((u) => (
                   <option key={u.uid} value={u.uid}>
@@ -419,7 +419,7 @@ export default function RolesPermissionsPage() {
               type="button"
               disabled={savingMatrix || (grantedDraft === null && deniedDraft === null)}
               onClick={() => void handleSaveOverrides()}
-              className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50"
+              className="px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 whitespace-nowrap"
             >
               {savingMatrix ? 'Saving...' : 'Save User Overrides'}
             </button>

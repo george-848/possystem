@@ -6,6 +6,8 @@ import {
   Camera,
   CheckCircle2,
   CreditCard,
+  LayoutGrid,
+  List,
   Minus,
   Monitor,
   Package,
@@ -15,6 +17,7 @@ import {
   Receipt,
   Search,
   ShoppingCart,
+  SlidersHorizontal,
   Trash2,
   UserPlus,
   Volume2,
@@ -37,15 +40,20 @@ import {
   type HeldOrderRecord,
 } from '../components/PosTerminalModals';
 import { ReceiptModal } from '../components/ReceiptModal';
+import { ScannerConfigModal } from '../components/ScannerConfigModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import {
+  DEFAULT_SCANNER_CONFIG,
   findProductByScanCode,
   isProductAvailableAtBranch,
+  loadScannerConfig,
   parseScanInput,
   playScannerTone,
+  saveScannerConfig,
+  type ScannerInputConfig,
 } from '../lib/barcode';
 import {
   calculateLineAmounts,
@@ -99,6 +107,7 @@ export function PosTerminalPage() {
   const [barcodeInput, setBarcodeInput] = useState('');
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [menuView, setMenuView] = useState<'compact' | 'list'>('compact');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [orderDiscountInput, setOrderDiscountInput] = useState('0');
   const [orderNote, setOrderNote] = useState('');
@@ -120,10 +129,34 @@ export function PosTerminalPage() {
   const cartRef = useRef<CartLine[]>(cart);
   cartRef.current = cart;
   const [showCameraScanner, setShowCameraScanner] = useState(false);
-  const [wedgeEnabled, setWedgeEnabled] = useState(true);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [showScannerConfig, setShowScannerConfig] = useState(false);
+  const [scannerConfig, setScannerConfig] = useState<ScannerInputConfig>(DEFAULT_SCANNER_CONFIG);
   const [lastScan, setLastScan] = useState<ScanFeedbackState | null>(null);
   const [highlightedProductId, setHighlightedProductId] = useState<string | null>(null);
+
+  const wedgeEnabled = scannerConfig.wedgeEnabled;
+  const soundEnabled = scannerConfig.soundEnabled;
+
+  useEffect(() => {
+    if (!organization?.organizationId || !activeBranchId) {
+      setScannerConfig(DEFAULT_SCANNER_CONFIG);
+      return;
+    }
+    setScannerConfig(loadScannerConfig(organization.organizationId, activeBranchId));
+  }, [organization?.organizationId, activeBranchId]);
+
+  const updateScannerConfig = useCallback(
+    (updater: ScannerInputConfig | ((prev: ScannerInputConfig) => ScannerInputConfig)) => {
+      setScannerConfig((prev) => {
+        const next = typeof updater === 'function' ? updater(prev) : updater;
+        if (organization?.organizationId && activeBranchId) {
+          saveScannerConfig(organization.organizationId, activeBranchId, next);
+        }
+        return next;
+      });
+    },
+    [organization?.organizationId, activeBranchId]
+  );
 
   // Quick customer modal
   const [showNewCustomer, setShowNewCustomer] = useState(false);
@@ -291,7 +324,7 @@ export function PosTerminalPage() {
 
   const processScannedCode = useCallback(
     (rawInput: string): boolean => {
-      const { code, quantity } = parseScanInput(rawInput);
+      const { code, quantity } = parseScanInput(rawInput, scannerConfig);
       if (!code) return false;
 
       const normalized = code.toLowerCase();
@@ -336,6 +369,7 @@ export function PosTerminalPage() {
       return true;
     },
     [
+      scannerConfig,
       scanLookupMap,
       products,
       activeBranchId,
@@ -354,6 +388,7 @@ export function PosTerminalPage() {
     showPayment ||
     showNewCustomer ||
     showCameraScanner ||
+    showScannerConfig ||
     showHoldModal ||
     showHeldOrders ||
     showRecentReceipts ||
@@ -366,6 +401,14 @@ export function PosTerminalPage() {
   useEffect(() => {
     let buffer = '';
     let lastKeyAt = 0;
+    let idleTimer: number | null = null;
+
+    const clearIdleTimer = () => {
+      if (idleTimer !== null) {
+        window.clearTimeout(idleTimer);
+        idleTimer = null;
+      }
+    };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
@@ -377,8 +420,11 @@ export function PosTerminalPage() {
 
       if (e.key === 'Escape' && anyModalOpen) {
         e.preventDefault();
+        clearIdleTimer();
         setShowPayment(false);
         setShowNewCustomer(false);
+        setShowCameraScanner(false);
+        setShowScannerConfig(false);
         setShowHoldModal(false);
         setShowHeldOrders(false);
         setShowRecentReceipts(false);
@@ -399,6 +445,7 @@ export function PosTerminalPage() {
       }
 
       if (!wedgeEnabled || anyModalOpen) {
+        clearIdleTimer();
         return;
       }
 
@@ -413,6 +460,7 @@ export function PosTerminalPage() {
           target.isContentEditable);
 
       if (isOtherInput) {
+        clearIdleTimer();
         buffer = '';
         return;
       }
@@ -420,13 +468,20 @@ export function PosTerminalPage() {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       const now = Date.now();
-      if (now - lastKeyAt > 75) {
+      if (now - lastKeyAt > scannerConfig.interKeyDelayMs) {
         buffer = '';
       }
       lastKeyAt = now;
 
-      if (e.key === 'Enter' || e.key === 'Tab') {
-        if (!isBarcodeField && buffer.length >= 3) {
+      const isTerminatorKey =
+        (scannerConfig.terminatorKey === 'enter_or_tab' &&
+          (e.key === 'Enter' || e.key === 'Tab')) ||
+        (scannerConfig.terminatorKey === 'enter' && e.key === 'Enter') ||
+        (scannerConfig.terminatorKey === 'tab' && e.key === 'Tab');
+
+      if (isTerminatorKey) {
+        clearIdleTimer();
+        if (!isBarcodeField && buffer.length >= scannerConfig.minScanLength) {
           e.preventDefault();
           const scanned = buffer;
           buffer = '';
@@ -437,22 +492,77 @@ export function PosTerminalPage() {
         return;
       }
 
-      if (e.key.length === 1) {
+      if (e.key.length === 1 && !isBarcodeField) {
         buffer += e.key;
         if (buffer.length > 64) {
           buffer = buffer.slice(-64);
+        }
+        clearIdleTimer();
+        if (scannerConfig.autoSubmitDelayMs > 0) {
+          idleTimer = window.setTimeout(() => {
+            if (buffer.length >= scannerConfig.minScanLength) {
+              const scanned = buffer;
+              buffer = '';
+              processScannedCodeRef.current(scanned);
+            } else {
+              buffer = '';
+            }
+            idleTimer = null;
+          }, scannerConfig.autoSubmitDelayMs);
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [wedgeEnabled, anyModalOpen]);
+    return () => {
+      clearIdleTimer();
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [
+    wedgeEnabled,
+    anyModalOpen,
+    scannerConfig.interKeyDelayMs,
+    scannerConfig.terminatorKey,
+    scannerConfig.minScanLength,
+    scannerConfig.autoSubmitDelayMs,
+  ]);
+
+  // Idle auto-flush when scanner is configured for no terminator key and barcode input is focused
+  useEffect(() => {
+    if (
+      anyModalOpen ||
+      !wedgeEnabled ||
+      scannerConfig.terminatorKey !== 'idle_only' ||
+      scannerConfig.autoSubmitDelayMs <= 0
+    ) {
+      return;
+    }
+    const trimmed = barcodeInput.trim();
+    if (trimmed.length < scannerConfig.minScanLength) return;
+
+    const timer = window.setTimeout(() => {
+      const added = processScannedCodeRef.current(trimmed);
+      if (added) {
+        setBarcodeInput('');
+      }
+    }, scannerConfig.autoSubmitDelayMs);
+
+    return () => window.clearTimeout(timer);
+  }, [
+    barcodeInput,
+    anyModalOpen,
+    wedgeEnabled,
+    scannerConfig.terminatorKey,
+    scannerConfig.autoSubmitDelayMs,
+    scannerConfig.minScanLength,
+  ]);
 
   // Initial focus on barcode field when entering POS terminal
   useEffect(() => {
-    barcodeInputRef.current?.focus();
-  }, [activeBranchId]);
+    if (scannerConfig.autoFocusAfterScan) {
+      barcodeInputRef.current?.focus();
+    }
+  }, [activeBranchId, scannerConfig.autoFocusAfterScan]);
 
   const handleBarcodeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -461,7 +571,9 @@ export function PosTerminalPage() {
     if (added) {
       setBarcodeInput('');
     }
-    barcodeInputRef.current?.focus();
+    if (scannerConfig.autoFocusAfterScan) {
+      barcodeInputRef.current?.focus();
+    }
   };
 
   const updateCartQty = (productId: string, delta: number) => {
@@ -832,34 +944,34 @@ export function PosTerminalPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+    <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
       {/* Left: Catalog & Barcode Scanner */}
-      <div className="xl:col-span-8 space-y-4">
+      <div className="xl:col-span-8 space-y-3">
         {!activeCashSession && (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs text-amber-900">
-              No active cash register shift is open for your user at{' '}
+              No active cash register shift is open at{' '}
               <strong>{activeBranch?.branchName}</strong>. Cash payments require an open shift.
             </p>
             <Link
               to="/cash-register"
-              className="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-medium hover:bg-amber-800 whitespace-nowrap"
+              className="px-3 py-1 rounded-lg bg-amber-700 text-white text-xs font-medium hover:bg-amber-800 whitespace-nowrap"
             >
               Open Shift
             </Link>
           </div>
         )}
 
-        <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+        <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
           {/* Barcode Scanner Utility Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
             <div className="flex items-center gap-2">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800">
                 <Barcode className="w-4 h-4 text-emerald-600" />
-                Barcode Scanner Utility
+                POS Scanner
               </span>
               {branchTerminals.length > 0 && (
-                <div className="inline-flex items-center gap-1.5 ml-2">
+                <div className="inline-flex items-center gap-1 ml-1">
                   <Monitor className="w-3.5 h-3.5 text-slate-400" />
                   <select
                     aria-label="Active POS Terminal"
@@ -876,16 +988,16 @@ export function PosTerminalPage() {
                 </div>
               )}
               <span className="text-[11px] text-slate-400 hidden xl:inline">
-                <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-mono">F2</kbd> scan ·{' '}
-                <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-mono">F8</kbd> hold ·{' '}
-                <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-mono">F9</kbd> pay
+                <kbd className="px-1 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-mono">F2</kbd> scan ·{' '}
+                <kbd className="px-1 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-mono">F8</kbd> hold ·{' '}
+                <kbd className="px-1 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-mono">F9</kbd> pay
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setShowHeldOrders(true)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
                   heldOrders.length > 0
                     ? 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100'
                     : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -897,15 +1009,15 @@ export function PosTerminalPage() {
               <button
                 type="button"
                 onClick={() => setShowRecentReceipts(true)}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
               >
                 <Receipt className="w-3.5 h-3.5 text-emerald-600" />
-                Recent Sales
+                Receipts
               </button>
               <button
                 type="button"
                 onClick={() => setShowShiftDrawer(true)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
                   activeCashSession
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
                     : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
@@ -921,8 +1033,10 @@ export function PosTerminalPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setWedgeEnabled((prev) => !prev)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-medium border transition-colors whitespace-nowrap ${
+                onClick={() =>
+                  updateScannerConfig((prev) => ({ ...prev, wedgeEnabled: !prev.wedgeEnabled }))
+                }
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
                   wedgeEnabled
                     ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
                     : 'bg-slate-50 border-slate-200 text-slate-500'
@@ -934,8 +1048,22 @@ export function PosTerminalPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setSoundEnabled((prev) => !prev)}
-                className={`p-1.5 rounded-lg border transition-colors ${
+                onClick={() => setShowScannerConfig(true)}
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                title="Configure scanner prefix/suffix stripping, inter-key delay, and auto-flush speed"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500" />
+                <span>Scanner</span>
+                <span className="font-mono tabular-nums text-[10px] text-slate-500">
+                  {scannerConfig.interKeyDelayMs}ms
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateScannerConfig((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                }
+                className={`p-1 rounded-md border transition-colors ${
                   soundEnabled
                     ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
                     : 'bg-slate-50 border-slate-200 text-slate-400'
@@ -947,10 +1075,10 @@ export function PosTerminalPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-            <form onSubmit={handleBarcodeSubmit} className="lg:col-span-7 flex items-center gap-2">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
+            <form onSubmit={handleBarcodeSubmit} className="lg:col-span-7 flex items-center gap-1.5">
               <div className="relative flex-1">
-                <Barcode className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Barcode className="w-3.5 h-3.5 text-emerald-600 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   ref={barcodeInputRef}
                   type="text"
@@ -958,40 +1086,40 @@ export function PosTerminalPage() {
                   onChange={(e) => setBarcodeInput(e.target.value)}
                   placeholder="Scan barcode, SKU, or 3*barcode..."
                   autoComplete="off"
-                  className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-emerald-600"
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-emerald-600"
                 />
               </div>
               <button
                 type="submit"
-                className="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0"
               >
-                Scan Add
+                Add
               </button>
               <button
                 type="button"
                 onClick={() => setShowCameraScanner(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
                 title="Scan EAN, UPC, or SKU barcodes with device camera"
               >
                 <Camera className="w-3.5 h-3.5" />
-                <span>Camera Scan</span>
+                <span>Camera</span>
               </button>
             </form>
             <div className="lg:col-span-5 relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter catalog by name, SKU, barcode..."
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                placeholder="Search products by name, SKU, barcode..."
+                className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
               />
             </div>
           </div>
 
           {lastScan && (
             <div
-              className={`px-3 py-2 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+              className={`px-3 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
                 lastScan.status === 'success'
                   ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
                   : 'bg-rose-50 border-rose-200 text-rose-900'
@@ -999,9 +1127,9 @@ export function PosTerminalPage() {
             >
               <div className="flex items-center gap-2 min-w-0">
                 {lastScan.status === 'success' ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                 ) : (
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
                 )}
                 <span className="font-mono font-semibold shrink-0">[{lastScan.code}]</span>
                 <span className="truncate">{lastScan.message}</span>
@@ -1017,56 +1145,87 @@ export function PosTerminalPage() {
             </div>
           )}
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('all')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-                selectedCategory === 'all'
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-              }`}
-            >
-              All Categories
-            </button>
-            {categories
-              .filter((c) => c.status === 'active')
-              .map((c) => (
-                <button
-                  key={c.categoryId}
-                  type="button"
-                  onClick={() => setSelectedCategory(c.categoryId)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
-                    selectedCategory === c.categoryId
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-                  }`}
-                >
-                  {c.name}
-                </button>
-              ))}
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1 overflow-x-auto pb-0.5 flex-1 min-w-0">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('all')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors ${
+                  selectedCategory === 'all'
+                    ? 'bg-slate-900 text-white'
+                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                All ({branchProducts.length})
+              </button>
+              {categories
+                .filter((c) => c.status === 'active')
+                .map((c) => (
+                  <button
+                    key={c.categoryId}
+                    type="button"
+                    onClick={() => setSelectedCategory(c.categoryId)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors ${
+                      selectedCategory === c.categoryId
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+            </div>
+            <div className="flex items-center bg-slate-100 p-0.5 rounded-md shrink-0">
+              <button
+                type="button"
+                onClick={() => setMenuView('compact')}
+                title="Compact grid view"
+                aria-label="Compact product grid"
+                className={`p-1 rounded transition-colors ${
+                  menuView === 'compact'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMenuView('list')}
+                title="Dense list view"
+                aria-label="Dense product list"
+                className={`p-1 rounded transition-colors ${
+                  menuView === 'list'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
-          {branchProducts.map((p) => {
-            const inv = inventoryByProduct.get(p.productId);
-            const qty = inv?.quantityAvailable ?? 0;
-            const price = inv?.sellingPriceMinor ?? p.sellingPriceMinor;
-            const outOfStock = !inv || (!allowNegative && qty <= 0);
-            return (
-              <button
-                key={p.productId}
-                type="button"
-                disabled={outOfStock}
-                onClick={() => addProductToCart(p)}
-                className="text-left bg-white border border-slate-200 rounded-xl p-3 hover:border-emerald-600 transition-colors flex flex-col justify-between disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <div>
-                  <div className="aspect-[4/3] w-full rounded-lg bg-slate-100 overflow-hidden mb-2.5 flex items-center justify-center">
-                    {(() => {
-                      const safeImg = sanitizeHttpUrl(p.imageUrl);
-                      return safeImg ? (
+        {menuView === 'compact' ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 2xl:grid-cols-5 gap-2">
+            {branchProducts.map((p) => {
+              const inv = inventoryByProduct.get(p.productId);
+              const qty = inv?.quantityAvailable ?? 0;
+              const price = inv?.sellingPriceMinor ?? p.sellingPriceMinor;
+              const outOfStock = !inv || (!allowNegative && qty <= 0);
+              const isLow = inv && qty <= (inv.reorderLevel ?? p.minimumStock);
+              const safeImg = sanitizeHttpUrl(p.imageUrl);
+              return (
+                <button
+                  key={p.productId}
+                  type="button"
+                  disabled={outOfStock}
+                  onClick={() => addProductToCart(p)}
+                  className="text-left bg-white border border-slate-200 rounded-lg p-2.5 hover:border-emerald-600 hover:bg-emerald-50/20 transition-colors flex flex-col justify-between gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <div className="flex items-start gap-2 min-w-0">
+                    <div className="w-9 h-9 rounded-md bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                      {safeImg ? (
                         <img
                           src={safeImg}
                           alt={p.name}
@@ -1074,50 +1233,94 @@ export function PosTerminalPage() {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <Package className="w-7 h-7 text-slate-400" />
-                      );
-                    })()}
+                        <Package className="w-4 h-4 text-slate-400" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-slate-900 line-clamp-2 leading-tight">
+                        {p.name}
+                      </p>
+                      <p className="text-[10px] font-mono text-slate-400 mt-0.5 truncate">
+                        {p.sku}
+                      </p>
+                    </div>
                   </div>
-                  <p className="text-sm font-semibold text-slate-900 line-clamp-2 leading-snug">
-                    {p.name}
-                  </p>
-                  <p className="text-[11px] font-mono text-slate-400 mt-0.5 truncate">
-                    {p.sku}
-                    {p.barcode ? ` · ${p.barcode}` : ''}
-                  </p>
-                </div>
-                <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <span className="text-sm font-bold font-mono tabular-nums text-emerald-700">
-                    {formatMoney(price, sym)}
-                  </span>
-                  <span
-                    className={`text-[11px] font-mono tabular-nums ${
-                      qty <= (inv?.reorderLevel ?? p.minimumStock)
-                        ? 'text-rose-600 font-semibold'
-                        : 'text-slate-500'
-                    }`}
-                  >
-                    {inv ? `${qty} ${p.unit || 'pcs'}` : 'Unstocked'}
-                  </span>
-                </div>
-              </button>
-            );
-          })}
-          {branchProducts.length === 0 && (
-            <div className="col-span-full bg-white border border-slate-200 rounded-xl p-10 text-center text-xs text-slate-500">
-              No active products match your search or branch availability.
-            </div>
-          )}
-        </div>
+                  <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1.5">
+                    <span className="text-xs font-bold font-mono tabular-nums text-emerald-700">
+                      {formatMoney(price, sym)}
+                    </span>
+                    <span
+                      className={`text-[10px] font-mono tabular-nums truncate ${
+                        isLow || outOfStock ? 'text-rose-600 font-semibold' : 'text-slate-500'
+                      }`}
+                    >
+                      {inv ? `${qty} ${p.unit || 'pcs'}` : 'No stock'}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+            {branchProducts.length === 0 && (
+              <div className="col-span-full bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
+                No active products match your search or branch availability.
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+            {branchProducts.map((p) => {
+              const inv = inventoryByProduct.get(p.productId);
+              const qty = inv?.quantityAvailable ?? 0;
+              const price = inv?.sellingPriceMinor ?? p.sellingPriceMinor;
+              const outOfStock = !inv || (!allowNegative && qty <= 0);
+              const isLow = inv && qty <= (inv.reorderLevel ?? p.minimumStock);
+              return (
+                <button
+                  key={p.productId}
+                  type="button"
+                  disabled={outOfStock}
+                  onClick={() => addProductToCart(p)}
+                  className="w-full px-3 py-2 text-left hover:bg-emerald-50/40 transition-colors flex items-center justify-between gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <div className="min-w-0 flex-1 flex items-center gap-2.5">
+                    <span className="text-xs font-semibold text-slate-900 truncate">
+                      {p.name}
+                    </span>
+                    <span className="text-[11px] font-mono text-slate-400 shrink-0">
+                      {p.sku}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-4 shrink-0">
+                    <span
+                      className={`text-[11px] font-mono tabular-nums ${
+                        isLow || outOfStock ? 'text-rose-600 font-semibold' : 'text-slate-500'
+                      }`}
+                    >
+                      {inv ? `${qty} ${p.unit || 'pcs'}` : 'Unstocked'}
+                    </span>
+                    <span className="text-xs font-bold font-mono tabular-nums text-emerald-700 w-20 text-right">
+                      {formatMoney(price, sym)}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+            {branchProducts.length === 0 && (
+              <div className="p-8 text-center text-xs text-slate-500">
+                No active products match your search or branch availability.
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Right: Shopping Cart & Totals */}
-      <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl flex flex-col sticky top-20">
-        <div className="px-4 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2">
+      <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl flex flex-col sticky top-16">
+        <div className="px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ShoppingCart className="w-4 h-4 text-emerald-600" />
             <h2 className="text-sm font-semibold text-slate-900">
-              Current Sale Cart
+              Current Cart
               {cart.length > 0 && (
                 <span className="ml-1.5 text-xs font-mono text-slate-500">
                   ({cart.reduce((s, c) => s + c.quantity, 0)})
@@ -1713,20 +1916,47 @@ export function PosTerminalPage() {
         open={showCameraScanner}
         onClose={() => {
           setShowCameraScanner(false);
-          window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+          if (scannerConfig.autoFocusAfterScan) {
+            window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+          }
         }}
         onDetected={processScannedCode}
         soundEnabled={soundEnabled}
-        onToggleSound={() => setSoundEnabled((prev) => !prev)}
+        onToggleSound={() =>
+          updateScannerConfig((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+        }
         lastScan={lastScan}
         cartItemCount={cart.reduce((sum, line) => sum + line.quantity, 0)}
+      />
+
+      <ScannerConfigModal
+        open={showScannerConfig}
+        onClose={() => {
+          setShowScannerConfig(false);
+          if (scannerConfig.autoFocusAfterScan) {
+            window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+          }
+        }}
+        config={scannerConfig}
+        onSave={(next) => {
+          updateScannerConfig(next);
+          notify(
+            'success',
+            'Scanner Settings Saved',
+            `Delay ${next.interKeyDelayMs}ms · Terminator: ${next.terminatorKey.replace(/_/g, ' ')}`
+          );
+        }}
+        products={products}
+        activeBranchId={activeBranchId}
       />
 
       <ReceiptModal
         open={Boolean(receiptSale)}
         onClose={() => {
           setReceiptSale(null);
-          window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+          if (scannerConfig.autoFocusAfterScan) {
+            window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+          }
         }}
         organization={organization}
         branch={activeBranch}

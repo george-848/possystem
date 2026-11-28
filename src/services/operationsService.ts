@@ -425,9 +425,20 @@ export async function createStockTransfer(params: {
   organizationId: string;
   sourceBranchId: string;
   destinationBranchId: string;
+  sourceLocation?: string;
+  destinationLocation?: string;
+  currentTransitLocation?: string;
+  dispatchCarrier?: string;
+  estimatedArrival?: string;
   notes?: string;
   submitForApproval: boolean;
-  items: Array<{ productId: string; productName: string; requestedQuantity: number }>;
+  items: Array<{
+    productId: string;
+    productName: string;
+    requestedQuantity: number;
+    sourceLocation?: string;
+    destinationLocation?: string;
+  }>;
 }): Promise<string> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
@@ -445,6 +456,12 @@ export async function createStockTransfer(params: {
   const transferNumber = `TRF-${getDateKey().replace(/-/g, '')}-${transferId.slice(-5).toUpperCase()}`;
   const path = `stockTransfers/${transferId}`;
 
+  const sourceLoc = params.sourceLocation?.trim().slice(0, 120) || undefined;
+  const destLoc = params.destinationLocation?.trim().slice(0, 120) || undefined;
+  const transitLoc = params.currentTransitLocation?.trim().slice(0, 160) || undefined;
+  const carrier = params.dispatchCarrier?.trim().slice(0, 120) || undefined;
+  const eta = params.estimatedArrival?.trim().slice(0, 64) || undefined;
+
   try {
     await setDoc(
       doc(db, 'stockTransfers', transferId),
@@ -454,8 +471,13 @@ export async function createStockTransfer(params: {
         organizationId: params.organizationId,
         sourceBranchId: params.sourceBranchId,
         destinationBranchId: params.destinationBranchId,
+        sourceLocation: sourceLoc,
+        destinationLocation: destLoc,
+        currentTransitLocation: transitLoc,
+        dispatchCarrier: carrier,
+        estimatedArrival: eta,
         status: params.submitForApproval ? 'pending_approval' : 'draft',
-        notes: params.notes?.trim(),
+        notes: params.notes?.trim().slice(0, 400),
         requestedBy: currentUser.uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -464,24 +486,31 @@ export async function createStockTransfer(params: {
 
     for (const item of params.items) {
       const itemId = makeId('tri');
-      await setDoc(doc(db, 'stockTransfers', transferId, 'items', itemId), {
-        itemId,
-        transferId,
-        organizationId: params.organizationId,
-        productId: item.productId,
-        productName: item.productName,
-        requestedQuantity: item.requestedQuantity,
-        receivedQuantity: 0,
-        damagedQuantity: 0,
-      });
+      await setDoc(
+        doc(db, 'stockTransfers', transferId, 'items', itemId),
+        cleanOptional({
+          itemId,
+          transferId,
+          organizationId: params.organizationId,
+          productId: item.productId,
+          productName: item.productName,
+          sourceLocation: (item.sourceLocation || sourceLoc)?.trim().slice(0, 80) || undefined,
+          destinationLocation: (item.destinationLocation || destLoc)?.trim().slice(0, 80) || undefined,
+          requestedQuantity: item.requestedQuantity,
+          receivedQuantity: 0,
+          damagedQuantity: 0,
+        })
+      );
     }
+
+    const routeDesc = `${sourceLoc ? `${params.sourceBranchId} (${sourceLoc})` : params.sourceBranchId} -> ${destLoc ? `${params.destinationBranchId} (${destLoc})` : params.destinationBranchId}`;
 
     await createNotification({
       organizationId: params.organizationId,
       branchId: params.destinationBranchId,
       type: 'stock_transfer',
       title: `New Stock Transfer ${transferNumber}`,
-      message: `Transfer request created from ${params.sourceBranchId} to ${params.destinationBranchId}.`,
+      message: `Transfer request created: ${routeDesc}.`,
     });
 
     await recordAuditLog({
@@ -490,7 +519,7 @@ export async function createStockTransfer(params: {
       action: 'transfer.create',
       resourceType: 'stockTransfer',
       resourceId: transferId,
-      details: `Created transfer ${transferNumber} (${params.sourceBranchId} -> ${params.destinationBranchId})`,
+      details: `Created transfer ${transferNumber} (${routeDesc})`,
     });
 
     return transferId;
@@ -520,8 +549,19 @@ export async function fetchTransferItems(
 export async function transitionStockTransfer(params: {
   transferId: string;
   organizationId: string;
-  action: 'submit' | 'approve' | 'reject' | 'cancel' | 'dispatch' | 'receive';
-  receipts?: Array<{ itemId: string; receivedQuantity: number; damagedQuantity: number }>;
+  action: 'submit' | 'approve' | 'reject' | 'cancel' | 'dispatch' | 'update_location' | 'receive';
+  sourceLocation?: string;
+  destinationLocation?: string;
+  currentTransitLocation?: string;
+  dispatchCarrier?: string;
+  estimatedArrival?: string;
+  notes?: string;
+  receipts?: Array<{
+    itemId: string;
+    receivedQuantity: number;
+    damagedQuantity: number;
+    destinationLocation?: string;
+  }>;
 }): Promise<void> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
@@ -556,6 +596,31 @@ export async function transitionStockTransfer(params: {
     }
   }
 
+  if (params.action === 'update_location') {
+    try {
+      const updates = cleanOptional({
+        sourceLocation: params.sourceLocation?.trim().slice(0, 120),
+        destinationLocation: params.destinationLocation?.trim().slice(0, 120),
+        currentTransitLocation: params.currentTransitLocation?.trim().slice(0, 160),
+        dispatchCarrier: params.dispatchCarrier?.trim().slice(0, 120),
+        estimatedArrival: params.estimatedArrival?.trim().slice(0, 64),
+        notes: params.notes?.trim().slice(0, 400),
+        updatedAt: serverTimestamp(),
+      });
+      await updateDoc(doc(db, 'stockTransfers', params.transferId), updates);
+      await recordAuditLog({
+        organizationId: params.organizationId,
+        action: 'transfer.location_update',
+        resourceType: 'stockTransfer',
+        resourceId: params.transferId,
+        details: `Updated transfer location checkpoint: ${params.currentTransitLocation || params.destinationLocation || 'route details'}`,
+      });
+      return;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  }
+
   const items = await fetchTransferItems(params.transferId, params.organizationId);
 
   try {
@@ -579,6 +644,19 @@ export async function transitionStockTransfer(params: {
         ]);
         const allowNegative = Boolean(orgSnap.data()?.allowNegativeInventory);
 
+        const resolvedSourceLoc =
+          params.sourceLocation?.trim().slice(0, 120) ||
+          (typeof trf.sourceLocation === 'string' ? trf.sourceLocation : undefined);
+        const resolvedTransit =
+          params.currentTransitLocation?.trim().slice(0, 160) ||
+          `Dispatched from ${resolvedSourceLoc || trf.sourceBranchId}`.slice(0, 160);
+        const resolvedCarrier =
+          params.dispatchCarrier?.trim().slice(0, 120) ||
+          (typeof trf.dispatchCarrier === 'string' ? trf.dispatchCarrier : undefined);
+        const resolvedEta =
+          params.estimatedArrival?.trim().slice(0, 64) ||
+          (typeof trf.estimatedArrival === 'string' ? trf.estimatedArrival : undefined);
+
         for (let i = 0; i < items.length; i++) {
           const item = items[i];
           const invSnap = invSnaps[i];
@@ -594,6 +672,7 @@ export async function transitionStockTransfer(params: {
             updatedAt: serverTimestamp(),
           });
           const movementId = makeId('mov');
+          const reasonSuffix = resolvedSourceLoc ? ` from ${resolvedSourceLoc}` : '';
           tx.set(doc(db, 'stockMovements', movementId), {
             movementId,
             organizationId: params.organizationId,
@@ -605,17 +684,24 @@ export async function transitionStockTransfer(params: {
             newQuantity: newQty,
             referenceType: 'stockTransfer',
             referenceId: params.transferId,
-            reason: `Dispatched transfer ${trf.transferNumber}`,
+            reason: `Dispatched transfer ${trf.transferNumber}${reasonSuffix}`.slice(0, 300),
             performedBy: currentUser.uid,
             createdAt: serverTimestamp(),
           });
         }
 
-        tx.update(trfRef, {
-          status: 'dispatched',
-          dispatchedBy: currentUser.uid,
-          updatedAt: serverTimestamp(),
-        });
+        tx.update(
+          trfRef,
+          cleanOptional({
+            status: 'dispatched',
+            dispatchedBy: currentUser.uid,
+            sourceLocation: resolvedSourceLoc,
+            currentTransitLocation: resolvedTransit,
+            dispatchCarrier: resolvedCarrier,
+            estimatedArrival: resolvedEta,
+            updatedAt: serverTimestamp(),
+          })
+        );
         return;
       }
 
@@ -634,12 +720,21 @@ export async function transitionStockTransfer(params: {
         const destInvSnaps = allSnaps.slice(0, items.length);
         const prodSnaps = allSnaps.slice(items.length);
 
+        const resolvedHeaderDestLoc =
+          params.destinationLocation?.trim().slice(0, 120) ||
+          (typeof trf.destinationLocation === 'string' ? trf.destinationLocation : undefined);
+
         let allFullyReceived = true;
         for (let i = 0; i < items.length; i++) {
           const item = items[i];
           const recEntry = params.receipts?.find((r) => r.itemId === item.itemId);
           const recQty = recEntry ? recEntry.receivedQuantity : item.requestedQuantity;
           const dmgQty = recEntry ? recEntry.damagedQuantity : 0;
+          const putAwayBin =
+            recEntry?.destinationLocation?.trim().slice(0, 80) ||
+            item.destinationLocation?.trim().slice(0, 80) ||
+            resolvedHeaderDestLoc?.slice(0, 80);
+
           if (recQty + dmgQty < item.requestedQuantity) {
             allFullyReceived = false;
           }
@@ -650,30 +745,43 @@ export async function transitionStockTransfer(params: {
           const newQty = prevQty + recQty;
 
           if (destSnap.exists()) {
-            tx.update(destInvRefs[i], {
-              quantityAvailable: newQty,
-              updatedAt: serverTimestamp(),
-            });
+            tx.update(
+              destInvRefs[i],
+              cleanOptional({
+                quantityAvailable: newQty,
+                storageLocation: putAwayBin || undefined,
+                updatedAt: serverTimestamp(),
+              })
+            );
           } else {
-            tx.set(destInvRefs[i], {
-              inventoryId: `${trf.destinationBranchId}_${item.productId}`,
-              organizationId: params.organizationId,
-              branchId: trf.destinationBranchId,
-              productId: item.productId,
-              quantityAvailable: newQty,
-              reorderLevel: Number(prod?.minimumStock ?? 5),
-              costPriceMinor: Number(prod?.costPriceMinor ?? 0),
-              sellingPriceMinor: Number(prod?.sellingPriceMinor ?? 0),
-              updatedAt: serverTimestamp(),
-            });
+            tx.set(
+              destInvRefs[i],
+              cleanOptional({
+                inventoryId: `${trf.destinationBranchId}_${item.productId}`,
+                organizationId: params.organizationId,
+                branchId: trf.destinationBranchId,
+                productId: item.productId,
+                quantityAvailable: newQty,
+                reorderLevel: Number(prod?.minimumStock ?? 5),
+                costPriceMinor: Number(prod?.costPriceMinor ?? 0),
+                sellingPriceMinor: Number(prod?.sellingPriceMinor ?? 0),
+                storageLocation: putAwayBin || undefined,
+                updatedAt: serverTimestamp(),
+              })
+            );
           }
 
-          tx.update(doc(db, 'stockTransfers', params.transferId, 'items', item.itemId), {
-            receivedQuantity: recQty,
-            damagedQuantity: dmgQty,
-          });
+          tx.update(
+            doc(db, 'stockTransfers', params.transferId, 'items', item.itemId),
+            cleanOptional({
+              receivedQuantity: recQty,
+              damagedQuantity: dmgQty,
+              destinationLocation: putAwayBin || undefined,
+            })
+          );
 
           const movementId = makeId('mov');
+          const binNote = putAwayBin ? ` -> ${putAwayBin}` : '';
           tx.set(doc(db, 'stockMovements', movementId), {
             movementId,
             organizationId: params.organizationId,
@@ -685,17 +793,28 @@ export async function transitionStockTransfer(params: {
             newQuantity: newQty,
             referenceType: 'stockTransfer',
             referenceId: params.transferId,
-            reason: `Received transfer ${trf.transferNumber} (damaged/shortage: ${dmgQty})`,
+            reason: `Received transfer ${trf.transferNumber}${binNote} (damaged/shortage: ${dmgQty})`.slice(0, 300),
             performedBy: currentUser.uid,
             createdAt: serverTimestamp(),
           });
         }
 
-        tx.update(trfRef, {
-          status: allFullyReceived ? 'received' : 'partially_received',
-          receivedBy: currentUser.uid,
-          updatedAt: serverTimestamp(),
-        });
+        const deliveryStatusLabel = allFullyReceived ? 'Delivered' : 'Partially Delivered';
+        const finalTransit = `${deliveryStatusLabel} · ${resolvedHeaderDestLoc || 'Destination Branch'}`.slice(
+          0,
+          160
+        );
+
+        tx.update(
+          trfRef,
+          cleanOptional({
+            status: allFullyReceived ? 'received' : 'partially_received',
+            receivedBy: currentUser.uid,
+            destinationLocation: resolvedHeaderDestLoc,
+            currentTransitLocation: finalTransit,
+            updatedAt: serverTimestamp(),
+          })
+        );
       }
     });
 

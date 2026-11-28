@@ -132,7 +132,7 @@ export function RefundsPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-bold text-slate-900 font-display">
@@ -146,7 +146,7 @@ export function RefundsPage() {
           <button
             type="button"
             onClick={() => setShowNew(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 whitespace-nowrap"
           >
             <Plus className="w-3.5 h-3.5" />
             New Refund Request
@@ -159,35 +159,35 @@ export function RefundsPage() {
           <table className="w-full text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
               <tr>
-                <th className="text-left px-5 py-3 font-medium">Refund No.</th>
-                <th className="text-left px-5 py-3 font-medium">Original Sale</th>
-                <th className="text-left px-5 py-3 font-medium">Reason</th>
-                <th className="text-left px-5 py-3 font-medium">Method</th>
-                <th className="text-right px-5 py-3 font-medium">Amount</th>
-                <th className="text-left px-5 py-3 font-medium">Status</th>
-                <th className="text-left px-5 py-3 font-medium">Date</th>
-                <th className="text-right px-5 py-3 font-medium">Actions</th>
+                <th className="text-left px-4 py-2.5 font-medium">Refund No.</th>
+                <th className="text-left px-4 py-2.5 font-medium">Original Sale</th>
+                <th className="text-left px-4 py-2.5 font-medium">Reason</th>
+                <th className="text-left px-4 py-2.5 font-medium">Method</th>
+                <th className="text-right px-4 py-2.5 font-medium">Amount</th>
+                <th className="text-left px-4 py-2.5 font-medium">Status</th>
+                <th className="text-left px-4 py-2.5 font-medium">Date</th>
+                <th className="text-right px-4 py-2.5 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {branchRefunds.map((r) => (
                 <tr key={r.refundId} className="hover:bg-slate-50">
-                  <td className="px-5 py-3 font-mono text-xs font-semibold text-slate-900">
+                  <td className="px-4 py-2.5 font-mono text-xs font-semibold text-slate-900">
                     {r.refundNumber}
                   </td>
-                  <td className="px-5 py-3 font-mono text-xs text-slate-600">
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-600">
                     {r.transactionNumber || r.saleId}
                   </td>
-                  <td className="px-5 py-3 text-xs text-slate-600 max-w-xs truncate">
+                  <td className="px-4 py-2.5 text-xs text-slate-600 max-w-xs truncate">
                     {r.reason}
                   </td>
-                  <td className="px-5 py-3 text-xs capitalize text-slate-600">
+                  <td className="px-4 py-2.5 text-xs capitalize text-slate-600">
                     {r.refundMethod.replace('_', ' ')}
                   </td>
-                  <td className="px-5 py-3 text-right font-mono text-xs font-semibold tabular-nums text-slate-900">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs font-semibold tabular-nums text-slate-900">
                     {formatMoney(r.refundTotalMinor, sym)}
                   </td>
-                  <td className="px-5 py-3 text-xs capitalize">
+                  <td className="px-4 py-2.5 text-xs capitalize">
                     <span
                       className={
                         r.status === 'processed'
@@ -200,10 +200,10 @@ export function RefundsPage() {
                       {r.status}
                     </span>
                   </td>
-                  <td className="px-5 py-3 font-mono text-xs text-slate-500">
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-500">
                     {formatDateTime(r.createdAt)}
                   </td>
-                  <td className="px-5 py-3 text-right">
+                  <td className="px-4 py-2.5 text-right">
                     {r.status === 'pending' && canApprove ? (
                       <div className="inline-flex items-center gap-1.5">
                         <button
@@ -230,7 +230,7 @@ export function RefundsPage() {
               ))}
               {branchRefunds.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-5 py-10 text-center text-xs text-slate-500">
+                  <td colSpan={8} className="px-4 py-8 text-center text-xs text-slate-500">
                     No refund requests recorded for this branch.
                   </td>
                 </tr>

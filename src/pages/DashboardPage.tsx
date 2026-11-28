@@ -102,13 +102,6 @@ const CATEGORY_HEX_COLORS = [
 
 const CARD_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-const swingTransition = (delay = 0) => ({
-  duration: 2.6,
-  repeat: Infinity,
-  ease: 'easeInOut' as const,
-  delay,
-});
-
 export function DashboardPage() {
   const {
     userProfile,
@@ -609,34 +602,34 @@ export function DashboardPage() {
 
     return (
       <MotionConfig reducedMotion="user">
-        <div className="space-y-6">
+        <div className="space-y-4">
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, ease: CARD_EASE }}
-            className="flex flex-wrap items-center justify-between gap-4 bg-gradient-to-r from-slate-900 via-emerald-950 to-indigo-950 text-white rounded-xl p-6 shadow-sm"
+            className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 text-white rounded-xl p-4 border border-slate-800"
           >
             <div>
-              <p className="text-xs text-emerald-300 font-medium">
+              <p className="text-xs text-emerald-400 font-medium">
                 {activeBranch?.branchName} · {activeBranch?.branchCode}
               </p>
-              <h2 className="text-xl font-bold font-display mt-0.5">
+              <h2 className="text-lg font-bold font-display mt-0.5">
                 Cashier Operations — {userProfile?.fullName}
               </h2>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
               <Link
                 to="/cash-register"
-                className="px-4 py-2 rounded-lg border border-white/20 bg-white/10 text-sm font-medium text-white hover:bg-white/15 transition-colors"
+                className="px-3.5 py-1.5 rounded-lg border border-white/20 bg-white/10 text-xs font-medium text-white hover:bg-white/15 transition-colors whitespace-nowrap"
               >
                 Cash Register
               </Link>
               {hasPermission('sales.create') && (
                 <Link
                   to="/pos"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-sm font-semibold hover:bg-emerald-400 transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400 transition-colors whitespace-nowrap"
                 >
-                  <ShoppingCart className="w-4 h-4" />
+                  <ShoppingCart className="w-3.5 h-3.5" />
                   Open POS Terminal
                 </Link>
               )}
@@ -658,39 +651,33 @@ export function DashboardPage() {
             compact
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.24, delay: 0.05, ease: CARD_EASE }}
-              whileHover={{ y: -2 }}
-              className="bg-gradient-to-br from-emerald-50/45 via-white to-white border border-emerald-200/80 rounded-xl p-5 flex flex-col justify-between"
+              className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-emerald-950">Today&apos;s Personal Sales</p>
-                  <motion.span
-                    animate={{ rotate: [-9, 9, -9] }}
-                    transition={swingTransition(0)}
-                    style={{ transformOrigin: 'top center' }}
-                    className="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0"
-                  >
-                    <TrendingUp className="w-4 h-4" />
-                  </motion.span>
+                  <p className="text-xs font-semibold text-slate-600">Today&apos;s Personal Sales</p>
+                  <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                    <TrendingUp className="w-3.5 h-3.5" />
+                  </span>
                 </div>
-                <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-2">
+                <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1.5">
                   {formatMoney(todayRev, sym)}
                 </p>
-                <p className="text-xs text-slate-600 mt-1 tabular-nums">
+                <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
                   {myTodaySales.length} completed receipt(s)
                 </p>
               </div>
-              <div className="h-12 mt-3">
+              <div className="h-10 mt-2.5">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={mySevenDaySeries}>
                     <defs>
                       <linearGradient id="kpiCashierRevGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#059669" stopOpacity={0.35} />
+                        <stop offset="5%" stopColor="#059669" stopOpacity={0.25} />
                         <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
@@ -708,69 +695,57 @@ export function DashboardPage() {
             </motion.div>
 
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.24, delay: 0.1, ease: CARD_EASE }}
-              whileHover={{ y: -2 }}
-              className="bg-gradient-to-br from-indigo-50/45 via-white to-white border border-indigo-200/80 rounded-xl p-5 flex flex-col justify-between"
+              className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-indigo-950">Current Cash Register Shift</p>
-                  <motion.span
-                    animate={{ rotate: [-9, 9, -9] }}
-                    transition={swingTransition(0.25)}
-                    style={{ transformOrigin: 'top center' }}
-                    className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0"
-                  >
-                    <Wallet className="w-4 h-4" />
-                  </motion.span>
+                  <p className="text-xs font-semibold text-slate-600">Current Cash Register Shift</p>
+                  <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                    <Wallet className="w-3.5 h-3.5" />
+                  </span>
                 </div>
-                <p className="text-lg font-bold text-slate-900 mt-2">
+                <p className="text-lg font-bold text-slate-900 mt-1.5">
                   {myOpenSession ? 'Shift Open' : 'No Active Open Shift'}
                 </p>
-                <p className="text-xs text-slate-600 mt-1 font-mono tabular-nums">
+                <p className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
                   {myOpenSession
                     ? `Expected Drawer: ${formatMoney(myOpenSession.expectedClosingBalanceMinor, sym)}`
                     : 'Open a shift in Cash Register before cash sales'}
                 </p>
               </div>
-              <div className="h-12 mt-3">
+              <div className="h-10 mt-2.5">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={mySevenDaySeries}>
-                    <Bar dataKey="count" fill="#4F46E5" radius={[3, 3, 0, 0]} isAnimationActive />
+                    <Bar dataKey="count" fill="#475569" radius={[3, 3, 0, 0]} isAnimationActive />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
             </motion.div>
 
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.24, delay: 0.15, ease: CARD_EASE }}
-              whileHover={{ y: -2 }}
-              className="bg-gradient-to-br from-sky-50/45 via-white to-white border border-sky-200/80 rounded-xl p-5 flex flex-col justify-between"
+              className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-sky-950">Assigned Branch Access</p>
-                  <motion.span
-                    animate={{ rotate: [-9, 9, -9] }}
-                    transition={swingTransition(0.5)}
-                    style={{ transformOrigin: 'top center' }}
-                    className="w-8 h-8 rounded-lg bg-sky-600 text-white flex items-center justify-center shadow-xs shrink-0"
-                  >
-                    <Building className="w-4 h-4" />
-                  </motion.span>
+                  <p className="text-xs font-semibold text-slate-600">Assigned Branch Access</p>
+                  <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                    <Building className="w-3.5 h-3.5" />
+                  </span>
                 </div>
-                <p className="text-lg font-bold text-slate-900 mt-2">
+                <p className="text-lg font-bold text-slate-900 mt-1.5">
                   {authorizedBranches.length} Branch(es)
                 </p>
-                <p className="text-xs text-slate-600 mt-1 tabular-nums">
+                <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
                   Active: {activeBranch?.branchCode || '—'} · {branchStockTotal} stock units
                 </p>
               </div>
-              <div className="h-12 mt-3">
+              <div className="h-10 mt-2.5">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={
@@ -779,7 +754,7 @@ export function DashboardPage() {
                         : [{ name: 'Stock', value: 1 }]
                     }
                   >
-                    <Bar dataKey="value" fill="#0284C7" radius={[3, 3, 0, 0]} isAnimationActive />
+                    <Bar dataKey="value" fill="#059669" radius={[3, 3, 0, 0]} isAnimationActive />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -787,18 +762,18 @@ export function DashboardPage() {
           </div>
 
           {/* Cashier Charts Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25, delay: 0.18, ease: CARD_EASE }}
               className="bg-white border border-slate-200 rounded-xl overflow-hidden"
             >
-              <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-emerald-50/40 via-white to-teal-50/35">
+              <div className="px-4 py-3 border-b border-slate-200">
                 <h3 className="text-sm font-semibold text-slate-900">My 7-Day Sales Trend</h3>
                 <p className="text-xs text-slate-500">Personal daily POS volume ({sym})</p>
               </div>
-              <div className="p-5 h-56">
+              <div className="p-4 h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={mySevenDaySeries}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
@@ -822,17 +797,17 @@ export function DashboardPage() {
             </motion.div>
 
             <motion.div
-              initial={{ opacity: 0, y: 12 }}
+              initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.25, delay: 0.2, ease: CARD_EASE }}
               className="bg-white border border-slate-200 rounded-xl overflow-hidden"
             >
-              <div className="px-5 py-4 border-b border-slate-200 bg-gradient-to-r from-indigo-50/40 via-white to-sky-50/35">
+              <div className="px-4 py-3 border-b border-slate-200">
                 <h3 className="text-sm font-semibold text-slate-900">Today&apos;s Payment Breakdown</h3>
                 <p className="text-xs text-slate-500">Distribution of your shift receipts</p>
               </div>
-            <div className="p-5 flex flex-col sm:flex-row items-center gap-6">
-              <div className="w-40 h-40 shrink-0 relative">
+            <div className="p-4 flex flex-col sm:flex-row items-center gap-5">
+              <div className="w-36 h-36 shrink-0 relative">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -843,8 +818,8 @@ export function DashboardPage() {
                       }
                       dataKey="value"
                       nameKey="label"
-                      innerRadius={42}
-                      outerRadius={62}
+                      innerRadius={38}
+                      outerRadius={58}
                       paddingAngle={myPaymentMix.length > 1 ? 3 : 0}
                       isAnimationActive
                     >
@@ -859,7 +834,7 @@ export function DashboardPage() {
                   </PieChart>
                 </ResponsiveContainer>
               </div>
-              <div className="flex-1 w-full space-y-2.5">
+              <div className="flex-1 w-full space-y-2">
                 {myPaymentMix.length === 0 ? (
                   <p className="text-xs text-slate-500">
                     Process your first receipt today to populate payment method shares.
@@ -886,12 +861,12 @@ export function DashboardPage() {
         </div>
 
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.26, delay: 0.22, ease: CARD_EASE }}
           className="bg-white border border-slate-200 rounded-xl overflow-hidden"
         >
-          <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
             <h3 className="text-sm font-semibold text-slate-900">
               My Recent Transactions
             </h3>
@@ -903,36 +878,36 @@ export function DashboardPage() {
             <table className="w-full text-sm">
               <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
                 <tr>
-                  <th className="text-left px-5 py-2.5 font-medium">Receipt No.</th>
-                  <th className="text-left px-5 py-2.5 font-medium">Payment</th>
-                  <th className="text-left px-5 py-2.5 font-medium">Status</th>
-                  <th className="text-right px-5 py-2.5 font-medium">Total</th>
-                  <th className="text-right px-5 py-2.5 font-medium">Time</th>
+                  <th className="text-left px-4 py-2 font-medium">Receipt No.</th>
+                  <th className="text-left px-4 py-2 font-medium">Payment</th>
+                  <th className="text-left px-4 py-2 font-medium">Status</th>
+                  <th className="text-right px-4 py-2 font-medium">Total</th>
+                  <th className="text-right px-4 py-2 font-medium">Time</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {myTodaySales.slice(0, 10).map((s) => (
                   <tr key={s.saleId} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-5 py-3 font-mono text-xs font-medium text-slate-900">
+                    <td className="px-4 py-2.5 font-mono text-xs font-medium text-slate-900">
                       {s.transactionNumber}
                     </td>
-                    <td className="px-5 py-3 text-xs capitalize text-slate-600">
+                    <td className="px-4 py-2.5 text-xs capitalize text-slate-600">
                       {s.paymentMethod.replace('_', ' ')}
                     </td>
-                    <td className="px-5 py-3 text-xs capitalize text-emerald-700 font-medium">
+                    <td className="px-4 py-2.5 text-xs capitalize text-emerald-700 font-medium">
                       {s.saleStatus}
                     </td>
-                    <td className="px-5 py-3 text-right font-mono tabular-nums font-medium">
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-medium">
                       {formatMoney(s.totalMinor, sym)}
                     </td>
-                    <td className="px-5 py-3 text-right text-xs text-slate-500 font-mono">
+                    <td className="px-4 py-2.5 text-right text-xs text-slate-500 font-mono">
                       {formatDateTime(s.createdAt)}
                     </td>
                   </tr>
                 ))}
                 {myTodaySales.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-5 py-8 text-center text-xs text-slate-500">
+                    <td colSpan={5} className="px-4 py-6 text-center text-xs text-slate-500">
                       No transactions processed today yet.
                     </td>
                   </tr>
@@ -960,16 +935,16 @@ export function DashboardPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="space-y-4">
+      <div className="space-y-3.5">
       {/* Header & Date Range Filter */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.24, ease: CARD_EASE }}
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-slate-900 via-emerald-950 to-indigo-950 text-white p-4"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 text-white p-3.5 border border-slate-800"
       >
         <div>
-          <p className="text-[11px] font-medium text-emerald-300">
+          <p className="text-[11px] font-medium text-emerald-400">
             {isSuperAdmin
               ? `Enterprise Command · ${branches.length} branches across organization`
               : `Branch Command · ${activeBranch?.branchCode || ''}`}
@@ -989,7 +964,7 @@ export function DashboardPage() {
               aria-label="Selected Branch"
               value={activeBranchId}
               onChange={(e) => void setActiveBranchId(e.target.value)}
-              className="px-3 py-2 text-xs font-medium bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-emerald-400 max-w-[200px] truncate"
+              className="px-2.5 py-1.5 text-xs font-medium bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-emerald-400 max-w-[200px] truncate"
             >
               {authorizedBranches.map((b) => (
                 <option key={b.branchId} value={b.branchId} className="text-slate-900">
@@ -1003,7 +978,7 @@ export function DashboardPage() {
             aria-label="Date Filter"
             value={datePreset}
             onChange={(e) => setDatePreset(e.target.value as DatePreset)}
-            className="px-3 py-2 text-xs font-medium bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-emerald-400"
+            className="px-2.5 py-1.5 text-xs font-medium bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-emerald-400"
           >
             <option value="today" className="text-slate-900">Today</option>
             <option value="yesterday" className="text-slate-900">Yesterday</option>
@@ -1020,14 +995,14 @@ export function DashboardPage() {
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="px-2.5 py-1.5 text-xs bg-white text-slate-900 border border-slate-200 rounded-lg"
+                className="px-2 py-1 text-xs bg-white text-slate-900 border border-slate-200 rounded-lg"
               />
               <span className="text-xs text-slate-300">to</span>
               <input
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="px-2.5 py-1.5 text-xs bg-white text-slate-900 border border-slate-200 rounded-lg"
+                className="px-2 py-1 text-xs bg-white text-slate-900 border border-slate-200 rounded-lg"
               />
             </div>
           )}
@@ -1035,7 +1010,7 @@ export function DashboardPage() {
           {hasPermission('sales.create') && (
             <Link
               to="/pos"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400 transition-colors whitespace-nowrap"
             >
               <ShoppingCart className="w-3.5 h-3.5" />
               POS Terminal
@@ -1057,35 +1032,29 @@ export function DashboardPage() {
         onSwitchBranch={setActiveBranchId}
       />
 
-      {/* Primary Colorized KPI Grid with Embedded Mini Charts */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* Primary KPI Grid with Embedded Mini Charts */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24, delay: 0.04, ease: CARD_EASE }}
-          whileHover={{ y: -2 }}
-          className="bg-gradient-to-br from-emerald-50/45 via-white to-white border border-emerald-200/80 rounded-xl p-3.5 transition-shadow hover:shadow-sm flex flex-col justify-between"
+          className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between"
         >
           <div>
-            <div className="flex items-center justify-between text-emerald-950">
+            <div className="flex items-center justify-between text-slate-600">
               <span className="text-xs font-semibold">Gross Sales Revenue</span>
-              <motion.span
-                animate={{ rotate: [-9, 9, -9] }}
-                transition={swingTransition(0)}
-                style={{ transformOrigin: 'top center' }}
-                className="w-6 h-6 rounded-md bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0"
-              >
+              <span className="w-6 h-6 rounded-md bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                 <TrendingUp className="w-3.5 h-3.5" />
-              </motion.span>
+              </span>
             </div>
             <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-1.5">
               {formatMoney(financials.revenueMinor, sym)}
             </p>
-            <p className="text-[11px] leading-snug text-slate-600 mt-0.5 tabular-nums">
+            <p className="text-[11px] leading-snug text-slate-500 mt-0.5 tabular-nums">
               {financials.salesCount} txns · Refunds: {formatMoney(financials.refundsMinor, sym)}
             </p>
             {isSuperAdmin && activeBranch && (
-              <p className="text-[11px] leading-snug font-medium text-teal-800 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] leading-snug font-medium text-emerald-700 mt-0.5 font-mono tabular-nums">
                 {activeBranch.branchCode}: {formatMoney(branchFinancials.revenueMinor, sym)} ({branchFinancials.shareOfOrgPct}%)
               </p>
             )}
@@ -1095,7 +1064,7 @@ export function DashboardPage() {
               <AreaChart data={salesTrendData}>
                 <defs>
                   <linearGradient id="kpiRevGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#059669" stopOpacity={0.35} />
+                    <stop offset="5%" stopColor="#059669" stopOpacity={0.25} />
                     <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
@@ -1116,26 +1085,20 @@ export function DashboardPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24, delay: 0.08, ease: CARD_EASE }}
-          whileHover={{ y: -2 }}
-          className="bg-gradient-to-br from-indigo-50/45 via-white to-white border border-indigo-200/80 rounded-xl p-3.5 transition-shadow hover:shadow-sm flex flex-col justify-between"
+          className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between"
         >
           <div>
-            <div className="flex items-center justify-between text-indigo-950">
+            <div className="flex items-center justify-between text-slate-600">
               <span className="text-xs font-semibold">Gross Profit &amp; Margin</span>
-              <motion.span
-                animate={{ rotate: [-9, 9, -9] }}
-                transition={swingTransition(0.2)}
-                style={{ transformOrigin: 'top center' }}
-                className="w-6 h-6 rounded-md bg-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0"
-              >
+              <span className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
                 <BarChart2 className="w-3.5 h-3.5" />
-              </motion.span>
+              </span>
             </div>
             <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-1.5">
               {formatMoney(financials.grossProfitMinor, sym)}
             </p>
-            <p className="text-[11px] leading-snug text-slate-600 mt-0.5 tabular-nums">
-              Margin: <span className="font-semibold text-indigo-700">{financials.grossMarginPct}%</span> · Net: {formatMoney(financials.netProfitMinor, sym)}
+            <p className="text-[11px] leading-snug text-slate-500 mt-0.5 tabular-nums">
+              Margin: <span className="font-semibold text-emerald-700">{financials.grossMarginPct}%</span> · Net: {formatMoney(financials.netProfitMinor, sym)}
             </p>
           </div>
           <div className="h-7 mt-2">
@@ -1143,7 +1106,7 @@ export function DashboardPage() {
               <AreaChart data={salesTrendData}>
                 <defs>
                   <linearGradient id="kpiProfitGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.35} />
+                    <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.25} />
                     <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.02} />
                   </linearGradient>
                 </defs>
@@ -1164,25 +1127,19 @@ export function DashboardPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24, delay: 0.12, ease: CARD_EASE }}
-          whileHover={{ y: -2 }}
-          className="bg-gradient-to-br from-amber-50/45 via-white to-white border border-amber-200/80 rounded-xl p-3.5 transition-shadow hover:shadow-sm flex flex-col justify-between"
+          className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between"
         >
           <div>
-            <div className="flex items-center justify-between text-amber-950">
+            <div className="flex items-center justify-between text-slate-600">
               <span className="text-xs font-semibold">Approved Expenses</span>
-              <motion.span
-                animate={{ rotate: [-9, 9, -9] }}
-                transition={swingTransition(0.4)}
-                style={{ transformOrigin: 'top center' }}
-                className="w-6 h-6 rounded-md bg-amber-600 text-white flex items-center justify-center shadow-xs shrink-0"
-              >
+              <span className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
                 <Wallet className="w-3.5 h-3.5" />
-              </motion.span>
+              </span>
             </div>
             <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-1.5">
               {formatMoney(financials.expensesMinor, sym)}
             </p>
-            <p className="text-[11px] leading-snug text-slate-600 mt-0.5 tabular-nums">
+            <p className="text-[11px] leading-snug text-slate-500 mt-0.5 tabular-nums">
               Pending: {pendingApprovals.expenses} expenses · {pendingApprovals.refunds} refunds
             </p>
           </div>
@@ -1199,29 +1156,23 @@ export function DashboardPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24, delay: 0.16, ease: CARD_EASE }}
-          whileHover={{ y: -2 }}
-          className="bg-gradient-to-br from-sky-50/45 via-white to-white border border-sky-200/80 rounded-xl p-3.5 transition-shadow hover:shadow-sm flex flex-col justify-between"
+          className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between"
         >
           <div>
-            <div className="flex items-center justify-between text-sky-950">
+            <div className="flex items-center justify-between text-slate-600">
               <span className="text-xs font-semibold">
                 {isSuperAdmin ? 'Organization Footprint' : 'Branch Inventory Valuation'}
               </span>
-              <motion.span
-                animate={{ rotate: [-9, 9, -9] }}
-                transition={swingTransition(0.6)}
-                style={{ transformOrigin: 'top center' }}
-                className="w-6 h-6 rounded-md bg-sky-600 text-white flex items-center justify-center shadow-xs shrink-0"
-              >
+              <span className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
                 {isSuperAdmin ? <Building className="w-3.5 h-3.5" /> : <Package className="w-3.5 h-3.5" />}
-              </motion.span>
+              </span>
             </div>
             {isSuperAdmin ? (
               <>
                 <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-1.5">
                   {branches.filter((b) => b.status === 'active').length} / {branches.length} Branches
                 </p>
-                <p className="text-[11px] leading-snug text-slate-600 mt-0.5 tabular-nums">
+                <p className="text-[11px] leading-snug text-slate-500 mt-0.5 tabular-nums">
                   {users.length} staff · Stock: {formatMoney(financials.inventoryValuationMinor, sym)}
                 </p>
               </>
@@ -1230,7 +1181,7 @@ export function DashboardPage() {
                 <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-1.5">
                   {formatMoney(financials.inventoryValuationMinor, sym)}
                 </p>
-                <p className="text-[11px] leading-snug text-slate-600 mt-0.5 tabular-nums">
+                <p className="text-[11px] leading-snug text-slate-500 mt-0.5 tabular-nums">
                   {branchLowStockAlerts.length} low-stock SKU alert(s)
                 </p>
               </>
@@ -1267,7 +1218,7 @@ export function DashboardPage() {
           transition={{ duration: 0.28, delay: 0.18, ease: CARD_EASE }}
           className="lg:col-span-2 bg-white border border-slate-200 rounded-xl overflow-hidden"
         >
-          <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-emerald-50/40 via-white to-indigo-50/35 flex flex-wrap items-center justify-between gap-2">
+          <div className="px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold text-slate-900">
                 Revenue, Gross Profit &amp; Expenses Trend
@@ -1361,7 +1312,7 @@ export function DashboardPage() {
           transition={{ duration: 0.28, delay: 0.22, ease: CARD_EASE }}
           className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col"
         >
-          <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-violet-50/40 via-white to-sky-50/35">
+          <div className="px-4 py-2.5 border-b border-slate-200">
             <h3 className="text-sm font-semibold text-slate-900">
               {isSuperAdmin ? 'Branch Revenue Comparison' : 'Cashier Sales Performance'}
             </h3>
@@ -1439,16 +1390,11 @@ export function DashboardPage() {
           transition={{ duration: 0.28, delay: 0.24, ease: CARD_EASE }}
           className="bg-white border border-slate-200 rounded-xl overflow-hidden"
         >
-          <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-indigo-50/45 via-white to-sky-50/35 flex items-center justify-between">
+          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <motion.span
-                animate={{ rotate: [-9, 9, -9] }}
-                transition={swingTransition(0.1)}
-                style={{ transformOrigin: 'top center' }}
-                className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shadow-xs shrink-0"
-              >
+              <span className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
                 <CreditCard className="w-3.5 h-3.5" />
-              </motion.span>
+              </span>
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">Payment Method Mix</h3>
                 <p className="text-[11px] text-slate-500">Settlement share across completed sales</p>
@@ -1535,16 +1481,11 @@ export function DashboardPage() {
           transition={{ duration: 0.28, delay: 0.26, ease: CARD_EASE }}
           className="bg-white border border-slate-200 rounded-xl overflow-hidden"
         >
-          <div className="px-4 py-3 border-b border-slate-200 bg-gradient-to-r from-emerald-50/45 via-white to-teal-50/35 flex items-center justify-between">
+          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <motion.span
-                animate={{ rotate: [-9, 9, -9] }}
-                transition={swingTransition(0.3)}
-                style={{ transformOrigin: 'top center' }}
-                className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0"
-              >
+              <span className="w-6 h-6 rounded-md bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
                 <Tags className="w-3.5 h-3.5" />
-              </motion.span>
+              </span>
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">Catalog by Category</h3>
                 <p className="text-[11px] text-slate-500">
@@ -1628,16 +1569,11 @@ export function DashboardPage() {
           transition={{ duration: 0.28, delay: 0.28, ease: CARD_EASE }}
           className="bg-white border border-slate-200 rounded-xl overflow-hidden"
         >
-          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-amber-50/40">
+          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <motion.span
-                animate={{ rotate: [-9, 9, -9] }}
-                transition={swingTransition(0.5)}
-                style={{ transformOrigin: 'top center' }}
-                className="w-6 h-6 rounded-md bg-amber-600 text-white flex items-center justify-center shadow-xs shrink-0"
-              >
+              <span className="w-6 h-6 rounded-md bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-3.5 h-3.5" />
-              </motion.span>
+              </span>
               <h3 className="text-sm font-semibold text-slate-900">Low-Stock Alerts</h3>
             </div>
             <Link
@@ -1693,16 +1629,11 @@ export function DashboardPage() {
           transition={{ duration: 0.28, delay: 0.3, ease: CARD_EASE }}
           className="bg-white border border-slate-200 rounded-xl overflow-hidden"
         >
-          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-sky-50/40">
+          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <motion.span
-                animate={{ rotate: [-9, 9, -9] }}
-                transition={swingTransition(0.7)}
-                style={{ transformOrigin: 'top center' }}
-                className="w-6 h-6 rounded-md bg-sky-600 text-white flex items-center justify-center shadow-xs shrink-0"
-              >
+              <span className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
                 <Users className="w-3.5 h-3.5" />
-              </motion.span>
+              </span>
               <h3 className="text-sm font-semibold text-slate-900">Recent Transactions</h3>
             </div>
             <Link

@@ -279,16 +279,16 @@ export default function BillingPage() {
   const activePlans = (Array.isArray(plans) ? plans : []).filter((p) => p.status !== 'archived');
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header & Current Subscription Strip */}
-      <div className="bg-white border border-slate-200 rounded-xl p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
-        <div className="space-y-1.5">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
-              <Crown className="w-5 h-5" />
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
+              <Crown className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-slate-900 font-display">
+              <h2 className="text-lg font-bold text-slate-900 font-display">
                 Subscription Plan &amp; Billing
               </h2>
               <p className="text-xs text-slate-500">
@@ -298,8 +298,8 @@ export default function BillingPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-4 text-xs">
-          <div className="px-4 py-2.5 rounded-lg bg-slate-50 border border-slate-200">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <div className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200">
             <p className="text-slate-500">Active Plan</p>
             <p className="text-sm font-bold text-slate-900">
               {entitlements.plan.name}{' '}
@@ -308,7 +308,7 @@ export default function BillingPage() {
               </span>
             </p>
           </div>
-          <div className="px-4 py-2.5 rounded-lg bg-slate-50 border border-slate-200">
+          <div className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200">
             <p className="text-slate-500">Subscription Status</p>
             <p
               className={`text-sm font-bold capitalize ${
@@ -329,7 +329,7 @@ export default function BillingPage() {
             </p>
           </div>
           {subscription?.pendingPlanId && (
-            <div className="px-4 py-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+            <div className="px-3.5 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
               <p className="font-semibold">Scheduled Change</p>
               <p className="capitalize">
                 Switches to {subscription.pendingPlanId.replace('_', ' ')} at period end
@@ -340,7 +340,7 @@ export default function BillingPage() {
       </div>
 
       {/* Quota Utilization Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         <QuotaStatusBar resource="branches" label="Retail Branches" />
         <QuotaStatusBar resource="terminals" label="POS Counter Terminals" />
         <QuotaStatusBar resource="staff" label="Staff Accounts" />
@@ -349,8 +349,8 @@ export default function BillingPage() {
 
       {/* Active Temporary Overrides */}
       {safeOverrides.length > 0 && (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-start gap-3">
-          <Sparkles className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-start gap-2.5">
+          <Sparkles className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
           <div className="text-xs text-emerald-950 space-y-1">
             <p className="font-semibold">Active Platform Entitlement Overrides</p>
             {safeOverrides.map((ov) => (
@@ -364,7 +364,7 @@ export default function BillingPage() {
       )}
 
       {/* Paystack Checkout Options & Verification Box */}
-      <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
+      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs font-semibold text-slate-700">Billing Cycle:</span>
@@ -473,7 +473,7 @@ export default function BillingPage() {
       </div>
 
       {/* Plan Comparison Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
         {activePlans.map((plan) => {
           const isCurrent = entitlements.plan.planId === plan.planId;
           const priceMinor = getPlanPriceMinor(plan, billingCycle);
@@ -486,25 +486,25 @@ export default function BillingPage() {
           return (
             <div
               key={plan.planId}
-              className={`bg-white rounded-xl p-5 flex flex-col justify-between gap-4 border ${
+              className={`bg-white rounded-xl p-4 flex flex-col justify-between gap-3.5 border ${
                 isCurrent ? 'border-emerald-600 ring-1 ring-emerald-600' : 'border-slate-200'
               }`}
             >
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-base font-bold text-slate-900 font-display">{plan.name}</h3>
+                    <h3 className="text-sm font-bold text-slate-900 font-display">{plan.name}</h3>
                     <p className="text-xs text-slate-500">{plan.tagline}</p>
                   </div>
                   {isCurrent && (
-                    <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                    <span className="text-[11px] font-semibold text-emerald-700 shrink-0">
                       Current
                     </span>
                   )}
                 </div>
 
                 <div>
-                  <p className="text-2xl font-bold font-mono tabular-nums text-slate-900">
+                  <p className="text-xl font-bold font-mono tabular-nums text-slate-900">
                     {formatMoney(priceMinor, 'GH₵')}
                     <span className="text-xs font-sans font-normal text-slate-500">
                       /{billingCycle === 'annual' ? 'yr' : 'mo'}
@@ -513,7 +513,7 @@ export default function BillingPage() {
                   <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{plan.description}</p>
                 </div>
 
-                <div className="border-t border-slate-100 pt-3 space-y-1 text-xs text-slate-700 font-mono">
+                <div className="border-t border-slate-100 pt-2.5 space-y-1 text-xs text-slate-700 font-mono">
                   <p>
                     Branches: <strong>{plan.limits.maxBranches ?? 'Custom / Unlimited'}</strong>
                   </p>
@@ -532,7 +532,7 @@ export default function BillingPage() {
                   </p>
                 </div>
 
-                <div className="border-t border-slate-100 pt-3 space-y-1.5">
+                <div className="border-t border-slate-100 pt-2.5 space-y-1">
                   {(() => {
                     const summary = getIncrementalPlanFeatures(plan, activePlans);
                     return (
@@ -555,7 +555,7 @@ export default function BillingPage() {
                 </div>
               </div>
 
-              <div className="pt-2 space-y-2">
+              <div className="pt-1.5 space-y-2">
                 {!compat.compatible && (
                   <p className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded p-2">
                     {compat.warnings[0]}
@@ -565,7 +565,7 @@ export default function BillingPage() {
                   type="button"
                   disabled={!canManageBilling || isBusy || !compat.compatible}
                   onClick={() => void handleSelectPlan(plan)}
-                  className={`w-full py-2.5 px-4 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  className={`w-full py-2 px-3 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
                     isCurrent
                       ? 'bg-slate-900 hover:bg-slate-800 text-white'
                       : 'bg-emerald-600 hover:bg-emerald-700 text-white'
@@ -586,13 +586,13 @@ export default function BillingPage() {
       </div>
 
       {/* Payments Ledger & Support Desk */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Payment History */}
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <CreditCard className="w-4 h-4 text-emerald-700" />
-              <h3 className="text-sm font-semibold text-slate-900">Subscription Payment History</h3>
+              <h3 className="text-sm font-semibold text-slate-900 font-display">Subscription Payment History</h3>
             </div>
             <button
               type="button"

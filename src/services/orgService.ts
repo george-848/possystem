@@ -132,6 +132,11 @@ export async function createBranch(
   const branchId = makeId('br');
   const branchCode = `BR-${String(existingBranchesCount + 1).padStart(3, '0')}`;
   const path = `branches/${branchId}`;
+  const normalizedLocations = (data.storageLocations || [])
+    .map((loc) => loc.trim().slice(0, 64))
+    .filter(Boolean)
+    .slice(0, 30);
+
   try {
     await setDoc(
       doc(db, 'branches', branchId),
@@ -148,6 +153,7 @@ export async function createBranch(
         email: data.email?.trim(),
         managerName: data.managerName?.trim(),
         operatingHours: data.operatingHours?.trim(),
+        storageLocations: normalizedLocations.length > 0 ? normalizedLocations : undefined,
         status: data.status,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -173,9 +179,17 @@ export async function updateBranch(
   updates: Partial<Omit<Branch, 'branchId' | 'organizationId' | 'createdAt' | 'updatedAt'>>
 ): Promise<void> {
   const path = `branches/${branchId}`;
+  const normalizedUpdates: Record<string, unknown> = { ...updates };
+  if (updates.storageLocations !== undefined) {
+    normalizedUpdates.storageLocations = updates.storageLocations
+      .map((loc) => loc.trim().slice(0, 64))
+      .filter(Boolean)
+      .slice(0, 30);
+  }
+
   try {
     await updateDoc(doc(db, 'branches', branchId), {
-      ...cleanOptional(updates),
+      ...cleanOptional(normalizedUpdates),
       updatedAt: serverTimestamp(),
     });
     await recordAuditLog({

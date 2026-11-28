@@ -277,7 +277,7 @@ service cloud.firestore {
 
     function isValidBranch(data) {
       return data.keys().hasAll(['branchId', 'organizationId', 'branchCode', 'branchName', 'status', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['branchId', 'organizationId', 'branchCode', 'branchName', 'address', 'city', 'region', 'country', 'contactNumber', 'email', 'managerName', 'operatingHours', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['branchId', 'organizationId', 'branchCode', 'branchName', 'address', 'city', 'region', 'country', 'contactNumber', 'email', 'managerName', 'operatingHours', 'storageLocations', 'status', 'createdAt', 'updatedAt']) &&
         isValidId(data.branchId) &&
         isValidId(data.organizationId) &&
         data.branchCode is string && data.branchCode.size() >= 2 && data.branchCode.size() <= 32 &&
@@ -290,6 +290,11 @@ service cloud.firestore {
         (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
         (!('managerName' in data) || (data.managerName is string && data.managerName.size() <= 120)) &&
         (!('operatingHours' in data) || (data.operatingHours is string && data.operatingHours.size() <= 120)) &&
+        (!('storageLocations' in data) || (
+          data.storageLocations is list &&
+          data.storageLocations.size() <= 30 &&
+          (data.storageLocations.size() == 0 || data.storageLocations[0] is string)
+        )) &&
         data.status in ['active', 'suspended'];
     }
 
@@ -388,7 +393,7 @@ service cloud.firestore {
 
     function isValidBranchInventory(data) {
       return data.keys().hasAll(['inventoryId', 'organizationId', 'branchId', 'productId', 'quantityAvailable', 'reorderLevel', 'costPriceMinor', 'sellingPriceMinor', 'updatedAt']) &&
-        data.keys().hasOnly(['inventoryId', 'organizationId', 'branchId', 'productId', 'quantityAvailable', 'reorderLevel', 'costPriceMinor', 'sellingPriceMinor', 'updatedAt']) &&
+        data.keys().hasOnly(['inventoryId', 'organizationId', 'branchId', 'productId', 'quantityAvailable', 'reorderLevel', 'costPriceMinor', 'sellingPriceMinor', 'storageLocation', 'updatedAt']) &&
         isValidCompositeId(data.inventoryId) &&
         isValidId(data.organizationId) &&
         isValidId(data.branchId) &&
@@ -397,7 +402,8 @@ service cloud.firestore {
         (data.quantityAvailable >= 0 || get(orgPath(data.organizationId)).data.allowNegativeInventory == true) &&
         data.reorderLevel is int && data.reorderLevel >= 0 &&
         data.costPriceMinor is int && data.costPriceMinor >= 0 &&
-        data.sellingPriceMinor is int && data.sellingPriceMinor >= 0;
+        data.sellingPriceMinor is int && data.sellingPriceMinor >= 0 &&
+        (!('storageLocation' in data) || (data.storageLocation is string && data.storageLocation.size() <= 80));
     }
 
     function isValidStockMovement(data) {
@@ -542,13 +548,18 @@ service cloud.firestore {
 
     function isValidStockTransfer(data) {
       return data.keys().hasAll(['transferId', 'transferNumber', 'organizationId', 'sourceBranchId', 'destinationBranchId', 'status', 'requestedBy', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['transferId', 'transferNumber', 'organizationId', 'sourceBranchId', 'destinationBranchId', 'status', 'notes', 'requestedBy', 'approvedBy', 'dispatchedBy', 'receivedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['transferId', 'transferNumber', 'organizationId', 'sourceBranchId', 'destinationBranchId', 'sourceLocation', 'destinationLocation', 'currentTransitLocation', 'dispatchCarrier', 'estimatedArrival', 'status', 'notes', 'requestedBy', 'approvedBy', 'dispatchedBy', 'receivedBy', 'createdAt', 'updatedAt']) &&
         isValidId(data.transferId) &&
         data.transferNumber is string && data.transferNumber.size() >= 3 && data.transferNumber.size() <= 64 &&
         isValidId(data.organizationId) &&
         isValidId(data.sourceBranchId) &&
         isValidId(data.destinationBranchId) &&
         data.sourceBranchId != data.destinationBranchId &&
+        (!('sourceLocation' in data) || (data.sourceLocation is string && data.sourceLocation.size() <= 120)) &&
+        (!('destinationLocation' in data) || (data.destinationLocation is string && data.destinationLocation.size() <= 120)) &&
+        (!('currentTransitLocation' in data) || (data.currentTransitLocation is string && data.currentTransitLocation.size() <= 160)) &&
+        (!('dispatchCarrier' in data) || (data.dispatchCarrier is string && data.dispatchCarrier.size() <= 120)) &&
+        (!('estimatedArrival' in data) || (data.estimatedArrival is string && data.estimatedArrival.size() <= 64)) &&
         data.status in ['draft', 'pending_approval', 'approved', 'dispatched', 'partially_received', 'received', 'rejected', 'cancelled'] &&
         (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
         isValidId(data.requestedBy) &&
@@ -559,12 +570,14 @@ service cloud.firestore {
 
     function isValidTransferItem(data) {
       return data.keys().hasAll(['itemId', 'transferId', 'organizationId', 'productId', 'productName', 'requestedQuantity', 'receivedQuantity', 'damagedQuantity']) &&
-        data.keys().hasOnly(['itemId', 'transferId', 'organizationId', 'productId', 'productName', 'requestedQuantity', 'receivedQuantity', 'damagedQuantity']) &&
+        data.keys().hasOnly(['itemId', 'transferId', 'organizationId', 'productId', 'productName', 'sourceLocation', 'destinationLocation', 'requestedQuantity', 'receivedQuantity', 'damagedQuantity']) &&
         isValidId(data.itemId) &&
         isValidId(data.transferId) &&
         isValidId(data.organizationId) &&
         isValidId(data.productId) &&
         data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 180 &&
+        (!('sourceLocation' in data) || (data.sourceLocation is string && data.sourceLocation.size() <= 80)) &&
+        (!('destinationLocation' in data) || (data.destinationLocation is string && data.destinationLocation.size() <= 80)) &&
         data.requestedQuantity is int && data.requestedQuantity >= 1 &&
         data.receivedQuantity is int && data.receivedQuantity >= 0 &&
         data.damagedQuantity is int && data.damagedQuantity >= 0;
@@ -1200,7 +1213,7 @@ service cloud.firestore {
         incoming().organizationId == existing().organizationId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['branchCode', 'branchName', 'address', 'city', 'region', 'country', 'contactNumber', 'email', 'managerName', 'operatingHours', 'status', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['branchCode', 'branchName', 'address', 'city', 'region', 'country', 'contactNumber', 'email', 'managerName', 'operatingHours', 'storageLocations', 'status', 'updatedAt']);
       allow delete: if false;
     }
 
@@ -1419,7 +1432,7 @@ service cloud.firestore {
         incoming().branchId == existing().branchId &&
         incoming().productId == existing().productId &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['quantityAvailable', 'reorderLevel', 'costPriceMinor', 'sellingPriceMinor', 'updatedAt']) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['quantityAvailable', 'reorderLevel', 'costPriceMinor', 'sellingPriceMinor', 'storageLocation', 'updatedAt']) &&
         hasAnyBranchPermission(existing().organizationId, existing().branchId, ['inventory.adjust', 'sales.create', 'sales.approve', 'purchases.approve', 'inventory.transfer']);
       allow delete: if false;
     }
@@ -1599,7 +1612,7 @@ service cloud.firestore {
           hasBranchPermission(existing().organizationId, existing().sourceBranchId, 'inventory.transfer') ||
           hasBranchPermission(existing().organizationId, existing().destinationBranchId, 'inventory.transfer')
         ) &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedBy', 'dispatchedBy', 'receivedBy', 'notes', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedBy', 'dispatchedBy', 'receivedBy', 'notes', 'sourceLocation', 'destinationLocation', 'currentTransitLocation', 'dispatchCarrier', 'estimatedArrival', 'updatedAt']);
       allow delete: if false;
 
       match /items/{itemId} {
@@ -1613,7 +1626,7 @@ service cloud.firestore {
         allow update: if isValidId(transferId) && isValidId(itemId) && isVerifiedOrProvisionedUser() && isValidTransferItem(incoming()) &&
           isTenantOperational(existing().organizationId) &&
           hasPermission(existing().organizationId, 'inventory.transfer') &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['receivedQuantity', 'damagedQuantity']);
+          incoming().diff(existing()).affectedKeys().hasOnly(['receivedQuantity', 'damagedQuantity', 'destinationLocation']);
         allow delete: if false;
       }
     }
