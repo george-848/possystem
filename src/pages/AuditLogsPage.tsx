@@ -215,7 +215,7 @@ export default function AuditLogsPage() {
       <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
         <div className="flex flex-col lg:flex-row gap-2.5">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-amber-600 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
@@ -278,7 +278,7 @@ export default function AuditLogsPage() {
                 onClick={clearFilters}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50"
               >
-                <X className="w-3 h-3" />
+                <X className="w-3 h-3 text-rose-500" />
                 Clear Filters
               </button>
             )}
@@ -309,7 +309,7 @@ export default function AuditLogsPage() {
               {visibleLogs.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-10 text-center text-slate-500">
-                    <FileSpreadsheet className="w-7 h-7 mx-auto text-slate-300 mb-2" />
+                    <FileSpreadsheet className="w-7 h-7 mx-auto text-amber-400 mb-2" />
                     No audit events match your filter.
                   </td>
                 </tr>

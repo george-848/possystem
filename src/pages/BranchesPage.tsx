@@ -288,25 +288,25 @@ export default function BranchesPage() {
 
                 <div className="space-y-1.5 text-xs text-slate-600">
                   <p className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
                     <span className="truncate">
                       {[b.address, b.city, b.region].filter(Boolean).join(', ') || 'No address set'}
                     </span>
                   </p>
                   <p className="flex items-center gap-1.5 font-mono">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <Phone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     <span>{b.contactNumber || '—'}</span>
                   </p>
                   <p className="flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     <span>{b.operatingHours || 'Hours not set'}</span>
                   </p>
                   <p className="flex items-center gap-1.5">
-                    <Store className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <Store className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
                     <span>Manager: {b.managerName || 'Unassigned'}</span>
                   </p>
                   <p className="flex items-start gap-1.5">
-                    <Warehouse className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                    <Warehouse className="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5" />
                     <span className="text-slate-600 leading-snug">
                       Zones: {getBranchStorageLocations(b).join(' · ')}
                     </span>
@@ -338,7 +338,7 @@ export default function BranchesPage() {
               <div className="border-t border-slate-100 pt-3 space-y-2">
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold text-slate-700 inline-flex items-center gap-1.5">
-                    <Monitor className="w-3.5 h-3.5 text-slate-400" />
+                    <Monitor className="w-3.5 h-3.5 text-violet-600" />
                     POS Terminals (
                     {terminals.filter((t) => t.branchId === b.branchId && t.status === 'active').length}
                     )

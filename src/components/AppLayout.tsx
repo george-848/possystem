@@ -45,35 +45,36 @@ interface NavItem {
   to: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  iconColor: string;
   permission: string;
   section: string;
   isPlatform?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view', section: 'Core' },
-  { to: '/pos', label: 'POS Terminal', icon: ShoppingCart, permission: 'sales.create', section: 'Core' },
-  { to: '/cash-register', label: 'Cash Register', icon: Wallet, permission: 'cashSessions.view', section: 'Core' },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, iconColor: 'text-emerald-600', permission: 'dashboard.view', section: 'Core' },
+  { to: '/pos', label: 'POS Terminal', icon: ShoppingCart, iconColor: 'text-blue-600', permission: 'sales.create', section: 'Core' },
+  { to: '/cash-register', label: 'Cash Register', icon: Wallet, iconColor: 'text-amber-600', permission: 'cashSessions.view', section: 'Core' },
 
-  { to: '/products', label: 'Products & Catalog', icon: Package, permission: 'products.view', section: 'Catalog & Stock' },
-  { to: '/categories', label: 'Categories', icon: Tags, permission: 'products.view', section: 'Catalog & Stock' },
-  { to: '/inventory', label: 'Branch Inventory', icon: Boxes, permission: 'inventory.view', section: 'Catalog & Stock' },
-  { to: '/transfers', label: 'Stock Transfers', icon: ArrowLeftRight, permission: 'inventory.transfer', section: 'Catalog & Stock' },
+  { to: '/products', label: 'Products & Catalog', icon: Package, iconColor: 'text-indigo-600', permission: 'products.view', section: 'Catalog & Stock' },
+  { to: '/categories', label: 'Categories', icon: Tags, iconColor: 'text-violet-600', permission: 'products.view', section: 'Catalog & Stock' },
+  { to: '/inventory', label: 'Branch Inventory', icon: Boxes, iconColor: 'text-cyan-600', permission: 'inventory.view', section: 'Catalog & Stock' },
+  { to: '/transfers', label: 'Stock Transfers', icon: ArrowLeftRight, iconColor: 'text-sky-600', permission: 'inventory.transfer', section: 'Catalog & Stock' },
 
-  { to: '/sales', label: 'Sales & Receipts', icon: ReceiptText, permission: 'sales.view', section: 'Transactions' },
-  { to: '/refunds', label: 'Returns & Refunds', icon: RotateCcw, permission: 'sales.view', section: 'Transactions' },
-  { to: '/purchases', label: 'Purchases', icon: ClipboardList, permission: 'purchases.view', section: 'Transactions' },
-  { to: '/suppliers', label: 'Suppliers', icon: Truck, permission: 'suppliers.view', section: 'Transactions' },
-  { to: '/customers', label: 'Customers', icon: UserCheck, permission: 'customers.view', section: 'Transactions' },
-  { to: '/expenses', label: 'Expenses', icon: CreditCard, permission: 'expenses.view', section: 'Transactions' },
+  { to: '/sales', label: 'Sales & Receipts', icon: ReceiptText, iconColor: 'text-emerald-600', permission: 'sales.view', section: 'Transactions' },
+  { to: '/refunds', label: 'Returns & Refunds', icon: RotateCcw, iconColor: 'text-orange-600', permission: 'sales.view', section: 'Transactions' },
+  { to: '/purchases', label: 'Purchases', icon: ClipboardList, iconColor: 'text-teal-600', permission: 'purchases.view', section: 'Transactions' },
+  { to: '/suppliers', label: 'Suppliers', icon: Truck, iconColor: 'text-indigo-600', permission: 'suppliers.view', section: 'Transactions' },
+  { to: '/customers', label: 'Customers', icon: UserCheck, iconColor: 'text-sky-600', permission: 'customers.view', section: 'Transactions' },
+  { to: '/expenses', label: 'Expenses', icon: CreditCard, iconColor: 'text-rose-600', permission: 'expenses.view', section: 'Transactions' },
 
-  { to: '/reports', label: 'Reports & Analytics', icon: BarChart3, permission: 'reports.view', section: 'Administration' },
-  { to: '/branches', label: 'Branches', icon: Store, permission: 'branches.view', section: 'Administration' },
-  { to: '/users', label: 'Staff & Access', icon: Users, permission: 'users.view', section: 'Administration' },
-  { to: '/roles', label: 'Roles & Permissions', icon: ShieldCheck, permission: 'roles.view', section: 'Administration' },
-  { to: '/audit-logs', label: 'Audit Logs', icon: FileSpreadsheet, permission: 'auditLogs.view', section: 'Administration' },
-  { to: '/settings', label: 'System Settings', icon: Settings, permission: 'settings.view', section: 'Administration' },
-  { to: '/billing', label: 'Plan & Billing', icon: Crown, permission: 'settings.view', section: 'Administration' },
+  { to: '/reports', label: 'Reports & Analytics', icon: BarChart3, iconColor: 'text-violet-600', permission: 'reports.view', section: 'Administration' },
+  { to: '/branches', label: 'Branches', icon: Store, iconColor: 'text-teal-600', permission: 'branches.view', section: 'Administration' },
+  { to: '/users', label: 'Staff & Access', icon: Users, iconColor: 'text-blue-600', permission: 'users.view', section: 'Administration' },
+  { to: '/roles', label: 'Roles & Permissions', icon: ShieldCheck, iconColor: 'text-emerald-600', permission: 'roles.view', section: 'Administration' },
+  { to: '/audit-logs', label: 'Audit Logs', icon: FileSpreadsheet, iconColor: 'text-amber-600', permission: 'auditLogs.view', section: 'Administration' },
+  { to: '/settings', label: 'System Settings', icon: Settings, iconColor: 'text-cyan-700', permission: 'settings.view', section: 'Administration' },
+  { to: '/billing', label: 'Plan & Billing', icon: Crown, iconColor: 'text-amber-500', permission: 'settings.view', section: 'Administration' },
 ];
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -128,6 +129,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         to: '/platform-admin',
         label: 'Platform Super Admin',
         icon: ShieldAlert,
+        iconColor: 'text-rose-600',
         permission: 'dashboard.view',
         section: 'Platform Owner',
         isPlatform: true,
@@ -380,16 +382,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       <>
                         <Icon
                           className={`w-4 h-4 shrink-0 transition-colors ${
-                            isActive
-                              ? item.isPlatform
-                                ? 'text-emerald-400'
-                                : 'text-emerald-600'
-                              : 'text-slate-400 group-hover:text-slate-700'
+                            isActive && item.isPlatform
+                              ? 'text-emerald-400'
+                              : item.iconColor
                           }`}
                         />
                         <span className="truncate flex-1">{item.label}</span>
                         {isLocked && (
-                          <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <Lock className="w-3.5 h-3.5 text-red-600 shrink-0" />
                         )}
                       </>
                     )}
@@ -413,7 +413,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           onClick={() => void logout()}
           className="group w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
         >
-          <LogOut className="w-4 h-4 text-slate-400 group-hover:text-rose-600 shrink-0" />
+          <LogOut className="w-4 h-4 text-rose-500 group-hover:text-rose-600 shrink-0" />
           Sign Out
         </button>
       </div>
@@ -465,7 +465,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-3 shrink-0">
             {/* Global Search */}
             <div className="relative hidden md:block w-64 lg:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchTerm}
@@ -523,7 +523,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setNotifOpen((v) => !v)}
-                className="relative p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50 transition-colors"
+                className="relative p-2 rounded-lg border border-slate-200 text-amber-600 hover:bg-amber-50/60 transition-colors"
                 aria-label="Open notifications"
               >
                 <Bell className="w-4 h-4" />

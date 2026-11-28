@@ -584,7 +584,7 @@ export default function TransfersPage() {
       <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2">
           <div className="lg:col-span-5 relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-sky-600 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
@@ -657,7 +657,7 @@ export default function TransfersPage() {
               onClick={resetFilters}
               className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline whitespace-nowrap"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
               Reset Location Filters
             </button>
           )}
@@ -682,7 +682,7 @@ export default function TransfersPage() {
               {filteredTransfers.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-500">
-                    <ArrowLeftRight className="w-8 h-8 mx-auto text-slate-300 mb-2" />
+                    <ArrowLeftRight className="w-8 h-8 mx-auto text-sky-400 mb-2" />
                     No stock transfers match the selected location filters.
                   </td>
                 </tr>

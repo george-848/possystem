@@ -30,8 +30,8 @@ export function FeatureGate({
 
   return (
     <div className="bg-white border border-slate-200 rounded-xl p-8 max-w-xl mx-auto mt-8">
-      <div className="w-11 h-11 rounded-lg bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center mb-4">
-        <Lock className="w-5 h-5" />
+      <div className="w-11 h-11 rounded-lg bg-red-50 border border-red-200 text-red-600 flex items-center justify-center mb-4">
+        <Lock className="w-5 h-5 text-red-600" />
       </div>
       <h2 className="text-lg font-bold text-slate-900 font-display">
         {title || featureDef?.label || 'Feature Upgrade Required'}

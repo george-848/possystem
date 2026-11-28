@@ -130,7 +130,7 @@ export default function CustomersPage() {
 
       <div className="bg-white border border-slate-200 rounded-xl p-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-sky-600 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
@@ -159,7 +159,7 @@ export default function CustomersPage() {
                   {filteredCustomers.length === 0 ? (
                     <tr>
                       <td colSpan={5} className="py-10 text-center text-slate-500">
-                        <UserCheck className="w-7 h-7 mx-auto text-slate-300 mb-2" />
+                        <UserCheck className="w-7 h-7 mx-auto text-sky-400 mb-2" />
                         No customers registered yet.
                       </td>
                     </tr>
@@ -183,12 +183,12 @@ export default function CustomersPage() {
                           <td className="py-2.5 px-4 text-xs text-slate-600 space-y-0.5">
                             {c.phone && (
                               <p className="font-mono flex items-center gap-1">
-                                <Phone className="w-3 h-3" /> {c.phone}
+                                <Phone className="w-3 h-3 text-emerald-600" /> {c.phone}
                               </p>
                             )}
                             {c.email && (
                               <p className="flex items-center gap-1">
-                                <Mail className="w-3 h-3" /> {c.email}
+                                <Mail className="w-3 h-3 text-indigo-500" /> {c.email}
                               </p>
                             )}
                             {!c.phone && !c.email && <span>—</span>}
@@ -210,7 +210,7 @@ export default function CustomersPage() {
                                 className="p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100"
                                 title="Edit customer"
                               >
-                                <Edit2 className="w-3.5 h-3.5" />
+                                <Edit2 className="w-3.5 h-3.5 text-indigo-600" />
                               </button>
                             )}
                           </td>
@@ -236,7 +236,7 @@ export default function CustomersPage() {
                   </p>
                   {selectedCustomer.address && (
                     <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
-                      <MapPin className="w-3 h-3" /> {selectedCustomer.address}
+                      <MapPin className="w-3 h-3 text-rose-500" /> {selectedCustomer.address}
                     </p>
                   )}
                 </div>
@@ -268,7 +268,7 @@ export default function CustomersPage() {
               <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
                 {customerHistory.length === 0 ? (
                   <div className="py-8 text-center text-xs text-slate-500">
-                    <ReceiptText className="w-6 h-6 mx-auto text-slate-300 mb-1" />
+                    <ReceiptText className="w-6 h-6 mx-auto text-emerald-400 mb-1" />
                     No sales linked to this customer yet.
                   </div>
                 ) : (

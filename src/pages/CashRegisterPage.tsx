@@ -239,7 +239,7 @@ export function CashRegisterPage() {
               className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 space-y-3"
             >
               <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-slate-700" />
+                <Lock className="w-4 h-4 text-red-600" />
                 <h3 className="text-sm font-semibold text-slate-900">Close Cash Shift</h3>
               </div>
               <p className="text-xs text-slate-500">

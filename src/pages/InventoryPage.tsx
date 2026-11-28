@@ -457,7 +457,7 @@ export function InventoryPage() {
               title={`Export ${currentBranchStock.length} filtered inventory item(s) as CSV`}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5 text-sky-600" />
               Export
             </button>
           )}
@@ -468,7 +468,7 @@ export function InventoryPage() {
                 onClick={openBulkAdjustModal}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
               >
-                <Layers className="w-3.5 h-3.5" />
+                <Layers className="w-3.5 h-3.5 text-indigo-600" />
                 Bulk Adjust
               </button>
               <button
@@ -571,7 +571,7 @@ export function InventoryPage() {
 
           <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2.5">
             <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}

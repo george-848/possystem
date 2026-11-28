@@ -569,7 +569,7 @@ export default function UsersPage() {
               onClick={openInviteModal}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed text-slate-700 text-xs font-medium whitespace-nowrap shrink-0"
             >
-              <MailPlus className="w-3.5 h-3.5 text-slate-500" />
+              <MailPlus className="w-3.5 h-3.5 text-blue-600" />
               Google Invite Link
             </button>
           </div>
@@ -619,7 +619,7 @@ export default function UsersPage() {
                           </>
                         ) : (
                           <>
-                            <Copy className="w-3.5 h-3.5" /> Copy Link
+                            <Copy className="w-3.5 h-3.5 text-indigo-600" /> Copy Link
                           </>
                         )}
                       </button>
@@ -644,7 +644,7 @@ export default function UsersPage() {
                         onClick={() => handleResendOrShare(inv)}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
-                        <Mail className="w-3.5 h-3.5" /> Share
+                        <Mail className="w-3.5 h-3.5 text-sky-600" /> Share
                       </button>
                       <button
                         type="button"
@@ -665,7 +665,7 @@ export default function UsersPage() {
       {/* Search */}
       <div className="bg-white border border-slate-200 rounded-xl p-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-blue-600 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}

@@ -177,7 +177,7 @@ export default function ExpensesPage() {
       {/* Filters */}
       <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row gap-2.5">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
@@ -228,7 +228,7 @@ export default function ExpensesPage() {
               {filteredExpenses.length === 0 ? (
                 <tr>
                   <td colSpan={canApprove ? 6 : 5} className="py-10 text-center text-slate-500">
-                    <CreditCard className="w-7 h-7 mx-auto text-slate-300 mb-2" />
+                    <CreditCard className="w-7 h-7 mx-auto text-rose-400 mb-2" />
                     No expenses recorded.
                   </td>
                 </tr>

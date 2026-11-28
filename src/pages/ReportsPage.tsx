@@ -1445,7 +1445,7 @@ export default function ReportsPage() {
           <div className={datePreset === 'custom' ? 'lg:col-span-3' : 'lg:col-span-5'}>
             <label className="block text-[11px] font-medium text-slate-500 mb-0.5">Search</label>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-emerald-600 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
@@ -1468,7 +1468,7 @@ export default function ReportsPage() {
                 onClick={resetAllFilters}
                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
               >
-                <RotateCcw className="w-3 h-3" />
+                <RotateCcw className="w-3 h-3 text-amber-600" />
                 Reset
               </button>
             )}
@@ -1846,7 +1846,7 @@ export default function ReportsPage() {
                   <h3 className="text-sm font-semibold text-slate-900">Peak Shopping Hours</h3>
                   <p className="text-xs text-slate-500">Transaction volume by hour of day</p>
                 </div>
-                <BarChart3 className="w-4 h-4 text-slate-400" />
+                <BarChart3 className="w-4 h-4 text-sky-600" />
               </div>
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
@@ -2274,7 +2274,7 @@ export default function ReportsPage() {
                   </h3>
                   <p className="text-xs text-slate-500">Cost value vs retail selling value</p>
                 </div>
-                <Layers className="w-4 h-4 text-slate-400" />
+                <Layers className="w-4 h-4 text-indigo-600" />
               </div>
               <div className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
@@ -2341,7 +2341,7 @@ export default function ReportsPage() {
           <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ArrowRightLeft className="w-4 h-4 text-slate-500" />
+                <ArrowRightLeft className="w-4 h-4 text-teal-600" />
                 <h3 className="text-sm font-semibold text-slate-900">
                   Inter-Branch Stock Transfers ({filteredTransfers.length})
                 </h3>

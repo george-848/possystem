@@ -156,7 +156,7 @@ export default function SuppliersPage() {
       {/* Filters */}
       <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-indigo-600 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
@@ -196,7 +196,7 @@ export default function SuppliersPage() {
               {filteredSuppliers.length === 0 ? (
                 <tr>
                   <td colSpan={canManage ? 8 : 7} className="py-10 text-center text-slate-500">
-                    <Truck className="w-7 h-7 mx-auto text-slate-300 mb-2" />
+                    <Truck className="w-7 h-7 mx-auto text-indigo-400 mb-2" />
                     No suppliers match your current filter.
                   </td>
                 </tr>

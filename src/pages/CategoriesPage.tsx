@@ -165,7 +165,7 @@ export default function CategoriesPage() {
             to="/products"
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
           >
-            <Package className="w-3.5 h-3.5 text-slate-500" />
+            <Package className="w-3.5 h-3.5 text-indigo-600" />
             View Products
           </Link>
           {canCreate && (
@@ -199,7 +199,7 @@ export default function CategoriesPage() {
         <div className="p-3.5">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-medium">Categorized SKUs</span>
-            <Package className="w-3.5 h-3.5 text-slate-500" />
+            <Package className="w-3.5 h-3.5 text-indigo-600" />
           </div>
           <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             {summary.categorizedProducts}
@@ -212,7 +212,7 @@ export default function CategoriesPage() {
         <div className="p-3.5">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-medium">Active in POS Tabs</span>
-            <Boxes className="w-3.5 h-3.5 text-slate-500" />
+            <Boxes className="w-3.5 h-3.5 text-sky-600" />
           </div>
           <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             {summary.activeCount}
@@ -225,7 +225,7 @@ export default function CategoriesPage() {
         <div className="p-3.5">
           <div className="flex items-center justify-between text-slate-500">
             <span className="text-xs font-medium">Catalog Coverage</span>
-            <Tags className="w-3.5 h-3.5 text-emerald-600" />
+            <Tags className="w-3.5 h-3.5 text-violet-600" />
           </div>
           <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
             {products.length > 0
@@ -257,7 +257,7 @@ export default function CategoriesPage() {
           ))}
         </div>
         <div className="relative w-full sm:w-72">
-          <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
@@ -271,7 +271,7 @@ export default function CategoriesPage() {
       {/* Category Cards Grid */}
       {filteredCategories.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-10 text-center space-y-3">
-          <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto">
+          <div className="w-11 h-11 rounded-xl bg-violet-50 text-violet-600 flex items-center justify-center mx-auto">
             <Tags className="w-5 h-5" />
           </div>
           <div>

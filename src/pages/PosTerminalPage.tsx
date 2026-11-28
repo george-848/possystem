@@ -972,7 +972,7 @@ export function PosTerminalPage() {
               </span>
               {branchTerminals.length > 0 && (
                 <div className="inline-flex items-center gap-1 ml-1">
-                  <Monitor className="w-3.5 h-3.5 text-slate-400" />
+                  <Monitor className="w-3.5 h-3.5 text-indigo-600" />
                   <select
                     aria-label="Active POS Terminal"
                     value={selectedTerminalId}
@@ -1024,7 +1024,11 @@ export function PosTerminalPage() {
                 }`}
                 title="View active cash shift drawer balance"
               >
-                <Wallet className="w-3.5 h-3.5" />
+                <Wallet
+                  className={`w-3.5 h-3.5 ${
+                    activeCashSession ? 'text-emerald-600' : 'text-amber-600'
+                  }`}
+                />
                 <span className="font-mono tabular-nums">
                   {activeCashSession
                     ? formatMoney(activeCashSession.expectedClosingBalanceMinor, sym)
@@ -1043,7 +1047,7 @@ export function PosTerminalPage() {
                 }`}
                 title="Capture rapid input bursts from USB/Bluetooth hardware barcode scanners anywhere on this page"
               >
-                <Zap className="w-3 h-3" />
+                <Zap className={`w-3 h-3 ${wedgeEnabled ? 'text-amber-500' : 'text-slate-400'}`} />
                 Auto-Scan {wedgeEnabled ? 'ON' : 'OFF'}
               </button>
               <button
@@ -1052,7 +1056,7 @@ export function PosTerminalPage() {
                 className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
                 title="Configure scanner prefix/suffix stripping, inter-key delay, and auto-flush speed"
               >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-slate-500" />
+                <SlidersHorizontal className="w-3.5 h-3.5 text-sky-600" />
                 <span>Scanner</span>
                 <span className="font-mono tabular-nums text-[10px] text-slate-500">
                   {scannerConfig.interKeyDelayMs}ms
@@ -1065,8 +1069,8 @@ export function PosTerminalPage() {
                 }
                 className={`p-1 rounded-md border transition-colors ${
                   soundEnabled
-                    ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                    : 'bg-slate-50 border-slate-200 text-slate-400'
+                    ? 'bg-white border-slate-200 text-emerald-600 hover:bg-emerald-50/60'
+                    : 'bg-slate-50 border-slate-200 text-rose-500'
                 }`}
                 title={soundEnabled ? 'Mute scanner beep' : 'Enable scanner beep'}
               >
@@ -1106,7 +1110,7 @@ export function PosTerminalPage() {
               </button>
             </form>
             <div className="lg:col-span-5 relative">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-indigo-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
@@ -1183,7 +1187,7 @@ export function PosTerminalPage() {
                 aria-label="Compact product grid"
                 className={`p-1 rounded transition-colors ${
                   menuView === 'compact'
-                    ? 'bg-white text-slate-900 shadow-xs'
+                    ? 'bg-white text-emerald-600 shadow-xs'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
@@ -1196,7 +1200,7 @@ export function PosTerminalPage() {
                 aria-label="Dense product list"
                 className={`p-1 rounded transition-colors ${
                   menuView === 'list'
-                    ? 'bg-white text-slate-900 shadow-xs'
+                    ? 'bg-white text-emerald-600 shadow-xs'
                     : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
@@ -1224,7 +1228,7 @@ export function PosTerminalPage() {
                   className="text-left bg-white border border-slate-200 rounded-lg p-2.5 hover:border-emerald-600 hover:bg-emerald-50/20 transition-colors flex flex-col justify-between gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <div className="flex items-start gap-2 min-w-0">
-                    <div className="w-9 h-9 rounded-md bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                    <div className="w-9 h-9 rounded-md bg-indigo-50/70 overflow-hidden shrink-0 flex items-center justify-center">
                       {safeImg ? (
                         <img
                           src={safeImg}
@@ -1233,7 +1237,7 @@ export function PosTerminalPage() {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <Package className="w-4 h-4 text-slate-400" />
+                        <Package className="w-4 h-4 text-indigo-500" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
@@ -1515,7 +1519,7 @@ export function PosTerminalPage() {
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs gap-2">
                 <span className="text-slate-600 flex items-center gap-1">
-                  <Percent className="w-3 h-3 text-slate-400" />
+                  <Percent className="w-3 h-3 text-amber-600" />
                   Order Discount ({sym})
                 </span>
                 <input

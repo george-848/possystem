@@ -703,7 +703,7 @@ export function DashboardPage() {
               <div>
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold text-slate-600">Current Cash Register Shift</p>
-                  <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                     <Wallet className="w-3.5 h-3.5" />
                   </span>
                 </div>
@@ -734,7 +734,7 @@ export function DashboardPage() {
               <div>
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold text-slate-600">Assigned Branch Access</p>
-                  <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
                     <Building className="w-3.5 h-3.5" />
                   </span>
                 </div>
@@ -1090,7 +1090,7 @@ export function DashboardPage() {
           <div>
             <div className="flex items-center justify-between text-slate-600">
               <span className="text-xs font-semibold">Gross Profit &amp; Margin</span>
-              <span className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                 <BarChart2 className="w-3.5 h-3.5" />
               </span>
             </div>
@@ -1132,7 +1132,7 @@ export function DashboardPage() {
           <div>
             <div className="flex items-center justify-between text-slate-600">
               <span className="text-xs font-semibold">Approved Expenses</span>
-              <span className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                 <Wallet className="w-3.5 h-3.5" />
               </span>
             </div>
@@ -1163,7 +1163,7 @@ export function DashboardPage() {
               <span className="text-xs font-semibold">
                 {isSuperAdmin ? 'Organization Footprint' : 'Branch Inventory Valuation'}
               </span>
-              <span className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-md bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
                 {isSuperAdmin ? <Building className="w-3.5 h-3.5" /> : <Package className="w-3.5 h-3.5" />}
               </span>
             </div>
@@ -1392,7 +1392,7 @@ export function DashboardPage() {
         >
           <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-md bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
                 <CreditCard className="w-3.5 h-3.5" />
               </span>
               <div>
@@ -1631,7 +1631,7 @@ export function DashboardPage() {
         >
           <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-md bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                 <Users className="w-3.5 h-3.5" />
               </span>
               <h3 className="text-sm font-semibold text-slate-900">Recent Transactions</h3>

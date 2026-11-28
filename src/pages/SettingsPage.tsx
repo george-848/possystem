@@ -332,7 +332,7 @@ export default function SettingsPage() {
 
           {/* Organization Logo Upload & URL */}
           <div className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="w-14 h-14 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
+            <div className="w-14 h-14 rounded-lg border border-slate-200 bg-indigo-50/40 flex items-center justify-center overflow-hidden shrink-0">
               {safePreviewLogo && !logoPreviewError ? (
                 <img
                   src={safePreviewLogo}
@@ -342,7 +342,7 @@ export default function SettingsPage() {
                   className="w-full h-full object-contain p-1"
                 />
               ) : (
-                <Building2 className="w-6 h-6 text-slate-400" />
+                <Building2 className="w-6 h-6 text-indigo-500" />
               )}
             </div>
             <div className="flex-1 min-w-0 space-y-2">

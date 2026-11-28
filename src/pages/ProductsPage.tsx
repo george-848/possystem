@@ -334,7 +334,7 @@ export function ProductsPage() {
       {/* Filters */}
       <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
@@ -406,7 +406,7 @@ export function ProductsPage() {
                 <tr key={p.productId} className="hover:bg-slate-50">
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 overflow-hidden">
+                      <div className="w-8 h-8 rounded-lg bg-indigo-50/70 flex items-center justify-center shrink-0 overflow-hidden">
                         {(() => {
                           const safeImg = sanitizeHttpUrl(p.imageUrl);
                           return safeImg ? (
@@ -417,7 +417,7 @@ export function ProductsPage() {
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <Package className="w-4 h-4 text-slate-400" />
+                            <Package className="w-4 h-4 text-indigo-500" />
                           );
                         })()}
                       </div>
