@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Building2, CheckCircle2, LogOut } from 'lucide-react';
+import { ArrowLeft, Building2, CheckCircle2, LogOut, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
@@ -9,10 +9,16 @@ import { formatMoney } from '../lib/money';
 import { registerTenantBusiness } from '../services/saasService';
 
 export function OrganizationSetupPage() {
-  const { firebaseUser, userProfile, logout } = useAuth();
-  const { plans } = useEntitlements();
+  const { firebaseUser, userProfile, pendingInvitation, isSuperAdmin, logout } = useAuth();
+  const { plans, isPlatformAdmin, memberships } = useEntitlements();
   const { notify } = useToast();
   const navigate = useNavigate();
+
+  const hasOwnedMembership = memberships.some((m) => m.isOwner && m.status === 'active');
+  const isBlockedExistingStaff = Boolean(
+    pendingInvitation ||
+      (userProfile && !isSuperAdmin && !isPlatformAdmin && !hasOwnedMembership)
+  );
 
   const [businessName, setBusinessName] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
@@ -33,12 +39,56 @@ export function OrganizationSetupPage() {
   const [seedStarterCategories, setSeedStarterCategories] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
+  if (isBlockedExistingStaff) {
+    return (
+      <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#090E1A] flex items-center justify-center p-6">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-8 max-w-lg w-full text-center shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-none">
+          <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 font-display">
+            Business Owner Access Required
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
+            Only Business Owners (Super Admins) or Platform Administrators can create a new business.
+          </p>
+          <div className="mt-5 flex items-center justify-center gap-2">
+            {userProfile && (
+              <button
+                type="button"
+                onClick={() => navigate('/dashboard')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Back to Workspace
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void logout()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Sign Out
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const trialPlans = plans.filter(
     (p) => p.planId === 'starter' || p.planId === 'professional'
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isBlockedExistingStaff) {
+      notify(
+        'error',
+        'Access Restricted',
+        'Only Business Owners (Super Admins) or Platform Administrators can create a new business.'
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       const taxBps = Math.round(Number.parseFloat(taxRatePct || '0') * 100);

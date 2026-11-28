@@ -8,6 +8,7 @@ import {
   adminDb,
   getDeploymentRuntimeConfig,
   isAdminFirestorePermissionError,
+  isConfiguredPlatformAdminEmail,
 } from '../lib/firebaseAdmin.ts';
 import {
   type AuthenticatedRequest,
@@ -79,7 +80,90 @@ saasRouter.post(
 
     const input = parsed.data;
     const uid = req.authUser.uid;
+    const authEmailLower = (req.authUser.email || '').trim().toLowerCase();
     const ownerEmail = input.email?.trim() || req.authUser.email || '';
+
+    // Enforce authorization: only Business Owners (Super Admins), Platform Admins,
+    // or brand-new unprovisioned accounts without pending staff invitations may create a new business.
+    try {
+      let isPlatformAdminCaller =
+        req.authUser.emailVerified && isConfiguredPlatformAdminEmail(req.authUser.email);
+      if (!isPlatformAdminCaller && req.authUser.emailVerified) {
+        const paSnap = await adminDb.collection('platformAdmins').doc(uid).get();
+        if (paSnap.exists && (paSnap.data() as { isActive?: boolean })?.isActive === true) {
+          isPlatformAdminCaller = true;
+        }
+      }
+
+      if (!isPlatformAdminCaller) {
+        const existingUserSnap = await adminDb.collection('users').doc(uid).get();
+        if (existingUserSnap.exists) {
+          const userData = existingUserSnap.data() as {
+            roleId?: string;
+            accountStatus?: string;
+          };
+          let isAuthorizedOwner = false;
+          if (userData.accountStatus === 'active' && userData.roleId) {
+            const roleSnap = await adminDb.collection('roles').doc(userData.roleId).get();
+            const roleData = roleSnap.exists
+              ? (roleSnap.data() as { scope?: string; isActive?: boolean })
+              : null;
+            if (roleData?.scope === 'organization' && roleData.isActive === true) {
+              isAuthorizedOwner = true;
+            }
+          }
+          if (!isAuthorizedOwner) {
+            const ownerMemberships = await adminDb
+              .collection('tenantMemberships')
+              .where('uid', '==', uid)
+              .where('status', '==', 'active')
+              .where('isOwner', '==', true)
+              .limit(1)
+              .get();
+            if (!ownerMemberships.empty) {
+              isAuthorizedOwner = true;
+            }
+          }
+          if (!isAuthorizedOwner) {
+            res.status(403).json({
+              error:
+                'Only Business Owners (Super Admins) or Platform Administrators can create a new business.',
+              requestId: req.requestId,
+            });
+            return;
+          }
+        } else if (authEmailLower) {
+          const pendingInvites = await adminDb
+            .collection('invitations')
+            .where('email', '==', authEmailLower)
+            .where('status', '==', 'pending')
+            .limit(1)
+            .get();
+          if (!pendingInvites.empty) {
+            res.status(403).json({
+              error:
+                'Invited staff accounts cannot create a separate business. Accept your staff invitation to continue.',
+              requestId: req.requestId,
+            });
+            return;
+          }
+        }
+      }
+    } catch (authErr) {
+      if (isAdminFirestorePermissionError(authErr)) {
+        res.status(503).json({
+          error: 'Server database access is unavailable.',
+          code: 'admin_sdk_iam_required',
+          requestId: req.requestId,
+        });
+        return;
+      }
+      res.status(500).json({
+        error: 'Unable to verify business creation authorization.',
+        requestId: req.requestId,
+      });
+      return;
+    }
 
     const organizationId = makeServerId('org');
     const branchId = makeServerId('br');

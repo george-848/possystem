@@ -92,6 +92,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     activeBranch,
     setActiveBranchId,
     hasPermission,
+    isSuperAdmin,
     logout,
   } = useAuth();
   const {
@@ -146,6 +147,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     setLogoError(false);
   }, [organization?.logoUrl]);
+
+  const canCreateBusiness = useMemo(
+    () =>
+      isSuperAdmin ||
+      isPlatformAdmin ||
+      memberships.some((m) => m.isOwner && m.status === 'active'),
+    [isSuperAdmin, isPlatformAdmin, memberships]
+  );
 
   const visibleNavItems = useMemo(() => {
     const base = NAV_ITEMS.filter((item) => hasPermission(item.permission));
@@ -356,7 +365,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           )}
         </div>
 
-        {!collapsed && (memberships.length > 1 || deploymentMode === 'shared') && (
+        {!collapsed && (memberships.length > 1 || (deploymentMode === 'shared' && canCreateBusiness)) && (
           <div className="flex items-center gap-1.5">
             {memberships.length > 1 && (
               <select
@@ -375,7 +384,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 ))}
               </select>
             )}
-            {deploymentMode === 'shared' && (
+            {deploymentMode === 'shared' && canCreateBusiness && (
               <button
                 type="button"
                 onClick={() => {

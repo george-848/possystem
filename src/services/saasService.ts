@@ -130,6 +130,43 @@ export async function registerTenantBusiness(
   let currentStepPath = `users/${currentUser.uid}`;
   try {
     const existingUserSnap = await getDoc(doc(db, 'users', currentUser.uid));
+    if (existingUserSnap.exists()) {
+      const existingProfile = existingUserSnap.data() as {
+        roleId?: string;
+        accountStatus?: string;
+      };
+      const isBootstrapAdmin =
+        (currentUser.email || '').toLowerCase() === 'appiahkubi848@gmail.com' &&
+        currentUser.emailVerified;
+      const platformAdminSnap = await getDoc(doc(db, 'platformAdmins', currentUser.uid)).catch(
+        () => null
+      );
+      const isPlatformAdminUser =
+        isBootstrapAdmin ||
+        Boolean(
+          platformAdminSnap?.exists() &&
+            (platformAdminSnap.data() as { isActive?: boolean }).isActive
+        );
+
+      if (!isPlatformAdminUser) {
+        if (existingProfile.accountStatus !== 'active') {
+          throw new Error(
+            'Only active Business Owners (Super Admins) or Platform Administrators can create a new business.'
+          );
+        }
+        const roleSnap = existingProfile.roleId
+          ? await getDoc(doc(db, 'roles', existingProfile.roleId)).catch(() => null)
+          : null;
+        const roleData = roleSnap?.exists()
+          ? (roleSnap.data() as { scope?: string; isActive?: boolean })
+          : null;
+        if (!roleData || roleData.scope !== 'organization' || !roleData.isActive) {
+          throw new Error(
+            'Only Business Owners (Super Admins) or Platform Administrators can create a new business.'
+          );
+        }
+      }
+    }
 
     // 1. Create Organization root first so isBootstrapOrgOwner(orgId) verifies ownerUid
     currentStepPath = `organizations/${organizationId}`;

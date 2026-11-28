@@ -137,6 +137,12 @@ service cloud.firestore {
         checkSuperAdminWithUser(user, orgId);
     }
 
+    function canCreateNewBusiness() {
+      return isPlatformAdmin() ||
+        !exists(userPath(request.auth.uid)) ||
+        checkSuperAdminDoc(get(userPath(request.auth.uid)).data, get(userPath(request.auth.uid)).data.organizationId);
+    }
+
     function checkBranchAccessDoc(user, orgId, branchId) {
       return checkOrgMemberDoc(user, orgId) && (
         (branchId in user.branchIds) ||
@@ -916,6 +922,7 @@ service cloud.firestore {
         incoming().updatedAt == request.time && (
           isPlatformAdmin() ||
           (
+            isOrgOwner(tenantId) &&
             incoming().ownerUid == request.auth.uid &&
             incoming().status == 'active' &&
             incoming().currentPlanId in ['starter', 'professional']
@@ -1169,6 +1176,7 @@ service cloud.firestore {
       );
       allow create: if isValidId(organizationId) && isSignedIn() && isValidOrganization(incoming()) &&
         incoming().organizationId == organizationId &&
+        canCreateNewBusiness() &&
         (isPlatformAdmin() || incoming().ownerUid == request.auth.uid) &&
         incoming().status == 'active' &&
         incoming().createdAt == request.time &&

@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { ShieldAlert } from 'lucide-react';
 import { AppLayout } from './components/AppLayout';
@@ -51,6 +51,38 @@ function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
         <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
           Only authorized platform administrators may access the SaaS control plane.
         </p>
+      </div>
+    );
+  }
+  return <>{children}</>;
+}
+
+function BusinessCreatorRoute({ children }: { children: React.ReactNode }) {
+  const { isSuperAdmin } = useAuth();
+  const { isPlatformAdmin, memberships } = useEntitlements();
+  const isOwner =
+    isSuperAdmin ||
+    isPlatformAdmin ||
+    memberships.some((m) => m.isOwner && m.status === 'active');
+
+  if (!isOwner) {
+    return (
+      <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#090E1A] flex items-center justify-center p-6">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-8 max-w-lg w-full text-center shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-none">
+          <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
+          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+            Business Owner Access Required
+          </h2>
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
+            Only Business Owners (Super Admins) or Platform Administrators can create a new business.
+          </p>
+          <Link
+            to="/dashboard"
+            className="inline-flex items-center justify-center mt-5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+          >
+            Return to Dashboard
+          </Link>
+        </div>
       </div>
     );
   }
@@ -128,8 +160,8 @@ function AppRoutes() {
   // Invited / Uninvited / Suspended / Inactive role guard
   if (!userProfile || userProfile.accountStatus !== 'active' || !userRole) {
     const canAccessSetup =
+      !userProfile &&
       !pendingInvitation &&
-      userProfile?.accountStatus !== 'suspended' &&
       (deploymentMode === 'shared' || isBootstrapEmail);
 
     return (
@@ -144,7 +176,14 @@ function AppRoutes() {
   // Active authenticated workspace
   return (
     <Routes>
-      <Route path="/setup" element={<OrganizationSetupPage />} />
+      <Route
+        path="/setup"
+        element={
+          <BusinessCreatorRoute>
+            <OrganizationSetupPage />
+          </BusinessCreatorRoute>
+        }
+      />
       <Route
         path="*"
         element={
