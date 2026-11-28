@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { motion } from 'motion/react';
+import { MotionConfig, motion } from 'motion/react';
 import {
   ArrowLeftRight,
   BarChart3,
@@ -15,7 +15,10 @@ import {
   Lock,
   LogOut,
   Menu,
+  Moon,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   PlusCircle,
   ReceiptText,
   RotateCcw,
@@ -25,6 +28,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   Store,
+  Sun,
   Tags,
   Truck,
   UserCheck,
@@ -35,6 +39,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
 import { sanitizeImageSrc } from '../lib/url';
 import { ROUTE_FEATURE_REQUIREMENTS } from '../lib/entitlements';
@@ -106,16 +111,36 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     hasFeature,
     switchTenant,
   } = useEntitlements();
+  const { isDark, toggleTheme } = useTheme();
   const { notify } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('lb_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [switchingTenant, setSwitchingTenant] = useState(false);
   const [logoError, setLogoError] = useState(false);
+
+  const toggleSidebarCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('lb_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+  };
 
   const safeOrgLogo = sanitizeImageSrc(organization?.logoUrl);
   useEffect(() => {
@@ -285,12 +310,23 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const sidebarContent = (
-    <div className="flex flex-col h-full bg-white border-r border-slate-200 w-60">
-      <div className="px-3.5 py-3 border-b border-slate-200 shrink-0 space-y-2">
-        <div className="flex items-center gap-2.5">
+  const renderSidebar = (collapsed: boolean) => (
+    <div
+      className={`flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-[width] duration-150 ${
+        collapsed ? 'w-[64px]' : 'w-60'
+      }`}
+    >
+      <div
+        className={`py-3 border-b border-slate-200 dark:border-slate-800 shrink-0 space-y-2 ${
+          collapsed ? 'px-2' : 'px-3.5'
+        }`}
+      >
+        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-2.5'}`}>
           {safeOrgLogo && !logoError ? (
-            <div className="w-8 h-8 rounded-lg border border-slate-200 bg-white flex items-center justify-center overflow-hidden shrink-0">
+            <div
+              title={organization?.businessName || 'Organization Logo'}
+              className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center overflow-hidden shrink-0"
+            >
               <img
                 src={safeOrgLogo}
                 alt={organization?.businessName || 'Organization Logo'}
@@ -300,22 +336,27 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               />
             </div>
           ) : (
-            <div className="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center text-white shrink-0">
+            <div
+              title={organization?.businessName || 'Multi-Branch POS'}
+              className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shrink-0"
+            >
               <Building2 className="w-4 h-4" />
             </div>
           )}
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-bold text-slate-900 truncate font-display leading-tight">
-              {organization?.businessName || 'Multi-Branch POS'}
-            </p>
-            <p className="text-[11px] text-slate-500 truncate">
-              {userRole?.name || 'Operations'}
-              {entitlements && ` · ${entitlements.plan.name}`}
-            </p>
-          </div>
+          {!collapsed && (
+            <div className="min-w-0 flex-1">
+              <p className="text-[13px] font-bold text-slate-900 dark:text-slate-100 truncate font-display leading-tight">
+                {organization?.businessName || 'Multi-Branch POS'}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                {userRole?.name || 'Operations'}
+                {entitlements && ` · ${entitlements.plan.name}`}
+              </p>
+            </div>
+          )}
         </div>
 
-        {(memberships.length > 1 || deploymentMode === 'shared') && (
+        {!collapsed && (memberships.length > 1 || deploymentMode === 'shared') && (
           <div className="flex items-center gap-1.5">
             {memberships.length > 1 && (
               <select
@@ -323,7 +364,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 disabled={switchingTenant}
                 value={organization?.organizationId || ''}
                 onChange={(e) => void handleTenantSwitch(e.target.value)}
-                className="flex-1 min-w-0 px-2 py-1 text-xs font-medium bg-slate-50 border border-slate-200 rounded-md text-slate-700 truncate"
+                className="flex-1 min-w-0 px-2 py-1 text-xs font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-700 dark:text-slate-200 truncate"
               >
                 {memberships.map((m) => (
                   <option key={m.membershipId} value={m.tenantId}>
@@ -342,7 +383,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   navigate('/setup');
                 }}
                 title="Register another retail business"
-                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-md shrink-0"
+                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 rounded-md shrink-0 whitespace-nowrap"
               >
                 <PlusCircle className="w-3 h-3" />
                 {memberships.length <= 1 ? 'New Business' : 'Add'}
@@ -352,12 +393,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         )}
       </div>
 
-      <nav className="flex-1 overflow-y-auto px-2.5 py-3 space-y-3.5">
+      <nav className={`flex-1 overflow-y-auto py-3 space-y-3.5 ${collapsed ? 'px-1.5' : 'px-2.5'}`}>
         {sections.map(([sectionName, items]) => (
           <div key={sectionName}>
-            <p className="px-2.5 mb-1 text-[11px] font-semibold text-slate-400">
-              {sectionName}
-            </p>
+            {!collapsed && (
+              <p className="px-2.5 mb-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+                {sectionName}
+              </p>
+            )}
             <div className="space-y-0.5">
               {items.map((item) => {
                 const Icon = item.icon;
@@ -367,30 +410,47 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <NavLink
                     key={item.to}
                     to={item.to}
+                    title={collapsed ? `${item.label}${isLocked ? ' (Locked)' : ''}` : undefined}
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
-                      `group flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg text-[13px] transition-colors whitespace-nowrap ${
+                      `group relative flex items-center rounded-lg text-[13px] transition-colors whitespace-nowrap ${
+                        collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5'
+                      } ${
                         isActive
                           ? item.isPlatform
-                            ? 'bg-slate-900 text-white font-semibold'
-                            : 'bg-emerald-50 text-emerald-900 font-semibold'
-                          : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                            ? 'text-white font-semibold'
+                            : 'text-indigo-950 dark:text-indigo-100 font-semibold'
+                          : 'font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
                       }`
                     }
                   >
                     {({ isActive }) => (
                       <>
+                        {isActive && (
+                          <motion.span
+                            layoutId="sidebarActiveNav"
+                            transition={{ type: 'spring', stiffness: 460, damping: 38 }}
+                            className={`absolute inset-0 rounded-lg ${
+                              item.isPlatform
+                                ? 'bg-slate-900 dark:bg-indigo-600'
+                                : 'bg-indigo-50/90 dark:bg-indigo-950/70 border border-indigo-200/70 dark:border-indigo-800/60'
+                            }`}
+                          />
+                        )}
                         <Icon
-                          className={`w-4 h-4 shrink-0 transition-colors ${
+                          className={`relative z-10 w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-105 ${
                             isActive && item.isPlatform
-                              ? 'text-emerald-400'
+                              ? 'text-emerald-400 dark:text-white'
                               : item.iconColor
                           }`}
                         />
-                        <span className="truncate flex-1">{item.label}</span>
-                        {isLocked && (
-                          <Lock className="w-3.5 h-3.5 text-red-600 shrink-0" />
-                        )}
+                        {!collapsed && <span className="relative z-10 truncate flex-1">{item.label}</span>}
+                        {isLocked &&
+                          (collapsed ? (
+                            <Lock className="w-2.5 h-2.5 text-red-600 dark:text-red-500 absolute top-1 right-1 z-10" />
+                          ) : (
+                            <Lock className="relative z-10 w-3.5 h-3.5 text-red-600 dark:text-red-500 shrink-0" />
+                          ))}
                       </>
                     )}
                   </NavLink>
@@ -401,60 +461,85 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         ))}
       </nav>
 
-      <div className="px-3 py-2.5 border-t border-slate-200 space-y-1.5 shrink-0">
-        <div className="px-1.5 py-0.5">
-          <p className="text-xs font-semibold text-slate-900 truncate">
-            {userProfile?.fullName}
-          </p>
-          <p className="text-[11px] text-slate-500 truncate">{userProfile?.email}</p>
-        </div>
+      <div
+        className={`py-2.5 border-t border-slate-200 dark:border-slate-800 space-y-1.5 shrink-0 ${
+          collapsed ? 'px-1.5' : 'px-3'
+        }`}
+      >
+        {!collapsed && (
+          <div className="px-1.5 py-0.5">
+            <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+              {userProfile?.fullName}
+            </p>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              {userProfile?.email}
+            </p>
+          </div>
+        )}
         <button
           type="button"
           onClick={() => void logout()}
-          className="group w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-[13px] font-medium text-slate-600 hover:bg-rose-50 hover:text-rose-700 transition-colors"
+          title={collapsed ? 'Sign Out' : undefined}
+          className={`group w-full flex items-center rounded-lg text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300 transition-colors ${
+            collapsed ? 'justify-center py-2 px-0' : 'gap-2 px-2 py-1.5'
+          }`}
         >
           <LogOut className="w-4 h-4 text-rose-500 group-hover:text-rose-600 shrink-0" />
-          Sign Out
+          {!collapsed && <span>Sign Out</span>}
         </button>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] text-[#0F172A]">
-      {/* Desktop Sidebar */}
+    <MotionConfig reducedMotion="user">
+    <div className="min-h-screen flex bg-[#F4F6FA] dark:bg-[#090E1A] text-[#0F172A] dark:text-slate-100">
+      {/* Desktop Sidebar (Collapsible Mini Icon Rail) */}
       <aside className="no-print hidden lg:block shrink-0 sticky top-0 h-screen">
-        {sidebarContent}
+        {renderSidebar(sidebarCollapsed)}
       </aside>
 
       {/* Mobile Sidebar Overlay */}
       {mobileMenuOpen && (
         <div className="no-print fixed inset-0 z-40 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-900/40"
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
             onClick={() => setMobileMenuOpen(false)}
           />
-          <div className="relative z-10 h-full">{sidebarContent}</div>
+          <div className="relative z-10 h-full">{renderSidebar(false)}</div>
         </div>
       )}
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="no-print h-14 bg-white border-b border-slate-200 px-4 lg:px-5 flex items-center justify-between gap-4 sticky top-0 z-30">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="no-print h-13 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3.5 lg:px-5 flex items-center justify-between gap-3 sticky top-0 z-30">
+          <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-50"
+              className="lg:hidden p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-indigo-600 dark:text-indigo-400 hover:bg-slate-50 dark:hover:bg-slate-800"
               aria-label="Open navigation menu"
             >
               <Menu className="w-4 h-4" />
             </button>
-            <div className="flex items-baseline gap-2.5 min-w-0">
-              <h1 className="text-[15px] font-semibold text-slate-900 truncate font-display">
+            <button
+              type="button"
+              onClick={toggleSidebarCollapse}
+              className="hidden lg:inline-flex p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse to mini icon rail'}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              )}
+            </button>
+            <div className="flex items-baseline gap-2 min-w-0">
+              <h1 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100 truncate font-display">
                 {currentPageLabel}
               </h1>
-              <span className="text-xs text-slate-400 hidden sm:inline truncate">
+              <span className="text-xs text-slate-400 dark:text-slate-500 hidden sm:inline truncate">
                 {activeBranch
                   ? `· ${activeBranch.branchName} (${activeBranch.branchCode})`
                   : ''}
@@ -462,10 +547,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex items-center gap-2.5 shrink-0">
             {/* Global Search */}
-            <div className="relative hidden md:block w-64 lg:w-72">
-              <Search className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <div className="relative hidden md:block w-56 lg:w-68">
+              <Search className="w-4 h-4 text-emerald-600 dark:text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchTerm}
@@ -473,10 +558,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                 placeholder="Search SKU, receipt, customer..."
-                className="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600 focus:bg-white"
+                className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-600 focus:bg-white dark:focus:bg-slate-800"
               />
               {searchFocused && globalSearchResults.length > 0 && (
-                <div className="absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-lg shadow-lg z-50 max-h-80 overflow-y-auto divide-y divide-slate-100">
+                <div className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg z-50 max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                   {globalSearchResults.map((res) => (
                     <button
                       key={`${res.type}_${res.id}`}
@@ -485,15 +570,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                         setSearchTerm('');
                         navigate(res.to);
                       }}
-                      className="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 flex items-center justify-between gap-2"
+                      className="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-slate-900 truncate">
+                        <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
                           {res.title}
                         </p>
-                        <p className="text-xs text-slate-500 truncate">{res.subtitle}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                          {res.subtitle}
+                        </p>
                       </div>
-                      <span className="text-[11px] font-medium text-slate-500 shrink-0">
+                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
                         {res.type}
                       </span>
                     </button>
@@ -508,7 +595,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 aria-label="Active Branch"
                 value={activeBranchId}
                 onChange={(e) => void handleBranchSwitch(e.target.value)}
-                className="px-3 py-1.5 text-sm font-medium bg-white border border-slate-200 rounded-lg text-slate-800 focus:outline-none focus:border-emerald-600 max-w-[190px] truncate"
+                className="px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-600 max-w-[180px] truncate"
               >
                 {authorizedBranches.map((b) => (
                   <option key={b.branchId} value={b.branchId}>
@@ -518,12 +605,27 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </select>
             )}
 
+            {/* Light / Dark Terminal Mode Toggle */}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={isDark ? 'Switch to light mode' : 'Switch to dark terminal mode'}
+              title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Terminal Mode'}
+              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 transition-colors"
+            >
+              {isDark ? (
+                <Sun className="w-4 h-4 text-amber-400" />
+              ) : (
+                <Moon className="w-4 h-4 text-indigo-600" />
+              )}
+            </button>
+
             {/* Notification Centre */}
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setNotifOpen((v) => !v)}
-                className="relative p-2 rounded-lg border border-slate-200 text-amber-600 hover:bg-amber-50/60 transition-colors"
+                className="relative p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 hover:bg-amber-50/60 dark:hover:bg-slate-700/70 transition-colors"
                 aria-label="Open notifications"
               >
                 <Bell className="w-4 h-4" />
@@ -535,22 +637,22 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-xl shadow-xl z-50">
-                  <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-                    <span className="text-sm font-semibold text-slate-900">
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl z-50">
+                  <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                       Notifications
                     </span>
                     <button
                       type="button"
                       onClick={() => setNotifOpen(false)}
-                      className="text-slate-400 hover:text-slate-600 p-1"
+                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                  <div className="max-h-96 overflow-y-auto divide-y divide-slate-100">
+                  <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
                     {notifications.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-slate-500">
+                      <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                         No alerts recorded yet.
                       </div>
                     ) : (
@@ -559,24 +661,32 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                         return (
                           <div
                             key={n.notificationId}
-                            className={`p-3.5 text-left ${isRead ? 'bg-white' : 'bg-emerald-50/40'}`}
+                            className={`p-3.5 text-left ${
+                              isRead
+                                ? 'bg-white dark:bg-slate-900'
+                                : 'bg-indigo-50/40 dark:bg-indigo-950/30'
+                            }`}
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <p className="text-xs font-semibold text-slate-900">{n.title}</p>
+                              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                                {n.title}
+                              </p>
                               {!isRead && userProfile && (
                                 <button
                                   type="button"
                                   onClick={() =>
                                     void markNotificationRead(n.notificationId, userProfile.uid)
                                   }
-                                  className="text-[11px] font-medium text-emerald-700 hover:underline shrink-0"
+                                  className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400 hover:underline shrink-0"
                                 >
                                   Mark read
                                 </button>
                               )}
                             </div>
-                            <p className="text-xs text-slate-600 mt-1">{n.message}</p>
-                            <p className="text-[11px] text-slate-400 mt-1.5 font-mono">
+                            <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
+                              {n.message}
+                            </p>
+                            <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5 font-mono">
                               {formatDateTime(n.createdAt)}
                             </p>
                           </div>
@@ -597,12 +707,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               entitlements.daysRemaining !== null &&
               entitlements.daysRemaining <= 7)) && (
             <div
-              className={`no-print px-4 lg:px-6 py-2.5 border-b text-xs flex flex-wrap items-center justify-between gap-2 ${
+              className={`no-print px-4 lg:px-6 py-2 border-b text-xs flex flex-wrap items-center justify-between gap-2 ${
                 !entitlements.isOperational
-                  ? 'bg-rose-50 border-rose-200 text-rose-900'
+                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-900 dark:text-rose-200'
                   : entitlements.effectiveStatus === 'grace_period'
-                    ? 'bg-amber-50 border-amber-200 text-amber-950'
-                    : 'bg-emerald-50 border-emerald-200 text-emerald-950'
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900 text-amber-950 dark:text-amber-200'
+                    : 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-900 text-indigo-950 dark:text-indigo-200'
               }`}
             >
               <p className="font-medium">
@@ -621,17 +731,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           )}
 
-        <main className="flex-1 p-3.5 lg:p-5 max-w-[1600px] w-full mx-auto">
+        <main className="flex-1 p-3 lg:p-4 max-w-[1640px] w-full mx-auto">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
           >
             {children}
           </motion.div>
         </main>
       </div>
     </div>
+    </MotionConfig>
   );
 }

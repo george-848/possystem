@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Area,
   AreaChart,
@@ -6,8 +7,11 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
+  Line,
   Pie,
   PieChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -25,10 +29,18 @@ import {
   ShieldCheck,
   TrendingUp,
 } from 'lucide-react';
+import {
+  AnimatedCounter,
+  AnimatedSegmentedControl,
+  CORP_EASE,
+  CorporateChartTooltip,
+  SwingIndicator,
+} from '../components/AnalyticsPrimitives';
 import { FeatureGate } from '../components/FeatureGate';
 import { PrintOptionsModal, type PrintDocumentPayload } from '../components/PrintOptionsModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
 import { downloadCsvFile } from '../lib/csv';
 import {
@@ -84,6 +96,11 @@ export default function ReportsPage() {
     auditLogs,
   } = useData();
   const { notify } = useToast();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+  const chartGridStroke = isDark ? '#1E293B' : '#E2E8F0';
+  const chartAxisTick = { fontSize: 11, fill: isDark ? '#94A3B8' : '#64748B' };
+  const emptyPieFill = isDark ? '#1E293B' : '#E2E8F0';
 
   const canExport = hasPermission('reports.export') || hasPermission('sales.export');
   const currency = organization?.currencySymbol || 'GH₵';
@@ -103,6 +120,7 @@ export default function ReportsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [exporting, setExporting] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
+  const [overviewChartMode, setOverviewChartMode] = useState<'flow' | 'swing' | 'margin'>('flow');
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -142,6 +160,13 @@ export default function ReportsPage() {
     () => resolveDateRange(datePreset, customStart, customEnd),
     [datePreset, customStart, customEnd]
   );
+
+  const prevRange = useMemo(() => {
+    const durationMs = Math.max(86_400_000, range.end.getTime() - range.start.getTime() + 1);
+    const prevEnd = new Date(range.start.getTime() - 1);
+    const prevStart = new Date(prevEnd.getTime() - durationMs + 1);
+    return { start: prevStart, end: prevEnd };
+  }, [range]);
 
   const branchMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -429,6 +454,65 @@ export default function ReportsPage() {
     };
   }, [filteredSales, filteredRefunds, filteredExpenses]);
 
+  // Previous-period baseline for period-over-period swings
+  const prevFinancialSummary = useMemo(() => {
+    let grossRevenueMinor = 0;
+    let taxMinor = 0;
+    let cogsMinor = 0;
+    let salesCount = 0;
+    for (const s of sales) {
+      if (s.saleStatus === 'cancelled') continue;
+      if (branchFilter !== 'all' && s.branchId !== branchFilter) continue;
+      if (cashierFilter !== 'all' && s.cashierId !== cashierFilter) continue;
+      if (paymentMethodFilter !== 'all' && s.paymentMethod !== paymentMethodFilter) continue;
+      const d = timestampToDate(s.createdAt);
+      if (d < prevRange.start || d > prevRange.end) continue;
+      grossRevenueMinor += s.totalMinor || 0;
+      taxMinor += s.taxMinor || 0;
+      cogsMinor += s.cogsMinor || 0;
+      salesCount += 1;
+    }
+
+    let refundsMinor = 0;
+    for (const r of refunds) {
+      if (branchFilter !== 'all' && r.branchId !== branchFilter) continue;
+      if (r.status !== 'processed' && r.status !== 'approved') continue;
+      const d = timestampToDate(r.createdAt);
+      if (d < prevRange.start || d > prevRange.end) continue;
+      refundsMinor += r.refundTotalMinor || 0;
+    }
+
+    let expensesMinor = 0;
+    for (const e of expenses) {
+      if (branchFilter !== 'all' && e.branchId !== branchFilter) continue;
+      if (e.approvalStatus !== 'approved') continue;
+      const d = e.expenseDate
+        ? new Date(`${e.expenseDate}T12:00:00`)
+        : timestampToDate(e.createdAt);
+      if (d < prevRange.start || d > prevRange.end) continue;
+      expensesMinor += e.amountMinor || 0;
+    }
+
+    const netRevenueMinor = Math.max(0, grossRevenueMinor - refundsMinor);
+    const grossProfitMinor = netRevenueMinor - taxMinor - cogsMinor;
+    const netOperatingResultMinor = grossProfitMinor - expensesMinor;
+    const netExTaxMinor = Math.max(0, netRevenueMinor - taxMinor);
+    const grossMarginPct =
+      netExTaxMinor > 0 ? Math.round((grossProfitMinor / netExTaxMinor) * 1000) / 10 : 0;
+    const aovMinor = salesCount > 0 ? Math.round(grossRevenueMinor / salesCount) : 0;
+
+    return {
+      salesCount,
+      grossRevenueMinor,
+      netRevenueMinor,
+      grossProfitMinor,
+      expensesMinor,
+      netOperatingResultMinor,
+      grossMarginPct,
+      aovMinor,
+    };
+  }, [sales, refunds, expenses, branchFilter, cashierFilter, paymentMethodFilter, prevRange]);
+
   const paymentMethodAnalytics = useMemo(() => {
     const map = new Map<string, { method: string; amountMinor: number; count: number }>();
     let grandMinor = 0;
@@ -504,7 +588,12 @@ export default function ReportsPage() {
         const row = buckets.get(slot);
         if (row) row.expenses += fromMinorUnits(ex.amountMinor);
       }
-      return Array.from(buckets.values());
+      return Array.from(buckets.values()).map((row) => ({
+        ...row,
+        netSwing: Number((row.grossProfit - row.expenses).toFixed(2)),
+        marginPct:
+          row.revenue > 0 ? Math.round((row.grossProfit / row.revenue) * 1000) / 10 : 0,
+      }));
     }
 
     const totalDays = Math.min(diffDays, 45);
@@ -561,7 +650,12 @@ export default function ReportsPage() {
       if (row) row.expenses += fromMinorUnits(ex.amountMinor);
     }
 
-    return Array.from(map.values());
+    return Array.from(map.values()).map((row) => ({
+      ...row,
+      netSwing: Number((row.grossProfit - row.expenses).toFixed(2)),
+      marginPct:
+        row.revenue > 0 ? Math.round((row.grossProfit / row.revenue) * 1000) / 10 : 0,
+    }));
   }, [filteredSales, filteredRefunds, filteredExpenses, range]);
 
   const hourlyTrafficData = useMemo(() => {
@@ -1272,24 +1366,25 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="space-y-3.5">
+    <MotionConfig reducedMotion="user">
+    <div className="space-y-4">
       {/* Header */}
       <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 font-display">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display tracking-tight">
             Reports &amp; Cross-App Analytics
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Unified reporting across POS sales, product velocity, branch inventory, transfers, P&amp;L, cash shifts, and audit logs.
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Unified executive reporting across POS sales, product velocity, branch inventory, transfers, P&amp;L, cash shifts, and audit logs.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setPrintOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 transition-colors"
           >
-            <Printer className="w-3.5 h-3.5" /> Print
+            <Printer className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Print
           </button>
           {canExport && (
             <>
@@ -1297,14 +1392,14 @@ export default function ReportsPage() {
                 type="button"
                 disabled={exporting}
                 onClick={() => void handleExportCsv()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 transition-colors"
               >
-                <Download className="w-3.5 h-3.5" /> Export CSV
+                <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" /> Export CSV
               </button>
               <button
                 type="button"
                 onClick={handleExportPdf}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors shadow-xs"
               >
                 <FileText className="w-3.5 h-3.5" /> Export PDF
               </button>
@@ -1314,16 +1409,16 @@ export default function ReportsPage() {
       </div>
 
       {/* Unified Cross-Application Filter Bar */}
-      <div className="no-print bg-white border border-slate-200 rounded-xl p-3 space-y-2">
+      <div className="no-print bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3 space-y-2">
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-0.5">
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
               Date Range
             </label>
             <select
               value={datePreset}
               onChange={(e) => setDatePreset(e.target.value as DatePreset)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-800"
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
             >
               <option value="today">Today</option>
               <option value="yesterday">Yesterday</option>
@@ -1336,11 +1431,11 @@ export default function ReportsPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-0.5">Branch</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Branch</label>
             <select
               value={branchFilter}
               onChange={(e) => setBranchFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-800"
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
             >
               <option value="all">All Authorized Branches</option>
               {authorizedBranches.map((b) => (
@@ -1352,11 +1447,11 @@ export default function ReportsPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-0.5">Category</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Category</label>
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-800"
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
             >
               <option value="all">All Categories</option>
               {categories.map((c) => (
@@ -1368,11 +1463,11 @@ export default function ReportsPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-0.5">Staff</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Staff</label>
             <select
               value={cashierFilter}
               onChange={(e) => setCashierFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-800"
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
             >
               <option value="all">All Staff Members</option>
               {users.map((u) => (
@@ -1384,11 +1479,11 @@ export default function ReportsPage() {
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium text-slate-500 mb-0.5">Payment</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Payment</label>
             <select
               value={paymentMethodFilter}
               onChange={(e) => setPaymentMethodFilter(e.target.value as 'all' | PaymentMethod)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-800"
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
             >
               <option value="all">All Payment Methods</option>
               <option value="cash">Cash</option>
@@ -1400,38 +1495,38 @@ export default function ReportsPage() {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 pt-2 border-t border-slate-100 items-end">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 items-end">
           {datePreset === 'custom' && (
             <>
               <div className="lg:col-span-2">
-                <label className="block text-[11px] font-medium text-slate-500 mb-0.5">From</label>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">From</label>
                 <input
                   type="date"
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg font-mono"
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div className="lg:col-span-2">
-                <label className="block text-[11px] font-medium text-slate-500 mb-0.5">To</label>
+                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">To</label>
                 <input
                   type="date"
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg font-mono"
+                  className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                 />
               </div>
             </>
           )}
 
           <div className={datePreset === 'custom' ? 'lg:col-span-3' : 'lg:col-span-4'}>
-            <label className="block text-[11px] font-medium text-slate-500 mb-0.5">
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
               Record / Stock Status
             </label>
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white text-slate-800"
+              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
             >
               <option value="all">All Statuses</option>
               <option value="healthy_completed">Completed / Healthy Stock / Approved</option>
@@ -1443,21 +1538,21 @@ export default function ReportsPage() {
           </div>
 
           <div className={datePreset === 'custom' ? 'lg:col-span-3' : 'lg:col-span-5'}>
-            <label className="block text-[11px] font-medium text-slate-500 mb-0.5">Search</label>
+            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Search</label>
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-emerald-600 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Receipt #, SKU, product, supplier, customer, audit..."
-                className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
               />
             </div>
           </div>
 
           <div className="lg:col-span-3 flex items-center justify-between lg:justify-end gap-2 pb-0.5">
-            <span className="text-[11px] text-slate-500 font-mono tabular-nums whitespace-nowrap">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums whitespace-nowrap">
               {activeFilterCount > 0
                 ? `${activeFilterCount} filter(s) active`
                 : `${range.start.toLocaleDateString()} – ${range.end.toLocaleDateString()}`}
@@ -1466,9 +1561,9 @@ export default function ReportsPage() {
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
               >
-                <RotateCcw className="w-3 h-3 text-amber-600" />
+                <RotateCcw className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                 Reset
               </button>
             )}
@@ -1476,8 +1571,8 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Modern Underline Tab Navigation */}
-      <div className="no-print border-b border-slate-200 overflow-x-auto">
+      {/* Modern Animated Underline Tab Navigation */}
+      <div className="no-print border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
         <nav className="flex items-center gap-1 min-w-max" aria-label="Report sections">
           {TAB_ITEMS.map((item) => {
             const active = tab === item.key;
@@ -1486,160 +1581,311 @@ export default function ReportsPage() {
                 key={item.key}
                 type="button"
                 onClick={() => setTab(item.key)}
-                className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                className={`relative px-3 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   active
-                    ? 'border-emerald-600 text-emerald-700'
-                    : 'border-transparent text-slate-500 hover:text-slate-900 hover:border-slate-300'
+                    ? 'text-indigo-700 dark:text-indigo-400'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 {item.label}
+                {active && (
+                  <motion.span
+                    layoutId="reportsTabUnderline"
+                    transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-t-full"
+                  />
+                )}
               </button>
             );
           })}
         </nav>
       </div>
 
+      <AnimatePresence mode="wait">
       {/* TAB 1: EXECUTIVE OVERVIEW */}
       {tab === 'overview' && (
-        <div className="space-y-4">
-          {/* 5-Column Consolidated Hairline KPI Strip */}
-          <div className="bg-white border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Net Sales Revenue</p>
-              <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
-                {formatMoney(financialSummary.netRevenueMinor, currency)}
+        <motion.div
+          key="overview"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: CORP_EASE }}
+          className="space-y-4"
+        >
+          {/* 5-Column Consolidated Corporate KPI Strip with Period Swings */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
+            <div className="p-3.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Net Sales Revenue</p>
+              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={financialSummary.netRevenueMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <div className="mt-1">
+                <SwingIndicator
+                  current={financialSummary.netRevenueMinor}
+                  previous={prevFinancialSummary.netRevenueMinor}
+                  suffix=""
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                 {financialSummary.salesCount} receipts · {financialSummary.refundsCount} refund(s)
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Gross Profit</p>
-              <p className="text-xl font-bold text-emerald-700 font-mono tabular-nums mt-1">
-                {formatMoney(financialSummary.grossProfitMinor, currency)}
+            <div className="p-3.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Gross Profit</p>
+              <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={financialSummary.grossProfitMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <div className="mt-1">
+                <SwingIndicator
+                  current={financialSummary.grossProfitMinor}
+                  previous={prevFinancialSummary.grossProfitMinor}
+                  suffix=""
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                 {financialSummary.grossMarginPct}% margin ex-tax
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Net Operating Result</p>
+            <div className="p-3.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Net Operating Result</p>
               <p
                 className={`text-xl font-bold font-mono tabular-nums mt-1 ${
                   financialSummary.netOperatingResultMinor >= 0
-                    ? 'text-slate-900'
-                    : 'text-rose-700'
+                    ? 'text-slate-900 dark:text-slate-100'
+                    : 'text-rose-700 dark:text-rose-400'
                 }`}
               >
-                {formatMoney(financialSummary.netOperatingResultMinor, currency)}
+                <AnimatedCounter
+                  value={financialSummary.netOperatingResultMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <div className="mt-1">
+                <SwingIndicator
+                  current={financialSummary.netOperatingResultMinor}
+                  previous={prevFinancialSummary.netOperatingResultMinor}
+                  suffix=""
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                 {formatMoney(financialSummary.expensesMinor, currency)} expenses
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Inventory Asset Value</p>
-              <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
-                {formatMoney(inventoryValuation.costValueMinor, currency)}
+            <div className="p-3.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Inventory Asset Value</p>
+              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={inventoryValuation.costValueMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium mt-1 font-mono tabular-nums">
+                {inventoryValuation.avgMarkupPct}% avg markup
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                 Retail {formatMoney(inventoryValuation.retailValueMinor, currency)}
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Operational Attention</p>
-              <p className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-1">
-                {inventoryValuation.lowStockCount +
-                  procurementAnalytics.pendingCount +
-                  transferStats.inTransit}
+            <div className="p-3.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Operational Attention</p>
+              <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={
+                    inventoryValuation.lowStockCount +
+                    procurementAnalytics.pendingCount +
+                    transferStats.inTransit
+                  }
+                  formatter={(v) => Math.round(v).toLocaleString()}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
                 {inventoryValuation.lowStockCount} low stock · {transferStats.inTransit} transfers
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+                {procurementAnalytics.pendingCount} pending PO(s)
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4">
+            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Revenue, Gross Profit &amp; Expense Trajectory
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+                    {overviewChartMode === 'flow'
+                      ? 'Revenue, Gross Profit & Expense Trajectory'
+                      : overviewChartMode === 'swing'
+                        ? 'Daily Net Operating Swing (Profit − Expenses)'
+                        : 'Revenue Volume vs Gross Margin %'}
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    Period flow ({currencyCode})
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {overviewChartMode === 'flow'
+                      ? `Period cash flow & expense cadence (${currencyCode})`
+                      : overviewChartMode === 'swing'
+                        ? `Surplus (emerald) vs deficit (rose) swing per period (${currencyCode})`
+                        : `Dual-axis top-line scale against margin % efficiency`}
                   </p>
                 </div>
-                <div className="flex items-center gap-3 text-[11px] text-slate-600">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-sm bg-emerald-600" />
-                    Revenue
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-sm bg-indigo-600" />
-                    Gross Profit
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-sm bg-amber-600" />
-                    Expenses
-                  </span>
-                </div>
+                <AnimatedSegmentedControl
+                  layoutId="reportsOverviewChartMode"
+                  value={overviewChartMode}
+                  onChange={setOverviewChartMode}
+                  options={[
+                    { key: 'flow', label: 'Flow' },
+                    { key: 'swing', label: 'Net Swing' },
+                    { key: 'margin', label: 'Margin %' },
+                  ]}
+                />
               </div>
               <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={timelineSeries}>
-                    <defs>
-                      <linearGradient id="execRevGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#059669" stopOpacity={0.22} />
-                        <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
-                      </linearGradient>
-                      <linearGradient id="execProfitGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.18} />
-                        <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.01} />
-                      </linearGradient>
-                    </defs>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <Tooltip />
-                    <Area
-                      type="monotone"
-                      dataKey="revenue"
-                      name={`Revenue (${currency})`}
-                      stroke="#059669"
-                      fill="url(#execRevGrad)"
-                      strokeWidth={2}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="grossProfit"
-                      name={`Gross Profit (${currency})`}
-                      stroke="#4F46E5"
-                      fill="url(#execProfitGrad)"
-                      strokeWidth={2}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="expenses"
-                      name={`Expenses (${currency})`}
-                      stroke="#D97706"
-                      fillOpacity={0}
-                      strokeWidth={1.75}
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
+                <AnimatePresence mode="wait">
+                  {overviewChartMode === 'flow' && (
+                    <motion.div
+                      key="rep-flow"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.16 }}
+                      className="w-full h-full"
+                    >
+                      <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={timelineSeries}>
+                          <defs>
+                            <linearGradient id="execRevGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#059669" stopOpacity={0.24} />
+                              <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
+                            </linearGradient>
+                            <linearGradient id="execProfitGrad" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.2} />
+                              <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.01} />
+                            </linearGradient>
+                          </defs>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
+                          <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                          <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} />
+                          <Tooltip content={<CorporateChartTooltip currencySymbol={currency} />} />
+                          <Area
+                            type="monotone"
+                            dataKey="revenue"
+                            name={`Revenue (${currency})`}
+                            stroke="#059669"
+                            fill="url(#execRevGrad)"
+                            strokeWidth={2}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="grossProfit"
+                            name={`Gross Profit (${currency})`}
+                            stroke="#4F46E5"
+                            fill="url(#execProfitGrad)"
+                            strokeWidth={2}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="expenses"
+                            name={`Expenses (${currency})`}
+                            stroke="#D97706"
+                            fillOpacity={0}
+                            strokeWidth={1.75}
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </motion.div>
+                  )}
+
+                  {overviewChartMode === 'swing' && (
+                    <motion.div
+                      key="rep-swing"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.16 }}
+                      className="w-full h-full"
+                    >
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={timelineSeries}>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
+                          <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                          <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} />
+                          <ReferenceLine y={0} stroke={chartGridStroke} strokeDasharray="4 4" />
+                          <Tooltip content={<CorporateChartTooltip currencySymbol={currency} />} />
+                          <Bar dataKey="netSwing" name={`Net Swing (${currency})`} radius={[4, 4, 4, 4]}>
+                            {timelineSeries.map((entry, idx) => (
+                              <Cell
+                                key={`${entry.label}_${idx}`}
+                                fill={entry.netSwing >= 0 ? '#059669' : '#E11D48'}
+                              />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </motion.div>
+                  )}
+
+                  {overviewChartMode === 'margin' && (
+                    <motion.div
+                      key="rep-margin"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      exit={{ opacity: 0 }}
+                      transition={{ duration: 0.16 }}
+                      className="w-full h-full"
+                    >
+                      <ResponsiveContainer width="100%" height="100%">
+                        <ComposedChart data={timelineSeries}>
+                          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
+                          <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                          <YAxis yAxisId="left" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                          <YAxis
+                            yAxisId="right"
+                            orientation="right"
+                            domain={[0, 100]}
+                            unit="%"
+                            tick={chartAxisTick}
+                            axisLine={false}
+                            tickLine={false}
+                          />
+                          <Tooltip content={<CorporateChartTooltip currencySymbol={currency} />} />
+                          <Bar
+                            yAxisId="left"
+                            dataKey="revenue"
+                            name={`Revenue (${currency})`}
+                            fill="#4F46E5"
+                            fillOpacity={0.85}
+                            radius={[4, 4, 0, 0]}
+                          />
+                          <Line
+                            yAxisId="right"
+                            type="monotone"
+                            dataKey="marginPct"
+                            name="Margin %"
+                            stroke="#059669"
+                            strokeWidth={2.5}
+                            dot={{ r: 3, fill: '#059669' }}
+                          />
+                        </ComposedChart>
+                      </ResponsiveContainer>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4 flex flex-col justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
                   Cross-Application Module Pulse
                 </h3>
-                <p className="text-xs text-slate-500 mb-3">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
                   Click any row to inspect detailed analytics
                 </p>
-                <div className="divide-y divide-slate-100 text-xs">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                   {[
                     {
                       label: 'POS Sales & Tax',
@@ -1682,15 +1928,15 @@ export default function ReportsPage() {
                       key={row.label}
                       type="button"
                       onClick={() => setTab(row.targetTab)}
-                      className="w-full py-2.5 flex items-center justify-between text-left hover:bg-slate-50 rounded px-1 -mx-1 transition-colors"
+                      className="w-full py-2.5 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 rounded-lg px-1.5 -mx-1.5 transition-colors"
                     >
                       <div>
-                        <p className="font-semibold text-slate-900">{row.label}</p>
-                        <p className="text-[11px] text-slate-500 font-mono tabular-nums">
+                        <p className="font-semibold text-slate-900 dark:text-slate-100">{row.label}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                           {row.metric}
                         </p>
                       </div>
-                      <span className="font-mono tabular-nums font-semibold text-emerald-700">
+                      <span className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
                         {row.value}
                       </span>
                     </button>
@@ -1702,67 +1948,93 @@ export default function ReportsPage() {
 
           {/* Branch Revenue Comparison + Payment Mix */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4">
+            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
-                    Branch Revenue vs Gross Profit ({currencyCode})
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+                    Branch Revenue, Gross Profit &amp; Margin % ({currencyCode})
                   </h3>
-                  <p className="text-xs text-slate-500">
-                    Side-by-side comparison across authorized locations
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Side-by-side profitability across authorized locations
                   </p>
                 </div>
               </div>
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={branchPerformance}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                    <XAxis dataKey="branchCode" tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <Tooltip />
+                  <ComposedChart data={branchPerformance}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
+                    <XAxis dataKey="branchCode" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <YAxis yAxisId="left" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <YAxis
+                      yAxisId="right"
+                      orientation="right"
+                      domain={[0, 100]}
+                      unit="%"
+                      tick={chartAxisTick}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip content={<CorporateChartTooltip currencySymbol={currency} />} />
                     <Bar
+                      yAxisId="left"
                       dataKey="netRevenue"
                       name={`Net Revenue (${currency})`}
                       fill="#059669"
                       radius={[4, 4, 0, 0]}
                     />
                     <Bar
+                      yAxisId="left"
                       dataKey="grossProfit"
                       name={`Gross Profit (${currency})`}
                       fill="#4F46E5"
                       radius={[4, 4, 0, 0]}
                     />
-                  </BarChart>
+                    <Line
+                      yAxisId="right"
+                      type="monotone"
+                      dataKey="marginPct"
+                      name="Margin %"
+                      stroke="#D97706"
+                      strokeWidth={2}
+                      dot={{ r: 3, fill: '#D97706' }}
+                    />
+                  </ComposedChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <h3 className="text-sm font-semibold text-slate-900">Payment Tender Breakdown</h3>
-              <p className="text-xs text-slate-500 mb-3">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+                Payment Tender Breakdown
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
                 {filteredSales.length} receipts matched
               </p>
               <div className="space-y-2.5">
                 {paymentMethodAnalytics.length === 0 ? (
-                  <p className="py-12 text-center text-xs text-slate-500">
+                  <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
                     No receipts match the current filters.
                   </p>
                 ) : (
-                  paymentMethodAnalytics.map((pm) => (
+                  paymentMethodAnalytics.map((pm, idx) => (
                     <div key={pm.method} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-slate-800">
+                        <span className="font-medium text-slate-800 dark:text-slate-200">
                           {pm.label} ·{' '}
-                          <span className="text-slate-500 font-mono">{pm.count}</span>
+                          <span className="text-slate-500 dark:text-slate-400 font-mono">{pm.count}</span>
                         </span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-900">
+                        <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                           {formatMoney(pm.amountMinor, currency)} ({pm.sharePct}%)
                         </span>
                       </div>
-                      <div className="h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                        <div
+                      <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <motion.div
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: 1 }}
+                          transition={{ duration: 0.45, delay: idx * 0.05, ease: CORP_EASE }}
                           className="h-full rounded-full"
                           style={{
+                            transformOrigin: 'left',
                             width: `${Math.max(4, pm.sharePct)}%`,
                             backgroundColor: pm.hex,
                           }}
@@ -1774,145 +2046,238 @@ export default function ReportsPage() {
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* TAB 2: SALES & CUSTOMERS */}
       {tab === 'sales' && (
-        <div className="space-y-4">
-          <div className="bg-white border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+        <motion.div
+          key="sales"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: CORP_EASE }}
+          className="space-y-4"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Receipts</p>
-              <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
-                {financialSummary.salesCount}
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Receipts</p>
+              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={financialSummary.salesCount}
+                  formatter={(v) => Math.round(v).toLocaleString()}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <div className="mt-1">
+                <SwingIndicator
+                  current={financialSummary.salesCount}
+                  previous={prevFinancialSummary.salesCount}
+                  suffix=""
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                 {financialSummary.totalItemsSold} units sold
               </p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Gross Revenue</p>
-              <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
-                {formatMoney(financialSummary.grossRevenueMinor, currency)}
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Gross Revenue</p>
+              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={financialSummary.grossRevenueMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-emerald-700 mt-1 font-mono tabular-nums">
+              <div className="mt-1">
+                <SwingIndicator
+                  current={financialSummary.grossRevenueMinor}
+                  previous={prevFinancialSummary.grossRevenueMinor}
+                  suffix=""
+                />
+              </div>
+              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-mono tabular-nums">
                 Net {formatMoney(financialSummary.netRevenueMinor, currency)}
               </p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Avg Order Value</p>
-              <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
-                {formatMoney(financialSummary.aovMinor, currency)}
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Avg Order Value</p>
+              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={financialSummary.aovMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <div className="mt-1">
+                <SwingIndicator
+                  current={financialSummary.aovMinor}
+                  previous={prevFinancialSummary.aovMinor}
+                  suffix=""
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                 {financialSummary.avgItemsPerSale} items / receipt
               </p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Discounts Granted</p>
-              <p className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-1">
-                {formatMoney(financialSummary.discountsMinor, currency)}
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Discounts Granted</p>
+              <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={financialSummary.discountsMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
                 {financialSummary.discountRatePct}% of subtotal
               </p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 {taxLabel} ({taxInclusive ? 'Incl.' : 'Excl.'})
               </p>
-              <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
-                {formatMoney(financialSummary.taxMinor, currency)}
+              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={financialSummary.taxMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
                 {financialSummary.refundsCount} refund(s)
               </p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Gross Profit</p>
-              <p className="text-xl font-bold text-emerald-700 font-mono tabular-nums mt-1">
-                {formatMoney(financialSummary.grossProfitMinor, currency)}
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Gross Profit</p>
+              <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={financialSummary.grossProfitMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <div className="mt-1">
+                <SwingIndicator
+                  current={financialSummary.grossProfitMinor}
+                  previous={prevFinancialSummary.grossProfitMinor}
+                  suffix=""
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                 {financialSummary.grossMarginPct}% margin
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4">
+            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">Peak Shopping Hours</h3>
-                  <p className="text-xs text-slate-500">Transaction volume by hour of day</p>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+                    Peak Shopping Hours &amp; Revenue Density
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Hourly receipt volume (bars) vs revenue ({currencyCode} line)
+                  </p>
                 </div>
-                <BarChart3 className="w-4 h-4 text-sky-600" />
+                <BarChart3 className="w-4 h-4 text-sky-600 dark:text-sky-400" />
               </div>
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={hourlyTrafficData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <Tooltip />
+                  <ComposedChart data={hourlyTrafficData}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
+                    <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <YAxis
+                      yAxisId="left"
+                      allowDecimals={false}
+                      tick={chartAxisTick}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      yAxisId="right"
+                      orientation="right"
+                      tick={chartAxisTick}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <Tooltip content={<CorporateChartTooltip currencySymbol={currency} />} />
                     <Bar
+                      yAxisId="left"
                       dataKey="txCount"
                       name="Transactions"
                       fill="#0284C7"
+                      fillOpacity={0.85}
                       radius={[4, 4, 0, 0]}
                     />
-                  </BarChart>
+                    <Line
+                      yAxisId="right"
+                      type="monotone"
+                      dataKey="revenue"
+                      name={`Revenue (${currency})`}
+                      stroke="#059669"
+                      strokeWidth={2.25}
+                      dot={false}
+                    />
+                  </ComposedChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4 flex flex-col justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900">Payment Method Mix</h3>
-                <p className="text-xs text-slate-500 mb-3">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+                  Payment Method Mix
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
                   Tender share across {filteredSales.length} receipts
                 </p>
-                <div className="h-40">
+                <div className="h-44 relative">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
                         data={
                           paymentMethodAnalytics.length > 0
                             ? paymentMethodAnalytics
-                            : [{ label: 'No Sales', amount: 1, hex: '#E2E8F0' }]
+                            : [{ label: 'No Sales', amount: 1, hex: emptyPieFill }]
                         }
                         dataKey="amount"
                         nameKey="label"
-                        innerRadius={36}
-                        outerRadius={58}
+                        innerRadius={44}
+                        outerRadius={66}
                         paddingAngle={paymentMethodAnalytics.length > 1 ? 3 : 0}
                       >
                         {(paymentMethodAnalytics.length > 0
                           ? paymentMethodAnalytics
-                          : [{ label: 'No Sales', amount: 1, hex: '#E2E8F0' }]
+                          : [{ label: 'No Sales', amount: 1, hex: emptyPieFill }]
                         ).map((entry) => (
-                          <Cell key={entry.label} fill={entry.hex} />
+                          <Cell key={entry.label} fill={entry.hex} stroke="none" />
                         ))}
                       </Pie>
-                      {paymentMethodAnalytics.length > 0 && <Tooltip />}
+                      {paymentMethodAnalytics.length > 0 && (
+                        <Tooltip content={<CorporateChartTooltip currencySymbol={currency} />} />
+                      )}
                     </PieChart>
                   </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                    <span className="text-sm font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
+                      {filteredSales.length}
+                    </span>
+                    <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                      receipts
+                    </span>
+                  </div>
                 </div>
               </div>
-              <div className="space-y-2 pt-2 border-t border-slate-100">
+              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 {paymentMethodAnalytics.length === 0 ? (
-                  <p className="text-xs text-slate-500 text-center py-2">No sales in range.</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-2">No sales in range.</p>
                 ) : (
                   paymentMethodAnalytics.map((pm) => (
                     <div key={pm.method} className="flex items-center justify-between text-xs">
-                      <span className="inline-flex items-center gap-2 font-medium text-slate-700">
+                      <span className="inline-flex items-center gap-2 font-medium text-slate-700 dark:text-slate-300">
                         <span
                           className="w-2.5 h-2.5 rounded-sm shrink-0"
                           style={{ backgroundColor: pm.hex }}
                         />
                         {pm.label} ({pm.count})
                       </span>
-                      <span className="font-mono tabular-nums font-semibold text-slate-900">
+                      <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                         {formatMoney(pm.amountMinor, currency)} ({pm.sharePct}%)
                       </span>
                     </div>
@@ -1924,28 +2289,28 @@ export default function ReportsPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Top Customers */}
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Top Customers ({filteredCustomers.length})
                 </h3>
-                <span className="text-xs text-slate-500">Lifetime branch spend</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Lifetime branch spend</span>
               </div>
-              <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto text-xs">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto text-xs">
                 {filteredCustomers.length === 0 ? (
-                  <p className="py-8 text-center text-slate-500">
+                  <p className="py-8 text-center text-slate-500 dark:text-slate-400">
                     No customer profiles match the current filters.
                   </p>
                 ) : (
                   filteredCustomers.slice(0, 12).map((c) => (
                     <div key={c.customerId} className="px-5 py-2.5 flex items-center justify-between">
                       <div>
-                        <p className="font-semibold text-slate-900">{c.fullName}</p>
-                        <p className="text-[11px] text-slate-500 font-mono">
+                        <p className="font-semibold text-slate-900 dark:text-slate-100">{c.fullName}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                           {c.transactionCount} visit(s){c.phone ? ` · ${c.phone}` : ''}
                         </p>
                       </div>
-                      <span className="font-mono tabular-nums font-semibold text-emerald-700">
+                      <span className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
                         {formatMoney(c.totalPurchasesMinor, currency)}
                       </span>
                     </div>
@@ -1955,32 +2320,32 @@ export default function ReportsPage() {
             </div>
 
             {/* Customer Refunds Ledger */}
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Refunds &amp; Returns ({filteredRefunds.length})
                 </h3>
-                <span className="text-xs font-mono tabular-nums text-rose-700 font-semibold">
+                <span className="text-xs font-mono tabular-nums text-rose-700 dark:text-rose-400 font-semibold">
                   {formatMoney(financialSummary.refundsMinor, currency)}
                 </span>
               </div>
-              <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto text-xs">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto text-xs">
                 {filteredRefunds.length === 0 ? (
-                  <p className="py-8 text-center text-slate-500">
+                  <p className="py-8 text-center text-slate-500 dark:text-slate-400">
                     No refunds match the current filters.
                   </p>
                 ) : (
                   filteredRefunds.slice(0, 15).map((r) => (
                     <div key={r.refundId} className="px-5 py-2.5 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-mono font-semibold text-slate-900 truncate">
+                        <p className="font-mono font-semibold text-slate-900 dark:text-slate-100 truncate">
                           {r.refundNumber} · {r.transactionNumber || r.saleId}
                         </p>
-                        <p className="text-[11px] text-slate-500 truncate">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                           {r.reason} · {r.refundMethod.replace('_', ' ')} · {r.status}
                         </p>
                       </div>
-                      <span className="font-mono tabular-nums font-semibold text-rose-700 shrink-0">
+                      <span className="font-mono tabular-nums font-semibold text-rose-700 dark:text-rose-400 shrink-0">
                         -{formatMoney(r.refundTotalMinor, currency)}
                       </span>
                     </div>
@@ -1991,16 +2356,16 @@ export default function ReportsPage() {
           </div>
 
           {/* Audited Sales Ledger */}
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Audited Sales Ledger ({filteredSales.length})
               </h3>
-              <span className="text-xs text-slate-500">Showing latest 60 receipts</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">Showing latest 60 receipts</span>
             </div>
             <div className="overflow-x-auto max-h-[380px]">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
+                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-600 dark:text-slate-400">
                   <tr>
                     <th className="py-2.5 px-4">Receipt #</th>
                     <th className="py-2.5 px-4">Branch</th>
@@ -2013,51 +2378,51 @@ export default function ReportsPage() {
                     <th className="py-2.5 px-4 text-right">Timestamp</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredSales.slice(0, 60).map((s) => (
-                    <tr key={s.saleId} className="hover:bg-slate-50">
-                      <td className="py-2.5 px-4 font-mono font-semibold text-slate-900">
+                    <tr key={s.saleId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <td className="py-2.5 px-4 font-mono font-semibold text-slate-900 dark:text-slate-100">
                         {s.transactionNumber}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-600">
+                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
                         {branchMap.get(s.branchId) || s.branchId}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-700">
+                      <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
                         {s.cashierName || 'Staff'} ·{' '}
-                        <span className="text-slate-500">{s.customerName || 'Walk-in'}</span>
+                        <span className="text-slate-500 dark:text-slate-400">{s.customerName || 'Walk-in'}</span>
                       </td>
-                      <td className="py-2.5 px-4 capitalize text-slate-600">
+                      <td className="py-2.5 px-4 capitalize text-slate-600 dark:text-slate-400">
                         {s.paymentMethod.replace('_', ' ')} ·{' '}
                         <span
                           className={
                             s.saleStatus === 'completed'
-                              ? 'text-emerald-700 font-medium'
-                              : 'text-amber-700 font-medium'
+                              ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                              : 'text-amber-700 dark:text-amber-400 font-medium'
                           }
                         >
                           {s.saleStatus.replace('_', ' ')}
                         </span>
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                         {s.itemCount}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-amber-700">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-amber-700 dark:text-amber-400">
                         {formatMoney(s.discountMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
                         {formatMoney(s.taxMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                         {formatMoney(s.totalMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono text-slate-500">
+                      <td className="py-2.5 px-4 text-right font-mono text-slate-500 dark:text-slate-400">
                         {formatDateTime(s.createdAt)}
                       </td>
                     </tr>
                   ))}
                   {filteredSales.length === 0 && (
                     <tr>
-                      <td colSpan={9} className="py-8 text-center text-slate-500">
+                      <td colSpan={9} className="py-8 text-center text-slate-500 dark:text-slate-400">
                         No completed sales match the current filters.
                       </td>
                     </tr>
@@ -2066,48 +2431,59 @@ export default function ReportsPage() {
               </table>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* TAB 3: PRODUCTS & CATEGORIES */}
       {tab === 'products' && (
-        <div className="space-y-4">
+        <motion.div
+          key="products"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: CORP_EASE }}
+          className="space-y-4"
+        >
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
                     Category Sales Velocity
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Estimated category revenue share from POS stock movements
                   </p>
                 </div>
-                <TrendingUp className="w-4 h-4 text-emerald-600" />
+                <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               </div>
               {categorySalesBreakdown.length === 0 ? (
-                <p className="py-12 text-center text-xs text-slate-500">
+                <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
                   No product sale movements recorded in this date range.
                 </p>
               ) : (
                 <div className="space-y-3">
-                  {categorySalesBreakdown.slice(0, 8).map((cat) => (
+                  {categorySalesBreakdown.slice(0, 8).map((cat, idx) => (
                     <div key={cat.name} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-slate-800">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
                           {cat.name} ·{' '}
-                          <span className="font-normal text-slate-500 font-mono">
+                          <span className="font-normal text-slate-500 dark:text-slate-400 font-mono">
                             {cat.units} units
                           </span>
                         </span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-900">
+                        <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                           {formatMoney(cat.revenueMinor, currency)} ({cat.sharePct}%)
                         </span>
                       </div>
-                      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div
+                      <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <motion.div
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: 1 }}
+                          transition={{ duration: 0.45, delay: idx * 0.04, ease: CORP_EASE }}
                           className="h-full rounded-full"
                           style={{
+                            transformOrigin: 'left',
                             width: `${Math.max(4, cat.sharePct)}%`,
                             backgroundColor: cat.hex,
                           }}
@@ -2119,36 +2495,36 @@ export default function ReportsPage() {
               )}
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     Slow-Moving / Zero-Sale Stocked SKUs ({slowMovingInventory.length})
                   </h3>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Stocked items with zero POS sales in the selected window
                   </p>
                 </div>
               </div>
-              <div className="divide-y divide-slate-100 max-h-64 overflow-y-auto text-xs">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto text-xs">
                 {slowMovingInventory.length === 0 ? (
-                  <p className="py-10 text-center text-slate-500">
+                  <p className="py-10 text-center text-slate-500 dark:text-slate-400">
                     Every filtered stocked SKU recorded sales in this window.
                   </p>
                 ) : (
                   slowMovingInventory.map((item) => (
                     <div key={item.inventoryId} className="py-2.5 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-semibold text-slate-900 truncate">{item.name}</p>
-                        <p className="text-[11px] text-slate-500 font-mono truncate">
+                        <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">{item.name}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
                           {item.sku} · {item.branchLabel} · {item.quantityAvailable} on hand
                         </p>
                       </div>
                       <div className="text-right font-mono tabular-nums shrink-0">
-                        <p className="font-semibold text-slate-900">
+                        <p className="font-semibold text-slate-900 dark:text-slate-100">
                           {formatMoney(item.tiedCapitalMinor, currency)}
                         </p>
-                        <p className="text-[11px] text-slate-400">cost tied</p>
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500">cost tied</p>
                       </div>
                     </div>
                   ))
@@ -2157,16 +2533,16 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Top-Selling Products ({productSalesVelocity.length} SKUs sold)
               </h3>
-              <span className="text-xs text-slate-500">Ranked by estimated product revenue</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">Ranked by estimated product revenue</span>
             </div>
             <div className="overflow-x-auto max-h-[420px]">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
+                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-600 dark:text-slate-400">
                   <tr>
                     <th className="py-2.5 px-4">Product</th>
                     <th className="py-2.5 px-4">Category</th>
@@ -2176,29 +2552,29 @@ export default function ReportsPage() {
                     <th className="py-2.5 px-4 text-right">Est. Margin</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {productSalesVelocity.slice(0, 40).map((p) => {
                     const marginPct =
                       p.estRevenueMinor > 0
                         ? Math.round((p.estProfitMinor / p.estRevenueMinor) * 1000) / 10
                         : 0;
                     return (
-                      <tr key={p.productId} className="hover:bg-slate-50">
+                      <tr key={p.productId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                         <td className="py-2.5 px-4">
-                          <p className="font-medium text-slate-900">{p.name}</p>
-                          <p className="text-[11px] font-mono text-slate-500">{p.sku}</p>
+                          <p className="font-medium text-slate-900 dark:text-slate-100">{p.name}</p>
+                          <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">{p.sku}</p>
                         </td>
-                        <td className="py-2.5 px-4 text-slate-600">{p.categoryName}</td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold">
+                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{p.categoryName}</td>
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                           {p.unitsSold}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                           {formatMoney(p.estRevenueMinor, currency)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
                           {formatMoney(p.estCogsMinor, currency)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-emerald-700">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
                           {formatMoney(p.estProfitMinor, currency)} ({marginPct}%)
                         </td>
                       </tr>
@@ -2206,7 +2582,7 @@ export default function ReportsPage() {
                   })}
                   {productSalesVelocity.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-500">
+                      <td colSpan={6} className="py-8 text-center text-slate-500 dark:text-slate-400">
                         No product sales movements found for the current filters.
                       </td>
                     </tr>
@@ -2215,74 +2591,96 @@ export default function ReportsPage() {
               </table>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* TAB 4: INVENTORY & TRANSFERS */}
       {tab === 'inventory' && (
-        <div className="space-y-4">
-          <div className="bg-white border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+        <motion.div
+          key="inventory"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: CORP_EASE }}
+          className="space-y-4"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Units On Hand</p>
-              <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
-                {inventoryValuation.totalUnits.toLocaleString()}
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Units On Hand</p>
+              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={inventoryValuation.totalUnits}
+                  formatter={(v) => Math.round(v).toLocaleString()}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
                 {inventoryValuation.totalSkus} SKU record(s)
               </p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Cost Valuation</p>
-              <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
-                {formatMoney(inventoryValuation.costValueMinor, currency)}
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Cost Valuation</p>
+              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={inventoryValuation.costValueMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">Capital tied in stock</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Capital tied in stock</p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Retail Valuation</p>
-              <p className="text-xl font-bold text-emerald-700 font-mono tabular-nums mt-1">
-                {formatMoney(inventoryValuation.retailValueMinor, currency)}
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Retail Valuation</p>
+              <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={inventoryValuation.retailValueMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">Gross selling potential</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Gross selling potential</p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Projected Retail Margin</p>
-              <p className="text-xl font-bold text-indigo-700 font-mono tabular-nums mt-1">
-                {formatMoney(inventoryValuation.projectedProfitMinor, currency)}
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Projected Retail Margin</p>
+              <p className="text-xl font-bold text-indigo-700 dark:text-indigo-400 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={inventoryValuation.projectedProfitMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
                 {inventoryValuation.avgMarkupPct}% avg markup
               </p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Low / Out Alerts</p>
-              <p className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-1">
-                {inventoryValuation.lowStockCount}
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Low / Out Alerts</p>
+              <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={inventoryValuation.lowStockCount}
+                  formatter={(v) => Math.round(v).toLocaleString()}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
                 {inventoryValuation.outOfStockCount} out · {inventoryValuation.healthyCount} healthy
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
                     Stock Valuation by Category ({currencyCode})
                   </h3>
-                  <p className="text-xs text-slate-500">Cost value vs retail selling value</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Cost value vs retail selling value</p>
                 </div>
-                <Layers className="w-4 h-4 text-indigo-600" />
+                <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
               </div>
               <div className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={inventoryByCategoryChart}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <Tooltip />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
+                    <XAxis dataKey="name" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <Tooltip content={<CorporateChartTooltip currencySymbol={currency} />} />
                     <Bar
                       dataKey="costValue"
                       name={`Cost (${currency})`}
@@ -2300,32 +2698,34 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     Period Stock Movement Summary
                   </h3>
-                  <p className="text-xs text-slate-500 font-mono">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                     {filteredMovements.length} event(s) in date range
                   </p>
                 </div>
               </div>
               {stockMovementSummary.length === 0 ? (
-                <p className="py-12 text-center text-xs text-slate-500">
+                <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
                   No stock movements recorded in the selected date range.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-100 text-xs max-h-60 overflow-y-auto">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-60 overflow-y-auto">
                   {stockMovementSummary.map((row) => (
                     <div key={row.type} className="py-2.5 flex items-center justify-between">
                       <div>
-                        <p className="font-semibold text-slate-900">{row.label}</p>
-                        <p className="text-[11px] text-slate-500 font-mono">{row.events} event(s)</p>
+                        <p className="font-semibold text-slate-900 dark:text-slate-100">{row.label}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">{row.events} event(s)</p>
                       </div>
                       <span
                         className={`font-mono tabular-nums font-bold ${
-                          row.netUnits >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                          row.netUnits >= 0
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-rose-700 dark:text-rose-400'
                         }`}
                       >
                         {row.netUnits >= 0 ? `+${row.netUnits}` : row.netUnits} units
@@ -2338,21 +2738,21 @@ export default function ReportsPage() {
           </div>
 
           {/* Inter-Branch Stock Transfers Report */}
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ArrowRightLeft className="w-4 h-4 text-teal-600" />
-                <h3 className="text-sm font-semibold text-slate-900">
+                <ArrowRightLeft className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Inter-Branch Stock Transfers ({filteredTransfers.length})
                 </h3>
               </div>
-              <span className="text-xs font-mono tabular-nums text-slate-500">
+              <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
                 {transferStats.received} received · {transferStats.inTransit} active/pending
               </span>
             </div>
             <div className="overflow-x-auto max-h-64">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
+                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-600 dark:text-slate-400">
                   <tr>
                     <th className="py-2.5 px-4">Transfer #</th>
                     <th className="py-2.5 px-4">Origin &amp; Zone</th>
@@ -2362,51 +2762,51 @@ export default function ReportsPage() {
                     <th className="py-2.5 px-4 text-right">Created</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredTransfers.slice(0, 30).map((tr) => (
-                    <tr key={tr.transferId} className="hover:bg-slate-50">
-                      <td className="py-2.5 px-4 font-mono font-semibold text-slate-900">
+                    <tr key={tr.transferId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <td className="py-2.5 px-4 font-mono font-semibold text-slate-900 dark:text-slate-100">
                         <p>{tr.transferNumber}</p>
                         {tr.notes && (
-                          <p className="text-[11px] font-sans font-normal text-slate-500 truncate max-w-[160px]">
+                          <p className="text-[11px] font-sans font-normal text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
                             {tr.notes}
                           </p>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-700">
+                      <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
                         <p>{branchMap.get(tr.sourceBranchId) || tr.sourceBranchId}</p>
                         {tr.sourceLocation && (
-                          <p className="text-[11px] text-slate-500">Zone: {tr.sourceLocation}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Zone: {tr.sourceLocation}</p>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-700">
+                      <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
                         <p className="truncate max-w-[190px]">
                           {tr.currentTransitLocation || '—'}
                         </p>
                         {tr.dispatchCarrier && (
-                          <p className="text-[11px] text-slate-500 font-mono">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                             {tr.dispatchCarrier}
                             {tr.estimatedArrival ? ` · ETA ${tr.estimatedArrival}` : ''}
                           </p>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-700">
+                      <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
                         <p>{branchMap.get(tr.destinationBranchId) || tr.destinationBranchId}</p>
                         {tr.destinationLocation && (
-                          <p className="text-[11px] text-slate-500">Bin: {tr.destinationLocation}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Bin: {tr.destinationLocation}</p>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 capitalize font-medium text-slate-800">
+                      <td className="py-2.5 px-4 capitalize font-medium text-slate-800 dark:text-slate-200">
                         {tr.status.replace('_', ' ')}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono text-slate-500">
+                      <td className="py-2.5 px-4 text-right font-mono text-slate-500 dark:text-slate-400">
                         {formatDateTime(tr.createdAt)}
                       </td>
                     </tr>
                   ))}
                   {filteredTransfers.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-6 text-center text-slate-500">
+                      <td colSpan={6} className="py-6 text-center text-slate-500 dark:text-slate-400">
                         No inter-branch transfers match the current filters.
                       </td>
                     </tr>
@@ -2416,18 +2816,18 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                 Branch Inventory Valuation &amp; Margin Ledger ({filteredInventory.length} SKUs)
               </h3>
-              <span className="text-xs text-slate-500">
+              <span className="text-xs text-slate-500 dark:text-slate-400">
                 Use the Record / Stock Status filter above to isolate low or out-of-stock SKUs
               </span>
             </div>
             <div className="overflow-x-auto max-h-[420px]">
               <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-400">
                   <tr>
                     <th className="py-2.5 px-4">Product</th>
                     <th className="py-2.5 px-4">Branch</th>
@@ -2438,7 +2838,7 @@ export default function ReportsPage() {
                     <th className="py-2.5 px-4 text-right">Potential Profit</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-xs">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                   {filteredInventory.slice(0, 120).map((inv) => {
                     const prod = productMap.get(inv.productId);
                     const costVal = Math.max(0, inv.quantityAvailable) * inv.costPriceMinor;
@@ -2448,40 +2848,40 @@ export default function ReportsPage() {
                     const isLow = inv.quantityAvailable <= inv.reorderLevel;
 
                     return (
-                      <tr key={inv.inventoryId} className="hover:bg-slate-50">
+                      <tr key={inv.inventoryId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                         <td className="py-2.5 px-4">
-                          <p className="font-medium text-slate-900">{prod?.name || inv.productId}</p>
-                          <p className="text-[11px] text-slate-500 font-mono">{prod?.sku}</p>
+                          <p className="font-medium text-slate-900 dark:text-slate-100">{prod?.name || inv.productId}</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">{prod?.sku}</p>
                         </td>
-                        <td className="py-2.5 px-4 text-slate-600">
+                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
                           <p>{branchMap.get(inv.branchId) || inv.branchId}</p>
                           {inv.storageLocation && (
-                            <p className="text-[11px] text-slate-500">Bin: {inv.storageLocation}</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">Bin: {inv.storageLocation}</p>
                           )}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                           {inv.quantityAvailable} / {inv.reorderLevel}
                         </td>
                         <td className="py-2.5 px-4">
                           <span
                             className={`font-semibold ${
                               isOut
-                                ? 'text-rose-700'
+                                ? 'text-rose-700 dark:text-rose-400'
                                 : isLow
-                                  ? 'text-amber-700'
-                                  : 'text-emerald-700'
+                                  ? 'text-amber-700 dark:text-amber-400'
+                                  : 'text-emerald-700 dark:text-emerald-400'
                             }`}
                           >
                             {isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'Healthy'}
                           </span>
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                           {formatMoney(costVal, currency)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                           {formatMoney(retailVal, currency)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-emerald-700 font-semibold">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">
                           {formatMoney(profitVal, currency)}
                         </td>
                       </tr>
@@ -2489,7 +2889,7 @@ export default function ReportsPage() {
                   })}
                   {filteredInventory.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-slate-500">
+                      <td colSpan={7} className="py-8 text-center text-slate-500 dark:text-slate-400">
                         No inventory records match the current filters.
                       </td>
                     </tr>
@@ -2498,122 +2898,180 @@ export default function ReportsPage() {
               </table>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* TAB 5: FINANCIAL P&L & CASH SHIFTS */}
       {tab === 'financial' && (
-        <div className="space-y-4">
-          <div className="bg-white border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+        <motion.div
+          key="financial"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: CORP_EASE }}
+          className="space-y-4"
+        >
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Net Sales Revenue</p>
-              <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-1">
-                {formatMoney(financialSummary.netRevenueMinor, currency)}
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Net Sales Revenue</p>
+              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+                <AnimatedCounter
+                  value={financialSummary.netRevenueMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1">After customer refunds</p>
+              <div className="mt-1">
+                <SwingIndicator
+                  current={financialSummary.netRevenueMinor}
+                  previous={prevFinancialSummary.netRevenueMinor}
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">After customer refunds</p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Gross Margin</p>
-              <p className="text-xl font-bold text-emerald-700 font-mono tabular-nums mt-1">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Gross Margin</p>
+              <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
                 {financialSummary.grossMarginPct}%
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <div className="mt-1">
+                <SwingIndicator
+                  current={financialSummary.grossProfitMinor}
+                  previous={prevFinancialSummary.grossProfitMinor}
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                 {formatMoney(financialSummary.grossProfitMinor, currency)} profit ex-tax
               </p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Expense Ratio</p>
-              <p className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-1">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Expense Ratio</p>
+              <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
                 {financialSummary.expenseRatioPct}%
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <div className="mt-1">
+                <SwingIndicator
+                  current={financialSummary.expensesMinor}
+                  previous={prevFinancialSummary.expensesMinor}
+                  inverse
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                 {formatMoney(financialSummary.expensesMinor, currency)} spend
               </p>
             </div>
             <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500">Net Operating Result</p>
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Net Operating Result</p>
               <p
                 className={`text-xl font-bold font-mono tabular-nums mt-1 ${
                   financialSummary.netOperatingResultMinor >= 0
-                    ? 'text-emerald-700'
-                    : 'text-rose-700'
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-rose-700 dark:text-rose-400'
                 }`}
               >
-                {formatMoney(financialSummary.netOperatingResultMinor, currency)}
+                <AnimatedCounter
+                  value={financialSummary.netOperatingResultMinor}
+                  formatter={(v) => formatMoney(Math.round(v), currency)}
+                />
               </p>
-              <p className="text-[11px] text-slate-500 mt-1 font-mono tabular-nums">
+              <div className="mt-1">
+                <SwingIndicator
+                  current={financialSummary.netOperatingResultMinor}
+                  previous={prevFinancialSummary.netOperatingResultMinor}
+                />
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                 {financialSummary.netMarginPct}% net operating margin
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 bg-white border border-slate-200 rounded-xl p-4">
-              <h3 className="text-sm font-semibold text-slate-900 mb-1">
+            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display mb-1">
                 Revenue vs COGS &amp; Operating Expenses
               </h3>
-              <p className="text-xs text-slate-500 mb-4">Period profitability comparison</p>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Period profitability comparison</p>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={timelineSeries}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                    <XAxis dataKey="label" tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <Tooltip />
+                    <defs>
+                      <linearGradient id="finRevGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#059669" stopOpacity={0.22} />
+                        <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
+                      </linearGradient>
+                      <linearGradient id="finCogsGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.01} />
+                      </linearGradient>
+                      <linearGradient id="finExpGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#D97706" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="#D97706" stopOpacity={0.01} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
+                    <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <Tooltip content={<CorporateChartTooltip currencySymbol={currency} />} />
                     <Area
                       type="monotone"
                       dataKey="revenue"
                       name={`Revenue (${currency})`}
                       stroke="#059669"
-                      fill="#059669"
-                      fillOpacity={0.14}
+                      fill="url(#finRevGrad)"
+                      strokeWidth={2}
                     />
                     <Area
                       type="monotone"
                       dataKey="cogs"
                       name={`COGS (${currency})`}
                       stroke="#4F46E5"
-                      fill="#4F46E5"
-                      fillOpacity={0.12}
+                      fill="url(#finCogsGrad)"
+                      strokeWidth={2}
                     />
                     <Area
                       type="monotone"
                       dataKey="expenses"
                       name={`Expenses (${currency})`}
                       stroke="#D97706"
-                      fill="#D97706"
-                      fillOpacity={0.16}
+                      fill="url(#finExpGrad)"
+                      strokeWidth={1.75}
                     />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
-              <h3 className="text-sm font-semibold text-slate-900 mb-1">Expenses by Category</h3>
-              <p className="text-xs text-slate-500 mb-4 font-mono">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display mb-1">
+                Expenses by Category
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 font-mono">
                 {filteredExpenses.length} voucher(s) matched
               </p>
               {expenseByCategory.length === 0 ? (
-                <p className="py-12 text-center text-xs text-slate-500">
+                <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
                   No expenses match the current filters.
                 </p>
               ) : (
                 <div className="space-y-3">
-                  {expenseByCategory.map((ex) => (
+                  {expenseByCategory.map((ex, idx) => (
                     <div key={ex.category} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-slate-800">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
                           {ex.category} ({ex.count})
                         </span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-900">
+                        <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                           {formatMoney(ex.amountMinor, currency)} ({ex.sharePct}%)
                         </span>
                       </div>
-                      <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-                        <div
+                      <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <motion.div
+                          initial={{ scaleX: 0 }}
+                          animate={{ scaleX: 1 }}
+                          transition={{ duration: 0.45, delay: idx * 0.04, ease: CORP_EASE }}
                           className="h-full rounded-full"
                           style={{
+                            transformOrigin: 'left',
                             width: `${Math.max(4, ex.sharePct)}%`,
                             backgroundColor: ex.hex,
                           }}
@@ -2627,37 +3085,37 @@ export default function ReportsPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-              <div className="border-b border-slate-200 pb-3">
-                <h3 className="text-sm font-bold text-slate-900">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3">
+              <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
+                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   Income, Cost &amp; Net Operating Statement
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Separates Gross Revenue, Refunds, {taxLabel} (
                   {taxInclusive ? 'extracted from selling price' : 'added at checkout'}), COGS, and Expenses.
                 </p>
               </div>
-              <div className="divide-y divide-slate-100 text-xs">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                 {[
-                  ['Gross Sales Revenue', financialSummary.grossRevenueMinor, 'text-slate-900'],
-                  ['Less: Customer Refunds Processed', -financialSummary.refundsMinor, 'text-rose-700'],
-                  ['Net Sales Revenue', financialSummary.netRevenueMinor, 'text-slate-900 font-semibold'],
-                  [`Less: Tax Liability (${taxLabel})`, -financialSummary.taxMinor, 'text-slate-600'],
-                  ['Less: Cost of Goods Sold (COGS)', -financialSummary.cogsMinor, 'text-slate-600'],
+                  ['Gross Sales Revenue', financialSummary.grossRevenueMinor, 'text-slate-900 dark:text-slate-100'],
+                  ['Less: Customer Refunds Processed', -financialSummary.refundsMinor, 'text-rose-700 dark:text-rose-400'],
+                  ['Net Sales Revenue', financialSummary.netRevenueMinor, 'text-slate-900 dark:text-slate-100 font-semibold'],
+                  [`Less: Tax Liability (${taxLabel})`, -financialSummary.taxMinor, 'text-slate-600 dark:text-slate-400'],
+                  ['Less: Cost of Goods Sold (COGS)', -financialSummary.cogsMinor, 'text-slate-600 dark:text-slate-400'],
                   [
                     'Gross Profit (Net Revenue − Tax − COGS)',
                     financialSummary.grossProfitMinor,
-                    'text-emerald-700 font-bold',
+                    'text-emerald-700 dark:text-emerald-400 font-bold',
                   ],
-                  ['Less: Operating Expenses', -financialSummary.expensesMinor, 'text-rose-700'],
+                  ['Less: Operating Expenses', -financialSummary.expensesMinor, 'text-rose-700 dark:text-rose-400'],
                   [
                     'Net Operating Result',
                     financialSummary.netOperatingResultMinor,
-                    'text-slate-900 font-bold text-sm',
+                    'text-slate-900 dark:text-slate-100 font-bold text-sm',
                   ],
                 ].map(([label, val, cls]) => (
                   <div key={String(label)} className="py-2.5 flex items-center justify-between">
-                    <span className="text-slate-700">{label}</span>
+                    <span className="text-slate-700 dark:text-slate-300">{label}</span>
                     <span className={`font-mono tabular-nums ${cls}`}>
                       {formatMoney(Number(val), currency)}
                     </span>
@@ -2666,16 +3124,16 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Cash Register Shift Reconciliation ({filteredCashSessions.length})
                 </h3>
-                <span className="text-xs text-slate-500">Expected vs actual close</span>
+                <span className="text-xs text-slate-500 dark:text-slate-400">Expected vs actual close</span>
               </div>
               <div className="overflow-x-auto max-h-80">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 font-semibold text-slate-600">
+                  <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-600 dark:text-slate-400">
                     <tr>
                       <th className="py-2 px-4">Cashier · Branch</th>
                       <th className="py-2 px-4">Status</th>
@@ -2684,29 +3142,31 @@ export default function ReportsPage() {
                       <th className="py-2 px-4 text-right">Variance</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {filteredCashSessions.slice(0, 25).map((cs) => {
                       const diff = cs.differenceMinor || 0;
                       return (
-                        <tr key={cs.sessionId} className="hover:bg-slate-50">
+                        <tr key={cs.sessionId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                           <td className="py-2.5 px-4">
-                            <p className="font-medium text-slate-900">{cs.cashierName || cs.cashierId}</p>
-                            <p className="text-[11px] text-slate-500">
+                            <p className="font-medium text-slate-900 dark:text-slate-100">{cs.cashierName || cs.cashierId}</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
                               {branchMap.get(cs.branchId) || cs.branchId}
                             </p>
                           </td>
-                          <td className="py-2.5 px-4 capitalize text-slate-700">{cs.status}</td>
-                          <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                          <td className="py-2.5 px-4 capitalize text-slate-700 dark:text-slate-300">{cs.status}</td>
+                          <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                             {formatMoney(cs.expectedClosingBalanceMinor, currency)}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                          <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                             {cs.actualClosingBalanceMinor !== undefined
                               ? formatMoney(cs.actualClosingBalanceMinor, currency)
                               : '—'}
                           </td>
                           <td
                             className={`py-2.5 px-4 text-right font-mono tabular-nums font-semibold ${
-                              diff === 0 ? 'text-emerald-700' : 'text-rose-700'
+                              diff === 0
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-rose-700 dark:text-rose-400'
                             }`}
                           >
                             {cs.status === 'open'
@@ -2718,7 +3178,7 @@ export default function ReportsPage() {
                     })}
                     {filteredCashSessions.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-slate-500">
+                        <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400">
                           No cash shifts match the current filters.
                         </td>
                       </tr>
@@ -2728,26 +3188,33 @@ export default function ReportsPage() {
               </div>
             </div>
           </div>
-        </div>
+        </motion.div>
       )}
 
       {/* TAB 6: BRANCHES, PURCHASING & AUDIT */}
       {tab === 'operations' && (
+        <motion.div
+          key="operations"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: CORP_EASE }}
+        >
         <FeatureGate feature="advanced_analytics">
           <div className="space-y-4">
-            <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                   Branch Performance Comparison
                 </h3>
-                <span className="text-xs text-slate-500 font-mono">
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
                   {branchPerformance.length} authorized branch(es)
                 </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 font-semibold text-slate-600">
+                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 font-semibold text-slate-600 dark:text-slate-400">
                       <th className="py-2.5 px-4">Branch</th>
                       <th className="py-2.5 px-4 text-right">Sales</th>
                       <th className="py-2.5 px-4 text-right">Avg Basket</th>
@@ -2758,27 +3225,27 @@ export default function ReportsPage() {
                       <th className="py-2.5 px-4 text-right">Net Operating</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {branchPerformance.map((bp) => (
-                      <tr key={bp.branchId} className="hover:bg-slate-50">
-                        <td className="py-2.5 px-4 font-semibold text-slate-900">{bp.branchName}</td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">{bp.txCount}</td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                      <tr key={bp.branchId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{bp.branchName}</td>
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">{bp.txCount}</td>
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                           {formatMoney(bp.avgBasketMinor, currency)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                           {formatMoney(bp.netRevenueMinor, currency)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-emerald-700 font-semibold">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">
                           {formatMoney(bp.grossProfitMinor, currency)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                           {bp.marginPct}%
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-rose-700">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-rose-700 dark:text-rose-400">
                           {formatMoney(bp.expensesMinor, currency)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
                           {formatMoney(bp.netOperatingMinor, currency)}
                         </td>
                       </tr>
@@ -2789,13 +3256,13 @@ export default function ReportsPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="bg-white border border-slate-200 rounded-xl p-4">
-                <h3 className="text-sm font-semibold text-slate-900 mb-3">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
                   Cashier Productivity &amp; Shift Variance
                 </h3>
-                <div className="divide-y divide-slate-100 text-xs max-h-72 overflow-y-auto">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-72 overflow-y-auto">
                   {cashierPerformance.length === 0 ? (
-                    <p className="py-6 text-center text-slate-500">
+                    <p className="py-6 text-center text-slate-500 dark:text-slate-400">
                       No cashier sales or shift activity in range.
                     </p>
                   ) : (
@@ -2804,20 +3271,22 @@ export default function ReportsPage() {
                       return (
                         <div key={c.uid} className="py-2.5 flex items-center justify-between gap-2">
                           <div>
-                            <p className="font-semibold text-slate-900">{c.name}</p>
-                            <p className="text-[11px] text-slate-500 font-mono tabular-nums">
+                            <p className="font-semibold text-slate-900 dark:text-slate-100">{c.name}</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
                               {c.count} txns · Avg {formatMoney(avgTicket, currency)} ·{' '}
                               {c.shiftsClosed} closed shift(s)
                             </p>
                           </div>
                           <div className="text-right font-mono tabular-nums">
-                            <p className="font-semibold text-slate-900">
+                            <p className="font-semibold text-slate-900 dark:text-slate-100">
                               {formatMoney(c.totalMinor, currency)}
                             </p>
                             {c.shiftsClosed > 0 && (
                               <p
                                 className={`text-[11px] ${
-                                  c.varianceMinor === 0 ? 'text-emerald-700' : 'text-rose-700'
+                                  c.varianceMinor === 0
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-rose-700 dark:text-rose-400'
                                 }`}
                               >
                                 Variance: {c.varianceMinor > 0 ? '+' : ''}
@@ -2832,47 +3301,47 @@ export default function ReportsPage() {
                 </div>
               </div>
 
-              <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-4">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     Procurement &amp; Supplier Spend
                   </h3>
-                  <span className="text-xs font-mono text-slate-500">
+                  <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
                     {suppliers.length} suppliers
                   </span>
                 </div>
-                <div className="grid grid-cols-3 divide-x divide-slate-200 border border-slate-200 rounded-lg text-xs">
+                <div className="grid grid-cols-3 divide-x divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg text-xs">
                   <div className="p-3">
-                    <p className="text-slate-500">POs in Range</p>
-                    <p className="text-base font-bold font-mono tabular-nums text-slate-900 mt-0.5">
+                    <p className="text-slate-500 dark:text-slate-400">POs in Range</p>
+                    <p className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-0.5">
                       {procurementAnalytics.totalCount}
                     </p>
                   </div>
                   <div className="p-3">
-                    <p className="text-slate-500">Total Spend</p>
-                    <p className="text-base font-bold font-mono tabular-nums text-slate-900 mt-0.5">
+                    <p className="text-slate-500 dark:text-slate-400">Total Spend</p>
+                    <p className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-0.5">
                       {formatMoney(procurementAnalytics.totalPoValueMinor, currency)}
                     </p>
                   </div>
                   <div className="p-3">
-                    <p className="text-slate-500">Pending POs</p>
-                    <p className="text-base font-bold font-mono tabular-nums text-amber-700 mt-0.5">
+                    <p className="text-slate-500 dark:text-slate-400">Pending POs</p>
+                    <p className="text-base font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
                       {procurementAnalytics.pendingCount}
                     </p>
                   </div>
                 </div>
-                <div className="divide-y divide-slate-100 text-xs">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                   {procurementAnalytics.topSuppliers.length === 0 ? (
-                    <p className="py-4 text-center text-slate-500">
+                    <p className="py-4 text-center text-slate-500 dark:text-slate-400">
                       No purchase orders match the current filters.
                     </p>
                   ) : (
                     procurementAnalytics.topSuppliers.map((sup) => (
                       <div key={sup.name} className="py-2 flex items-center justify-between">
-                        <span className="font-medium text-slate-800">
+                        <span className="font-medium text-slate-800 dark:text-slate-200">
                           {sup.name} ({sup.count} POs)
                         </span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-900">
+                        <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                           {formatMoney(sup.totalMinor, currency)}
                         </span>
                       </div>
@@ -2882,32 +3351,32 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-xl p-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
-                  <h3 className="text-sm font-semibold text-slate-900">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
                     Recent Security &amp; Operations Audit Trail ({filteredAuditLogs.length})
                   </h3>
                 </div>
               </div>
-              <div className="divide-y divide-slate-100 text-xs max-h-64 overflow-y-auto">
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-64 overflow-y-auto">
                 {filteredAuditLogs.length === 0 ? (
-                  <p className="py-6 text-center text-slate-500">
+                  <p className="py-6 text-center text-slate-500 dark:text-slate-400">
                     No audit events match the current filters.
                   </p>
                 ) : (
                   filteredAuditLogs.slice(0, 20).map((log) => (
                     <div key={log.logId} className="py-2 space-y-0.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-semibold text-slate-900">
+                        <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
                           {log.action} · {log.resourceType}
                         </span>
-                        <span className="font-mono text-[11px] text-slate-400">
+                        <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500">
                           {formatDateTime(log.createdAt)}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-600 truncate">
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                         {log.details || `${log.resourceType}:${log.resourceId}`}
                       </p>
                     </div>
@@ -2917,7 +3386,9 @@ export default function ReportsPage() {
             </div>
           </div>
         </FeatureGate>
+        </motion.div>
       )}
+      </AnimatePresence>
 
       <PrintOptionsModal
         open={printOpen}
@@ -2925,5 +3396,6 @@ export default function ReportsPage() {
         document={printOpen ? buildReportDocument() : null}
       />
     </div>
+    </MotionConfig>
   );
 }

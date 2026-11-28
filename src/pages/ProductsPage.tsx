@@ -282,19 +282,19 @@ export function ProductsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 font-display">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
             Central Product Catalog
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Manage master SKUs, pricing, tax categories, and branch availability
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/categories"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 whitespace-nowrap"
           >
-            <Tags className="w-3.5 h-3.5 text-emerald-600" />
+            <Tags className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             All Categories ({categories.length})
           </Link>
           {canCreate && (
@@ -302,17 +302,17 @@ export function ProductsPage() {
               <button
                 type="button"
                 onClick={() => setShowCatModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 whitespace-nowrap"
               >
-                <FolderPlus className="w-3.5 h-3.5" />
+                <FolderPlus className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                 Add Category
               </button>
               <button
                 type="button"
                 onClick={() => setShowImportModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 whitespace-nowrap"
               >
-                <Upload className="w-3.5 h-3.5 text-emerald-600" />
+                <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 Import Excel / CSV
               </button>
               <button
@@ -332,21 +332,21 @@ export function ProductsPage() {
       <QuotaStatusBar resource="products" label="Product Catalog SKUs" />
 
       {/* Filters */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-wrap items-center gap-2.5">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-emerald-600 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-indigo-600 dark:text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search name, SKU, barcode, brand..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+            className="w-full pl-9 pr-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
           />
         </div>
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
+          className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
         >
           <option value="all">All Branches</option>
           {branches.map((b) => (
@@ -358,7 +358,7 @@ export function ProductsPage() {
         <select
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
+          className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
         >
           <option value="all">All Categories</option>
           {categories.map((c) => (
@@ -370,7 +370,7 @@ export function ProductsPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'active' | 'archived' | 'all')}
-          className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
+          className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
         >
           <option value="active">Active Only</option>
           <option value="archived">Archived</option>
@@ -379,10 +379,10 @@ export function ProductsPage() {
       </div>
 
       {/* Products Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
+            <thead className="bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
               <tr>
                 <th className="text-left px-4 py-2.5 font-medium">Product</th>
                 <th className="text-left px-4 py-2.5 font-medium">SKU / Barcode</th>
@@ -395,7 +395,7 @@ export function ProductsPage() {
                 <th className="text-right px-4 py-2.5 font-medium">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filteredProducts.map((p) => {
                 const branchLabels = !p.availableBranchIds
                   ? 'All Branches'
@@ -403,10 +403,10 @@ export function ProductsPage() {
                     ? 'Unassigned'
                     : p.availableBranchIds.map((id) => branchCodeMap.get(id) || id).join(', ');
                 return (
-                <tr key={p.productId} className="hover:bg-slate-50">
+                <tr key={p.productId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-indigo-50/70 flex items-center justify-center shrink-0 overflow-hidden">
+                      <div className="w-8 h-8 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/50 flex items-center justify-center shrink-0 overflow-hidden">
                         {(() => {
                           const safeImg = sanitizeHttpUrl(p.imageUrl);
                           return safeImg ? (
@@ -417,43 +417,43 @@ export function ProductsPage() {
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <Package className="w-4 h-4 text-indigo-500" />
+                            <Package className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
                           );
                         })()}
                       </div>
                       <div>
-                        <p className="text-xs font-semibold text-slate-900">{p.name}</p>
-                        <p className="text-[11px] text-slate-500">
+                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">{p.name}</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           {p.brand || 'Generic'} · {p.unit || 'pcs'}
                         </p>
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-slate-700">
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-700 dark:text-slate-300">
                     <div>{p.sku}</div>
-                    {p.barcode && <div className="text-[11px] text-slate-400">{p.barcode}</div>}
+                    {p.barcode && <div className="text-[11px] text-slate-400 dark:text-slate-500">{p.barcode}</div>}
                   </td>
-                  <td className="px-4 py-2.5 text-xs text-slate-600">
+                  <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">
                     {(p.categoryId && categoryMap.get(p.categoryId)) || 'Uncategorized'}
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-slate-600">
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-400">
                     {branchLabels}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-600">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-600 dark:text-slate-400">
                     {formatMoney(p.costPriceMinor, sym)}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-semibold text-slate-900">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                     {formatMoney(p.sellingPriceMinor, sym)}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-800 dark:text-slate-200">
                     {stockInBranch.get(p.productId) ?? 0}
                   </td>
                   <td className="px-4 py-2.5 text-xs capitalize">
                     <span
                       className={
                         p.status === 'active'
-                          ? 'text-emerald-700 font-medium'
-                          : 'text-slate-400'
+                          ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                          : 'text-slate-400 dark:text-slate-500'
                       }
                     >
                       {p.status}
@@ -465,7 +465,7 @@ export function ProductsPage() {
                         <button
                           type="button"
                           onClick={() => openEditModal(p)}
-                          className="p-1.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-100"
+                          className="p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                           title="Edit Product"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
@@ -475,7 +475,7 @@ export function ProductsPage() {
                         <button
                           type="button"
                           onClick={() => void handleArchiveToggle(p)}
-                          className="p-1.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-100"
+                          className="p-1.5 rounded border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                           title={p.status === 'active' ? 'Archive Product' : 'Restore Product'}
                         >
                           <Archive className="w-3.5 h-3.5" />
@@ -488,7 +488,7 @@ export function ProductsPage() {
               })}
               {filteredProducts.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500">
+                  <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
                     No products found for this branch filter.
                   </td>
                 </tr>
@@ -500,19 +500,19 @@ export function ProductsPage() {
 
       {/* Product Modal */}
       {showProductModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">
           <form
             onSubmit={(e) => void handleSaveProduct(e)}
-            className="bg-white border border-slate-200 rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 {editingProduct ? 'Edit Product' : 'Register New Product'}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowProductModal(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -520,7 +520,7 @@ export function ProductsPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Product Name *
                 </label>
                 <input
@@ -528,35 +528,35 @@ export function ProductsPage() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">SKU *</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">SKU *</label>
                 <input
                   type="text"
                   required
                   value={sku}
                   onChange={(e) => setSku(e.target.value.toUpperCase())}
                   placeholder="SKU-001"
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Barcode</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Barcode</label>
                 <input
                   type="text"
                   value={barcode}
                   onChange={(e) => setBarcode(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Category</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Category</label>
                 <select
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                 >
                   <option value="">Uncategorized</option>
                   {categories
@@ -569,16 +569,16 @@ export function ProductsPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Brand</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Brand</label>
                 <input
                   type="text"
                   value={brand}
                   onChange={(e) => setBrand(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Cost Price ({sym}) *
                 </label>
                 <input
@@ -588,11 +588,11 @@ export function ProductsPage() {
                   required
                   value={costStr}
                   onChange={(e) => setCostStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Selling Price ({sym}) *
                 </label>
                 <input
@@ -602,11 +602,11 @@ export function ProductsPage() {
                   required
                   value={sellStr}
                   onChange={(e) => setSellStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Wholesale Price ({sym})
                 </label>
                 <input
@@ -615,17 +615,17 @@ export function ProductsPage() {
                   min="0"
                   value={wholesaleStr}
                   onChange={(e) => setWholesaleStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Tax Category
                 </label>
                 <select
                   value={taxCategory}
                   onChange={(e) => setTaxCategory(e.target.value as TaxCategory)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                 >
                   <option value="standard">Standard Tax</option>
                   <option value="exempt">Tax Exempt</option>
@@ -633,17 +633,17 @@ export function ProductsPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Unit</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Unit</label>
                 <input
                   type="text"
                   value={unit}
                   onChange={(e) => setUnit(e.target.value)}
                   placeholder="pcs, box, kg"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Minimum Reorder Level
                 </label>
                 <input
@@ -651,12 +651,12 @@ export function ProductsPage() {
                   min="0"
                   value={minimumStock}
                   onChange={(e) => setMinimumStock(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               {!editingProduct && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     Initial Stock (
                     {branchNameMap.get(
                       availableBranchIds.includes(activeBranchId)
@@ -670,24 +670,24 @@ export function ProductsPage() {
                     min="0"
                     value={initialQty}
                     onChange={(e) => setInitialQty(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 rounded-lg"
+                    className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                   />
                 </div>
               )}
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Product Image URL (Optional)
                 </label>
                 <input
                   type="url"
                   value={imageUrl}
                   onChange={(e) => setImageUrl(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               <div className="sm:col-span-2">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <label className="block text-xs font-medium text-slate-700">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                     Branch Availability *
                   </label>
                   <div className="flex items-center gap-2 text-[11px]">
@@ -695,7 +695,7 @@ export function ProductsPage() {
                       <button
                         type="button"
                         onClick={() => setAvailableBranchIds([activeBranchId])}
-                        className="text-emerald-700 hover:underline font-medium"
+                        className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
                       >
                         Active Branch Only
                       </button>
@@ -703,7 +703,7 @@ export function ProductsPage() {
                     <button
                       type="button"
                       onClick={() => setAvailableBranchIds(branches.map((b) => b.branchId))}
-                      className="text-slate-600 hover:underline"
+                      className="text-slate-600 dark:text-slate-400 hover:underline"
                     >
                       All Branches
                     </button>
@@ -711,9 +711,10 @@ export function ProductsPage() {
                 </div>
                 <div className="flex flex-wrap gap-3">
                   {branches.map((b) => (
-                    <label key={b.branchId} className="inline-flex items-center gap-1.5 text-xs">
+                    <label key={b.branchId} className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
                       <input
                         type="checkbox"
+                        className="accent-indigo-600"
                         checked={availableBranchIds.includes(b.branchId)}
                         onChange={(e) => {
                           if (e.target.checked) {
@@ -730,18 +731,18 @@ export function ProductsPage() {
                   ))}
                 </div>
                 {availableBranchIds.length === 0 && (
-                  <p className="text-[11px] text-rose-600 mt-1">
+                  <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1">
                     Select at least one branch where this product should appear.
                   </p>
                 )}
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setShowProductModal(false)}
-                className="px-4 py-2 text-xs border border-slate-200 rounded-lg"
+                className="px-4 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 Cancel
               </button>
@@ -759,42 +760,42 @@ export function ProductsPage() {
 
       {/* Category Modal */}
       {showCatModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">
           <form
             onSubmit={(e) => void handleCreateCategory(e)}
-            className="bg-white border border-slate-200 rounded-xl max-w-sm w-full p-5 space-y-4"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-sm w-full p-5 space-y-4 shadow-xl"
           >
-            <h3 className="text-sm font-semibold text-slate-900">New Product Category</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">New Product Category</h3>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Name *</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Name *</label>
               <input
                 type="text"
                 required
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Description</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
               <input
                 type="text"
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowCatModal(false)}
-                className="px-3 py-1.5 text-xs border border-slate-200 rounded-lg"
+                className="px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 text-xs font-medium bg-emerald-600 text-white rounded-lg"
+                className="px-4 py-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
               >
                 Save Category
               </button>

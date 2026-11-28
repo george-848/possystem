@@ -13,6 +13,7 @@ import { FeatureGate } from './components/FeatureGate';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { DataProvider } from './contexts/DataContext';
 import { EntitlementProvider, useEntitlements } from './contexts/EntitlementContext';
+import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 
 import { LoginPage } from './pages/LoginPage';
@@ -44,10 +45,10 @@ function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
   const { isPlatformAdmin } = useEntitlements();
   if (!isPlatformAdmin) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-8 max-w-lg mx-auto mt-10 text-center">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 max-w-lg mx-auto mt-10 text-center">
         <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-slate-900">Platform Admin Access Required</h2>
-        <p className="text-sm text-slate-600 mt-1">
+        <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Platform Admin Access Required</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
           Only authorized platform administrators may access the SaaS control plane.
         </p>
       </div>
@@ -66,10 +67,10 @@ function PermissionRoute({
   const { hasPermission } = useAuth();
   if (!hasPermission(permission)) {
     return (
-      <div className="bg-white border border-slate-200 rounded-xl p-8 max-w-lg mx-auto mt-10 text-center">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 max-w-lg mx-auto mt-10 text-center">
         <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-slate-900">Access Restricted</h2>
-        <p className="text-sm text-slate-600 mt-1">
+        <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Access Restricted</h2>
+        <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
           Your role or permission overrides do not grant access to this module (
           <code className="font-mono text-xs">{permission}</code>).
         </p>
@@ -95,8 +96,8 @@ function AppRoutes() {
 
   if (!authReady || (firebaseUser && (loadingProfile || loadingRole))) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-        <div className="bg-white border border-slate-200 rounded-xl px-6 py-5 text-sm font-medium text-slate-700">
+      <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#090E1A] flex items-center justify-center p-6">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl px-6 py-5 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-none">
           Verifying session and branch access policies...
         </div>
       </div>
@@ -333,19 +334,21 @@ function AppRoutes() {
 export default function App() {
   return (
     <MotionConfig reducedMotion="user">
-      <ErrorBoundary>
-        <ToastProvider>
-          <AuthProvider>
-            <DataProvider>
-              <EntitlementProvider>
-                <BrowserRouter>
-                  <AppRoutes />
-                </BrowserRouter>
-              </EntitlementProvider>
-            </DataProvider>
-          </AuthProvider>
-        </ToastProvider>
-      </ErrorBoundary>
+      <ThemeProvider>
+        <ErrorBoundary>
+          <ToastProvider>
+            <AuthProvider>
+              <DataProvider>
+                <EntitlementProvider>
+                  <BrowserRouter>
+                    <AppRoutes />
+                  </BrowserRouter>
+                </EntitlementProvider>
+              </DataProvider>
+            </AuthProvider>
+          </ToastProvider>
+        </ErrorBoundary>
+      </ThemeProvider>
     </MotionConfig>
   );
 }

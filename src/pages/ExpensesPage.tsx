@@ -134,10 +134,12 @@ export default function ExpensesPage() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 font-display">Branch Expenses</h2>
-          <p className="text-xs text-slate-500">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
+            Branch Expenses
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             Track operating costs and enforce approval thresholds (Policy threshold:{' '}
-            <span className="font-mono font-semibold text-slate-800">
+            <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
               {formatMoney(approvalLimit, currency)}
             </span>
             ).
@@ -159,37 +161,39 @@ export default function ExpensesPage() {
       </div>
 
       {/* Summary Cards */}
-      <div className="bg-white border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
         <div className="p-3.5">
-          <p className="text-xs font-medium text-slate-500">Approved Operating Expenses</p>
-          <p className="text-xl font-bold text-slate-900 font-mono tabular-nums mt-0.5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            Approved Operating Expenses
+          </p>
+          <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-0.5">
             {formatMoney(totals.approved, currency)}
           </p>
         </div>
         <div className="p-3.5">
-          <p className="text-xs font-medium text-slate-500">Pending Approval</p>
-          <p className="text-xl font-bold text-amber-700 font-mono tabular-nums mt-0.5">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Pending Approval</p>
+          <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-0.5">
             {formatMoney(totals.pending, currency)}
           </p>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="bg-white border border-slate-200 rounded-xl p-3 flex flex-col md:flex-row gap-2.5">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex flex-col md:flex-row gap-2.5">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-rose-500 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-rose-500 dark:text-rose-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search expense category or description..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
           />
         </div>
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
+          className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
         >
           <option value="all">All Branches</option>
           {authorizedBranches.map((b) => (
@@ -201,7 +205,7 @@ export default function ExpensesPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white"
+          className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
         >
           <option value="all">All Statuses</option>
           <option value="pending">Pending</option>
@@ -211,52 +215,52 @@ export default function ExpensesPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
                 <th className="py-2.5 px-4">Date</th>
-                <th className="py-2.5 px-4">Category & Description</th>
+                <th className="py-2.5 px-4">Category &amp; Description</th>
                 <th className="py-2.5 px-4">Branch</th>
                 <th className="py-2.5 px-4 text-right">Amount</th>
                 <th className="py-2.5 px-4">Status</th>
                 {canApprove && <th className="py-2.5 px-4 text-right">Decision</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
               {filteredExpenses.length === 0 ? (
                 <tr>
-                  <td colSpan={canApprove ? 6 : 5} className="py-10 text-center text-slate-500">
-                    <CreditCard className="w-7 h-7 mx-auto text-rose-400 mb-2" />
+                  <td colSpan={canApprove ? 6 : 5} className="py-10 text-center text-slate-500 dark:text-slate-400">
+                    <CreditCard className="w-7 h-7 mx-auto text-rose-500 dark:text-rose-400 mb-2" />
                     No expenses recorded.
                   </td>
                 </tr>
               ) : (
                 filteredExpenses.map((exp) => (
-                  <tr key={exp.expenseId} className="hover:bg-slate-50/70">
+                  <tr key={exp.expenseId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                     <td className="py-2.5 px-4">
-                      <p className="font-mono text-slate-900">{exp.expenseDate}</p>
-                      <p className="text-[11px] text-slate-500 font-mono">
+                      <p className="font-mono text-slate-900 dark:text-slate-100">{exp.expenseDate}</p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                         {formatDateTime(exp.createdAt)}
                       </p>
                     </td>
                     <td className="py-2.5 px-4">
-                      <p className="font-semibold text-slate-900">{exp.category}</p>
-                      <p className="text-xs text-slate-600">{exp.description}</p>
+                      <p className="font-semibold text-slate-900 dark:text-slate-100">{exp.category}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">{exp.description}</p>
                       {exp.attachmentNote && (
-                        <p className="text-[11px] text-slate-400 mt-0.5">
+                        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
                           Voucher: {exp.attachmentNote}
                         </p>
                       )}
                     </td>
-                    <td className="py-2.5 px-4 text-xs text-slate-700">
+                    <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-slate-300">
                       {branchMap.get(exp.branchId) || exp.branchId}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900">
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                       {formatMoney(exp.amountMinor, currency)}
                       {exp.amountMinor > approvalLimit && (
-                        <span className="block text-[11px] font-sans text-amber-700">
+                        <span className="block text-[11px] font-sans text-amber-700 dark:text-amber-400">
                           Above standard limit
                         </span>
                       )}
@@ -265,10 +269,10 @@ export default function ExpensesPage() {
                       <span
                         className={`text-xs font-semibold capitalize ${
                           exp.approvalStatus === 'approved'
-                            ? 'text-emerald-700'
+                            ? 'text-emerald-700 dark:text-emerald-400'
                             : exp.approvalStatus === 'rejected'
-                              ? 'text-rose-700'
-                              : 'text-amber-700'
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : 'text-amber-700 dark:text-amber-400'
                         }`}
                       >
                         {exp.approvalStatus}
@@ -298,7 +302,7 @@ export default function ExpensesPage() {
                             </button>
                           </div>
                         ) : (
-                          <span className="text-xs text-slate-400">Settled</span>
+                          <span className="text-xs text-slate-400 dark:text-slate-500">Settled</span>
                         )}
                       </td>
                     )}
@@ -312,16 +316,20 @@ export default function ExpensesPage() {
 
       {/* Create Expense Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-xl">
-            <h3 className="text-base font-bold text-slate-900 mb-4">Record Branch Expense</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 shadow-xl">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">
+              Record Branch Expense
+            </h3>
             <form onSubmit={(e) => void handleSubmitExpense(e)} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">Branch *</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Branch *
+                </label>
                 <select
                   value={expBranchId}
                   onChange={(e) => setExpBranchId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                 >
                   {authorizedBranches.map((b) => (
                     <option key={b.branchId} value={b.branchId}>
@@ -332,13 +340,13 @@ export default function ExpensesPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Category *
                   </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                   >
                     {EXPENSE_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -348,18 +356,20 @@ export default function ExpensesPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Date *</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Date *
+                  </label>
                   <input
                     type="date"
                     required
                     value={expenseDate}
                     onChange={(e) => setExpenseDate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Amount ({organization?.currency || 'GHS'}) *
                 </label>
                 <input
@@ -369,12 +379,12 @@ export default function ExpensesPage() {
                   required
                   value={amountStr}
                   onChange={(e) => setAmountStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg font-mono"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono"
                   placeholder="0.00"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Description *
                 </label>
                 <input
@@ -382,19 +392,19 @@ export default function ExpensesPage() {
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
                   placeholder="e.g. ECG prepaid meter top-up"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Receipt / Voucher Reference
                 </label>
                 <input
                   type="text"
                   value={attachmentNote}
                   onChange={(e) => setAttachmentNote(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
                   placeholder="Optional receipt number"
                 />
               </div>
@@ -402,14 +412,14 @@ export default function ExpensesPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700"
+                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"
+                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50"
                 >
                   {submitting ? 'Submitting...' : 'Submit Expense'}
                 </button>

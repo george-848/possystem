@@ -232,8 +232,8 @@ export default function BranchesPage() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 font-display">Branch Network &amp; POS Terminals</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">Branch Network &amp; POS Terminals</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Configure retail outlets, registered POS counter terminals, operating hours, and branch status.
           </p>
         </div>
@@ -267,78 +267,80 @@ export default function BranchesPage() {
           return (
             <div
               key={b.branchId}
-              className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-3"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between gap-3"
             >
               <div>
                 <div className="flex items-start justify-between gap-2 mb-2.5">
                   <div>
-                    <span className="text-xs font-mono font-semibold text-emerald-700">
+                    <span className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
                       {b.branchCode}
                     </span>
-                    <h3 className="text-base font-bold text-slate-900">{b.branchName}</h3>
+                    <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{b.branchName}</h3>
                   </div>
                   <span
                     className={`text-xs font-semibold capitalize ${
-                      b.status === 'active' ? 'text-emerald-700' : 'text-rose-700'
+                      b.status === 'active'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : 'text-rose-700 dark:text-rose-400'
                     }`}
                   >
                     {b.status}
                   </span>
                 </div>
 
-                <div className="space-y-1.5 text-xs text-slate-600">
+                <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
                   <p className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                    <MapPin className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0" />
                     <span className="truncate">
                       {[b.address, b.city, b.region].filter(Boolean).join(', ') || 'No address set'}
                     </span>
                   </p>
                   <p className="flex items-center gap-1.5 font-mono">
-                    <Phone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                     <span>{b.contactNumber || '—'}</span>
                   </p>
                   <p className="flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                    <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                     <span>{b.operatingHours || 'Hours not set'}</span>
                   </p>
                   <p className="flex items-center gap-1.5">
-                    <Store className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                    <Store className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
                     <span>Manager: {b.managerName || 'Unassigned'}</span>
                   </p>
                   <p className="flex items-start gap-1.5">
-                    <Warehouse className="w-3.5 h-3.5 text-sky-600 shrink-0 mt-0.5" />
-                    <span className="text-slate-600 leading-snug">
+                    <Warehouse className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
+                    <span className="text-slate-600 dark:text-slate-400 leading-snug">
                       Zones: {getBranchStorageLocations(b).join(' · ')}
                     </span>
                   </p>
                 </div>
               </div>
 
-              <div className="border-t border-slate-100 pt-3 grid grid-cols-3 gap-2 text-xs">
+              <div className="border-t border-slate-100 dark:border-slate-800 pt-3 grid grid-cols-3 gap-2 text-xs">
                 <div>
-                  <p className="text-slate-500">Catalog SKUs</p>
-                  <p className="font-mono font-bold text-slate-900 tabular-nums">
+                  <p className="text-slate-500 dark:text-slate-400">Catalog SKUs</p>
+                  <p className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                     {stats.skuCount}
                   </p>
                 </div>
                 <div>
-                  <p className="text-slate-500">Gross Sales ({stats.salesCount})</p>
-                  <p className="font-mono font-bold text-slate-900 tabular-nums">
+                  <p className="text-slate-500 dark:text-slate-400">Gross Sales ({stats.salesCount})</p>
+                  <p className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                     {formatMoney(stats.salesTotal, currency)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-slate-500">Stock Cost Value</p>
-                  <p className="font-mono font-bold text-slate-900 tabular-nums">
+                  <p className="text-slate-500 dark:text-slate-400">Stock Cost Value</p>
+                  <p className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                     {formatMoney(stats.stockValue, currency)}
                   </p>
                 </div>
               </div>
 
-              <div className="border-t border-slate-100 pt-3 space-y-2">
+              <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700 inline-flex items-center gap-1.5">
-                    <Monitor className="w-3.5 h-3.5 text-violet-600" />
+                  <span className="font-semibold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
+                    <Monitor className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                     POS Terminals (
                     {terminals.filter((t) => t.branchId === b.branchId && t.status === 'active').length}
                     )
@@ -352,7 +354,7 @@ export default function BranchesPage() {
                         setTerminalName('');
                         setTerminalDeviceLabel('');
                       }}
-                      className="text-emerald-700 hover:underline font-medium disabled:opacity-40"
+                      className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium disabled:opacity-40"
                     >
                       + Add Terminal
                     </button>
@@ -364,18 +366,20 @@ export default function BranchesPage() {
                     .map((t) => (
                       <div
                         key={t.terminalId}
-                        className="flex items-center justify-between text-xs bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5"
+                        className="flex items-center justify-between text-xs bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5"
                       >
                         <div className="min-w-0">
-                          <span className="font-mono font-semibold text-slate-800">{t.terminalCode}</span>
-                          <span className="text-slate-600 ml-1.5 truncate">{t.name}</span>
+                          <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{t.terminalCode}</span>
+                          <span className="text-slate-600 dark:text-slate-400 ml-1.5 truncate">{t.name}</span>
                         </div>
                         {canManage && (
                           <button
                             type="button"
                             onClick={() => void handleToggleTerminal(t.terminalId, t.status)}
                             className={`text-[11px] font-semibold shrink-0 ml-2 ${
-                              t.status === 'active' ? 'text-emerald-700' : 'text-rose-600'
+                              t.status === 'active'
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400'
                             }`}
                           >
                             {t.status === 'active' ? 'Active' : 'Suspended'}
@@ -384,18 +388,18 @@ export default function BranchesPage() {
                       </div>
                     ))}
                   {terminals.filter((t) => t.branchId === b.branchId).length === 0 && (
-                    <p className="text-[11px] text-slate-400">No terminals registered yet.</p>
+                    <p className="text-[11px] text-slate-400 dark:text-slate-500">No terminals registered yet.</p>
                   )}
                 </div>
               </div>
 
               {(canEdit || canManage) && (
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                   {canEdit && (
                     <button
                       type="button"
                       onClick={() => openEditModal(b)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
                       <Edit2 className="w-3.5 h-3.5" /> Edit
                     </button>
@@ -406,8 +410,8 @@ export default function BranchesPage() {
                       onClick={() => setConfirmToggle(b)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
                         b.status === 'active'
-                          ? 'border-rose-200 text-rose-700 hover:bg-rose-50'
-                          : 'border-emerald-200 text-emerald-700 hover:bg-emerald-50'
+                          ? 'border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
+                          : 'border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                       }`}
                     >
                       {b.status === 'active' ? 'Suspend' : 'Activate'}
@@ -422,14 +426,14 @@ export default function BranchesPage() {
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-base font-bold text-slate-900 mb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 dark:bg-slate-950/75 p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full p-6 shadow-xl max-h-[90vh] overflow-y-auto">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">
               {editing ? `Edit ${editing.branchCode}` : 'Register New Branch'}
             </h3>
             <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Branch Name *
                 </label>
                 <input
@@ -437,91 +441,91 @@ export default function BranchesPage() {
                   required
                   value={branchName}
                   onChange={(e) => setBranchName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                   placeholder="e.g. Kumasi Adum Flagship"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">City</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">City</label>
                   <input
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Region</label>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Region</label>
                   <input
                     type="text"
                     value={region}
                     onChange={(e) => setRegion(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Street Address
                 </label>
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Contact Number
                   </label>
                   <input
                     type="text"
                     value={contactNumber}
                     onChange={(e) => setContactNumber(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Branch Email
                   </label>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Branch Manager
                   </label>
                   <input
                     type="text"
                     value={managerName}
                     onChange={(e) => setManagerName(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Operating Hours
                   </label>
                   <input
                     type="text"
                     value={operatingHours}
                     onChange={(e) => setOperatingHours(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Storage Zones / Transfer Bins (comma-separated)
                 </label>
                 <input
@@ -529,9 +533,9 @@ export default function BranchesPage() {
                   value={storageLocationsInput}
                   onChange={(e) => setStorageLocationsInput(e.target.value)}
                   placeholder="e.g. Main Sales Floor, Warehouse Bay A, Cold Room, Receiving Dock"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
-                <p className="text-[11px] text-slate-500 mt-1">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                   Used as pick-up and put-away storage locations during stock transfers and inventory counts.
                 </p>
               </div>
@@ -539,7 +543,7 @@ export default function BranchesPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700"
+                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   Cancel
                 </button>
@@ -558,17 +562,17 @@ export default function BranchesPage() {
 
       {/* Register POS Terminal Modal */}
       {terminalModalBranch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-md w-full p-6 shadow-xl">
-            <h3 className="text-base font-bold text-slate-900 mb-1">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 dark:bg-slate-950/75 p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 shadow-xl">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-1">
               Register POS Terminal — {terminalModalBranch.branchCode}
             </h3>
-            <p className="text-xs text-slate-500 mb-4">
+            <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
               Bind a counter register to {terminalModalBranch.branchName}. Counts toward your plan terminal limit.
             </p>
             <form onSubmit={(e) => void handleCreateTerminal(e)} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Terminal Name *
                 </label>
                 <input
@@ -577,11 +581,11 @@ export default function BranchesPage() {
                   value={terminalName}
                   onChange={(e) => setTerminalName(e.target.value)}
                   placeholder="e.g. Counter 2 Express Lane"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Device / Lane Label
                 </label>
                 <input
@@ -589,14 +593,14 @@ export default function BranchesPage() {
                   value={terminalDeviceLabel}
                   onChange={(e) => setTerminalDeviceLabel(e.target.value)}
                   placeholder="e.g. Sunmi T2 Counter Desk"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
                 />
               </div>
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setTerminalModalBranch(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700"
+                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   Cancel
                 </button>

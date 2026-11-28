@@ -163,6 +163,9 @@ export function PosTerminalPage() {
   const [newCustName, setNewCustName] = useState('');
   const [newCustPhone, setNewCustPhone] = useState('');
 
+  // Mobile / tablet responsive pane switcher (< lg)
+  const [mobileTab, setMobileTab] = useState<'catalog' | 'cart'>('catalog');
+
   // Payment modal
   const [showPayment, setShowPayment] = useState(false);
   const [splitPayments, setSplitPayments] = useState<
@@ -676,6 +679,23 @@ export function PosTerminalPage() {
     setShowPayment(true);
   }, [cart.length, entitlements, supportedMethods, totals.totalMinor]);
 
+  const openPaymentWithCash = useCallback(
+    (amountMinor: number) => {
+      if (cart.length === 0) return;
+      if (entitlements && !entitlements.isOperational) return;
+      setSplitPayments([
+        {
+          method: 'cash',
+          amountStr: fromMinorUnits(amountMinor).toFixed(2),
+          reference: '',
+        },
+      ]);
+      setActiveSplitIdx(0);
+      setShowPayment(true);
+    },
+    [cart.length, entitlements]
+  );
+
   openPaymentModalRef.current = openPaymentModal;
 
   const totalTenderedMinor = useMemo(
@@ -943,41 +963,73 @@ export function PosTerminalPage() {
     }
   };
 
+  const totalCartItems = cart.reduce((s, c) => s + c.quantity, 0);
+
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+    <div className="space-y-2.5 lg:space-y-0 lg:grid lg:grid-cols-12 gap-3.5 items-start">
+      {/* Mobile / Portrait-Tablet Segmented Switcher (< lg) */}
+      <div className="lg:hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1 grid grid-cols-2 gap-1">
+        <button
+          type="button"
+          onClick={() => setMobileTab('catalog')}
+          className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
+            mobileTab === 'catalog'
+              ? 'bg-indigo-600 text-white'
+              : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          Catalog ({branchProducts.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab('cart')}
+          className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors whitespace-nowrap font-mono tabular-nums ${
+            mobileTab === 'cart'
+              ? 'bg-emerald-600 text-white'
+              : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+          }`}
+        >
+          Cart ({totalCartItems}) · {formatMoney(totals.totalMinor, sym)}
+        </button>
+      </div>
+
       {/* Left: Catalog & Barcode Scanner */}
-      <div className="xl:col-span-8 space-y-3">
+      <div
+        className={`lg:col-span-7 xl:col-span-8 space-y-2.5 ${
+          mobileTab === 'cart' ? 'hidden lg:block' : 'block'
+        }`}
+      >
         {!activeCashSession && (
-          <div className="bg-amber-50 border border-amber-200 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs text-amber-900">
+          <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-amber-900 dark:text-amber-200">
               No active cash register shift is open at{' '}
               <strong>{activeBranch?.branchName}</strong>. Cash payments require an open shift.
             </p>
             <Link
               to="/cash-register"
-              className="px-3 py-1 rounded-lg bg-amber-700 text-white text-xs font-medium hover:bg-amber-800 whitespace-nowrap"
+              className="px-3 py-1 rounded-md bg-amber-700 text-white text-xs font-medium hover:bg-amber-800 whitespace-nowrap"
             >
               Open Shift
             </Link>
           </div>
         )}
 
-        <div className="bg-white border border-slate-200 rounded-xl p-3 space-y-2.5">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2.5">
           {/* Barcode Scanner Utility Header */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                <Barcode className="w-4 h-4 text-emerald-600" />
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100">
+                <Barcode className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 POS Scanner
               </span>
               {branchTerminals.length > 0 && (
                 <div className="inline-flex items-center gap-1 ml-1">
-                  <Monitor className="w-3.5 h-3.5 text-indigo-600" />
+                  <Monitor className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                   <select
                     aria-label="Active POS Terminal"
                     value={selectedTerminalId}
                     onChange={(e) => setSelectedTerminalId(e.target.value)}
-                    className="px-2 py-0.5 text-[11px] font-medium bg-slate-50 border border-slate-200 rounded text-slate-700"
+                    className="px-2 py-0.5 text-[11px] font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-slate-700 dark:text-slate-200"
                   >
                     {branchTerminals.map((t) => (
                       <option key={t.terminalId} value={t.terminalId}>
@@ -987,10 +1039,10 @@ export function PosTerminalPage() {
                   </select>
                 </div>
               )}
-              <span className="text-[11px] text-slate-400 hidden xl:inline">
-                <kbd className="px-1 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-mono">F2</kbd> scan ·{' '}
-                <kbd className="px-1 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-mono">F8</kbd> hold ·{' '}
-                <kbd className="px-1 py-0.5 bg-slate-100 border border-slate-200 rounded text-[10px] font-mono">F9</kbd> pay
+              <span className="text-[11px] text-slate-400 dark:text-slate-500 hidden xl:inline">
+                <kbd className="px-1 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[10px] font-mono">F2</kbd> scan ·{' '}
+                <kbd className="px-1 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[10px] font-mono">F8</kbd> hold ·{' '}
+                <kbd className="px-1 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-[10px] font-mono">F9</kbd> pay
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -999,19 +1051,19 @@ export function PosTerminalPage() {
                 onClick={() => setShowHeldOrders(true)}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
                   heldOrders.length > 0
-                    ? 'bg-amber-50 border-amber-200 text-amber-900 hover:bg-amber-100'
-                    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50'
+                    : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700'
                 }`}
               >
-                <PauseCircle className="w-3.5 h-3.5 text-amber-600" />
+                <PauseCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 Held ({heldOrders.length})
               </button>
               <button
                 type="button"
                 onClick={() => setShowRecentReceipts(true)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap"
               >
-                <Receipt className="w-3.5 h-3.5 text-emerald-600" />
+                <Receipt className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 Receipts
               </button>
               <button
@@ -1019,14 +1071,16 @@ export function PosTerminalPage() {
                 onClick={() => setShowShiftDrawer(true)}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
                   activeCashSession
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
-                    : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50'
+                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                 }`}
                 title="View active cash shift drawer balance"
               >
                 <Wallet
                   className={`w-3.5 h-3.5 ${
-                    activeCashSession ? 'text-emerald-600' : 'text-amber-600'
+                    activeCashSession
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-amber-600 dark:text-amber-400'
                   }`}
                 />
                 <span className="font-mono tabular-nums">
@@ -1042,8 +1096,8 @@ export function PosTerminalPage() {
                 }
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors whitespace-nowrap ${
                   wedgeEnabled
-                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                    : 'bg-slate-50 border-slate-200 text-slate-500'
+                    ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200'
+                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
                 }`}
                 title="Capture rapid input bursts from USB/Bluetooth hardware barcode scanners anywhere on this page"
               >
@@ -1053,12 +1107,12 @@ export function PosTerminalPage() {
               <button
                 type="button"
                 onClick={() => setShowScannerConfig(true)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors whitespace-nowrap"
                 title="Configure scanner prefix/suffix stripping, inter-key delay, and auto-flush speed"
               >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-sky-600" />
+                <SlidersHorizontal className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
                 <span>Scanner</span>
-                <span className="font-mono tabular-nums text-[10px] text-slate-500">
+                <span className="font-mono tabular-nums text-[10px] text-slate-500 dark:text-slate-400">
                   {scannerConfig.interKeyDelayMs}ms
                 </span>
               </button>
@@ -1069,8 +1123,8 @@ export function PosTerminalPage() {
                 }
                 className={`p-1 rounded-md border transition-colors ${
                   soundEnabled
-                    ? 'bg-white border-slate-200 text-emerald-600 hover:bg-emerald-50/60'
-                    : 'bg-slate-50 border-slate-200 text-rose-500'
+                    ? 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50/60 dark:hover:bg-slate-700'
+                    : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-rose-500'
                 }`}
                 title={soundEnabled ? 'Mute scanner beep' : 'Enable scanner beep'}
               >
@@ -1082,7 +1136,7 @@ export function PosTerminalPage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-2">
             <form onSubmit={handleBarcodeSubmit} className="lg:col-span-7 flex items-center gap-1.5">
               <div className="relative flex-1">
-                <Barcode className="w-3.5 h-3.5 text-emerald-600 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Barcode className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   ref={barcodeInputRef}
                   type="text"
@@ -1090,12 +1144,12 @@ export function PosTerminalPage() {
                   onChange={(e) => setBarcodeInput(e.target.value)}
                   placeholder="Scan barcode, SKU, or 3*barcode..."
                   autoComplete="off"
-                  className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 rounded-lg font-mono focus:outline-none focus:border-emerald-600"
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg font-mono text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-600"
                 />
               </div>
               <button
                 type="submit"
-                className="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 rounded-lg bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
               >
                 Add
               </button>
@@ -1110,13 +1164,13 @@ export function PosTerminalPage() {
               </button>
             </form>
             <div className="lg:col-span-5 relative">
-              <Search className="w-3.5 h-3.5 text-indigo-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-indigo-500 dark:text-indigo-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search products by name, SKU, barcode..."
-                className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                className="w-full pl-8 pr-2.5 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-600"
               />
             </div>
           </div>
@@ -1125,15 +1179,15 @@ export function PosTerminalPage() {
             <div
               className={`px-3 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
                 lastScan.status === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                  : 'bg-rose-50 border-rose-200 text-rose-900'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-900 dark:text-emerald-200'
+                  : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-900 text-rose-900 dark:text-rose-200'
               }`}
             >
               <div className="flex items-center gap-2 min-w-0">
                 {lastScan.status === 'success' ? (
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                 ) : (
-                  <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                  <AlertCircle className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0" />
                 )}
                 <span className="font-mono font-semibold shrink-0">[{lastScan.code}]</span>
                 <span className="truncate">{lastScan.message}</span>
@@ -1141,7 +1195,7 @@ export function PosTerminalPage() {
               <button
                 type="button"
                 onClick={() => setLastScan(null)}
-                className="text-slate-400 hover:text-slate-700 shrink-0"
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 shrink-0"
                 aria-label="Dismiss scan message"
               >
                 <X className="w-3.5 h-3.5" />
@@ -1156,8 +1210,8 @@ export function PosTerminalPage() {
                 onClick={() => setSelectedCategory('all')}
                 className={`px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors ${
                   selectedCategory === 'all'
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
                 All ({branchProducts.length})
@@ -1171,15 +1225,15 @@ export function PosTerminalPage() {
                     onClick={() => setSelectedCategory(c.categoryId)}
                     className={`px-2.5 py-1 rounded-md text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors ${
                       selectedCategory === c.categoryId
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                     }`}
                   >
                     {c.name}
                   </button>
                 ))}
             </div>
-            <div className="flex items-center bg-slate-100 p-0.5 rounded-md shrink-0">
+            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-md shrink-0">
               <button
                 type="button"
                 onClick={() => setMenuView('compact')}
@@ -1187,8 +1241,8 @@ export function PosTerminalPage() {
                 aria-label="Compact product grid"
                 className={`p-1 rounded transition-colors ${
                   menuView === 'compact'
-                    ? 'bg-white text-emerald-600 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800'
+                    ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
@@ -1200,8 +1254,8 @@ export function PosTerminalPage() {
                 aria-label="Dense product list"
                 className={`p-1 rounded transition-colors ${
                   menuView === 'list'
-                    ? 'bg-white text-emerald-600 shadow-xs'
-                    : 'text-slate-500 hover:text-slate-800'
+                    ? 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-xs'
+                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
                 }`}
               >
                 <List className="w-3.5 h-3.5" />
@@ -1225,10 +1279,10 @@ export function PosTerminalPage() {
                   type="button"
                   disabled={outOfStock}
                   onClick={() => addProductToCart(p)}
-                  className="text-left bg-white border border-slate-200 rounded-lg p-2.5 hover:border-emerald-600 hover:bg-emerald-50/20 transition-colors flex flex-col justify-between gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 hover:border-indigo-500 dark:hover:border-indigo-500 hover:bg-indigo-50/20 dark:hover:bg-indigo-950/25 transition-colors flex flex-col justify-between gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <div className="flex items-start gap-2 min-w-0">
-                    <div className="w-9 h-9 rounded-md bg-indigo-50/70 overflow-hidden shrink-0 flex items-center justify-center">
+                    <div className="w-9 h-9 rounded-md bg-indigo-50/70 dark:bg-indigo-950/60 overflow-hidden shrink-0 flex items-center justify-center">
                       {safeImg ? (
                         <img
                           src={safeImg}
@@ -1237,25 +1291,27 @@ export function PosTerminalPage() {
                           className="w-full h-full object-cover"
                         />
                       ) : (
-                        <Package className="w-4 h-4 text-indigo-500" />
+                        <Package className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
                       )}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-slate-900 line-clamp-2 leading-tight">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 line-clamp-2 leading-tight">
                         {p.name}
                       </p>
-                      <p className="text-[10px] font-mono text-slate-400 mt-0.5 truncate">
+                      <p className="text-[10px] font-mono text-slate-400 dark:text-slate-500 mt-0.5 truncate">
                         {p.sku}
                       </p>
                     </div>
                   </div>
-                  <div className="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1.5">
-                    <span className="text-xs font-bold font-mono tabular-nums text-emerald-700">
+                  <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5">
+                    <span className="text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                       {formatMoney(price, sym)}
                     </span>
                     <span
                       className={`text-[10px] font-mono tabular-nums truncate ${
-                        isLow || outOfStock ? 'text-rose-600 font-semibold' : 'text-slate-500'
+                        isLow || outOfStock
+                          ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                          : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
                       {inv ? `${qty} ${p.unit || 'pcs'}` : 'No stock'}
@@ -1265,13 +1321,13 @@ export function PosTerminalPage() {
               );
             })}
             {branchProducts.length === 0 && (
-              <div className="col-span-full bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
+              <div className="col-span-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 text-center text-xs text-slate-500 dark:text-slate-400">
                 No active products match your search or branch availability.
               </div>
             )}
           </div>
         ) : (
-          <div className="bg-white border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden divide-y divide-slate-100 dark:divide-slate-800">
             {branchProducts.map((p) => {
               const inv = inventoryByProduct.get(p.productId);
               const qty = inv?.quantityAvailable ?? 0;
@@ -1284,25 +1340,27 @@ export function PosTerminalPage() {
                   type="button"
                   disabled={outOfStock}
                   onClick={() => addProductToCart(p)}
-                  className="w-full px-3 py-2 text-left hover:bg-emerald-50/40 transition-colors flex items-center justify-between gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full px-3 py-2 text-left hover:bg-indigo-50/40 dark:hover:bg-indigo-950/30 transition-colors flex items-center justify-between gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <div className="min-w-0 flex-1 flex items-center gap-2.5">
-                    <span className="text-xs font-semibold text-slate-900 truncate">
+                    <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                       {p.name}
                     </span>
-                    <span className="text-[11px] font-mono text-slate-400 shrink-0">
+                    <span className="text-[11px] font-mono text-slate-400 dark:text-slate-500 shrink-0">
                       {p.sku}
                     </span>
                   </div>
                   <div className="flex items-center gap-4 shrink-0">
                     <span
                       className={`text-[11px] font-mono tabular-nums ${
-                        isLow || outOfStock ? 'text-rose-600 font-semibold' : 'text-slate-500'
+                        isLow || outOfStock
+                          ? 'text-rose-600 dark:text-rose-400 font-semibold'
+                          : 'text-slate-500 dark:text-slate-400'
                       }`}
                     >
                       {inv ? `${qty} ${p.unit || 'pcs'}` : 'Unstocked'}
                     </span>
-                    <span className="text-xs font-bold font-mono tabular-nums text-emerald-700 w-20 text-right">
+                    <span className="text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 w-20 text-right">
                       {formatMoney(price, sym)}
                     </span>
                   </div>
@@ -1310,7 +1368,7 @@ export function PosTerminalPage() {
               );
             })}
             {branchProducts.length === 0 && (
-              <div className="p-8 text-center text-xs text-slate-500">
+              <div className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
                 No active products match your search or branch availability.
               </div>
             )}
@@ -1319,15 +1377,19 @@ export function PosTerminalPage() {
       </div>
 
       {/* Right: Shopping Cart & Totals */}
-      <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl flex flex-col sticky top-16">
-        <div className="px-3.5 py-2.5 border-b border-slate-200 flex items-center justify-between gap-2">
+      <div
+        className={`lg:col-span-5 xl:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg flex flex-col lg:sticky lg:top-16 ${
+          mobileTab === 'catalog' ? 'hidden lg:flex' : 'flex'
+        }`}
+      >
+        <div className="px-3.5 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <ShoppingCart className="w-4 h-4 text-emerald-600" />
-            <h2 className="text-sm font-semibold text-slate-900">
+            <ShoppingCart className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
               Current Cart
               {cart.length > 0 && (
-                <span className="ml-1.5 text-xs font-mono text-slate-500">
-                  ({cart.reduce((s, c) => s + c.quantity, 0)})
+                <span className="ml-1.5 text-xs font-mono text-slate-500 dark:text-slate-400">
+                  ({totalCartItems})
                 </span>
               )}
             </h2>
@@ -1337,7 +1399,7 @@ export function PosTerminalPage() {
               <button
                 type="button"
                 onClick={() => setShowHoldModal(true)}
-                className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:text-amber-800 whitespace-nowrap"
+                className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 dark:text-amber-400 hover:text-amber-800 whitespace-nowrap"
                 title="Park this order to resume later (F8)"
               >
                 <PauseCircle className="w-3.5 h-3.5" />
@@ -1350,7 +1412,7 @@ export function PosTerminalPage() {
                   setOrderDiscountInput('0');
                   setOrderNote('');
                 }}
-                className="text-xs text-rose-600 hover:underline whitespace-nowrap"
+                className="text-xs text-rose-600 dark:text-rose-400 hover:underline whitespace-nowrap"
               >
                 Clear
               </button>
@@ -1359,13 +1421,13 @@ export function PosTerminalPage() {
         </div>
 
         {/* Customer Selection */}
-        <div className="px-4 py-3 border-b border-slate-100 space-y-2">
+        <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 space-y-2">
           <div className="flex items-center gap-2">
             <select
               aria-label="Select Customer"
               value={selectedCustomerId}
               onChange={(e) => setSelectedCustomerId(e.target.value)}
-              className="flex-1 px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+              className="flex-1 px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-600"
             >
               <option value="">Walk-in Customer (Anonymous)</option>
               {customers.map((c) => (
@@ -1378,7 +1440,7 @@ export function PosTerminalPage() {
               <button
                 type="button"
                 onClick={() => setShowNewCustomer(true)}
-                className="p-2 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50"
+                className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sky-600 dark:text-sky-400 hover:bg-slate-50 dark:hover:bg-slate-800"
                 title="Register New Customer"
               >
                 <UserPlus className="w-3.5 h-3.5" />
@@ -1386,12 +1448,12 @@ export function PosTerminalPage() {
             )}
           </div>
           {selectedCustomer && (
-            <div className="flex items-center justify-between text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-600">
+            <div className="flex items-center justify-between text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
               <span>
                 {selectedCustomer.phone || 'No phone'} ·{' '}
                 <span className="font-mono tabular-nums">{selectedCustomer.transactionCount}</span> visits
               </span>
-              <span className="font-mono tabular-nums font-medium text-emerald-700">
+              <span className="font-mono tabular-nums font-medium text-emerald-700 dark:text-emerald-400">
                 Lifetime: {formatMoney(selectedCustomer.totalPurchasesMinor, sym)}
               </span>
             </div>
@@ -1399,7 +1461,7 @@ export function PosTerminalPage() {
         </div>
 
         {/* Cart Items */}
-        <div className="p-4 space-y-3 max-h-[380px] overflow-y-auto divide-y divide-slate-100">
+        <div className="p-3.5 space-y-2.5 max-h-[360px] overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
           {cart.map((line) => {
             const lineCalc = calculateLineAmounts(
               {
@@ -1416,16 +1478,16 @@ export function PosTerminalPage() {
             return (
               <div
                 key={line.product.productId}
-                className={`pt-3 first:pt-0 space-y-2 transition-colors rounded-lg ${
-                  isHighlighted ? 'bg-emerald-50/90 px-2 py-2 -mx-2' : ''
+                className={`pt-2.5 first:pt-0 space-y-2 transition-colors rounded-lg ${
+                  isHighlighted ? 'bg-emerald-50/90 dark:bg-emerald-950/50 px-2 py-2 -mx-2' : ''
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-900 truncate">
+                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
                       {line.product.name}
                     </p>
-                    <p className="text-[11px] font-mono text-slate-500">
+                    <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
                       {formatMoney(line.unitPriceMinor, sym)} each
                     </p>
                   </div>
@@ -1436,18 +1498,18 @@ export function PosTerminalPage() {
                         prev.filter((x) => x.product.productId !== line.product.productId)
                       )
                     }
-                    className="text-slate-400 hover:text-rose-600 p-1"
+                    className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 p-1"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
 
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center border border-slate-200 rounded-lg overflow-hidden">
+                  <div className="flex items-center border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden">
                     <button
                       type="button"
                       onClick={() => updateCartQty(line.product.productId, -1)}
-                      className="p-1.5 text-slate-600 hover:bg-slate-50"
+                      className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                       aria-label={`Decrease quantity for ${line.product.name}`}
                     >
                       <Minus className="w-3 h-3" />
@@ -1458,12 +1520,12 @@ export function PosTerminalPage() {
                       aria-label={`Quantity for ${line.product.name}`}
                       value={line.quantity}
                       onChange={(e) => setCartLineQty(line.product.productId, e.target.value)}
-                      className="w-11 text-center text-xs font-mono tabular-nums font-semibold py-1 border-x border-slate-200 focus:outline-none focus:bg-emerald-50"
+                      className="w-11 text-center text-xs font-mono tabular-nums font-semibold py-1 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-x border-slate-200 dark:border-slate-700 focus:outline-none focus:bg-indigo-50 dark:focus:bg-indigo-950/50"
                     />
                     <button
                       type="button"
                       onClick={() => updateCartQty(line.product.productId, 1)}
-                      className="p-1.5 text-slate-600 hover:bg-slate-50"
+                      className="p-1.5 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
                       aria-label={`Increase quantity for ${line.product.name}`}
                     >
                       <Plus className="w-3 h-3" />
@@ -1472,7 +1534,7 @@ export function PosTerminalPage() {
 
                   {canApplyDiscounts && (
                     <div className="flex items-center gap-1">
-                      <span className="text-[11px] text-slate-400">Disc:</span>
+                      <span className="text-[11px] text-slate-400 dark:text-slate-500">Disc:</span>
                       <input
                         type="number"
                         step="0.01"
@@ -1482,12 +1544,12 @@ export function PosTerminalPage() {
                           updateLineDiscount(line.product.productId, e.target.value)
                         }
                         placeholder="0.00"
-                        className="w-16 px-1.5 py-1 text-right text-xs font-mono border border-slate-200 rounded"
+                        className="w-16 px-1.5 py-1 text-right text-xs font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded"
                       />
                     </div>
                   )}
 
-                  <span className="text-xs font-bold font-mono tabular-nums text-slate-900">
+                  <span className="text-xs font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
                     {formatMoney(lineCalc.lineTotalMinor, sym)}
                   </span>
                 </div>
@@ -1496,14 +1558,14 @@ export function PosTerminalPage() {
           })}
 
           {cart.length === 0 && (
-            <div className="py-10 text-center text-xs text-slate-400">
+            <div className="py-10 text-center text-xs text-slate-400 dark:text-slate-500">
               Scan a barcode or tap products to add them to the cart.
             </div>
           )}
         </div>
 
         {/* Totals & Checkout */}
-        <div className="p-4 border-t border-slate-200 bg-slate-50/70 rounded-b-xl space-y-2.5">
+        <div className="p-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 rounded-b-lg space-y-2.5">
           {cart.length > 0 && (
             <input
               type="text"
@@ -1511,15 +1573,15 @@ export function PosTerminalPage() {
               onChange={(e) => setOrderNote(e.target.value)}
               placeholder="Optional order note (e.g. packaging / hold ref)..."
               maxLength={120}
-              className="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+              className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-600"
             />
           )}
 
           {canApplyDiscounts && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs gap-2">
-                <span className="text-slate-600 flex items-center gap-1">
-                  <Percent className="w-3 h-3 text-amber-600" />
+                <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                  <Percent className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                   Order Discount ({sym})
                 </span>
                 <input
@@ -1528,12 +1590,12 @@ export function PosTerminalPage() {
                   min="0"
                   value={orderDiscountInput}
                   onChange={(e) => setOrderDiscountInput(e.target.value)}
-                  className="w-24 px-2 py-1 text-right font-mono bg-white border border-slate-200 rounded"
+                  className="w-24 px-2 py-1 text-right font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded"
                 />
               </div>
               {cart.length > 0 && maxDiscountPct > 0 && (
                 <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-[10px] text-slate-400">
+                  <span className="text-[10px] text-slate-400 dark:text-slate-500">
                     Max {maxDiscountPct}% ({formatMoney(maxOrderDiscountMinor, sym)})
                   </span>
                   <div className="flex items-center gap-1">
@@ -1544,7 +1606,7 @@ export function PosTerminalPage() {
                           key={pct}
                           type="button"
                           onClick={() => applyOrderDiscountPct(pct)}
-                          className="px-2 py-0.5 text-[10px] font-mono font-medium rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-700"
+                          className="px-2 py-0.5 text-[10px] font-mono font-medium rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200"
                         >
                           {pct === 0 ? 'Clear' : `${pct}%`}
                         </button>
@@ -1554,15 +1616,15 @@ export function PosTerminalPage() {
               )}
             </div>
           )}
-          <div className="flex justify-between text-xs text-slate-600">
+          <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
             <span>Subtotal</span>
             <span className="font-mono tabular-nums">{formatMoney(totals.subtotalMinor, sym)}</span>
           </div>
-          <div className="flex justify-between text-xs text-slate-600">
+          <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
             <span>Discounts</span>
             <span className="font-mono tabular-nums">-{formatMoney(totals.discountMinor, sym)}</span>
           </div>
-          <div className="flex justify-between text-xs text-slate-600">
+          <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
             <span>
               Tax ({organization?.taxLabel || 'VAT'}
               {taxIncludedInPrice ? ' · Incl. in price' : ''})
@@ -1576,15 +1638,34 @@ export function PosTerminalPage() {
               })}
             </span>
           </div>
-          <div className="flex justify-between text-base font-bold text-slate-900 pt-2 border-t border-slate-200">
+          <div className="flex justify-between text-base font-bold text-slate-900 dark:text-slate-100 pt-2 border-t border-slate-200 dark:border-slate-800">
             <span>Grand Total</span>
-            <span className="font-mono tabular-nums text-emerald-700">
+            <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
               {formatMoney(totals.totalMinor, sym)}
             </span>
           </div>
 
+          {cart.length > 0 && quickCashSuggestionsMinor.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1 pt-0.5">
+              <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mr-0.5">
+                Quick Cash:
+              </span>
+              {quickCashSuggestionsMinor.slice(0, 3).map((amtMinor, idx) => (
+                <button
+                  key={amtMinor}
+                  type="button"
+                  disabled={entitlements ? !entitlements.isOperational : false}
+                  onClick={() => openPaymentWithCash(amtMinor)}
+                  className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-indigo-500 dark:hover:border-indigo-400 text-[11px] font-mono tabular-nums font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap disabled:opacity-50"
+                >
+                  {idx === 0 ? 'Exact' : formatMoney(amtMinor, sym)}
+                </button>
+              ))}
+            </div>
+          )}
+
           {entitlements && !entitlements.isOperational && (
-            <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5">
+            <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-lg p-2.5">
               {entitlements.blockingReason || 'Subscription is inactive. Renew in Plan & Billing to process sales.'}
             </p>
           )}
@@ -1594,10 +1675,10 @@ export function PosTerminalPage() {
               <button
                 type="button"
                 onClick={() => setShowHoldModal(true)}
-                className="py-3 px-3.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+                className="py-2.5 px-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
                 title="Park current order (F8)"
               >
-                <PauseCircle className="w-4 h-4 text-amber-600" />
+                <PauseCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 Hold
               </button>
             )}
@@ -1605,7 +1686,7 @@ export function PosTerminalPage() {
               type="button"
               disabled={cart.length === 0 || (entitlements ? !entitlements.isOperational : false)}
               onClick={openPaymentModal}
-              className="flex-1 py-3 px-4 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap"
+              className="flex-1 py-2.5 px-4 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap"
             >
               <CreditCard className="w-4 h-4" />
               Proceed to Payment
@@ -1616,31 +1697,33 @@ export function PosTerminalPage() {
 
       {/* Payment Modal */}
       {showPayment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="bg-white border border-slate-200 rounded-xl max-w-lg w-full p-6 shadow-xl space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3">
-              <h3 className="text-base font-semibold text-slate-900">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg max-w-lg w-full p-5 shadow-xl space-y-4">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
                 Payment Confirmation
               </h3>
               <button
                 type="button"
                 onClick={() => setShowPayment(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-600">Total Amount Due</span>
-              <span className="text-xl font-bold font-mono tabular-nums text-slate-900">
+            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
+              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                Total Amount Due
+              </span>
+              <span className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
                 {formatMoney(totals.totalMinor, sym)}
               </span>
             </div>
 
             {quickCashSuggestionsMinor.length > 0 && (
               <div className="space-y-1.5">
-                <span className="block text-[11px] font-medium text-slate-500">
+                <span className="block text-[11px] font-medium text-slate-500 dark:text-slate-400">
                   Quick Cash Tender (fills active payment row)
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -1649,7 +1732,7 @@ export function PosTerminalPage() {
                       key={amtMinor}
                       type="button"
                       onClick={() => applyQuickTenderAmount(amtMinor)}
-                      className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-emerald-50 hover:border-emerald-300 text-xs font-mono tabular-nums font-medium text-slate-800 whitespace-nowrap"
+                      className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 hover:border-indigo-400 text-xs font-mono tabular-nums font-medium text-slate-800 dark:text-slate-100 whitespace-nowrap"
                     >
                       {idx === 0 ? `Exact (${formatMoney(amtMinor, sym)})` : formatMoney(amtMinor, sym)}
                     </button>
@@ -1670,7 +1753,7 @@ export function PosTerminalPage() {
                         prev.map((row, i) => (i === idx ? { ...row, method: val } : row))
                       );
                     }}
-                    className="col-span-4 px-2.5 py-2 text-xs border border-slate-200 rounded-lg bg-white"
+                    className="col-span-4 px-2.5 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                   >
                     {supportedMethods.map((m) => (
                       <option key={m} value={m}>
@@ -1692,7 +1775,7 @@ export function PosTerminalPage() {
                       )
                     }
                     placeholder="Amount"
-                    className="col-span-4 px-2.5 py-2 text-xs font-mono border border-slate-200 rounded-lg"
+                    className="col-span-4 px-2.5 py-2 text-xs font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
                   />
                   <input
                     type="text"
@@ -1706,7 +1789,7 @@ export function PosTerminalPage() {
                       )
                     }
                     placeholder="Ref / Txn ID"
-                    className="col-span-3 px-2.5 py-2 text-xs border border-slate-200 rounded-lg"
+                    className="col-span-3 px-2.5 py-2 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
                   />
                   {splitPayments.length > 1 && (
                     <button
@@ -1741,7 +1824,7 @@ export function PosTerminalPage() {
                     ]);
                     setActiveSplitIdx(nextIdx);
                   }}
-                  className="text-xs font-medium text-emerald-700 hover:underline"
+                  className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
                 >
                   + Add Split Payment Method
                 </button>
@@ -1755,7 +1838,7 @@ export function PosTerminalPage() {
                       );
                       applyQuickTenderAmount(currentRowMinor + remainingDueMinor);
                     }}
-                    className="text-[11px] font-medium text-amber-700 hover:underline"
+                    className="text-[11px] font-medium text-amber-700 dark:text-amber-400 hover:underline"
                   >
                     Fill remaining ({formatMoney(remainingDueMinor, sym)})
                   </button>
@@ -1764,15 +1847,15 @@ export function PosTerminalPage() {
             </div>
 
             {splitPayments.some((p) => p.method !== 'cash') && (
-              <p className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2.5">
+              <p className="text-[11px] text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg p-2.5">
                 Notice: External Mobile Money / Card / Bank Transfer payment gateway APIs are not
                 yet integrated. Confirm receipt manually on your terminal before completing.
               </p>
             )}
 
-            <div className="space-y-1.5 text-xs pt-2 border-t border-slate-200">
+            <div className="space-y-1.5 text-xs pt-2 border-t border-slate-200 dark:border-slate-800">
               {remainingDueMinor > 0 && (
-                <div className="flex items-center justify-between text-rose-700 font-medium">
+                <div className="flex items-center justify-between text-rose-700 dark:text-rose-400 font-medium">
                   <span>Remaining Balance Due:</span>
                   <span className="font-mono font-bold tabular-nums">
                     {formatMoney(remainingDueMinor, sym)}
@@ -1780,8 +1863,8 @@ export function PosTerminalPage() {
                 </div>
               )}
               <div className="flex items-center justify-between">
-                <span className="text-slate-600">Change Due to Customer:</span>
-                <span className="font-mono font-bold text-slate-900 tabular-nums">
+                <span className="text-slate-600 dark:text-slate-400">Change Due to Customer:</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                   {formatMoney(Math.max(0, totalTenderedMinor - totals.totalMinor), sym)}
                 </span>
               </div>
@@ -1791,7 +1874,7 @@ export function PosTerminalPage() {
               <button
                 type="button"
                 onClick={() => setShowPayment(false)}
-                className="px-4 py-2 rounded-lg border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 Cancel
               </button>
@@ -1811,36 +1894,42 @@ export function PosTerminalPage() {
 
       {/* Quick Customer Modal */}
       {showNewCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
           <form
             onSubmit={(e) => void handleQuickCreateCustomer(e)}
-            className="bg-white border border-slate-200 rounded-xl max-w-sm w-full p-5 space-y-4"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg max-w-sm w-full p-5 space-y-4"
           >
-            <h3 className="text-sm font-semibold text-slate-900">Quick Register Customer</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Quick Register Customer
+            </h3>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Full Name *</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Full Name *
+              </label>
               <input
                 type="text"
                 required
                 value={newCustName}
                 onChange={(e) => setNewCustName(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">Phone</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Phone
+              </label>
               <input
                 type="text"
                 value={newCustPhone}
                 onChange={(e) => setNewCustPhone(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowNewCustomer(false)}
-                className="px-3 py-1.5 text-xs border border-slate-200 rounded-lg"
+                className="px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg"
               >
                 Cancel
               </button>

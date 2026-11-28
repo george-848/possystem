@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MotionConfig, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   AlertTriangle,
   ArrowRight,
   BarChart2,
   Building,
+  Clock,
   CreditCard,
   Package,
   ShoppingCart,
@@ -21,16 +22,28 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
+  Line,
   Pie,
   PieChart,
+  ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
+import {
+  AnimatedCounter,
+  AnimatedSegmentedControl,
+  CORP_EASE,
+  CorporateChartCard,
+  CorporateChartTooltip,
+  SwingIndicator,
+} from '../components/AnalyticsPrimitives';
 import { DashboardStockNotificationPanel } from '../components/DashboardStockNotificationPanel';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
+import { useTheme } from '../contexts/ThemeContext';
 import {
   computeBranchLowStockAlerts,
   summarizeAlertsByBranch,
@@ -44,7 +57,9 @@ import {
   timestampToDate,
 } from '../lib/money';
 
-const BAR_PALETTE = ['#10B981', '#6366F1', '#0EA5E9', '#F59E0B', '#14B8A6', '#8B5CF6'];
+type MainChartView = 'trajectory' | 'swing' | 'margin';
+
+const BAR_PALETTE = ['#059669', '#4F46E5', '#0284C7', '#D97706', '#0D9488', '#6366F1'];
 
 const PAYMENT_STYLES: Record<
   string,
@@ -52,55 +67,53 @@ const PAYMENT_STYLES: Record<
 > = {
   cash: {
     label: 'Cash',
-    bar: 'bg-emerald-500',
-    dot: 'text-emerald-700',
-    hex: '#10B981',
+    bar: 'bg-emerald-600',
+    dot: 'text-emerald-700 dark:text-emerald-400',
+    hex: '#059669',
   },
   mobile_money: {
     label: 'Mobile Money',
     bar: 'bg-amber-500',
-    dot: 'text-amber-700',
-    hex: '#F59E0B',
+    dot: 'text-amber-700 dark:text-amber-400',
+    hex: '#D97706',
   },
   card: {
     label: 'Card',
-    bar: 'bg-indigo-500',
-    dot: 'text-indigo-700',
-    hex: '#6366F1',
+    bar: 'bg-indigo-600',
+    dot: 'text-indigo-700 dark:text-indigo-400',
+    hex: '#4F46E5',
   },
   bank_transfer: {
     label: 'Bank Transfer',
-    bar: 'bg-sky-500',
-    dot: 'text-sky-700',
-    hex: '#0EA5E9',
+    bar: 'bg-sky-600',
+    dot: 'text-sky-700 dark:text-sky-400',
+    hex: '#0284C7',
   },
   split: {
     label: 'Split Payment',
-    bar: 'bg-violet-500',
-    dot: 'text-violet-700',
-    hex: '#8B5CF6',
+    bar: 'bg-violet-600',
+    dot: 'text-violet-700 dark:text-violet-400',
+    hex: '#7C3AED',
   },
 };
 
 const CATEGORY_BAR_COLORS = [
-  'bg-emerald-500',
-  'bg-indigo-500',
-  'bg-sky-500',
+  'bg-emerald-600',
+  'bg-indigo-600',
+  'bg-sky-600',
   'bg-amber-500',
-  'bg-teal-500',
+  'bg-teal-600',
   'bg-rose-500',
 ];
 
 const CATEGORY_HEX_COLORS = [
-  '#10B981',
-  '#6366F1',
-  '#0EA5E9',
-  '#F59E0B',
-  '#14B8A6',
-  '#F43F5E',
+  '#059669',
+  '#4F46E5',
+  '#0284C7',
+  '#D97706',
+  '#0D9488',
+  '#E11D48',
 ];
-
-const CARD_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 export function DashboardPage() {
   const {
@@ -129,10 +142,16 @@ export function DashboardPage() {
     cashSessions,
     notifications,
   } = useData();
+  const { theme } = useTheme();
+  const isDark = theme === 'dark';
+  const chartGridStroke = isDark ? '#1E293B' : '#E2E8F0';
+  const chartAxisTick = { fontSize: 11, fill: isDark ? '#94A3B8' : '#64748B' };
+  const emptyPieFill = isDark ? '#1E293B' : '#E2E8F0';
 
   const [datePreset, setDatePreset] = useState<DatePreset>('last30');
   const [customStart, setCustomStart] = useState('');
   const [customEnd, setCustomEnd] = useState('');
+  const [mainChartView, setMainChartView] = useState<MainChartView>('trajectory');
 
   const sym = organization?.currencySymbol || 'GH₵';
   const { start, end } = useMemo(
@@ -140,32 +159,55 @@ export function DashboardPage() {
     [datePreset, customStart, customEnd]
   );
 
+  // Equal-duration immediately preceding range for period-over-period swings
+  const prevRange = useMemo(() => {
+    const durationMs = Math.max(86_400_000, end.getTime() - start.getTime() + 1);
+    const prevEnd = new Date(start.getTime() - 1);
+    const prevStart = new Date(prevEnd.getTime() - durationMs + 1);
+    return { start: prevStart, end: prevEnd };
+  }, [start, end]);
+
   const inRange = (ts: unknown) => {
-    const d = timestampToDate(ts);
-    return d.getTime() >= start.getTime() && d.getTime() <= end.getTime();
+    const t = timestampToDate(ts).getTime();
+    return t >= start.getTime() && t <= end.getTime();
   };
 
-  // Scope sales/expenses/inventory appropriately
+  const inPrevRange = (ts: unknown) => {
+    const t = timestampToDate(ts).getTime();
+    return t >= prevRange.start.getTime() && t <= prevRange.end.getTime();
+  };
+
+  // Current Period Scoped Data
   const scopedSales = useMemo(() => {
-    const base = isSuperAdmin
-      ? sales
-      : sales.filter((s) => s.branchId === activeBranchId);
+    const base = isSuperAdmin ? sales : sales.filter((s) => s.branchId === activeBranchId);
     return base.filter((s) => s.saleStatus !== 'cancelled' && inRange(s.createdAt));
   }, [sales, isSuperAdmin, activeBranchId, start, end]);
 
   const scopedExpenses = useMemo(() => {
-    const base = isSuperAdmin
-      ? expenses
-      : expenses.filter((e) => e.branchId === activeBranchId);
+    const base = isSuperAdmin ? expenses : expenses.filter((e) => e.branchId === activeBranchId);
     return base.filter((e) => e.approvalStatus === 'approved' && inRange(e.createdAt));
   }, [expenses, isSuperAdmin, activeBranchId, start, end]);
 
   const scopedRefunds = useMemo(() => {
-    const base = isSuperAdmin
-      ? refunds
-      : refunds.filter((r) => r.branchId === activeBranchId);
+    const base = isSuperAdmin ? refunds : refunds.filter((r) => r.branchId === activeBranchId);
     return base.filter((r) => r.status === 'processed' && inRange(r.createdAt));
   }, [refunds, isSuperAdmin, activeBranchId, start, end]);
+
+  // Previous Period Scoped Data (for period swings)
+  const prevScopedSales = useMemo(() => {
+    const base = isSuperAdmin ? sales : sales.filter((s) => s.branchId === activeBranchId);
+    return base.filter((s) => s.saleStatus !== 'cancelled' && inPrevRange(s.createdAt));
+  }, [sales, isSuperAdmin, activeBranchId, prevRange]);
+
+  const prevScopedExpenses = useMemo(() => {
+    const base = isSuperAdmin ? expenses : expenses.filter((e) => e.branchId === activeBranchId);
+    return base.filter((e) => e.approvalStatus === 'approved' && inPrevRange(e.createdAt));
+  }, [expenses, isSuperAdmin, activeBranchId, prevRange]);
+
+  const prevScopedRefunds = useMemo(() => {
+    const base = isSuperAdmin ? refunds : refunds.filter((r) => r.branchId === activeBranchId);
+    return base.filter((r) => r.status === 'processed' && inPrevRange(r.createdAt));
+  }, [refunds, isSuperAdmin, activeBranchId, prevRange]);
 
   const scopedInventory = useMemo(() => {
     return isSuperAdmin
@@ -187,6 +229,9 @@ export function DashboardPage() {
       (s, i) => s + Math.max(0, i.quantityAvailable) * i.costPriceMinor,
       0
     );
+    const aovMinor =
+      scopedSales.length > 0 ? Math.round(revenueMinor / scopedSales.length) : 0;
+
     return {
       salesCount: scopedSales.length,
       revenueMinor,
@@ -198,10 +243,30 @@ export function DashboardPage() {
       netProfitMinor,
       grossMarginPct,
       inventoryValuationMinor,
+      aovMinor,
     };
   }, [scopedSales, scopedRefunds, scopedExpenses, scopedInventory]);
 
-  // Selected branch metrics for Super Admin branch spotlight (alongside consolidated org totals)
+  const prevFinancials = useMemo(() => {
+    const revenueMinor = prevScopedSales.reduce((s, x) => s + x.totalMinor, 0);
+    const cogsMinor = prevScopedSales.reduce((s, x) => s + x.cogsMinor, 0);
+    const refundsMinor = prevScopedRefunds.reduce((s, x) => s + x.refundTotalMinor, 0);
+    const expensesMinor = prevScopedExpenses.reduce((s, x) => s + x.amountMinor, 0);
+    const grossProfitMinor = revenueMinor - refundsMinor - cogsMinor;
+    const netProfitMinor = grossProfitMinor - expensesMinor;
+    const grossMarginPct =
+      revenueMinor > 0 ? Math.round((grossProfitMinor / revenueMinor) * 1000) / 10 : 0;
+    return {
+      salesCount: prevScopedSales.length,
+      revenueMinor,
+      grossProfitMinor,
+      netProfitMinor,
+      expensesMinor,
+      grossMarginPct,
+    };
+  }, [prevScopedSales, prevScopedRefunds, prevScopedExpenses]);
+
+  // Selected branch metrics for Super Admin spotlight
   const selectedBranchSales = useMemo(
     () =>
       sales.filter(
@@ -247,15 +312,6 @@ export function DashboardPage() {
     const expensesMinor = selectedBranchExpenses.reduce((s, x) => s + x.amountMinor, 0);
     const grossProfitMinor = revenueMinor - refundsMinor - cogsMinor;
     const netProfitMinor = grossProfitMinor - expensesMinor;
-    const grossMarginPct =
-      revenueMinor > 0 ? Math.round((grossProfitMinor / revenueMinor) * 1000) / 10 : 0;
-    const inventoryValuationMinor = selectedBranchInventory.reduce(
-      (s, i) => s + Math.max(0, i.quantityAvailable) * i.costPriceMinor,
-      0
-    );
-    const lowStockCount = selectedBranchInventory.filter(
-      (i) => i.quantityAvailable <= i.reorderLevel
-    ).length;
     const shareOfOrgPct =
       financials.revenueMinor > 0
         ? Math.round((revenueMinor / financials.revenueMinor) * 1000) / 10
@@ -264,13 +320,12 @@ export function DashboardPage() {
     return {
       salesCount: selectedBranchSales.length,
       revenueMinor,
-      refundsMinor,
-      expensesMinor,
       grossProfitMinor,
       netProfitMinor,
-      grossMarginPct,
-      inventoryValuationMinor,
-      lowStockCount,
+      inventoryValuationMinor: selectedBranchInventory.reduce(
+        (s, i) => s + Math.max(0, i.quantityAvailable) * i.costPriceMinor,
+        0
+      ),
       shareOfOrgPct,
     };
   }, [
@@ -306,12 +361,9 @@ export function DashboardPage() {
     [branchLowStockAlerts, activeBranchId]
   );
 
-  const lowStockItems = useMemo(
-    () => branchLowStockAlerts.slice(0, 8),
-    [branchLowStockAlerts]
-  );
+  const lowStockItems = useMemo(() => branchLowStockAlerts.slice(0, 8), [branchLowStockAlerts]);
 
-  // Continuous timeline series (hourly buckets for 1-day views, daily buckets for multi-day views)
+  // Continuous timeline series with netCashflow swing & marginPct
   const salesTrendData = useMemo(() => {
     const diffDays = Math.max(
       1,
@@ -322,11 +374,27 @@ export function DashboardPage() {
       const slots = [0, 3, 6, 9, 12, 15, 18, 21];
       const map = new Map<
         number,
-        { date: string; revenue: number; grossProfit: number; expenses: number; count: number }
+        {
+          date: string;
+          revenue: number;
+          grossProfit: number;
+          expenses: number;
+          netSwing: number;
+          marginPct: number;
+          count: number;
+        }
       >();
       for (const h of slots) {
         const label = `${String(h).padStart(2, '0')}:00`;
-        map.set(h, { date: label, revenue: 0, grossProfit: 0, expenses: 0, count: 0 });
+        map.set(h, {
+          date: label,
+          revenue: 0,
+          grossProfit: 0,
+          expenses: 0,
+          netSwing: 0,
+          marginPct: 0,
+          count: 0,
+        });
       }
       for (const s of scopedSales) {
         const d = timestampToDate(s.createdAt);
@@ -346,7 +414,12 @@ export function DashboardPage() {
           curr.expenses += fromMinorUnits(ex.amountMinor);
         }
       }
-      return Array.from(map.values());
+      return Array.from(map.values()).map((row) => ({
+        ...row,
+        netSwing: Number((row.grossProfit - row.expenses).toFixed(2)),
+        marginPct:
+          row.revenue > 0 ? Math.round((row.grossProfit / row.revenue) * 1000) / 10 : 0,
+      }));
     }
 
     const totalDays = Math.min(diffDays, 31);
@@ -356,7 +429,15 @@ export function DashboardPage() {
 
     const map = new Map<
       string,
-      { date: string; revenue: number; grossProfit: number; expenses: number; count: number }
+      {
+        date: string;
+        revenue: number;
+        grossProfit: number;
+        expenses: number;
+        netSwing: number;
+        marginPct: number;
+        count: number;
+      }
     >();
     for (let i = 0; i < totalDays; i++) {
       const d = new Date(cursor);
@@ -367,6 +448,8 @@ export function DashboardPage() {
         revenue: 0,
         grossProfit: 0,
         expenses: 0,
+        netSwing: 0,
+        marginPct: 0,
         count: 0,
       });
     }
@@ -388,19 +471,50 @@ export function DashboardPage() {
       }
     }
 
-    return Array.from(map.values());
+    return Array.from(map.values()).map((row) => ({
+      ...row,
+      netSwing: Number((row.grossProfit - row.expenses).toFixed(2)),
+      marginPct:
+        row.revenue > 0 ? Math.round((row.grossProfit / row.revenue) * 1000) / 10 : 0,
+    }));
   }, [scopedSales, scopedExpenses, start, end]);
+
+  // Hourly peak velocity curve
+  const hourlyTrafficData = useMemo(() => {
+    const hours = Array.from({ length: 24 }, (_, h) => ({
+      hour: h,
+      label: `${String(h).padStart(2, '0')}h`,
+      txCount: 0,
+      revenue: 0,
+    }));
+    for (const s of scopedSales) {
+      const h = timestampToDate(s.createdAt).getHours();
+      hours[h].txCount += 1;
+      hours[h].revenue += fromMinorUnits(s.totalMinor);
+    }
+    return hours.filter((h) => (h.hour >= 7 && h.hour <= 21) || h.txCount > 0);
+  }, [scopedSales]);
 
   const branchComparisonData = useMemo(() => {
     const map = new Map<
       string,
-      { branchId: string; branchName: string; revenueMinor: number; salesCount: number; stockValue: number }
+      {
+        branchId: string;
+        branchName: string;
+        fullName: string;
+        revenueMinor: number;
+        grossProfitMinor: number;
+        salesCount: number;
+        stockValue: number;
+      }
     >();
     for (const b of branches) {
       map.set(b.branchId, {
         branchId: b.branchId,
         branchName: b.branchCode,
+        fullName: b.branchName,
         revenueMinor: 0,
+        grossProfitMinor: 0,
         salesCount: 0,
         stockValue: 0,
       });
@@ -409,6 +523,7 @@ export function DashboardPage() {
       const entry = map.get(s.branchId);
       if (entry) {
         entry.revenueMinor += s.totalMinor;
+        entry.grossProfitMinor += s.totalMinor - s.cogsMinor;
         entry.salesCount += 1;
       }
     }
@@ -424,7 +539,9 @@ export function DashboardPage() {
       .map((v) => ({
         branchId: v.branchId,
         name: v.branchName,
+        fullName: v.fullName,
         revenue: fromMinorUnits(v.revenueMinor),
+        grossProfit: fromMinorUnits(v.grossProfitMinor),
         revenueMinor: v.revenueMinor,
         salesCount: v.salesCount,
         stockValue: Math.round(v.stockValue),
@@ -542,6 +659,21 @@ export function DashboardPage() {
     );
   }, [sales, activeBranchId, userProfile]);
 
+  const myYesterdaySales = useMemo(() => {
+    const yestRange = resolveDateRange('yesterday');
+    return sales.filter((s) => {
+      if (
+        s.branchId !== activeBranchId ||
+        s.cashierId !== userProfile?.uid ||
+        s.saleStatus === 'cancelled'
+      ) {
+        return false;
+      }
+      const d = timestampToDate(s.createdAt);
+      return d >= yestRange.start && d <= yestRange.end;
+    });
+  }, [sales, activeBranchId, userProfile]);
+
   const mySevenDaySeries = useMemo(() => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
@@ -596,6 +728,7 @@ export function DashboardPage() {
   // CASHIER DASHBOARD
   if (isCashierOnly) {
     const todayRev = myTodaySales.reduce((s, x) => s + x.totalMinor, 0);
+    const yesterdayRev = myYesterdaySales.reduce((s, x) => s + x.totalMinor, 0);
     const branchStockTotal = branchInventory
       .filter((i) => i.branchId === activeBranchId)
       .reduce((s, i) => s + Math.max(0, i.quantityAvailable), 0);
@@ -606,10 +739,22 @@ export function DashboardPage() {
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.24, ease: CARD_EASE }}
-            className="flex flex-wrap items-center justify-between gap-3 bg-slate-900 text-white rounded-xl p-4 border border-slate-800"
+            transition={{ duration: 0.24, ease: CORP_EASE }}
+            className="relative overflow-hidden flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#0F172A] via-[#162344] to-[#0F172A] text-white rounded-lg p-4 border border-slate-800"
           >
-            <div>
+            <svg
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.06]"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <defs>
+                <pattern id="cashierGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+                  <path d="M 28 0 L 0 0 0 28" fill="none" stroke="white" strokeWidth="1" />
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill="url(#cashierGrid)" />
+            </svg>
+            <div className="relative z-10">
               <p className="text-xs text-emerald-400 font-medium">
                 {activeBranch?.branchName} · {activeBranch?.branchCode}
               </p>
@@ -617,7 +762,7 @@ export function DashboardPage() {
                 Cashier Operations — {userProfile?.fullName}
               </h2>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="relative z-10 flex items-center gap-2">
               <Link
                 to="/cash-register"
                 className="px-3.5 py-1.5 rounded-lg border border-white/20 bg-white/10 text-xs font-medium text-white hover:bg-white/15 transition-colors whitespace-nowrap"
@@ -655,35 +800,47 @@ export function DashboardPage() {
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.24, delay: 0.05, ease: CARD_EASE }}
-              className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between"
+              transition={{ duration: 0.24, delay: 0.05, ease: CORP_EASE }}
+              className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-slate-600">Today&apos;s Personal Sales</p>
-                  <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    Today&apos;s Personal Sales
+                  </p>
+                  <span className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
                     <TrendingUp className="w-3.5 h-3.5" />
                   </span>
                 </div>
-                <p className="text-2xl font-bold text-slate-900 font-mono tabular-nums mt-1.5">
-                  {formatMoney(todayRev, sym)}
+                <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5">
+                  <AnimatedCounter
+                    value={todayRev}
+                    formatter={(v) => formatMoney(Math.round(v), sym)}
+                  />
                 </p>
-                <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-                  {myTodaySales.length} completed receipt(s)
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                  <SwingIndicator current={todayRev} previous={yesterdayRev} suffix="vs yesterday" />
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                    · {myTodaySales.length} receipts
+                  </span>
+                </div>
               </div>
               <div className="h-10 mt-2.5">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={mySevenDaySeries}>
                     <defs>
                       <linearGradient id="kpiCashierRevGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#059669" stopOpacity={0.25} />
+                        <stop offset="5%" stopColor="#059669" stopOpacity={0.28} />
                         <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
+                    <Tooltip
+                      content={<CorporateChartTooltip currencySymbol={sym} />}
+                    />
                     <Area
                       type="monotone"
                       dataKey="revenue"
+                      name="Sales"
                       stroke="#059669"
                       strokeWidth={2}
                       fill="url(#kpiCashierRevGrad)"
@@ -697,20 +854,22 @@ export function DashboardPage() {
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.24, delay: 0.1, ease: CARD_EASE }}
-              className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between"
+              transition={{ duration: 0.24, delay: 0.1, ease: CORP_EASE }}
+              className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-slate-600">Current Cash Register Shift</p>
-                  <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    Current Cash Register Shift
+                  </p>
+                  <span className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                     <Wallet className="w-3.5 h-3.5" />
                   </span>
                 </div>
-                <p className="text-lg font-bold text-slate-900 mt-1.5">
+                <p className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-1.5">
                   {myOpenSession ? 'Shift Open' : 'No Active Open Shift'}
                 </p>
-                <p className="text-xs text-slate-500 mt-0.5 font-mono tabular-nums">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
                   {myOpenSession
                     ? `Expected Drawer: ${formatMoney(myOpenSession.expectedClosingBalanceMinor, sym)}`
                     : 'Open a shift in Cash Register before cash sales'}
@@ -719,7 +878,10 @@ export function DashboardPage() {
               <div className="h-10 mt-2.5">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={mySevenDaySeries}>
-                    <Bar dataKey="count" fill="#475569" radius={[3, 3, 0, 0]} isAnimationActive />
+                    <Tooltip
+                      content={<CorporateChartTooltip currencySymbol={sym} />}
+                    />
+                    <Bar dataKey="count" name="Receipts" fill="#4F46E5" radius={[3, 3, 0, 0]} isAnimationActive />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -728,21 +890,23 @@ export function DashboardPage() {
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.24, delay: 0.15, ease: CARD_EASE }}
-              className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between"
+              transition={{ duration: 0.24, delay: 0.15, ease: CORP_EASE }}
+              className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-slate-600">Assigned Branch Access</p>
-                  <span className="w-7 h-7 rounded-lg bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                    Assigned Branch Access
+                  </p>
+                  <span className="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
                     <Building className="w-3.5 h-3.5" />
                   </span>
                 </div>
-                <p className="text-lg font-bold text-slate-900 mt-1.5">
+                <p className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-1.5">
                   {authorizedBranches.length} Branch(es)
                 </p>
-                <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-                  Active: {activeBranch?.branchCode || '—'} · {branchStockTotal} stock units
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                  Active: {activeBranch?.branchCode || '—'} · {branchStockTotal.toLocaleString()} stock units
                 </p>
               </div>
               <div className="h-10 mt-2.5">
@@ -750,11 +914,11 @@ export function DashboardPage() {
                   <BarChart
                     data={
                       categoryDistribution.length > 0
-                        ? categoryDistribution.map((c) => ({ name: c.name, value: c.skuCount }))
-                        : [{ name: 'Stock', value: 1 }]
+                        ? categoryDistribution.map((c) => ({ name: c.name, skuCount: c.skuCount }))
+                        : [{ name: 'Stock', skuCount: 1 }]
                     }
                   >
-                    <Bar dataKey="value" fill="#059669" radius={[3, 3, 0, 0]} isAnimationActive />
+                    <Bar dataKey="skuCount" fill="#059669" radius={[3, 3, 0, 0]} isAnimationActive />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -763,30 +927,19 @@ export function DashboardPage() {
 
           {/* Cashier Charts Row */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25, delay: 0.18, ease: CARD_EASE }}
-              className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+            <CorporateChartCard
+              title="My 7-Day Sales Trend"
+              subtitle={`Personal daily POS volume (${sym})`}
+              delay={0.18}
             >
-              <div className="px-4 py-3 border-b border-slate-200">
-                <h3 className="text-sm font-semibold text-slate-900">My 7-Day Sales Trend</h3>
-                <p className="text-xs text-slate-500">Personal daily POS volume ({sym})</p>
-              </div>
-              <div className="p-4 h-52">
+              <div className="p-4 h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={mySevenDaySeries}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                    <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                    <Tooltip
-                      contentStyle={{
-                        borderRadius: '10px',
-                        border: '1px solid #E2E8F0',
-                        fontSize: '12px',
-                      }}
-                    />
-                    <Bar dataKey="revenue" name={`Sales (${sym})`} radius={[6, 6, 0, 0]} isAnimationActive>
+                    <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
+                    <XAxis dataKey="date" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                    <Bar dataKey="revenue" name={`Sales (${sym})`} radius={[4, 4, 0, 0]} isAnimationActive>
                       {mySevenDaySeries.map((entry, idx) => (
                         <Cell key={entry.date} fill={BAR_PALETTE[idx % BAR_PALETTE.length]} />
                       ))}
@@ -794,128 +947,148 @@ export function DashboardPage() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-            </motion.div>
+            </CorporateChartCard>
 
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25, delay: 0.2, ease: CARD_EASE }}
-              className="bg-white border border-slate-200 rounded-xl overflow-hidden"
+            <CorporateChartCard
+              title="Today's Payment Breakdown"
+              subtitle="Distribution of your shift receipts"
+              delay={0.2}
             >
-              <div className="px-4 py-3 border-b border-slate-200">
-                <h3 className="text-sm font-semibold text-slate-900">Today&apos;s Payment Breakdown</h3>
-                <p className="text-xs text-slate-500">Distribution of your shift receipts</p>
-              </div>
-            <div className="p-4 flex flex-col sm:flex-row items-center gap-5">
-              <div className="w-36 h-36 shrink-0 relative">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={
-                        myPaymentMix.length > 0
+              <div className="p-4 flex flex-col sm:flex-row items-center gap-5">
+                <div className="w-36 h-36 shrink-0 relative">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={
+                          myPaymentMix.length > 0
+                            ? myPaymentMix
+                            : [{ label: 'No Sales Yet', value: 1, hex: emptyPieFill }]
+                        }
+                        dataKey="value"
+                        nameKey="label"
+                        innerRadius={42}
+                        outerRadius={60}
+                        paddingAngle={myPaymentMix.length > 1 ? 3 : 0}
+                        isAnimationActive
+                      >
+                        {(myPaymentMix.length > 0
                           ? myPaymentMix
-                          : [{ label: 'No Sales Yet', value: 1, hex: '#E2E8F0' }]
-                      }
-                      dataKey="value"
-                      nameKey="label"
-                      innerRadius={38}
-                      outerRadius={58}
-                      paddingAngle={myPaymentMix.length > 1 ? 3 : 0}
-                      isAnimationActive
+                          : [{ label: 'No Sales Yet', value: 1, hex: emptyPieFill }]
+                        ).map((entry) => (
+                          <Cell key={entry.label} fill={entry.hex} stroke="none" />
+                        ))}
+                      </Pie>
+                      {myPaymentMix.length > 0 && (
+                        <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                      )}
+                    </PieChart>
+                  </ResponsiveContainer>
+                  <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                    <span className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                      {myTodaySales.length}
+                    </span>
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400">txns</span>
+                  </div>
+                </div>
+                <div className="flex-1 w-full space-y-2">
+                  {myPaymentMix.length === 0 ? (
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Process your first receipt today to populate payment method shares.
+                    </p>
+                  ) : (
+                    myPaymentMix.map((pm) => (
+                      <div key={pm.method} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="inline-flex items-center gap-2 font-medium text-slate-700 dark:text-slate-300">
+                            <span
+                              className="w-2.5 h-2.5 rounded-sm shrink-0"
+                              style={{ backgroundColor: pm.hex }}
+                            />
+                            {pm.label}
+                          </span>
+                          <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                            {formatMoney(pm.totalMinor, sym)} ({pm.pct}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                          <motion.div
+                            initial={{ scaleX: 0 }}
+                            animate={{ scaleX: Math.max(0.03, pm.pct / 100) }}
+                            transition={{ duration: 0.5, ease: CORP_EASE }}
+                            style={{ transformOrigin: 'left', backgroundColor: pm.hex }}
+                            className="h-full rounded-full"
+                          />
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </CorporateChartCard>
+          </div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.26, delay: 0.22, ease: CORP_EASE }}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+          >
+            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                My Recent Transactions
+              </h3>
+              <Link
+                to="/sales"
+                className="text-xs font-medium text-indigo-700 dark:text-indigo-400 hover:underline"
+              >
+                View All Sales
+              </Link>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="text-left px-4 py-2 font-medium">Receipt No.</th>
+                    <th className="text-left px-4 py-2 font-medium">Payment</th>
+                    <th className="text-left px-4 py-2 font-medium">Status</th>
+                    <th className="text-right px-4 py-2 font-medium">Total</th>
+                    <th className="text-right px-4 py-2 font-medium">Time</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {myTodaySales.slice(0, 10).map((s) => (
+                    <tr
+                      key={s.saleId}
+                      className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
                     >
-                      {(myPaymentMix.length > 0
-                        ? myPaymentMix
-                        : [{ label: 'No Sales Yet', value: 1, hex: '#E2E8F0' }]
-                      ).map((entry) => (
-                        <Cell key={entry.label} fill={entry.hex} />
-                      ))}
-                    </Pie>
-                    {myPaymentMix.length > 0 && <Tooltip />}
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-              <div className="flex-1 w-full space-y-2">
-                {myPaymentMix.length === 0 ? (
-                  <p className="text-xs text-slate-500">
-                    Process your first receipt today to populate payment method shares.
-                  </p>
-                ) : (
-                  myPaymentMix.map((pm) => (
-                    <div key={pm.method} className="flex items-center justify-between text-xs">
-                      <span className="inline-flex items-center gap-2 font-medium text-slate-700">
-                        <span
-                          className="w-2.5 h-2.5 rounded-sm shrink-0"
-                          style={{ backgroundColor: pm.hex }}
-                        />
-                        {pm.label}
-                      </span>
-                      <span className="font-mono font-semibold text-slate-900 tabular-nums">
-                        {formatMoney(pm.totalMinor, sym)} ({pm.pct}%)
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
+                      <td className="px-4 py-2.5 font-mono text-xs font-medium text-slate-900 dark:text-slate-100">
+                        {s.transactionNumber}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs capitalize text-slate-600 dark:text-slate-400">
+                        {s.paymentMethod.replace('_', ' ')}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs capitalize text-emerald-700 dark:text-emerald-400 font-medium">
+                        {s.saleStatus}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
+                        {formatMoney(s.totalMinor, sym)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-xs text-slate-500 dark:text-slate-400 font-mono">
+                        {formatDateTime(s.createdAt)}
+                      </td>
+                    </tr>
+                  ))}
+                  {myTodaySales.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                        No transactions processed today yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </motion.div>
-        </div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.26, delay: 0.22, ease: CARD_EASE }}
-          className="bg-white border border-slate-200 rounded-xl overflow-hidden"
-        >
-          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-900">
-              My Recent Transactions
-            </h3>
-            <Link to="/sales" className="text-xs font-medium text-emerald-700 hover:underline">
-              View All Sales
-            </Link>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="text-left px-4 py-2 font-medium">Receipt No.</th>
-                  <th className="text-left px-4 py-2 font-medium">Payment</th>
-                  <th className="text-left px-4 py-2 font-medium">Status</th>
-                  <th className="text-right px-4 py-2 font-medium">Total</th>
-                  <th className="text-right px-4 py-2 font-medium">Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {myTodaySales.slice(0, 10).map((s) => (
-                  <tr key={s.saleId} className="hover:bg-slate-50 transition-colors">
-                    <td className="px-4 py-2.5 font-mono text-xs font-medium text-slate-900">
-                      {s.transactionNumber}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs capitalize text-slate-600">
-                      {s.paymentMethod.replace('_', ' ')}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs capitalize text-emerald-700 font-medium">
-                      {s.saleStatus}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-medium">
-                      {formatMoney(s.totalMinor, sym)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right text-xs text-slate-500 font-mono">
-                      {formatDateTime(s.createdAt)}
-                    </td>
-                  </tr>
-                ))}
-                {myTodaySales.length === 0 && (
-                  <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-xs text-slate-500">
-                      No transactions processed today yet.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </motion.div>
         </div>
       </MotionConfig>
     );
@@ -925,7 +1098,18 @@ export function DashboardPage() {
   const branchChartData =
     branchComparisonData.length > 0
       ? branchComparisonData
-      : [{ name: activeBranch?.branchCode || 'MAIN', revenue: 0, revenueMinor: 0, salesCount: 0, stockValue: 0 }];
+      : [
+          {
+            branchId: activeBranchId || 'MAIN',
+            name: activeBranch?.branchCode || 'MAIN',
+            fullName: activeBranch?.branchName || 'Main Branch',
+            revenue: 0,
+            grossProfit: 0,
+            revenueMinor: 0,
+            salesCount: 0,
+            stockValue: 0,
+          },
+        ];
 
   const secondaryBarData = isSuperAdmin
     ? branchChartData
@@ -933,753 +1117,1038 @@ export function DashboardPage() {
       ? cashierLeaderboard.slice(0, 6).map((c) => ({ name: c.name.split(' ')[0], revenue: c.revenue }))
       : salesTrendData.slice(-7).map((d) => ({ name: d.date, revenue: d.revenue }));
 
+  const quickPresets: Array<{ key: DatePreset; label: string }> = [
+    { key: 'today', label: 'Today' },
+    { key: 'last7', label: '7D' },
+    { key: 'last30', label: '30D' },
+    { key: 'thisMonth', label: 'Month' },
+  ];
+
   return (
     <MotionConfig reducedMotion="user">
-      <div className="space-y-3.5">
-      {/* Header & Date Range Filter */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.24, ease: CARD_EASE }}
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-900 text-white p-3.5 border border-slate-800"
-      >
-        <div>
-          <p className="text-[11px] font-medium text-emerald-400">
-            {isSuperAdmin
-              ? `Enterprise Command · ${branches.length} branches across organization`
-              : `Branch Command · ${activeBranch?.branchCode || ''}`}
-          </p>
-          <h2 className="text-lg font-bold font-display mt-0.5">
-            {isSuperAdmin
-              ? 'Head Office Consolidated Overview'
-              : isSupervisor
-                ? `Supervisor Operations — ${activeBranch?.branchName || ''}`
-                : `Branch Overview — ${activeBranch?.branchName || ''}`}
-          </h2>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {isSuperAdmin && authorizedBranches.length > 0 && (
-            <select
-              aria-label="Selected Branch"
-              value={activeBranchId}
-              onChange={(e) => void setActiveBranchId(e.target.value)}
-              className="px-2.5 py-1.5 text-xs font-medium bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-emerald-400 max-w-[200px] truncate"
-            >
-              {authorizedBranches.map((b) => (
-                <option key={b.branchId} value={b.branchId} className="text-slate-900">
-                  {b.branchCode} — {b.branchName}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <select
-            aria-label="Date Filter"
-            value={datePreset}
-            onChange={(e) => setDatePreset(e.target.value as DatePreset)}
-            className="px-2.5 py-1.5 text-xs font-medium bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-emerald-400"
+      <div className="space-y-4">
+        {/* Executive Corporate Command Header */}
+        <motion.div
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.24, ease: CORP_EASE }}
+          className="relative overflow-hidden flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gradient-to-r from-[#0F172A] via-[#172554]/90 to-[#0F172A] text-white p-4 border border-slate-800"
+        >
+          <svg
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.06]"
+            xmlns="http://www.w3.org/2000/svg"
           >
-            <option value="today" className="text-slate-900">Today</option>
-            <option value="yesterday" className="text-slate-900">Yesterday</option>
-            <option value="last7" className="text-slate-900">Last 7 Days</option>
-            <option value="last30" className="text-slate-900">Last 30 Days</option>
-            <option value="thisMonth" className="text-slate-900">This Month</option>
-            <option value="lastMonth" className="text-slate-900">Last Month</option>
-            <option value="custom" className="text-slate-900">Custom Range</option>
-          </select>
+            <defs>
+              <pattern id="execHeaderGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+                <path d="M 28 0 L 0 0 0 28" fill="none" stroke="white" strokeWidth="1" />
+              </pattern>
+            </defs>
+            <rect width="100%" height="100%" fill="url(#execHeaderGrid)" />
+          </svg>
 
-          {datePreset === 'custom' && (
-            <div className="flex items-center gap-1.5">
-              <input
-                type="date"
-                value={customStart}
-                onChange={(e) => setCustomStart(e.target.value)}
-                className="px-2 py-1 text-xs bg-white text-slate-900 border border-slate-200 rounded-lg"
-              />
-              <span className="text-xs text-slate-300">to</span>
-              <input
-                type="date"
-                value={customEnd}
-                onChange={(e) => setCustomEnd(e.target.value)}
-                className="px-2 py-1 text-xs bg-white text-slate-900 border border-slate-200 rounded-lg"
-              />
-            </div>
-          )}
-
-          {hasPermission('sales.create') && (
-            <Link
-              to="/pos"
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400 transition-colors whitespace-nowrap"
-            >
-              <ShoppingCart className="w-3.5 h-3.5" />
-              POS Terminal
-            </Link>
-          )}
-        </div>
-      </motion.div>
-
-      <DashboardStockNotificationPanel
-        alerts={branchLowStockAlerts}
-        branchSummaries={branchAlertSummaries}
-        notifications={notifications}
-        currentUid={userProfile?.uid}
-        activeBranchId={activeBranchId}
-        multiBranch={isSuperAdmin && dashboardScopeBranches.length > 1}
-        canAdjustInventory={hasPermission('inventory.adjust')}
-        canCreatePurchase={hasPermission('purchases.create')}
-        lowStockNotificationsEnabled={systemSettings?.lowStockNotificationsEnabled ?? true}
-        onSwitchBranch={setActiveBranchId}
-      />
-
-      {/* Primary KPI Grid with Embedded Mini Charts */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.24, delay: 0.04, ease: CARD_EASE }}
-          className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between"
-        >
-          <div>
-            <div className="flex items-center justify-between text-slate-600">
-              <span className="text-xs font-semibold">Gross Sales Revenue</span>
-              <span className="w-6 h-6 rounded-md bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                <TrendingUp className="w-3.5 h-3.5" />
-              </span>
-            </div>
-            <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-1.5">
-              {formatMoney(financials.revenueMinor, sym)}
-            </p>
-            <p className="text-[11px] leading-snug text-slate-500 mt-0.5 tabular-nums">
-              {financials.salesCount} txns · Refunds: {formatMoney(financials.refundsMinor, sym)}
-            </p>
-            {isSuperAdmin && activeBranch && (
-              <p className="text-[11px] leading-snug font-medium text-emerald-700 mt-0.5 font-mono tabular-nums">
-                {activeBranch.branchCode}: {formatMoney(branchFinancials.revenueMinor, sym)} ({branchFinancials.shareOfOrgPct}%)
-              </p>
-            )}
-          </div>
-          <div className="h-7 mt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={salesTrendData}>
-                <defs>
-                  <linearGradient id="kpiRevGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#059669" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <Area
-                  type="monotone"
-                  dataKey="revenue"
-                  stroke="#059669"
-                  strokeWidth={2}
-                  fill="url(#kpiRevGrad)"
-                  isAnimationActive
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.24, delay: 0.08, ease: CARD_EASE }}
-          className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between"
-        >
-          <div>
-            <div className="flex items-center justify-between text-slate-600">
-              <span className="text-xs font-semibold">Gross Profit &amp; Margin</span>
-              <span className="w-6 h-6 rounded-md bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                <BarChart2 className="w-3.5 h-3.5" />
-              </span>
-            </div>
-            <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-1.5">
-              {formatMoney(financials.grossProfitMinor, sym)}
-            </p>
-            <p className="text-[11px] leading-snug text-slate-500 mt-0.5 tabular-nums">
-              Margin: <span className="font-semibold text-emerald-700">{financials.grossMarginPct}%</span> · Net: {formatMoney(financials.netProfitMinor, sym)}
-            </p>
-          </div>
-          <div className="h-7 mt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={salesTrendData}>
-                <defs>
-                  <linearGradient id="kpiProfitGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.25} />
-                    <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.02} />
-                  </linearGradient>
-                </defs>
-                <Area
-                  type="monotone"
-                  dataKey="grossProfit"
-                  stroke="#4F46E5"
-                  strokeWidth={2}
-                  fill="url(#kpiProfitGrad)"
-                  isAnimationActive
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.24, delay: 0.12, ease: CARD_EASE }}
-          className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between"
-        >
-          <div>
-            <div className="flex items-center justify-between text-slate-600">
-              <span className="text-xs font-semibold">Approved Expenses</span>
-              <span className="w-6 h-6 rounded-md bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                <Wallet className="w-3.5 h-3.5" />
-              </span>
-            </div>
-            <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-1.5">
-              {formatMoney(financials.expensesMinor, sym)}
-            </p>
-            <p className="text-[11px] leading-snug text-slate-500 mt-0.5 tabular-nums">
-              Pending: {pendingApprovals.expenses} expenses · {pendingApprovals.refunds} refunds
-            </p>
-          </div>
-          <div className="h-7 mt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={salesTrendData.slice(-14)}>
-                <Bar dataKey="expenses" fill="#D97706" radius={[2, 2, 0, 0]} isAnimationActive />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.24, delay: 0.16, ease: CARD_EASE }}
-          className="bg-white border border-slate-200 rounded-xl p-3.5 flex flex-col justify-between"
-        >
-          <div>
-            <div className="flex items-center justify-between text-slate-600">
-              <span className="text-xs font-semibold">
-                {isSuperAdmin ? 'Organization Footprint' : 'Branch Inventory Valuation'}
-              </span>
-              <span className="w-6 h-6 rounded-md bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-                {isSuperAdmin ? <Building className="w-3.5 h-3.5" /> : <Package className="w-3.5 h-3.5" />}
-              </span>
-            </div>
-            {isSuperAdmin ? (
-              <>
-                <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-1.5">
-                  {branches.filter((b) => b.status === 'active').length} / {branches.length} Branches
-                </p>
-                <p className="text-[11px] leading-snug text-slate-500 mt-0.5 tabular-nums">
-                  {users.length} staff · Stock: {formatMoney(financials.inventoryValuationMinor, sym)}
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-lg font-bold text-slate-900 font-mono tabular-nums mt-1.5">
-                  {formatMoney(financials.inventoryValuationMinor, sym)}
-                </p>
-                <p className="text-[11px] leading-snug text-slate-500 mt-0.5 tabular-nums">
-                  {branchLowStockAlerts.length} low-stock SKU alert(s)
-                </p>
-              </>
-            )}
-          </div>
-          <div className="h-7 mt-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={
-                  isSuperAdmin
-                    ? branchChartData.map((b) => ({ name: b.name, value: b.stockValue }))
-                    : categoryDistribution.length > 0
-                      ? categoryDistribution.map((c) => ({ name: c.name, value: c.units }))
-                      : [{ name: 'Stock', value: 0 }]
-                }
-              >
-                <Bar
-                  dataKey="value"
-                  fill="#0284C7"
-                  radius={[2, 2, 0, 0]}
-                  isAnimationActive
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </motion.div>
-      </div>
-
-      {/* Main Charts Row */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.18, ease: CARD_EASE }}
-          className="lg:col-span-2 bg-white border border-slate-200 rounded-xl overflow-hidden"
-        >
-          <div className="px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">
-                Revenue, Gross Profit &amp; Expenses Trend
-              </h3>
-              <p className="text-[11px] text-slate-500">
-                {financials.salesCount > 0
-                  ? `Completed transactions in selected range (${organization?.currency || 'GHS'})`
-                  : `Timeline baseline (${organization?.currency || 'GHS'}) — awaiting sales in this window`}
-              </p>
-            </div>
-            <div className="flex items-center gap-4 text-xs font-medium text-slate-600">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" />
-                Revenue
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-indigo-500" />
-                Gross Profit
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-sm bg-amber-500" />
-                Expenses
-              </span>
-            </div>
-          </div>
-          <div className="p-4 h-56">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={salesTrendData}>
-                <defs>
-                  <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#10B981" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="#10B981" stopOpacity={0.02} />
-                  </linearGradient>
-                  <linearGradient id="profitGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#6366F1" stopOpacity={0.3} />
-                    <stop offset="95%" stopColor="#6366F1" stopOpacity={0.02} />
-                  </linearGradient>
-                  <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.22} />
-                    <stop offset="95%" stopColor="#F59E0B" stopOpacity={0.01} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                <XAxis dataKey="date" tick={{ fontSize: 11, fill: '#64748B' }} />
-                <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                <Tooltip
-                  contentStyle={{
-                    borderRadius: '10px',
-                    border: '1px solid #E2E8F0',
-                    fontSize: '12px',
-                  }}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="revenue"
-                  name={`Revenue (${sym})`}
-                  stroke="#059669"
-                  fill="url(#revGrad)"
-                  strokeWidth={2.5}
-                  isAnimationActive
-                  animationDuration={650}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="grossProfit"
-                  name={`Gross Profit (${sym})`}
-                  stroke="#4F46E5"
-                  fill="url(#profitGrad)"
-                  strokeWidth={2}
-                  isAnimationActive
-                  animationDuration={750}
-                />
-                <Area
-                  type="monotone"
-                  dataKey="expenses"
-                  name={`Expenses (${sym})`}
-                  stroke="#D97706"
-                  fill="url(#expGrad)"
-                  strokeWidth={1.75}
-                  isAnimationActive
-                  animationDuration={800}
-                />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.22, ease: CARD_EASE }}
-          className="bg-white border border-slate-200 rounded-xl overflow-hidden flex flex-col"
-        >
-          <div className="px-4 py-2.5 border-b border-slate-200">
-            <h3 className="text-sm font-semibold text-slate-900">
-              {isSuperAdmin ? 'Branch Revenue Comparison' : 'Cashier Sales Performance'}
-            </h3>
-            <p className="text-[11px] text-slate-500">
+          <div className="relative z-10 min-w-0">
+            <p className="text-[11px] font-medium text-emerald-400">
               {isSuperAdmin
-                ? 'Revenue by branch code'
-                : cashierLeaderboard.length > 0
-                  ? 'Top staff by processed sales'
-                  : 'Recent daily branch volume'}
+                ? `Enterprise Command · ${branches.length} branches across organization`
+                : `Branch Command · ${activeBranch?.branchCode || ''}`}
             </p>
+            <h2 className="text-lg sm:text-xl font-bold font-display mt-0.5 truncate">
+              {isSuperAdmin
+                ? 'Head Office Executive Overview'
+                : isSupervisor
+                  ? `Supervisor Operations — ${activeBranch?.branchName || ''}`
+                  : `Branch Overview — ${activeBranch?.branchName || ''}`}
+            </h2>
           </div>
 
-          <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-            <div className="h-44">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={secondaryBarData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <YAxis tick={{ fontSize: 11, fill: '#64748B' }} />
-                  <Tooltip
-                    contentStyle={{
-                      borderRadius: '10px',
-                      border: '1px solid #E2E8F0',
-                      fontSize: '12px',
-                    }}
-                  />
-                  <Bar
-                    dataKey="revenue"
-                    name={`Revenue (${sym})`}
-                    radius={[6, 6, 0, 0]}
-                    isAnimationActive
+          <div className="relative z-10 flex flex-wrap items-center gap-2">
+            {/* Quick Window Buttons */}
+            <div className="hidden sm:inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-white/10 border border-white/15">
+              {quickPresets.map((p) => {
+                const active = datePreset === p.key;
+                return (
+                  <button
+                    key={p.key}
+                    type="button"
+                    onClick={() => setDatePreset(p.key)}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-white text-slate-950 shadow-xs'
+                        : 'text-slate-200 hover:text-white hover:bg-white/10'
+                    }`}
                   >
-                    {secondaryBarData.map((entry, idx) => {
-                      const isSelectedBranch =
-                        isSuperAdmin &&
-                        'branchId' in entry &&
-                        entry.branchId === activeBranchId;
-                      return (
-                        <Cell
-                          key={entry.name}
-                          fill={isSelectedBranch ? '#0D9488' : BAR_PALETTE[idx % BAR_PALETTE.length]}
-                          stroke={isSelectedBranch ? '#0F172A' : undefined}
-                          strokeWidth={isSelectedBranch ? 1.5 : 0}
-                        />
-                      );
-                    })}
-                  </Bar>
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {isSuperAdmin && authorizedBranches.length > 0 && (
+              <select
+                aria-label="Selected Branch"
+                value={activeBranchId}
+                onChange={(e) => void setActiveBranchId(e.target.value)}
+                className="px-2.5 py-1.5 text-xs font-medium bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-emerald-400 max-w-[190px] truncate"
+              >
+                {authorizedBranches.map((b) => (
+                  <option key={b.branchId} value={b.branchId} className="text-slate-900 bg-white">
+                    {b.branchCode} — {b.branchName}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <select
+              aria-label="Date Filter"
+              value={datePreset}
+              onChange={(e) => setDatePreset(e.target.value as DatePreset)}
+              className="px-2.5 py-1.5 text-xs font-medium bg-white/10 border border-white/20 rounded-lg text-white focus:outline-none focus:border-emerald-400"
+            >
+              <option value="today" className="text-slate-900 bg-white">Today</option>
+              <option value="yesterday" className="text-slate-900 bg-white">Yesterday</option>
+              <option value="last7" className="text-slate-900 bg-white">Last 7 Days</option>
+              <option value="last30" className="text-slate-900 bg-white">Last 30 Days</option>
+              <option value="thisMonth" className="text-slate-900 bg-white">This Month</option>
+              <option value="lastMonth" className="text-slate-900 bg-white">Last Month</option>
+              <option value="custom" className="text-slate-900 bg-white">Custom Range</option>
+            </select>
+
+            {datePreset === 'custom' && (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="date"
+                  value={customStart}
+                  onChange={(e) => setCustomStart(e.target.value)}
+                  className="px-2 py-1 text-xs bg-slate-800 text-white border border-slate-700 rounded-lg"
+                />
+                <span className="text-xs text-slate-300">to</span>
+                <input
+                  type="date"
+                  value={customEnd}
+                  onChange={(e) => setCustomEnd(e.target.value)}
+                  className="px-2 py-1 text-xs bg-slate-800 text-white border border-slate-700 rounded-lg"
+                />
+              </div>
+            )}
+
+            {hasPermission('sales.create') && (
+              <Link
+                to="/pos"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-500 text-slate-950 text-xs font-semibold hover:bg-emerald-400 transition-colors whitespace-nowrap"
+              >
+                <ShoppingCart className="w-3.5 h-3.5" />
+                POS Terminal
+              </Link>
+            )}
+          </div>
+        </motion.div>
+
+        <DashboardStockNotificationPanel
+          alerts={branchLowStockAlerts}
+          branchSummaries={branchAlertSummaries}
+          notifications={notifications}
+          currentUid={userProfile?.uid}
+          activeBranchId={activeBranchId}
+          multiBranch={isSuperAdmin && dashboardScopeBranches.length > 1}
+          canAdjustInventory={hasPermission('inventory.adjust')}
+          canCreatePurchase={hasPermission('purchases.create')}
+          lowStockNotificationsEnabled={systemSettings?.lowStockNotificationsEnabled ?? true}
+          onSwitchBranch={setActiveBranchId}
+        />
+
+        {/* Primary KPI Grid with Period Swings & Embedded Sparklines */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+          {/* KPI 1: Gross Revenue */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, delay: 0.04, ease: CORP_EASE }}
+            className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-3.5 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+          >
+            <div>
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                <span className="text-xs font-semibold">Gross Sales Revenue</span>
+                <span className="w-6 h-6 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <TrendingUp className="w-3.5 h-3.5" />
+                </span>
+              </div>
+              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5">
+                <AnimatedCounter
+                  value={financials.revenueMinor}
+                  formatter={(v) => formatMoney(Math.round(v), sym)}
+                />
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <SwingIndicator
+                  current={financials.revenueMinor}
+                  previous={prevFinancials.revenueMinor}
+                  suffix="prior"
+                />
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                  · {financials.salesCount} txns
+                </span>
+              </div>
+              {isSuperAdmin && activeBranch && (
+                <p className="text-[11px] leading-snug font-medium text-emerald-700 dark:text-emerald-400 mt-0.5 font-mono tabular-nums">
+                  {activeBranch.branchCode}: {formatMoney(branchFinancials.revenueMinor, sym)} ({branchFinancials.shareOfOrgPct}%)
+                </p>
+              )}
+            </div>
+            <div className="h-9 mt-2.5">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={salesTrendData}>
+                  <defs>
+                    <linearGradient id="kpiRevGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#059669" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                  <Area
+                    type="monotone"
+                    dataKey="revenue"
+                    name="Revenue"
+                    stroke="#059669"
+                    strokeWidth={2}
+                    fill="url(#kpiRevGrad)"
+                    isAnimationActive
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.div>
+
+          {/* KPI 2: Gross Profit & Margin */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, delay: 0.08, ease: CORP_EASE }}
+            className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-3.5 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+          >
+            <div>
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                <span className="text-xs font-semibold">Gross Profit &amp; Margin</span>
+                <span className="w-6 h-6 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                  <BarChart2 className="w-3.5 h-3.5" />
+                </span>
+              </div>
+              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5">
+                <AnimatedCounter
+                  value={financials.grossProfitMinor}
+                  formatter={(v) => formatMoney(Math.round(v), sym)}
+                />
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <SwingIndicator
+                  current={financials.grossProfitMinor}
+                  previous={prevFinancials.grossProfitMinor}
+                  suffix="prior"
+                />
+                <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 font-mono tabular-nums">
+                  · {financials.grossMarginPct}% margin
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+                Net Operating: {formatMoney(financials.netProfitMinor, sym)}
+              </p>
+            </div>
+            <div className="h-9 mt-2.5">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={salesTrendData}>
+                  <defs>
+                    <linearGradient id="kpiProfitGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                  <Area
+                    type="monotone"
+                    dataKey="grossProfit"
+                    name="Gross Profit"
+                    stroke="#4F46E5"
+                    strokeWidth={2}
+                    fill="url(#kpiProfitGrad)"
+                    isAnimationActive
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.div>
+
+          {/* KPI 3: Approved Expenses */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, delay: 0.12, ease: CORP_EASE }}
+            className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-3.5 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+          >
+            <div>
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                <span className="text-xs font-semibold">Approved Expenses</span>
+                <span className="w-6 h-6 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <Wallet className="w-3.5 h-3.5" />
+                </span>
+              </div>
+              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5">
+                <AnimatedCounter
+                  value={financials.expensesMinor}
+                  formatter={(v) => formatMoney(Math.round(v), sym)}
+                />
+              </p>
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <SwingIndicator
+                  current={financials.expensesMinor}
+                  previous={prevFinancials.expensesMinor}
+                  inverse
+                  suffix="prior"
+                />
+              </div>
+              <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                Pending: {pendingApprovals.expenses} expenses · {pendingApprovals.refunds} refunds
+              </p>
+            </div>
+            <div className="h-9 mt-2.5">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={salesTrendData.slice(-14)}>
+                  <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                  <Bar
+                    dataKey="expenses"
+                    name="Expenses"
+                    fill="#D97706"
+                    radius={[2, 2, 0, 0]}
+                    isAnimationActive
+                  />
                 </BarChart>
               </ResponsiveContainer>
             </div>
+          </motion.div>
 
-            {!isSuperAdmin && cashierLeaderboard.length > 0 && (
-              <div className="space-y-1.5 border-t border-slate-100 pt-3">
-                {cashierLeaderboard.slice(0, 3).map((c) => (
-                  <div key={c.name} className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-slate-700 truncate">
-                      {c.name} · {c.count} sales
-                    </span>
-                    <span className="font-mono font-semibold text-emerald-700 tabular-nums shrink-0">
-                      {formatMoney(c.totalMinor, sym)}
-                    </span>
-                  </div>
-                ))}
+          {/* KPI 4: Organization Footprint / Inventory Valuation */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, delay: 0.16, ease: CORP_EASE }}
+            className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-3.5 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+          >
+            <div>
+              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+                <span className="text-xs font-semibold">
+                  {isSuperAdmin ? 'Organization Footprint' : 'Branch Inventory Valuation'}
+                </span>
+                <span className="w-6 h-6 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  {isSuperAdmin ? <Building className="w-3.5 h-3.5" /> : <Package className="w-3.5 h-3.5" />}
+                </span>
               </div>
-            )}
-          </div>
-        </motion.div>
-      </div>
-
-      {/* Colorized Payment Mix & Category Catalog Distribution with Donut Charts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.24, ease: CARD_EASE }}
-          className="bg-white border border-slate-200 rounded-xl overflow-hidden"
-        >
-          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-md bg-violet-50 text-violet-600 flex items-center justify-center shrink-0">
-                <CreditCard className="w-3.5 h-3.5" />
-              </span>
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">Payment Method Mix</h3>
-                <p className="text-[11px] text-slate-500">Settlement share across completed sales</p>
-              </div>
+              {isSuperAdmin ? (
+                <>
+                  <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5">
+                    {branches.filter((b) => b.status === 'active').length} / {branches.length} Branches
+                  </p>
+                  <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                    {users.length} staff · Stock: {formatMoney(financials.inventoryValuationMinor, sym)}
+                  </p>
+                  <p className="text-[11px] text-indigo-700 dark:text-indigo-400 mt-0.5 font-mono tabular-nums">
+                    Avg Basket: {formatMoney(financials.aovMinor, sym)}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5">
+                    <AnimatedCounter
+                      value={financials.inventoryValuationMinor}
+                      formatter={(v) => formatMoney(Math.round(v), sym)}
+                    />
+                  </p>
+                  <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                    {branchLowStockAlerts.length} low-stock SKU alert(s)
+                  </p>
+                  <p className="text-[11px] text-indigo-700 dark:text-indigo-400 mt-0.5 font-mono tabular-nums">
+                    Avg Basket: {formatMoney(financials.aovMinor, sym)}
+                  </p>
+                </>
+              )}
             </div>
-            <Link to="/reports" className="text-xs font-medium text-indigo-700 hover:underline">
-              Full Analytics
-            </Link>
-          </div>
-
-          <div className="p-4 flex flex-col sm:flex-row items-center gap-4">
-            <div className="w-28 h-28 shrink-0">
+            <div className="h-9 mt-2.5">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={
-                      paymentMixData.length > 0
-                        ? paymentMixData
-                        : [{ label: 'No Sales', value: 1, hex: '#E2E8F0' }]
-                    }
-                    dataKey="value"
-                    nameKey="label"
-                    innerRadius={28}
-                    outerRadius={46}
-                    paddingAngle={paymentMixData.length > 1 ? 3 : 0}
+                <BarChart
+                  data={
+                    isSuperAdmin
+                      ? branchChartData.map((b) => ({ name: b.name, metric: b.stockValue }))
+                      : categoryDistribution.length > 0
+                        ? categoryDistribution.map((c) => ({ name: c.name, metric: c.units }))
+                        : [{ name: 'Stock', metric: 0 }]
+                  }
+                >
+                  <Bar
+                    dataKey="metric"
+                    fill="#0284C7"
+                    radius={[2, 2, 0, 0]}
                     isAnimationActive
-                  >
-                    {(paymentMixData.length > 0
-                      ? paymentMixData
-                      : [{ label: 'No Sales', value: 1, hex: '#E2E8F0' }]
-                    ).map((entry) => (
-                      <Cell key={entry.label} fill={entry.hex} />
-                    ))}
-                  </Pie>
-                  {paymentMixData.length > 0 && <Tooltip />}
-                </PieChart>
+                  />
+                </BarChart>
               </ResponsiveContainer>
             </div>
+          </motion.div>
+        </div>
 
-            <div className="flex-1 w-full space-y-2">
-              {paymentMixData.length === 0 ? (
-                <p className="text-xs text-slate-500">
-                  No completed transactions in the selected range yet.
-                </p>
-              ) : (
-                paymentMixData.map((pm) => {
-                  const style = PAYMENT_STYLES[pm.method] || {
-                    label: pm.method,
-                    bar: 'bg-slate-600',
-                    dot: 'text-slate-700',
-                    hex: '#64748B',
-                  };
-                  return (
-                    <div key={pm.method} className="space-y-1.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className={`font-semibold ${style.dot}`}>
-                          {style.label} ·{' '}
-                          <span className="font-normal text-slate-500">{pm.count} txn(s)</span>
+        {/* Flagship Charts Row: Interactive Switchable Main Chart + Branch/Staff Leaderboard */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <CorporateChartCard
+            className="lg:col-span-2"
+            title={
+              mainChartView === 'trajectory'
+                ? 'Revenue, Gross Profit & Expenses Flow'
+                : mainChartView === 'swing'
+                  ? 'Daily Net Operating Swing (Profit − Expenses)'
+                  : 'Revenue Volume & Gross Margin %'
+            }
+            subtitle={
+              financials.salesCount > 0
+                ? `Real-time performance curve (${organization?.currency || 'GHS'})`
+                : `Timeline baseline (${organization?.currency || 'GHS'}) — awaiting sales in this window`
+            }
+            rightSlot={
+              <AnimatedSegmentedControl
+                layoutId="dashMainChartMode"
+                value={mainChartView}
+                onChange={setMainChartView}
+                options={[
+                  { key: 'trajectory', label: 'Flow' },
+                  { key: 'swing', label: 'Net Swing' },
+                  { key: 'margin', label: 'Margin %' },
+                ]}
+              />
+            }
+            delay={0.18}
+          >
+            <div className="px-4 pt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400">
+              {mainChartView === 'trajectory' && (
+                <div className="flex items-center gap-4">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600" />
+                    Revenue
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-indigo-600" />
+                    Gross Profit
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-amber-500" />
+                    Expenses
+                  </span>
+                </div>
+              )}
+              {mainChartView === 'swing' && (
+                <div className="flex items-center gap-4">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />
+                    Positive Net Day
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-rose-500" />
+                    Deficit / Expense-Heavy Day
+                  </span>
+                </div>
+              )}
+              {mainChartView === 'margin' && (
+                <div className="flex items-center gap-4">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-indigo-600" />
+                    Revenue Volume ({sym})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />
+                    Gross Margin %
+                  </span>
+                </div>
+              )}
+              <span className="font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                Net: {formatMoney(financials.netProfitMinor, sym)}
+              </span>
+            </div>
+
+            <div className="p-4 h-64">
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={mainChartView}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.18, ease: CORP_EASE }}
+                  className="w-full h-full"
+                >
+                  {mainChartView === 'trajectory' && (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={salesTrendData}>
+                        <defs>
+                          <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#059669" stopOpacity={0.32} />
+                            <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
+                          </linearGradient>
+                          <linearGradient id="profitGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.26} />
+                            <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.01} />
+                          </linearGradient>
+                          <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#D97706" stopOpacity={0.2} />
+                            <stop offset="95%" stopColor="#D97706" stopOpacity={0.01} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
+                        <XAxis dataKey="date" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                        <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} />
+                        <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                        <Area
+                          type="monotone"
+                          dataKey="revenue"
+                          name={`Revenue (${sym})`}
+                          stroke="#059669"
+                          fill="url(#revGrad)"
+                          strokeWidth={2.5}
+                          isAnimationActive
+                          animationDuration={600}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="grossProfit"
+                          name={`Gross Profit (${sym})`}
+                          stroke="#4F46E5"
+                          fill="url(#profitGrad)"
+                          strokeWidth={2}
+                          isAnimationActive
+                          animationDuration={700}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="expenses"
+                          name={`Expenses (${sym})`}
+                          stroke="#D97706"
+                          fill="url(#expGrad)"
+                          strokeWidth={1.75}
+                          isAnimationActive
+                          animationDuration={750}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  )}
+
+                  {mainChartView === 'swing' && (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={salesTrendData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
+                        <XAxis dataKey="date" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                        <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} />
+                        <ReferenceLine y={0} stroke={isDark ? '#475569' : '#94A3B8'} strokeWidth={1.25} />
+                        <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                        <Bar
+                          dataKey="netSwing"
+                          name={`Net Operating Swing (${sym})`}
+                          radius={[4, 4, 4, 4]}
+                          isAnimationActive
+                          animationDuration={550}
+                        >
+                          {salesTrendData.map((entry) => (
+                            <Cell
+                              key={entry.date}
+                              fill={entry.netSwing >= 0 ? '#10B981' : '#F43F5E'}
+                            />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+
+                  {mainChartView === 'margin' && (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <ComposedChart data={salesTrendData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
+                        <XAxis dataKey="date" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                        <YAxis yAxisId="left" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                        <YAxis
+                          yAxisId="right"
+                          orientation="right"
+                          domain={[0, 100]}
+                          tick={chartAxisTick}
+                          axisLine={false}
+                          tickLine={false}
+                          unit="%"
+                        />
+                        <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                        <Bar
+                          yAxisId="left"
+                          dataKey="revenue"
+                          name={`Revenue (${sym})`}
+                          fill="#4F46E5"
+                          radius={[4, 4, 0, 0]}
+                          barSize={18}
+                          isAnimationActive
+                        />
+                        <Line
+                          yAxisId="right"
+                          type="monotone"
+                          dataKey="marginPct"
+                          name="Gross Margin %"
+                          stroke="#10B981"
+                          strokeWidth={2.5}
+                          dot={{ r: 2.5, fill: '#10B981' }}
+                          isAnimationActive
+                        />
+                      </ComposedChart>
+                    </ResponsiveContainer>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </CorporateChartCard>
+
+          <CorporateChartCard
+            title={isSuperAdmin ? 'Branch Revenue Comparison' : 'Cashier Sales Performance'}
+            subtitle={
+              isSuperAdmin
+                ? 'Click a branch below to switch spotlight'
+                : cashierLeaderboard.length > 0
+                  ? 'Top staff by processed sales'
+                  : 'Recent daily branch volume'
+            }
+            delay={0.22}
+          >
+            <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+              <div className="h-44">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={secondaryBarData}>
+                    <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
+                    <XAxis dataKey="name" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} />
+                    <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                    <Bar
+                      dataKey="revenue"
+                      name={`Revenue (${sym})`}
+                      radius={[4, 4, 0, 0]}
+                      isAnimationActive
+                    >
+                      {secondaryBarData.map((entry, idx) => {
+                        const isSelectedBranch =
+                          isSuperAdmin &&
+                          'branchId' in entry &&
+                          entry.branchId === activeBranchId;
+                        return (
+                          <Cell
+                            key={entry.name}
+                            fill={isSelectedBranch ? '#0D9488' : BAR_PALETTE[idx % BAR_PALETTE.length]}
+                            stroke={isSelectedBranch ? (isDark ? '#F1F5F9' : '#0F172A') : undefined}
+                            strokeWidth={isSelectedBranch ? 1.5 : 0}
+                          />
+                        );
+                      })}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+
+              {isSuperAdmin && branchChartData.length > 0 && (
+                <div className="space-y-1 border-t border-slate-100 dark:border-slate-800 pt-2.5">
+                  {branchChartData.slice(0, 4).map((b) => {
+                    const isCurrent = b.branchId === activeBranchId;
+                    return (
+                      <button
+                        key={b.branchId}
+                        type="button"
+                        onClick={() => void setActiveBranchId(b.branchId)}
+                        className={`w-full flex items-center justify-between text-xs px-2 py-1 rounded-md transition-colors ${
+                          isCurrent
+                            ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-200 font-semibold'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        <span className="truncate">
+                          {b.name} · {b.salesCount} txns
                         </span>
-                        <span className="font-mono font-semibold text-slate-900 tabular-nums">
-                          {formatMoney(pm.totalMinor, sym)} ({pm.pct}%)
+                        <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+                          {formatMoney(b.revenueMinor, sym)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {!isSuperAdmin && cashierLeaderboard.length > 0 && (
+                <div className="space-y-1.5 border-t border-slate-100 dark:border-slate-800 pt-3">
+                  {cashierLeaderboard.slice(0, 3).map((c) => (
+                    <div key={c.name} className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-slate-700 dark:text-slate-300 truncate">
+                        {c.name} · {c.count} sales
+                      </span>
+                      <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+                        {formatMoney(c.totalMinor, sym)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </CorporateChartCard>
+        </div>
+
+        {/* 3-Column Insights Row: Payment Mix Donut, Hourly Velocity Curve, Category Coverage Donut */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          <CorporateChartCard
+            title="Payment Method Mix"
+            subtitle="Settlement share across completed sales"
+            icon={
+              <span className="w-6 h-6 rounded-md bg-violet-50 dark:bg-violet-950/60 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0">
+                <CreditCard className="w-3.5 h-3.5" />
+              </span>
+            }
+            rightSlot={
+              <Link
+                to="/reports"
+                className="text-xs font-medium text-indigo-700 dark:text-indigo-400 hover:underline whitespace-nowrap"
+              >
+                Full Analytics
+              </Link>
+            }
+            delay={0.24}
+          >
+            <div className="p-4 flex flex-col sm:flex-row items-center gap-4">
+              <div className="w-28 h-28 shrink-0 relative">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={
+                        paymentMixData.length > 0
+                          ? paymentMixData
+                          : [{ label: 'No Sales', value: 1, hex: emptyPieFill }]
+                      }
+                      dataKey="value"
+                      nameKey="label"
+                      innerRadius={32}
+                      outerRadius={48}
+                      paddingAngle={paymentMixData.length > 1 ? 3 : 0}
+                      isAnimationActive
+                    >
+                      {(paymentMixData.length > 0
+                        ? paymentMixData
+                        : [{ label: 'No Sales', value: 1, hex: emptyPieFill }]
+                      ).map((entry) => (
+                        <Cell key={entry.label} fill={entry.hex} stroke="none" />
+                      ))}
+                    </Pie>
+                    {paymentMixData.length > 0 && (
+                      <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                    )}
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-xs font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                    {financials.salesCount}
+                  </span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400">txns</span>
+                </div>
+              </div>
+
+              <div className="flex-1 w-full space-y-2">
+                {paymentMixData.length === 0 ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    No completed transactions in the selected range yet.
+                  </p>
+                ) : (
+                  paymentMixData.map((pm) => {
+                    const style = PAYMENT_STYLES[pm.method] || {
+                      label: pm.method,
+                      bar: 'bg-slate-600',
+                      dot: 'text-slate-700 dark:text-slate-300',
+                      hex: '#64748B',
+                    };
+                    return (
+                      <div key={pm.method} className="space-y-1">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className={`font-semibold ${style.dot}`}>
+                            {style.label} ·{' '}
+                            <span className="font-normal text-slate-500 dark:text-slate-400">{pm.count}</span>
+                          </span>
+                          <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
+                            {formatMoney(pm.totalMinor, sym)} ({pm.pct}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                          <motion.div
+                            initial={{ scaleX: 0 }}
+                            animate={{ scaleX: Math.max(0.03, pm.pct / 100) }}
+                            transition={{ duration: 0.55, ease: CORP_EASE }}
+                            style={{ transformOrigin: 'left' }}
+                            className={`h-full rounded-full ${style.bar}`}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </CorporateChartCard>
+
+          <CorporateChartCard
+            title="Peak Operating Hours"
+            subtitle="Hourly revenue & ticket velocity"
+            icon={
+              <span className="w-6 h-6 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                <Clock className="w-3.5 h-3.5" />
+              </span>
+            }
+            delay={0.26}
+          >
+            <div className="p-4 h-44">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={hourlyTrafficData}>
+                  <defs>
+                    <linearGradient id="hourlyAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#0284C7" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#0284C7" stopOpacity={0.02} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
+                  <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
+                  <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} />
+                  <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                  <Area
+                    type="monotone"
+                    dataKey="revenue"
+                    name={`Revenue (${sym})`}
+                    stroke="#0284C7"
+                    fill="url(#hourlyAreaGrad)"
+                    strokeWidth={2}
+                    isAnimationActive
+                  />
+                  <Bar
+                    dataKey="txCount"
+                    name="Receipts"
+                    fill="#4F46E5"
+                    radius={[3, 3, 0, 0]}
+                    barSize={8}
+                    isAnimationActive
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+          </CorporateChartCard>
+
+          <CorporateChartCard
+            className="md:col-span-2 xl:col-span-1"
+            title="Catalog by Category"
+            subtitle={`${categories.length} category group(s) · Active SKUs`}
+            icon={
+              <span className="w-6 h-6 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <Tags className="w-3.5 h-3.5" />
+              </span>
+            }
+            rightSlot={
+              <Link
+                to="/categories"
+                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 dark:text-indigo-400 hover:underline whitespace-nowrap"
+              >
+                Manage <ArrowRight className="w-3 h-3" />
+              </Link>
+            }
+            delay={0.28}
+          >
+            <div className="p-4 flex flex-col sm:flex-row items-center gap-4">
+              <div className="w-28 h-28 shrink-0 relative">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={
+                        categoryDistribution.length > 0
+                          ? categoryDistribution
+                          : [{ name: 'No SKUs', skuCount: 1, hex: emptyPieFill }]
+                      }
+                      dataKey="skuCount"
+                      nameKey="name"
+                      innerRadius={32}
+                      outerRadius={48}
+                      paddingAngle={categoryDistribution.length > 1 ? 3 : 0}
+                      isAnimationActive
+                    >
+                      {(categoryDistribution.length > 0
+                        ? categoryDistribution
+                        : [{ name: 'No SKUs', skuCount: 1, hex: emptyPieFill }]
+                      ).map((entry) => (
+                        <Cell key={entry.name} fill={entry.hex} stroke="none" />
+                      ))}
+                    </Pie>
+                    {categoryDistribution.length > 0 && (
+                      <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                    )}
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-xs font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                    {products.filter((p) => p.status === 'active').length}
+                  </span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400">SKUs</span>
+                </div>
+              </div>
+
+              <div className="flex-1 w-full space-y-2">
+                {categoryDistribution.length === 0 ? (
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Add categories and products to visualize catalog coverage.
+                  </p>
+                ) : (
+                  categoryDistribution.map((cat, idx) => (
+                    <div key={cat.id} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                          {cat.name}
+                        </span>
+                        <span className="font-mono text-slate-600 dark:text-slate-400 tabular-nums shrink-0">
+                          {cat.skuCount} SKUs · {cat.units} u
                         </span>
                       </div>
-                      <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                         <motion.div
                           initial={{ scaleX: 0 }}
-                          animate={{ scaleX: Math.max(0.03, pm.pct / 100) }}
-                          transition={{ duration: 0.55, ease: CARD_EASE }}
+                          animate={{ scaleX: cat.widthRatio / 100 }}
+                          transition={{ duration: 0.55, delay: idx * 0.04, ease: CORP_EASE }}
                           style={{ transformOrigin: 'left' }}
-                          className={`h-full rounded-full ${style.bar}`}
+                          className={`h-full rounded-full ${CATEGORY_BAR_COLORS[idx % CATEGORY_BAR_COLORS.length]}`}
                         />
                       </div>
                     </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        </motion.div>
-
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.26, ease: CARD_EASE }}
-          className="bg-white border border-slate-200 rounded-xl overflow-hidden"
-        >
-          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-md bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-                <Tags className="w-3.5 h-3.5" />
-              </span>
-              <div>
-                <h3 className="text-sm font-semibold text-slate-900">Catalog by Category</h3>
-                <p className="text-[11px] text-slate-500">
-                  {categories.length} category group(s) · Active SKUs &amp; branch units
-                </p>
+                  ))
+                )}
               </div>
             </div>
-            <Link
-              to="/categories"
-              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline"
-            >
-              Manage Categories <ArrowRight className="w-3 h-3" />
-            </Link>
-          </div>
+          </CorporateChartCard>
+        </div>
 
-          <div className="p-4 flex flex-col sm:flex-row items-center gap-4">
-            <div className="w-28 h-28 shrink-0">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={
-                      categoryDistribution.length > 0
-                        ? categoryDistribution
-                        : [{ name: 'No SKUs', skuCount: 1, hex: '#E2E8F0' }]
-                    }
-                    dataKey="skuCount"
-                    nameKey="name"
-                    innerRadius={28}
-                    outerRadius={46}
-                    paddingAngle={categoryDistribution.length > 1 ? 3 : 0}
-                    isAnimationActive
-                  >
-                    {(categoryDistribution.length > 0
-                      ? categoryDistribution
-                      : [{ name: 'No SKUs', skuCount: 1, hex: '#E2E8F0' }]
-                    ).map((entry) => (
-                      <Cell key={entry.name} fill={entry.hex} />
-                    ))}
-                  </Pie>
-                  {categoryDistribution.length > 0 && <Tooltip />}
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-
-            <div className="flex-1 w-full space-y-2">
-              {categoryDistribution.length === 0 ? (
-                <p className="text-xs text-slate-500">
-                  Add categories and products to visualize catalog coverage.
-                </p>
-              ) : (
-                categoryDistribution.map((cat, idx) => (
-                  <div key={cat.id} className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-800 truncate">{cat.name}</span>
-                      <span className="font-mono text-slate-600 tabular-nums shrink-0">
-                        {cat.skuCount} SKUs · {cat.units} units
-                      </span>
-                    </div>
-                    <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                      <motion.div
-                        initial={{ scaleX: 0 }}
-                        animate={{ scaleX: cat.widthRatio / 100 }}
-                        transition={{ duration: 0.55, delay: idx * 0.04, ease: CARD_EASE }}
-                        style={{ transformOrigin: 'left' }}
-                        className={`h-full rounded-full ${CATEGORY_BAR_COLORS[idx % CATEGORY_BAR_COLORS.length]}`}
-                      />
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </motion.div>
-      </div>
-
-      {/* Bottom Tables: Low Stock Alerts & Recent Transactions */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.28, ease: CARD_EASE }}
-          className="bg-white border border-slate-200 rounded-xl overflow-hidden"
-        >
-          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-md bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+        {/* Bottom Tables: Low Stock Alerts & Recent Transactions */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <CorporateChartCard
+            title="Low-Stock Alerts"
+            icon={
+              <span className="w-6 h-6 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-3.5 h-3.5" />
               </span>
-              <h3 className="text-sm font-semibold text-slate-900">Low-Stock Alerts</h3>
-            </div>
-            <Link
-              to="/inventory"
-              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline"
-            >
-              Manage Stock <ArrowRight className="w-3 h-3" />
-            </Link>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="text-left px-4 py-2 font-medium">Product</th>
-                  <th className="text-left px-4 py-2 font-medium">Branch</th>
-                  <th className="text-right px-4 py-2 font-medium">Available</th>
-                  <th className="text-right px-4 py-2 font-medium">Reorder</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {lowStockItems.map((item) => (
-                  <tr key={item.key} className="hover:bg-amber-50/30 transition-colors">
-                    <td className="px-4 py-2">
-                      <p className="text-xs font-medium text-slate-900">{item.productName}</p>
-                      <p className="text-[11px] font-mono text-slate-400">{item.sku}</p>
-                    </td>
-                    <td className="px-4 py-2 text-xs text-slate-600">
-                      {item.branchName} ({item.branchCode})
-                    </td>
-                    <td className="px-4 py-2 text-right font-mono text-xs font-semibold text-rose-700 tabular-nums">
-                      {item.quantityAvailable}
-                    </td>
-                    <td className="px-4 py-2 text-right font-mono text-xs text-slate-500 tabular-nums">
-                      {item.minimumThreshold}
-                    </td>
-                  </tr>
-                ))}
-                {lowStockItems.length === 0 && (
+            }
+            rightSlot={
+              <Link
+                to="/inventory"
+                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 dark:text-indigo-400 hover:underline whitespace-nowrap"
+              >
+                Manage Stock <ArrowRight className="w-3 h-3" />
+              </Link>
+            }
+            delay={0.3}
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <td colSpan={4} className="px-4 py-6 text-center text-xs text-slate-500">
-                      All monitored products are above reorder thresholds.
-                    </td>
+                    <th className="text-left px-4 py-2 font-medium">Product</th>
+                    <th className="text-left px-4 py-2 font-medium">Branch</th>
+                    <th className="text-right px-4 py-2 font-medium">Available</th>
+                    <th className="text-right px-4 py-2 font-medium">Reorder</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </motion.div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {lowStockItems.map((item) => (
+                    <tr
+                      key={item.key}
+                      className="hover:bg-amber-50/30 dark:hover:bg-amber-950/20 transition-colors"
+                    >
+                      <td className="px-4 py-2">
+                        <p className="text-xs font-medium text-slate-900 dark:text-slate-100">
+                          {item.productName}
+                        </p>
+                        <p className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                          {item.sku}
+                        </p>
+                      </td>
+                      <td className="px-4 py-2 text-xs text-slate-600 dark:text-slate-400">
+                        {item.branchName} ({item.branchCode})
+                      </td>
+                      <td className="px-4 py-2 text-right font-mono text-xs font-semibold text-rose-700 dark:text-rose-400 tabular-nums">
+                        {item.quantityAvailable}
+                      </td>
+                      <td className="px-4 py-2 text-right font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        {item.minimumThreshold}
+                      </td>
+                    </tr>
+                  ))}
+                  {lowStockItems.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                        All monitored products are above reorder thresholds.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </CorporateChartCard>
 
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.3, ease: CARD_EASE }}
-          className="bg-white border border-slate-200 rounded-xl overflow-hidden"
-        >
-          <div className="px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="w-6 h-6 rounded-md bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+          <CorporateChartCard
+            title="Recent Transactions"
+            icon={
+              <span className="w-6 h-6 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                 <Users className="w-3.5 h-3.5" />
               </span>
-              <h3 className="text-sm font-semibold text-slate-900">Recent Transactions</h3>
-            </div>
-            <Link
-              to="/sales"
-              className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 hover:underline"
-            >
-              View All <ArrowRight className="w-3 h-3" />
-            </Link>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500 border-b border-slate-200">
-                <tr>
-                  <th className="text-left px-4 py-2 font-medium">Receipt</th>
-                  <th className="text-left px-4 py-2 font-medium">Cashier</th>
-                  <th className="text-left px-4 py-2 font-medium">Method</th>
-                  <th className="text-right px-4 py-2 font-medium">Total</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {scopedSales.slice(0, 8).map((s) => (
-                  <tr key={s.saleId} className="hover:bg-sky-50/30 transition-colors">
-                    <td className="px-4 py-2 font-mono text-xs font-medium text-slate-900">
-                      {s.transactionNumber}
-                    </td>
-                    <td className="px-4 py-2 text-xs text-slate-600">{s.cashierName || 'Staff'}</td>
-                    <td className="px-4 py-2 text-xs capitalize text-slate-600">
-                      {s.paymentMethod.replace('_', ' ')}
-                    </td>
-                    <td className="px-4 py-2 text-right font-mono text-xs font-semibold text-emerald-700 tabular-nums">
-                      {formatMoney(s.totalMinor, sym)}
-                    </td>
-                  </tr>
-                ))}
-                {scopedSales.length === 0 && (
+            }
+            rightSlot={
+              <Link
+                to="/sales"
+                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 dark:text-indigo-400 hover:underline whitespace-nowrap"
+              >
+                View All <ArrowRight className="w-3 h-3" />
+              </Link>
+            }
+            delay={0.32}
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <td colSpan={4} className="px-4 py-6 text-center text-xs text-slate-500">
-                      No completed sales in the selected range.
-                    </td>
+                    <th className="text-left px-4 py-2 font-medium">Receipt</th>
+                    <th className="text-left px-4 py-2 font-medium">Cashier</th>
+                    <th className="text-left px-4 py-2 font-medium">Method</th>
+                    <th className="text-right px-4 py-2 font-medium">Total</th>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </motion.div>
-      </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {scopedSales.slice(0, 8).map((s) => (
+                    <tr
+                      key={s.saleId}
+                      className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                    >
+                      <td className="px-4 py-2 font-mono text-xs font-medium text-slate-900 dark:text-slate-100">
+                        {s.transactionNumber}
+                      </td>
+                      <td className="px-4 py-2 text-xs text-slate-600 dark:text-slate-400">
+                        {s.cashierName || 'Staff'}
+                      </td>
+                      <td className="px-4 py-2 text-xs capitalize text-slate-600 dark:text-slate-400">
+                        {s.paymentMethod.replace('_', ' ')}
+                      </td>
+                      <td className="px-4 py-2 text-right font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        {formatMoney(s.totalMinor, sym)}
+                      </td>
+                    </tr>
+                  ))}
+                  {scopedSales.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                        No completed sales in the selected range.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </CorporateChartCard>
+        </div>
       </div>
     </MotionConfig>
   );

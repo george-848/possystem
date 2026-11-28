@@ -281,17 +281,17 @@ export default function BillingPage() {
   return (
     <div className="space-y-4">
       {/* Header & Current Subscription Strip */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/50 text-indigo-700 dark:text-indigo-400 flex items-center justify-center">
               <Crown className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900 font-display">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
                 Subscription Plan &amp; Billing
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Manage entitlements, branch &amp; terminal quotas, Paystack &amp; Ghana Mobile Money renewals.
               </p>
             </div>
@@ -299,24 +299,24 @@ export default function BillingPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <div className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200">
-            <p className="text-slate-500">Active Plan</p>
-            <p className="text-sm font-bold text-slate-900">
+          <div className="px-3.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+            <p className="text-slate-500 dark:text-slate-400">Active Plan</p>
+            <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
               {entitlements.plan.name}{' '}
-              <span className="font-normal text-slate-500 capitalize">
+              <span className="font-normal text-slate-500 dark:text-slate-400 capitalize">
                 ({entitlements.billingCycle})
               </span>
             </p>
           </div>
-          <div className="px-3.5 py-2 rounded-lg bg-slate-50 border border-slate-200">
-            <p className="text-slate-500">Subscription Status</p>
+          <div className="px-3.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+            <p className="text-slate-500 dark:text-slate-400">Subscription Status</p>
             <p
               className={`text-sm font-bold capitalize ${
                 entitlements.effectiveStatus === 'active' || entitlements.effectiveStatus === 'trial'
-                  ? 'text-emerald-700'
+                  ? 'text-emerald-700 dark:text-emerald-400'
                   : entitlements.effectiveStatus === 'grace_period'
-                    ? 'text-amber-700'
-                    : 'text-rose-700'
+                    ? 'text-amber-700 dark:text-amber-400'
+                    : 'text-rose-700 dark:text-rose-400'
               }`}
             >
               {entitlements.effectiveStatus.replace('_', ' ')}
@@ -329,7 +329,7 @@ export default function BillingPage() {
             </p>
           </div>
           {subscription?.pendingPlanId && (
-            <div className="px-3.5 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+            <div className="px-3.5 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200">
               <p className="font-semibold">Scheduled Change</p>
               <p className="capitalize">
                 Switches to {subscription.pendingPlanId.replace('_', ' ')} at period end
@@ -349,9 +349,9 @@ export default function BillingPage() {
 
       {/* Active Temporary Overrides */}
       {safeOverrides.length > 0 && (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-start gap-2.5">
-          <Sparkles className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-          <div className="text-xs text-emerald-950 space-y-1">
+        <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-lg p-3.5 flex items-start gap-2.5">
+          <Sparkles className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+          <div className="text-xs text-emerald-950 dark:text-emerald-200 space-y-1">
             <p className="font-semibold">Active Platform Entitlement Overrides</p>
             {safeOverrides.map((ov) => (
               <p key={ov.overrideId}>
@@ -364,18 +364,18 @@ export default function BillingPage() {
       )}
 
       {/* Paystack Checkout Options & Verification Box */}
-      <div className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs font-semibold text-slate-700">Billing Cycle:</span>
-            <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Billing Cycle:</span>
+            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-800">
               <button
                 type="button"
                 onClick={() => setBillingCycle('monthly')}
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
                   billingCycle === 'monthly'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
                 Monthly
@@ -386,7 +386,7 @@ export default function BillingPage() {
                 className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
                   billingCycle === 'annual'
                     ? 'bg-emerald-600 text-white shadow-xs'
-                    : 'text-slate-600'
+                    : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
                 Annual (2 Months Free)
@@ -395,13 +395,13 @@ export default function BillingPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <span className="text-xs font-semibold text-slate-700">Payment Channel:</span>
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Payment Channel:</span>
             <select
               value={channel}
               onChange={(e) =>
                 setChannel(e.target.value as 'mobile_money' | 'card' | 'bank_transfer')
               }
-              className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg bg-white"
+              className="px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
             >
               <option value="mobile_money">Ghana Mobile Money (MoMo / Telecel / AT)</option>
               <option value="card">Visa / Mastercard (Paystack)</option>
@@ -411,7 +411,7 @@ export default function BillingPage() {
               <select
                 value={momoNetwork}
                 onChange={(e) => setMomoNetwork(e.target.value as 'mtn' | 'telecel' | 'airteltigo')}
-                className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-lg bg-white"
+                className="px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
               >
                 <option value="mtn">MTN Mobile Money</option>
                 <option value="telecel">Telecel Cash</option>
@@ -422,8 +422,8 @@ export default function BillingPage() {
         </div>
 
         {!paystackReady && (
-          <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+          <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
               Paystack gateway secret (`PAYSTACK_SECRET_KEY`) is not configured on this environment yet. Paid upgrades are blocked from frontend bypass; contact your Platform Admin or set server keys.
             </span>
@@ -431,12 +431,12 @@ export default function BillingPage() {
         )}
 
         {pendingCheckoutUrl && (
-          <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 flex flex-wrap items-center justify-between gap-3">
-            <div className="text-xs text-emerald-950">
+          <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-emerald-950 dark:text-emerald-200">
               <p className="font-bold">
                 Checkout initialized for {pendingCheckoutUrl.planName} ({pendingCheckoutUrl.reference})
               </p>
-              <p className="text-emerald-800 mt-0.5">
+              <p className="text-emerald-800 dark:text-emerald-300 mt-0.5">
                 Complete authorization on Paystack, then click Verify Payment Reference below (or wait for webhook confirmation).
               </p>
             </div>
@@ -453,18 +453,18 @@ export default function BillingPage() {
           </div>
         )}
 
-        <form onSubmit={(e) => void handleManualVerify(e)} className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+        <form onSubmit={(e) => void handleManualVerify(e)} className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
           <input
             type="text"
             value={verifyRefInput}
             onChange={(e) => setVerifyRefInput(e.target.value)}
             placeholder="Enter Paystack payment reference to verify..."
-            className="flex-1 min-w-[220px] px-3 py-2 text-xs font-mono border border-slate-200 rounded-lg"
+            className="flex-1 min-w-[220px] px-3 py-2 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
           />
           <button
             type="submit"
             disabled={verifyingRef || !verifyRefInput.trim()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-slate-200 bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-50"
           >
             {verifyingRef ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
             Verify Payment Reference
@@ -486,34 +486,34 @@ export default function BillingPage() {
           return (
             <div
               key={plan.planId}
-              className={`bg-white rounded-xl p-4 flex flex-col justify-between gap-3.5 border ${
-                isCurrent ? 'border-emerald-600 ring-1 ring-emerald-600' : 'border-slate-200'
+              className={`bg-white dark:bg-slate-900 rounded-lg p-4 flex flex-col justify-between gap-3.5 border ${
+                isCurrent ? 'border-indigo-600 dark:border-indigo-400 ring-1 ring-indigo-600 dark:ring-indigo-400' : 'border-slate-200 dark:border-slate-800'
               }`}
             >
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900 font-display">{plan.name}</h3>
-                    <p className="text-xs text-slate-500">{plan.tagline}</p>
+                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 font-display">{plan.name}</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">{plan.tagline}</p>
                   </div>
                   {isCurrent && (
-                    <span className="text-[11px] font-semibold text-emerald-700 shrink-0">
+                    <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 shrink-0">
                       Current
                     </span>
                   )}
                 </div>
 
                 <div>
-                  <p className="text-xl font-bold font-mono tabular-nums text-slate-900">
+                  <p className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
                     {formatMoney(priceMinor, 'GH₵')}
-                    <span className="text-xs font-sans font-normal text-slate-500">
+                    <span className="text-xs font-sans font-normal text-slate-500 dark:text-slate-400">
                       /{billingCycle === 'annual' ? 'yr' : 'mo'}
                     </span>
                   </p>
-                  <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">{plan.description}</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">{plan.description}</p>
                 </div>
 
-                <div className="border-t border-slate-100 pt-2.5 space-y-1 text-xs text-slate-700 font-mono">
+                <div className="border-t border-slate-100 dark:border-slate-800 pt-2.5 space-y-1 text-xs text-slate-700 dark:text-slate-300 font-mono">
                   <p>
                     Branches: <strong>{plan.limits.maxBranches ?? 'Custom / Unlimited'}</strong>
                   </p>
@@ -532,20 +532,20 @@ export default function BillingPage() {
                   </p>
                 </div>
 
-                <div className="border-t border-slate-100 pt-2.5 space-y-1">
+                <div className="border-t border-slate-100 dark:border-slate-800 pt-2.5 space-y-1">
                   {(() => {
                     const summary = getIncrementalPlanFeatures(plan, activePlans);
                     return (
                       <>
                         {summary.includedFromPlanName && (
-                          <p className="text-xs font-semibold text-emerald-700">
+                          <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">
                             All in {summary.includedFromPlanName}
                             {summary.additionalFeatures.length > 0 ? ', plus:' : ''}
                           </p>
                         )}
                         {summary.additionalFeatures.map((f) => (
-                          <p key={f.key} className="text-xs text-slate-700 flex items-start gap-1.5">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
+                          <p key={f.key} className="text-xs text-slate-700 dark:text-slate-300 flex items-start gap-1.5">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                             <span>{f.label}</span>
                           </p>
                         ))}
@@ -557,7 +557,7 @@ export default function BillingPage() {
 
               <div className="pt-1.5 space-y-2">
                 {!compat.compatible && (
-                  <p className="text-[11px] text-rose-700 bg-rose-50 border border-rose-200 rounded p-2">
+                  <p className="text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded p-2">
                     {compat.warnings[0]}
                   </p>
                 )}
@@ -567,7 +567,7 @@ export default function BillingPage() {
                   onClick={() => void handleSelectPlan(plan)}
                   className={`w-full py-2 px-3 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
                     isCurrent
-                      ? 'bg-slate-900 hover:bg-slate-800 text-white'
+                      ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
                       : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                   }`}
                 >
@@ -588,16 +588,16 @@ export default function BillingPage() {
       {/* Payments Ledger & Support Desk */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Payment History */}
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-emerald-700" />
-              <h3 className="text-sm font-semibold text-slate-900 font-display">Subscription Payment History</h3>
+              <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">Subscription Payment History</h3>
             </div>
             <button
               type="button"
               onClick={() => void loadHistory()}
-              className="text-xs text-slate-500 hover:text-slate-900 inline-flex items-center gap-1"
+              className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 inline-flex items-center gap-1"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingHistory ? 'animate-spin' : ''}`} />
               Refresh
@@ -606,7 +606,7 @@ export default function BillingPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                <tr className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400">
                   <th className="py-2.5 px-4">Reference</th>
                   <th className="py-2.5 px-4">Plan</th>
                   <th className="py-2.5 px-4">Channel</th>
@@ -614,33 +614,33 @@ export default function BillingPage() {
                   <th className="py-2.5 px-4">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                 {safePayments.map((pay) => (
-                  <tr key={pay.paymentId}>
-                    <td className="py-2.5 px-4 font-mono text-slate-800">
+                  <tr key={pay.paymentId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                    <td className="py-2.5 px-4 font-mono text-slate-800 dark:text-slate-200">
                       <div>{pay.reference}</div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-slate-400 dark:text-slate-500">
                         {formatDateTime(pay.createdAt)}
                       </div>
                     </td>
-                    <td className="py-2.5 px-4 capitalize">
+                    <td className="py-2.5 px-4 capitalize text-slate-700 dark:text-slate-300">
                       {pay.planId.replace('_', ' ')} ({pay.billingCycle})
                     </td>
-                    <td className="py-2.5 px-4 uppercase font-mono">
+                    <td className="py-2.5 px-4 uppercase font-mono text-slate-700 dark:text-slate-300">
                       {pay.channel.replace('_', ' ')}
                       {pay.mobileMoneyNetwork ? ` · ${pay.mobileMoneyNetwork}` : ''}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold">
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
                       {formatMoney(pay.amountMinor, 'GH₵')}
                     </td>
                     <td className="py-2.5 px-4">
                       <span
                         className={`font-semibold capitalize ${
                           pay.status === 'succeeded'
-                            ? 'text-emerald-700'
+                            ? 'text-emerald-700 dark:text-emerald-400'
                             : pay.status === 'failed'
-                              ? 'text-rose-700'
-                              : 'text-amber-700'
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : 'text-amber-700 dark:text-amber-400'
                         }`}
                       >
                         {pay.status}
@@ -650,7 +650,7 @@ export default function BillingPage() {
                 ))}
                 {safePayments.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400">
+                    <td colSpan={5} className="py-8 text-center text-slate-400 dark:text-slate-500">
                       No subscription payments recorded yet.
                     </td>
                   </tr>
@@ -661,16 +661,16 @@ export default function BillingPage() {
         </div>
 
         {/* Support Tickets */}
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <div className="flex items-center gap-2">
-              <HelpCircle className="w-4 h-4 text-emerald-700" />
-              <h3 className="text-sm font-semibold text-slate-900">
+              <HelpCircle className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
                 Platform Support &amp; Custom Plan Requests
               </h3>
             </div>
             {entitlements.features.priority_support && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                 <ShieldCheck className="w-3.5 h-3.5" /> Priority SLA
               </span>
             )}
@@ -685,7 +685,7 @@ export default function BillingPage() {
                     e.target.value as 'billing' | 'technical' | 'entitlements' | 'onboarding' | 'other'
                   )
                 }
-                className="px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"
+                className="px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
               >
                 <option value="billing">Billing &amp; Renewals</option>
                 <option value="entitlements">Plan Quotas &amp; Upgrades</option>
@@ -698,7 +698,7 @@ export default function BillingPage() {
                 onChange={(e) =>
                   setTicketPriority(e.target.value as 'low' | 'medium' | 'high' | 'urgent')
                 }
-                className="px-3 py-2 text-xs border border-slate-200 rounded-lg bg-white"
+                className="px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
               >
                 <option value="low">Low Priority</option>
                 <option value="medium">Medium Priority</option>
@@ -712,7 +712,7 @@ export default function BillingPage() {
               value={ticketSubject}
               onChange={(e) => setTicketSubject(e.target.value)}
               placeholder="Ticket subject..."
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
+              className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
             />
             <textarea
               rows={3}
@@ -720,7 +720,7 @@ export default function BillingPage() {
               value={ticketMessage}
               onChange={(e) => setTicketMessage(e.target.value)}
               placeholder="Describe your billing, quota, or deployment request..."
-              className="w-full px-3 py-2 text-xs border border-slate-200 rounded-lg"
+              className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
             />
             <div className="flex justify-end">
               <button
@@ -734,21 +734,21 @@ export default function BillingPage() {
           </form>
 
           {safeTickets.length > 0 && (
-            <div className="border-t border-slate-100 pt-3 space-y-2 max-h-48 overflow-y-auto">
+            <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2 max-h-48 overflow-y-auto">
               {safeTickets.map((t) => (
                 <div
                   key={t.ticketId}
-                  className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                  className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-lg text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900">{t.subject}</span>
-                    <span className="capitalize font-semibold text-emerald-700">
+                    <span className="font-semibold text-slate-900 dark:text-slate-100">{t.subject}</span>
+                    <span className="capitalize font-semibold text-indigo-700 dark:text-indigo-400">
                       {t.status.replace('_', ' ')}
                     </span>
                   </div>
-                  <p className="text-slate-600 mt-1">{t.message}</p>
+                  <p className="text-slate-600 dark:text-slate-400 mt-1">{t.message}</p>
                   {t.adminNotes && (
-                    <p className="text-emerald-800 bg-emerald-50 border border-emerald-200 rounded p-2 mt-2">
+                    <p className="text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded p-2 mt-2">
                       <strong>Platform Reply:</strong> {t.adminNotes}
                     </p>
                   )}

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { motion, MotionConfig } from 'motion/react';
 import { Building2, MailCheck, ShieldAlert, Store } from 'lucide-react';
+import { CORP_EASE } from '../components/AnalyticsPrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 
@@ -100,30 +102,49 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center p-6">
-      <div className="max-w-md w-full bg-white border border-slate-200 rounded-xl p-8">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
-            <Building2 className="w-5 h-5" />
+    <MotionConfig reducedMotion="user">
+      <div className="relative min-h-screen bg-[#F4F6FA] dark:bg-[#090E1A] flex items-center justify-center p-6 overflow-hidden">
+        {/* Subtle Corporate Architectural Grid Backdrop */}
+        <svg
+          className="pointer-events-none absolute inset-0 w-full h-full opacity-[0.35] dark:opacity-[0.14] text-slate-300 dark:text-slate-700"
+          aria-hidden="true"
+        >
+          <defs>
+            <pattern id="corp-login-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+              <path d="M 40 0 L 0 0 0 40" fill="none" stroke="currentColor" strokeWidth="0.75" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#corp-login-grid)" />
+        </svg>
+
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: CORP_EASE }}
+          className="relative z-10 max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-8 shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-none"
+        >
+          <div className="flex items-center gap-3 pb-5 mb-6 border-b border-slate-100 dark:border-slate-800">
+            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-indigo-600 to-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
+              <Building2 className="w-5 h-5" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display tracking-tight">
+                Multi-Branch POS System
+              </h1>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Enterprise Retail Operations &amp; Inventory Platform
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 font-display">
-              Multi-Branch POS System
-            </h1>
-            <p className="text-xs text-slate-500">
-              Multi-Tenant Retail Operations & Inventory SaaS Platform
-            </p>
-          </div>
-        </div>
 
         {/* Pending Staff Invitation Claim */}
         {firebaseUser && pendingInvitation && (
           <div className="space-y-4">
-            <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200">
-              <p className="text-sm font-semibold text-emerald-900">
+            <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50">
+              <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
                 Staff Invitation Found
               </p>
-              <p className="text-xs text-emerald-800 mt-1">
+              <p className="text-xs text-emerald-800 dark:text-emerald-300 mt-1">
                 You have been invited as <strong>{pendingInvitation.fullName}</strong> for{' '}
                 {pendingInvitation.branchIds.length} branch(es). Activate your account to enter
                 the POS workspace.
@@ -140,7 +161,7 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => void logout()}
-              className="w-full py-2 px-4 rounded-lg border border-slate-200 text-sm text-slate-600 hover:bg-slate-50"
+              className="w-full py-2 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-sm text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               Switch Account
             </button>
@@ -150,11 +171,11 @@ export function LoginPage() {
         {/* Suspended Account Guard */}
         {firebaseUser && userProfile?.accountStatus === 'suspended' && (
           <div className="space-y-4">
-            <div className="p-4 rounded-lg bg-rose-50 border border-rose-200 flex items-start gap-3">
-              <ShieldAlert className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+            <div className="p-4 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 flex items-start gap-3">
+              <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-semibold text-rose-900">Account Suspended</p>
-                <p className="text-xs text-rose-700 mt-1">
+                <p className="text-sm font-semibold text-rose-900 dark:text-rose-200">Account Suspended</p>
+                <p className="text-xs text-rose-700 dark:text-rose-300 mt-1">
                   Your account ({userProfile.email}) has been suspended by an administrator.
                   Contact Head Office to restore access.
                 </p>
@@ -163,7 +184,7 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => void logout()}
-              className="w-full py-2.5 px-4 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="w-full py-2.5 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               Sign Out
             </button>
@@ -176,13 +197,13 @@ export function LoginPage() {
           userProfile?.accountStatus !== 'suspended' &&
           (!userProfile || !userRole) && (
           <div className="space-y-4">
-            <div className="p-4 rounded-lg bg-emerald-50 border border-emerald-200 flex items-start gap-3">
-              <Store className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+            <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex items-start gap-3">
+              <Store className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-semibold text-emerald-950">
+                <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-200">
                   Start Your Retail Business Workspace
                 </p>
-                <p className="text-xs text-emerald-900 mt-1 leading-relaxed">
+                <p className="text-xs text-emerald-900 dark:text-emerald-300 mt-1 leading-relaxed">
                   Signed in as <strong>{firebaseUser.email}</strong>. Launch a new multi-branch
                   retail workspace with a 14-day free trial, or sign out if you expected an
                   invitation from an existing store.
@@ -199,7 +220,7 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => void logout()}
-              className="w-full py-2.5 px-4 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="w-full py-2.5 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               Sign Out & Try Another Account
             </button>
@@ -210,9 +231,9 @@ export function LoginPage() {
         {!firebaseUser && (
           <div className="space-y-5">
             {hasInviteLink && (
-              <div className="p-3.5 rounded-lg bg-emerald-50 border border-emerald-200 flex items-start gap-2.5">
-                <MailCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                <p className="text-xs text-emerald-900 leading-relaxed">
+              <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex items-start gap-2.5">
+                <MailCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+                <p className="text-xs text-emerald-900 dark:text-emerald-300 leading-relaxed">
                   Staff invitation link detected
                   {invitedEmailParam ? (
                     <>
@@ -229,7 +250,7 @@ export function LoginPage() {
               type="button"
               disabled={submitting}
               onClick={() => void handleGoogleLogin()}
-              className="w-full py-2.5 px-4 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-medium hover:bg-slate-50 transition-colors flex items-center justify-center gap-3 disabled:opacity-50"
+              className="w-full py-2.5 px-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex items-center justify-center gap-3 disabled:opacity-50"
             >
               <svg
                 version="1.1"
@@ -260,21 +281,21 @@ export function LoginPage() {
             </button>
 
             <div className="relative flex items-center py-1">
-              <div className="flex-grow border-t border-slate-200" />
-              <span className="shrink mx-3 text-xs text-slate-400">
+              <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
+              <span className="shrink mx-3 text-xs text-slate-400 dark:text-slate-500">
                 Or use email & password
               </span>
-              <div className="flex-grow border-t border-slate-200" />
+              <div className="flex-grow border-t border-slate-200 dark:border-slate-800" />
             </div>
 
-            <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 rounded-lg text-xs font-medium">
+            <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-xs font-medium">
               <button
                 type="button"
                 onClick={() => setAuthMode('signin')}
                 className={`py-1.5 rounded-md transition-colors ${
                   authMode === 'signin'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 Sign In
@@ -284,8 +305,8 @@ export function LoginPage() {
                 onClick={() => setAuthMode('signup')}
                 className={`py-1.5 rounded-md transition-colors ${
                   authMode === 'signup'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
                 }`}
               >
                 Register Business
@@ -295,7 +316,7 @@ export function LoginPage() {
             <form onSubmit={(e) => void handleEmailAuth(e)} className="space-y-3.5">
               {authMode === 'signup' && (
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                     Owner Full Name
                   </label>
                   <input
@@ -305,13 +326,13 @@ export function LoginPage() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Kwame Mensah"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Work Email
                 </label>
                 <input
@@ -320,12 +341,12 @@ export function LoginPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="owner@company.com"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Password
                 </label>
                 <input
@@ -335,13 +356,13 @@ export function LoginPage() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-emerald-600"
+                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
                 />
                 {authMode === 'signin' && (
                   <div className="mt-1.5 flex justify-end">
                     <Link
                       to="/forgot-password"
-                      className="text-xs text-emerald-700 hover:underline"
+                      className="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
                     >
                       Forgot password?
                     </Link>
@@ -352,7 +373,7 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 px-4 rounded-lg border border-slate-200 bg-slate-900 text-white text-sm font-medium hover:bg-slate-800 transition-colors disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors disabled:opacity-50"
               >
                 {authMode === 'signup'
                   ? 'Create Owner Account'
@@ -360,13 +381,14 @@ export function LoginPage() {
               </button>
             </form>
 
-            <p className="text-[11px] text-slate-500 leading-relaxed pt-1">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed pt-1">
               Invited staff sign in with their invited email to join an existing store. New retail
               owners can register a separate isolated tenant with a 14-day free trial.
             </p>
           </div>
         )}
+        </motion.div>
       </div>
-    </div>
+    </MotionConfig>
   );
 }
