@@ -40,6 +40,14 @@ import AuditLogsPage from './pages/AuditLogsPage';
 import SettingsPage from './pages/SettingsPage';
 import BillingPage from './pages/BillingPage';
 import PlatformAdminPage from './pages/PlatformAdminPage';
+import AccountingPage from './pages/AccountingPage';
+import HrPayrollPage from './pages/HrPayrollPage';
+import AssetsPage from './pages/AssetsPage';
+import StorefrontPage from './pages/StorefrontPage';
+import PublicShopPage from './pages/PublicShopPage';
+import CrmPage from './pages/CrmPage';
+import ManufacturingPage from './pages/ManufacturingPage';
+import IntegrationsPage from './pages/IntegrationsPage';
 
 function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
   const { isPlatformAdmin } = useEntitlements();
@@ -140,6 +148,7 @@ function AppRoutes() {
   if (!firebaseUser) {
     return (
       <Routes>
+        <Route path="/shop/:orgId" element={<PublicShopPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
@@ -151,6 +160,7 @@ function AppRoutes() {
   if (needsOrgSetup) {
     return (
       <Routes>
+        <Route path="/shop/:orgId" element={<PublicShopPage />} />
         <Route path="/setup" element={<OrganizationSetupPage />} />
         <Route path="*" element={<Navigate to="/setup" replace />} />
       </Routes>
@@ -166,6 +176,7 @@ function AppRoutes() {
 
     return (
       <Routes>
+        <Route path="/shop/:orgId" element={<PublicShopPage />} />
         <Route path="/login" element={<LoginPage />} />
         {canAccessSetup && <Route path="/setup" element={<OrganizationSetupPage />} />}
         <Route path="*" element={<Navigate to="/login" replace />} />
@@ -176,6 +187,7 @@ function AppRoutes() {
   // Active authenticated workspace
   return (
     <Routes>
+      <Route path="/shop/:orgId" element={<PublicShopPage />} />
       <Route
         path="/setup"
         element={
@@ -349,6 +361,76 @@ function AppRoutes() {
                 element={
                   <PermissionRoute permission="settings.view">
                     <SettingsPage />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/crm"
+                element={
+                  <PermissionRoute permission="crm.view">
+                    <FeatureGate feature="crm_manufacturing">
+                      <CrmPage />
+                    </FeatureGate>
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/manufacturing"
+                element={
+                  <PermissionRoute permission="manufacturing.view">
+                    <FeatureGate feature="crm_manufacturing">
+                      <ManufacturingPage />
+                    </FeatureGate>
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/accounting"
+                element={
+                  <PermissionRoute permission="accounting.view">
+                    <FeatureGate feature="accounting_hr_assets">
+                      <AccountingPage />
+                    </FeatureGate>
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/hr-payroll"
+                element={
+                  <PermissionRoute permission="hr.view">
+                    <FeatureGate feature="accounting_hr_assets">
+                      <HrPayrollPage />
+                    </FeatureGate>
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/assets"
+                element={
+                  <PermissionRoute permission="assets.view">
+                    <FeatureGate feature="accounting_hr_assets">
+                      <AssetsPage />
+                    </FeatureGate>
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/storefront"
+                element={
+                  <PermissionRoute permission="storefront.view">
+                    <FeatureGate feature="online_storefront">
+                      <StorefrontPage />
+                    </FeatureGate>
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/integrations"
+                element={
+                  <PermissionRoute permission="integrations.view">
+                    <FeatureGate feature="custom_integrations">
+                      <IntegrationsPage />
+                    </FeatureGate>
                   </PermissionRoute>
                 }
               />

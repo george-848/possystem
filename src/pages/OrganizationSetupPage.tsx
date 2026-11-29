@@ -35,7 +35,7 @@ export function OrganizationSetupPage() {
   const [branchName, setBranchName] = useState('Head Office Flagship Store');
   const [branchCity, setBranchCity] = useState('Accra');
   const [branchRegion, setBranchRegion] = useState('Greater Accra');
-  const [planId, setPlanId] = useState<'starter' | 'professional'>('starter');
+  const [planId, setPlanId] = useState<'solo' | 'growth' | 'business' | 'enterprise'>('solo');
   const [seedStarterCategories, setSeedStarterCategories] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -76,7 +76,7 @@ export function OrganizationSetupPage() {
   }
 
   const trialPlans = plans.filter(
-    (p) => p.planId === 'starter' || p.planId === 'professional'
+    (p) => p.status !== 'archived' && !p.isCustomPricing
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -182,7 +182,9 @@ export function OrganizationSetupPage() {
                   <button
                     key={plan.planId}
                     type="button"
-                    onClick={() => setPlanId(plan.planId as 'starter' | 'professional')}
+                    onClick={() =>
+                      setPlanId(plan.planId as 'solo' | 'growth' | 'business' | 'enterprise')
+                    }
                     className={`text-left p-4 rounded-lg border transition-colors ${
                       selected
                         ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/50 dark:bg-indigo-950/30'
@@ -190,15 +192,23 @@ export function OrganizationSetupPage() {
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{plan.name}</span>
-                      <span className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{plan.name}</span>
+                        {plan.planId === 'growth' && (
+                          <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400">
+                            · Most Popular
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-xs font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400 shrink-0">
                         {formatMoney(plan.monthlyPriceMinor, 'GH₵')}/mo after trial
                       </span>
                     </div>
                     <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{plan.tagline}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-mono">
-                      {plan.limits.maxBranches} branch{plan.limits.maxBranches === 1 ? '' : 'es'} ·{' '}
-                      {plan.limits.maxTerminals} POS terminals · {plan.limits.maxStaff} staff
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-mono tabular-nums">
+                      {plan.limits.maxBranches ?? 'Unlimited'} location
+                      {plan.limits.maxBranches === 1 ? '' : 's'} · Up to{' '}
+                      {plan.limits.maxStaff ?? 'Unlimited'} users · Unlimited POS &amp; products
                     </p>
                     <div className="mt-2.5 pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1">
                       {featureSummary.includedFromPlanName && (

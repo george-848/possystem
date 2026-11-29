@@ -7,6 +7,9 @@ import {
   DEFAULT_SAAS_PLANS,
   evaluateTenantEntitlements,
   getPlanById,
+  isLegacyUnmigratedEnterpriseDoc,
+  mergePlansWithDefaults,
+  RETIRED_LEGACY_PLAN_IDS,
   resolveSubscriptionLifecycle,
   type EffectiveEntitlements,
 } from '../../src/lib/entitlements.ts';
@@ -164,21 +167,39 @@ export async function ensureDefaultPlansSeeded(): Promise<SubscriptionPlan[]> {
 
   const loaded = existingSnap.docs.map((d) => d.data() as SubscriptionPlan);
   const existingIds = new Set(loaded.map((p) => p.planId));
-  const missing = DEFAULT_SAAS_PLANS.filter((p) => !existingIds.has(p.planId));
-  if (missing.length > 0) {
+  const needsWrite = DEFAULT_SAAS_PLANS.filter(
+    (p) =>
+      !existingIds.has(p.planId) ||
+      loaded.some(
+        (lp) => lp.planId === p.planId && isLegacyUnmigratedEnterpriseDoc(lp, loaded)
+      )
+  );
+  const legacyToArchive = loaded.filter(
+    (p) => RETIRED_LEGACY_PLAN_IDS.has(p.planId) && p.status !== 'archived'
+  );
+
+  if (needsWrite.length > 0 || legacyToArchive.length > 0) {
     const batch = adminDb.batch();
-    for (const p of missing) {
+    for (const p of needsWrite) {
       batch.set(plansCol.doc(p.planId), {
         ...p,
         updatedAt: FieldValue.serverTimestamp(),
       });
     }
+    for (const oldPlan of legacyToArchive) {
+      batch.set(
+        plansCol.doc(oldPlan.planId),
+        {
+          status: 'archived',
+          updatedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+    }
     await batch.commit();
-    loaded.push(...missing);
   }
 
-  loaded.sort((a, b) => a.sortOrder - b.sortOrder);
-  return loaded;
+  return mergePlansWithDefaults(loaded);
 }
 
 export async function computeLiveTenantUsage(tenantId: string): Promise<UsageTracking> {
@@ -285,7 +306,7 @@ async function ensureLegacyTenantShadow(
     currency: org.currency || 'GHS',
     currencySymbol: org.currencySymbol || 'GH₵',
     status: org.status || 'active',
-    currentPlanId: 'professional',
+    currentPlanId: 'growth',
     subscriptionId,
     deploymentMode: getDeploymentRuntimeConfig().deploymentMode,
   };
@@ -293,7 +314,7 @@ async function ensureLegacyTenantShadow(
   const subscription: TenantSubscription = {
     subscriptionId,
     tenantId,
-    planId: 'professional',
+    planId: 'growth',
     billingCycle: 'monthly',
     status: 'trial',
     trialEndsAt: trialEndIso,

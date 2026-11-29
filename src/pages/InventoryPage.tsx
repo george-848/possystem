@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   ArrowDownUp,
   Boxes,
+  CalendarClock,
   Download,
   Layers,
   Plus,
@@ -16,12 +17,18 @@ import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { downloadCsvFile } from '../lib/csv';
 import { isProductAvailableAtBranch } from '../lib/barcode';
-import { formatDateTime, formatMoney, getDateKey } from '../lib/money';
+import {
+  getBatchExpiryClassification,
+  sortBatchesFEFO,
+  summarizeExpiringBatches,
+} from '../lib/batchExpiry';
+import { formatDateTime, formatMoney, getDateKey, toMinorUnits } from '../lib/money';
 import { getBranchStorageLocations } from '../lib/transferLocations';
 import {
   adjustBranchInventory,
   bulkAdjustBranchInventory,
 } from '../services/catalogService';
+import { createStockBatch, writeOffExpiredBatch } from '../services/enterpriseService';
 import type { StockMovementType } from '../types/pos';
 
 interface BulkAdjustRowState {
@@ -40,10 +47,10 @@ interface BulkAdjustRowState {
 
 export function InventoryPage() {
   const { organization, activeBranchId, activeBranch, hasPermission } = useAuth();
-  const { products, categories, branchInventory, stockMovements } = useData();
+  const { products, categories, branchInventory, stockMovements, stockBatches } = useData();
   const { notify } = useToast();
 
-  const [tab, setTab] = useState<'stock' | 'movements'>('stock');
+  const [tab, setTab] = useState<'stock' | 'movements' | 'batches'>('stock');
   const [search, setSearch] = useState('');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
 
@@ -56,6 +63,20 @@ export function InventoryPage() {
   const [adjStorageLocation, setAdjStorageLocation] = useState('');
   const [adjReason, setAdjReason] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Batch Logging Modal
+  const [showBatchModal, setShowBatchModal] = useState(false);
+  const [batchProductId, setBatchProductId] = useState('');
+  const [batchNumber, setBatchNumber] = useState('');
+  const [batchMfgDate, setBatchMfgDate] = useState('');
+  const [batchExpiryDate, setBatchExpiryDate] = useState('');
+  const [batchQty, setBatchQty] = useState('10');
+  const [batchCostStr, setBatchCostStr] = useState('');
+  const [batchSupplierName, setBatchSupplierName] = useState('');
+  const [batchNotes, setBatchNotes] = useState('');
+  const [batchAlsoReceive, setBatchAlsoReceive] = useState(true);
+  const [savingBatch, setSavingBatch] = useState(false);
+  const [writingOffBatchId, setWritingOffBatchId] = useState<string | null>(null);
 
   // Bulk Stock Adjustment Modal
   const [showBulkAdjust, setShowBulkAdjust] = useState(false);
@@ -149,6 +170,108 @@ export function InventoryPage() {
     () => stockMovements.filter((m) => m.branchId === activeBranchId),
     [stockMovements, activeBranchId]
   );
+
+  const branchBatches = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const list = stockBatches.filter((b) => {
+      if (b.branchId !== activeBranchId) return false;
+      if (!q) return true;
+      return (
+        b.productName.toLowerCase().includes(q) ||
+        b.batchNumber.toLowerCase().includes(q) ||
+        (b.sku && b.sku.toLowerCase().includes(q)) ||
+        (b.supplierName && b.supplierName.toLowerCase().includes(q))
+      );
+    });
+    return sortBatchesFEFO(list);
+  }, [stockBatches, activeBranchId, search]);
+
+  const batchExpirySummary = useMemo(
+    () =>
+      summarizeExpiringBatches(
+        stockBatches.filter((b) => b.branchId === activeBranchId)
+      ),
+    [stockBatches, activeBranchId]
+  );
+
+  const openLogBatchModal = () => {
+    const first = allBranchStockRows[0];
+    setBatchProductId(first?.product.productId || '');
+    setBatchNumber(`BAT-${Date.now().toString(36).toUpperCase().slice(-6)}`);
+    setBatchMfgDate('');
+    setBatchExpiryDate('');
+    setBatchQty('10');
+    setBatchCostStr(first ? ((first.costMinor || 0) / 100).toFixed(2) : '0.00');
+    setBatchSupplierName('');
+    setBatchNotes('');
+    setBatchAlsoReceive(true);
+    setShowBatchModal(true);
+  };
+
+  const handleLogBatchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!organization || !activeBranchId) return;
+    const match = allBranchStockRows.find((r) => r.product.productId === batchProductId);
+    if (!match) {
+      notify('error', 'Product Required', 'Select a branch product for this batch.');
+      return;
+    }
+    if (!batchNumber.trim() || !batchExpiryDate.trim()) {
+      notify('error', 'Missing Batch Details', 'Enter batch number and expiry date.');
+      return;
+    }
+    const qty = Math.max(0, Number.parseInt(batchQty || '0', 10) || 0);
+    if (qty <= 0) {
+      notify('error', 'Invalid Quantity', 'Batch quantity must be greater than zero.');
+      return;
+    }
+
+    setSavingBatch(true);
+    try {
+      await createStockBatch({
+        organizationId: organization.organizationId,
+        branchId: activeBranchId,
+        productId: match.product.productId,
+        productName: match.product.name,
+        sku: match.product.sku,
+        batchNumber: batchNumber.trim(),
+        manufactureDate: batchMfgDate || undefined,
+        expiryDate: batchExpiryDate,
+        quantity: qty,
+        costPriceMinor: toMinorUnits(batchCostStr || '0'),
+        supplierName: batchSupplierName.trim() || undefined,
+        notes: batchNotes.trim() || undefined,
+        alsoReceiveStock: batchAlsoReceive,
+      });
+      notify(
+        'success',
+        'Batch Logged',
+        `Batch ${batchNumber.trim()} (${qty} ${match.product.unit || 'pcs'}) tracked with expiry ${batchExpiryDate}.`
+      );
+      setShowBatchModal(false);
+    } catch (err) {
+      notify('error', 'Batch Creation Failed', err instanceof Error ? err.message : 'Failed');
+    } finally {
+      setSavingBatch(false);
+    }
+  };
+
+  const handleWriteOffBatch = async (batchId: string, batchNo: string) => {
+    if (!organization) return;
+    setWritingOffBatchId(batchId);
+    try {
+      await writeOffExpiredBatch({
+        organizationId: organization.organizationId,
+        batchId,
+        reason: `Expired/Unsaleable batch ${batchNo} write-off`,
+      });
+      notify('success', 'Batch Written Off', `Removed remaining units of batch ${batchNo} from sellable stock.`);
+    } catch (err) {
+      notify('error', 'Write-Off Failed', err instanceof Error ? err.message : 'Unable to write off batch.');
+    } finally {
+      setWritingOffBatchId(null);
+    }
+  };
 
   const openAdjustFor = (productId: string, reorderLevel: number, storageLocation = '') => {
     setAdjProductId(productId);
@@ -517,6 +640,18 @@ export function InventoryPage() {
           >
             Movement Ledger ({branchMovements.length})
           </button>
+          <button
+            type="button"
+            onClick={() => setTab('batches')}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              tab === 'batches'
+                ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-400'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:border-slate-300 dark:hover:border-slate-700'
+            }`}
+          >
+            <CalendarClock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+            Batches &amp; Expiry (FEFO) ({branchBatches.length})
+          </button>
         </nav>
       </div>
 
@@ -708,7 +843,7 @@ export function InventoryPage() {
             </div>
           </div>
         </>
-      ) : (
+      ) : tab === 'movements' ? (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
@@ -758,6 +893,164 @@ export function InventoryPage() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-800">
+            <div className="p-3.5">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Expired Batches</p>
+              <p
+                className={`text-lg font-bold font-mono tabular-nums mt-0.5 ${
+                  batchExpirySummary.expiredCount > 0
+                    ? 'text-rose-700 dark:text-rose-400'
+                    : 'text-emerald-700 dark:text-emerald-400'
+                }`}
+              >
+                {batchExpirySummary.expiredCount}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Active expired lots</p>
+            </div>
+            <div className="p-3.5">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Expiring ≤ 30 Days</p>
+              <p className="text-lg font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-0.5">
+                {batchExpirySummary.expiringSoonCount}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">FEFO dispatch priority</p>
+            </div>
+            <div className="p-3.5">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Watch Window (≤ 90d)</p>
+              <p className="text-lg font-bold text-indigo-700 dark:text-indigo-400 font-mono tabular-nums mt-0.5">
+                {batchExpirySummary.watchCount}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Monitor rotation</p>
+            </div>
+            <div className="p-3.5">
+              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">At-Risk Value (≤ 30d + Exp)</p>
+              <p className="text-lg font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-0.5">
+                {formatMoney(batchExpirySummary.atRiskCostMinor, sym)}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                {batchExpirySummary.atRiskUnits} unit(s) at risk
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search batch number, product, SKU, or supplier..."
+                className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 rounded-lg focus:outline-none focus:border-indigo-600"
+              />
+            </div>
+            {canAdjust && allBranchStockRows.length > 0 && (
+              <button
+                type="button"
+                onClick={openLogBatchModal}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Log Batch
+              </button>
+            )}
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="text-left px-4 py-2.5 font-medium">Product · SKU</th>
+                    <th className="text-left px-4 py-2.5 font-medium">Batch #</th>
+                    <th className="text-left px-4 py-2.5 font-medium">Mfg Date</th>
+                    <th className="text-left px-4 py-2.5 font-medium">Expiry (FEFO)</th>
+                    <th className="text-left px-4 py-2.5 font-medium">Health</th>
+                    <th className="text-right px-4 py-2.5 font-medium">Remaining / Initial</th>
+                    <th className="text-right px-4 py-2.5 font-medium">Cost Value</th>
+                    <th className="text-right px-4 py-2.5 font-medium">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {branchBatches.map((batch) => {
+                    const cls = getBatchExpiryClassification(batch.expiryDate);
+                    const valMinor = batch.quantityRemaining * batch.costPriceMinor;
+                    const healthClass =
+                      batch.status === 'written_off'
+                        ? 'text-slate-500 dark:text-slate-400'
+                        : cls.health === 'expired'
+                          ? 'text-rose-700 dark:text-rose-400 font-semibold'
+                          : cls.health === 'expiring_soon'
+                            ? 'text-amber-700 dark:text-amber-400 font-semibold'
+                            : cls.health === 'watch'
+                              ? 'text-indigo-700 dark:text-indigo-400 font-medium'
+                              : 'text-emerald-700 dark:text-emerald-400 font-medium';
+
+                    return (
+                      <tr key={batch.batchId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <td className="px-4 py-2.5">
+                          <p className="font-semibold text-slate-900 dark:text-slate-100">
+                            {batch.productName}
+                          </p>
+                          <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                            {batch.sku || batch.productId}
+                            {batch.supplierName ? ` · ${batch.supplierName}` : ''}
+                          </p>
+                        </td>
+                        <td className="px-4 py-2.5 font-mono font-medium text-slate-800 dark:text-slate-200">
+                          {batch.batchNumber}
+                        </td>
+                        <td className="px-4 py-2.5 font-mono text-slate-500 dark:text-slate-400">
+                          {batch.manufactureDate || '—'}
+                        </td>
+                        <td className="px-4 py-2.5 font-mono font-medium text-slate-800 dark:text-slate-200">
+                          {batch.expiryDate}
+                        </td>
+                        <td className={`px-4 py-2.5 ${healthClass}`}>
+                          {batch.status === 'written_off'
+                            ? 'Written off'
+                            : batch.status === 'depleted'
+                              ? 'Depleted'
+                              : cls.label}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                          {batch.quantityRemaining} / {batch.quantityInitial}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                          {formatMoney(valMinor, sym)}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          {canAdjust && batch.status === 'active' && batch.quantityRemaining > 0 ? (
+                            <button
+                              type="button"
+                              disabled={writingOffBatchId === batch.batchId}
+                              onClick={() => void handleWriteOffBatch(batch.batchId, batch.batchNumber)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 text-xs font-medium text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 disabled:opacity-50"
+                            >
+                              {writingOffBatchId === batch.batchId ? 'Writing Off...' : 'Write Off'}
+                            </button>
+                          ) : (
+                            <span className="text-[11px] text-slate-400 dark:text-slate-500 capitalize">
+                              {batch.status.replace('_', ' ')}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {branchBatches.length === 0 && (
+                    <tr>
+                      <td colSpan={8} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                        No tracked expiry batches for this branch yet. Log a batch to track FEFO and pre-expiry alerts.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -1247,6 +1540,183 @@ export function InventoryPage() {
                     : `Apply Adjustment (${bulkRows.length})`}
                 </button>
               </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Log Stock Batch & Expiry Modal */}
+      {showBatchModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4"
+          onClick={() => !savingBatch && setShowBatchModal(false)}
+        >
+          <form
+            onSubmit={(e) => void handleLogBatchSubmit(e)}
+            onClick={(e) => e.stopPropagation()}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 space-y-3.5 shadow-xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <CalendarClock className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Log Product Batch &amp; Expiry
+                </h3>
+              </div>
+              <button
+                type="button"
+                disabled={savingBatch}
+                onClick={() => setShowBatchModal(false)}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Product *
+              </label>
+              <select
+                value={batchProductId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setBatchProductId(id);
+                  const row = allBranchStockRows.find((r) => r.product.productId === id);
+                  if (row) setBatchCostStr((row.costMinor / 100).toFixed(2));
+                }}
+                className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              >
+                {allBranchStockRows.map((row) => (
+                  <option key={row.product.productId} value={row.product.productId}>
+                    {row.product.name} ({row.product.sku})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Batch / Lot Number *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={batchNumber}
+                  onChange={(e) => setBatchNumber(e.target.value)}
+                  className="w-full px-3 py-2 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Supplier
+                </label>
+                <input
+                  type="text"
+                  value={batchSupplierName}
+                  onChange={(e) => setBatchSupplierName(e.target.value)}
+                  placeholder="Optional"
+                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Manufacture Date
+                </label>
+                <input
+                  type="date"
+                  value={batchMfgDate}
+                  onChange={(e) => setBatchMfgDate(e.target.value)}
+                  className="w-full px-3 py-2 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Expiry Date *
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={batchExpiryDate}
+                  onChange={(e) => setBatchExpiryDate(e.target.value)}
+                  className="w-full px-3 py-2 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Quantity *
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={batchQty}
+                  onChange={(e) => setBatchQty(e.target.value)}
+                  className="w-full px-3 py-2 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Unit Cost ({sym}) *
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  required
+                  value={batchCostStr}
+                  onChange={(e) => setBatchCostStr(e.target.value)}
+                  className="w-full px-3 py-2 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                />
+              </div>
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={batchAlsoReceive}
+                onChange={(e) => setBatchAlsoReceive(e.target.checked)}
+                className="rounded border-slate-300 dark:border-slate-600 accent-emerald-600"
+              />
+              Also add batch quantity into active branch sellable stock
+            </label>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Notes
+              </label>
+              <input
+                type="text"
+                value={batchNotes}
+                onChange={(e) => setBatchNotes(e.target.value)}
+                placeholder="Storage condition or delivery note"
+                className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={savingBatch}
+                onClick={() => setShowBatchModal(false)}
+                className="px-4 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingBatch}
+                className="px-4 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50"
+              >
+                {savingBatch ? 'Saving Batch...' : 'Save Batch'}
+              </button>
             </div>
           </form>
         </div>

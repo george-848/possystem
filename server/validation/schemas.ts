@@ -18,14 +18,19 @@ export const FeatureKeySchema = z.enum([
   'stock_transfers',
   'advanced_inventory',
   'purchasing',
-  'warehouse_management',
   'advanced_analytics',
-  'audit_logs',
   'advanced_permissions',
+  'audit_logs',
+  'multi_business',
+  'warehouse_management',
   'custom_branding',
+  'custom_reports',
+  'accounting_hr_assets',
+  'online_storefront',
   'custom_integrations',
-  'advanced_security',
   'priority_support',
+  'crm_manufacturing',
+  'advanced_security',
 ]);
 
 export const QuotaResourceSchema = z.enum(['branches', 'terminals', 'staff', 'products']);
@@ -103,7 +108,9 @@ export const TenantRegisterSchema = z.object({
   branchRegion: z.string().trim().max(100).optional(),
   branchAddress: z.string().trim().max(300).optional(),
   branchPhone: z.string().trim().max(40).optional(),
-  planId: z.enum(['starter', 'professional']).default('starter'),
+  planId: z
+    .enum(['solo', 'growth', 'business', 'enterprise', 'starter', 'professional'])
+    .default('solo'),
   seedStarterCategories: z.boolean().default(true),
 });
 
@@ -172,7 +179,7 @@ export const AdminTenantCreateSchema = z.object({
   country: z.string().trim().min(2).max(80).default('Ghana'),
   currency: z.string().trim().min(3).max(8).default('GHS'),
   currencySymbol: z.string().trim().min(1).max(8).default('GH₵'),
-  planId: PlanIdSchema.default('starter'),
+  planId: PlanIdSchema.default('solo'),
   billingCycle: BillingCycleSchema.default('monthly'),
   status: z.enum(['trial', 'active']).default('trial'),
   deploymentMode: z.enum(['shared', 'dedicated']).default('shared'),
@@ -243,3 +250,40 @@ export const AdminTicketUpdateSchema = z.object({
   priority: z.enum(['low', 'medium', 'high', 'urgent']).optional(),
   adminNotes: z.string().trim().max(2000).optional(),
 });
+
+export const WhatsAppDispatchSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  recipientPhone: z.string().trim().min(7).max(30),
+  message: z.string().trim().min(1).max(3000),
+});
+
+export const WebhookTestSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  targetUrl: z
+    .string()
+    .trim()
+    .url()
+    .max(500)
+    .refine(isHttpOrHttpsUrl, 'Webhook URL must use http:// or https://.'),
+  event: z.string().trim().min(2).max(80).default('sale.completed'),
+  payload: z.record(z.string(), z.unknown()).optional(),
+});
+
+export const PublicStorefrontOrderSchema = z.object({
+  customerName: z.string().trim().min(2).max(120),
+  customerPhone: z.string().trim().min(7).max(32),
+  customerEmail: z.string().trim().email().max(160).optional().or(z.literal('')),
+  fulfillmentType: z.enum(['pickup', 'delivery']),
+  deliveryAddress: z.string().trim().max(300).optional(),
+  notes: z.string().trim().max(500).optional(),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().min(1).max(128),
+        quantity: z.number().int().min(1).max(500),
+      })
+    )
+    .min(1)
+    .max(50),
+});
+

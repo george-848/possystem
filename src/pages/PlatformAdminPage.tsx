@@ -90,7 +90,7 @@ export default function PlatformAdminPage() {
     ownerEmail: '',
     ownerName: '',
     contactPhone: '',
-    planId: 'professional',
+    planId: 'growth',
     billingCycle: 'monthly' as BillingCycle,
     status: 'trial' as 'trial' | 'active',
     deploymentMode: 'shared' as 'shared' | 'dedicated',
@@ -99,7 +99,7 @@ export default function PlatformAdminPage() {
   // Assign / Manage Subscription Modal
   const [manageTenant, setManageTenant] = useState<Tenant | null>(null);
   const [assignForm, setAssignForm] = useState({
-    planId: 'starter',
+    planId: 'solo',
     billingCycle: 'monthly' as BillingCycle,
     status: 'active' as SubscriptionStatus,
     periodDays: '30',
@@ -111,7 +111,7 @@ export default function PlatformAdminPage() {
   const [savingAssignment, setSavingAssignment] = useState(false);
 
   // Plan Editor state
-  const [editingPlanId, setEditingPlanId] = useState<string>('starter');
+  const [editingPlanId, setEditingPlanId] = useState<string>('solo');
   const editingPlanIdRef = React.useRef(editingPlanId);
   editingPlanIdRef.current = editingPlanId;
   const [planDraft, setPlanDraft] = useState<SubscriptionPlan | null>(null);
@@ -267,7 +267,7 @@ export default function PlatformAdminPage() {
         ownerEmail: '',
         ownerName: '',
         contactPhone: '',
-        planId: 'professional',
+        planId: 'growth',
         billingCycle: 'monthly',
         status: 'trial',
         deploymentMode: 'shared',
@@ -307,7 +307,7 @@ export default function PlatformAdminPage() {
     const sub = subById.get(tenant.subscriptionId);
     setManageTenant(tenant);
     setAssignForm({
-      planId: sub?.planId || tenant.currentPlanId || 'starter',
+      planId: sub?.planId || tenant.currentPlanId || 'solo',
       billingCycle: sub?.billingCycle || 'monthly',
       status: sub?.status || 'active',
       periodDays: sub?.billingCycle === 'annual' ? '365' : '30',
@@ -745,7 +745,9 @@ export default function PlatformAdminPage() {
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-sm">{p.name}</span>
                     <span className="text-xs font-mono opacity-80">
-                      {formatMoney(p.monthlyPriceMinor, 'GH₵')}/mo
+                      {p.isCustomPricing && p.monthlyPriceMinor <= 0
+                        ? 'Custom'
+                        : `${formatMoney(p.monthlyPriceMinor, 'GH₵')}/mo`}
                     </span>
                   </div>
                   <p className={`text-xs mt-0.5 ${selected ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'}`}>
@@ -857,6 +859,22 @@ export default function PlatformAdminPage() {
                     }
                     className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
                   />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(planDraft.isCustomPricing)}
+                      onChange={(e) =>
+                        setPlanDraft({
+                          ...planDraft,
+                          isCustomPricing: e.target.checked,
+                        })
+                      }
+                      className="rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-indigo-600 accent-indigo-600 focus:ring-indigo-500"
+                    />
+                    Custom Quote Pricing (Talk to Sales instead of self-serve Paystack checkout when price is 0)
+                  </label>
                 </div>
               </div>
 

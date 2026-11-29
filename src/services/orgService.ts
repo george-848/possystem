@@ -97,12 +97,24 @@ export async function updateOrganization(
 export async function updateSystemSettings(
   settingId: string,
   organizationId: string,
-  updates: Omit<SystemSettings, 'settingId' | 'organizationId' | 'updatedAt'>
+  updates: Partial<Omit<SystemSettings, 'settingId' | 'organizationId' | 'updatedAt'>>
 ): Promise<void> {
   const path = `systemSettings/${settingId}`;
+  const payload: Record<string, unknown> = { ...updates };
+  if (updates.whatsappDefaultCountryCode !== undefined) {
+    const cleanCc = updates.whatsappDefaultCountryCode.replace(/\D/g, '').slice(0, 4);
+    payload.whatsappDefaultCountryCode = cleanCc || deleteField();
+  }
+  if (updates.whatsappReceiptFooter !== undefined) {
+    const cleanWaFooter = updates.whatsappReceiptFooter.trim().slice(0, 240);
+    payload.whatsappReceiptFooter = cleanWaFooter || deleteField();
+  }
+  if (updates.returnPolicy !== undefined && !updates.returnPolicy.trim()) {
+    payload.returnPolicy = deleteField();
+  }
   try {
     await updateDoc(doc(db, 'systemSettings', settingId), {
-      ...cleanOptional(updates),
+      ...cleanOptional(payload),
       updatedAt: serverTimestamp(),
     });
     await recordAuditLog({
@@ -110,7 +122,7 @@ export async function updateSystemSettings(
       action: 'settings.update',
       resourceType: 'systemSettings',
       resourceId: settingId,
-      details: 'Updated system, receipt, payment, or approval settings',
+      details: 'Updated system, receipt, payment, WhatsApp, or approval settings',
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);

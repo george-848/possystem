@@ -75,6 +75,28 @@ export const PERMISSION_CATALOG: PermissionCatalogItem[] = [
   { id: 'settings.manage', module: 'Settings', action: 'Manage', label: 'Manage Settings', description: 'Update tax, currency, receipt, and approval settings' },
 
   { id: 'auditLogs.view', module: 'Audit & Security', action: 'View', label: 'View Audit Logs', description: 'Inspect security and operational audit trail' },
+
+  { id: 'accounting.view', module: 'Accounting', action: 'View', label: 'View Accounting', description: 'Inspect Chart of Accounts, Journal Entries, and Financial Statements' },
+  { id: 'accounting.manage', module: 'Accounting', action: 'Manage', label: 'Manage Accounting', description: 'Create accounts, post manual journals, and reconcile bank statements' },
+
+  { id: 'hr.view', module: 'HR & Payroll', action: 'View', label: 'View HR & Payroll', description: 'View employee directory, leave requests, and payroll runs' },
+  { id: 'hr.manage', module: 'HR & Payroll', action: 'Manage', label: 'Manage Employees & Leave', description: 'Add/update employees, leave approvals, and draft monthly payroll' },
+  { id: 'payroll.approve', module: 'HR & Payroll', action: 'Approve', label: 'Approve & Pay Payroll', description: 'Approve statutory PAYE/SSNIT payroll runs and mark salaries paid' },
+
+  { id: 'assets.view', module: 'Fixed Assets', action: 'View', label: 'View Fixed Assets', description: 'View fixed asset register and depreciation schedule' },
+  { id: 'assets.manage', module: 'Fixed Assets', action: 'Manage', label: 'Manage Fixed Assets', description: 'Register assets, run depreciation, and dispose of assets' },
+
+  { id: 'storefront.view', module: 'Online Storefront', action: 'View', label: 'View Storefront & Orders', description: 'View storefront configuration and online customer orders' },
+  { id: 'storefront.manage', module: 'Online Storefront', action: 'Manage', label: 'Manage Storefront', description: 'Publish online shop catalog and fulfill customer orders' },
+
+  { id: 'crm.view', module: 'CRM & Pipeline', action: 'View', label: 'View CRM & Quotes', description: 'Inspect sales pipeline leads and quotations' },
+  { id: 'crm.manage', module: 'CRM & Pipeline', action: 'Manage', label: 'Manage CRM & Quotes', description: 'Create/advance leads, generate quotes, and convert leads to customers' },
+
+  { id: 'manufacturing.view', module: 'Manufacturing', action: 'View', label: 'View BOM & Production', description: 'Inspect Bills of Materials and production run logs' },
+  { id: 'manufacturing.manage', module: 'Manufacturing', action: 'Manage', label: 'Manage Production Runs', description: 'Create BOM recipes and execute stock production runs' },
+
+  { id: 'integrations.view', module: 'Webhooks & ERP', action: 'View', label: 'View Webhooks & ERP', description: 'Inspect outbound webhook endpoints and delivery logs' },
+  { id: 'integrations.manage', module: 'Webhooks & ERP', action: 'Manage', label: 'Manage Webhooks & ERP', description: 'Configure webhook endpoints and test ERP event delivery' },
 ];
 
 export const ALL_PERMISSION_IDS = PERMISSION_CATALOG.map((p) => p.id);
@@ -112,6 +134,12 @@ export const DEFAULT_ROLE_PRESETS: Array<{
       'users.view', 'users.create', 'users.edit', 'users.suspend',
       'branches.view',
       'settings.view',
+      'accounting.view',
+      'hr.view', 'hr.manage',
+      'assets.view', 'assets.manage',
+      'storefront.view', 'storefront.manage',
+      'crm.view', 'crm.manage',
+      'manufacturing.view', 'manufacturing.manage',
     ],
   },
   {
@@ -131,6 +159,9 @@ export const DEFAULT_ROLE_PRESETS: Array<{
       'cashSessions.view', 'cashSessions.open', 'cashSessions.close', 'cashSessions.approve',
       'reports.view',
       'branches.view',
+      'storefront.view', 'storefront.manage',
+      'crm.view', 'crm.manage',
+      'manufacturing.view',
     ],
   },
   {

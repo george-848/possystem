@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { MotionConfig, motion } from 'motion/react';
 import {
@@ -6,11 +6,16 @@ import {
   BarChart3,
   Bell,
   Boxes,
+  Briefcase,
   Building2,
   ClipboardList,
   CreditCard,
   Crown,
+  Factory,
   FileSpreadsheet,
+  Globe,
+  HardDrive,
+  Landmark,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -32,10 +37,13 @@ import {
   Tags,
   Truck,
   UserCheck,
+  UserCog,
   Users,
   Wallet,
+  Webhook,
   X,
 } from 'lucide-react';
+import { OfflineSyncBanner, PWAInstallButton } from './PWAControls';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
@@ -44,7 +52,9 @@ import { useToast } from '../contexts/ToastContext';
 import { sanitizeImageSrc } from '../lib/url';
 import { ROUTE_FEATURE_REQUIREMENTS } from '../lib/entitlements';
 import { formatDateTime, formatMoney } from '../lib/money';
+import { getOfflineSalesQueue } from '../lib/offlineQueue';
 import { markNotificationRead } from '../services/auditService';
+import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 
 interface NavItem {
   to: string;
@@ -73,6 +83,15 @@ const NAV_ITEMS: NavItem[] = [
   { to: '/customers', label: 'Customers', icon: UserCheck, iconColor: 'text-sky-600', permission: 'customers.view', section: 'Transactions' },
   { to: '/expenses', label: 'Expenses', icon: CreditCard, iconColor: 'text-rose-600', permission: 'expenses.view', section: 'Transactions' },
 
+  { to: '/crm', label: 'CRM & Pipeline', icon: Briefcase, iconColor: 'text-sky-600', permission: 'crm.view', section: 'CRM & Production' },
+  { to: '/manufacturing', label: 'Manufacturing (BOM)', icon: Factory, iconColor: 'text-teal-600', permission: 'manufacturing.view', section: 'CRM & Production' },
+
+  { to: '/accounting', label: 'Accounting', icon: Landmark, iconColor: 'text-emerald-600', permission: 'accounting.view', section: 'Enterprise Suite' },
+  { to: '/hr-payroll', label: 'HR & Payroll', icon: UserCog, iconColor: 'text-indigo-600', permission: 'hr.view', section: 'Enterprise Suite' },
+  { to: '/assets', label: 'Fixed Assets', icon: HardDrive, iconColor: 'text-amber-600', permission: 'assets.view', section: 'Enterprise Suite' },
+  { to: '/storefront', label: 'Online Storefront', icon: Globe, iconColor: 'text-cyan-600', permission: 'storefront.view', section: 'Enterprise Suite' },
+  { to: '/integrations', label: 'Webhooks & ERP', icon: Webhook, iconColor: 'text-violet-600', permission: 'integrations.view', section: 'Enterprise Suite' },
+
   { to: '/reports', label: 'Reports & Analytics', icon: BarChart3, iconColor: 'text-violet-600', permission: 'reports.view', section: 'Administration' },
   { to: '/branches', label: 'Branches', icon: Store, iconColor: 'text-teal-600', permission: 'branches.view', section: 'Administration' },
   { to: '/users', label: 'Staff & Access', icon: Users, iconColor: 'text-blue-600', permission: 'users.view', section: 'Administration' },
@@ -87,6 +106,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     userProfile,
     userRole,
     organization,
+    systemSettings,
     authorizedBranches,
     activeBranchId,
     activeBranch,
@@ -130,6 +150,51 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [searchFocused, setSearchFocused] = useState(false);
   const [switchingTenant, setSwitchingTenant] = useState(false);
   const [logoError, setLogoError] = useState(false);
+  const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
+
+  const handleSyncOfflineQueue = useCallback(async () => {
+    const orgId = organization?.organizationId;
+    if (!orgId || syncingOfflineQueue) return;
+    if (getOfflineSalesQueue(orgId).length === 0) return;
+
+    setSyncingOfflineQueue(true);
+    try {
+      const res = await replayOfflineSalesQueue({
+        organizationId: orgId,
+        settingId: systemSettings?.settingId,
+      });
+      if (res.syncedCount > 0) {
+        notify(
+          'success',
+          'Offline Sales Synced',
+          `Synced ${res.syncedCount} queued checkout(s)${res.failedCount > 0 ? ` (${res.failedCount} failed)` : ''}.`
+        );
+      } else if (res.failedCount > 0) {
+        notify(
+          'error',
+          'Offline Sync Needs Attention',
+          `${res.failedCount} queued checkout(s) could not be synced automatically.`
+        );
+      }
+    } finally {
+      setSyncingOfflineQueue(false);
+    }
+  }, [organization?.organizationId, systemSettings?.settingId, syncingOfflineQueue, notify]);
+
+  useEffect(() => {
+    const orgId = organization?.organizationId;
+    if (!orgId) return;
+    const onOnline = () => {
+      void handleSyncOfflineQueue();
+    };
+    window.addEventListener('online', onOnline);
+    if (navigator.onLine && getOfflineSalesQueue(orgId).length > 0) {
+      void handleSyncOfflineQueue();
+    }
+    return () => {
+      window.removeEventListener('online', onOnline);
+    };
+  }, [organization?.organizationId, handleSyncOfflineQueue]);
 
   const toggleSidebarCollapse = () => {
     setSidebarCollapsed((prev) => {
@@ -614,6 +679,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </select>
             )}
 
+            {/* Install Offline PWA App */}
+            <PWAInstallButton />
+
             {/* Light / Dark Terminal Mode Toggle */}
             <button
               type="button"
@@ -708,6 +776,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
         </header>
+
+        <OfflineSyncBanner
+          onSyncNow={handleSyncOfflineQueue}
+          syncing={syncingOfflineQueue}
+        />
 
         {entitlements &&
           (!entitlements.isOperational ||

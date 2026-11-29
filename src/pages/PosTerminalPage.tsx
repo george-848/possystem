@@ -63,6 +63,14 @@ import {
   fromMinorUnits,
   toMinorUnits,
 } from '../lib/money';
+import {
+  enqueueOfflineSale,
+  getOfflineSalesQueue,
+  loadOfflineCatalog,
+  OFFLINE_QUEUE_UPDATED_EVENT,
+  saveOfflineCatalog,
+  shouldQueueOfflineError,
+} from '../lib/offlineQueue';
 import { sanitizeHttpUrl } from '../lib/url';
 import { makeId } from '../services/auditService';
 import { createCustomer } from '../services/operationsService';
@@ -231,19 +239,76 @@ export function PosTerminalPage() {
     [organization?.organizationId, activeBranchId]
   );
 
+  const [offlineQueuedQtyMap, setOfflineQueuedQtyMap] = useState<Map<string, number>>(
+    () => new Map()
+  );
+
+  useEffect(() => {
+    const orgId = organization?.organizationId;
+    if (!orgId || !activeBranchId) {
+      setOfflineQueuedQtyMap(new Map());
+      return;
+    }
+    const refreshQueueQty = () => {
+      const map = new Map<string, number>();
+      for (const qSale of getOfflineSalesQueue(orgId)) {
+        if (qSale.branchId !== activeBranchId) continue;
+        for (const line of qSale.lines) {
+          map.set(line.productId, (map.get(line.productId) || 0) + line.quantity);
+        }
+      }
+      setOfflineQueuedQtyMap(map);
+    };
+    refreshQueueQty();
+    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refreshQueueQty);
+    return () => {
+      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refreshQueueQty);
+    };
+  }, [organization?.organizationId, activeBranchId]);
+
+  useEffect(() => {
+    if (!organization?.organizationId || !activeBranchId) return;
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    if (products.length === 0 && branchInventory.length === 0) return;
+    saveOfflineCatalog({
+      organizationId: organization.organizationId,
+      branchId: activeBranchId,
+      cachedAtIso: new Date().toISOString(),
+      products,
+      categories,
+      inventory: branchInventory.filter((i) => i.branchId === activeBranchId),
+    });
+  }, [organization?.organizationId, activeBranchId, products, categories, branchInventory]);
+
+  const cachedOfflineCatalog = useMemo(() => {
+    if (!organization?.organizationId || !activeBranchId) return null;
+    if (products.length > 0 && branchInventory.length > 0) return null;
+    return loadOfflineCatalog(organization.organizationId, activeBranchId);
+  }, [organization?.organizationId, activeBranchId, products.length, branchInventory.length]);
+
+  const effectiveProducts = products.length > 0 ? products : cachedOfflineCatalog?.products || [];
+  const effectiveCategories =
+    categories.length > 0 ? categories : cachedOfflineCatalog?.categories || [];
+  const effectiveBranchInventory =
+    branchInventory.length > 0 ? branchInventory : cachedOfflineCatalog?.inventory || [];
+
   const inventoryByProduct = useMemo(() => {
     const map = new Map<string, (typeof branchInventory)[number]>();
-    for (const inv of branchInventory) {
+    for (const inv of effectiveBranchInventory) {
       if (inv.branchId === activeBranchId) {
-        map.set(inv.productId, inv);
+        const queuedQty = offlineQueuedQtyMap.get(inv.productId) || 0;
+        map.set(inv.productId, {
+          ...inv,
+          quantityAvailable: Math.max(0, inv.quantityAvailable - queuedQty),
+        });
       }
     }
     return map;
-  }, [branchInventory, activeBranchId]);
+  }, [effectiveBranchInventory, activeBranchId, offlineQueuedQtyMap]);
 
   const branchProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return products.filter((p) => {
+    return effectiveProducts.filter((p) => {
       if (!isProductAvailableAtBranch(p, activeBranchId)) return false;
       if (selectedCategory !== 'all' && p.categoryId !== selectedCategory) return false;
       if (!q) return true;
@@ -253,17 +318,17 @@ export function PosTerminalPage() {
         (p.barcode && p.barcode.toLowerCase().includes(q))
       );
     });
-  }, [products, activeBranchId, selectedCategory, search]);
+  }, [effectiveProducts, activeBranchId, selectedCategory, search]);
 
   const scanLookupMap = useMemo(() => {
     const map = new Map<string, Product>();
     // Populate SKUs first so exact barcodes always take precedence if they overlap
-    for (const p of products) {
+    for (const p of effectiveProducts) {
       if (!isProductAvailableAtBranch(p, activeBranchId)) continue;
       const skuKey = p.sku.trim().toLowerCase();
       if (skuKey) map.set(skuKey, p);
     }
-    for (const p of products) {
+    for (const p of effectiveProducts) {
       if (!isProductAvailableAtBranch(p, activeBranchId)) continue;
       if (p.barcode) {
         const bcKey = p.barcode.trim().toLowerCase();
@@ -271,7 +336,7 @@ export function PosTerminalPage() {
       }
     }
     return map;
-  }, [products, activeBranchId]);
+  }, [effectiveProducts, activeBranchId]);
 
   const highlightCartProduct = useCallback((productId: string) => {
     setHighlightedProductId(productId);
@@ -333,7 +398,7 @@ export function PosTerminalPage() {
       const normalized = code.toLowerCase();
       const matched =
         scanLookupMap.get(normalized) ||
-        findProductByScanCode(products, activeBranchId, code);
+        findProductByScanCode(effectiveProducts, activeBranchId, code);
 
       if (!matched) {
         if (soundEnabled) playScannerTone('error');
@@ -877,9 +942,116 @@ export function PosTerminalPage() {
       return;
     }
 
+    const queueSaleLocallyAndPrint = (custName?: string, custId?: string) => {
+      const queueId = makeId('off');
+      const provisionalNumber = `OFF-${Date.now().toString(36).toUpperCase()}`;
+      const offlineSaleId = makeId('sale_off');
+
+      enqueueOfflineSale({
+        queueId,
+        idempotencyKey,
+        organizationId: organization.organizationId,
+        branchId: activeBranchId,
+        cashierId: userProfile.uid,
+        cashierName: userProfile.fullName,
+        cashSessionId: activeCashSession?.sessionId,
+        customerId: custId,
+        customerName: custName,
+        taxIncludedInPrice,
+        lines: cart.map((c) => ({
+          productId: c.product.productId,
+          productName: c.product.name,
+          sku: c.product.sku,
+          quantity: c.quantity,
+          unitPriceMinor: c.unitPriceMinor,
+          costPriceMinor: c.costPriceMinor,
+          discountMinor: c.discountMinor,
+          taxRateBps: c.product.taxCategory === 'standard' ? defaultTaxRateBps : 0,
+        })),
+        cartDiscountMinor: orderDiscountMinor,
+        payments,
+        totalMinor: totals.totalMinor,
+        createdAtIso: new Date().toISOString(),
+        syncStatus: 'pending',
+      });
+
+      const provisionalItems: SaleItem[] = cart.map((c) => {
+        const lineCalc = calculateLineAmounts(
+          {
+            unitPriceMinor: c.unitPriceMinor,
+            costPriceMinor: c.costPriceMinor,
+            quantity: c.quantity,
+            discountMinor: c.discountMinor,
+            taxCategory: c.product.taxCategory,
+          },
+          defaultTaxRateBps,
+          taxIncludedInPrice
+        );
+        return {
+          itemId: makeId('sli'),
+          saleId: offlineSaleId,
+          organizationId: organization.organizationId,
+          branchId: activeBranchId,
+          productId: c.product.productId,
+          productName: c.product.name,
+          sku: c.product.sku,
+          quantity: c.quantity,
+          returnedQuantity: 0,
+          unitPriceMinor: c.unitPriceMinor,
+          costPriceMinor: c.costPriceMinor,
+          discountMinor: c.discountMinor,
+          taxMinor: lineCalc.taxMinor,
+          lineTotalMinor: lineCalc.lineTotalMinor,
+        };
+      });
+
+      const provisionalSale: Sale = {
+        saleId: offlineSaleId,
+        transactionNumber: provisionalNumber,
+        idempotencyKey,
+        organizationId: organization.organizationId,
+        branchId: activeBranchId,
+        cashierId: userProfile.uid,
+        cashierName: userProfile.fullName,
+        customerId: custId,
+        customerName: custName,
+        itemCount: cart.reduce((s, c) => s + c.quantity, 0),
+        subtotalMinor: totals.subtotalMinor,
+        discountMinor: totals.discountMinor,
+        taxMinor: totals.taxMinor,
+        totalMinor: totals.totalMinor,
+        cogsMinor: totals.cogsMinor,
+        amountTenderedMinor: totalTenderedMinor,
+        changeMinor: Math.max(0, totalTenderedMinor - totals.totalMinor),
+        paymentMethod: payments.length > 1 ? 'split' : payments[0].method,
+        paymentStatus: 'paid',
+        saleStatus: 'completed',
+        createdAt: new Date(),
+      };
+
+      setReceiptSale(provisionalSale);
+      setReceiptItems(provisionalItems);
+      setCart([]);
+      setOrderDiscountInput('0');
+      setOrderNote('');
+      setSelectedCustomerId('');
+      setShowPayment(false);
+      setIdempotencyKey(makeId('idem'));
+      notify(
+        'info',
+        'Saved to Offline Sync Queue',
+        `Receipt ${provisionalNumber} queued locally and will auto-sync on reconnect.`
+      );
+    };
+
     setProcessingSale(true);
+    const cust = customers.find((c) => c.customerId === selectedCustomerId);
     try {
-      const cust = customers.find((c) => c.customerId === selectedCustomerId);
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        queueSaleLocallyAndPrint(cust?.fullName, cust?.customerId);
+        return;
+      }
+
       const res = await processPosSale({
         organizationId: organization.organizationId,
         branchId: activeBranchId,
@@ -935,11 +1107,15 @@ export function PosTerminalPage() {
       setIdempotencyKey(makeId('idem'));
       notify('success', 'Sale Completed', `Receipt ${res.transactionNumber} recorded.`);
     } catch (err) {
-      notify(
-        'error',
-        'Checkout Failed',
-        err instanceof Error ? err.message : 'Unable to complete transaction.'
-      );
+      if (shouldQueueOfflineError(err)) {
+        queueSaleLocallyAndPrint(cust?.fullName, cust?.customerId);
+      } else {
+        notify(
+          'error',
+          'Checkout Failed',
+          err instanceof Error ? err.message : 'Unable to complete transaction.'
+        );
+      }
     } finally {
       setProcessingSale(false);
     }
@@ -1216,7 +1392,7 @@ export function PosTerminalPage() {
               >
                 All ({branchProducts.length})
               </button>
-              {categories
+              {effectiveCategories
                 .filter((c) => c.status === 'active')
                 .map((c) => (
                   <button

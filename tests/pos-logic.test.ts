@@ -154,8 +154,8 @@ async function runTests() {
   assert.equal(taxInclOrder.taxMinor, 1174); // round(9000 * 1500 / 11500)
   assert.equal(taxInclOrder.totalMinor, 18000); // customer pays product price minus discount
 
-  // 4. RBAC preset verification & 52 permissions
-  assert.equal(ALL_PERMISSION_IDS.length, 52);
+  // 4. RBAC preset verification & 67 permissions
+  assert.equal(ALL_PERMISSION_IDS.length, 67);
   const superAdminPreset = DEFAULT_ROLE_PRESETS.find((r) => r.roleId === 'role_super_admin')!;
   const cashierPreset = DEFAULT_ROLE_PRESETS.find((r) => r.roleId === 'role_cashier')!;
 

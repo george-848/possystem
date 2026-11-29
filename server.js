@@ -79,87 +79,117 @@ import { FieldValue } from "firebase-admin/firestore";
 var FEATURE_CATALOG = [
   {
     key: "basic_pos",
-    label: "POS Checkout & Cash Register",
-    description: "Core Point of Sale terminal, receipts, and cash register shifts.",
-    minimumPlan: "starter"
+    label: "Fast POS Checkout & Multi-Payment Register",
+    description: "Sub-3s checkout, 1D/2D barcode scanning, Cash/MoMo/Card/Split payments, thermal & WhatsApp-ready receipts, and cash register shifts.",
+    minimumPlan: "solo"
   },
   {
     key: "basic_reports",
-    label: "Sales & Basic Reports",
-    description: "Daily sales history, basic CSV exports, and revenue overview.",
-    minimumPlan: "starter"
+    label: "Sales, Profit, Stock & Customer Reports",
+    description: "Unlimited products & invoices, expiry/stock tracking, basic user roles, CSV exports, and WhatsApp & email support.",
+    minimumPlan: "solo"
   },
   {
     key: "multi_branch",
-    label: "Multi-Branch Management",
-    description: "Create and switch across multiple retail branch locations.",
-    minimumPlan: "professional"
+    label: "Multi-Branch Management & Comparison",
+    description: "Create, manage, and compare performance across multiple business locations.",
+    minimumPlan: "growth"
   },
   {
     key: "stock_transfers",
     label: "Inter-Branch Stock Transfers",
-    description: "Dispatch, track, and receive stock movements between branches.",
-    minimumPlan: "professional"
+    description: "Dispatch, track, and receive stock movements seamlessly between branches.",
+    minimumPlan: "growth"
   },
   {
     key: "advanced_inventory",
-    label: "Advanced Inventory Control",
-    description: "Bulk CSV/Excel catalog import, barcode printing, and batch ledger analytics.",
-    minimumPlan: "professional"
+    label: "Low-Stock Alerts, Stock Audits & Bulk Import",
+    description: "Automated low-stock alerts, bulk CSV/Excel catalog import, barcode printing, and batch stock counts.",
+    minimumPlan: "growth"
   },
   {
     key: "purchasing",
-    label: "Suppliers & Purchase Orders",
-    description: "Supplier directory, PO approvals, and goods receiving workflows.",
-    minimumPlan: "professional"
-  },
-  {
-    key: "warehouse_management",
-    label: "Warehouse & Multi-Store Ops",
-    description: "High-volume multi-location replenishment and centralized warehouse controls.",
-    minimumPlan: "business_plus"
+    label: "Suppliers, Purchase Orders & Expense Tracking",
+    description: "Supplier directory, PO approvals, goods receiving workflows, and branch expense tracking.",
+    minimumPlan: "growth"
   },
   {
     key: "advanced_analytics",
-    label: "Advanced Analytics & Financial P&L",
-    description: "Branch comparison charts, COGS/margin reports, and multi-format PDF exports.",
-    minimumPlan: "business_plus"
-  },
-  {
-    key: "audit_logs",
-    label: "Compliance Audit Logs",
-    description: "Full security and operational audit trail with compliance export.",
-    minimumPlan: "business_plus"
+    label: "Advanced Reporting & Analytics Dashboard",
+    description: "Branch comparison charts, COGS/margin reports, category trends, and multi-format PDF exports.",
+    minimumPlan: "growth"
   },
   {
     key: "advanced_permissions",
-    label: "Advanced RBAC & Permission Overrides",
-    description: "Custom roles and per-staff permission grant/deny overrides.",
-    minimumPlan: "business_plus"
+    label: "User Roles & Granular Permissions",
+    description: "Configurable role presets and per-staff permission grant/deny overrides.",
+    minimumPlan: "growth"
+  },
+  {
+    key: "audit_logs",
+    label: "Activity & Compliance Audit Logs",
+    description: "Full security and operational activity log with user attribution and compliance export.",
+    minimumPlan: "growth"
+  },
+  {
+    key: "multi_business",
+    label: "Multi-Business Operations Support",
+    description: "Create and switch between multiple distinct businesses under one owner workspace.",
+    minimumPlan: "business"
+  },
+  {
+    key: "warehouse_management",
+    label: "Warehouse & Multi-Store Replenishment",
+    description: "Centralized warehouse stock controls and high-volume multi-store replenishment.",
+    minimumPlan: "business"
   },
   {
     key: "custom_branding",
-    label: "Custom Branding & White-Label Receipts",
-    description: "Custom domain support, receipt brand styling, and white-label workspace.",
+    label: "Custom Invoice/Receipt Templates & Branding",
+    description: "Custom receipt templates, domain branding, and tailored white-label business presentation.",
+    minimumPlan: "business"
+  },
+  {
+    key: "custom_reports",
+    label: "Custom Report Builder & Financial P&L",
+    description: "Custom report views, consolidated profit & loss reporting, and dedicated success manager.",
+    minimumPlan: "business"
+  },
+  {
+    key: "accounting_hr_assets",
+    label: "Accounting, HR/Payroll & Asset Modules",
+    description: "Enterprise suite entitlements for double-entry accounting, HR/payroll, and fixed asset tracking.",
+    minimumPlan: "enterprise"
+  },
+  {
+    key: "online_storefront",
+    label: "1 Integrated Online Storefront",
+    description: "Sync catalog items and stock levels with an online customer storefront.",
     minimumPlan: "enterprise"
   },
   {
     key: "custom_integrations",
-    label: "Custom ERP & Webhook Integrations",
-    description: "Dedicated API integrations, webhooks, and external accounting sync.",
-    minimumPlan: "enterprise"
-  },
-  {
-    key: "advanced_security",
-    label: "Dedicated Isolation & Advanced Security",
-    description: "Dedicated GCP/Firestore deployment support and enhanced security controls.",
+    label: "Custom Roles & ERP/Webhook Integrations",
+    description: "API integrations, webhooks, custom role policies, and external ERP sync.",
     minimumPlan: "enterprise"
   },
   {
     key: "priority_support",
-    label: "Priority SLA Support",
-    description: "Dedicated onboarding and priority customer support response.",
+    label: "24/7 Phone Support, Onboarding & Training",
+    description: "Round-the-clock phone support, staff training, and assisted onboarding.",
     minimumPlan: "enterprise"
+  },
+  {
+    key: "crm_manufacturing",
+    label: "CRM, Manufacturing & Custom Modules",
+    description: "Specialized CRM pipelines, production/BOM modules, and custom software development.",
+    minimumPlan: "tailored"
+  },
+  {
+    key: "advanced_security",
+    label: "On-Premise / Dedicated Cloud & SLA Guarantees",
+    description: "On-premise or dedicated cloud isolation with contractual uptime SLA guarantees.",
+    minimumPlan: "tailored"
   }
 ];
 var ALL_FEATURE_KEYS = FEATURE_CATALOG.map((f) => f.key);
@@ -173,92 +203,97 @@ function buildFeatureMap(enabled) {
     {}
   );
 }
+var SOLO_FEATURES = ["basic_pos", "basic_reports"];
+var GROWTH_FEATURES = [
+  ...SOLO_FEATURES,
+  "multi_branch",
+  "stock_transfers",
+  "advanced_inventory",
+  "purchasing",
+  "advanced_analytics",
+  "advanced_permissions",
+  "audit_logs"
+];
+var BUSINESS_FEATURES = [
+  ...GROWTH_FEATURES,
+  "multi_business",
+  "warehouse_management",
+  "custom_branding",
+  "custom_reports"
+];
+var ENTERPRISE_FEATURES = [
+  ...BUSINESS_FEATURES,
+  "accounting_hr_assets",
+  "online_storefront",
+  "custom_integrations",
+  "priority_support"
+];
 var DEFAULT_SAAS_PLANS = [
   {
-    planId: "starter",
-    name: "Starter",
-    tagline: "For single-store retail shops",
-    description: "Essential POS terminal, product catalog, and daily sales tracking for one location.",
+    planId: "solo",
+    name: "Solo",
+    tagline: "For single-location shops & boutiques",
+    description: "1 location, up to 5 users, unlimited products & invoices, no per-terminal fees, fast offline-ready POS, and daily profit reports.",
     currency: "GHS",
-    monthlyPriceMinor: 19900,
-    // GH₵199.00 / mo
-    annualPriceMinor: 199e3,
-    // GH₵1,990.00 / yr (2 months free)
+    monthlyPriceMinor: 9900,
+    // GH₵99.00 / mo
+    annualPriceMinor: 1e5,
+    // GH₵1,000.00 / yr (~2 months free)
     trialDays: 14,
     gracePeriodDays: 5,
     limits: {
       maxBranches: 1,
-      maxTerminals: 2,
-      maxStaff: 3,
-      maxProducts: 1e3
+      maxTerminals: null,
+      maxStaff: 5,
+      maxProducts: null
     },
-    features: buildFeatureMap(["basic_pos", "basic_reports"]),
+    features: buildFeatureMap(SOLO_FEATURES),
     isCustomPricing: false,
     sortOrder: 1,
     status: "active"
   },
   {
-    planId: "professional",
-    name: "Professional",
-    tagline: "For growing multi-branch retailers",
-    description: "Multi-branch operations, inter-branch stock transfers, supplier purchasing, and bulk inventory.",
+    planId: "growth",
+    name: "Growth",
+    tagline: "For growing multi-branch shops & teams",
+    description: "Up to 3 locations, 15 users, stock transfers, low-stock alerts, suppliers & POs, advanced analytics, roles & activity logs.",
     currency: "GHS",
-    monthlyPriceMinor: 49900,
-    // GH₵499.00 / mo
-    annualPriceMinor: 499e3,
-    // GH₵4,990.00 / yr
+    monthlyPriceMinor: 15e3,
+    // GH₵150.00 / mo
+    annualPriceMinor: 15e4,
+    // GH₵1,500.00 / yr (~2 months free)
     trialDays: 14,
     gracePeriodDays: 7,
     limits: {
       maxBranches: 3,
-      maxTerminals: 6,
+      maxTerminals: null,
       maxStaff: 15,
-      maxProducts: null,
-      fairUseProductCap: 5e4
+      maxProducts: null
     },
-    features: buildFeatureMap([
-      "basic_pos",
-      "basic_reports",
-      "multi_branch",
-      "stock_transfers",
-      "advanced_inventory",
-      "purchasing"
-    ]),
+    features: buildFeatureMap(GROWTH_FEATURES),
     isCustomPricing: false,
     sortOrder: 2,
     status: "active"
   },
   {
-    planId: "business_plus",
-    name: "Business Plus",
-    tagline: "For scaling regional retail chains",
-    description: "Warehouse controls, financial margin analytics, compliance audit logs, and custom RBAC policies.",
+    planId: "business",
+    name: "Business",
+    tagline: "For multi-branch operations & wholesale",
+    description: "Up to 5 locations, 25 users, multi-business support, warehouse controls, custom branding, custom reports & dedicated success manager.",
     currency: "GHS",
-    monthlyPriceMinor: 99900,
-    // GH₵999.00 / mo
-    annualPriceMinor: 999e3,
-    // GH₵9,990.00 / yr
+    monthlyPriceMinor: 25e3,
+    // GH₵250.00 / mo
+    annualPriceMinor: 25e4,
+    // GH₵2,500.00 / yr (~2 months free)
     trialDays: 14,
     gracePeriodDays: 7,
     limits: {
-      maxBranches: 7,
-      maxTerminals: 15,
-      maxStaff: 35,
-      maxProducts: null,
-      fairUseProductCap: 1e5
+      maxBranches: 5,
+      maxTerminals: null,
+      maxStaff: 25,
+      maxProducts: null
     },
-    features: buildFeatureMap([
-      "basic_pos",
-      "basic_reports",
-      "multi_branch",
-      "stock_transfers",
-      "advanced_inventory",
-      "purchasing",
-      "warehouse_management",
-      "advanced_analytics",
-      "audit_logs",
-      "advanced_permissions"
-    ]),
+    features: buildFeatureMap(BUSINESS_FEATURES),
     isCustomPricing: false,
     sortOrder: 3,
     status: "active"
@@ -266,37 +301,94 @@ var DEFAULT_SAAS_PLANS = [
   {
     planId: "enterprise",
     name: "Enterprise",
-    tagline: "For large chains & dedicated deployments",
-    description: "Custom branch, terminal, and user quotas, custom branding, ERP integrations, and dedicated Cloud Run isolation.",
+    tagline: "For large businesses & multi-department chains",
+    description: "Up to 10 locations, 50 users, Accounting, HR & Payroll, Asset Management, 1 Online Storefront, ERP webhooks, and 24/7 phone support.",
     currency: "GHS",
-    monthlyPriceMinor: 249900,
-    // GH₵2,499.00 / mo base (configurable)
-    annualPriceMinor: 2499e3,
+    monthlyPriceMinor: 5e4,
+    // GH₵500.00 / mo
+    annualPriceMinor: 5e5,
+    // GH₵5,000.00 / yr (~2 months free)
+    trialDays: 14,
+    gracePeriodDays: 14,
+    limits: {
+      maxBranches: 10,
+      maxTerminals: null,
+      maxStaff: 50,
+      maxProducts: null
+    },
+    features: buildFeatureMap(ENTERPRISE_FEATURES),
+    isCustomPricing: false,
+    sortOrder: 4,
+    status: "active"
+  },
+  {
+    planId: "tailored",
+    name: "Tailored",
+    tagline: "Custom enterprise software & dedicated deployment",
+    description: "Unlimited locations & users, CRM & Manufacturing modules, custom development, on-premise or dedicated cloud hosting & guaranteed SLA.",
+    currency: "GHS",
+    monthlyPriceMinor: 0,
+    annualPriceMinor: 0,
     trialDays: 14,
     gracePeriodDays: 14,
     limits: {
       maxBranches: null,
       maxTerminals: null,
       maxStaff: null,
-      maxProducts: null,
-      fairUseProductCap: 5e5
+      maxProducts: null
     },
     features: buildFeatureMap(ALL_FEATURE_KEYS),
     isCustomPricing: true,
-    sortOrder: 4,
+    sortOrder: 5,
     status: "active"
   }
 ];
 var DEFAULT_PLAN_MAP = new Map(
   DEFAULT_SAAS_PLANS.map((p) => [p.planId, p])
 );
-function getPlanById(planId, plans) {
-  if (plans && plans.length > 0 && planId) {
-    const found = plans.find((p) => p.planId === planId);
-    if (found) return found;
+var LEGACY_PLAN_ID_MAP = {
+  starter: "solo",
+  professional: "growth",
+  business_plus: "business"
+};
+var RETIRED_LEGACY_PLAN_IDS = new Set(Object.keys(LEGACY_PLAN_ID_MAP));
+function normalizePlanId(planId) {
+  if (!planId) return "solo";
+  return LEGACY_PLAN_ID_MAP[planId] || planId;
+}
+function isLegacyUnmigratedEnterpriseDoc(plan, allLoaded) {
+  return plan.planId === "enterprise" && plan.monthlyPriceMinor === 249900 && plan.isCustomPricing === true && !allLoaded.some((p) => p.planId === "tailored");
+}
+function mergePlansWithDefaults(firestorePlans) {
+  const byId = new Map(
+    DEFAULT_SAAS_PLANS.map((p) => [p.planId, p])
+  );
+  for (const plan of firestorePlans) {
+    if (!plan?.planId || RETIRED_LEGACY_PLAN_IDS.has(plan.planId)) continue;
+    if (isLegacyUnmigratedEnterpriseDoc(plan, firestorePlans)) continue;
+    const base = byId.get(plan.planId);
+    byId.set(
+      plan.planId,
+      base ? {
+        ...base,
+        ...plan,
+        limits: { ...base.limits, ...plan.limits || {} },
+        features: { ...base.features, ...plan.features || {} }
+      } : plan
+    );
   }
-  if (planId && DEFAULT_PLAN_MAP.has(planId)) {
-    return DEFAULT_PLAN_MAP.get(planId);
+  return Array.from(byId.values()).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+function getPlanById(planId, plans) {
+  const normalized = normalizePlanId(planId);
+  if (plans && plans.length > 0 && planId) {
+    const exact = plans.find((p) => p.planId === planId && !RETIRED_LEGACY_PLAN_IDS.has(p.planId));
+    if (exact) return exact;
+    const mapped = plans.find((p) => p.planId === normalized);
+    if (mapped) return mapped;
+  }
+  if (DEFAULT_PLAN_MAP.has(normalized)) {
+    return DEFAULT_PLAN_MAP.get(normalized);
   }
   return DEFAULT_SAAS_PLANS[0];
 }
@@ -568,7 +660,7 @@ function checkFeatureAccess(entitlements, feature) {
     return { allowed: true };
   }
   const def = FEATURE_CATALOG.find((f) => f.key === feature);
-  const minPlanName = def ? getPlanById(def.minimumPlan).name : "Professional";
+  const minPlanName = def ? getPlanById(def.minimumPlan).name : "Growth";
   return {
     allowed: false,
     minimumPlan: def?.minimumPlan,
@@ -715,20 +807,35 @@ async function ensureDefaultPlansSeeded() {
   }
   const loaded = existingSnap.docs.map((d) => d.data());
   const existingIds = new Set(loaded.map((p) => p.planId));
-  const missing = DEFAULT_SAAS_PLANS.filter((p) => !existingIds.has(p.planId));
-  if (missing.length > 0) {
+  const needsWrite = DEFAULT_SAAS_PLANS.filter(
+    (p) => !existingIds.has(p.planId) || loaded.some(
+      (lp) => lp.planId === p.planId && isLegacyUnmigratedEnterpriseDoc(lp, loaded)
+    )
+  );
+  const legacyToArchive = loaded.filter(
+    (p) => RETIRED_LEGACY_PLAN_IDS.has(p.planId) && p.status !== "archived"
+  );
+  if (needsWrite.length > 0 || legacyToArchive.length > 0) {
     const batch = adminDb.batch();
-    for (const p of missing) {
+    for (const p of needsWrite) {
       batch.set(plansCol.doc(p.planId), {
         ...p,
         updatedAt: FieldValue.serverTimestamp()
       });
     }
+    for (const oldPlan of legacyToArchive) {
+      batch.set(
+        plansCol.doc(oldPlan.planId),
+        {
+          status: "archived",
+          updatedAt: FieldValue.serverTimestamp()
+        },
+        { merge: true }
+      );
+    }
     await batch.commit();
-    loaded.push(...missing);
   }
-  loaded.sort((a, b) => a.sortOrder - b.sortOrder);
-  return loaded;
+  return mergePlansWithDefaults(loaded);
 }
 async function computeLiveTenantUsage(tenantId) {
   if (!adminDb) {
@@ -794,14 +901,14 @@ async function ensureLegacyTenantShadow(tenantId) {
     currency: org.currency || "GHS",
     currencySymbol: org.currencySymbol || "GH\u20B5",
     status: org.status || "active",
-    currentPlanId: "professional",
+    currentPlanId: "growth",
     subscriptionId,
     deploymentMode: getDeploymentRuntimeConfig().deploymentMode
   };
   const subscription = {
     subscriptionId,
     tenantId,
-    planId: "professional",
+    planId: "growth",
     billingCycle: "monthly",
     status: "trial",
     trialEndsAt: trialEndIso,
@@ -1208,48 +1315,34 @@ async function requirePlatformAdmin(req, res, next) {
 }
 
 // server/routes/api.ts
-import crypto4 from "crypto";
-import { Router as Router4 } from "express";
+import crypto5 from "crypto";
+import { Router as Router5 } from "express";
 
 // src/lib/money.ts
-function calculateLineAmounts(item, defaultTaxRateBps) {
-  const grossMinor = Math.max(0, Math.round(item.unitPriceMinor * item.quantity));
-  const clampedDiscount = Math.min(grossMinor, Math.max(0, Math.round(item.discountMinor)));
-  const netBeforeTax = grossMinor - clampedDiscount;
-  const rateBps = item.taxCategory === "standard" ? Math.max(0, defaultTaxRateBps) : 0;
-  const taxMinor = Math.round(netBeforeTax * rateBps / 1e4);
-  const lineTotalMinor = netBeforeTax + taxMinor;
-  const cogsMinor = Math.max(0, Math.round(item.costPriceMinor * item.quantity));
-  return {
-    grossMinor,
-    discountMinor: clampedDiscount,
-    netBeforeTax,
-    taxMinor,
-    lineTotalMinor,
-    cogsMinor
-  };
-}
-function calculateOrderTotals(items, orderDiscountMinor, defaultTaxRateBps) {
+function calculateOrderTotals(items, orderDiscountMinor, defaultTaxRateBps, taxIncludedInPrice = false) {
   let subtotalMinor = 0;
   let lineDiscountsMinor = 0;
   let cogsMinor = 0;
   let taxableBaseMinor = 0;
   for (const item of items) {
-    const line = calculateLineAmounts(item, defaultTaxRateBps);
-    subtotalMinor += line.grossMinor;
-    lineDiscountsMinor += line.discountMinor;
-    cogsMinor += line.cogsMinor;
+    const grossMinor = Math.max(0, Math.round(item.unitPriceMinor * item.quantity));
+    const clampedDiscount = Math.min(grossMinor, Math.max(0, Math.round(item.discountMinor)));
+    const netAfterLineDiscount = grossMinor - clampedDiscount;
+    subtotalMinor += grossMinor;
+    lineDiscountsMinor += clampedDiscount;
+    cogsMinor += Math.max(0, Math.round(item.costPriceMinor * item.quantity));
     if (item.taxCategory === "standard") {
-      taxableBaseMinor += line.netBeforeTax;
+      taxableBaseMinor += netAfterLineDiscount;
     }
   }
   const afterLineDiscounts = Math.max(0, subtotalMinor - lineDiscountsMinor);
   const safeOrderDiscount = Math.min(afterLineDiscounts, Math.max(0, Math.round(orderDiscountMinor)));
   const discountRatio = afterLineDiscounts > 0 ? (afterLineDiscounts - safeOrderDiscount) / afterLineDiscounts : 1;
   const adjustedTaxableBase = Math.round(taxableBaseMinor * discountRatio);
-  const taxMinor = Math.round(adjustedTaxableBase * Math.max(0, defaultTaxRateBps) / 1e4);
+  const rateBps = Math.max(0, defaultTaxRateBps);
+  const taxMinor = rateBps === 0 ? 0 : taxIncludedInPrice ? Math.round(adjustedTaxableBase * rateBps / (1e4 + rateBps)) : Math.round(adjustedTaxableBase * rateBps / 1e4);
   const totalDiscountMinor = lineDiscountsMinor + safeOrderDiscount;
-  const totalMinor = Math.max(0, subtotalMinor - totalDiscountMinor + taxMinor);
+  const totalMinor = taxIncludedInPrice ? Math.max(0, subtotalMinor - totalDiscountMinor) : Math.max(0, subtotalMinor - totalDiscountMinor + taxMinor);
   return {
     subtotalMinor,
     discountMinor: totalDiscountMinor,
@@ -1277,14 +1370,19 @@ var FeatureKeySchema = z.enum([
   "stock_transfers",
   "advanced_inventory",
   "purchasing",
-  "warehouse_management",
   "advanced_analytics",
-  "audit_logs",
   "advanced_permissions",
+  "audit_logs",
+  "multi_business",
+  "warehouse_management",
   "custom_branding",
+  "custom_reports",
+  "accounting_hr_assets",
+  "online_storefront",
   "custom_integrations",
-  "advanced_security",
-  "priority_support"
+  "priority_support",
+  "crm_manufacturing",
+  "advanced_security"
 ]);
 var QuotaResourceSchema = z.enum(["branches", "terminals", "staff", "products"]);
 var BillingCycleSchema = z.enum(["monthly", "annual"]);
@@ -1294,6 +1392,7 @@ var CheckoutVerifySchema = z.object({
   branchId: z.string().min(2).max(128).regex(ID_REGEX),
   terminalId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
   defaultTaxRateBps: z.number().int().min(0).max(5e3),
+  taxIncludedInPrice: z.boolean().optional(),
   orderDiscountMinor: z.number().int().min(0),
   items: z.array(
     z.object({
@@ -1346,7 +1445,7 @@ var TenantRegisterSchema = z.object({
   branchRegion: z.string().trim().max(100).optional(),
   branchAddress: z.string().trim().max(300).optional(),
   branchPhone: z.string().trim().max(40).optional(),
-  planId: z.enum(["starter", "professional"]).default("starter"),
+  planId: z.enum(["solo", "growth", "business", "enterprise", "starter", "professional"]).default("solo"),
   seedStarterCategories: z.boolean().default(true)
 });
 var EntitlementCheckSchema = z.object({
@@ -1402,7 +1501,7 @@ var AdminTenantCreateSchema = z.object({
   country: z.string().trim().min(2).max(80).default("Ghana"),
   currency: z.string().trim().min(3).max(8).default("GHS"),
   currencySymbol: z.string().trim().min(1).max(8).default("GH\u20B5"),
-  planId: PlanIdSchema.default("starter"),
+  planId: PlanIdSchema.default("solo"),
   billingCycle: BillingCycleSchema.default("monthly"),
   status: z.enum(["trial", "active"]).default("trial"),
   deploymentMode: z.enum(["shared", "dedicated"]).default("shared")
@@ -1461,6 +1560,31 @@ var AdminTicketUpdateSchema = z.object({
   status: z.enum(["open", "in_progress", "resolved", "closed"]).optional(),
   priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
   adminNotes: z.string().trim().max(2e3).optional()
+});
+var WhatsAppDispatchSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  recipientPhone: z.string().trim().min(7).max(30),
+  message: z.string().trim().min(1).max(3e3)
+});
+var WebhookTestSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  targetUrl: z.string().trim().url().max(500).refine(isHttpOrHttpsUrl, "Webhook URL must use http:// or https://."),
+  event: z.string().trim().min(2).max(80).default("sale.completed"),
+  payload: z.record(z.string(), z.unknown()).optional()
+});
+var PublicStorefrontOrderSchema = z.object({
+  customerName: z.string().trim().min(2).max(120),
+  customerPhone: z.string().trim().min(7).max(32),
+  customerEmail: z.string().trim().email().max(160).optional().or(z.literal("")),
+  fulfillmentType: z.enum(["pickup", "delivery"]),
+  deliveryAddress: z.string().trim().max(300).optional(),
+  notes: z.string().trim().max(500).optional(),
+  items: z.array(
+    z.object({
+      productId: z.string().min(1).max(128),
+      quantity: z.number().int().min(1).max(500)
+    })
+  ).min(1).max(50)
 });
 
 // server/routes/billingApi.ts
@@ -2059,7 +2183,7 @@ billingRouter.post(
         });
         return;
       }
-      if (entitlements.effectiveStatus === "trial" && targetPlan.sortOrder <= 2) {
+      if (entitlements.effectiveStatus === "trial" && !targetPlan.isCustomPricing && getPlanPriceMinor(targetPlan, targetBillingCycle) > 0) {
         await Promise.all([
           subRef.update({
             planId: targetPlan.planId,
@@ -2232,9 +2356,386 @@ billingRouter.post(
   }
 );
 
-// server/routes/platformAdminApi.ts
+// server/routes/extensionsApi.ts
+import crypto4 from "crypto";
+import net from "net";
 import { Router as Router2 } from "express";
 import { FieldValue as FieldValue3 } from "firebase-admin/firestore";
+
+// src/lib/whatsapp.ts
+function sanitizeWhatsAppPhone(rawPhone, defaultCountryCode = "233") {
+  if (!rawPhone) return "";
+  let digits = rawPhone.replace(/\D/g, "");
+  if (!digits) return "";
+  const cc = defaultCountryCode.replace(/\D/g, "") || "233";
+  if (digits.startsWith("00")) {
+    digits = digits.slice(2);
+  } else if (digits.startsWith("0") && digits.length >= 9 && digits.length <= 10) {
+    digits = `${cc}${digits.slice(1)}`;
+  }
+  return digits.length >= 9 && digits.length <= 15 ? digits : "";
+}
+function buildWhatsAppUrl(phoneDigits, message) {
+  const encoded = encodeURIComponent(message);
+  if (!phoneDigits) {
+    return `https://wa.me/?text=${encoded}`;
+  }
+  return `https://wa.me/${phoneDigits}?text=${encoded}`;
+}
+
+// server/routes/extensionsApi.ts
+var extensionsRouter = Router2();
+function isBlockedPrivateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const parts = ip.split(".").map(Number);
+    const [a, b] = parts;
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  if (net.isIPv6(ip)) {
+    const lower = ip.toLowerCase();
+    if (lower === "::1" || lower === "::" || lower.startsWith("fc") || lower.startsWith("fd") || lower.startsWith("fe80:")) {
+      return true;
+    }
+  }
+  return false;
+}
+function assertSafeOutboundWebhookUrl(rawUrl) {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error("Only HTTP/HTTPS webhook destinations are allowed.");
+  }
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (hostname === "localhost" || hostname === "metadata.google.internal" || hostname.endsWith(".local") || hostname.endsWith(".internal")) {
+    throw new Error("Private or internal webhook hostnames are blocked.");
+  }
+  if (net.isIP(hostname) && isBlockedPrivateIp(hostname)) {
+    throw new Error("Private or loopback IP webhook targets are blocked.");
+  }
+  return parsed;
+}
+extensionsRouter.post(
+  "/integrations/whatsapp-notify",
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  requireFeature("basic_pos", { allowStarterFallback: true }),
+  async (req, res) => {
+    const parsed = WhatsAppDispatchSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid WhatsApp notification payload.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const { organizationId, recipientPhone, message } = parsed.data;
+    if (req.tenantContext && req.tenantContext.tenantId !== organizationId) {
+      res.status(403).json({
+        error: "Cross-tenant WhatsApp dispatch denied.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const digits = sanitizeWhatsAppPhone(recipientPhone);
+    const waUrl = buildWhatsAppUrl(digits, message);
+    const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+    if (!token || !phoneNumberId || !digits) {
+      res.json({
+        dispatched: false,
+        mode: "wa_me_fallback",
+        waUrl,
+        requestId: req.requestId
+      });
+      return;
+    }
+    try {
+      const response = await fetch(
+        `https://graph.facebook.com/v20.0/${encodeURIComponent(phoneNumberId)}/messages`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            messaging_product: "whatsapp",
+            to: digits,
+            type: "text",
+            text: { body: message }
+          }),
+          signal: AbortSignal.timeout(7e3)
+        }
+      );
+      if (!response.ok) {
+        const errBody = await response.text().catch(() => response.statusText);
+        res.json({
+          dispatched: false,
+          mode: "wa_me_fallback",
+          waUrl,
+          providerError: errBody.slice(0, 200),
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.json({
+        dispatched: true,
+        mode: "cloud_api",
+        waUrl,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.json({
+        dispatched: false,
+        mode: "wa_me_fallback",
+        waUrl,
+        providerError: err instanceof Error ? err.message : "Network error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+extensionsRouter.post(
+  "/integrations/webhooks/test",
+  requireFirebaseAuth,
+  requireTenantAccess({ permission: "integrations.manage", allowStarterFallback: true }),
+  requireFeature("custom_integrations", { allowStarterFallback: true }),
+  async (req, res) => {
+    const parsed = WebhookTestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid webhook test request.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const { organizationId, targetUrl, event, payload } = parsed.data;
+    if (req.tenantContext && req.tenantContext.tenantId !== organizationId) {
+      res.status(403).json({
+        error: "Cross-tenant webhook dispatch denied.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    let safeUrl;
+    try {
+      safeUrl = assertSafeOutboundWebhookUrl(targetUrl);
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Blocked webhook destination.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const envelope = {
+      event,
+      organizationId,
+      deliveredAt: (/* @__PURE__ */ new Date()).toISOString(),
+      test: true,
+      data: payload || {
+        sampleSaleNumber: "TXN-TEST-001",
+        totalMinor: 12500,
+        currency: "GHS"
+      }
+    };
+    const bodyString = JSON.stringify(envelope);
+    const signingSecret = process.env.WEBHOOK_SIGNING_SECRET?.trim() || "sellarpro-dev-webhook-key";
+    const signature = crypto4.createHmac("sha256", signingSecret).update(bodyString).digest("hex");
+    try {
+      const response = await fetch(safeUrl.toString(), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-SellarPro-Event": event,
+          "X-SellarPro-Signature": `sha256=${signature}`
+        },
+        body: bodyString,
+        signal: AbortSignal.timeout(7e3)
+      });
+      const responseText = await response.text().catch(() => "");
+      res.json({
+        delivered: response.ok,
+        httpStatus: response.status,
+        responsePreview: responseText.slice(0, 240),
+        signaturePreview: `sha256=${signature.slice(0, 12)}...`,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.json({
+        delivered: false,
+        httpStatus: 0,
+        responsePreview: err instanceof Error ? err.message : "Failed to reach webhook target.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+extensionsRouter.get("/public/shop/:orgId", async (req, res) => {
+  const orgId = req.params.orgId?.trim();
+  if (!orgId || !/^[a-zA-Z0-9_\-]+$/.test(orgId)) {
+    res.status(400).json({ error: "Invalid shop identifier.", requestId: req.requestId });
+    return;
+  }
+  if (!adminDb) {
+    res.status(503).json({
+      error: "Admin database unavailable; use client storefront lookup.",
+      code: "admin_sdk_iam_required",
+      requestId: req.requestId
+    });
+    return;
+  }
+  try {
+    const configSnap = await adminDb.collection("storefrontConfigs").doc(orgId).get();
+    if (!configSnap.exists) {
+      res.status(404).json({ error: "Online storefront not found.", requestId: req.requestId });
+      return;
+    }
+    const config = configSnap.data();
+    if (!config.isPublished) {
+      res.status(404).json({ error: "This storefront is currently offline.", requestId: req.requestId });
+      return;
+    }
+    res.json({
+      storefront: {
+        organizationId: config.organizationId,
+        storeName: config.storeName,
+        tagline: config.tagline || "",
+        primaryColor: config.primaryColor,
+        whatsappOrderPhone: config.whatsappOrderPhone,
+        deliveryFeeMinor: config.deliveryFeeMinor,
+        pickupEnabled: config.pickupEnabled,
+        deliveryEnabled: config.deliveryEnabled,
+        defaultBranchId: config.defaultBranchId,
+        publishedCatalog: config.publishedCatalog || []
+      },
+      requestId: req.requestId
+    });
+  } catch (err) {
+    if (isAdminFirestorePermissionError(err)) {
+      res.status(503).json({
+        error: "Starter IAM fallback required.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    res.status(500).json({
+      error: "Unable to load storefront.",
+      requestId: req.requestId
+    });
+  }
+});
+extensionsRouter.post("/public/shop/:orgId/orders", async (req, res) => {
+  const orgId = req.params.orgId?.trim();
+  if (!orgId || !/^[a-zA-Z0-9_\-]+$/.test(orgId)) {
+    res.status(400).json({ error: "Invalid shop identifier.", requestId: req.requestId });
+    return;
+  }
+  const parsed = PublicStorefrontOrderSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Invalid storefront order details.",
+      issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+      requestId: req.requestId
+    });
+    return;
+  }
+  if (!adminDb) {
+    res.status(503).json({
+      error: "Starter IAM fallback required.",
+      code: "admin_sdk_iam_required",
+      requestId: req.requestId
+    });
+    return;
+  }
+  try {
+    const configSnap = await adminDb.collection("storefrontConfigs").doc(orgId).get();
+    if (!configSnap.exists) {
+      res.status(404).json({ error: "Storefront not found.", requestId: req.requestId });
+      return;
+    }
+    const config = configSnap.data();
+    if (!config.isPublished) {
+      res.status(403).json({ error: "Storefront is not accepting orders.", requestId: req.requestId });
+      return;
+    }
+    const catalogMap = new Map(
+      (config.publishedCatalog || []).map((item) => [item.productId, item])
+    );
+    const orderItems = [];
+    let subtotalMinor = 0;
+    for (const reqItem of parsed.data.items) {
+      const catItem = catalogMap.get(reqItem.productId);
+      if (!catItem) {
+        res.status(400).json({
+          error: `Product ${reqItem.productId} is not available on this storefront.`,
+          requestId: req.requestId
+        });
+        return;
+      }
+      const lineTotalMinor = catItem.sellingPriceMinor * reqItem.quantity;
+      subtotalMinor += lineTotalMinor;
+      orderItems.push({
+        productId: catItem.productId,
+        productName: catItem.name,
+        sku: catItem.sku || "",
+        quantity: reqItem.quantity,
+        unitPriceMinor: catItem.sellingPriceMinor,
+        lineTotalMinor
+      });
+    }
+    const deliveryFeeMinor = parsed.data.fulfillmentType === "delivery" ? Math.max(0, config.deliveryFeeMinor || 0) : 0;
+    const totalMinor = subtotalMinor + deliveryFeeMinor;
+    const orderId = crypto4.randomUUID();
+    const orderNumber = `ORD-${Date.now().toString(36).toUpperCase()}`;
+    await adminDb.collection("storefrontOrders").doc(orderId).set({
+      orderId,
+      orderNumber,
+      organizationId: orgId,
+      branchId: config.defaultBranchId,
+      customerName: parsed.data.customerName,
+      customerPhone: parsed.data.customerPhone,
+      customerEmail: parsed.data.customerEmail || "",
+      fulfillmentType: parsed.data.fulfillmentType,
+      deliveryAddress: parsed.data.deliveryAddress || "",
+      notes: parsed.data.notes || "",
+      items: orderItems,
+      subtotalMinor,
+      deliveryFeeMinor,
+      totalMinor,
+      status: "pending",
+      createdAt: FieldValue3.serverTimestamp(),
+      updatedAt: FieldValue3.serverTimestamp()
+    });
+    res.status(201).json({
+      orderId,
+      orderNumber,
+      totalMinor,
+      requestId: req.requestId
+    });
+  } catch (err) {
+    if (isAdminFirestorePermissionError(err)) {
+      res.status(503).json({
+        error: "Starter IAM fallback required.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    res.status(500).json({
+      error: "Unable to submit storefront order.",
+      requestId: req.requestId
+    });
+  }
+});
+
+// server/routes/platformAdminApi.ts
+import { Router as Router3 } from "express";
+import { FieldValue as FieldValue4 } from "firebase-admin/firestore";
 
 // src/lib/permissions.ts
 var PERMISSION_CATALOG = [
@@ -2289,7 +2790,22 @@ var PERMISSION_CATALOG = [
   { id: "roles.manage", module: "Access Policies", action: "Manage", label: "Toggle Role Status", description: "Activate or deactivate roles" },
   { id: "settings.view", module: "Settings", action: "View", label: "View Settings", description: "View organization and receipt policies" },
   { id: "settings.manage", module: "Settings", action: "Manage", label: "Manage Settings", description: "Update tax, currency, receipt, and approval settings" },
-  { id: "auditLogs.view", module: "Audit & Security", action: "View", label: "View Audit Logs", description: "Inspect security and operational audit trail" }
+  { id: "auditLogs.view", module: "Audit & Security", action: "View", label: "View Audit Logs", description: "Inspect security and operational audit trail" },
+  { id: "accounting.view", module: "Accounting", action: "View", label: "View Accounting", description: "Inspect Chart of Accounts, Journal Entries, and Financial Statements" },
+  { id: "accounting.manage", module: "Accounting", action: "Manage", label: "Manage Accounting", description: "Create accounts, post manual journals, and reconcile bank statements" },
+  { id: "hr.view", module: "HR & Payroll", action: "View", label: "View HR & Payroll", description: "View employee directory, leave requests, and payroll runs" },
+  { id: "hr.manage", module: "HR & Payroll", action: "Manage", label: "Manage Employees & Leave", description: "Add/update employees, leave approvals, and draft monthly payroll" },
+  { id: "payroll.approve", module: "HR & Payroll", action: "Approve", label: "Approve & Pay Payroll", description: "Approve statutory PAYE/SSNIT payroll runs and mark salaries paid" },
+  { id: "assets.view", module: "Fixed Assets", action: "View", label: "View Fixed Assets", description: "View fixed asset register and depreciation schedule" },
+  { id: "assets.manage", module: "Fixed Assets", action: "Manage", label: "Manage Fixed Assets", description: "Register assets, run depreciation, and dispose of assets" },
+  { id: "storefront.view", module: "Online Storefront", action: "View", label: "View Storefront & Orders", description: "View storefront configuration and online customer orders" },
+  { id: "storefront.manage", module: "Online Storefront", action: "Manage", label: "Manage Storefront", description: "Publish online shop catalog and fulfill customer orders" },
+  { id: "crm.view", module: "CRM & Pipeline", action: "View", label: "View CRM & Quotes", description: "Inspect sales pipeline leads and quotations" },
+  { id: "crm.manage", module: "CRM & Pipeline", action: "Manage", label: "Manage CRM & Quotes", description: "Create/advance leads, generate quotes, and convert leads to customers" },
+  { id: "manufacturing.view", module: "Manufacturing", action: "View", label: "View BOM & Production", description: "Inspect Bills of Materials and production run logs" },
+  { id: "manufacturing.manage", module: "Manufacturing", action: "Manage", label: "Manage Production Runs", description: "Create BOM recipes and execute stock production runs" },
+  { id: "integrations.view", module: "Webhooks & ERP", action: "View", label: "View Webhooks & ERP", description: "Inspect outbound webhook endpoints and delivery logs" },
+  { id: "integrations.manage", module: "Webhooks & ERP", action: "Manage", label: "Manage Webhooks & ERP", description: "Configure webhook endpoints and test ERP event delivery" }
 ];
 var ALL_PERMISSION_IDS = PERMISSION_CATALOG.map((p) => p.id);
 var DEFAULT_ROLE_PRESETS = [
@@ -2344,7 +2860,18 @@ var DEFAULT_ROLE_PRESETS = [
       "users.edit",
       "users.suspend",
       "branches.view",
-      "settings.view"
+      "settings.view",
+      "accounting.view",
+      "hr.view",
+      "hr.manage",
+      "assets.view",
+      "assets.manage",
+      "storefront.view",
+      "storefront.manage",
+      "crm.view",
+      "crm.manage",
+      "manufacturing.view",
+      "manufacturing.manage"
     ]
   },
   {
@@ -2379,7 +2906,12 @@ var DEFAULT_ROLE_PRESETS = [
       "cashSessions.close",
       "cashSessions.approve",
       "reports.view",
-      "branches.view"
+      "branches.view",
+      "storefront.view",
+      "storefront.manage",
+      "crm.view",
+      "crm.manage",
+      "manufacturing.view"
     ]
   },
   {
@@ -2420,7 +2952,7 @@ var DEFAULT_RECEIPT_VISIBLE_FIELDS = [
 ];
 
 // server/routes/platformAdminApi.ts
-var platformAdminRouter = Router2();
+var platformAdminRouter = Router3();
 platformAdminRouter.use("/platform", requireFirebaseAuth, requirePlatformAdmin);
 platformAdminRouter.get(
   "/platform/overview",
@@ -2572,8 +3104,8 @@ platformAdminRouter.post(
         allowNegativeInventory: false,
         status: "active",
         ownerUid,
-        createdAt: FieldValue3.serverTimestamp(),
-        updatedAt: FieldValue3.serverTimestamp()
+        createdAt: FieldValue4.serverTimestamp(),
+        updatedAt: FieldValue4.serverTimestamp()
       });
       batch.set(adminDb.collection("tenants").doc(organizationId), {
         tenantId: organizationId,
@@ -2589,8 +3121,8 @@ platformAdminRouter.post(
         currentPlanId: selectedPlan.planId,
         subscriptionId,
         deploymentMode: input.deploymentMode,
-        createdAt: FieldValue3.serverTimestamp(),
-        updatedAt: FieldValue3.serverTimestamp()
+        createdAt: FieldValue4.serverTimestamp(),
+        updatedAt: FieldValue4.serverTimestamp()
       });
       batch.set(adminDb.collection("subscriptions").doc(subscriptionId), {
         subscriptionId,
@@ -2603,8 +3135,8 @@ platformAdminRouter.post(
         currentPeriodEnd: periodEndIso,
         paymentProvider: input.status === "trial" ? "trial" : "manual",
         assignedBy: req.platformAdmin.uid,
-        createdAt: FieldValue3.serverTimestamp(),
-        updatedAt: FieldValue3.serverTimestamp()
+        createdAt: FieldValue4.serverTimestamp(),
+        updatedAt: FieldValue4.serverTimestamp()
       });
       for (const preset of DEFAULT_ROLE_PRESETS) {
         const scopedRoleId = `${organizationId}_${preset.roleId}`;
@@ -2617,8 +3149,8 @@ platformAdminRouter.post(
           permissions: preset.permissions,
           isSystem: true,
           isActive: true,
-          createdAt: FieldValue3.serverTimestamp(),
-          updatedAt: FieldValue3.serverTimestamp()
+          createdAt: FieldValue4.serverTimestamp(),
+          updatedAt: FieldValue4.serverTimestamp()
         });
       }
       for (const perm of PERMISSION_CATALOG) {
@@ -2643,8 +3175,8 @@ platformAdminRouter.post(
         email: ownerEmail,
         managerName: input.ownerName || ownerEmail.split("@")[0],
         status: "active",
-        createdAt: FieldValue3.serverTimestamp(),
-        updatedAt: FieldValue3.serverTimestamp()
+        createdAt: FieldValue4.serverTimestamp(),
+        updatedAt: FieldValue4.serverTimestamp()
       });
       batch.set(adminDb.collection("terminals").doc(terminalId), {
         terminalId,
@@ -2654,8 +3186,8 @@ platformAdminRouter.post(
         name: "Front Counter Register 1",
         status: "active",
         createdBy: req.platformAdmin.uid,
-        createdAt: FieldValue3.serverTimestamp(),
-        updatedAt: FieldValue3.serverTimestamp()
+        createdAt: FieldValue4.serverTimestamp(),
+        updatedAt: FieldValue4.serverTimestamp()
       });
       batch.set(adminDb.collection("systemSettings").doc(settingId), {
         settingId,
@@ -2668,7 +3200,7 @@ platformAdminRouter.post(
         expenseApprovalLimitMinor: 5e4,
         refundWindowDays: 7,
         lowStockNotificationsEnabled: true,
-        updatedAt: FieldValue3.serverTimestamp()
+        updatedAt: FieldValue4.serverTimestamp()
       });
       if (input.ownerUid) {
         const fullName = input.ownerName || ownerEmail.split("@")[0] || "Business Owner";
@@ -2683,8 +3215,8 @@ platformAdminRouter.post(
           defaultBranchId: branchId,
           isOwner: true,
           status: "active",
-          createdAt: FieldValue3.serverTimestamp(),
-          updatedAt: FieldValue3.serverTimestamp()
+          createdAt: FieldValue4.serverTimestamp(),
+          updatedAt: FieldValue4.serverTimestamp()
         });
       } else {
         const invitationId = makeServerId("inv");
@@ -2698,8 +3230,8 @@ platformAdminRouter.post(
           defaultBranchId: branchId,
           status: "pending",
           invitedBy: req.platformAdmin.uid,
-          createdAt: FieldValue3.serverTimestamp(),
-          updatedAt: FieldValue3.serverTimestamp()
+          createdAt: FieldValue4.serverTimestamp(),
+          updatedAt: FieldValue4.serverTimestamp()
         });
       }
       batch.set(adminDb.collection("usageTracking").doc(organizationId), {
@@ -2708,7 +3240,7 @@ platformAdminRouter.post(
         terminalCount: 1,
         staffCount: input.ownerUid ? 1 : 0,
         productCount: 0,
-        updatedAt: FieldValue3.serverTimestamp()
+        updatedAt: FieldValue4.serverTimestamp()
       });
       await batch.commit();
       await writePlatformAuditLog({
@@ -2767,17 +3299,17 @@ var handleTenantStatusUpdate = async (req, res) => {
     const batch = adminDb.batch();
     batch.update(tenantRef, {
       status,
-      ...status === "suspended" ? { suspensionReason: reason || "Suspended by Platform Administrator." } : { suspensionReason: FieldValue3.delete() },
-      updatedAt: FieldValue3.serverTimestamp()
+      ...status === "suspended" ? { suspensionReason: reason || "Suspended by Platform Administrator." } : { suspensionReason: FieldValue4.delete() },
+      updatedAt: FieldValue4.serverTimestamp()
     });
     batch.update(adminDb.collection("organizations").doc(tenantId), {
       status,
-      updatedAt: FieldValue3.serverTimestamp()
+      updatedAt: FieldValue4.serverTimestamp()
     });
     if (tenant.subscriptionId) {
       batch.update(adminDb.collection("subscriptions").doc(tenant.subscriptionId), {
         status: status === "suspended" ? "suspended" : "active",
-        updatedAt: FieldValue3.serverTimestamp()
+        updatedAt: FieldValue4.serverTimestamp()
       });
     }
     await batch.commit();
@@ -2856,11 +3388,11 @@ platformAdminRouter.post(
           ...status === "trial" ? { trialEndsAt: endIso } : {},
           currentPeriodStart: nowIso,
           currentPeriodEnd: endIso,
-          ...status === "active" || status === "trial" ? { gracePeriodEndsAt: FieldValue3.delete() } : {},
+          ...status === "active" || status === "trial" ? { gracePeriodEndsAt: FieldValue4.delete() } : {},
           ...customLimits ? { customLimits } : {},
           paymentProvider: status === "trial" ? "trial" : "manual",
           assignedBy: req.platformAdmin.uid,
-          updatedAt: FieldValue3.serverTimestamp()
+          updatedAt: FieldValue4.serverTimestamp()
         },
         { merge: true }
       );
@@ -2868,7 +3400,7 @@ platformAdminRouter.post(
         currentPlanId: plan.planId,
         subscriptionId,
         status: status === "suspended" ? "suspended" : "active",
-        updatedAt: FieldValue3.serverTimestamp()
+        updatedAt: FieldValue4.serverTimestamp()
       });
       await batch.commit();
       await writePlatformAuditLog({
@@ -2944,7 +3476,7 @@ var handlePlanConfigUpdate = async (req, res) => {
     await adminDb.collection("plans").doc(planId).set(
       {
         ...updatedPlan,
-        updatedAt: FieldValue3.serverTimestamp()
+        updatedAt: FieldValue4.serverTimestamp()
       },
       { merge: true }
     );
@@ -3005,8 +3537,8 @@ platformAdminRouter.post(
     try {
       await adminDb.collection("featureOverrides").doc(overrideId).set({
         ...overrideDoc,
-        createdAt: FieldValue3.serverTimestamp(),
-        updatedAt: FieldValue3.serverTimestamp()
+        createdAt: FieldValue4.serverTimestamp(),
+        updatedAt: FieldValue4.serverTimestamp()
       });
       await writePlatformAuditLog({
         actorUid: req.platformAdmin.uid,
@@ -3052,7 +3584,7 @@ var handleOverrideRevoke = async (req, res) => {
     const data = snap.data();
     await ref.update({
       status: "revoked",
-      updatedAt: FieldValue3.serverTimestamp()
+      updatedAt: FieldValue4.serverTimestamp()
     });
     await writePlatformAuditLog({
       actorUid: req.platformAdmin.uid,
@@ -3106,7 +3638,7 @@ var handleTicketUpdate = async (req, res) => {
       ...parsed.data.priority ? { priority: parsed.data.priority } : {},
       ...parsed.data.adminNotes !== void 0 ? { adminNotes: parsed.data.adminNotes } : {},
       assignedTo: req.platformAdmin.email || req.platformAdmin.uid,
-      updatedAt: FieldValue3.serverTimestamp()
+      updatedAt: FieldValue4.serverTimestamp()
     });
     await writePlatformAuditLog({
       actorUid: req.platformAdmin.uid,
@@ -3159,7 +3691,7 @@ platformAdminRouter.post(
                 Date.now() + plan.gracePeriodDays * 864e5
               ).toISOString()
             } : {},
-            updatedAt: FieldValue3.serverTimestamp()
+            updatedAt: FieldValue4.serverTimestamp()
           });
           transitioned += 1;
         }
@@ -3172,11 +3704,11 @@ platformAdminRouter.post(
             title: lifecycle.effectiveStatus === "grace_period" ? "Urgent: Subscription Payment Grace Period" : lifecycle.effectiveStatus === "expired" ? "Subscription Expired \u2014 Renewal Required" : `Renewal Reminder: ${plan.name} Plan`,
             message: lifecycle.effectiveStatus === "expired" ? `Your ${plan.name} subscription has expired. Renew via Paystack / Mobile Money to resume POS operations.` : lifecycle.inGracePeriod ? `Grace period active (${lifecycle.graceDaysRemaining ?? 0} day(s) remaining). Complete payment in Plan & Billing.` : `Your ${plan.name} period renews in ${lifecycle.daysRemaining ?? 0} day(s).`,
             readBy: [],
-            createdAt: FieldValue3.serverTimestamp()
+            createdAt: FieldValue4.serverTimestamp()
           });
           await d.ref.update({
             lastRenewalReminderAt: nowIso,
-            updatedAt: FieldValue3.serverTimestamp()
+            updatedAt: FieldValue4.serverTimestamp()
           });
           remindersSent += 1;
         }
@@ -3205,9 +3737,9 @@ platformAdminRouter.post(
 );
 
 // server/routes/saasApi.ts
-import { Router as Router3 } from "express";
-import { FieldValue as FieldValue4 } from "firebase-admin/firestore";
-var saasRouter = Router3();
+import { Router as Router4 } from "express";
+import { FieldValue as FieldValue5 } from "firebase-admin/firestore";
+var saasRouter = Router4();
 saasRouter.get("/system/deployment-mode", (req, res) => {
   const cfg = getDeploymentRuntimeConfig();
   res.json({
@@ -3249,7 +3781,67 @@ saasRouter.post(
     }
     const input = parsed.data;
     const uid = req.authUser.uid;
+    const authEmailLower = (req.authUser.email || "").trim().toLowerCase();
     const ownerEmail = input.email?.trim() || req.authUser.email || "";
+    try {
+      let isPlatformAdminCaller = req.authUser.emailVerified && isConfiguredPlatformAdminEmail(req.authUser.email);
+      if (!isPlatformAdminCaller && req.authUser.emailVerified) {
+        const paSnap = await adminDb.collection("platformAdmins").doc(uid).get();
+        if (paSnap.exists && paSnap.data()?.isActive === true) {
+          isPlatformAdminCaller = true;
+        }
+      }
+      if (!isPlatformAdminCaller) {
+        const existingUserSnap = await adminDb.collection("users").doc(uid).get();
+        if (existingUserSnap.exists) {
+          const userData = existingUserSnap.data();
+          let isAuthorizedOwner = false;
+          if (userData.accountStatus === "active" && userData.roleId) {
+            const roleSnap = await adminDb.collection("roles").doc(userData.roleId).get();
+            const roleData = roleSnap.exists ? roleSnap.data() : null;
+            if (roleData?.scope === "organization" && roleData.isActive === true) {
+              isAuthorizedOwner = true;
+            }
+          }
+          if (!isAuthorizedOwner) {
+            const ownerMemberships = await adminDb.collection("tenantMemberships").where("uid", "==", uid).where("status", "==", "active").where("isOwner", "==", true).limit(1).get();
+            if (!ownerMemberships.empty) {
+              isAuthorizedOwner = true;
+            }
+          }
+          if (!isAuthorizedOwner) {
+            res.status(403).json({
+              error: "Only Business Owners (Super Admins) or Platform Administrators can create a new business.",
+              requestId: req.requestId
+            });
+            return;
+          }
+        } else if (authEmailLower) {
+          const pendingInvites = await adminDb.collection("invitations").where("email", "==", authEmailLower).where("status", "==", "pending").limit(1).get();
+          if (!pendingInvites.empty) {
+            res.status(403).json({
+              error: "Invited staff accounts cannot create a separate business. Accept your staff invitation to continue.",
+              requestId: req.requestId
+            });
+            return;
+          }
+        }
+      }
+    } catch (authErr) {
+      if (isAdminFirestorePermissionError(authErr)) {
+        res.status(503).json({
+          error: "Server database access is unavailable.",
+          code: "admin_sdk_iam_required",
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.status(500).json({
+        error: "Unable to verify business creation authorization.",
+        requestId: req.requestId
+      });
+      return;
+    }
     const organizationId = makeServerId("org");
     const branchId = makeServerId("br");
     const terminalId = makeServerId("term");
@@ -3281,8 +3873,8 @@ saasRouter.post(
         allowNegativeInventory: false,
         status: "active",
         ownerUid: uid,
-        createdAt: FieldValue4.serverTimestamp(),
-        updatedAt: FieldValue4.serverTimestamp()
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
       });
       batch.set(adminDb.collection("tenants").doc(organizationId), {
         tenantId: organizationId,
@@ -3298,8 +3890,8 @@ saasRouter.post(
         currentPlanId: selectedPlan.planId,
         subscriptionId,
         deploymentMode: "shared",
-        createdAt: FieldValue4.serverTimestamp(),
-        updatedAt: FieldValue4.serverTimestamp()
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
       });
       batch.set(adminDb.collection("subscriptions").doc(subscriptionId), {
         subscriptionId,
@@ -3311,8 +3903,8 @@ saasRouter.post(
         currentPeriodStart: nowIso,
         currentPeriodEnd: trialEndsAt,
         paymentProvider: "trial",
-        createdAt: FieldValue4.serverTimestamp(),
-        updatedAt: FieldValue4.serverTimestamp()
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
       });
       for (const preset of DEFAULT_ROLE_PRESETS) {
         const scopedRoleId = `${organizationId}_${preset.roleId}`;
@@ -3325,8 +3917,8 @@ saasRouter.post(
           permissions: preset.permissions,
           isSystem: true,
           isActive: true,
-          createdAt: FieldValue4.serverTimestamp(),
-          updatedAt: FieldValue4.serverTimestamp()
+          createdAt: FieldValue5.serverTimestamp(),
+          updatedAt: FieldValue5.serverTimestamp()
         });
       }
       for (const perm of PERMISSION_CATALOG) {
@@ -3354,8 +3946,8 @@ saasRouter.post(
         managerName: "Business Owner",
         operatingHours: "Mon\u2013Sat 08:00\u201320:00",
         status: "active",
-        createdAt: FieldValue4.serverTimestamp(),
-        updatedAt: FieldValue4.serverTimestamp()
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
       });
       batch.set(adminDb.collection("terminals").doc(terminalId), {
         terminalId,
@@ -3366,8 +3958,8 @@ saasRouter.post(
         deviceLabel: "Primary Web Counter",
         status: "active",
         createdBy: uid,
-        createdAt: FieldValue4.serverTimestamp(),
-        updatedAt: FieldValue4.serverTimestamp()
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
       });
       batch.set(adminDb.collection("systemSettings").doc(settingId), {
         settingId,
@@ -3381,7 +3973,8 @@ saasRouter.post(
         expenseApprovalLimitMinor: 5e4,
         refundWindowDays: 7,
         lowStockNotificationsEnabled: true,
-        updatedAt: FieldValue4.serverTimestamp()
+        taxIncludedInPrice: false,
+        updatedAt: FieldValue5.serverTimestamp()
       });
       const fullName = ownerEmail.split("@")[0] || "Business Owner";
       batch.set(adminDb.collection("tenantMemberships").doc(membershipId), {
@@ -3395,8 +3988,8 @@ saasRouter.post(
         defaultBranchId: branchId,
         isOwner: true,
         status: "active",
-        createdAt: FieldValue4.serverTimestamp(),
-        updatedAt: FieldValue4.serverTimestamp()
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
       });
       batch.set(adminDb.collection("users").doc(uid), {
         uid,
@@ -3410,9 +4003,9 @@ saasRouter.post(
         grantedPermissions: [],
         deniedPermissions: [],
         accountStatus: "active",
-        lastLogin: FieldValue4.serverTimestamp(),
-        createdAt: FieldValue4.serverTimestamp(),
-        updatedAt: FieldValue4.serverTimestamp()
+        lastLogin: FieldValue5.serverTimestamp(),
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
       });
       const usage = {
         tenantId: organizationId,
@@ -3423,7 +4016,7 @@ saasRouter.post(
       };
       batch.set(adminDb.collection("usageTracking").doc(organizationId), {
         ...usage,
-        updatedAt: FieldValue4.serverTimestamp()
+        updatedAt: FieldValue5.serverTimestamp()
       });
       if (input.seedStarterCategories) {
         const starterCats = [
@@ -3441,8 +4034,8 @@ saasRouter.post(
             name,
             description: `${name} retail category`,
             status: "active",
-            createdAt: FieldValue4.serverTimestamp(),
-            updatedAt: FieldValue4.serverTimestamp()
+            createdAt: FieldValue5.serverTimestamp(),
+            updatedAt: FieldValue5.serverTimestamp()
           });
         }
       }
@@ -3458,7 +4051,7 @@ saasRouter.post(
         resourceId: organizationId,
         requestId: req.requestId,
         details: `Registered tenant "${input.businessName}" on ${selectedPlan.name} (${trialDays}-day trial)`,
-        createdAt: FieldValue4.serverTimestamp()
+        createdAt: FieldValue5.serverTimestamp()
       });
       await batch.commit();
       await writePlatformAuditLog({
@@ -3666,8 +4259,8 @@ saasRouter.post(
       };
       await adminDb.collection("terminals").doc(terminalId).set({
         ...docData,
-        createdAt: FieldValue4.serverTimestamp(),
-        updatedAt: FieldValue4.serverTimestamp()
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
       });
       await computeLiveTenantUsage(tenantId);
       res.status(201).json({ terminal: docData, requestId: req.requestId });
@@ -3723,7 +4316,7 @@ var handleTerminalUpdate = async (req, res) => {
       ...parsed.data.name ? { name: parsed.data.name } : {},
       ...parsed.data.deviceLabel !== void 0 ? { deviceLabel: parsed.data.deviceLabel } : {},
       ...parsed.data.status ? { status: parsed.data.status } : {},
-      updatedAt: FieldValue4.serverTimestamp()
+      updatedAt: FieldValue5.serverTimestamp()
     });
     await computeLiveTenantUsage(tenantId);
     res.json({ updated: true, terminalId, requestId: req.requestId });
@@ -3749,10 +4342,11 @@ saasRouter.post(
 );
 
 // server/routes/api.ts
-var apiRouter = Router4();
+var apiRouter = Router5();
 apiRouter.use(saasRouter);
 apiRouter.use(billingRouter);
 apiRouter.use(platformAdminRouter);
+apiRouter.use(extensionsRouter);
 apiRouter.get("/health", (req, res) => {
   res.json({
     status: "ok",
@@ -3783,7 +4377,15 @@ apiRouter.post(
       });
       return;
     }
-    const { organizationId, branchId, items, orderDiscountMinor, defaultTaxRateBps, payments } = parsed.data;
+    const {
+      organizationId,
+      branchId,
+      items,
+      orderDiscountMinor,
+      defaultTaxRateBps,
+      taxIncludedInPrice,
+      payments
+    } = parsed.data;
     if (req.tenantContext) {
       if (req.tenantContext.tenantId !== organizationId) {
         res.status(403).json({
@@ -3800,7 +4402,12 @@ apiRouter.post(
         return;
       }
     }
-    const totals = calculateOrderTotals(items, orderDiscountMinor, defaultTaxRateBps);
+    const totals = calculateOrderTotals(
+      items,
+      orderDiscountMinor,
+      defaultTaxRateBps,
+      Boolean(taxIncludedInPrice)
+    );
     const totalPaidMinor = payments.reduce((sum, p) => sum + p.amountMinor, 0);
     if (totalPaidMinor < totals.totalMinor) {
       res.status(422).json({
@@ -3815,7 +4422,7 @@ apiRouter.post(
     const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(
       now.getDate()
     ).padStart(2, "0")}`;
-    const randomSuffix = crypto4.randomBytes(3).toString("hex").toUpperCase();
+    const randomSuffix = crypto5.randomBytes(3).toString("hex").toUpperCase();
     const transactionNumber = `TXN-${datePart}-${randomSuffix}`;
     const changeMinor = Math.max(0, totalPaidMinor - totals.totalMinor);
     res.json({

@@ -9,24 +9,41 @@ import {
 import { db } from '../lib/firebase';
 import { timestampToDate } from '../lib/money';
 import type {
+  AccountingAccount,
   AppNotification,
   AuditLog,
+  BankReconciliation,
   BranchDailySummary,
   BranchInventory,
   CashSession,
   Category,
+  CrmLead,
+  CrmQuote,
   Customer,
+  CustomReportTemplate,
+  Employee,
   Expense,
+  FixedAsset,
   Invitation,
+  JournalEntry,
+  LeaveRequest,
+  ManufacturingBom,
+  PayrollRun,
   Product,
+  ProductionRun,
   Purchase,
   Refund,
   Role,
   Sale,
+  StockBatch,
   StockMovement,
   StockTransfer,
+  StorefrontConfig,
+  StorefrontOrder,
   Supplier,
   UserProfile,
+  WebhookDelivery,
+  WebhookEndpoint,
 } from '../types/pos';
 import { useAuth } from './AuthContext';
 
@@ -38,6 +55,7 @@ interface DataContextValue {
   products: Product[];
   branchInventory: BranchInventory[];
   stockMovements: StockMovement[];
+  stockBatches: StockBatch[];
   sales: Sale[];
   customers: Customer[];
   suppliers: Supplier[];
@@ -49,6 +67,22 @@ interface DataContextValue {
   auditLogs: AuditLog[];
   notifications: AppNotification[];
   dailySummaries: BranchDailySummary[];
+  accountingAccounts: AccountingAccount[];
+  journalEntries: JournalEntry[];
+  bankReconciliations: BankReconciliation[];
+  employees: Employee[];
+  leaveRequests: LeaveRequest[];
+  payrollRuns: PayrollRun[];
+  fixedAssets: FixedAsset[];
+  storefrontConfigs: StorefrontConfig[];
+  storefrontOrders: StorefrontOrder[];
+  crmLeads: CrmLead[];
+  crmQuotes: CrmQuote[];
+  manufacturingBoms: ManufacturingBom[];
+  productionRuns: ProductionRun[];
+  customReports: CustomReportTemplate[];
+  webhookEndpoints: WebhookEndpoint[];
+  webhookDeliveries: WebhookDelivery[];
   loadingData: boolean;
 }
 
@@ -70,6 +104,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [products, setProducts] = useState<Product[]>([]);
   const [branchInventory, setBranchInventory] = useState<BranchInventory[]>([]);
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
+  const [stockBatches, setStockBatches] = useState<StockBatch[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -81,6 +116,24 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [dailySummaries, setDailySummaries] = useState<BranchDailySummary[]>([]);
+
+  const [accountingAccounts, setAccountingAccounts] = useState<AccountingAccount[]>([]);
+  const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
+  const [bankReconciliations, setBankReconciliations] = useState<BankReconciliation[]>([]);
+  const [employees, setEmployees] = useState<Employee[]>([]);
+  const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([]);
+  const [payrollRuns, setPayrollRuns] = useState<PayrollRun[]>([]);
+  const [fixedAssets, setFixedAssets] = useState<FixedAsset[]>([]);
+  const [storefrontConfigs, setStorefrontConfigs] = useState<StorefrontConfig[]>([]);
+  const [storefrontOrders, setStorefrontOrders] = useState<StorefrontOrder[]>([]);
+  const [crmLeads, setCrmLeads] = useState<CrmLead[]>([]);
+  const [crmQuotes, setCrmQuotes] = useState<CrmQuote[]>([]);
+  const [manufacturingBoms, setManufacturingBoms] = useState<ManufacturingBom[]>([]);
+  const [productionRuns, setProductionRuns] = useState<ProductionRun[]>([]);
+  const [customReports, setCustomReports] = useState<CustomReportTemplate[]>([]);
+  const [webhookEndpoints, setWebhookEndpoints] = useState<WebhookEndpoint[]>([]);
+  const [webhookDeliveries, setWebhookDeliveries] = useState<WebhookDelivery[]>([]);
+
   const [loadingData, setLoadingData] = useState(false);
 
   const canViewUsers = hasPermission('users.view');
@@ -88,6 +141,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const canViewSuppliers = hasPermission('suppliers.view') || hasPermission('purchases.view');
   const canViewPurchases = hasPermission('purchases.view');
   const canViewExpenses = hasPermission('expenses.view');
+  const canViewAccounting = hasPermission('accounting.view');
+  const canViewHr = hasPermission('hr.view');
+  const canViewAssets = hasPermission('assets.view');
+  const canViewStorefront = hasPermission('storefront.view');
+  const canViewCrm = hasPermission('crm.view');
+  const canViewManufacturing = hasPermission('manufacturing.view');
+  const canViewReports = hasPermission('reports.view');
+  const canViewIntegrations = hasPermission('integrations.view');
 
   useEffect(() => {
     if (!authReady || !userProfile || userProfile.accountStatus !== 'active' || !userRole) {
@@ -98,6 +159,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setProducts([]);
       setBranchInventory([]);
       setStockMovements([]);
+      setStockBatches([]);
       setSales([]);
       setCustomers([]);
       setSuppliers([]);
@@ -109,6 +171,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setAuditLogs([]);
       setNotifications([]);
       setDailySummaries([]);
+      setAccountingAccounts([]);
+      setJournalEntries([]);
+      setBankReconciliations([]);
+      setEmployees([]);
+      setLeaveRequests([]);
+      setPayrollRuns([]);
+      setFixedAssets([]);
+      setStorefrontConfigs([]);
+      setStorefrontOrders([]);
+      setCrmLeads([]);
+      setCrmQuotes([]);
+      setManufacturingBoms([]);
+      setProductionRuns([]);
+      setCustomReports([]);
+      setWebhookEndpoints([]);
+      setWebhookDeliveries([]);
       return;
     }
 
@@ -149,6 +227,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     safeSub('products', (d) => setProducts(d as Product[]), 500);
     safeSub('branchInventory', (d) => setBranchInventory(filterBranch(d as BranchInventory[])), 800);
     safeSub('stockMovements', (d) => setStockMovements(sortByCreatedDesc(filterBranch(d as StockMovement[]))), 400);
+    safeSub('stockBatches', (d) => setStockBatches(sortByCreatedDesc(filterBranch(d as StockBatch[]))), 400);
     safeSub('sales', (d) => setSales(sortByCreatedDesc(filterBranch(d as Sale[]))), 500);
     safeSub('customers', (d) => setCustomers(d as Customer[]), 400);
     safeSub('stockTransfers', (d) => {
@@ -209,6 +288,70 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setAuditLogs([]);
     }
 
+    if (canViewAccounting) {
+      safeSub('accountingAccounts', (d) => setAccountingAccounts(d as AccountingAccount[]), 200);
+      safeSub('journalEntries', (d) => setJournalEntries(sortByCreatedDesc(d as JournalEntry[])), 400);
+      safeSub('bankReconciliations', (d) => setBankReconciliations(sortByCreatedDesc(d as BankReconciliation[])), 200);
+    } else {
+      setAccountingAccounts([]);
+      setJournalEntries([]);
+      setBankReconciliations([]);
+    }
+
+    if (canViewHr) {
+      safeSub('employees', (d) => setEmployees(d as Employee[]), 300);
+      safeSub('leaveRequests', (d) => setLeaveRequests(sortByCreatedDesc(d as LeaveRequest[])), 300);
+      safeSub('payrollRuns', (d) => setPayrollRuns(sortByCreatedDesc(d as PayrollRun[])), 200);
+    } else {
+      setEmployees([]);
+      setLeaveRequests([]);
+      setPayrollRuns([]);
+    }
+
+    if (canViewAssets) {
+      safeSub('fixedAssets', (d) => setFixedAssets(filterBranch(d as FixedAsset[])), 300);
+    } else {
+      setFixedAssets([]);
+    }
+
+    if (canViewStorefront) {
+      safeSub('storefrontConfigs', (d) => setStorefrontConfigs(d as StorefrontConfig[]), 10);
+      safeSub('storefrontOrders', (d) => setStorefrontOrders(sortByCreatedDesc(d as StorefrontOrder[])), 400);
+    } else {
+      setStorefrontConfigs([]);
+      setStorefrontOrders([]);
+    }
+
+    if (canViewCrm) {
+      safeSub('crmLeads', (d) => setCrmLeads(sortByCreatedDesc(filterBranch(d as CrmLead[]))), 300);
+      safeSub('crmQuotes', (d) => setCrmQuotes(sortByCreatedDesc(filterBranch(d as CrmQuote[]))), 300);
+    } else {
+      setCrmLeads([]);
+      setCrmQuotes([]);
+    }
+
+    if (canViewManufacturing) {
+      safeSub('manufacturingBoms', (d) => setManufacturingBoms(d as ManufacturingBom[]), 200);
+      safeSub('productionRuns', (d) => setProductionRuns(sortByCreatedDesc(filterBranch(d as ProductionRun[]))), 300);
+    } else {
+      setManufacturingBoms([]);
+      setProductionRuns([]);
+    }
+
+    if (canViewReports) {
+      safeSub('customReports', (d) => setCustomReports(sortByCreatedDesc(d as CustomReportTemplate[])), 100);
+    } else {
+      setCustomReports([]);
+    }
+
+    if (canViewIntegrations) {
+      safeSub('webhookEndpoints', (d) => setWebhookEndpoints(d as WebhookEndpoint[]), 100);
+      safeSub('webhookDeliveries', (d) => setWebhookDeliveries(sortByCreatedDesc(d as WebhookDelivery[])), 300);
+    } else {
+      setWebhookEndpoints([]);
+      setWebhookDeliveries([]);
+    }
+
     return () => {
       for (const u of unsubs) u();
     };
@@ -222,6 +365,14 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     canViewSuppliers,
     canViewPurchases,
     canViewExpenses,
+    canViewAccounting,
+    canViewHr,
+    canViewAssets,
+    canViewStorefront,
+    canViewCrm,
+    canViewManufacturing,
+    canViewReports,
+    canViewIntegrations,
   ]);
 
   return (
@@ -234,6 +385,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         products,
         branchInventory,
         stockMovements,
+        stockBatches,
         sales,
         customers,
         suppliers,
@@ -245,6 +397,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         auditLogs,
         notifications,
         dailySummaries,
+        accountingAccounts,
+        journalEntries,
+        bankReconciliations,
+        employees,
+        leaveRequests,
+        payrollRuns,
+        fixedAssets,
+        storefrontConfigs,
+        storefrontOrders,
+        crmLeads,
+        crmQuotes,
+        manufacturingBoms,
+        productionRuns,
+        customReports,
+        webhookEndpoints,
+        webhookDeliveries,
         loadingData,
       }}
     >

@@ -142,24 +142,25 @@ export default function BillingPage() {
 
     setProcessingPlanId(plan.planId);
     try {
-      // Enterprise or zero-amount custom pricing -> create onboarding/upgrade inquiry
+      // Tailored or zero-amount custom pricing -> create onboarding/custom quote inquiry
       if (plan.isCustomPricing && getPlanPriceMinor(plan, billingCycle) <= 0) {
         setTicketCategory('billing');
-        setTicketSubject(`Enterprise Plan Inquiry — ${organization.businessName}`);
+        setTicketSubject(`${plan.name} Custom Plan Inquiry — ${organization.businessName}`);
         setTicketMessage(
-          `Requesting Enterprise plan activation for ${organization.businessName} (${billingCycle}).`
+          `Requesting ${plan.name} custom pricing & dedicated deployment quote for ${organization.businessName} (${billingCycle}).`
         );
         notify(
           'info',
-          'Enterprise Custom Plan',
-          'Complete the support inquiry below for custom Enterprise provisioning.'
+          `${plan.name} Custom Quote`,
+          'Complete the sales & support inquiry below for custom enterprise provisioning.'
         );
+        document.getElementById('support-inquiry-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
       }
 
-      // If switching during free trial (Starter <-> Pro) or downgrading an active paid plan
+      // If switching during free trial across self-serve plans or downgrading an active paid plan
       if (
-        (entitlements.inTrial && plan.sortOrder <= 2) ||
+        (entitlements.inTrial && !plan.isCustomPricing && getPlanPriceMinor(plan, billingCycle) > 0) ||
         (entitlements.effectiveStatus === 'active' && plan.sortOrder < entitlements.plan.sortOrder)
       ) {
         const res = await requestSubscriptionPlanChange({
@@ -473,10 +474,12 @@ export default function BillingPage() {
       </div>
 
       {/* Plan Comparison Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
         {activePlans.map((plan) => {
           const isCurrent = entitlements.plan.planId === plan.planId;
+          const isPopular = plan.planId === 'growth';
           const priceMinor = getPlanPriceMinor(plan, billingCycle);
+          const isCustomQuote = Boolean(plan.isCustomPricing && priceMinor <= 0);
           const compat = evaluatePlanChangeCompatibility({
             targetPlan: plan,
             usage: entitlements.usage,
@@ -487,14 +490,25 @@ export default function BillingPage() {
             <div
               key={plan.planId}
               className={`bg-white dark:bg-slate-900 rounded-lg p-4 flex flex-col justify-between gap-3.5 border ${
-                isCurrent ? 'border-indigo-600 dark:border-indigo-400 ring-1 ring-indigo-600 dark:ring-indigo-400' : 'border-slate-200 dark:border-slate-800'
+                isCurrent
+                  ? 'border-indigo-600 dark:border-indigo-400 ring-1 ring-indigo-600 dark:ring-indigo-400'
+                  : isPopular
+                    ? 'border-emerald-500/80 dark:border-emerald-500/70'
+                    : 'border-slate-200 dark:border-slate-800'
               }`}
             >
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 font-display">{plan.name}</h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{plan.tagline}</p>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 font-display">{plan.name}</h3>
+                      {isPopular && !isCurrent && (
+                        <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                          · Popular
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{plan.tagline}</p>
                   </div>
                   {isCurrent && (
                     <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 shrink-0">
@@ -504,30 +518,40 @@ export default function BillingPage() {
                 </div>
 
                 <div>
-                  <p className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                    {formatMoney(priceMinor, 'GH₵')}
-                    <span className="text-xs font-sans font-normal text-slate-500 dark:text-slate-400">
-                      /{billingCycle === 'annual' ? 'yr' : 'mo'}
-                    </span>
-                  </p>
+                  {isCustomQuote ? (
+                    <p className="text-xl font-bold font-display text-slate-900 dark:text-slate-100">
+                      Custom
+                      <span className="block text-[11px] font-sans font-normal text-slate-500 dark:text-slate-400 mt-0.5">
+                        Tailored enterprise quote
+                      </span>
+                    </p>
+                  ) : (
+                    <p className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                      {formatMoney(priceMinor, 'GH₵')}
+                      <span className="text-xs font-sans font-normal text-slate-500 dark:text-slate-400">
+                        /{billingCycle === 'annual' ? 'yr' : 'mo'}
+                      </span>
+                    </p>
+                  )}
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">{plan.description}</p>
                 </div>
 
-                <div className="border-t border-slate-100 dark:border-slate-800 pt-2.5 space-y-1 text-xs text-slate-700 dark:text-slate-300 font-mono">
+                <div className="border-t border-slate-100 dark:border-slate-800 pt-2.5 space-y-1 text-xs text-slate-700 dark:text-slate-300 font-mono tabular-nums">
                   <p>
-                    Branches: <strong>{plan.limits.maxBranches ?? 'Custom / Unlimited'}</strong>
+                    Locations: <strong>{plan.limits.maxBranches ?? 'Unlimited'}</strong>
                   </p>
                   <p>
-                    POS Terminals: <strong>{plan.limits.maxTerminals ?? 'Custom / Unlimited'}</strong>
+                    Users: <strong>{plan.limits.maxStaff ?? 'Unlimited'}</strong>
                   </p>
                   <p>
-                    Staff Accounts: <strong>{plan.limits.maxStaff ?? 'Custom / Unlimited'}</strong>
+                    POS Registers: <strong>{plan.limits.maxTerminals ?? 'Unlimited'}</strong>
                   </p>
                   <p>
-                    Products:{' '}
+                    Products &amp; Invoices:{' '}
                     <strong>
-                      {plan.limits.maxProducts ??
-                        `Unlimited (${plan.limits.fairUseProductCap?.toLocaleString() || '50k'} fair-use)`}
+                      {plan.limits.maxProducts
+                        ? plan.limits.maxProducts.toLocaleString()
+                        : 'Unlimited'}
                     </strong>
                   </p>
                 </div>
@@ -539,7 +563,7 @@ export default function BillingPage() {
                       <>
                         {summary.includedFromPlanName && (
                           <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">
-                            All in {summary.includedFromPlanName}
+                            Everything in {summary.includedFromPlanName}
                             {summary.additionalFeatures.length > 0 ? ', plus:' : ''}
                           </p>
                         )}
@@ -568,16 +592,20 @@ export default function BillingPage() {
                   className={`w-full py-2 px-3 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
                     isCurrent
                       ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                      : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      : isCustomQuote
+                        ? 'bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white'
+                        : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                   }`}
                 >
                   {isBusy
                     ? 'Processing...'
-                    : isCurrent
-                      ? 'Renew Current Plan'
-                      : plan.sortOrder > entitlements.plan.sortOrder
-                        ? `Upgrade to ${plan.name}`
-                        : `Switch to ${plan.name}`}
+                    : isCustomQuote
+                      ? 'Talk to Sales'
+                      : isCurrent
+                        ? 'Renew Current Plan'
+                        : plan.sortOrder > entitlements.plan.sortOrder
+                          ? `Upgrade to ${plan.name}`
+                          : `Switch to ${plan.name}`}
                 </button>
               </div>
             </div>
@@ -661,7 +689,10 @@ export default function BillingPage() {
         </div>
 
         {/* Support Tickets */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4">
+        <div
+          id="support-inquiry-box"
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4"
+        >
           <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
             <div className="flex items-center gap-2">
               <HelpCircle className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   Bell,
   BellRing,
+  CalendarClock,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -13,15 +14,17 @@ import {
   EyeOff,
   ShoppingBag,
 } from 'lucide-react';
+import { getBatchExpiryClassification, summarizeExpiringBatches } from '../lib/batchExpiry';
 import type { BranchAlertSummary, BranchLowStockAlert } from '../lib/inventoryAlerts';
 import { formatDateTime } from '../lib/money';
 import { markNotificationRead } from '../services/auditService';
-import type { AppNotification } from '../types/pos';
+import type { AppNotification, StockBatch } from '../types/pos';
 
 interface DashboardStockNotificationPanelProps {
   alerts: BranchLowStockAlert[];
   branchSummaries: BranchAlertSummary[];
   notifications: AppNotification[];
+  expiringBatches?: StockBatch[];
   currentUid?: string;
   activeBranchId: string;
   multiBranch: boolean;
@@ -36,6 +39,7 @@ export function DashboardStockNotificationPanel({
   alerts,
   branchSummaries,
   notifications,
+  expiringBatches = [],
   currentUid,
   activeBranchId,
   multiBranch,
@@ -148,8 +152,24 @@ export function DashboardStockNotificationPanel({
     navigate('/inventory');
   };
 
+  const expiryStats = useMemo(
+    () => summarizeExpiringBatches(expiringBatches),
+    [expiringBatches]
+  );
+  const flaggedExpiryBatches = useMemo(
+    () =>
+      expiringBatches
+        .filter((b) => {
+          if (b.status !== 'active' || b.quantityRemaining <= 0) return false;
+          const cls = getBatchExpiryClassification(b.expiryDate);
+          return cls.health === 'expired' || cls.health === 'expiring_soon';
+        })
+        .sort((a, b) => a.expiryDate.localeCompare(b.expiryDate)),
+    [expiringBatches]
+  );
+
   // All stock levels above threshold
-  if (alerts.length === 0 && unreadLowStockNotifs.length === 0) {
+  if (alerts.length === 0 && unreadLowStockNotifs.length === 0 && flaggedExpiryBatches.length === 0) {
     if (compact) return null;
     return (
       <div className="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/60 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -171,6 +191,34 @@ export function DashboardStockNotificationPanel({
             Background alert logs paused in Settings
           </span>
         )}
+      </div>
+    );
+  }
+
+  if (alerts.length === 0 && unreadLowStockNotifs.length === 0 && flaggedExpiryBatches.length > 0) {
+    return (
+      <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/90 dark:border-amber-900/60 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 text-xs">
+          <span className="w-6 h-6 rounded-md bg-amber-600 text-white flex items-center justify-center shrink-0">
+            <CalendarClock className="w-3.5 h-3.5" />
+          </span>
+          <div>
+            <span className="font-semibold text-amber-950 dark:text-amber-200">
+              Batch Pre-Expiry Alert
+            </span>
+            <span className="text-amber-800 dark:text-amber-300/90 ml-2 tabular-nums">
+              {expiryStats.expiredCount > 0 ? `${expiryStats.expiredCount} expired · ` : ''}
+              {expiryStats.expiringSoonCount} batch(es) expiring within 30 days ({expiryStats.atRiskUnits} units).
+            </span>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => navigate('/inventory')}
+          className="inline-flex items-center gap-1 text-xs font-semibold text-amber-800 dark:text-amber-300 hover:underline"
+        >
+          Inspect Batches <ArrowRight className="w-3 h-3" />
+        </button>
       </div>
     );
   }
@@ -489,6 +537,26 @@ export function DashboardStockNotificationPanel({
                   Open Inventory <ArrowRight className="w-3 h-3" />
                 </button>
               </div>
+            </div>
+          )}
+          {/* Pre-Expiry Batch Alert Strip */}
+          {flaggedExpiryBatches.length > 0 && (
+            <div className="px-4 py-2 bg-amber-50/50 dark:bg-amber-950/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+                <CalendarClock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                <span className="font-semibold">Batch Expiry Watch:</span>
+                <span className="tabular-nums">
+                  {expiryStats.expiredCount} expired · {expiryStats.expiringSoonCount} expiring ≤ 30d (
+                  {flaggedExpiryBatches[0].productName} #{flaggedExpiryBatches[0].batchNumber})
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate('/inventory')}
+                className="inline-flex items-center gap-1 font-semibold text-amber-800 dark:text-amber-300 hover:underline shrink-0"
+              >
+                Manage Batches <ArrowRight className="w-3 h-3" />
+              </button>
             </div>
           )}
         </div>

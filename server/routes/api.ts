@@ -14,6 +14,7 @@ import {
   InvitationEmailSchema,
 } from '../validation/schemas.ts';
 import { billingRouter } from './billingApi.ts';
+import { extensionsRouter } from './extensionsApi.ts';
 import { platformAdminRouter } from './platformAdminApi.ts';
 import { saasRouter } from './saasApi.ts';
 
@@ -22,6 +23,7 @@ export const apiRouter = Router();
 apiRouter.use(saasRouter);
 apiRouter.use(billingRouter);
 apiRouter.use(platformAdminRouter);
+apiRouter.use(extensionsRouter);
 
 apiRouter.get('/health', (req: AuthenticatedRequest, res: Response) => {
   res.json({

@@ -670,7 +670,7 @@ billingRouter.post(
 
       const subRef = adminDb.collection('subscriptions').doc(tenant.subscriptionId);
 
-      // Paid upgrade requires Paystack checkout (unless still in free trial switching to Starter/Pro trial or immediate downgrade)
+      // Paid upgrade requires Paystack checkout (unless still in free trial switching across self-serve plans or immediate downgrade)
       const isUpgrade = targetPlan.sortOrder > currentPlan.sortOrder;
       const isDowngrade = targetPlan.sortOrder < currentPlan.sortOrder;
 
@@ -684,7 +684,11 @@ billingRouter.post(
         return;
       }
 
-      if (entitlements.effectiveStatus === 'trial' && targetPlan.sortOrder <= 2) {
+      if (
+        entitlements.effectiveStatus === 'trial' &&
+        !targetPlan.isCustomPricing &&
+        getPlanPriceMinor(targetPlan, targetBillingCycle) > 0
+      ) {
         await Promise.all([
           subRef.update({
             planId: targetPlan.planId,

@@ -139,6 +139,7 @@ export function DashboardPage() {
     refunds,
     purchases,
     stockTransfers,
+    stockBatches,
     cashSessions,
     notifications,
   } = useData();
@@ -1248,6 +1249,11 @@ export function DashboardPage() {
           alerts={branchLowStockAlerts}
           branchSummaries={branchAlertSummaries}
           notifications={notifications}
+          expiringBatches={
+            isSuperAdmin
+              ? stockBatches
+              : stockBatches.filter((b) => b.branchId === activeBranchId)
+          }
           currentUid={userProfile?.uid}
           activeBranchId={activeBranchId}
           multiBranch={isSuperAdmin && dashboardScopeBranches.length > 1}

@@ -3,6 +3,7 @@ import {
   Building2,
   CheckCircle2,
   ImagePlus,
+  MessageCircle,
   Save,
   Server,
   Settings as SettingsIcon,
@@ -33,7 +34,7 @@ export default function SettingsPage() {
 
   const canManage = hasPermission('settings.manage');
 
-  const [tab, setTab] = useState<'org' | 'pos' | 'barcode' | 'architecture'>('org');
+  const [tab, setTab] = useState<'org' | 'pos' | 'whatsapp' | 'barcode' | 'architecture'>('org');
   const [saving, setSaving] = useState(false);
 
   // Organization settings
@@ -69,6 +70,8 @@ export default function SettingsPage() {
   const [lowStockNotificationsEnabled, setLowStockNotificationsEnabled] = useState(true);
   const [taxIncludedInPrice, setTaxIncludedInPrice] = useState(false);
   const [taxDisplayMode, setTaxDisplayMode] = useState<TaxDisplayMode>('amount');
+  const [whatsappDefaultCountryCode, setWhatsappDefaultCountryCode] = useState('233');
+  const [whatsappReceiptFooter, setWhatsappReceiptFooter] = useState('');
 
   // Architecture status from Express backend
   const [archStages, setArchStages] = useState<ArchStage[]>([]);
@@ -104,6 +107,8 @@ export default function SettingsPage() {
     setLowStockNotificationsEnabled(systemSettings.lowStockNotificationsEnabled);
     setTaxIncludedInPrice(Boolean(systemSettings.taxIncludedInPrice));
     setTaxDisplayMode(systemSettings.taxDisplayMode === 'percentage' ? 'percentage' : 'amount');
+    setWhatsappDefaultCountryCode(systemSettings.whatsappDefaultCountryCode || '233');
+    setWhatsappReceiptFooter(systemSettings.whatsappReceiptFooter || '');
   }, [systemSettings]);
 
   useEffect(() => {
@@ -240,7 +245,7 @@ export default function SettingsPage() {
       await updateSystemSettings(systemSettings.settingId, organization.organizationId, {
         receiptHeader: receiptHeader.trim() || `${organization.businessName} Receipt`,
         receiptFooter: receiptFooter.trim() || 'Thank you for your business.',
-        returnPolicy: returnPolicy.trim() || undefined,
+        returnPolicy: returnPolicy.trim() || '',
         receiptVisibleFields,
         supportedPaymentMethods: paymentMethods,
         maxCashierDiscountPct: Math.max(0, Math.min(100, Number(maxCashierDiscountPct) || 0)),
@@ -249,10 +254,29 @@ export default function SettingsPage() {
         lowStockNotificationsEnabled,
         taxIncludedInPrice,
         taxDisplayMode,
+        whatsappDefaultCountryCode: whatsappDefaultCountryCode.replace(/\D/g, '') || '233',
+        whatsappReceiptFooter: whatsappReceiptFooter.trim(),
       });
       notify('success', 'System Policies Saved', 'Tax calculation mode, receipt templates, and limits updated.');
     } catch (err) {
       notify('error', 'Save Failed', err instanceof Error ? err.message : 'Unable to save policies.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveWhatsAppSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!organization || !systemSettings || !canManage) return;
+    setSaving(true);
+    try {
+      await updateSystemSettings(systemSettings.settingId, organization.organizationId, {
+        whatsappDefaultCountryCode: whatsappDefaultCountryCode.replace(/\D/g, '') || '233',
+        whatsappReceiptFooter: whatsappReceiptFooter.trim(),
+      });
+      notify('success', 'WhatsApp Settings Saved', 'Country code and digital receipt footer updated.');
+    } catch (err) {
+      notify('error', 'Save Failed', err instanceof Error ? err.message : 'Unable to save WhatsApp settings.');
     } finally {
       setSaving(false);
     }
@@ -292,6 +316,17 @@ export default function SettingsPage() {
             }`}
           >
             Receipt, Payment &amp; Limits
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('whatsapp')}
+            className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              tab === 'whatsapp'
+                ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-400'
+                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:border-slate-300 dark:hover:border-slate-700'
+            }`}
+          >
+            WhatsApp Messaging
           </button>
           <button
             type="button"
@@ -860,6 +895,68 @@ export default function SettingsPage() {
               >
                 <Save className="w-3.5 h-3.5" />
                 {saving ? 'Saving...' : 'Save System Policies'}
+              </button>
+            </div>
+          )}
+        </form>
+      )}
+
+      {tab === 'whatsapp' && (
+        <form
+          onSubmit={(e) => void handleSaveWhatsAppSettings(e)}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 max-w-3xl space-y-4"
+        >
+          <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+            <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              WhatsApp Digital Receipts, Quotes &amp; Storefront Orders
+            </h3>
+          </div>
+
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            Configure your default international dialing code for local phone numbers (e.g., <span className="font-mono">233</span> converts <span className="font-mono">024...</span> to <span className="font-mono">+23324...</span>) and customize your digital WhatsApp receipt footer. When optional Meta Cloud API environment keys are configured on the server, messages send directly; otherwise, SellarPOS opens a one-click pre-filled <span className="font-mono">wa.me</span> chat link.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Default Country Calling Code
+              </label>
+              <input
+                type="text"
+                maxLength={4}
+                disabled={!canManage}
+                value={whatsappDefaultCountryCode}
+                onChange={(e) => setWhatsappDefaultCountryCode(e.target.value.replace(/\D/g, ''))}
+                placeholder="233"
+                className="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                WhatsApp Receipt Footer Signature
+              </label>
+              <input
+                type="text"
+                maxLength={200}
+                disabled={!canManage}
+                value={whatsappReceiptFooter}
+                onChange={(e) => setWhatsappReceiptFooter(e.target.value)}
+                placeholder="Thank you for shopping with us! Present this message for warranty support."
+                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
+              />
+            </div>
+          </div>
+
+          {canManage && (
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap transition-colors"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {saving ? 'Saving...' : 'Save WhatsApp Settings'}
               </button>
             </div>
           )}

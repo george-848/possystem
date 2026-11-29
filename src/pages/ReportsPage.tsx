@@ -23,10 +23,13 @@ import {
   Download,
   FileText,
   Layers,
+  Plus,
   Printer,
   RotateCcw,
+  Save,
   Search,
   ShieldCheck,
+  Trash2,
   TrendingUp,
 } from 'lucide-react';
 import {
@@ -42,6 +45,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
+import { getBatchExpiryClassification } from '../lib/batchExpiry';
 import { downloadCsvFile } from '../lib/csv';
 import {
   type DatePreset,
@@ -54,7 +58,11 @@ import {
 } from '../lib/money';
 import { downloadStructuredPdf } from '../lib/printPdf';
 import { apiRequest, isBackendFallbackError } from '../services/auditService';
-import type { PaymentMethod } from '../types/pos';
+import {
+  deleteCustomReportTemplate,
+  saveCustomReportTemplate,
+} from '../services/enterpriseService';
+import type { CustomReportDataset, PaymentMethod } from '../types/pos';
 
 type ReportTab =
   | 'overview'
@@ -62,7 +70,8 @@ type ReportTab =
   | 'products'
   | 'inventory'
   | 'financial'
-  | 'operations';
+  | 'operations'
+  | 'custom';
 
 type StatusFilter = 'all' | 'healthy_completed' | 'attention_flagged' | 'pending_transit';
 
@@ -75,7 +84,98 @@ const TAB_ITEMS: Array<{ key: ReportTab; label: string }> = [
   { key: 'inventory', label: 'Inventory & Transfers' },
   { key: 'financial', label: 'Financial P&L & Cash Shifts' },
   { key: 'operations', label: 'Branches, Purchasing & Audit' },
+  { key: 'custom', label: 'Custom Builder' },
 ];
+
+interface CustomColumnDef {
+  key: string;
+  label: string;
+  numeric?: boolean;
+}
+
+const CUSTOM_DATASET_SCHEMAS: Record<
+  CustomReportDataset,
+  { label: string; columns: CustomColumnDef[] }
+> = {
+  sales: {
+    label: 'Sales Transactions',
+    columns: [
+      { key: 'transactionNumber', label: 'Receipt #' },
+      { key: 'branch', label: 'Branch' },
+      { key: 'cashier', label: 'Cashier' },
+      { key: 'customer', label: 'Customer' },
+      { key: 'paymentMethod', label: 'Method' },
+      { key: 'itemCount', label: 'Items', numeric: true },
+      { key: 'discount', label: 'Discount', numeric: true },
+      { key: 'tax', label: 'Tax', numeric: true },
+      { key: 'total', label: 'Total', numeric: true },
+      { key: 'status', label: 'Status' },
+      { key: 'date', label: 'Date' },
+    ],
+  },
+  inventory: {
+    label: 'Branch Inventory Valuation',
+    columns: [
+      { key: 'branch', label: 'Branch' },
+      { key: 'product', label: 'Product' },
+      { key: 'sku', label: 'SKU' },
+      { key: 'category', label: 'Category' },
+      { key: 'qty', label: 'Qty On Hand', numeric: true },
+      { key: 'reorder', label: 'Reorder Level', numeric: true },
+      { key: 'costValue', label: 'Cost Value', numeric: true },
+      { key: 'retailValue', label: 'Retail Value', numeric: true },
+    ],
+  },
+  expenses: {
+    label: 'Branch Operating Expenses',
+    columns: [
+      { key: 'branch', label: 'Branch' },
+      { key: 'title', label: 'Title' },
+      { key: 'category', label: 'Category' },
+      { key: 'paymentMethod', label: 'Payment Method' },
+      { key: 'amount', label: 'Amount', numeric: true },
+      { key: 'status', label: 'Status' },
+      { key: 'date', label: 'Date' },
+    ],
+  },
+  customers: {
+    label: 'Customer Spend & Loyalty',
+    columns: [
+      { key: 'fullName', label: 'Customer Name' },
+      { key: 'phone', label: 'Phone' },
+      { key: 'email', label: 'Email' },
+      { key: 'branch', label: 'Home Branch' },
+      { key: 'txCount', label: 'Orders', numeric: true },
+      { key: 'totalSpend', label: 'Lifetime Spend', numeric: true },
+    ],
+  },
+  batches: {
+    label: 'Expiry Batches (FEFO)',
+    columns: [
+      { key: 'product', label: 'Product' },
+      { key: 'sku', label: 'SKU' },
+      { key: 'batchNumber', label: 'Batch #' },
+      { key: 'expiryDate', label: 'Expiry Date' },
+      { key: 'health', label: 'Health' },
+      { key: 'qtyRemaining', label: 'Remaining Qty', numeric: true },
+      { key: 'costValue', label: 'Cost Value', numeric: true },
+    ],
+  },
+  payroll: {
+    label: 'Ghana Statutory Payroll Runs',
+    columns: [
+      { key: 'periodLabel', label: 'Period' },
+      { key: 'payDate', label: 'Pay Date' },
+      { key: 'employees', label: 'Headcount', numeric: true },
+      { key: 'grossPay', label: 'Gross Pay', numeric: true },
+      { key: 'ssnitEmployee', label: 'SSNIT 5.5%', numeric: true },
+      { key: 'ssnitEmployer', label: 'SSNIT 13%', numeric: true },
+      { key: 'paye', label: 'GRA PAYE', numeric: true },
+      { key: 'netPay', label: 'Net Pay', numeric: true },
+      { key: 'status', label: 'Status' },
+    ],
+  },
+};
 
 export default function ReportsPage() {
   const { organization, systemSettings, authorizedBranches, hasPermission } = useAuth();
@@ -88,10 +188,13 @@ export default function ReportsPage() {
     branchInventory,
     stockMovements,
     stockTransfers,
+    stockBatches,
     purchases,
     suppliers,
     customers,
     cashSessions,
+    payrollRuns,
+    customReports,
     users,
     auditLogs,
   } = useData();
@@ -121,6 +224,21 @@ export default function ReportsPage() {
   const [exporting, setExporting] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [overviewChartMode, setOverviewChartMode] = useState<'flow' | 'swing' | 'margin'>('flow');
+
+  // Custom Report Builder state
+  const [customDataset, setCustomDataset] = useState<CustomReportDataset>('sales');
+  const [customColumns, setCustomColumns] = useState<string[]>([
+    'transactionNumber',
+    'branch',
+    'customer',
+    'paymentMethod',
+    'total',
+    'date',
+  ]);
+  const [customSortBy, setCustomSortBy] = useState<string>('total');
+  const [customSortDir, setCustomSortDir] = useState<'asc' | 'desc'>('desc');
+  const [customTemplateName, setCustomTemplateName] = useState('');
+  const [savingTemplate, setSavingTemplate] = useState(false);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -1038,6 +1156,175 @@ export default function ReportsPage() {
     };
   }, [filteredTransfers]);
 
+  const customBuiltReport = useMemo(() => {
+    const schema = CUSTOM_DATASET_SCHEMAS[customDataset];
+    const activeCols = schema.columns.filter((c) => customColumns.includes(c.key));
+    const effectiveCols = activeCols.length > 0 ? activeCols : schema.columns.slice(0, 5);
+
+    type RowRecord = Record<string, { display: string | number; sortValue: string | number }>;
+    const rawRows: RowRecord[] = [];
+
+    if (customDataset === 'sales') {
+      for (const s of filteredSales) {
+        rawRows.push({
+          transactionNumber: { display: s.transactionNumber, sortValue: s.transactionNumber },
+          branch: { display: branchMap.get(s.branchId) || s.branchId, sortValue: s.branchId },
+          cashier: { display: s.cashierName || s.cashierId, sortValue: s.cashierName || s.cashierId },
+          customer: { display: s.customerName || 'Walk-in', sortValue: s.customerName || 'Walk-in' },
+          paymentMethod: { display: s.paymentMethod, sortValue: s.paymentMethod },
+          itemCount: { display: s.itemCount || 0, sortValue: s.itemCount || 0 },
+          discount: { display: (s.discountMinor / 100).toFixed(2), sortValue: s.discountMinor },
+          tax: { display: (s.taxMinor / 100).toFixed(2), sortValue: s.taxMinor },
+          total: { display: (s.totalMinor / 100).toFixed(2), sortValue: s.totalMinor },
+          status: { display: s.saleStatus, sortValue: s.saleStatus },
+          date: { display: formatDateTime(s.createdAt), sortValue: timestampToDate(s.createdAt).getTime() },
+        });
+      }
+    } else if (customDataset === 'inventory') {
+      for (const inv of branchInventory) {
+        if (branchFilter !== 'all' && inv.branchId !== branchFilter) continue;
+        const prod = productMap.get(inv.productId);
+        if (categoryFilter !== 'all' && prod?.categoryId !== categoryFilter) continue;
+        const costVal = inv.quantityAvailable * inv.costPriceMinor;
+        const retailVal = inv.quantityAvailable * inv.sellingPriceMinor;
+        rawRows.push({
+          branch: { display: branchMap.get(inv.branchId) || inv.branchId, sortValue: inv.branchId },
+          product: { display: prod?.name || inv.productId, sortValue: prod?.name || inv.productId },
+          sku: { display: prod?.sku || '—', sortValue: prod?.sku || '' },
+          category: { display: prod?.categoryId ? categoryMap.get(prod.categoryId) || '—' : '—', sortValue: prod?.categoryId || '' },
+          qty: { display: inv.quantityAvailable, sortValue: inv.quantityAvailable },
+          reorder: { display: inv.reorderLevel, sortValue: inv.reorderLevel },
+          costValue: { display: (costVal / 100).toFixed(2), sortValue: costVal },
+          retailValue: { display: (retailVal / 100).toFixed(2), sortValue: retailVal },
+        });
+      }
+    } else if (customDataset === 'expenses') {
+      for (const ex of expenses) {
+        if (branchFilter !== 'all' && ex.branchId !== branchFilter) continue;
+        const d = timestampToDate(ex.createdAt);
+        if (d < range.start || d > range.end) continue;
+        rawRows.push({
+          branch: { display: branchMap.get(ex.branchId) || ex.branchId, sortValue: ex.branchId },
+          title: { display: ex.description, sortValue: ex.description },
+          category: { display: ex.category, sortValue: ex.category },
+          paymentMethod: { display: ex.expenseDate, sortValue: ex.expenseDate },
+          amount: { display: (ex.amountMinor / 100).toFixed(2), sortValue: ex.amountMinor },
+          status: { display: ex.approvalStatus, sortValue: ex.approvalStatus },
+          date: { display: formatDateTime(ex.createdAt), sortValue: d.getTime() },
+        });
+      }
+    } else if (customDataset === 'customers') {
+      for (const c of filteredCustomers) {
+        rawRows.push({
+          fullName: { display: c.fullName, sortValue: c.fullName },
+          phone: { display: c.phone || '—', sortValue: c.phone || '' },
+          email: { display: c.email || '—', sortValue: c.email || '' },
+          branch: { display: branchMap.get(c.branchId) || c.branchId, sortValue: c.branchId },
+          txCount: { display: c.transactionCount, sortValue: c.transactionCount },
+          totalSpend: { display: (c.totalPurchasesMinor / 100).toFixed(2), sortValue: c.totalPurchasesMinor },
+        });
+      }
+    } else if (customDataset === 'batches') {
+      for (const b of stockBatches) {
+        if (branchFilter !== 'all' && b.branchId !== branchFilter) continue;
+        const cls = getBatchExpiryClassification(b.expiryDate);
+        const val = b.quantityRemaining * b.costPriceMinor;
+        rawRows.push({
+          product: { display: b.productName, sortValue: b.productName },
+          sku: { display: b.sku || '—', sortValue: b.sku || '' },
+          batchNumber: { display: b.batchNumber, sortValue: b.batchNumber },
+          expiryDate: { display: b.expiryDate, sortValue: b.expiryDate },
+          health: { display: b.status === 'active' ? cls.label : b.status, sortValue: cls.daysRemaining },
+          qtyRemaining: { display: b.quantityRemaining, sortValue: b.quantityRemaining },
+          costValue: { display: (val / 100).toFixed(2), sortValue: val },
+        });
+      }
+    } else if (customDataset === 'payroll') {
+      for (const pr of payrollRuns) {
+        rawRows.push({
+          periodLabel: { display: pr.periodLabel, sortValue: pr.periodLabel },
+          payDate: { display: pr.payDate, sortValue: pr.payDate },
+          employees: { display: pr.employeeCount, sortValue: pr.employeeCount },
+          grossPay: { display: (pr.totalGrossMinor / 100).toFixed(2), sortValue: pr.totalGrossMinor },
+          ssnitEmployee: { display: (pr.totalSsnitEmployeeMinor / 100).toFixed(2), sortValue: pr.totalSsnitEmployeeMinor },
+          ssnitEmployer: { display: (pr.totalSsnitEmployerMinor / 100).toFixed(2), sortValue: pr.totalSsnitEmployerMinor },
+          paye: { display: (pr.totalPayeMinor / 100).toFixed(2), sortValue: pr.totalPayeMinor },
+          netPay: { display: (pr.totalNetPayMinor / 100).toFixed(2), sortValue: pr.totalNetPayMinor },
+          status: { display: pr.status, sortValue: pr.status },
+        });
+      }
+    }
+
+    const sortKey = effectiveCols.some((c) => c.key === customSortBy)
+      ? customSortBy
+      : effectiveCols[0]?.key;
+
+    const sorted = [...rawRows].sort((a, b) => {
+      if (!sortKey) return 0;
+      const av = a[sortKey]?.sortValue ?? '';
+      const bv = b[sortKey]?.sortValue ?? '';
+      let cmp = 0;
+      if (typeof av === 'number' && typeof bv === 'number') {
+        cmp = av - bv;
+      } else {
+        cmp = String(av).localeCompare(String(bv));
+      }
+      return customSortDir === 'asc' ? cmp : -cmp;
+    });
+
+    return {
+      title: `${schema.label} — Custom Report`,
+      columns: effectiveCols,
+      rows: sorted.map((r) => effectiveCols.map((c) => r[c.key]?.display ?? '—')),
+    };
+  }, [
+    customDataset,
+    customColumns,
+    customSortBy,
+    customSortDir,
+    filteredSales,
+    branchInventory,
+    branchFilter,
+    categoryFilter,
+    productMap,
+    categoryMap,
+    branchMap,
+    expenses,
+    range,
+    filteredCustomers,
+    stockBatches,
+    payrollRuns,
+  ]);
+
+  const handleCustomDatasetChange = (next: CustomReportDataset) => {
+    setCustomDataset(next);
+    const cols = CUSTOM_DATASET_SCHEMAS[next].columns;
+    setCustomColumns(cols.slice(0, 6).map((c) => c.key));
+    setCustomSortBy(cols[0]?.key || '');
+  };
+
+  const handleSaveCustomTemplate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!organization || !customTemplateName.trim()) return;
+    setSavingTemplate(true);
+    try {
+      await saveCustomReportTemplate({
+        organizationId: organization.organizationId,
+        name: customTemplateName.trim(),
+        dataset: customDataset,
+        selectedColumns: customColumns,
+        sortBy: customSortBy || undefined,
+        sortDirection: customSortDir,
+      });
+      setCustomTemplateName('');
+      notify('success', 'Report Template Saved', 'Available anytime from your Saved Templates list.');
+    } catch (err) {
+      notify('error', 'Save Failed', err instanceof Error ? err.message : 'Unable to save template.');
+    } finally {
+      setSavingTemplate(false);
+    }
+  };
+
   const getExportTableData = (): {
     filename: string;
     title: string;
@@ -1211,6 +1498,14 @@ export default function ReportsPage() {
         ],
       };
     }
+    if (tab === 'custom') {
+      return {
+        filename: `custom_${customDataset}_report_${getDateKey()}`,
+        title: customBuiltReport.title,
+        headers: customBuiltReport.columns.map((c) => c.label),
+        rows: customBuiltReport.rows,
+      };
+    }
     return {
       filename: `operations_procurement_audit_${getDateKey()}`,
       title: 'Branch Operations, Procurement & Audit Report',
@@ -1325,6 +1620,13 @@ export default function ReportsPage() {
           value: formatMoney(financialSummary.netOperatingResultMinor, currency),
         },
       ];
+    } else if (tab === 'custom') {
+      summaryItems = [
+        { label: 'Dataset', value: CUSTOM_DATASET_SCHEMAS[customDataset].label },
+        { label: 'Columns Selected', value: String(customBuiltReport.columns.length) },
+        { label: 'Matching Rows', value: String(customBuiltReport.rows.length) },
+        { label: 'Saved Templates', value: String(customReports.length) },
+      ];
     } else {
       summaryItems = [
         { label: 'Authorized Branches', value: String(authorizedBranches.length) },
@@ -1367,22 +1669,22 @@ export default function ReportsPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display tracking-tight">
+    <div className="space-y-3">
+      {/* Compact Header */}
+      <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display tracking-tight leading-tight">
             Reports &amp; Cross-App Analytics
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Unified executive reporting across POS sales, product velocity, branch inventory, transfers, P&amp;L, cash shifts, and audit logs.
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+            Executive reporting across POS sales, product velocity, branch inventory, transfers, P&amp;L, cash shifts, and audit logs.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
           <button
             type="button"
             onClick={() => setPrintOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 transition-colors"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 transition-colors"
           >
             <Printer className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Print
           </button>
@@ -1392,7 +1694,7 @@ export default function ReportsPage() {
                 type="button"
                 disabled={exporting}
                 onClick={() => void handleExportCsv()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 transition-colors"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 transition-colors"
               >
                 <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" /> Export CSV
               </button>
@@ -1408,160 +1710,51 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Unified Cross-Application Filter Bar */}
-      <div className="no-print bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3 space-y-2">
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-          <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
-              Date Range
-            </label>
-            <select
-              value={datePreset}
-              onChange={(e) => setDatePreset(e.target.value as DatePreset)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
-            >
-              <option value="today">Today</option>
-              <option value="yesterday">Yesterday</option>
-              <option value="last7">Last 7 Days</option>
-              <option value="last30">Last 30 Days</option>
-              <option value="thisMonth">This Month</option>
-              <option value="lastMonth">Last Month</option>
-              <option value="custom">Custom Range</option>
-            </select>
+      {/* Unified Tabs & Cross-Application Filter Control Panel */}
+      <div className="no-print bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none overflow-hidden">
+        {/* Integrated Underline Tab Bar + Active Window Readout */}
+        <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40">
+          <div className="overflow-x-auto flex-1 min-w-0">
+            <nav className="flex items-center gap-0.5 min-w-max" aria-label="Report sections">
+              {TAB_ITEMS.map((item) => {
+                const active = tab === item.key;
+                return (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setTab(item.key)}
+                    className={`relative px-2.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                      active
+                        ? 'text-indigo-700 dark:text-indigo-400'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    {item.label}
+                    {active && (
+                      <motion.span
+                        layoutId="reportsTabUnderline"
+                        transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                        className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-t-full"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Branch</label>
-            <select
-              value={branchFilter}
-              onChange={(e) => setBranchFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
-            >
-              <option value="all">All Authorized Branches</option>
-              {authorizedBranches.map((b) => (
-                <option key={b.branchId} value={b.branchId}>
-                  {b.branchCode} — {b.branchName}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Category</label>
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
-            >
-              <option value="all">All Categories</option>
-              {categories.map((c) => (
-                <option key={c.categoryId} value={c.categoryId}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Staff</label>
-            <select
-              value={cashierFilter}
-              onChange={(e) => setCashierFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
-            >
-              <option value="all">All Staff Members</option>
-              {users.map((u) => (
-                <option key={u.uid} value={u.uid}>
-                  {u.fullName}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Payment</label>
-            <select
-              value={paymentMethodFilter}
-              onChange={(e) => setPaymentMethodFilter(e.target.value as 'all' | PaymentMethod)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
-            >
-              <option value="all">All Payment Methods</option>
-              <option value="cash">Cash</option>
-              <option value="mobile_money">Mobile Money</option>
-              <option value="card">Card</option>
-              <option value="bank_transfer">Bank Transfer</option>
-              <option value="split">Split Payment</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800 items-end">
-          {datePreset === 'custom' && (
-            <>
-              <div className="lg:col-span-2">
-                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">From</label>
-                <input
-                  type="date"
-                  value={customStart}
-                  onChange={(e) => setCustomStart(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                />
-              </div>
-              <div className="lg:col-span-2">
-                <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">To</label>
-                <input
-                  type="date"
-                  value={customEnd}
-                  onChange={(e) => setCustomEnd(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                />
-              </div>
-            </>
-          )}
-
-          <div className={datePreset === 'custom' ? 'lg:col-span-3' : 'lg:col-span-4'}>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">
-              Record / Stock Status
-            </label>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
-            >
-              <option value="all">All Statuses</option>
-              <option value="healthy_completed">Completed / Healthy Stock / Approved</option>
-              <option value="attention_flagged">
-                Low Stock / Refunded / Shift Variance / Rejected
-              </option>
-              <option value="pending_transit">Pending Approval / In Transit / Open Shifts</option>
-            </select>
-          </div>
-
-          <div className={datePreset === 'custom' ? 'lg:col-span-3' : 'lg:col-span-5'}>
-            <label className="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-0.5">Search</label>
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Receipt #, SKU, product, supplier, customer, audit..."
-                className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-              />
-            </div>
-          </div>
-
-          <div className="lg:col-span-3 flex items-center justify-between lg:justify-end gap-2 pb-0.5">
+          <div className="flex items-center gap-2 py-1 shrink-0">
             <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums whitespace-nowrap">
               {activeFilterCount > 0
-                ? `${activeFilterCount} filter(s) active`
-                : `${range.start.toLocaleDateString()} – ${range.end.toLocaleDateString()}`}
+                ? `${activeFilterCount} filter(s) active · `
+                : ''}
+              {range.start.toLocaleDateString()} – {range.end.toLocaleDateString()}
             </span>
             {activeFilterCount > 0 && (
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                 Reset
@@ -1569,36 +1762,165 @@ export default function ReportsPage() {
             )}
           </div>
         </div>
-      </div>
 
-      {/* Modern Animated Underline Tab Navigation */}
-      <div className="no-print border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
-        <nav className="flex items-center gap-1 min-w-max" aria-label="Report sections">
-          {TAB_ITEMS.map((item) => {
-            const active = tab === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setTab(item.key)}
-                className={`relative px-3 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                  active
-                    ? 'text-indigo-700 dark:text-indigo-400'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-                }`}
+        {/* Compact 2-Row Balanced 12-Column Filter Fields */}
+        <div className="p-2.5 space-y-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2">
+            <div className="col-span-2 sm:col-span-4 lg:col-span-4">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+                Search
+              </label>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Receipt #, SKU, product, supplier, customer, audit..."
+                  className="w-full h-8 pl-8 pr-2.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
+                />
+              </div>
+            </div>
+
+            <div className="col-span-1 sm:col-span-2 lg:col-span-2">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+                Date Range
+              </label>
+              <select
+                value={datePreset}
+                onChange={(e) => setDatePreset(e.target.value as DatePreset)}
+                className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
               >
-                {item.label}
-                {active && (
-                  <motion.span
-                    layoutId="reportsTabUnderline"
-                    transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-t-full"
+                <option value="today">Today</option>
+                <option value="yesterday">Yesterday</option>
+                <option value="last7">Last 7 Days</option>
+                <option value="last30">Last 30 Days</option>
+                <option value="thisMonth">This Month</option>
+                <option value="lastMonth">Last Month</option>
+                <option value="custom">Custom Range</option>
+              </select>
+            </div>
+
+            <div className="col-span-1 sm:col-span-2 lg:col-span-3">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+                Branch
+              </label>
+              <select
+                value={branchFilter}
+                onChange={(e) => setBranchFilter(e.target.value)}
+                className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+              >
+                <option value="all">All Authorized Branches</option>
+                {authorizedBranches.map((b) => (
+                  <option key={b.branchId} value={b.branchId}>
+                    {b.branchCode} — {b.branchName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="col-span-2 sm:col-span-4 lg:col-span-3">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+                Category
+              </label>
+              <select
+                value={categoryFilter}
+                onChange={(e) => setCategoryFilter(e.target.value)}
+                className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+              >
+                <option value="all">All Categories</option>
+                {categories.map((c) => (
+                  <option key={c.categoryId} value={c.categoryId}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2">
+            {datePreset === 'custom' && (
+              <>
+                <div className="col-span-1 sm:col-span-2 lg:col-span-2">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+                    From
+                  </label>
+                  <input
+                    type="date"
+                    value={customStart}
+                    onChange={(e) => setCustomStart(e.target.value)}
+                    className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                   />
-                )}
-              </button>
-            );
-          })}
-        </nav>
+                </div>
+                <div className="col-span-1 sm:col-span-2 lg:col-span-2">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+                    To
+                  </label>
+                  <input
+                    type="date"
+                    value={customEnd}
+                    onChange={(e) => setCustomEnd(e.target.value)}
+                    className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  />
+                </div>
+              </>
+            )}
+
+            <div className={datePreset === 'custom' ? 'col-span-1 sm:col-span-2 lg:col-span-2' : 'col-span-1 sm:col-span-2 lg:col-span-4'}>
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+                Staff
+              </label>
+              <select
+                value={cashierFilter}
+                onChange={(e) => setCashierFilter(e.target.value)}
+                className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+              >
+                <option value="all">All Staff Members</option>
+                {users.map((u) => (
+                  <option key={u.uid} value={u.uid}>
+                    {u.fullName}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className={datePreset === 'custom' ? 'col-span-1 sm:col-span-2 lg:col-span-3' : 'col-span-1 sm:col-span-2 lg:col-span-4'}>
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+                Payment Method
+              </label>
+              <select
+                value={paymentMethodFilter}
+                onChange={(e) => setPaymentMethodFilter(e.target.value as 'all' | PaymentMethod)}
+                className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+              >
+                <option value="all">All Payment Methods</option>
+                <option value="cash">Cash</option>
+                <option value="mobile_money">Mobile Money</option>
+                <option value="card">Card</option>
+                <option value="bank_transfer">Bank Transfer</option>
+                <option value="split">Split Payment</option>
+              </select>
+            </div>
+
+            <div className={datePreset === 'custom' ? 'col-span-2 sm:col-span-4 lg:col-span-3' : 'col-span-2 sm:col-span-4 lg:col-span-4'}>
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+                Record / Stock Status
+              </label>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
+                className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+              >
+                <option value="all">All Statuses</option>
+                <option value="healthy_completed">Completed / Healthy Stock / Approved</option>
+                <option value="attention_flagged">
+                  Low Stock / Refunded / Shift Variance / Rejected
+                </option>
+                <option value="pending_transit">Pending Approval / In Transit / Open Shifts</option>
+              </select>
+            </div>
+          </div>
+        </div>
       </div>
 
       <AnimatePresence mode="wait">
@@ -1610,7 +1932,7 @@ export default function ReportsPage() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.18, ease: CORP_EASE }}
-          className="space-y-4"
+          className="space-y-3"
         >
           {/* 5-Column Consolidated Corporate KPI Strip with Period Swings */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
@@ -1713,8 +2035,8 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
@@ -1947,8 +2269,8 @@ export default function ReportsPage() {
           </div>
 
           {/* Branch Revenue Comparison + Payment Mix */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3.5">
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
@@ -2057,7 +2379,7 @@ export default function ReportsPage() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.18, ease: CORP_EASE }}
-          className="space-y-4"
+          className="space-y-3"
         >
           <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
             <div className="p-3.5">
@@ -2164,8 +2486,8 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3.5">
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
@@ -2287,7 +2609,7 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {/* Top Customers */}
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
               <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -2442,10 +2764,10 @@ export default function ReportsPage() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.18, ease: CORP_EASE }}
-          className="space-y-4"
+          className="space-y-3"
         >
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3.5">
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
@@ -2602,7 +2924,7 @@ export default function ReportsPage() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.18, ease: CORP_EASE }}
-          className="space-y-4"
+          className="space-y-3"
         >
           <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
             <div className="p-3.5">
@@ -2663,8 +2985,8 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3.5">
               <div className="flex items-center justify-between mb-3">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
@@ -2909,7 +3231,7 @@ export default function ReportsPage() {
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -4 }}
           transition={{ duration: 0.18, ease: CORP_EASE }}
-          className="space-y-4"
+          className="space-y-3"
         >
           <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
             <div className="p-3.5">
@@ -2985,8 +3307,8 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3.5">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display mb-1">
                 Revenue vs COGS &amp; Operating Expenses
               </h3>
@@ -3084,8 +3406,8 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-2.5">
               <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   Income, Cost &amp; Net Operating Statement
@@ -3201,7 +3523,7 @@ export default function ReportsPage() {
           transition={{ duration: 0.18, ease: CORP_EASE }}
         >
         <FeatureGate feature="advanced_analytics">
-          <div className="space-y-4">
+          <div className="space-y-3">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
               <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
@@ -3255,8 +3577,8 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
                   Cashier Productivity &amp; Shift Variance
                 </h3>
@@ -3386,6 +3708,247 @@ export default function ReportsPage() {
             </div>
           </div>
         </FeatureGate>
+        </motion.div>
+      )}
+
+      {/* TAB 7: CUSTOM REPORT BUILDER */}
+      {tab === 'custom' && (
+        <motion.div
+          key="custom"
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.18, ease: CORP_EASE }}
+        >
+          <FeatureGate feature="custom_reports">
+            <div className="space-y-3">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+                <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                        Custom Report Builder
+                      </h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Choose a live dataset, select columns, set sort order, and export to CSV or PDF.
+                      </p>
+                    </div>
+                    <span className="text-xs font-mono tabular-nums text-indigo-700 dark:text-indigo-400 font-semibold">
+                      {customBuiltReport.rows.length} row(s)
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                        Source Dataset
+                      </label>
+                      <select
+                        value={customDataset}
+                        onChange={(e) => handleCustomDatasetChange(e.target.value as CustomReportDataset)}
+                        className="w-full h-8 px-2.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      >
+                        {(Object.keys(CUSTOM_DATASET_SCHEMAS) as CustomReportDataset[]).map((key) => (
+                          <option key={key} value={key}>
+                            {CUSTOM_DATASET_SCHEMAS[key].label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                        Sort By Column
+                      </label>
+                      <select
+                        value={customSortBy}
+                        onChange={(e) => setCustomSortBy(e.target.value)}
+                        className="w-full h-8 px-2.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      >
+                        {CUSTOM_DATASET_SCHEMAS[customDataset].columns.map((col) => (
+                          <option key={col.key} value={col.key}>
+                            {col.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                        Direction
+                      </label>
+                      <select
+                        value={customSortDir}
+                        onChange={(e) => setCustomSortDir(e.target.value as 'asc' | 'desc')}
+                        className="w-full h-8 px-2.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      >
+                        <option value="desc">Descending (High → Low)</option>
+                        <option value="asc">Ascending (Low → High)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                      Visible Columns
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {CUSTOM_DATASET_SCHEMAS[customDataset].columns.map((col) => {
+                        const checked = customColumns.includes(col.key);
+                        return (
+                          <label
+                            key={col.key}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs cursor-pointer select-none transition-colors ${
+                              checked
+                                ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200 font-medium'
+                                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => {
+                                setCustomColumns((prev) =>
+                                  prev.includes(col.key)
+                                    ? prev.length > 1
+                                      ? prev.filter((k) => k !== col.key)
+                                      : prev
+                                    : [...prev, col.key]
+                                );
+                              }}
+                              className="accent-indigo-600"
+                            />
+                            {col.label}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <form onSubmit={(e) => void handleSaveCustomTemplate(e)} className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <input
+                      type="text"
+                      required
+                      value={customTemplateName}
+                      onChange={(e) => setCustomTemplateName(e.target.value)}
+                      placeholder="Template name (e.g., Weekly High-Value Accra Sales)"
+                      className="flex-1 min-w-[220px] h-8 px-3 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingTemplate}
+                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-50"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      {savingTemplate ? 'Saving...' : 'Save Template'}
+                    </button>
+                  </form>
+                </div>
+
+                <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-2.5">
+                  <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+                    <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wide">
+                      Saved Report Templates ({customReports.length})
+                    </h4>
+                  </div>
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto text-xs">
+                    {customReports.length === 0 ? (
+                      <p className="py-6 text-center text-slate-500 dark:text-slate-400">
+                        No saved templates yet.
+                      </p>
+                    ) : (
+                      customReports.map((tpl) => (
+                        <div key={tpl.reportId} className="py-2 flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCustomDataset(tpl.dataset);
+                              setCustomColumns(tpl.selectedColumns);
+                              setCustomSortBy(tpl.sortBy || '');
+                              setCustomSortDir(tpl.sortDirection);
+                              notify('info', 'Template Loaded', `Applied "${tpl.name}".`);
+                            }}
+                            className="text-left min-w-0 flex-1 hover:text-indigo-600 dark:hover:text-indigo-400"
+                          >
+                            <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                              {tpl.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {CUSTOM_DATASET_SCHEMAS[tpl.dataset]?.label || tpl.dataset} · {tpl.selectedColumns.length} cols
+                            </p>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void deleteCustomReportTemplate(tpl.reportId)}
+                            title="Delete template"
+                            className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+                <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                  <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                    {customBuiltReport.title}
+                  </h4>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                    Showing top {Math.min(100, customBuiltReport.rows.length)} of {customBuiltReport.rows.length}
+                  </span>
+                </div>
+                <div className="overflow-x-auto max-h-[420px]">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-semibold">
+                      <tr>
+                        {customBuiltReport.columns.map((col) => (
+                          <th
+                            key={col.key}
+                            className={`py-2 px-3 whitespace-nowrap ${col.numeric ? 'text-right' : 'text-left'}`}
+                          >
+                            {col.label}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {customBuiltReport.rows.slice(0, 100).map((row, idx) => (
+                        <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                          {row.map((cell, cIdx) => {
+                            const isNum = customBuiltReport.columns[cIdx]?.numeric;
+                            return (
+                              <td
+                                key={cIdx}
+                                className={`py-2 px-3 whitespace-nowrap ${
+                                  isNum
+                                    ? 'text-right font-mono tabular-nums text-slate-800 dark:text-slate-200'
+                                    : 'text-slate-800 dark:text-slate-200'
+                                }`}
+                              >
+                                {cell}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                      {customBuiltReport.rows.length === 0 && (
+                        <tr>
+                          <td
+                            colSpan={customBuiltReport.columns.length}
+                            className="py-8 text-center text-slate-500 dark:text-slate-400"
+                          >
+                            No records match the current report filters.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </FeatureGate>
         </motion.div>
       )}
       </AnimatePresence>

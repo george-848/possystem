@@ -478,6 +478,8 @@ export interface SystemSettings {
   lowStockNotificationsEnabled: boolean;
   taxIncludedInPrice?: boolean;
   taxDisplayMode?: TaxDisplayMode;
+  whatsappDefaultCountryCode?: string;
+  whatsappReceiptFooter?: string;
   updatedAt?: unknown;
 }
 
@@ -504,7 +506,7 @@ export interface AppNotification {
 // Multi-Tenant SaaS, Subscription Plans, Entitlements & Billing Types
 // ============================================================================
 
-export type PlanId = 'starter' | 'professional' | 'business_plus' | 'enterprise';
+export type PlanId = 'solo' | 'growth' | 'business' | 'enterprise' | 'tailored';
 
 export type BillingCycle = 'monthly' | 'annual';
 
@@ -524,14 +526,19 @@ export type FeatureKey =
   | 'stock_transfers'
   | 'advanced_inventory'
   | 'purchasing'
-  | 'warehouse_management'
   | 'advanced_analytics'
-  | 'audit_logs'
   | 'advanced_permissions'
+  | 'audit_logs'
+  | 'multi_business'
+  | 'warehouse_management'
   | 'custom_branding'
+  | 'custom_reports'
+  | 'accounting_hr_assets'
+  | 'online_storefront'
   | 'custom_integrations'
-  | 'advanced_security'
-  | 'priority_support';
+  | 'priority_support'
+  | 'crm_manufacturing'
+  | 'advanced_security';
 
 export type QuotaResourceKey = 'branches' | 'terminals' | 'staff' | 'products';
 
@@ -723,4 +730,441 @@ export interface SupportTicket {
   createdAt?: unknown;
   updatedAt?: unknown;
 }
+
+// ============================================================================
+// SellarPro Feature Expansion: Batches, Accounting, HR/Payroll, Assets,
+// Storefront, CRM, Manufacturing, Custom Reports, and Outbound Webhooks
+// ============================================================================
+
+export type BatchStatus = 'active' | 'depleted' | 'written_off';
+
+export interface StockBatch {
+  batchId: string;
+  organizationId: string;
+  branchId: string;
+  productId: string;
+  productName: string;
+  sku?: string;
+  batchNumber: string;
+  manufactureDate?: string;
+  expiryDate: string; // YYYY-MM-DD
+  quantityInitial: number;
+  quantityRemaining: number;
+  costPriceMinor: number;
+  supplierName?: string;
+  notes?: string;
+  status: BatchStatus;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type AccountType = 'asset' | 'liability' | 'equity' | 'revenue' | 'expense';
+
+export interface AccountingAccount {
+  accountId: string;
+  organizationId: string;
+  code: string;
+  name: string;
+  type: AccountType;
+  subType?: string;
+  description?: string;
+  isSystem?: boolean;
+  isActive: boolean;
+  openingBalanceMinor: number;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface JournalEntryLine {
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  debitMinor: number;
+  creditMinor: number;
+  memo?: string;
+}
+
+export type JournalSourceModule =
+  | 'manual'
+  | 'pos_sale'
+  | 'expense'
+  | 'payroll'
+  | 'asset_depreciation'
+  | 'bank_reconciliation';
+
+export interface JournalEntry {
+  entryId: string;
+  organizationId: string;
+  branchId?: string;
+  entryNumber: string;
+  entryDate: string; // YYYY-MM-DD
+  description: string;
+  sourceModule: JournalSourceModule;
+  referenceId?: string;
+  lines: JournalEntryLine[];
+  totalDebitMinor: number;
+  totalCreditMinor: number;
+  status: 'posted' | 'void';
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface BankReconciliation {
+  reconciliationId: string;
+  organizationId: string;
+  accountId: string;
+  accountName: string;
+  statementDate: string; // YYYY-MM-DD
+  statementEndingBalanceMinor: number;
+  bookBalanceMinor: number;
+  differenceMinor: number;
+  notes?: string;
+  status: 'reconciled' | 'variance';
+  reconciledBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type EmployeeStatus = 'active' | 'on_leave' | 'terminated';
+
+export interface Employee {
+  employeeId: string;
+  organizationId: string;
+  branchId: string;
+  staffCode: string;
+  fullName: string;
+  email?: string;
+  phone?: string;
+  department: string;
+  jobTitle: string;
+  employmentType: 'full_time' | 'part_time' | 'contract';
+  hireDate: string; // YYYY-MM-DD
+  basicSalaryMinor: number;
+  allowancesMinor: number;
+  ssnitNumber?: string;
+  tinNumber?: string;
+  bankName?: string;
+  bankAccountNumber?: string;
+  momoNumber?: string;
+  status: EmployeeStatus;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type LeaveType = 'annual' | 'sick' | 'maternity' | 'paternity' | 'unpaid';
+export type LeaveStatus = 'pending' | 'approved' | 'rejected';
+
+export interface LeaveRequest {
+  leaveId: string;
+  organizationId: string;
+  branchId: string;
+  employeeId: string;
+  employeeName: string;
+  leaveType: LeaveType;
+  startDate: string;
+  endDate: string;
+  daysCount: number;
+  reason?: string;
+  status: LeaveStatus;
+  approvedBy?: string;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface PayrollRunLine {
+  employeeId: string;
+  employeeName: string;
+  staffCode: string;
+  department: string;
+  basicSalaryMinor: number;
+  allowancesMinor: number;
+  grossPayMinor: number;
+  ssnitEmployeeMinor: number; // 5.5%
+  ssnitEmployerMinor: number; // 13%
+  taxableIncomeMinor: number;
+  payeTaxMinor: number;
+  otherDeductionsMinor: number;
+  netPayMinor: number;
+}
+
+export type PayrollRunStatus = 'draft' | 'approved' | 'paid';
+
+export interface PayrollRun {
+  payrollRunId: string;
+  organizationId: string;
+  branchId?: string;
+  periodLabel: string; // e.g., 2026-11
+  payDate: string; // YYYY-MM-DD
+  employeeCount: number;
+  totalGrossMinor: number;
+  totalSsnitEmployeeMinor: number;
+  totalSsnitEmployerMinor: number;
+  totalPayeMinor: number;
+  totalNetPayMinor: number;
+  lines: PayrollRunLine[];
+  status: PayrollRunStatus;
+  createdBy: string;
+  approvedBy?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type DepreciationMethod = 'straight_line' | 'declining_balance';
+export type FixedAssetStatus = 'active' | 'fully_depreciated' | 'disposed';
+
+export interface FixedAsset {
+  assetId: string;
+  organizationId: string;
+  branchId: string;
+  assetCode: string;
+  name: string;
+  category: string;
+  purchaseDate: string; // YYYY-MM-DD
+  costMinor: number;
+  salvageValueMinor: number;
+  usefulLifeMonths: number;
+  depreciationMethod: DepreciationMethod;
+  accumulatedDepreciationMinor: number;
+  lastDepreciationMonth?: string; // YYYY-MM
+  serialNumber?: string;
+  assignedTo?: string;
+  status: FixedAssetStatus;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface StorefrontCatalogItem {
+  productId: string;
+  name: string;
+  sku?: string;
+  categoryName?: string;
+  sellingPriceMinor: number;
+  availableQty: number;
+}
+
+export interface StorefrontConfig {
+  configId: string;
+  organizationId: string;
+  isPublished: boolean;
+  storeName: string;
+  tagline?: string;
+  primaryColor: string;
+  whatsappOrderPhone: string;
+  deliveryFeeMinor: number;
+  pickupEnabled: boolean;
+  deliveryEnabled: boolean;
+  defaultBranchId: string;
+  featuredCategoryIds?: string[];
+  publishedCatalog?: StorefrontCatalogItem[];
+  updatedBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface StorefrontOrderItem {
+  productId: string;
+  productName: string;
+  sku?: string;
+  quantity: number;
+  unitPriceMinor: number;
+  lineTotalMinor: number;
+}
+
+export type StorefrontOrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'dispatched'
+  | 'completed'
+  | 'cancelled';
+
+export interface StorefrontOrder {
+  orderId: string;
+  orderNumber: string;
+  organizationId: string;
+  branchId: string;
+  customerName: string;
+  customerPhone: string;
+  customerEmail?: string;
+  fulfillmentType: 'pickup' | 'delivery';
+  deliveryAddress?: string;
+  notes?: string;
+  items: StorefrontOrderItem[];
+  subtotalMinor: number;
+  deliveryFeeMinor: number;
+  totalMinor: number;
+  status: StorefrontOrderStatus;
+  handledBy?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type CrmLeadStage =
+  | 'new'
+  | 'contacted'
+  | 'qualified'
+  | 'proposal'
+  | 'won'
+  | 'lost';
+
+export interface CrmLead {
+  leadId: string;
+  organizationId: string;
+  branchId: string;
+  fullName: string;
+  companyName?: string;
+  phone?: string;
+  email?: string;
+  source: 'walk_in' | 'whatsapp' | 'storefront' | 'referral' | 'other';
+  stage: CrmLeadStage;
+  estimatedValueMinor: number;
+  notes?: string;
+  assignedToName?: string;
+  convertedCustomerId?: string;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface CrmQuoteItem {
+  productId?: string;
+  description: string;
+  quantity: number;
+  unitPriceMinor: number;
+  lineTotalMinor: number;
+}
+
+export type CrmQuoteStatus = 'draft' | 'sent' | 'accepted' | 'declined' | 'expired';
+
+export interface CrmQuote {
+  quoteId: string;
+  quoteNumber: string;
+  organizationId: string;
+  branchId: string;
+  leadId?: string;
+  customerName: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  validUntil: string; // YYYY-MM-DD
+  items: CrmQuoteItem[];
+  subtotalMinor: number;
+  discountMinor: number;
+  taxMinor: number;
+  totalMinor: number;
+  notes?: string;
+  status: CrmQuoteStatus;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface BomComponent {
+  productId: string;
+  productName: string;
+  sku?: string;
+  quantityPerUnit: number;
+  unitCostMinor: number;
+}
+
+export interface ManufacturingBom {
+  bomId: string;
+  organizationId: string;
+  outputProductId: string;
+  outputProductName: string;
+  outputSku?: string;
+  batchYieldQuantity: number;
+  overheadCostMinor: number;
+  components: BomComponent[];
+  estimatedUnitCostMinor: number;
+  notes?: string;
+  status: 'active' | 'inactive';
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type ProductionRunStatus = 'planned' | 'in_progress' | 'completed' | 'cancelled';
+
+export interface ProductionRun {
+  runId: string;
+  runNumber: string;
+  organizationId: string;
+  branchId: string;
+  bomId: string;
+  outputProductId: string;
+  outputProductName: string;
+  quantityProduced: number;
+  materialCostMinor: number;
+  overheadCostMinor: number;
+  totalCostMinor: number;
+  batchNumber?: string;
+  expiryDate?: string;
+  status: ProductionRunStatus;
+  performedBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type CustomReportDataset =
+  | 'sales'
+  | 'inventory'
+  | 'expenses'
+  | 'customers'
+  | 'batches'
+  | 'payroll';
+
+export interface CustomReportTemplate {
+  reportId: string;
+  organizationId: string;
+  name: string;
+  dataset: CustomReportDataset;
+  selectedColumns: string[];
+  groupBy?: string;
+  sortBy?: string;
+  sortDirection: 'asc' | 'desc';
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type WebhookEventType =
+  | 'sale.completed'
+  | 'inventory.low_stock'
+  | 'inventory.batch_expiring'
+  | 'storefront.order_created'
+  | 'payroll.approved'
+  | 'purchase.received';
+
+export interface WebhookEndpoint {
+  endpointId: string;
+  organizationId: string;
+  name: string;
+  targetUrl: string;
+  events: WebhookEventType[];
+  secretPreview: string;
+  isActive: boolean;
+  lastStatusCode?: number;
+  lastDeliveredAt?: string;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface WebhookDelivery {
+  deliveryId: string;
+  organizationId: string;
+  endpointId: string;
+  endpointName: string;
+  event: WebhookEventType | string;
+  status: 'success' | 'failed';
+  httpStatus?: number;
+  responsePreview?: string;
+  payloadSummary: string;
+  createdAt?: unknown;
+}
+
 
