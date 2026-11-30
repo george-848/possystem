@@ -25,63 +25,63 @@ export const FEATURE_CATALOG: FeatureDefinition[] = [
     label: 'Fast POS Checkout & Multi-Payment Register',
     description:
       'Sub-3s checkout, 1D/2D barcode scanning, Cash/MoMo/Card/Split payments, thermal & WhatsApp-ready receipts, and cash register shifts.',
-    minimumPlan: 'solo',
+    minimumPlan: 'starter',
   },
   {
     key: 'basic_reports',
     label: 'Sales, Profit, Stock & Customer Reports',
     description:
       'Unlimited products & invoices, expiry/stock tracking, basic user roles, CSV exports, and WhatsApp & email support.',
-    minimumPlan: 'solo',
+    minimumPlan: 'starter',
   },
   {
     key: 'multi_branch',
     label: 'Multi-Branch Management & Comparison',
     description:
       'Create, manage, and compare performance across multiple business locations.',
-    minimumPlan: 'growth',
+    minimumPlan: 'professional',
   },
   {
     key: 'stock_transfers',
     label: 'Inter-Branch Stock Transfers',
     description:
       'Dispatch, track, and receive stock movements seamlessly between branches.',
-    minimumPlan: 'growth',
+    minimumPlan: 'professional',
   },
   {
     key: 'advanced_inventory',
     label: 'Low-Stock Alerts, Stock Audits & Bulk Import',
     description:
       'Automated low-stock alerts, bulk CSV/Excel catalog import, barcode printing, and batch stock counts.',
-    minimumPlan: 'growth',
+    minimumPlan: 'professional',
   },
   {
     key: 'purchasing',
     label: 'Suppliers, Purchase Orders & Expense Tracking',
     description:
       'Supplier directory, PO approvals, goods receiving workflows, and branch expense tracking.',
-    minimumPlan: 'growth',
+    minimumPlan: 'professional',
   },
   {
     key: 'advanced_analytics',
     label: 'Advanced Reporting & Analytics Dashboard',
     description:
       'Branch comparison charts, COGS/margin reports, category trends, and multi-format PDF exports.',
-    minimumPlan: 'growth',
+    minimumPlan: 'professional',
   },
   {
     key: 'advanced_permissions',
     label: 'User Roles & Granular Permissions',
     description:
       'Configurable role presets and per-staff permission grant/deny overrides.',
-    minimumPlan: 'growth',
+    minimumPlan: 'professional',
   },
   {
     key: 'audit_logs',
     label: 'Activity & Compliance Audit Logs',
     description:
       'Full security and operational activity log with user attribution and compliance export.',
-    minimumPlan: 'growth',
+    minimumPlan: 'professional',
   },
   {
     key: 'multi_business',
@@ -168,10 +168,10 @@ function buildFeatureMap(enabled: FeatureKey[]): Record<FeatureKey, boolean> {
   );
 }
 
-const SOLO_FEATURES: FeatureKey[] = ['basic_pos', 'basic_reports'];
+const STARTER_FEATURES: FeatureKey[] = ['basic_pos', 'basic_reports'];
 
-const GROWTH_FEATURES: FeatureKey[] = [
-  ...SOLO_FEATURES,
+const PROFESSIONAL_FEATURES: FeatureKey[] = [
+  ...STARTER_FEATURES,
   'multi_branch',
   'stock_transfers',
   'advanced_inventory',
@@ -182,7 +182,7 @@ const GROWTH_FEATURES: FeatureKey[] = [
 ];
 
 const BUSINESS_FEATURES: FeatureKey[] = [
-  ...GROWTH_FEATURES,
+  ...PROFESSIONAL_FEATURES,
   'multi_business',
   'warehouse_management',
   'custom_branding',
@@ -199,8 +199,8 @@ const ENTERPRISE_FEATURES: FeatureKey[] = [
 
 export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
   {
-    planId: 'solo',
-    name: 'Solo',
+    planId: 'starter',
+    name: 'Starter',
     tagline: 'For single-location shops & boutiques',
     description:
       '1 location, up to 5 users, unlimited products & invoices, no per-terminal fees, fast offline-ready POS, and daily profit reports.',
@@ -215,14 +215,14 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
       maxStaff: 5,
       maxProducts: null,
     },
-    features: buildFeatureMap(SOLO_FEATURES),
+    features: buildFeatureMap(STARTER_FEATURES),
     isCustomPricing: false,
     sortOrder: 1,
     status: 'active',
   },
   {
-    planId: 'growth',
-    name: 'Growth',
+    planId: 'professional',
+    name: 'Professional',
     tagline: 'For growing multi-branch shops & teams',
     description:
       'Up to 3 locations, 15 users, stock transfers, low-stock alerts, suppliers & POs, advanced analytics, roles & activity logs.',
@@ -237,7 +237,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
       maxStaff: 15,
       maxProducts: null,
     },
-    features: buildFeatureMap(GROWTH_FEATURES),
+    features: buildFeatureMap(PROFESSIONAL_FEATURES),
     isCustomPricing: false,
     sortOrder: 2,
     status: 'active',
@@ -315,15 +315,15 @@ export const DEFAULT_PLAN_MAP = new Map<string, SubscriptionPlan>(
 );
 
 export const LEGACY_PLAN_ID_MAP: Record<string, PlanId> = {
-  starter: 'solo',
-  professional: 'growth',
+  solo: 'starter',
+  growth: 'professional',
   business_plus: 'business',
 };
 
 export const RETIRED_LEGACY_PLAN_IDS = new Set<string>(Object.keys(LEGACY_PLAN_ID_MAP));
 
 export function normalizePlanId(planId: string | undefined): string {
-  if (!planId) return 'solo';
+  if (!planId) return 'starter';
   return LEGACY_PLAN_ID_MAP[planId] || planId;
 }
 
@@ -793,7 +793,7 @@ export function checkFeatureAccess(
   const def = FEATURE_CATALOG.find((f) => f.key === feature);
   const minPlanName = def
     ? getPlanById(def.minimumPlan).name
-    : 'Growth';
+    : 'Professional';
   return {
     allowed: false,
     minimumPlan: def?.minimumPlan,

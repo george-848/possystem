@@ -238,14 +238,14 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
 
   const entitlements = useMemo<EffectiveEntitlements>(() => {
     const tenantId = userProfile?.organizationId || '';
-    // Legacy compatibility: if organization exists without a tenant record yet, treat as active Growth trial until synced
+    // Legacy compatibility: if organization exists without a tenant record yet, treat as active Professional trial until synced
     const effectiveTenant =
       tenant ||
       (organization
         ? {
             tenantId,
             status: organization.status,
-            currentPlanId: 'growth',
+            currentPlanId: 'professional',
           }
         : null);
 
@@ -255,7 +255,7 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
         ? {
             subscriptionId: `legacy_${tenantId}`,
             tenantId,
-            planId: 'growth',
+            planId: 'professional',
             billingCycle: 'monthly',
             status: 'trial',
             currentPeriodStart: new Date(Date.now() - 86_400_000).toISOString(),

@@ -306,7 +306,7 @@ async function ensureLegacyTenantShadow(
     currency: org.currency || 'GHS',
     currencySymbol: org.currencySymbol || 'GH₵',
     status: org.status || 'active',
-    currentPlanId: 'growth',
+    currentPlanId: 'professional',
     subscriptionId,
     deploymentMode: getDeploymentRuntimeConfig().deploymentMode,
   };
@@ -314,7 +314,7 @@ async function ensureLegacyTenantShadow(
   const subscription: TenantSubscription = {
     subscriptionId,
     tenantId,
-    planId: 'growth',
+    planId: 'professional',
     billingCycle: 'monthly',
     status: 'trial',
     trialEndsAt: trialEndIso,

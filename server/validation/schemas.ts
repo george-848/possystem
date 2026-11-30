@@ -109,8 +109,8 @@ export const TenantRegisterSchema = z.object({
   branchAddress: z.string().trim().max(300).optional(),
   branchPhone: z.string().trim().max(40).optional(),
   planId: z
-    .enum(['solo', 'growth', 'business', 'enterprise', 'starter', 'professional'])
-    .default('solo'),
+    .enum(['starter', 'professional', 'business', 'enterprise', 'solo', 'growth'])
+    .default('starter'),
   seedStarterCategories: z.boolean().default(true),
 });
 
@@ -179,7 +179,7 @@ export const AdminTenantCreateSchema = z.object({
   country: z.string().trim().min(2).max(80).default('Ghana'),
   currency: z.string().trim().min(3).max(8).default('GHS'),
   currencySymbol: z.string().trim().min(1).max(8).default('GH₵'),
-  planId: PlanIdSchema.default('solo'),
+  planId: PlanIdSchema.default('starter'),
   billingCycle: BillingCycleSchema.default('monthly'),
   status: z.enum(['trial', 'active']).default('trial'),
   deploymentMode: z.enum(['shared', 'dedicated']).default('shared'),

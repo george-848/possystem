@@ -43,7 +43,7 @@ export interface TenantRegistrationInput {
   branchRegion?: string;
   branchAddress?: string;
   branchPhone?: string;
-  planId?: 'solo' | 'growth' | 'business' | 'enterprise' | 'starter' | 'professional';
+  planId?: 'starter' | 'professional' | 'business' | 'enterprise' | 'solo' | 'growth';
   seedStarterCategories: boolean;
 }
 
@@ -90,7 +90,7 @@ export async function registerTenantBusiness(
       method: 'POST',
       body: JSON.stringify({
         ...input,
-        planId: input.planId || 'solo',
+        planId: input.planId || 'starter',
       }),
     });
     return { organizationId: data.organizationId, branchId: data.branchId };
@@ -108,7 +108,7 @@ export async function registerTenantBusiness(
   const settingId = makeId('set');
   const subscriptionId = makeId('sub');
   const membershipId = `${organizationId}_${currentUser.uid}`;
-  const selectedPlan = getPlanById(input.planId || 'solo', DEFAULT_SAAS_PLANS);
+  const selectedPlan = getPlanById(input.planId || 'starter', DEFAULT_SAAS_PLANS);
   const superAdminRoleId = `${organizationId}_role_super_admin`;
   const rawEmail = (input.email?.trim() || currentUser.email || '').toLowerCase();
   const safeEmail =

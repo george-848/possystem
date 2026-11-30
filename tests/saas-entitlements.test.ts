@@ -39,7 +39,7 @@ function makeTenant(overrides: Partial<Tenant> = {}): Tenant {
     currency: 'GHS',
     currencySymbol: 'GH₵',
     status: 'active',
-    currentPlanId: 'solo',
+    currentPlanId: 'starter',
     subscriptionId: 'sub_alpha',
     ...overrides,
   };
@@ -52,7 +52,7 @@ function makeSubscription(
   return {
     subscriptionId: 'sub_alpha',
     tenantId: 'org_alpha',
-    planId: 'solo',
+    planId: 'starter',
     billingCycle: 'monthly',
     status: 'active',
     currentPeriodStart: new Date(now - 5 * 86_400_000).toISOString(),
@@ -64,28 +64,30 @@ function makeSubscription(
 
 function runSaasEntitlementTests() {
   const now = Date.parse('2026-11-25T12:00:00.000Z');
-  const soloPlan = getPlanById('solo', DEFAULT_SAAS_PLANS);
-  const growthPlan = getPlanById('growth', DEFAULT_SAAS_PLANS);
+  const starterPlan = getPlanById('starter', DEFAULT_SAAS_PLANS);
+  const professionalPlan = getPlanById('professional', DEFAULT_SAAS_PLANS);
   const businessPlan = getPlanById('business', DEFAULT_SAAS_PLANS);
   const enterprisePlan = getPlanById('enterprise', DEFAULT_SAAS_PLANS);
   const tailoredPlan = getPlanById('tailored', DEFAULT_SAAS_PLANS);
 
   // 1. SellarPro 5-Tier Plan Pricing & Quotas Verification
-  assert.equal(soloPlan.monthlyPriceMinor, 9900);
-  assert.equal(soloPlan.annualPriceMinor, 100000);
-  assert.deepEqual(soloPlan.limits, {
+  assert.equal(starterPlan.name, 'Starter');
+  assert.equal(starterPlan.monthlyPriceMinor, 9900);
+  assert.equal(starterPlan.annualPriceMinor, 100000);
+  assert.deepEqual(starterPlan.limits, {
     maxBranches: 1,
     maxTerminals: null,
     maxStaff: 5,
     maxProducts: null,
   });
 
-  assert.equal(growthPlan.monthlyPriceMinor, 15000);
-  assert.equal(growthPlan.annualPriceMinor, 150000);
-  assert.equal(growthPlan.limits.maxBranches, 3);
-  assert.equal(growthPlan.limits.maxTerminals, null);
-  assert.equal(growthPlan.limits.maxStaff, 15);
-  assert.equal(growthPlan.limits.maxProducts, null);
+  assert.equal(professionalPlan.name, 'Professional');
+  assert.equal(professionalPlan.monthlyPriceMinor, 15000);
+  assert.equal(professionalPlan.annualPriceMinor, 150000);
+  assert.equal(professionalPlan.limits.maxBranches, 3);
+  assert.equal(professionalPlan.limits.maxTerminals, null);
+  assert.equal(professionalPlan.limits.maxStaff, 15);
+  assert.equal(professionalPlan.limits.maxProducts, null);
 
   assert.equal(businessPlan.monthlyPriceMinor, 25000);
   assert.equal(businessPlan.annualPriceMinor, 250000);
@@ -110,22 +112,22 @@ function runSaasEntitlementTests() {
   assert.equal(tailoredPlan.limits.maxProducts, null);
 
   // Legacy plan ID compatibility & retired doc filtering
-  assert.equal(getPlanById('starter', DEFAULT_SAAS_PLANS).planId, 'solo');
-  assert.equal(getPlanById('professional', DEFAULT_SAAS_PLANS).planId, 'growth');
+  assert.equal(getPlanById('solo', DEFAULT_SAAS_PLANS).planId, 'starter');
+  assert.equal(getPlanById('growth', DEFAULT_SAAS_PLANS).planId, 'professional');
   assert.equal(getPlanById('business_plus', DEFAULT_SAAS_PLANS).planId, 'business');
 
   // Plan price override merging preserves all 5 SellarPro tiers sorted by sortOrder
   // and ignores retired legacy docs / pre-SellarPro enterprise placeholder
   const mergedPlans = mergePlansWithDefaults([
     {
-      ...soloPlan,
+      ...starterPlan,
       monthlyPriceMinor: 11000,
       annualPriceMinor: 110000,
     },
     {
-      ...soloPlan,
-      planId: 'starter',
-      name: 'Starter',
+      ...starterPlan,
+      planId: 'solo',
+      name: 'Solo',
       monthlyPriceMinor: 19900,
     },
     {
@@ -137,18 +139,18 @@ function runSaasEntitlementTests() {
   assert.equal(mergedPlans.length, 5);
   assert.deepEqual(
     mergedPlans.map((p) => p.planId),
-    ['solo', 'growth', 'business', 'enterprise', 'tailored']
+    ['starter', 'professional', 'business', 'enterprise', 'tailored']
   );
-  assert.equal(getPlanById('solo', mergedPlans).monthlyPriceMinor, 11000);
-  assert.equal(getPlanById('solo', mergedPlans).annualPriceMinor, 110000);
-  assert.equal(getPlanById('growth', mergedPlans).monthlyPriceMinor, growthPlan.monthlyPriceMinor);
+  assert.equal(getPlanById('starter', mergedPlans).monthlyPriceMinor, 11000);
+  assert.equal(getPlanById('starter', mergedPlans).annualPriceMinor, 110000);
+  assert.equal(getPlanById('professional', mergedPlans).monthlyPriceMinor, professionalPlan.monthlyPriceMinor);
   assert.equal(getPlanById('enterprise', mergedPlans).monthlyPriceMinor, 50000);
 
-  // Solo Quota Enforcement (1 location, 5 users, unlimited registers & products)
-  const soloAtCap = evaluateTenantEntitlements({
-    tenant: makeTenant({ currentPlanId: 'solo' }),
-    subscription: makeSubscription({ planId: 'solo' }),
-    plan: soloPlan,
+  // Starter Quota Enforcement (1 location, 5 users, unlimited registers & products)
+  const starterAtCap = evaluateTenantEntitlements({
+    tenant: makeTenant({ currentPlanId: 'starter' }),
+    subscription: makeSubscription({ planId: 'starter' }),
+    plan: starterPlan,
     usage: {
       tenantId: 'org_alpha',
       branchCount: 1,
@@ -159,41 +161,41 @@ function runSaasEntitlementTests() {
     nowMs: now,
   });
 
-  assert.equal(checkQuotaAllowance(soloAtCap, 'branches', 1).allowed, false);
-  assert.equal(checkQuotaAllowance(soloAtCap, 'staff', 1).allowed, false);
-  assert.equal(checkQuotaAllowance(soloAtCap, 'terminals', 1).allowed, true);
-  assert.equal(checkQuotaAllowance(soloAtCap, 'products', 100).allowed, true);
+  assert.equal(checkQuotaAllowance(starterAtCap, 'branches', 1).allowed, false);
+  assert.equal(checkQuotaAllowance(starterAtCap, 'staff', 1).allowed, false);
+  assert.equal(checkQuotaAllowance(starterAtCap, 'terminals', 1).allowed, true);
+  assert.equal(checkQuotaAllowance(starterAtCap, 'products', 100).allowed, true);
   assert.match(
-    checkQuotaAllowance(soloAtCap, 'branches', 1).reason || '',
+    checkQuotaAllowance(starterAtCap, 'branches', 1).reason || '',
     /Plan limit reached/
   );
 
   // 2. Feature Gating Across SellarPro 5 Plans
-  assert.equal(checkFeatureAccess(soloAtCap, 'basic_pos').allowed, true);
-  assert.equal(checkFeatureAccess(soloAtCap, 'basic_reports').allowed, true);
-  assert.equal(checkFeatureAccess(soloAtCap, 'multi_branch').allowed, false);
-  assert.equal(checkFeatureAccess(soloAtCap, 'stock_transfers').allowed, false);
-  assert.equal(checkFeatureAccess(soloAtCap, 'purchasing').allowed, false);
-  assert.equal(checkFeatureAccess(soloAtCap, 'advanced_analytics').allowed, false);
-  assert.equal(checkFeatureAccess(soloAtCap, 'audit_logs').allowed, false);
+  assert.equal(checkFeatureAccess(starterAtCap, 'basic_pos').allowed, true);
+  assert.equal(checkFeatureAccess(starterAtCap, 'basic_reports').allowed, true);
+  assert.equal(checkFeatureAccess(starterAtCap, 'multi_branch').allowed, false);
+  assert.equal(checkFeatureAccess(starterAtCap, 'stock_transfers').allowed, false);
+  assert.equal(checkFeatureAccess(starterAtCap, 'purchasing').allowed, false);
+  assert.equal(checkFeatureAccess(starterAtCap, 'advanced_analytics').allowed, false);
+  assert.equal(checkFeatureAccess(starterAtCap, 'audit_logs').allowed, false);
 
-  const growthEnt = evaluateTenantEntitlements({
-    tenant: makeTenant({ currentPlanId: 'growth' }),
-    subscription: makeSubscription({ planId: 'growth' }),
-    plan: growthPlan,
+  const professionalEnt = evaluateTenantEntitlements({
+    tenant: makeTenant({ currentPlanId: 'professional' }),
+    subscription: makeSubscription({ planId: 'professional' }),
+    plan: professionalPlan,
     usage: { tenantId: 'org_alpha', branchCount: 2, terminalCount: 6, staffCount: 10, productCount: 5000 },
     nowMs: now,
   });
-  assert.equal(checkFeatureAccess(growthEnt, 'multi_branch').allowed, true);
-  assert.equal(checkFeatureAccess(growthEnt, 'stock_transfers').allowed, true);
-  assert.equal(checkFeatureAccess(growthEnt, 'advanced_inventory').allowed, true);
-  assert.equal(checkFeatureAccess(growthEnt, 'purchasing').allowed, true);
-  assert.equal(checkFeatureAccess(growthEnt, 'advanced_analytics').allowed, true);
-  assert.equal(checkFeatureAccess(growthEnt, 'advanced_permissions').allowed, true);
-  assert.equal(checkFeatureAccess(growthEnt, 'audit_logs').allowed, true);
-  assert.equal(checkFeatureAccess(growthEnt, 'multi_business').allowed, false);
-  assert.equal(checkFeatureAccess(growthEnt, 'warehouse_management').allowed, false);
-  assert.equal(checkQuotaAllowance(growthEnt, 'products', 100).allowed, true);
+  assert.equal(checkFeatureAccess(professionalEnt, 'multi_branch').allowed, true);
+  assert.equal(checkFeatureAccess(professionalEnt, 'stock_transfers').allowed, true);
+  assert.equal(checkFeatureAccess(professionalEnt, 'advanced_inventory').allowed, true);
+  assert.equal(checkFeatureAccess(professionalEnt, 'purchasing').allowed, true);
+  assert.equal(checkFeatureAccess(professionalEnt, 'advanced_analytics').allowed, true);
+  assert.equal(checkFeatureAccess(professionalEnt, 'advanced_permissions').allowed, true);
+  assert.equal(checkFeatureAccess(professionalEnt, 'audit_logs').allowed, true);
+  assert.equal(checkFeatureAccess(professionalEnt, 'multi_business').allowed, false);
+  assert.equal(checkFeatureAccess(professionalEnt, 'warehouse_management').allowed, false);
+  assert.equal(checkQuotaAllowance(professionalEnt, 'products', 100).allowed, true);
 
   const businessEnt = evaluateTenantEntitlements({
     tenant: makeTenant({ currentPlanId: 'business' }),
@@ -248,7 +250,7 @@ function runSaasEntitlementTests() {
     productCount: 1500,
   };
   const invalidDowngrade = evaluatePlanChangeCompatibility({
-    targetPlan: soloPlan,
+    targetPlan: starterPlan,
     usage: heavyUsage,
   });
   assert.equal(invalidDowngrade.compatible, false);
@@ -264,28 +266,28 @@ function runSaasEntitlementTests() {
   // 4. Subscription Lifecycle Transitions (Trial -> Grace -> Expired, Suspended, Cancelled)
   const trialExpired3DaysAgo = makeSubscription({
     status: 'trial',
-    planId: 'solo',
+    planId: 'starter',
     trialEndsAt: new Date(now - 3 * 86_400_000).toISOString(),
     currentPeriodEnd: new Date(now - 3 * 86_400_000).toISOString(),
   });
-  const trialInGrace = resolveSubscriptionLifecycle(trialExpired3DaysAgo, soloPlan, now);
+  const trialInGrace = resolveSubscriptionLifecycle(trialExpired3DaysAgo, starterPlan, now);
   assert.equal(trialInGrace.effectiveStatus, 'grace_period');
   assert.equal(trialInGrace.inGracePeriod, true);
-  assert.equal(trialInGrace.graceDaysRemaining, 2); // solo has 5 grace days
+  assert.equal(trialInGrace.graceDaysRemaining, 2); // starter has 5 grace days
 
   const trialExpired10DaysAgo = makeSubscription({
     status: 'trial',
-    planId: 'solo',
+    planId: 'starter',
     trialEndsAt: new Date(now - 10 * 86_400_000).toISOString(),
     currentPeriodEnd: new Date(now - 10 * 86_400_000).toISOString(),
   });
-  const trialFullyExpired = resolveSubscriptionLifecycle(trialExpired10DaysAgo, soloPlan, now);
+  const trialFullyExpired = resolveSubscriptionLifecycle(trialExpired10DaysAgo, starterPlan, now);
   assert.equal(trialFullyExpired.effectiveStatus, 'expired');
 
   const expiredTenantEnt = evaluateTenantEntitlements({
     tenant: makeTenant(),
     subscription: trialExpired10DaysAgo,
-    plan: soloPlan,
+    plan: starterPlan,
     nowMs: now,
   });
   assert.equal(expiredTenantEnt.isOperational, false);
@@ -308,7 +310,7 @@ function runSaasEntitlementTests() {
       status: 'cancelled',
       currentPeriodEnd: new Date(now + 4 * 86_400_000).toISOString(),
     }),
-    growthPlan,
+    professionalPlan,
     now
   );
   assert.equal(cancelledMidCycle.effectiveStatus, 'active');
@@ -349,19 +351,19 @@ function runSaasEntitlementTests() {
     },
   ];
 
-  const overriddenSolo = evaluateTenantEntitlements({
-    tenant: makeTenant({ currentPlanId: 'solo' }),
-    subscription: makeSubscription({ planId: 'solo' }),
-    plan: soloPlan,
+  const overriddenStarter = evaluateTenantEntitlements({
+    tenant: makeTenant({ currentPlanId: 'starter' }),
+    subscription: makeSubscription({ planId: 'starter' }),
+    plan: starterPlan,
     overrides,
     usage: { tenantId: 'org_alpha', branchCount: 3, terminalCount: 1, staffCount: 2, productCount: 50 },
     nowMs: now,
   });
-  assert.equal(checkFeatureAccess(overriddenSolo, 'audit_logs').allowed, true);
-  assert.equal(checkFeatureAccess(overriddenSolo, 'warehouse_management').allowed, false);
-  assert.equal(checkFeatureAccess(overriddenSolo, 'advanced_analytics').allowed, false);
-  assert.equal(checkQuotaAllowance(overriddenSolo, 'branches', 1).allowed, true); // 3 + 1 <= 4
-  assert.equal(checkQuotaAllowance(overriddenSolo, 'branches', 2).allowed, false);
+  assert.equal(checkFeatureAccess(overriddenStarter, 'audit_logs').allowed, true);
+  assert.equal(checkFeatureAccess(overriddenStarter, 'warehouse_management').allowed, false);
+  assert.equal(checkFeatureAccess(overriddenStarter, 'advanced_analytics').allowed, false);
+  assert.equal(checkQuotaAllowance(overriddenStarter, 'branches', 1).allowed, true); // 3 + 1 <= 4
+  assert.equal(checkQuotaAllowance(overriddenStarter, 'branches', 2).allowed, false);
 
   // 6. Multi-Tenant & Dedicated Topology Isolation + Firestore Rules Guard Verification
   const defaultInfo = getClientDeploymentInfo();
@@ -423,17 +425,17 @@ function runSaasEntitlementTests() {
   assert.deepEqual(mapCheckoutChannelToPaystack('bank_transfer'), ['bank', 'bank_transfer']);
 
   // 8. Incremental Plan Feature Inheritance ("Everything in <PrevPlan>, plus:")
-  const soloInc = getIncrementalPlanFeatures(soloPlan, DEFAULT_SAAS_PLANS);
-  assert.equal(soloInc.includedFromPlanName, null);
+  const starterInc = getIncrementalPlanFeatures(starterPlan, DEFAULT_SAAS_PLANS);
+  assert.equal(starterInc.includedFromPlanName, null);
   assert.deepEqual(
-    soloInc.additionalFeatures.map((f) => f.key),
+    starterInc.additionalFeatures.map((f) => f.key),
     ['basic_pos', 'basic_reports']
   );
 
-  const growthInc = getIncrementalPlanFeatures(growthPlan, DEFAULT_SAAS_PLANS);
-  assert.equal(growthInc.includedFromPlanName, 'Solo');
+  const professionalInc = getIncrementalPlanFeatures(professionalPlan, DEFAULT_SAAS_PLANS);
+  assert.equal(professionalInc.includedFromPlanName, 'Starter');
   assert.deepEqual(
-    growthInc.additionalFeatures.map((f) => f.key),
+    professionalInc.additionalFeatures.map((f) => f.key),
     [
       'multi_branch',
       'stock_transfers',
@@ -446,7 +448,7 @@ function runSaasEntitlementTests() {
   );
 
   const businessInc = getIncrementalPlanFeatures(businessPlan, DEFAULT_SAAS_PLANS);
-  assert.equal(businessInc.includedFromPlanName, 'Growth');
+  assert.equal(businessInc.includedFromPlanName, 'Professional');
   assert.deepEqual(
     businessInc.additionalFeatures.map((f) => f.key),
     ['multi_business', 'warehouse_management', 'custom_branding', 'custom_reports']

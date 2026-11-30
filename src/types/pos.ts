@@ -506,7 +506,7 @@ export interface AppNotification {
 // Multi-Tenant SaaS, Subscription Plans, Entitlements & Billing Types
 // ============================================================================
 
-export type PlanId = 'solo' | 'growth' | 'business' | 'enterprise' | 'tailored';
+export type PlanId = 'starter' | 'professional' | 'business' | 'enterprise' | 'tailored';
 
 export type BillingCycle = 'monthly' | 'annual';
 

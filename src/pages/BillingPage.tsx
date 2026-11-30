@@ -20,6 +20,7 @@ import { useToast } from '../contexts/ToastContext';
 import {
   evaluatePlanChangeCompatibility,
   getIncrementalPlanFeatures,
+  getPlanById,
   getPlanPriceMinor,
 } from '../lib/entitlements';
 import { formatDateTime, formatMoney } from '../lib/money';
@@ -333,7 +334,7 @@ export default function BillingPage() {
             <div className="px-3.5 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200">
               <p className="font-semibold">Scheduled Change</p>
               <p className="capitalize">
-                Switches to {subscription.pendingPlanId.replace('_', ' ')} at period end
+                Switches to {getPlanById(subscription.pendingPlanId, plans).name} at period end
               </p>
             </div>
           )}
@@ -477,7 +478,7 @@ export default function BillingPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
         {activePlans.map((plan) => {
           const isCurrent = entitlements.plan.planId === plan.planId;
-          const isPopular = plan.planId === 'growth';
+          const isPopular = plan.planId === 'professional';
           const priceMinor = getPlanPriceMinor(plan, billingCycle);
           const isCustomQuote = Boolean(plan.isCustomPricing && priceMinor <= 0);
           const compat = evaluatePlanChangeCompatibility({
@@ -652,7 +653,7 @@ export default function BillingPage() {
                       </div>
                     </td>
                     <td className="py-2.5 px-4 capitalize text-slate-700 dark:text-slate-300">
-                      {pay.planId.replace('_', ' ')} ({pay.billingCycle})
+                      {getPlanById(pay.planId, plans).name} ({pay.billingCycle})
                     </td>
                     <td className="py-2.5 px-4 uppercase font-mono text-slate-700 dark:text-slate-300">
                       {pay.channel.replace('_', ' ')}

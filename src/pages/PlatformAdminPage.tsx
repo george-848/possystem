@@ -90,7 +90,7 @@ export default function PlatformAdminPage() {
     ownerEmail: '',
     ownerName: '',
     contactPhone: '',
-    planId: 'growth',
+    planId: 'professional',
     billingCycle: 'monthly' as BillingCycle,
     status: 'trial' as 'trial' | 'active',
     deploymentMode: 'shared' as 'shared' | 'dedicated',
@@ -99,7 +99,7 @@ export default function PlatformAdminPage() {
   // Assign / Manage Subscription Modal
   const [manageTenant, setManageTenant] = useState<Tenant | null>(null);
   const [assignForm, setAssignForm] = useState({
-    planId: 'solo',
+    planId: 'starter',
     billingCycle: 'monthly' as BillingCycle,
     status: 'active' as SubscriptionStatus,
     periodDays: '30',
@@ -111,7 +111,7 @@ export default function PlatformAdminPage() {
   const [savingAssignment, setSavingAssignment] = useState(false);
 
   // Plan Editor state
-  const [editingPlanId, setEditingPlanId] = useState<string>('solo');
+  const [editingPlanId, setEditingPlanId] = useState<string>('starter');
   const editingPlanIdRef = React.useRef(editingPlanId);
   editingPlanIdRef.current = editingPlanId;
   const [planDraft, setPlanDraft] = useState<SubscriptionPlan | null>(null);
@@ -267,7 +267,7 @@ export default function PlatformAdminPage() {
         ownerEmail: '',
         ownerName: '',
         contactPhone: '',
-        planId: 'growth',
+        planId: 'professional',
         billingCycle: 'monthly',
         status: 'trial',
         deploymentMode: 'shared',
@@ -307,7 +307,7 @@ export default function PlatformAdminPage() {
     const sub = subById.get(tenant.subscriptionId);
     setManageTenant(tenant);
     setAssignForm({
-      planId: sub?.planId || tenant.currentPlanId || 'solo',
+      planId: sub?.planId || tenant.currentPlanId || 'starter',
       billingCycle: sub?.billingCycle || 'monthly',
       status: sub?.status || 'active',
       periodDays: sub?.billingCycle === 'annual' ? '365' : '30',

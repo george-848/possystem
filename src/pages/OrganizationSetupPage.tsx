@@ -35,7 +35,7 @@ export function OrganizationSetupPage() {
   const [branchName, setBranchName] = useState('Head Office Flagship Store');
   const [branchCity, setBranchCity] = useState('Accra');
   const [branchRegion, setBranchRegion] = useState('Greater Accra');
-  const [planId, setPlanId] = useState<'solo' | 'growth' | 'business' | 'enterprise'>('solo');
+  const [planId, setPlanId] = useState<'starter' | 'professional' | 'business' | 'enterprise'>('starter');
   const [seedStarterCategories, setSeedStarterCategories] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
@@ -183,7 +183,7 @@ export function OrganizationSetupPage() {
                     key={plan.planId}
                     type="button"
                     onClick={() =>
-                      setPlanId(plan.planId as 'solo' | 'growth' | 'business' | 'enterprise')
+                      setPlanId(plan.planId as 'starter' | 'professional' | 'business' | 'enterprise')
                     }
                     className={`text-left p-4 rounded-lg border transition-colors ${
                       selected
@@ -194,7 +194,7 @@ export function OrganizationSetupPage() {
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="text-sm font-bold text-slate-900 dark:text-slate-100">{plan.name}</span>
-                        {plan.planId === 'growth' && (
+                        {plan.planId === 'professional' && (
                           <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400">
                             · Most Popular
                           </span>
