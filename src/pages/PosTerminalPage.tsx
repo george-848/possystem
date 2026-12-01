@@ -98,7 +98,7 @@ export function PosTerminalPage() {
     hasPermission,
   } = useAuth();
   const { products, categories, branchInventory, customers, cashSessions, sales } = useData();
-  const { terminals, entitlements, memberships } = useEntitlements();
+  const { terminals, entitlements, entitlementsLoading, memberships } = useEntitlements();
   const { notify } = useToast();
 
   const branchTerminals = useMemo(
@@ -1861,7 +1861,7 @@ export function PosTerminalPage() {
                 <button
                   key={amtMinor}
                   type="button"
-                  disabled={entitlements ? !entitlements.isOperational : false}
+                  disabled={!entitlementsLoading && entitlements ? !entitlements.isOperational : false}
                   onClick={() => openPaymentWithCash(amtMinor)}
                   className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-indigo-500 dark:hover:border-indigo-400 text-[11px] font-mono tabular-nums font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap disabled:opacity-50"
                 >
@@ -1871,7 +1871,7 @@ export function PosTerminalPage() {
             </div>
           )}
 
-          {entitlements && !entitlements.isOperational && (
+          {!entitlementsLoading && entitlements && !entitlements.isOperational && (
             <p className="text-xs text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-lg p-2.5">
               {entitlements.blockingReason || 'Subscription is inactive. Renew in Plan & Billing to process sales.'}
             </p>
@@ -1891,7 +1891,7 @@ export function PosTerminalPage() {
             )}
             <button
               type="button"
-              disabled={cart.length === 0 || (entitlements ? !entitlements.isOperational : false)}
+              disabled={cart.length === 0 || (!entitlementsLoading && entitlements ? !entitlements.isOperational : false)}
               onClick={openPaymentModal}
               className="flex-1 py-2.5 px-4 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-50 whitespace-nowrap"
             >

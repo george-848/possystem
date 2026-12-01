@@ -45,6 +45,7 @@ export default function BillingPage() {
     plans,
     subscription,
     entitlements,
+    entitlementsLoading,
     featureOverrides,
     paystackConfigured: envPaystackConfigured,
   } = useEntitlements();
@@ -312,23 +313,27 @@ export default function BillingPage() {
           </div>
           <div className="px-3.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
             <p className="text-slate-500 dark:text-slate-400">Subscription Status</p>
-            <p
-              className={`text-sm font-bold capitalize ${
-                entitlements.effectiveStatus === 'active' || entitlements.effectiveStatus === 'trial'
-                  ? 'text-emerald-700 dark:text-emerald-400'
-                  : entitlements.effectiveStatus === 'grace_period'
-                    ? 'text-amber-700 dark:text-amber-400'
-                    : 'text-rose-700 dark:text-rose-400'
-              }`}
-            >
-              {entitlements.effectiveStatus.replace('_', ' ')}
-              {entitlements.daysRemaining !== null && entitlements.daysRemaining > 0
-                ? ` · ${entitlements.daysRemaining}d left`
-                : ''}
-              {entitlements.inGracePeriod && entitlements.graceDaysRemaining !== null
-                ? ` · ${entitlements.graceDaysRemaining}d grace left`
-                : ''}
-            </p>
+            {entitlementsLoading ? (
+              <p className="text-sm font-bold text-slate-500 dark:text-slate-400">Checking...</p>
+            ) : (
+              <p
+                className={`text-sm font-bold capitalize ${
+                  entitlements.effectiveStatus === 'active' || entitlements.effectiveStatus === 'trial'
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : entitlements.effectiveStatus === 'grace_period'
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-rose-700 dark:text-rose-400'
+                }`}
+              >
+                {entitlements.effectiveStatus.replace('_', ' ')}
+                {entitlements.daysRemaining !== null && entitlements.daysRemaining > 0
+                  ? ` · ${entitlements.daysRemaining}d left`
+                  : ''}
+                {entitlements.inGracePeriod && entitlements.graceDaysRemaining !== null
+                  ? ` · ${entitlements.graceDaysRemaining}d grace left`
+                  : ''}
+              </p>
+            )}
           </div>
           {subscription?.pendingPlanId && (
             <div className="px-3.5 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200">

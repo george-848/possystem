@@ -126,6 +126,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   } = useData();
   const {
     entitlements,
+    entitlementsLoading,
     memberships,
     isPlatformAdmin,
     deploymentMode,
@@ -842,7 +843,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
         <OfflineSyncBanner syncing={syncingOfflineQueue} />
 
-        {entitlements &&
+        {!entitlementsLoading &&
+          entitlements &&
           (!entitlements.isOperational ||
             entitlements.effectiveStatus === 'grace_period' ||
             (entitlements.effectiveStatus === 'trial' &&

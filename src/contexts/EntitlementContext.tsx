@@ -54,6 +54,7 @@ interface EntitlementContextValue {
   memberships: TenantMembership[];
   usage: UsageTracking;
   entitlements: EffectiveEntitlements;
+  entitlementsLoading: boolean;
   isPlatformAdmin: boolean;
   deploymentMode: 'shared' | 'dedicated';
   paystackConfigured: boolean;
@@ -86,6 +87,8 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
   const [usageDoc, setUsageDoc] = useState<UsageTracking | null>(null);
   const [deploymentMode, setDeploymentMode] = useState<'shared' | 'dedicated'>('shared');
   const [paystackConfigured, setPaystackConfigured] = useState(false);
+  const [settledTenantId, setSettledTenantId] = useState<string | null>(null);
+  const [settledSubscriptionId, setSettledSubscriptionId] = useState<string | null>(null);
 
   useEffect(() => {
     void fetchDeploymentMode().then((cfg) => {
@@ -150,6 +153,8 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
       setFeatureOverrides([]);
       setTerminals([]);
       setUsageDoc(null);
+      setSettledTenantId(null);
+      setSettledSubscriptionId(null);
       return;
     }
 
@@ -159,8 +164,12 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
       doc(db, 'tenants', tenantId),
       (snap) => {
         setTenant(snap.exists() ? (snap.data() as Tenant) : null);
+        setSettledTenantId(tenantId);
       },
-      () => setTenant(null)
+      () => {
+        setTenant(null);
+        setSettledTenantId(tenantId);
+      }
     );
 
     const unsubOverrides = onSnapshot(
@@ -206,6 +215,7 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
     const subId = tenant?.subscriptionId;
     if (!subId) {
       setSubscription(null);
+      setSettledSubscriptionId(null);
       return;
     }
 
@@ -213,11 +223,23 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
       doc(db, 'subscriptions', subId),
       (snap) => {
         setSubscription(snap.exists() ? (snap.data() as TenantSubscription) : null);
+        setSettledSubscriptionId(subId);
       },
-      () => setSubscription(null)
+      () => {
+        setSubscription(null);
+        setSettledSubscriptionId(subId);
+      }
     );
     return () => unsub();
   }, [tenant?.subscriptionId]);
+
+  const entitlementsLoading = Boolean(
+    !authReady ||
+      (firebaseUser &&
+        userProfile?.accountStatus === 'active' &&
+        (settledTenantId !== userProfile.organizationId ||
+          Boolean(tenant?.subscriptionId && settledSubscriptionId !== tenant.subscriptionId)))
+  );
 
   // Compute authoritative live usage from reactive collections
   const usage = useMemo<UsageTracking>(() => {
@@ -251,19 +273,30 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
 
     const effectiveSub: TenantSubscription | null =
       subscription ||
-      (organization && !tenant
+      (entitlementsLoading && (!effectiveTenant || effectiveTenant.status !== 'suspended')
         ? {
-            subscriptionId: `legacy_${tenantId}`,
+            subscriptionId: tenant?.subscriptionId || `loading_${tenantId}`,
             tenantId,
-            planId: 'professional',
+            planId: effectiveTenant?.currentPlanId || 'professional',
             billingCycle: 'monthly',
-            status: 'trial',
+            status: 'active',
             currentPeriodStart: new Date(Date.now() - 86_400_000).toISOString(),
-            currentPeriodEnd: new Date(Date.now() + 14 * 86_400_000).toISOString(),
-            trialEndsAt: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+            currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000).toISOString(),
             paymentProvider: 'trial',
           }
-        : null);
+        : organization && !tenant
+          ? {
+              subscriptionId: `legacy_${tenantId}`,
+              tenantId,
+              planId: 'professional',
+              billingCycle: 'monthly',
+              status: 'trial',
+              currentPeriodStart: new Date(Date.now() - 86_400_000).toISOString(),
+              currentPeriodEnd: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+              trialEndsAt: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+              paymentProvider: 'trial',
+            }
+          : null);
 
     const plan = getPlanById(
       effectiveSub?.planId || effectiveTenant?.currentPlanId,
@@ -277,7 +310,16 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
       overrides: featureOverrides,
       usage,
     });
-  }, [featureOverrides, organization, plans, subscription, tenant, usage, userProfile?.organizationId]);
+  }, [
+    entitlementsLoading,
+    featureOverrides,
+    organization,
+    plans,
+    subscription,
+    tenant,
+    usage,
+    userProfile?.organizationId,
+  ]);
 
   const isPlatformAdmin = useMemo(() => {
     if (!firebaseUser) return false;
@@ -326,6 +368,7 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
         memberships,
         usage,
         entitlements,
+        entitlementsLoading,
         isPlatformAdmin,
         deploymentMode,
         paystackConfigured,
