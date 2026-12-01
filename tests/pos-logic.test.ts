@@ -14,6 +14,7 @@ import {
   canAccessBranch,
   DEFAULT_ROLE_PRESETS,
   hasUserPermission,
+  isSuperAdminOrAccountOwner,
   resolveEffectivePermissions,
 } from '../src/lib/permissions.ts';
 import {
@@ -38,7 +39,7 @@ import {
 import { resolveReceiptFields } from '../src/lib/receiptConfig.ts';
 import { createRequire } from 'node:module';
 import writeXlsxFile from 'write-excel-file/node';
-import type { Category, Product, Role, SystemSettings, UserProfile } from '../src/types/pos.ts';
+import type { Category, Organization, Product, Role, SystemSettings, UserProfile } from '../src/types/pos.ts';
 
 const require = createRequire(import.meta.url);
 const BitArray = require('@zxing/library/cjs/core/common/BitArray').default;
@@ -210,6 +211,56 @@ async function runTests() {
   };
   assert.equal(canAccessBranch(adminUser, superAdminRole, 'br_99'), true);
   assert.equal(hasUserPermission(adminUser, superAdminRole, 'auditLogs.view'), true);
+
+  // Super Admin / Account Owner cash register reopen authorization
+  const testOrg: Organization = {
+    organizationId: 'org_1',
+    businessName: 'Test Store',
+    currency: 'GHS',
+    currencySymbol: 'GH₵',
+    timezone: 'Africa/Accra',
+    status: 'active',
+    defaultTaxRateBps: 0,
+    allowNegativeInventory: false,
+    ownerUid: 'usr_owner',
+  };
+  const managerRole: Role = {
+    roleId: 'role_branch_mgr',
+    name: 'Branch Manager',
+    scope: 'branch',
+    permissions: ['cashSessions.view', 'cashSessions.open', 'cashSessions.close', 'cashSessions.approve'],
+    organizationId: 'org_1',
+    isSystem: true,
+    isActive: true,
+  };
+  const managerUser: UserProfile = {
+    ...cashierUser,
+    uid: 'usr_mgr',
+    roleId: 'role_branch_mgr',
+    grantedPermissions: ['cashSessions.approve'],
+    deniedPermissions: [],
+  };
+  const ownerUser: UserProfile = {
+    ...cashierUser,
+    uid: 'usr_owner',
+    roleId: 'role_branch_mgr',
+  };
+  assert.equal(
+    isSuperAdminOrAccountOwner({ user: cashierUser, role: cashierRole, organization: testOrg }),
+    false
+  );
+  assert.equal(
+    isSuperAdminOrAccountOwner({ user: managerUser, role: managerRole, organization: testOrg }),
+    false
+  );
+  assert.equal(
+    isSuperAdminOrAccountOwner({ user: adminUser, role: superAdminRole, organization: testOrg }),
+    true
+  );
+  assert.equal(
+    isSuperAdminOrAccountOwner({ user: ownerUser, role: managerRole, organization: testOrg }),
+    true
+  );
 
   // 5. Date range resolution
   const today = resolveDateRange('today');

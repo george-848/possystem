@@ -81,55 +81,55 @@ var FEATURE_CATALOG = [
     key: "basic_pos",
     label: "Fast POS Checkout & Multi-Payment Register",
     description: "Sub-3s checkout, 1D/2D barcode scanning, Cash/MoMo/Card/Split payments, thermal & WhatsApp-ready receipts, and cash register shifts.",
-    minimumPlan: "solo"
+    minimumPlan: "starter"
   },
   {
     key: "basic_reports",
     label: "Sales, Profit, Stock & Customer Reports",
     description: "Unlimited products & invoices, expiry/stock tracking, basic user roles, CSV exports, and WhatsApp & email support.",
-    minimumPlan: "solo"
+    minimumPlan: "starter"
   },
   {
     key: "multi_branch",
     label: "Multi-Branch Management & Comparison",
     description: "Create, manage, and compare performance across multiple business locations.",
-    minimumPlan: "growth"
+    minimumPlan: "professional"
   },
   {
     key: "stock_transfers",
     label: "Inter-Branch Stock Transfers",
     description: "Dispatch, track, and receive stock movements seamlessly between branches.",
-    minimumPlan: "growth"
+    minimumPlan: "professional"
   },
   {
     key: "advanced_inventory",
     label: "Low-Stock Alerts, Stock Audits & Bulk Import",
     description: "Automated low-stock alerts, bulk CSV/Excel catalog import, barcode printing, and batch stock counts.",
-    minimumPlan: "growth"
+    minimumPlan: "professional"
   },
   {
     key: "purchasing",
     label: "Suppliers, Purchase Orders & Expense Tracking",
     description: "Supplier directory, PO approvals, goods receiving workflows, and branch expense tracking.",
-    minimumPlan: "growth"
+    minimumPlan: "professional"
   },
   {
     key: "advanced_analytics",
     label: "Advanced Reporting & Analytics Dashboard",
     description: "Branch comparison charts, COGS/margin reports, category trends, and multi-format PDF exports.",
-    minimumPlan: "growth"
+    minimumPlan: "professional"
   },
   {
     key: "advanced_permissions",
     label: "User Roles & Granular Permissions",
     description: "Configurable role presets and per-staff permission grant/deny overrides.",
-    minimumPlan: "growth"
+    minimumPlan: "professional"
   },
   {
     key: "audit_logs",
     label: "Activity & Compliance Audit Logs",
     description: "Full security and operational activity log with user attribution and compliance export.",
-    minimumPlan: "growth"
+    minimumPlan: "professional"
   },
   {
     key: "multi_business",
@@ -203,9 +203,9 @@ function buildFeatureMap(enabled) {
     {}
   );
 }
-var SOLO_FEATURES = ["basic_pos", "basic_reports"];
-var GROWTH_FEATURES = [
-  ...SOLO_FEATURES,
+var STARTER_FEATURES = ["basic_pos", "basic_reports"];
+var PROFESSIONAL_FEATURES = [
+  ...STARTER_FEATURES,
   "multi_branch",
   "stock_transfers",
   "advanced_inventory",
@@ -215,7 +215,7 @@ var GROWTH_FEATURES = [
   "audit_logs"
 ];
 var BUSINESS_FEATURES = [
-  ...GROWTH_FEATURES,
+  ...PROFESSIONAL_FEATURES,
   "multi_business",
   "warehouse_management",
   "custom_branding",
@@ -230,8 +230,8 @@ var ENTERPRISE_FEATURES = [
 ];
 var DEFAULT_SAAS_PLANS = [
   {
-    planId: "solo",
-    name: "Solo",
+    planId: "starter",
+    name: "Starter",
     tagline: "For single-location shops & boutiques",
     description: "1 location, up to 5 users, unlimited products & invoices, no per-terminal fees, fast offline-ready POS, and daily profit reports.",
     currency: "GHS",
@@ -247,14 +247,14 @@ var DEFAULT_SAAS_PLANS = [
       maxStaff: 5,
       maxProducts: null
     },
-    features: buildFeatureMap(SOLO_FEATURES),
+    features: buildFeatureMap(STARTER_FEATURES),
     isCustomPricing: false,
     sortOrder: 1,
     status: "active"
   },
   {
-    planId: "growth",
-    name: "Growth",
+    planId: "professional",
+    name: "Professional",
     tagline: "For growing multi-branch shops & teams",
     description: "Up to 3 locations, 15 users, stock transfers, low-stock alerts, suppliers & POs, advanced analytics, roles & activity logs.",
     currency: "GHS",
@@ -270,7 +270,7 @@ var DEFAULT_SAAS_PLANS = [
       maxStaff: 15,
       maxProducts: null
     },
-    features: buildFeatureMap(GROWTH_FEATURES),
+    features: buildFeatureMap(PROFESSIONAL_FEATURES),
     isCustomPricing: false,
     sortOrder: 2,
     status: "active"
@@ -347,13 +347,13 @@ var DEFAULT_PLAN_MAP = new Map(
   DEFAULT_SAAS_PLANS.map((p) => [p.planId, p])
 );
 var LEGACY_PLAN_ID_MAP = {
-  starter: "solo",
-  professional: "growth",
+  solo: "starter",
+  growth: "professional",
   business_plus: "business"
 };
 var RETIRED_LEGACY_PLAN_IDS = new Set(Object.keys(LEGACY_PLAN_ID_MAP));
 function normalizePlanId(planId) {
-  if (!planId) return "solo";
+  if (!planId) return "starter";
   return LEGACY_PLAN_ID_MAP[planId] || planId;
 }
 function isLegacyUnmigratedEnterpriseDoc(plan, allLoaded) {
@@ -660,7 +660,7 @@ function checkFeatureAccess(entitlements, feature) {
     return { allowed: true };
   }
   const def = FEATURE_CATALOG.find((f) => f.key === feature);
-  const minPlanName = def ? getPlanById(def.minimumPlan).name : "Growth";
+  const minPlanName = def ? getPlanById(def.minimumPlan).name : "Professional";
   return {
     allowed: false,
     minimumPlan: def?.minimumPlan,
@@ -901,14 +901,14 @@ async function ensureLegacyTenantShadow(tenantId) {
     currency: org.currency || "GHS",
     currencySymbol: org.currencySymbol || "GH\u20B5",
     status: org.status || "active",
-    currentPlanId: "growth",
+    currentPlanId: "professional",
     subscriptionId,
     deploymentMode: getDeploymentRuntimeConfig().deploymentMode
   };
   const subscription = {
     subscriptionId,
     tenantId,
-    planId: "growth",
+    planId: "professional",
     billingCycle: "monthly",
     status: "trial",
     trialEndsAt: trialEndIso,
@@ -1445,7 +1445,7 @@ var TenantRegisterSchema = z.object({
   branchRegion: z.string().trim().max(100).optional(),
   branchAddress: z.string().trim().max(300).optional(),
   branchPhone: z.string().trim().max(40).optional(),
-  planId: z.enum(["solo", "growth", "business", "enterprise", "starter", "professional"]).default("solo"),
+  planId: z.enum(["starter", "professional", "business", "enterprise", "solo", "growth"]).default("starter"),
   seedStarterCategories: z.boolean().default(true)
 });
 var EntitlementCheckSchema = z.object({
@@ -1501,7 +1501,7 @@ var AdminTenantCreateSchema = z.object({
   country: z.string().trim().min(2).max(80).default("Ghana"),
   currency: z.string().trim().min(3).max(8).default("GHS"),
   currencySymbol: z.string().trim().min(1).max(8).default("GH\u20B5"),
-  planId: PlanIdSchema.default("solo"),
+  planId: PlanIdSchema.default("starter"),
   billingCycle: BillingCycleSchema.default("monthly"),
   status: z.enum(["trial", "active"]).default("trial"),
   deploymentMode: z.enum(["shared", "dedicated"]).default("shared")

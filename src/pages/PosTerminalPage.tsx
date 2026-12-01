@@ -72,6 +72,7 @@ import {
   shouldQueueOfflineError,
 } from '../lib/offlineQueue';
 import { sanitizeHttpUrl } from '../lib/url';
+import { isSuperAdminOrAccountOwner } from '../lib/permissions';
 import { makeId } from '../services/auditService';
 import { createCustomer } from '../services/operationsService';
 import { fetchSaleItems, processPosSale, type PosPaymentSplit } from '../services/posService';
@@ -89,6 +90,7 @@ interface CartLine {
 export function PosTerminalPage() {
   const {
     userProfile,
+    userRole,
     organization,
     activeBranchId,
     activeBranch,
@@ -96,7 +98,7 @@ export function PosTerminalPage() {
     hasPermission,
   } = useAuth();
   const { products, categories, branchInventory, customers, cashSessions, sales } = useData();
-  const { terminals, entitlements } = useEntitlements();
+  const { terminals, entitlements, memberships } = useEntitlements();
   const { notify } = useToast();
 
   const branchTerminals = useMemo(
@@ -199,16 +201,28 @@ export function PosTerminalPage() {
     'bank_transfer',
   ];
 
-  const activeCashSession = useMemo(
+  const isOwnerOrSuperAdmin = useMemo(
     () =>
-      cashSessions.find(
-        (c) =>
-          c.branchId === activeBranchId &&
-          c.cashierId === userProfile?.uid &&
-          c.status === 'open'
-      ) || null,
-    [cashSessions, activeBranchId, userProfile]
+      isSuperAdminOrAccountOwner({
+        user: userProfile,
+        role: userRole,
+        organization,
+        memberships,
+      }),
+    [userProfile, userRole, organization, memberships]
   );
+
+  const activeCashSession = useMemo(() => {
+    const branchOpen = cashSessions.filter(
+      (c) => c.branchId === activeBranchId && c.status === 'open'
+    );
+    const own = branchOpen.find((c) => c.cashierId === userProfile?.uid);
+    if (own) return own;
+    if (isOwnerOrSuperAdmin) {
+      return branchOpen.find((c) => (c.reopenCount || 0) > 0) || branchOpen[0] || null;
+    }
+    return null;
+  }, [cashSessions, activeBranchId, userProfile, isOwnerOrSuperAdmin]);
 
   const branchSales = useMemo(
     () => sales.filter((s) => s.branchId === activeBranchId),

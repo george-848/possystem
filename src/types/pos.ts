@@ -385,6 +385,10 @@ export interface CashSession {
   differenceMinor?: number;
   status: CashSessionStatus;
   approvedBy?: string;
+  reopenedBy?: string;
+  reopenedAt?: unknown;
+  reopenCount?: number;
+  reopenReason?: string;
   openedAt?: unknown;
   closedAt?: unknown;
   updatedAt?: unknown;

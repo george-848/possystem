@@ -1,4 +1,4 @@
-import type { Role, UserProfile } from '../types/pos';
+import type { Organization, Role, TenantMembership, UserProfile } from '../types/pos';
 
 export interface PermissionCatalogItem {
   id: string;
@@ -217,4 +217,26 @@ export function canAccessBranch(
   if (!user || user.accountStatus !== 'active') return false;
   if (role?.scope === 'organization' && role.isActive) return true;
   return user.branchIds.includes(branchId);
+}
+
+export function isSuperAdminOrAccountOwner(params: {
+  user: UserProfile | null;
+  role: Role | null;
+  organization: Organization | null;
+  memberships?: TenantMembership[];
+}): boolean {
+  const { user, role, organization, memberships = [] } = params;
+  if (!user || user.accountStatus !== 'active') return false;
+  if (role?.scope === 'organization' && role.isActive) return true;
+  if (organization && organization.ownerUid === user.uid) return true;
+  return Boolean(
+    organization &&
+      memberships.some(
+        (m) =>
+          m.tenantId === organization.organizationId &&
+          m.uid === user.uid &&
+          m.isOwner &&
+          m.status === 'active'
+      )
+  );
 }

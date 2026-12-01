@@ -1,21 +1,36 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, Lock, Plus, Printer, Wallet } from 'lucide-react';
+import {
+  CheckCircle2,
+  Edit3,
+  Lock,
+  Plus,
+  Printer,
+  RotateCcw,
+  ShieldCheck,
+  Wallet,
+  X,
+} from 'lucide-react';
 import { CashClosingReportModal } from '../components/CashClosingReportModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
+import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
-import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
+import { formatDateTime, formatMoney, fromMinorUnits, toMinorUnits } from '../lib/money';
+import { isSuperAdminOrAccountOwner } from '../lib/permissions';
 import {
   approveCashSession,
   closeCashSession,
   openCashSession,
   recordCashMovement,
+  reopenCashSession,
+  updateCashSessionOpeningBalance,
 } from '../services/operationsService';
 import type { CashSession } from '../types/pos';
 
 export function CashRegisterPage() {
   const {
     userProfile,
+    userRole,
     organization,
     systemSettings,
     activeBranchId,
@@ -23,6 +38,7 @@ export function CashRegisterPage() {
     hasPermission,
   } = useAuth();
   const { cashSessions, sales, refunds } = useData();
+  const { memberships } = useEntitlements();
   const { notify } = useToast();
 
   const [openingFloatStr, setOpeningFloatStr] = useState('0');
@@ -32,36 +48,66 @@ export function CashRegisterPage() {
   const [moveNotes, setMoveNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const [reportSession, setReportSession] = useState<CashSession | null>(null);
+  const [selectedOpenSessionId, setSelectedOpenSessionId] = useState<string>('');
+  const [editingOpening, setEditingOpening] = useState(false);
+  const [editOpeningStr, setEditOpeningStr] = useState('');
+  const [reopenTarget, setReopenTarget] = useState<CashSession | null>(null);
+  const [reopenReason, setReopenReason] = useState('');
 
   const sym = organization?.currencySymbol || 'GH₵';
   const canOpen = hasPermission('cashSessions.open');
   const canClose = hasPermission('cashSessions.close');
   const canApprove = hasPermission('cashSessions.approve');
+  const isOwnerOrSuperAdmin = useMemo(
+    () =>
+      isSuperAdminOrAccountOwner({
+        user: userProfile,
+        role: userRole,
+        organization,
+        memberships,
+      }),
+    [userProfile, userRole, organization, memberships]
+  );
 
   const branchSessions = useMemo(
     () => cashSessions.filter((c) => c.branchId === activeBranchId),
     [cashSessions, activeBranchId]
   );
 
+  const openBranchSessions = useMemo(
+    () => branchSessions.filter((c) => c.status === 'open'),
+    [branchSessions]
+  );
+
   const myOpenSession = useMemo(
     () =>
-      branchSessions.find(
-        (c) => c.cashierId === userProfile?.uid && c.status === 'open'
-      ) || null,
-    [branchSessions, userProfile]
+      openBranchSessions.find((c) => c.cashierId === userProfile?.uid) || null,
+    [openBranchSessions, userProfile]
   );
+
+  // Regular cashiers manage only their own open shift; Super Admin / Account Owner can also
+  // manage any open or reopened cashier shift in the branch to add missing entries and close again.
+  const activeManagedSession = useMemo(() => {
+    if (!isOwnerOrSuperAdmin) return myOpenSession;
+    if (selectedOpenSessionId) {
+      const matched = openBranchSessions.find((s) => s.sessionId === selectedOpenSessionId);
+      if (matched) return matched;
+    }
+    return myOpenSession || openBranchSessions[0] || null;
+  }, [isOwnerOrSuperAdmin, myOpenSession, openBranchSessions, selectedOpenSessionId]);
 
   const handleOpenShift = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!organization || !userProfile || !activeBranchId) return;
     setBusy(true);
     try {
-      await openCashSession({
+      const newSessionId = await openCashSession({
         organizationId: organization.organizationId,
         branchId: activeBranchId,
         cashierName: userProfile.fullName,
         openingBalanceMinor: toMinorUnits(openingFloatStr),
       });
+      setSelectedOpenSessionId(newSessionId);
       notify('success', 'Shift Opened', `Cash register opened at ${activeBranch?.branchName}.`);
       setOpeningFloatStr('0');
     } catch (err) {
@@ -73,13 +119,13 @@ export function CashRegisterPage() {
 
   const handleCashMovement = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!organization || !activeBranchId || !myOpenSession) return;
+    if (!organization || !activeBranchId || !activeManagedSession) return;
     const amt = toMinorUnits(moveAmtStr);
     if (amt <= 0) return;
     setBusy(true);
     try {
       await recordCashMovement({
-        sessionId: myOpenSession.sessionId,
+        sessionId: activeManagedSession.sessionId,
         organizationId: organization.organizationId,
         branchId: activeBranchId,
         type: moveType,
@@ -96,15 +142,44 @@ export function CashRegisterPage() {
     }
   };
 
+  const handleSaveOpeningFloat = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!organization || !activeBranchId || !activeManagedSession || !isOwnerOrSuperAdmin) return;
+    setBusy(true);
+    try {
+      const nextOpeningMinor = toMinorUnits(editOpeningStr);
+      await updateCashSessionOpeningBalance({
+        sessionId: activeManagedSession.sessionId,
+        organizationId: organization.organizationId,
+        branchId: activeBranchId,
+        openingBalanceMinor: nextOpeningMinor,
+      });
+      setEditingOpening(false);
+      notify(
+        'success',
+        'Opening Float Updated',
+        `Opening balance set to ${formatMoney(nextOpeningMinor, sym)}.`
+      );
+    } catch (err) {
+      notify(
+        'error',
+        'Update Failed',
+        err instanceof Error ? err.message : 'Unable to update opening balance'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleCloseShift = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!organization || !activeBranchId || !myOpenSession) return;
+    if (!organization || !activeBranchId || !activeManagedSession) return;
     setBusy(true);
     try {
       const actualMinor = toMinorUnits(closingCountStr);
-      const closingSnapshotBase = { ...myOpenSession };
+      const closingSnapshotBase = { ...activeManagedSession };
       const res = await closeCashSession({
-        sessionId: myOpenSession.sessionId,
+        sessionId: activeManagedSession.sessionId,
         organizationId: organization.organizationId,
         branchId: activeBranchId,
         actualClosingBalanceMinor: actualMinor,
@@ -115,6 +190,10 @@ export function CashRegisterPage() {
         `Variance: ${formatMoney(res.differenceMinor, sym)}`
       );
       setClosingCountStr('');
+      setEditingOpening(false);
+      if (selectedOpenSessionId === activeManagedSession.sessionId) {
+        setSelectedOpenSessionId('');
+      }
       setReportSession({
         ...closingSnapshotBase,
         actualClosingBalanceMinor: actualMinor,
@@ -129,66 +208,195 @@ export function CashRegisterPage() {
     }
   };
 
+  const handleConfirmReopen = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!reopenTarget || !isOwnerOrSuperAdmin) return;
+    setBusy(true);
+    try {
+      await reopenCashSession({
+        sessionId: reopenTarget.sessionId,
+        organizationId: reopenTarget.organizationId,
+        branchId: reopenTarget.branchId,
+        reason: reopenReason,
+      });
+      setSelectedOpenSessionId(reopenTarget.sessionId);
+      setEditingOpening(false);
+      setClosingCountStr('');
+      notify(
+        'success',
+        'Register Reopened',
+        `${reopenTarget.cashierName || 'Cashier'}'s shift is open again. You can now edit entries, record missing sales/movements, and close it again.`
+      );
+      setReopenTarget(null);
+      setReopenReason('');
+    } catch (err) {
+      notify(
+        'error',
+        'Reopen Failed',
+        err instanceof Error ? err.message : 'Unable to reopen closed cash register'
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
-          Cash Register &amp; Cashier Shifts
-        </h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-          Track opening floats, cash sales, refunds, drawer deposits/withdrawals, and shift sign-off
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
+            Cash Register &amp; Cashier Shifts
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            Track opening floats, cash sales, refunds, drawer deposits/withdrawals, and shift sign-off
+          </p>
+        </div>
+
+        {isOwnerOrSuperAdmin && openBranchSessions.length > 1 && (
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+              Active Shift:
+            </label>
+            <select
+              value={activeManagedSession?.sessionId || ''}
+              onChange={(e) => {
+                setSelectedOpenSessionId(e.target.value);
+                setEditingOpening(false);
+              }}
+              className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            >
+              {openBranchSessions.map((s) => (
+                <option key={s.sessionId} value={s.sessionId}>
+                  {s.cashierName || s.cashierId}
+                  {(s.reopenCount || 0) > 0 ? ' (Reopened)' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
-      {/* Active Shift Card */}
-      {myOpenSession ? (
+      {/* Active / Reopened Shift Card */}
+      {activeManagedSession ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 space-y-3.5">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Wallet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                  Active Open Shift — {myOpenSession.cashierName}
+                  {activeManagedSession.cashierId === userProfile?.uid
+                    ? `Active Open Shift — ${activeManagedSession.cashierName || 'Cashier'}`
+                    : `Managing Open Shift — ${activeManagedSession.cashierName || activeManagedSession.cashierId}`}
                 </h3>
+                {(activeManagedSession.reopenCount || 0) > 0 && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                    <RotateCcw className="w-3 h-3" />
+                    Reopened ({activeManagedSession.reopenCount}x)
+                  </span>
+                )}
               </div>
-              <span className="text-xs font-mono text-emerald-700 dark:text-emerald-400 font-semibold">OPEN</span>
+              <span className="text-xs font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
+                OPEN
+              </span>
             </div>
+
+            {(activeManagedSession.reopenCount || 0) > 0 && (
+              <div className="p-2.5 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+                <div>
+                  <span className="font-semibold">Reopened for adjustment:</span>{' '}
+                  {activeManagedSession.reopenReason
+                    ? activeManagedSession.reopenReason
+                    : 'Add missing cash movements, edit opening balance, or process missed POS sales/refunds, then submit closing count again.'}
+                </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
               <div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Opening Balance</p>
-                <p className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                  {formatMoney(myOpenSession.openingBalanceMinor, sym)}
-                </p>
+                <div className="flex items-center gap-1.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Opening Balance</p>
+                  {isOwnerOrSuperAdmin && !editingOpening && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditOpeningStr(
+                          fromMinorUnits(activeManagedSession.openingBalanceMinor).toFixed(2)
+                        );
+                        setEditingOpening(true);
+                      }}
+                      className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-0.5"
+                      title="Edit opening float"
+                    >
+                      <Edit3 className="w-3 h-3" />
+                      Edit
+                    </button>
+                  )}
+                </div>
+                {editingOpening && isOwnerOrSuperAdmin ? (
+                  <form
+                    onSubmit={(e) => void handleSaveOpeningFloat(e)}
+                    className="mt-1 flex items-center gap-1.5"
+                  >
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      required
+                      value={editOpeningStr}
+                      onChange={(e) => setEditOpeningStr(e.target.value)}
+                      className="w-24 px-2 py-1 text-xs font-mono border border-indigo-300 dark:border-indigo-700 rounded bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    />
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="px-2 py-1 text-[11px] font-semibold bg-indigo-600 text-white rounded hover:bg-indigo-700 disabled:opacity-50"
+                    >
+                      Save
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingOpening(false)}
+                      className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      aria-label="Cancel editing opening float"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </form>
+                ) : (
+                  <p className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                    {formatMoney(activeManagedSession.openingBalanceMinor, sym)}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">Cash Sales</p>
                 <p className="text-sm font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                  +{formatMoney(myOpenSession.cashSalesMinor, sym)}
+                  +{formatMoney(activeManagedSession.cashSalesMinor, sym)}
                 </p>
               </div>
               <div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">Cash Refunds</p>
                 <p className="text-sm font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400">
-                  -{formatMoney(myOpenSession.cashRefundsMinor, sym)}
+                  -{formatMoney(activeManagedSession.cashRefundsMinor, sym)}
                 </p>
               </div>
               <div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">Deposits</p>
                 <p className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                  +{formatMoney(myOpenSession.cashDepositsMinor, sym)}
+                  +{formatMoney(activeManagedSession.cashDepositsMinor, sym)}
                 </p>
               </div>
               <div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">Withdrawals</p>
                 <p className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                  -{formatMoney(myOpenSession.cashWithdrawalsMinor, sym)}
+                  -{formatMoney(activeManagedSession.cashWithdrawalsMinor, sym)}
                 </p>
               </div>
               <div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">Expected Closing</p>
                 <p className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                  {formatMoney(myOpenSession.expectedClosingBalanceMinor, sym)}
+                  {formatMoney(activeManagedSession.expectedClosingBalanceMinor, sym)}
                 </p>
               </div>
             </div>
@@ -233,14 +441,18 @@ export function CashRegisterPage() {
             </form>
           </div>
 
-          {canClose && (
+          {(canClose || isOwnerOrSuperAdmin) && (
             <form
               onSubmit={(e) => void handleCloseShift(e)}
               className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 space-y-3"
             >
               <div className="flex items-center gap-2">
                 <Lock className="w-4 h-4 text-red-600 dark:text-red-500" />
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Close Cash Shift</h3>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  {(activeManagedSession.reopenCount || 0) > 0
+                    ? 'Close Reopened Shift'
+                    : 'Close Cash Shift'}
+                </h3>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 Count physical cash in the drawer. After closing, you can print the End-of-Day report.
@@ -269,47 +481,54 @@ export function CashRegisterPage() {
             </form>
           )}
         </div>
-      ) : (
-        canOpen && (
-          <form
-            onSubmit={(e) => void handleOpenShift(e)}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 max-w-md space-y-3"
+      ) : null}
+
+      {!myOpenSession && canOpen && (
+        <form
+          onSubmit={(e) => void handleOpenShift(e)}
+          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 max-w-md space-y-3"
+        >
+          <div className="flex items-center gap-2">
+            <Plus className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              Open New Cash Register Shift
+            </h3>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              Opening Cash Float ({sym}) *
+            </label>
+            <input
+              type="number"
+              step="0.01"
+              min="0"
+              required
+              value={openingFloatStr}
+              onChange={(e) => setOpeningFloatStr(e.target.value)}
+              className="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={busy}
+            className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 transition-colors"
           >
-            <div className="flex items-center gap-2">
-              <Plus className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-                Open New Cash Register Shift
-              </h3>
-            </div>
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Opening Cash Float ({sym}) *
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                required
-                value={openingFloatStr}
-                onChange={(e) => setOpeningFloatStr(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={busy}
-              className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 transition-colors"
-            >
-              {busy ? 'Opening...' : 'Open Register Shift'}
-            </button>
-          </form>
-        )
+            {busy ? 'Opening...' : 'Open Register Shift'}
+          </button>
+        </form>
       )}
 
       {/* Session History Table */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Branch Cash Session History</h3>
+        <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            Branch Cash Session History
+          </h3>
+          {isOwnerOrSuperAdmin && (
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              Super Admin / Account Owner can reopen closed registers to adjust or add missing entries.
+            </span>
+          )}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -329,7 +548,13 @@ export function CashRegisterPage() {
               {branchSessions.map((cs) => (
                 <tr key={cs.sessionId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
                   <td className="px-4 py-2.5 text-xs font-semibold text-slate-900 dark:text-slate-100">
-                    {cs.cashierName || cs.cashierId}
+                    <div>{cs.cashierName || cs.cashierId}</div>
+                    {(cs.reopenCount || 0) > 0 && (
+                      <div className="text-[10px] font-normal text-amber-700 dark:text-amber-400">
+                        Reopened {cs.reopenCount}x
+                        {cs.reopenReason ? ` · ${cs.reopenReason}` : ''}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-2.5 font-mono text-xs text-slate-500 dark:text-slate-400">
                     {formatDateTime(cs.openedAt)}
@@ -371,6 +596,20 @@ export function CashRegisterPage() {
                           Print EOD
                         </button>
                       )}
+                      {cs.status === 'closed' && isOwnerOrSuperAdmin && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => {
+                            setReopenTarget(cs);
+                            setReopenReason('');
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-900/60 whitespace-nowrap disabled:opacity-50"
+                        >
+                          <RotateCcw className="w-3 h-3" />
+                          Reopen
+                        </button>
+                      )}
                       {cs.status === 'closed' && canApprove ? (
                         <button
                           type="button"
@@ -390,6 +629,17 @@ export function CashRegisterPage() {
                         </button>
                       ) : cs.status === 'approved' ? (
                         <span className="text-xs text-slate-400 dark:text-slate-500">Approved</span>
+                      ) : cs.status === 'open' && isOwnerOrSuperAdmin ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedOpenSessionId(cs.sessionId);
+                            setEditingOpening(false);
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-medium hover:bg-indigo-100 dark:hover:bg-indigo-900/50 whitespace-nowrap"
+                        >
+                          Manage
+                        </button>
                       ) : cs.status === 'open' ? (
                         <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
                       ) : null}
@@ -408,6 +658,85 @@ export function CashRegisterPage() {
           </table>
         </div>
       </div>
+
+      {/* Reopen Closed Cash Register Modal (Super Admin / Account Owner only) */}
+      {reopenTarget && isOwnerOrSuperAdmin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+          <form
+            onSubmit={(e) => void handleConfirmReopen(e)}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg max-w-md w-full p-5 shadow-xl space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2">
+                <RotateCcw className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  Reopen Closed Cash Register
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setReopenTarget(null);
+                  setReopenReason('');
+                }}
+                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                aria-label="Close reopen modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+              <p>
+                Reopen{' '}
+                <strong className="text-slate-900 dark:text-slate-100">
+                  {reopenTarget.cashierName || reopenTarget.cashierId}
+                </strong>
+                &apos;s closed cash shift so missing sales, refunds, cash deposits/withdrawals, or
+                opening float corrections can be recorded before closing again.
+              </p>
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex justify-between font-mono">
+                <span>Previous Expected:</span>
+                <span>{formatMoney(reopenTarget.expectedClosingBalanceMinor, sym)}</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                Reason for Reopening (optional)
+              </label>
+              <input
+                type="text"
+                maxLength={300}
+                value={reopenReason}
+                onChange={(e) => setReopenReason(e.target.value)}
+                placeholder="e.g. Missed cash deposit or correction before final close"
+                className="w-full px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setReopenTarget(null);
+                  setReopenReason('');
+                }}
+                className="px-3.5 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={busy}
+                className="px-4 py-2 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg disabled:opacity-50"
+              >
+                {busy ? 'Reopening...' : 'Reopen Register'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       <CashClosingReportModal
         open={Boolean(reportSession)}

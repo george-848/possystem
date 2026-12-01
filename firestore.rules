@@ -143,6 +143,19 @@ service cloud.firestore {
         checkSuperAdminDoc(get(userPath(request.auth.uid)).data, get(userPath(request.auth.uid)).data.organizationId);
     }
 
+    function isSuperAdminOrOwner(orgId) {
+      return isOrgOwner(orgId) ||
+        (
+          exists(userPath(request.auth.uid)) &&
+          checkSuperAdminDoc(get(userPath(request.auth.uid)).data, orgId)
+        ) ||
+        (
+          exists(membershipPath(orgId, request.auth.uid)) &&
+          get(membershipPath(orgId, request.auth.uid)).data.status == 'active' &&
+          get(membershipPath(orgId, request.auth.uid)).data.isOwner == true
+        );
+    }
+
     function checkBranchAccessDoc(user, orgId, branchId) {
       return checkOrgMemberDoc(user, orgId) && (
         (branchId in user.branchIds) ||
@@ -623,7 +636,7 @@ service cloud.firestore {
 
     function isValidCashSession(data) {
       return data.keys().hasAll(['sessionId', 'organizationId', 'branchId', 'cashierId', 'openingBalanceMinor', 'cashSalesMinor', 'cashRefundsMinor', 'cashDepositsMinor', 'cashWithdrawalsMinor', 'expectedClosingBalanceMinor', 'status', 'openedAt', 'updatedAt']) &&
-        data.keys().hasOnly(['sessionId', 'organizationId', 'branchId', 'cashierId', 'cashierName', 'openingBalanceMinor', 'cashSalesMinor', 'cashRefundsMinor', 'cashDepositsMinor', 'cashWithdrawalsMinor', 'expectedClosingBalanceMinor', 'actualClosingBalanceMinor', 'differenceMinor', 'status', 'approvedBy', 'openedAt', 'closedAt', 'updatedAt']) &&
+        data.keys().hasOnly(['sessionId', 'organizationId', 'branchId', 'cashierId', 'cashierName', 'openingBalanceMinor', 'cashSalesMinor', 'cashRefundsMinor', 'cashDepositsMinor', 'cashWithdrawalsMinor', 'expectedClosingBalanceMinor', 'actualClosingBalanceMinor', 'differenceMinor', 'status', 'approvedBy', 'reopenedBy', 'reopenedAt', 'reopenCount', 'reopenReason', 'openedAt', 'closedAt', 'updatedAt']) &&
         isValidId(data.sessionId) &&
         isValidId(data.organizationId) &&
         isValidId(data.branchId) &&
@@ -638,7 +651,10 @@ service cloud.firestore {
         (!('actualClosingBalanceMinor' in data) || (data.actualClosingBalanceMinor is int && data.actualClosingBalanceMinor >= 0)) &&
         (!('differenceMinor' in data) || data.differenceMinor is int) &&
         data.status in ['open', 'closed', 'approved'] &&
-        (!('approvedBy' in data) || isValidId(data.approvedBy));
+        (!('approvedBy' in data) || isValidId(data.approvedBy)) &&
+        (!('reopenedBy' in data) || isValidId(data.reopenedBy)) &&
+        (!('reopenCount' in data) || (data.reopenCount is int && data.reopenCount >= 0)) &&
+        (!('reopenReason' in data) || (data.reopenReason is string && data.reopenReason.size() <= 300));
     }
 
     function isValidCashSessionTx(data) {
@@ -1698,18 +1714,40 @@ service cloud.firestore {
         existing().status != 'approved' && (
           (
             existing().status == 'open' &&
-            hasBranchAccess(existing().organizationId, existing().branchId) &&
             (
-              existing().cashierId == request.auth.uid ||
-              hasAnyBranchPermission(existing().organizationId, existing().branchId, ['cashSessions.close', 'sales.approve'])
+              isSuperAdminOrOwner(existing().organizationId) || (
+                hasBranchAccess(existing().organizationId, existing().branchId) &&
+                (
+                  existing().cashierId == request.auth.uid ||
+                  hasAnyBranchPermission(existing().organizationId, existing().branchId, ['cashSessions.close', 'sales.approve'])
+                )
+              )
             ) &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['cashSalesMinor', 'cashRefundsMinor', 'cashDepositsMinor', 'cashWithdrawalsMinor', 'expectedClosingBalanceMinor', 'actualClosingBalanceMinor', 'differenceMinor', 'status', 'closedAt', 'updatedAt'])
+            (
+              incoming().diff(existing()).affectedKeys().hasOnly(['cashSalesMinor', 'cashRefundsMinor', 'cashDepositsMinor', 'cashWithdrawalsMinor', 'expectedClosingBalanceMinor', 'actualClosingBalanceMinor', 'differenceMinor', 'status', 'closedAt', 'updatedAt']) ||
+              (
+                isSuperAdminOrOwner(existing().organizationId) &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['openingBalanceMinor', 'expectedClosingBalanceMinor', 'updatedAt'])
+              )
+            )
           ) ||
           (
             existing().status == 'closed' &&
             incoming().status == 'approved' &&
             hasBranchPermission(existing().organizationId, existing().branchId, 'cashSessions.approve') &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedBy', 'updatedAt'])
+          ) ||
+          (
+            existing().status == 'closed' &&
+            incoming().status == 'open' &&
+            isSuperAdminOrOwner(existing().organizationId) &&
+            incoming().reopenedBy == request.auth.uid &&
+            incoming().reopenedAt == request.time &&
+            incoming().reopenCount == (('reopenCount' in existing()) ? existing().reopenCount + 1 : 1) &&
+            !('actualClosingBalanceMinor' in incoming()) &&
+            !('differenceMinor' in incoming()) &&
+            !('closedAt' in incoming()) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'actualClosingBalanceMinor', 'differenceMinor', 'closedAt', 'reopenedBy', 'reopenedAt', 'reopenCount', 'reopenReason', 'updatedAt'])
           )
         );
       allow delete: if false;
@@ -1719,7 +1757,10 @@ service cloud.firestore {
         allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
         allow create: if isValidId(sessionId) && isValidId(transactionId) && isVerifiedOrProvisionedUser() && isValidCashSessionTx(incoming()) &&
           isTenantOperational(incoming().organizationId) &&
-          hasBranchAccess(incoming().organizationId, incoming().branchId) &&
+          (
+            hasBranchAccess(incoming().organizationId, incoming().branchId) ||
+            isSuperAdminOrOwner(incoming().organizationId)
+          ) &&
           get(/databases/$(database)/documents/cashSessions/$(sessionId)).data.status == 'open' &&
           incoming().sessionId == sessionId &&
           incoming().transactionId == transactionId &&

@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteField,
   doc,
   getDocs,
   query,
@@ -1018,6 +1019,123 @@ export async function approveCashSession(
       details: `Supervisor approved closed cash session ${sessionId}`,
     });
   } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function reopenCashSession(params: {
+  sessionId: string;
+  organizationId: string;
+  branchId: string;
+  reason?: string;
+}): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Authentication required.');
+  const path = `cashSessions/${params.sessionId}`;
+  const trimmedReason = params.reason?.trim().slice(0, 300);
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const ref = doc(db, 'cashSessions', params.sessionId);
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('Cash session not found.');
+      const data = snap.data();
+      if (data.status === 'approved') {
+        throw new Error('Approved cash sessions are locked and cannot be reopened.');
+      }
+      if (data.status !== 'closed') {
+        throw new Error('Only closed cash sessions can be reopened.');
+      }
+
+      const nextReopenCount = Number(data.reopenCount || 0) + 1;
+      tx.update(ref, {
+        status: 'open',
+        reopenedBy: currentUser.uid,
+        reopenedAt: serverTimestamp(),
+        reopenCount: nextReopenCount,
+        reopenReason: trimmedReason ? trimmedReason : deleteField(),
+        actualClosingBalanceMinor: deleteField(),
+        differenceMinor: deleteField(),
+        closedAt: deleteField(),
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      branchId: params.branchId,
+      action: 'cashSession.reopen',
+      resourceType: 'cashSession',
+      resourceId: params.sessionId,
+      details: trimmedReason
+        ? `Reopened closed cash session ${params.sessionId}: ${trimmedReason}`
+        : `Reopened closed cash session ${params.sessionId}`,
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('cannot be reopened') ||
+        error.message.includes('Only closed cash sessions') ||
+        error.message.includes('Cash session not found'))
+    ) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function updateCashSessionOpeningBalance(params: {
+  sessionId: string;
+  organizationId: string;
+  branchId: string;
+  openingBalanceMinor: number;
+}): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Authentication required.');
+  const path = `cashSessions/${params.sessionId}`;
+  const safeOpening = Math.max(0, Math.round(Number(params.openingBalanceMinor) || 0));
+  let previousOpening = 0;
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const ref = doc(db, 'cashSessions', params.sessionId);
+      const snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('Cash session not found.');
+      const data = snap.data();
+      if (data.status !== 'open') {
+        throw new Error('Cash session must be open to edit its opening balance.');
+      }
+
+      previousOpening = Number(data.openingBalanceMinor || 0);
+      const nextExpected =
+        safeOpening +
+        Number(data.cashSalesMinor || 0) -
+        Number(data.cashRefundsMinor || 0) +
+        Number(data.cashDepositsMinor || 0) -
+        Number(data.cashWithdrawalsMinor || 0);
+
+      tx.update(ref, {
+        openingBalanceMinor: safeOpening,
+        expectedClosingBalanceMinor: nextExpected,
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      branchId: params.branchId,
+      action: 'cashSession.editOpening',
+      resourceType: 'cashSession',
+      resourceId: params.sessionId,
+      details: `Updated opening float from ${previousOpening} to ${safeOpening} minor units`,
+    });
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('must be open') || error.message.includes('Cash session not found'))
+    ) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
