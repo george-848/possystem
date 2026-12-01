@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Archive,
+  Camera,
   Edit3,
   FolderPlus,
   Package,
@@ -11,13 +12,14 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { QuotaStatusBar } from '../components/FeatureGate';
 import { ProductImportModal } from '../components/ProductImportModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
-import { isProductAssignedToBranch } from '../lib/barcode';
+import { isProductAssignedToBranch, normalizeScannerInput } from '../lib/barcode';
 import { formatMoney, fromMinorUnits, toMinorUnits } from '../lib/money';
 import { sanitizeHttpUrl } from '../lib/url';
 import {
@@ -53,6 +55,7 @@ export function ProductsPage() {
 
   const [showProductModal, setShowProductModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [scannerContext, setScannerContext] = useState<'form' | 'lookup' | null>(null);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [showCatModal, setShowCatModal] = useState(false);
   const [catName, setCatName] = useState('');
@@ -166,6 +169,75 @@ export function ProductsPage() {
     setDescription(p.description || '');
     setAvailableBranchIds(p.availableBranchIds || branches.map((b) => b.branchId));
     setShowProductModal(true);
+  };
+
+  const duplicateBarcodeProduct = useMemo(() => {
+    const normalized = normalizeScannerInput(barcode).toLowerCase();
+    if (!normalized) return null;
+    return (
+      products.find(
+        (p) =>
+          p.productId !== editingProduct?.productId &&
+          p.barcode &&
+          normalizeScannerInput(p.barcode).toLowerCase() === normalized
+      ) || null
+    );
+  }, [barcode, products, editingProduct?.productId]);
+
+  const handleCameraBarcodeDetected = (rawCode: string): boolean => {
+    const cleanCode = normalizeScannerInput(rawCode);
+    if (!cleanCode) return false;
+
+    if (scannerContext === 'form') {
+      setBarcode(cleanCode);
+      const conflict = products.find(
+        (p) =>
+          p.productId !== editingProduct?.productId &&
+          p.barcode &&
+          normalizeScannerInput(p.barcode).toLowerCase() === cleanCode.toLowerCase()
+      );
+      if (conflict) {
+        notify(
+          'info',
+          'Barcode Already Exists',
+          `Scanned ${cleanCode}, which is currently assigned to "${conflict.name}".`
+        );
+      } else {
+        notify('success', 'Barcode Captured', `Barcode set to ${cleanCode}.`);
+      }
+      return true;
+    }
+
+    // Catalog lookup mode: open existing product if matched, otherwise pre-fill New Product modal
+    const existing = products.find(
+      (p) =>
+        (p.barcode && normalizeScannerInput(p.barcode).toLowerCase() === cleanCode.toLowerCase()) ||
+        normalizeScannerInput(p.sku).toLowerCase() === cleanCode.toLowerCase()
+    );
+    if (existing) {
+      setSearch(cleanCode);
+      notify(
+        'info',
+        'Product Already in Catalog',
+        `Matched "${existing.name}" (${existing.sku}).`
+      );
+      return true;
+    }
+
+    if (canCreate && productQuotaAllowed) {
+      openCreateModal();
+      setBarcode(cleanCode);
+      notify(
+        'success',
+        'New Barcode Ready',
+        `No existing product matched ${cleanCode}. Fill in name and prices to save.`
+      );
+      return true;
+    }
+
+    setSearch(cleanCode);
+    notify('info', 'No Match Found', `No catalog product matched barcode ${cleanCode}.`);
+    return true;
   };
 
   const handleSaveProduct = async (e: React.FormEvent) => {
@@ -333,15 +405,26 @@ export function ProductsPage() {
 
       {/* Filters */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex flex-wrap items-center gap-2.5">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-indigo-600 dark:text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, SKU, barcode, brand..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-          />
+        <div className="relative flex-1 min-w-[220px] flex items-center gap-1.5">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-indigo-600 dark:text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name, SKU, barcode, brand..."
+              className="w-full pl-9 pr-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setScannerContext('lookup')}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap"
+            title="Scan a barcode by camera to find an existing product or start registering a new one"
+          >
+            <Camera className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            <span className="hidden sm:inline">Scan Barcode</span>
+          </button>
         </div>
         <select
           value={branchFilter}
@@ -544,12 +627,32 @@ export function ProductsPage() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Barcode</label>
-                <input
-                  type="text"
-                  value={barcode}
-                  onChange={(e) => setBarcode(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-                />
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={barcode}
+                    onChange={(e) => setBarcode(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.preventDefault();
+                    }}
+                    placeholder="Scan or type EAN / UPC"
+                    className="flex-1 min-w-0 px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setScannerContext('form')}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-xs font-semibold shrink-0"
+                    title="Scan barcode with device camera"
+                  >
+                    <Camera className="w-4 h-4" />
+                    Scan
+                  </button>
+                </div>
+                {duplicateBarcodeProduct && (
+                  <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
+                    Warning: already assigned to {duplicateBarcodeProduct.name} ({duplicateBarcodeProduct.sku}).
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Category</label>
@@ -827,6 +930,24 @@ export function ProductsPage() {
           }}
         />
       )}
+
+      <BarcodeScannerModal
+        open={scannerContext !== null}
+        onClose={() => setScannerContext(null)}
+        onDetected={handleCameraBarcodeDetected}
+        mode="capture"
+        singleScan
+        title={
+          scannerContext === 'form'
+            ? 'Scan Product Barcode'
+            : 'Scan Barcode to Find or Add Product'
+        }
+        subtitle={
+          scannerContext === 'form'
+            ? 'Point camera at the item barcode to fill the Barcode field automatically'
+            : 'Scan an item to locate it in catalog or pre-fill a new product'
+        }
+      />
     </div>
   );
 }

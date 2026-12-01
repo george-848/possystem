@@ -27,10 +27,14 @@ interface BarcodeScannerModalProps {
   open: boolean;
   onClose: () => void;
   onDetected: (code: string) => boolean;
-  soundEnabled: boolean;
-  onToggleSound: () => void;
-  lastScan: ScanFeedbackState | null;
-  cartItemCount: number;
+  soundEnabled?: boolean;
+  onToggleSound?: () => void;
+  lastScan?: ScanFeedbackState | null;
+  cartItemCount?: number;
+  mode?: 'pos' | 'capture';
+  title?: string;
+  subtitle?: string;
+  singleScan?: boolean;
 }
 
 const SUPPORTED_FORMATS = [
@@ -62,10 +66,14 @@ export function BarcodeScannerModal({
   open,
   onClose,
   onDetected,
-  soundEnabled,
+  soundEnabled = true,
   onToggleSound,
-  lastScan,
-  cartItemCount,
+  lastScan = null,
+  cartItemCount = 0,
+  mode = 'pos',
+  title,
+  subtitle,
+  singleScan = false,
 }: BarcodeScannerModalProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -80,9 +88,17 @@ export function BarcodeScannerModal({
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [requestedDeviceId, setRequestedDeviceId] = useState<string>('');
   const [activeDeviceId, setActiveDeviceId] = useState<string>('');
-  const [continuousMode, setContinuousMode] = useState(true);
+  const [continuousMode, setContinuousMode] = useState(!singleScan && mode === 'pos');
   const continuousRef = useRef(continuousMode);
   continuousRef.current = continuousMode;
+
+  useEffect(() => {
+    if (open) {
+      setContinuousMode(!singleScan && mode === 'pos');
+      setManualFallback('');
+      setImageError(null);
+    }
+  }, [open, singleScan, mode]);
 
   const [permissionState, setPermissionState] = useState<CameraPermissionState>('checking');
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -328,7 +344,7 @@ export function BarcodeScannerModal({
       const code = result.getText().trim();
       if (code) {
         const added = onDetectedRef.current(code);
-        if (added && !continuousMode) {
+        if (added && !continuousRef.current) {
           onCloseRef.current();
         }
       }
@@ -346,14 +362,14 @@ export function BarcodeScannerModal({
     const ok = onDetectedRef.current(trimmed);
     if (ok) {
       setManualFallback('');
-      if (!continuousMode) {
+      if (!continuousRef.current) {
         onCloseRef.current();
       }
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-[1px] p-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/65 backdrop-blur-[1px] p-4">
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full overflow-hidden shadow-2xl">
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-950/60">
@@ -362,9 +378,14 @@ export function BarcodeScannerModal({
               <Camera className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">Camera Barcode Scanner</h3>
+              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {title || (mode === 'capture' ? 'Scan Product Barcode' : 'Camera Barcode Scanner')}
+              </h3>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
-                EAN-13, EAN-8, UPC, Code 128 SKU &amp; QR · Cart: {cartItemCount} item(s)
+                {subtitle ||
+                  (mode === 'capture'
+                    ? 'Point camera at EAN-13, EAN-8, UPC, Code 128, or QR label'
+                    : `EAN-13, EAN-8, UPC, Code 128 SKU & QR · Cart: ${cartItemCount} item(s)`)}
               </p>
             </div>
           </div>
@@ -384,15 +405,17 @@ export function BarcodeScannerModal({
                 <Flashlight className="w-4 h-4" />
               </button>
             )}
-            <button
-              type="button"
-              onClick={onToggleSound}
-              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
-              title={soundEnabled ? 'Mute scanner beep' : 'Enable scanner beep'}
-              aria-label={soundEnabled ? 'Mute scanner beep' : 'Enable scanner beep'}
-            >
-              {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <VolumeX className="w-4 h-4" />}
-            </button>
+            {onToggleSound && (
+              <button
+                type="button"
+                onClick={onToggleSound}
+                className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
+                title={soundEnabled ? 'Mute scanner beep' : 'Enable scanner beep'}
+                aria-label={soundEnabled ? 'Mute scanner beep' : 'Enable scanner beep'}
+              >
+                {soundEnabled ? <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" /> : <VolumeX className="w-4 h-4" />}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onCloseRef.current()}
@@ -463,15 +486,21 @@ export function BarcodeScannerModal({
 
           {/* Controls */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 font-medium cursor-pointer">
-              <input
-                type="checkbox"
-                checked={continuousMode}
-                onChange={(e) => setContinuousMode(e.target.checked)}
-                className="rounded border-slate-300 dark:border-slate-600 text-indigo-600"
-              />
-              <span>Continuous multi-item scan</span>
-            </label>
+            {!singleScan && mode === 'pos' ? (
+              <label className="inline-flex items-center gap-2 text-slate-700 dark:text-slate-300 font-medium cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={continuousMode}
+                  onChange={(e) => setContinuousMode(e.target.checked)}
+                  className="rounded border-slate-300 dark:border-slate-600 text-indigo-600"
+                />
+                <span>Continuous multi-item scan</span>
+              </label>
+            ) : (
+              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                Auto-fills barcode as soon as a code is detected
+              </span>
+            )}
 
             <div className="flex items-center gap-2">
               <input
@@ -544,7 +573,11 @@ export function BarcodeScannerModal({
                 type="text"
                 value={manualFallback}
                 onChange={(e) => setManualFallback(e.target.value)}
-                placeholder="Type EAN, SKU, or 3*code..."
+                placeholder={
+                  mode === 'capture'
+                    ? 'Or type / paste barcode number...'
+                    : 'Type EAN, SKU, or 3*code...'
+                }
                 className="w-full pl-9 pr-3 py-2 text-xs font-mono border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600"
               />
             </div>
@@ -552,7 +585,7 @@ export function BarcodeScannerModal({
               type="submit"
               className="px-3.5 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700"
             >
-              Add
+              {mode === 'capture' ? 'Use Code' : 'Add'}
             </button>
             <button
               type="button"
