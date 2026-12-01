@@ -13,11 +13,13 @@ import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useToast } from '../contexts/ToastContext';
 import { db } from '../lib/firebase';
 import { formatDateTime, formatMoney, formatTaxDisplayValue, timestampToDate } from '../lib/money';
+import { getShiftExpenseSummary } from '../lib/shiftExpenses';
 import { sanitizeImageSrc } from '../lib/url';
 import type {
   Branch,
   CashSession,
   CashSessionTransaction,
+  Expense,
   Organization,
   Refund,
   Sale,
@@ -35,6 +37,7 @@ interface CashClosingReportModalProps {
   settings?: SystemSettings | null;
   sales: Sale[];
   refunds: Refund[];
+  expenses?: Expense[];
 }
 
 interface ShiftMetrics {
@@ -70,6 +73,9 @@ function ClosingReportSheet({
   settings,
   metrics,
   drawerMovements,
+  shiftExpenses,
+  cashDrawerExpensesMinor,
+  totalShiftExpensesMinor,
   paperPreset,
   monochrome,
 }: {
@@ -79,6 +85,9 @@ function ClosingReportSheet({
   settings?: SystemSettings | null;
   metrics: ShiftMetrics;
   drawerMovements: CashSessionTransaction[];
+  shiftExpenses: Expense[];
+  cashDrawerExpensesMinor: number;
+  totalShiftExpensesMinor: number;
   paperPreset: ClosingReportPaperPreset;
   monochrome: boolean;
 }) {
@@ -184,6 +193,14 @@ function ClosingReportSheet({
             -{formatMoney(session.cashWithdrawalsMinor, sym)}
           </span>
         </div>
+        {cashDrawerExpensesMinor > 0 && (
+          <div className="flex justify-between gap-2 pl-3 text-[10px] text-slate-500">
+            <span>Includes Till Cash Expenses</span>
+            <span className="font-mono tabular-nums">
+              {formatMoney(cashDrawerExpensesMinor, sym)}
+            </span>
+          </div>
+        )}
         <div className="flex justify-between gap-2 pt-1 border-t border-slate-200 font-semibold">
           <span>Expected Closing Cash</span>
           <span className="font-mono tabular-nums">
@@ -308,6 +325,40 @@ function ClosingReportSheet({
         </div>
       )}
 
+      {/* Shift & Branch Expenses */}
+      <div className="py-2.5 border-b border-dashed border-slate-400 space-y-1.5">
+        <div className="flex justify-between gap-2">
+          <p className="font-bold uppercase text-slate-800">Shift Expenses</p>
+          <span className="font-mono tabular-nums font-bold">
+            -{formatMoney(totalShiftExpensesMinor, sym)}
+          </span>
+        </div>
+        {shiftExpenses.length === 0 ? (
+          <p className="text-[10px] text-slate-500">No expenses recorded during this shift.</p>
+        ) : (
+          <div className="space-y-1">
+            {shiftExpenses.map((exp) => (
+              <div key={exp.expenseId} className="flex justify-between gap-2 text-[10px]">
+                <span className="text-slate-600 truncate">
+                  {exp.category} · {exp.description}
+                  {exp.paymentSource === 'cash_drawer' && exp.cashDeducted ? ' [Till]' : ''}
+                  {exp.approvalStatus === 'pending' ? ' [Pending]' : ''}
+                </span>
+                <span className="font-mono tabular-nums font-semibold shrink-0">
+                  -{formatMoney(exp.amountMinor, sym)}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+        <div className="flex justify-between gap-2 pt-1 border-t border-slate-200 font-bold">
+          <span>Net Shift Sales Less Expenses</span>
+          <span className="font-mono tabular-nums">
+            {formatMoney(metrics.netSalesMinor - totalShiftExpensesMinor, sym)}
+          </span>
+        </div>
+      </div>
+
       {/* Sign-off Block */}
       <div className="pt-4 space-y-4 text-[10px] text-slate-600">
         <div className="grid grid-cols-2 gap-6 pt-3">
@@ -337,6 +388,7 @@ export function CashClosingReportModal({
   settings,
   sales,
   refunds,
+  expenses = [],
 }: CashClosingReportModalProps) {
   const { notify } = useToast();
   const [paperPreset, setPaperPreset] = useState<ClosingReportPaperPreset>('thermal_80');
@@ -462,6 +514,11 @@ export function CashClosingReportModal({
 
     return empty;
   }, [session, sales, refunds]);
+
+  const { shiftExpenses, cashDrawerExpensesMinor, totalShiftExpensesMinor } = useMemo(
+    () => getShiftExpenseSummary(session, expenses),
+    [session, expenses]
+  );
 
   if (!open || !session) return null;
 
@@ -653,6 +710,23 @@ export function CashClosingReportModal({
         );
       }
 
+      drawSection('Shift Expenses Summary', [
+        ...(shiftExpenses.length > 0
+          ? shiftExpenses.map((ex): [string, string] => [
+              `${ex.category}: ${ex.description}${ex.paymentSource === 'cash_drawer' && ex.cashDeducted ? ' [Till]' : ''}`.slice(
+                0,
+                56
+              ),
+              `-${formatMoney(ex.amountMinor, sym)}`,
+            ])
+          : [['No expenses recorded during shift', formatMoney(0, sym)] as [string, string]]),
+        ['Total Shift Expenses', `-${formatMoney(totalShiftExpensesMinor, sym)}`],
+        [
+          'Net Shift Sales Less Expenses',
+          formatMoney(metrics.netSalesMinor - totalShiftExpensesMinor, sym),
+        ],
+      ]);
+
       y += 18;
       docPdf.line(margin, y, margin + 180, y);
       docPdf.line(pageW - margin - 180, y, pageW - margin, y);
@@ -670,7 +744,7 @@ export function CashClosingReportModal({
     const centerX = widthMm / 2;
     const leftX = 4;
     const rightX = widthMm - 4;
-    const estimatedHeight = Math.max(190, 155 + drawerMovements.length * 6);
+    const estimatedHeight = Math.max(210, 175 + drawerMovements.length * 6 + shiftExpenses.length * 6);
     const docPdf = new jsPDF({ unit: 'mm', format: [widthMm, estimatedHeight] });
     let y = 8;
 
@@ -769,6 +843,29 @@ export function CashClosingReportModal({
       );
     }
 
+    docPdf.setFont('helvetica', 'normal');
+    docPdf.text(divider, centerX, y, { align: 'center' });
+    y += 4;
+    docPdf.setFont('helvetica', 'bold');
+    docPdf.text('SHIFT EXPENSES', leftX, y);
+    y += 4;
+    if (shiftExpenses.length === 0) {
+      writePair('Recorded Expenses', formatMoney(0, sym));
+    } else {
+      for (const ex of shiftExpenses) {
+        writePair(
+          `${ex.category}: ${ex.description}`.slice(0, 26),
+          `-${formatMoney(ex.amountMinor, sym)}`
+        );
+      }
+    }
+    writePair('Total Expenses', `-${formatMoney(totalShiftExpensesMinor, sym)}`, true);
+    writePair(
+      'Net Sales - Exp.',
+      formatMoney(metrics.netSalesMinor - totalShiftExpensesMinor, sym),
+      true
+    );
+
     y += 4;
     docPdf.setFont('helvetica', 'normal');
     docPdf.text('Cashier Sign: _______________________', leftX, y);
@@ -793,6 +890,9 @@ export function CashClosingReportModal({
         settings={settings}
         metrics={metrics}
         drawerMovements={drawerMovements}
+        shiftExpenses={shiftExpenses}
+        cashDrawerExpensesMinor={cashDrawerExpensesMinor}
+        totalShiftExpensesMinor={totalShiftExpensesMinor}
         paperPreset={paperPreset}
         monochrome={monochrome}
       />
@@ -916,6 +1016,9 @@ export function CashClosingReportModal({
                   settings={settings}
                   metrics={metrics}
                   drawerMovements={drawerMovements}
+                  shiftExpenses={shiftExpenses}
+                  cashDrawerExpensesMinor={cashDrawerExpensesMinor}
+                  totalShiftExpensesMinor={totalShiftExpensesMinor}
                   paperPreset={paperPreset}
                   monochrome={monochrome}
                 />

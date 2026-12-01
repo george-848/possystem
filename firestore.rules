@@ -673,7 +673,7 @@ service cloud.firestore {
 
     function isValidExpense(data) {
       return data.keys().hasAll(['expenseId', 'organizationId', 'branchId', 'category', 'description', 'amountMinor', 'expenseDate', 'submittedBy', 'approvalStatus', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['expenseId', 'organizationId', 'branchId', 'category', 'description', 'amountMinor', 'expenseDate', 'attachmentNote', 'submittedBy', 'approvalStatus', 'approvedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['expenseId', 'organizationId', 'branchId', 'category', 'description', 'amountMinor', 'expenseDate', 'attachmentNote', 'paymentSource', 'cashSessionId', 'cashDeducted', 'submittedBy', 'approvalStatus', 'approvedBy', 'createdAt', 'updatedAt']) &&
         isValidId(data.expenseId) &&
         isValidId(data.organizationId) &&
         isValidId(data.branchId) &&
@@ -682,6 +682,9 @@ service cloud.firestore {
         data.amountMinor is int && data.amountMinor >= 0 &&
         data.expenseDate is string && data.expenseDate.size() >= 4 && data.expenseDate.size() <= 32 &&
         (!('attachmentNote' in data) || (data.attachmentNote is string && data.attachmentNote.size() <= 300)) &&
+        (!('paymentSource' in data) || data.paymentSource in ['cash_drawer', 'petty_cash', 'bank_transfer', 'mobile_money', 'card']) &&
+        (!('cashSessionId' in data) || isValidId(data.cashSessionId)) &&
+        (!('cashDeducted' in data) || data.cashDeducted is bool) &&
         isValidId(data.submittedBy) &&
         data.approvalStatus in ['pending', 'approved', 'rejected'] &&
         (!('approvedBy' in data) || isValidId(data.approvedBy));
@@ -1719,7 +1722,7 @@ service cloud.firestore {
                 hasBranchAccess(existing().organizationId, existing().branchId) &&
                 (
                   existing().cashierId == request.auth.uid ||
-                  hasAnyBranchPermission(existing().organizationId, existing().branchId, ['cashSessions.close', 'sales.approve'])
+                  hasAnyBranchPermission(existing().organizationId, existing().branchId, ['cashSessions.close', 'sales.approve', 'expenses.approve'])
                 )
               )
             ) &&
@@ -1778,7 +1781,14 @@ service cloud.firestore {
         hasBranchPermission(incoming().organizationId, incoming().branchId, 'expenses.create') &&
         incoming().expenseId == expenseId &&
         incoming().submittedBy == request.auth.uid &&
-        incoming().approvalStatus == 'pending' &&
+        (
+          (incoming().approvalStatus == 'pending' && !('approvedBy' in incoming())) ||
+          (
+            incoming().approvalStatus == 'approved' &&
+            hasBranchPermission(incoming().organizationId, incoming().branchId, 'expenses.approve') &&
+            incoming().approvedBy == request.auth.uid
+          )
+        ) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(expenseId) && isVerifiedOrProvisionedUser() && isValidExpense(incoming()) &&
@@ -1790,7 +1800,7 @@ service cloud.firestore {
         incoming().branchId == existing().branchId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'approvedBy', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'approvedBy', 'cashDeducted', 'updatedAt']);
       allow delete: if false;
     }
 

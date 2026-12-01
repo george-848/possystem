@@ -175,6 +175,7 @@ export const DEFAULT_ROLE_PRESETS: Array<{
       'products.view',
       'inventory.view',
       'customers.view', 'customers.create',
+      'expenses.view', 'expenses.create',
       'cashSessions.view', 'cashSessions.open', 'cashSessions.close',
     ],
   },

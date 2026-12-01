@@ -15,17 +15,30 @@ import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
-import { formatDateTime, formatMoney, fromMinorUnits, toMinorUnits } from '../lib/money';
+import { formatDateTime, formatMoney, fromMinorUnits, getDateKey, toMinorUnits } from '../lib/money';
 import { isSuperAdminOrAccountOwner } from '../lib/permissions';
+import { getShiftExpenseSummary } from '../lib/shiftExpenses';
 import {
   approveCashSession,
   closeCashSession,
+  createExpense,
   openCashSession,
   recordCashMovement,
   reopenCashSession,
   updateCashSessionOpeningBalance,
 } from '../services/operationsService';
 import type { CashSession } from '../types/pos';
+
+const DRAWER_EXPENSE_CATEGORIES = [
+  'Utilities & Power',
+  'Store Supplies',
+  'Transport & Delivery',
+  'Maintenance & Repairs',
+  'Staff Welfare',
+  'Marketing & Signage',
+  'Rent & Facility',
+  'Miscellaneous',
+];
 
 export function CashRegisterPage() {
   const {
@@ -37,7 +50,7 @@ export function CashRegisterPage() {
     activeBranch,
     hasPermission,
   } = useAuth();
-  const { cashSessions, sales, refunds } = useData();
+  const { cashSessions, sales, refunds, expenses } = useData();
   const { memberships } = useEntitlements();
   const { notify } = useToast();
 
@@ -46,6 +59,8 @@ export function CashRegisterPage() {
   const [moveType, setMoveType] = useState<'deposit' | 'withdrawal'>('deposit');
   const [moveAmtStr, setMoveAmtStr] = useState('');
   const [moveNotes, setMoveNotes] = useState('');
+  const [recordAsExpense, setRecordAsExpense] = useState(false);
+  const [expenseCategory, setExpenseCategory] = useState(DRAWER_EXPENSE_CATEGORIES[1]);
   const [busy, setBusy] = useState(false);
   const [reportSession, setReportSession] = useState<CashSession | null>(null);
   const [selectedOpenSessionId, setSelectedOpenSessionId] = useState<string>('');
@@ -58,6 +73,8 @@ export function CashRegisterPage() {
   const canOpen = hasPermission('cashSessions.open');
   const canClose = hasPermission('cashSessions.close');
   const canApprove = hasPermission('cashSessions.approve');
+  const canCreateExpense = hasPermission('expenses.create');
+  const canApproveExpense = hasPermission('expenses.approve');
   const isOwnerOrSuperAdmin = useMemo(
     () =>
       isSuperAdminOrAccountOwner({
@@ -117,6 +134,14 @@ export function CashRegisterPage() {
     }
   };
 
+  const {
+    shiftExpenses: activeShiftExpenses,
+    totalShiftExpensesMinor: activeShiftExpensesTotalMinor,
+  } = useMemo(
+    () => getShiftExpenseSummary(activeManagedSession, expenses),
+    [activeManagedSession, expenses]
+  );
+
   const handleCashMovement = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!organization || !activeBranchId || !activeManagedSession) return;
@@ -124,17 +149,46 @@ export function CashRegisterPage() {
     if (amt <= 0) return;
     setBusy(true);
     try {
-      await recordCashMovement({
-        sessionId: activeManagedSession.sessionId,
-        organizationId: organization.organizationId,
-        branchId: activeBranchId,
-        type: moveType,
-        amountMinor: amt,
-        notes: moveNotes,
-      });
-      notify('success', 'Cash Movement Recorded', `${moveType} of ${formatMoney(amt, sym)} saved.`);
+      if (moveType === 'withdrawal' && recordAsExpense && canCreateExpense) {
+        const desc = moveNotes.trim() || `${expenseCategory} cash expense`;
+        if (desc.length < 2) {
+          notify('error', 'Description Required', 'Enter a short reason for this expense.');
+          setBusy(false);
+          return;
+        }
+        const res = await createExpense({
+          organizationId: organization.organizationId,
+          branchId: activeBranchId,
+          category: expenseCategory,
+          description: desc,
+          amountMinor: amt,
+          expenseDate: getDateKey(),
+          paymentSource: 'cash_drawer',
+          cashSessionId: activeManagedSession.sessionId,
+          autoApprove: canApproveExpense,
+          deductFromCashNow: true,
+        });
+        notify(
+          'success',
+          'Expense Deducted from Register',
+          `${formatMoney(amt, sym)} withdrawn and recorded as ${
+            res.approvalStatus === 'approved' ? 'approved' : 'pending'
+          } branch expense.`
+        );
+      } else {
+        await recordCashMovement({
+          sessionId: activeManagedSession.sessionId,
+          organizationId: organization.organizationId,
+          branchId: activeBranchId,
+          type: moveType,
+          amountMinor: amt,
+          notes: moveNotes,
+        });
+        notify('success', 'Cash Movement Recorded', `${moveType} of ${formatMoney(amt, sym)} saved.`);
+      }
       setMoveAmtStr('');
       setMoveNotes('');
+      setRecordAsExpense(false);
     } catch (err) {
       notify('error', 'Failed', err instanceof Error ? err.message : 'Error recording movement');
     } finally {
@@ -295,9 +349,19 @@ export function CashRegisterPage() {
                   </span>
                 )}
               </div>
-              <span className="text-xs font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
-                OPEN
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setReportSession(activeManagedSession)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+                >
+                  <Printer className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                  Shift Report
+                </button>
+                <span className="text-xs font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
+                  OPEN
+                </span>
+              </div>
             </div>
 
             {(activeManagedSession.reopenCount || 0) > 0 && (
@@ -401,44 +465,115 @@ export function CashRegisterPage() {
               </div>
             </div>
 
-            {/* Deposit / Withdrawal Form */}
+            {/* Deposit / Withdrawal / Cash Expense Form */}
             <form
               onSubmit={(e) => void handleCashMovement(e)}
-              className="pt-3 border-t border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-12 gap-2"
+              className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5"
             >
-              <select
-                value={moveType}
-                onChange={(e) => setMoveType(e.target.value as 'deposit' | 'withdrawal')}
-                className="sm:col-span-3 px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-              >
-                <option value="deposit">Cash Deposit (+)</option>
-                <option value="withdrawal">Cash Withdrawal (-)</option>
-              </select>
-              <input
-                type="number"
-                step="0.01"
-                min="0.01"
-                required
-                value={moveAmtStr}
-                onChange={(e) => setMoveAmtStr(e.target.value)}
-                placeholder={`Amount (${sym})`}
-                className="sm:col-span-3 px-2.5 py-1.5 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-              />
-              <input
-                type="text"
-                value={moveNotes}
-                onChange={(e) => setMoveNotes(e.target.value)}
-                placeholder="Reason / Voucher ref"
-                className="sm:col-span-4 px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
-              />
-              <button
-                type="submit"
-                disabled={busy}
-                className="sm:col-span-2 px-3 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg whitespace-nowrap disabled:opacity-50 transition-colors"
-              >
-                Record
-              </button>
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <select
+                  value={moveType}
+                  onChange={(e) => {
+                    const nextType = e.target.value as 'deposit' | 'withdrawal';
+                    setMoveType(nextType);
+                    if (nextType !== 'withdrawal') setRecordAsExpense(false);
+                  }}
+                  className="sm:col-span-3 px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                >
+                  <option value="deposit">Cash Deposit (+)</option>
+                  <option value="withdrawal">Cash Withdrawal (-)</option>
+                </select>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  required
+                  value={moveAmtStr}
+                  onChange={(e) => setMoveAmtStr(e.target.value)}
+                  placeholder={`Amount (${sym})`}
+                  className="sm:col-span-3 px-2.5 py-1.5 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                />
+                <input
+                  type="text"
+                  value={moveNotes}
+                  onChange={(e) => setMoveNotes(e.target.value)}
+                  required={moveType === 'withdrawal' && recordAsExpense}
+                  placeholder={
+                    moveType === 'withdrawal' && recordAsExpense
+                      ? 'Expense description (e.g. ECG top-up) *'
+                      : 'Reason / Voucher ref'
+                  }
+                  className="sm:col-span-4 px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="sm:col-span-2 px-3 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg whitespace-nowrap disabled:opacity-50 transition-colors"
+                >
+                  Record
+                </button>
+              </div>
+
+              {moveType === 'withdrawal' && canCreateExpense && (
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={recordAsExpense}
+                      onChange={(e) => setRecordAsExpense(e.target.checked)}
+                      className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span>Also record as Branch Expense (updates Expenses, Shift Report &amp; Net Profit)</span>
+                  </label>
+
+                  {recordAsExpense && (
+                    <select
+                      value={expenseCategory}
+                      onChange={(e) => setExpenseCategory(e.target.value)}
+                      className="px-2.5 py-1 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    >
+                      {DRAWER_EXPENSE_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
             </form>
+
+            {activeShiftExpenses.length > 0 && (
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                    Shift Expenses Recorded ({activeShiftExpenses.length})
+                  </span>
+                  <span className="font-mono font-semibold text-rose-700 dark:text-rose-400">
+                    -{formatMoney(activeShiftExpensesTotalMinor, sym)}
+                  </span>
+                </div>
+                <div className="space-y-1 max-h-28 overflow-y-auto">
+                  {activeShiftExpenses.map((ex) => (
+                    <div
+                      key={ex.expenseId}
+                      className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400"
+                    >
+                      <span className="truncate">
+                        {ex.category} — {ex.description}
+                        {ex.paymentSource === 'cash_drawer' && ex.cashDeducted
+                          ? ' · Till'
+                          : ''}
+                        {ex.approvalStatus === 'pending' ? ' (Pending)' : ''}
+                      </span>
+                      <span className="font-mono tabular-nums font-medium text-slate-800 dark:text-slate-200 shrink-0">
+                        {formatMoney(ex.amountMinor, sym)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           {(canClose || isOwnerOrSuperAdmin) && (
@@ -747,6 +882,7 @@ export function CashRegisterPage() {
         settings={systemSettings}
         sales={sales}
         refunds={refunds}
+        expenses={expenses}
       />
     </div>
   );

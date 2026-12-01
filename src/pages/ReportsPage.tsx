@@ -3477,7 +3477,12 @@ export default function ReportsPage() {
                           </td>
                           <td className="py-2.5 px-4 capitalize text-slate-700 dark:text-slate-300">{cs.status}</td>
                           <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
-                            {formatMoney(cs.expectedClosingBalanceMinor, currency)}
+                            <div>{formatMoney(cs.expectedClosingBalanceMinor, currency)}</div>
+                            {cs.cashWithdrawalsMinor > 0 && (
+                              <div className="text-[10px] text-rose-600 dark:text-rose-400">
+                                Withdrawals/Exp: -{formatMoney(cs.cashWithdrawalsMinor, currency)}
+                              </div>
+                            )}
                           </td>
                           <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                             {cs.actualClosingBalanceMinor !== undefined

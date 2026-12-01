@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from 'react';
-import { CheckCircle2, CreditCard, Plus, Search, XCircle } from 'lucide-react';
+import { CheckCircle2, CreditCard, Plus, Search, Wallet, XCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime, formatMoney, getDateKey, toMinorUnits } from '../lib/money';
 import { createExpense, decideExpense } from '../services/operationsService';
-import type { Expense } from '../types/pos';
+import type { Expense, ExpensePaymentSource } from '../types/pos';
 
 const EXPENSE_CATEGORIES = [
   'Utilities & Power',
@@ -18,10 +18,24 @@ const EXPENSE_CATEGORIES = [
   'Miscellaneous',
 ];
 
+const PAYMENT_SOURCE_LABELS: Record<ExpensePaymentSource, string> = {
+  cash_drawer: 'Store Cash Register (Till)',
+  petty_cash: 'Petty Cash / Safe',
+  mobile_money: 'Mobile Money',
+  bank_transfer: 'Bank Transfer',
+  card: 'Card',
+};
+
 export default function ExpensesPage() {
-  const { organization, systemSettings, authorizedBranches, activeBranchId, hasPermission } =
-    useAuth();
-  const { expenses } = useData();
+  const {
+    userProfile,
+    organization,
+    systemSettings,
+    authorizedBranches,
+    activeBranchId,
+    hasPermission,
+  } = useAuth();
+  const { expenses, cashSessions } = useData();
   const { notify } = useToast();
 
   const canCreate = hasPermission('expenses.create');
@@ -41,6 +55,25 @@ export default function ExpensesPage() {
   const [amountStr, setAmountStr] = useState('');
   const [expenseDate, setExpenseDate] = useState(getDateKey());
   const [attachmentNote, setAttachmentNote] = useState('');
+  const [paymentSource, setPaymentSource] = useState<ExpensePaymentSource>('cash_drawer');
+  const [selectedCashSessionId, setSelectedCashSessionId] = useState('');
+
+  const openSessionsForSelectedBranch = useMemo(() => {
+    const targetBranch = expBranchId || activeBranchId;
+    return cashSessions.filter((cs) => cs.branchId === targetBranch && cs.status === 'open');
+  }, [cashSessions, expBranchId, activeBranchId]);
+
+  const effectiveCashSessionId = useMemo(() => {
+    if (paymentSource !== 'cash_drawer') return '';
+    if (
+      selectedCashSessionId &&
+      openSessionsForSelectedBranch.some((s) => s.sessionId === selectedCashSessionId)
+    ) {
+      return selectedCashSessionId;
+    }
+    const mine = openSessionsForSelectedBranch.find((s) => s.cashierId === userProfile?.uid);
+    return mine?.sessionId || openSessionsForSelectedBranch[0]?.sessionId || '';
+  }, [paymentSource, selectedCashSessionId, openSessionsForSelectedBranch, userProfile?.uid]);
 
   const branchMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -84,9 +117,18 @@ export default function ExpensesPage() {
       return;
     }
 
+    if (paymentSource === 'cash_drawer' && !effectiveCashSessionId) {
+      notify(
+        'error',
+        'No Open Cash Register',
+        'Open a Cash Register shift first to deduct from the till, or choose another payment source.'
+      );
+      return;
+    }
+
     setSubmitting(true);
     try {
-      await createExpense({
+      const result = await createExpense({
         organizationId: organization.organizationId,
         branchId: expBranchId || activeBranchId,
         category,
@@ -94,8 +136,20 @@ export default function ExpensesPage() {
         amountMinor,
         expenseDate,
         attachmentNote: attachmentNote.trim() || undefined,
+        paymentSource,
+        cashSessionId: paymentSource === 'cash_drawer' ? effectiveCashSessionId : undefined,
+        autoApprove: canApprove,
+        deductFromCashNow: paymentSource === 'cash_drawer' && Boolean(effectiveCashSessionId),
       });
-      notify('success', 'Expense Submitted', 'Expense recorded and queued for approval.');
+      notify(
+        'success',
+        result.approvalStatus === 'approved' ? 'Expense Recorded & Approved' : 'Expense Submitted',
+        result.cashDeducted
+          ? 'Saved to expenses and deducted from the open Cash Register shift.'
+          : result.approvalStatus === 'approved'
+            ? 'Expense approved and included in branch reports.'
+            : 'Expense recorded and queued for approval.'
+      );
       setModalOpen(false);
       setDescription('');
       setAmountStr('');
@@ -111,18 +165,28 @@ export default function ExpensesPage() {
     if (!organization) return;
     setSubmitting(true);
     try {
-      await decideExpense({
+      const res = await decideExpense({
         expenseId: exp.expenseId,
         organizationId: organization.organizationId,
         branchId: exp.branchId,
         decision,
         amountMinor: exp.amountMinor,
       });
-      notify(
-        decision === 'approved' ? 'success' : 'info',
-        `Expense ${decision === 'approved' ? 'Approved' : 'Rejected'}`,
-        `${exp.description} (${formatMoney(exp.amountMinor, currency)})`
-      );
+      if (decision === 'approved' && res.cashSessionClosed) {
+        notify(
+          'info',
+          'Expense Approved (Shift Already Closed)',
+          `${exp.description} (${formatMoney(exp.amountMinor, currency)}) approved, but its linked cash register was already closed.`
+        );
+      } else {
+        notify(
+          decision === 'approved' ? 'success' : 'info',
+          `Expense ${decision === 'approved' ? 'Approved' : 'Rejected'}`,
+          res.cashDeductedNow
+            ? `${exp.description} (${formatMoney(exp.amountMinor, currency)}) approved and deducted from Cash Register.`
+            : `${exp.description} (${formatMoney(exp.amountMinor, currency)})`
+        );
+      }
     } catch (err) {
       notify('error', 'Decision Failed', err instanceof Error ? err.message : 'Failed to update expense.');
     } finally {
@@ -138,7 +202,7 @@ export default function ExpensesPage() {
             Branch Expenses
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Track operating costs and enforce approval thresholds (Policy threshold:{' '}
+            Track operating costs, deduct till expenses from active Cash Register shifts, and enforce approval thresholds (Policy threshold:{' '}
             <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
               {formatMoney(approvalLimit, currency)}
             </span>
@@ -149,7 +213,13 @@ export default function ExpensesPage() {
           <button
             type="button"
             onClick={() => {
-              setExpBranchId(activeBranchId || authorizedBranches[0]?.branchId || '');
+              const targetBranch = activeBranchId || authorizedBranches[0]?.branchId || '';
+              const hasOpen = cashSessions.some(
+                (cs) => cs.branchId === targetBranch && cs.status === 'open'
+              );
+              setExpBranchId(targetBranch);
+              setPaymentSource(hasOpen ? 'cash_drawer' : 'petty_cash');
+              setSelectedCashSessionId('');
               setModalOpen(true);
             }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
@@ -248,11 +318,26 @@ export default function ExpensesPage() {
                     <td className="py-2.5 px-4">
                       <p className="font-semibold text-slate-900 dark:text-slate-100">{exp.category}</p>
                       <p className="text-xs text-slate-600 dark:text-slate-400">{exp.description}</p>
-                      {exp.attachmentNote && (
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-                          Voucher: {exp.attachmentNote}
-                        </p>
-                      )}
+                      <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                        {exp.paymentSource && (
+                          <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                            <Wallet className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                            {PAYMENT_SOURCE_LABELS[exp.paymentSource] || exp.paymentSource}
+                            {exp.paymentSource === 'cash_drawer' && (
+                              <span
+                                className={
+                                  exp.cashDeducted
+                                    ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                                    : 'text-amber-700 dark:text-amber-400'
+                                }
+                              >
+                                {exp.cashDeducted ? '(Deducted from shift)' : '(Not yet deducted)'}
+                              </span>
+                            )}
+                          </span>
+                        )}
+                        {exp.attachmentNote && <span>Voucher: {exp.attachmentNote}</span>}
+                      </div>
                     </td>
                     <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-slate-300">
                       {branchMap.get(exp.branchId) || exp.branchId}
@@ -396,6 +481,52 @@ export default function ExpensesPage() {
                   placeholder="e.g. ECG prepaid meter top-up"
                 />
               </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Paid From (Source) *
+                </label>
+                <select
+                  value={paymentSource}
+                  onChange={(e) => setPaymentSource(e.target.value as ExpensePaymentSource)}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                >
+                  <option value="cash_drawer">Store Cash Register (Deduct from Shift Till)</option>
+                  <option value="petty_cash">Petty Cash / Safe</option>
+                  <option value="mobile_money">Mobile Money</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                  <option value="card">Card</option>
+                </select>
+              </div>
+              {paymentSource === 'cash_drawer' && (
+                <div>
+                  {openSessionsForSelectedBranch.length > 0 ? (
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                        Open Cash Register Shift *
+                      </label>
+                      <select
+                        value={effectiveCashSessionId}
+                        onChange={(e) => setSelectedCashSessionId(e.target.value)}
+                        className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      >
+                        {openSessionsForSelectedBranch.map((s) => (
+                          <option key={s.sessionId} value={s.sessionId}>
+                            {s.cashierName || s.cashierId} — Expected:{' '}
+                            {formatMoney(s.expectedClosingBalanceMinor, currency)}
+                          </option>
+                        ))}
+                      </select>
+                      <p className="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400">
+                        Amount will be recorded as a cash withdrawal on this shift and shown on the End-of-Day Closing Report.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200">
+                      No cash register shift is currently open for this branch. Open a shift in Cash Register first, or select Petty Cash / Mobile Money / Bank Transfer.
+                    </div>
+                  )}
+                </div>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Receipt / Voucher Reference

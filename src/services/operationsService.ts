@@ -13,6 +13,8 @@ import {
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { getDateKey } from '../lib/money';
 import type {
+  ExpenseApprovalStatus,
+  ExpensePaymentSource,
   PurchaseItem,
   TransferItem,
 } from '../types/pos';
@@ -1151,78 +1153,112 @@ export async function createExpense(params: {
   amountMinor: number;
   expenseDate: string;
   attachmentNote?: string;
-}): Promise<string> {
+  paymentSource?: ExpensePaymentSource;
+  cashSessionId?: string;
+  autoApprove?: boolean;
+  deductFromCashNow?: boolean;
+}): Promise<{
+  expenseId: string;
+  approvalStatus: ExpenseApprovalStatus;
+  cashDeducted: boolean;
+}> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
   const expenseId = makeId('exp');
   const path = `expenses/${expenseId}`;
-
-  try {
-    await setDoc(
-      doc(db, 'expenses', expenseId),
-      cleanOptional({
-        expenseId,
-        organizationId: params.organizationId,
-        branchId: params.branchId,
-        category: params.category.trim(),
-        description: params.description.trim(),
-        amountMinor: Math.max(0, Math.round(params.amountMinor)),
-        expenseDate: params.expenseDate,
-        attachmentNote: params.attachmentNote?.trim(),
-        submittedBy: currentUser.uid,
-        approvalStatus: 'pending',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      })
-    );
-    await recordAuditLog({
-      organizationId: params.organizationId,
-      branchId: params.branchId,
-      action: 'expense.create',
-      resourceType: 'expense',
-      resourceId: expenseId,
-      details: `Submitted ${params.category} expense: ${params.description}`,
-    });
-    return expenseId;
-  } catch (error) {
-    handleFirestoreError(error, OperationType.CREATE, path);
-  }
-}
-
-export async function decideExpense(params: {
-  expenseId: string;
-  organizationId: string;
-  branchId: string;
-  decision: 'approved' | 'rejected';
-  amountMinor: number;
-}): Promise<void> {
-  const currentUser = auth.currentUser;
-  if (!currentUser) throw new Error('Authentication required.');
-  const path = `expenses/${params.expenseId}`;
-  const dateKey = getDateKey();
+  const safeAmount = Math.max(0, Math.round(Number(params.amountMinor) || 0));
+  const paymentSource: ExpensePaymentSource =
+    params.paymentSource || (params.cashSessionId ? 'cash_drawer' : 'petty_cash');
+  const shouldAutoApprove = Boolean(params.autoApprove);
+  const approvalStatus: ExpenseApprovalStatus = shouldAutoApprove ? 'approved' : 'pending';
+  const shouldDeductCash = Boolean(
+    paymentSource === 'cash_drawer' &&
+      params.cashSessionId &&
+      (shouldAutoApprove || params.deductFromCashNow)
+  );
+  const dateKey = params.expenseDate || getDateKey();
   const summaryId = `${params.branchId}_${dateKey}`;
+  const txId = shouldDeductCash ? makeId('cstx') : '';
 
   try {
     await runTransaction(db, async (tx) => {
-      const expRef = doc(db, 'expenses', params.expenseId);
-      const sumRef = doc(db, 'branchDailySummaries', summaryId);
-      const [expSnap, sumSnap] = await Promise.all([tx.get(expRef), tx.get(sumRef)]);
-      if (!expSnap.exists()) throw new Error('Expense not found.');
-      if (expSnap.data().approvalStatus !== 'pending') {
-        throw new Error('Expense decision already recorded.');
+      const expRef = doc(db, 'expenses', expenseId);
+      const sessionRef =
+        shouldDeductCash && params.cashSessionId
+          ? doc(db, 'cashSessions', params.cashSessionId)
+          : null;
+      const sumRef = shouldAutoApprove ? doc(db, 'branchDailySummaries', summaryId) : null;
+
+      const [sessionSnap, sumSnap] = await Promise.all([
+        sessionRef ? tx.get(sessionRef) : Promise.resolve(null),
+        sumRef ? tx.get(sumRef) : Promise.resolve(null),
+      ]);
+
+      if (shouldDeductCash) {
+        if (!sessionSnap || !sessionSnap.exists()) {
+          throw new Error('Selected cash register shift was not found.');
+        }
+        const sData = sessionSnap.data();
+        if (sData.status !== 'open') {
+          throw new Error('Selected cash register shift is closed. Reopen it or choose another payment source.');
+        }
+        if (sData.organizationId !== params.organizationId || sData.branchId !== params.branchId) {
+          throw new Error('Selected cash register shift belongs to a different branch.');
+        }
+
+        const nextWithdrawals = Number(sData.cashWithdrawalsMinor || 0) + safeAmount;
+        const nextExpected = Number(sData.expectedClosingBalanceMinor || 0) - safeAmount;
+
+        tx.update(sessionRef!, {
+          cashWithdrawalsMinor: nextWithdrawals,
+          expectedClosingBalanceMinor: nextExpected,
+          updatedAt: serverTimestamp(),
+        });
+
+        tx.set(
+          doc(db, 'cashSessions', params.cashSessionId!, 'transactions', txId),
+          cleanOptional({
+            transactionId: txId,
+            sessionId: params.cashSessionId!,
+            organizationId: params.organizationId,
+            branchId: params.branchId,
+            type: 'withdrawal',
+            amountMinor: safeAmount,
+            referenceId: expenseId,
+            notes: `Expense: ${params.category.trim()} — ${params.description.trim()}`.slice(0, 300),
+            performedBy: currentUser.uid,
+            createdAt: serverTimestamp(),
+          })
+        );
       }
 
-      tx.update(expRef, {
-        approvalStatus: params.decision,
-        approvedBy: currentUser.uid,
-        updatedAt: serverTimestamp(),
-      });
+      tx.set(
+        expRef,
+        cleanOptional({
+          expenseId,
+          organizationId: params.organizationId,
+          branchId: params.branchId,
+          category: params.category.trim(),
+          description: params.description.trim(),
+          amountMinor: safeAmount,
+          expenseDate: dateKey,
+          attachmentNote: params.attachmentNote?.trim(),
+          paymentSource,
+          cashSessionId: params.cashSessionId || undefined,
+          cashDeducted: shouldDeductCash,
+          submittedBy: currentUser.uid,
+          approvalStatus,
+          approvedBy: shouldAutoApprove ? currentUser.uid : undefined,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
 
-      if (params.decision === 'approved') {
-        if (sumSnap.exists()) {
+      if (shouldAutoApprove && sumRef) {
+        if (sumSnap && sumSnap.exists()) {
           const prev = sumSnap.data();
           tx.update(sumRef, {
-            expensesMinor: Number(prev.expensesMinor || 0) + params.amountMinor,
+            expensesMinor: Number(prev.expensesMinor || 0) + safeAmount,
             updatedAt: serverTimestamp(),
           });
         } else {
@@ -1236,7 +1272,146 @@ export async function decideExpense(params: {
             cogsMinor: 0,
             discountsMinor: 0,
             refundsMinor: 0,
-            expensesMinor: params.amountMinor,
+            expensesMinor: safeAmount,
+            updatedAt: serverTimestamp(),
+          });
+        }
+      }
+    });
+
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      branchId: params.branchId,
+      action: shouldAutoApprove ? 'expense.create_approved' : 'expense.create',
+      resourceType: 'expense',
+      resourceId: expenseId,
+      details: `${shouldAutoApprove ? 'Recorded & approved' : 'Submitted'} ${params.category} expense (${paymentSource}${shouldDeductCash ? ', deducted from cash register' : ''}): ${params.description}`,
+    });
+
+    return { expenseId, approvalStatus, cashDeducted: shouldDeductCash };
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('cash register shift') ||
+        error.message.includes('Authentication required'))
+    ) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function decideExpense(params: {
+  expenseId: string;
+  organizationId: string;
+  branchId: string;
+  decision: 'approved' | 'rejected';
+  amountMinor: number;
+}): Promise<{ cashDeductedNow: boolean; cashSessionClosed: boolean }> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Authentication required.');
+  const path = `expenses/${params.expenseId}`;
+  let cashDeductedNow = false;
+  let cashSessionClosed = false;
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const expRef = doc(db, 'expenses', params.expenseId);
+      const expSnap = await tx.get(expRef);
+      if (!expSnap.exists()) throw new Error('Expense not found.');
+      const expData = expSnap.data();
+      if (expData.approvalStatus !== 'pending') {
+        throw new Error('Expense decision already recorded.');
+      }
+
+      const dateKey =
+        typeof expData.expenseDate === 'string' && expData.expenseDate.length >= 8
+          ? expData.expenseDate
+          : getDateKey();
+      const summaryId = `${params.branchId}_${dateKey}`;
+      const sumRef = doc(db, 'branchDailySummaries', summaryId);
+      const safeAmount = Math.max(0, Math.round(Number(expData.amountMinor ?? params.amountMinor) || 0));
+
+      const linkedSessionId =
+        typeof expData.cashSessionId === 'string' && expData.cashSessionId
+          ? expData.cashSessionId
+          : null;
+      const needsDrawerCheck =
+        params.decision === 'approved' &&
+        expData.paymentSource === 'cash_drawer' &&
+        Boolean(linkedSessionId) &&
+        !expData.cashDeducted;
+
+      const sessionRef =
+        needsDrawerCheck && linkedSessionId
+          ? doc(db, 'cashSessions', linkedSessionId)
+          : null;
+
+      const [sumSnap, sessionSnap] = await Promise.all([
+        params.decision === 'approved' ? tx.get(sumRef) : Promise.resolve(null),
+        sessionRef ? tx.get(sessionRef) : Promise.resolve(null),
+      ]);
+
+      const expUpdate: Record<string, unknown> = {
+        approvalStatus: params.decision,
+        approvedBy: currentUser.uid,
+        updatedAt: serverTimestamp(),
+      };
+
+      if (needsDrawerCheck && sessionRef && sessionSnap && sessionSnap.exists()) {
+        const sData = sessionSnap.data();
+        if (sData.status === 'open') {
+          const txId = makeId('cstx');
+          tx.update(sessionRef, {
+            cashWithdrawalsMinor: Number(sData.cashWithdrawalsMinor || 0) + safeAmount,
+            expectedClosingBalanceMinor: Number(sData.expectedClosingBalanceMinor || 0) - safeAmount,
+            updatedAt: serverTimestamp(),
+          });
+          tx.set(
+            doc(db, 'cashSessions', linkedSessionId!, 'transactions', txId),
+            cleanOptional({
+              transactionId: txId,
+              sessionId: linkedSessionId!,
+              organizationId: params.organizationId,
+              branchId: params.branchId,
+              type: 'withdrawal',
+              amountMinor: safeAmount,
+              referenceId: params.expenseId,
+              notes: `Expense: ${String(expData.category || 'Expense')} — ${String(expData.description || '')}`.slice(0, 300),
+              performedBy: currentUser.uid,
+              createdAt: serverTimestamp(),
+            })
+          );
+          expUpdate.cashDeducted = true;
+          cashDeductedNow = true;
+        } else {
+          cashSessionClosed = true;
+        }
+      } else if (needsDrawerCheck) {
+        cashSessionClosed = true;
+      }
+
+      tx.update(expRef, expUpdate);
+
+      if (params.decision === 'approved') {
+        if (sumSnap && sumSnap.exists()) {
+          const prev = sumSnap.data();
+          tx.update(sumRef, {
+            expensesMinor: Number(prev.expensesMinor || 0) + safeAmount,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          tx.set(sumRef, {
+            summaryId,
+            organizationId: params.organizationId,
+            branchId: params.branchId,
+            dateKey,
+            salesCount: 0,
+            revenueMinor: 0,
+            cogsMinor: 0,
+            discountsMinor: 0,
+            refundsMinor: 0,
+            expensesMinor: safeAmount,
             updatedAt: serverTimestamp(),
           });
         }
@@ -1249,9 +1424,18 @@ export async function decideExpense(params: {
       action: `expense.${params.decision}`,
       resourceType: 'expense',
       resourceId: params.expenseId,
-      details: `Expense ${params.expenseId} ${params.decision}`,
+      details: `Expense ${params.expenseId} ${params.decision}${cashDeductedNow ? ' (deducted from cash register)' : ''}`,
     });
+
+    return { cashDeductedNow, cashSessionClosed };
   } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('Expense not found') ||
+        error.message.includes('already recorded'))
+    ) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }

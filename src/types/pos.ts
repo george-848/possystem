@@ -18,6 +18,12 @@ export type TransferStatus =
 export type RefundStatus = 'pending' | 'approved' | 'processed' | 'rejected';
 export type CashSessionStatus = 'open' | 'closed' | 'approved';
 export type ExpenseApprovalStatus = 'pending' | 'approved' | 'rejected';
+export type ExpensePaymentSource =
+  | 'cash_drawer'
+  | 'petty_cash'
+  | 'bank_transfer'
+  | 'mobile_money'
+  | 'card';
 export type StockMovementType =
   | 'sale'
   | 'purchase_receipt'
@@ -416,6 +422,9 @@ export interface Expense {
   amountMinor: number;
   expenseDate: string;
   attachmentNote?: string;
+  paymentSource?: ExpensePaymentSource;
+  cashSessionId?: string;
+  cashDeducted?: boolean;
   submittedBy: string;
   approvalStatus: ExpenseApprovalStatus;
   approvedBy?: string;

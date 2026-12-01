@@ -17,6 +17,7 @@ import {
   isSuperAdminOrAccountOwner,
   resolveEffectivePermissions,
 } from '../src/lib/permissions.ts';
+import { getShiftExpenseSummary } from '../src/lib/shiftExpenses.ts';
 import {
   findProductByScanCode,
   isProductAssignedToBranch,
@@ -736,6 +737,86 @@ async function runTests() {
   assert.equal(summary.originZone, 'Central Warehouse · Bay 1');
   assert.equal(summary.transitCheckpoint, 'Nkawkaw Highway Checkpoint');
   assert.equal(summary.destinationZone, 'Receiving Dock B');
+
+  // Shift & End-of-Day Expense Matching
+  assert.equal(cashierPreset.permissions.includes('expenses.create'), true);
+  assert.equal(cashierPreset.permissions.includes('expenses.view'), true);
+  assert.equal(cashierPreset.permissions.includes('expenses.approve'), false);
+
+  const sampleShift = {
+    sessionId: 'cs_shift_1',
+    organizationId: 'org_1',
+    branchId: 'br_1',
+    cashierId: 'usr_cashier',
+    openingBalanceMinor: 10000,
+    cashSalesMinor: 50000,
+    cashRefundsMinor: 0,
+    cashDepositsMinor: 0,
+    cashWithdrawalsMinor: 4500,
+    expectedClosingBalanceMinor: 55500,
+    status: 'closed' as const,
+    openedAt: new Date('2026-12-01T08:00:00Z'),
+    closedAt: new Date('2026-12-01T18:00:00Z'),
+  };
+  const shiftExpSummary = getShiftExpenseSummary(sampleShift, [
+    {
+      expenseId: 'exp_1',
+      organizationId: 'org_1',
+      branchId: 'br_1',
+      category: 'Utilities & Power',
+      description: 'ECG prepaid top-up',
+      amountMinor: 4500,
+      expenseDate: '2026-12-01',
+      paymentSource: 'cash_drawer',
+      cashSessionId: 'cs_shift_1',
+      cashDeducted: true,
+      submittedBy: 'usr_cashier',
+      approvalStatus: 'approved',
+      createdAt: new Date('2026-12-01T12:00:00Z'),
+    },
+    {
+      expenseId: 'exp_2',
+      organizationId: 'org_1',
+      branchId: 'br_1',
+      category: 'Store Supplies',
+      description: 'Receipt rolls (MoMo)',
+      amountMinor: 2000,
+      expenseDate: '2026-12-01',
+      paymentSource: 'mobile_money',
+      submittedBy: 'usr_admin',
+      approvalStatus: 'approved',
+      createdAt: new Date('2026-12-01T13:00:00Z'),
+    },
+    {
+      expenseId: 'exp_3_rejected',
+      organizationId: 'org_1',
+      branchId: 'br_1',
+      category: 'Miscellaneous',
+      description: 'Rejected claim',
+      amountMinor: 9900,
+      expenseDate: '2026-12-01',
+      paymentSource: 'cash_drawer',
+      cashSessionId: 'cs_shift_1',
+      submittedBy: 'usr_cashier',
+      approvalStatus: 'rejected',
+      createdAt: new Date('2026-12-01T14:00:00Z'),
+    },
+    {
+      expenseId: 'exp_4_other_branch',
+      organizationId: 'org_1',
+      branchId: 'br_2',
+      category: 'Utilities & Power',
+      description: 'Other branch',
+      amountMinor: 3000,
+      expenseDate: '2026-12-01',
+      submittedBy: 'usr_admin',
+      approvalStatus: 'approved',
+      createdAt: new Date('2026-12-01T14:00:00Z'),
+    },
+  ]);
+  assert.equal(shiftExpSummary.shiftExpenses.length, 2);
+  assert.equal(shiftExpSummary.cashDrawerExpensesMinor, 4500);
+  assert.equal(shiftExpSummary.totalShiftExpensesMinor, 6500);
 
   console.log('ALL POS LOGIC & RBAC TESTS PASSED');
 }
