@@ -22,6 +22,7 @@ import {
   markOfflineSaleStatus,
   removeOfflineSale,
   saveOfflineCatalog,
+  shouldQueueOfflineError,
   type QueuedOfflineSale,
 } from '../src/lib/offlineQueue.ts';
 import {
@@ -379,6 +380,24 @@ function runTests() {
     });
     const loadedSnap = loadOfflineCatalog('org_1', 'br_1');
     assert.equal(loadedSnap?.branchId, 'br_1');
+
+    // Verify Connection failed. JSON error from Firestore triggers offline queueing
+    assert.equal(
+      shouldQueueOfflineError(
+        new Error(
+          JSON.stringify({
+            error: 'Connection failed.',
+            operationType: 'write',
+            path: 'sales/sale_test_1',
+          })
+        )
+      ),
+      true
+    );
+    assert.equal(shouldQueueOfflineError(new Error('Connection timed out while reaching server.')), true);
+    assert.equal(shouldQueueOfflineError({ code: 'unavailable', message: 'Backend down' }), true);
+    assert.equal(shouldQueueOfflineError(new Error('Insufficient stock for Milk.')), false);
+    assert.equal(shouldQueueOfflineError(new Error('Missing or insufficient permissions.')), false);
   } finally {
     (globalThis as { window?: unknown }).window = prevWindow;
   }

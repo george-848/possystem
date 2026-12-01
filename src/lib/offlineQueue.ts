@@ -146,13 +146,69 @@ export function loadOfflineCatalog(
 }
 
 export function shouldQueueOfflineError(err: unknown): boolean {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return true;
-  const msg =
-    err instanceof Error ? err.message.toLowerCase() : String(err || '').toLowerCase();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+
+  const rawMsg =
+    err instanceof Error ? err.message : typeof err === 'string' ? err : String(err || '');
+  const rawCode =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '')
+      : '';
+
+  let extractedMsg = rawMsg;
+  let extractedCode = rawCode;
+  if (rawMsg.trim().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(rawMsg) as { error?: unknown; errorCode?: unknown };
+      if (typeof parsed.error === 'string') {
+        extractedMsg = `${parsed.error} ${rawMsg}`;
+      }
+      if (typeof parsed.errorCode === 'string' && !extractedCode) {
+        extractedCode = parsed.errorCode;
+      }
+    } catch {
+      // Non-JSON message
+    }
+  }
+
+  const msg = extractedMsg.toLowerCase();
+  const code = extractedCode.toLowerCase();
+
+  if (
+    msg.includes('permission-denied') ||
+    msg.includes('missing or insufficient permissions') ||
+    msg.includes('insufficient stock') ||
+    msg.includes('duplicate transaction') ||
+    msg.includes('payment tendered') ||
+    msg.includes('cash register session')
+  ) {
+    return false;
+  }
+
+  if (
+    code === 'unavailable' ||
+    code === 'deadline-exceeded' ||
+    code === 'firestore/unavailable' ||
+    code === 'firestore/deadline-exceeded'
+  ) {
+    return true;
+  }
+
   return (
     msg.includes('offline') ||
+    msg.includes('connection failed') ||
+    msg.includes('could not reach cloud firestore') ||
+    msg.includes('failed to get document') ||
     msg.includes('network') ||
     msg.includes('unavailable') ||
-    msg.includes('failed to get document because the client is offline')
+    msg.includes('failed to fetch') ||
+    msg.includes('load failed') ||
+    msg.includes('timeout') ||
+    msg.includes('timed out') ||
+    msg.includes('deadline-exceeded') ||
+    msg.includes('err_internet_disconnected') ||
+    msg.includes('econnrefused') ||
+    msg.includes('enotfound') ||
+    msg.includes('transport errored')
   );
 }

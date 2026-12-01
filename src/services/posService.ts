@@ -445,31 +445,35 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       }),
     }).catch(() => {});
 
-    if (lowStockNotificationsEnabled && lowStockAlertsTriggered.length > 0) {
-      const preview = lowStockAlertsTriggered
-        .slice(0, 3)
-        .map((a) => `${a.productName} (${a.newQty}/${a.threshold})`)
-        .join(', ');
-      await createNotification({
+    try {
+      if (lowStockNotificationsEnabled && lowStockAlertsTriggered.length > 0) {
+        const preview = lowStockAlertsTriggered
+          .slice(0, 3)
+          .map((a) => `${a.productName} (${a.newQty}/${a.threshold})`)
+          .join(', ');
+        await createNotification({
+          organizationId: input.organizationId,
+          branchId: input.branchId,
+          type: 'low_stock',
+          title:
+            lowStockAlertsTriggered.length === 1
+              ? `Low Stock Alert: ${lowStockAlertsTriggered[0].productName}`
+              : `Low Stock Alert: ${lowStockAlertsTriggered.length} Products Below Threshold`,
+          message: `${preview}${lowStockAlertsTriggered.length > 3 ? ` +${lowStockAlertsTriggered.length - 3} more` : ''} after sale ${resultData.transactionNumber}.`,
+        });
+      }
+
+      await recordAuditLog({
         organizationId: input.organizationId,
         branchId: input.branchId,
-        type: 'low_stock',
-        title:
-          lowStockAlertsTriggered.length === 1
-            ? `Low Stock Alert: ${lowStockAlertsTriggered[0].productName}`
-            : `Low Stock Alert: ${lowStockAlertsTriggered.length} Products Below Threshold`,
-        message: `${preview}${lowStockAlertsTriggered.length > 3 ? ` +${lowStockAlertsTriggered.length - 3} more` : ''} after sale ${resultData.transactionNumber}.`,
+        action: 'sale.create',
+        resourceType: 'sale',
+        resourceId: saleId,
+        details: `Completed POS Sale ${resultData.transactionNumber} totalMinor=${resultData.totalMinor}`,
       });
+    } catch {
+      // Sale transaction already committed; ignore post-commit logging errors
     }
-
-    await recordAuditLog({
-      organizationId: input.organizationId,
-      branchId: input.branchId,
-      action: 'sale.create',
-      resourceType: 'sale',
-      resourceId: saleId,
-      details: `Completed POS Sale ${resultData.transactionNumber} totalMinor=${resultData.totalMinor}`,
-    });
 
     return resultData;
   } catch (error) {

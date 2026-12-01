@@ -2,6 +2,7 @@ import {
   getOfflineSalesQueue,
   markOfflineSaleStatus,
   removeOfflineSale,
+  shouldQueueOfflineError,
   type QueuedOfflineSale,
 } from '../lib/offlineQueue';
 import { processPosSale } from './posService';
@@ -10,7 +11,7 @@ export async function replayOfflineSalesQueue(params: {
   organizationId: string;
   settingId?: string;
 }): Promise<{ syncedCount: number; failedCount: number; remainingCount: number }> {
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     const queue = getOfflineSalesQueue(params.organizationId);
     return { syncedCount: 0, failedCount: 0, remainingCount: queue.length };
   }
@@ -33,9 +34,17 @@ export async function replayOfflineSalesQueue(params: {
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sync failed';
       // If idempotency already recorded it on server, remove from local queue cleanly
-      if (msg.toLowerCase().includes('idempotency')) {
+      if (msg.toLowerCase().includes('idempotency') || msg.toLowerCase().includes('duplicate transaction')) {
         removeOfflineSale(params.organizationId, item.queueId);
         syncedCount += 1;
+      } else if (shouldQueueOfflineError(err)) {
+        markOfflineSaleStatus(
+          params.organizationId,
+          item.queueId,
+          'pending',
+          'Waiting for internet connection to sync.'
+        );
+        break;
       } else {
         markOfflineSaleStatus(params.organizationId, item.queueId, 'failed', msg);
         failedCount += 1;

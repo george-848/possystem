@@ -1046,13 +1046,14 @@ export function PosTerminalPage() {
 
     setProcessingSale(true);
     const cust = customers.find((c) => c.customerId === selectedCustomerId);
+    let timeoutId: number | undefined;
     try {
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         queueSaleLocallyAndPrint(cust?.fullName, cust?.customerId);
         return;
       }
 
-      const res = await processPosSale({
+      const salePromise = processPosSale({
         organizationId: organization.organizationId,
         branchId: activeBranchId,
         settingId: systemSettings?.settingId,
@@ -1072,6 +1073,14 @@ export function PosTerminalPage() {
         payments,
         idempotencyKey,
       });
+
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timeoutId = window.setTimeout(() => {
+          reject(new Error('Connection timed out while reaching server.'));
+        }, 15000);
+      });
+
+      const res = await Promise.race([salePromise, timeoutPromise]);
 
       const syntheticSale: Sale = {
         saleId: res.saleId,
@@ -1110,13 +1119,21 @@ export function PosTerminalPage() {
       if (shouldQueueOfflineError(err)) {
         queueSaleLocallyAndPrint(cust?.fullName, cust?.customerId);
       } else {
-        notify(
-          'error',
-          'Checkout Failed',
-          err instanceof Error ? err.message : 'Unable to complete transaction.'
-        );
+        let errorMessage = err instanceof Error ? err.message : 'Unable to complete transaction.';
+        if (errorMessage.trim().startsWith('{')) {
+          try {
+            const parsed = JSON.parse(errorMessage) as { error?: string };
+            if (parsed.error) errorMessage = parsed.error;
+          } catch {
+            // Keep original message
+          }
+        }
+        notify('error', 'Checkout Failed', errorMessage);
       }
     } finally {
+      if (timeoutId !== undefined) {
+        window.clearTimeout(timeoutId);
+      }
       setProcessingSale(false);
     }
   };
