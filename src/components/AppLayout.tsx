@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { MotionConfig, motion } from 'motion/react';
 import {
@@ -52,7 +52,7 @@ import { useToast } from '../contexts/ToastContext';
 import { sanitizeImageSrc } from '../lib/url';
 import { ROUTE_FEATURE_REQUIREMENTS } from '../lib/entitlements';
 import { formatDateTime, formatMoney } from '../lib/money';
-import { getOfflineSalesQueue } from '../lib/offlineQueue';
+import { getOfflineSalesQueue, OFFLINE_QUEUE_UPDATED_EVENT } from '../lib/offlineQueue';
 import { markNotificationRead } from '../services/auditService';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 
@@ -151,12 +151,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [switchingTenant, setSwitchingTenant] = useState(false);
   const [logoError, setLogoError] = useState(false);
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
+  const syncingOfflineQueueRef = useRef(false);
 
   const handleSyncOfflineQueue = useCallback(async () => {
     const orgId = organization?.organizationId;
-    if (!orgId || syncingOfflineQueue) return;
+    if (!orgId || syncingOfflineQueueRef.current) return;
     if (getOfflineSalesQueue(orgId).length === 0) return;
 
+    syncingOfflineQueueRef.current = true;
     setSyncingOfflineQueue(true);
     try {
       const res = await replayOfflineSalesQueue({
@@ -167,7 +169,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         notify(
           'success',
           'Offline Sales Synced',
-          `Synced ${res.syncedCount} queued checkout(s)${res.failedCount > 0 ? ` (${res.failedCount} failed)` : ''}.`
+          `Automatically synced ${res.syncedCount} queued checkout(s)${res.failedCount > 0 ? ` (${res.failedCount} failed)` : ''}.`
         );
       } else if (res.failedCount > 0) {
         notify(
@@ -177,22 +179,83 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         );
       }
     } finally {
+      syncingOfflineQueueRef.current = false;
       setSyncingOfflineQueue(false);
     }
-  }, [organization?.organizationId, systemSettings?.settingId, syncingOfflineQueue, notify]);
+  }, [organization?.organizationId, systemSettings?.settingId, notify]);
 
   useEffect(() => {
     const orgId = organization?.organizationId;
     if (!orgId) return;
-    const onOnline = () => {
-      void handleSyncOfflineQueue();
+
+    let pollInterval: number | null = null;
+    let reconnectTimer: number | null = null;
+
+    const stopPolling = () => {
+      if (pollInterval !== null) {
+        window.clearInterval(pollInterval);
+        pollInterval = null;
+      }
     };
+
+    const ensurePollingWhileQueued = () => {
+      const hasQueued = getOfflineSalesQueue(orgId).length > 0;
+      if (!hasQueued) {
+        stopPolling();
+        return;
+      }
+      if (pollInterval === null) {
+        pollInterval = window.setInterval(() => {
+          if (getOfflineSalesQueue(orgId).length === 0) {
+            stopPolling();
+            return;
+          }
+          if (navigator.onLine !== false) {
+            void handleSyncOfflineQueue();
+          }
+        }, 8000);
+      }
+    };
+
+    const triggerAutoSync = () => {
+      ensurePollingWhileQueued();
+      if (navigator.onLine !== false && getOfflineSalesQueue(orgId).length > 0) {
+        void handleSyncOfflineQueue();
+      }
+    };
+
+    const onOnline = () => {
+      triggerAutoSync();
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+      reconnectTimer = window.setTimeout(triggerAutoSync, 1500);
+    };
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === 'visible') {
+        triggerAutoSync();
+      }
+    };
+
+    const onQueueUpdated = () => {
+      ensurePollingWhileQueued();
+    };
+
     window.addEventListener('online', onOnline);
-    if (navigator.onLine && getOfflineSalesQueue(orgId).length > 0) {
-      void handleSyncOfflineQueue();
-    }
+    window.addEventListener('focus', onFocusOrVisible);
+    document.addEventListener('visibilitychange', onFocusOrVisible);
+    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, onQueueUpdated);
+    window.addEventListener('storage', onQueueUpdated);
+
+    triggerAutoSync();
+
     return () => {
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('focus', onFocusOrVisible);
+      document.removeEventListener('visibilitychange', onFocusOrVisible);
+      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, onQueueUpdated);
+      window.removeEventListener('storage', onQueueUpdated);
+      stopPolling();
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
     };
   }, [organization?.organizationId, handleSyncOfflineQueue]);
 
@@ -777,10 +840,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <OfflineSyncBanner
-          onSyncNow={handleSyncOfflineQueue}
-          syncing={syncingOfflineQueue}
-        />
+        <OfflineSyncBanner syncing={syncingOfflineQueue} />
 
         {entitlements &&
           (!entitlements.isOperational ||

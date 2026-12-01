@@ -38,10 +38,8 @@ export function PWAInstallButton() {
 }
 
 export function OfflineSyncBanner({
-  onSyncNow,
   syncing = false,
 }: {
-  onSyncNow?: () => Promise<void>;
   syncing?: boolean;
 }) {
   const { userProfile } = useAuth();
@@ -75,40 +73,36 @@ export function OfflineSyncBanner({
       <div className="flex items-center gap-2 font-medium">
         {!isOnline ? (
           <WifiOff className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+        ) : syncing ? (
+          <RefreshCw className="w-3.5 h-3.5 shrink-0 text-indigo-600 dark:text-indigo-400 animate-spin" />
         ) : (
           <Wifi className="w-3.5 h-3.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
         )}
         {!isOnline ? (
           <span>
             Offline Mode Active — POS catalog cached locally. Checkouts queue
-            safely and sync automatically on reconnect.
+            safely and auto-sync automatically once internet returns.
+          </span>
+        ) : syncing ? (
+          <span>
+            Connection restored — automatically syncing {queuedCount} queued POS
+            transaction{queuedCount === 1 ? '' : 's'}...
           </span>
         ) : (
           <span>
             {queuedCount} offline POS transaction{queuedCount === 1 ? '' : 's'}{' '}
-            queued for server sync.
+            queued — auto-syncing automatically when server connection is ready.
           </span>
         )}
       </div>
 
-      <div className="flex items-center gap-3 tabular-nums">
-        {queuedCount > 0 && (
+      {queuedCount > 0 && (
+        <div className="flex items-center gap-2 tabular-nums">
           <span className="font-mono font-semibold">
             {queuedCount} queued
           </span>
-        )}
-        {isOnline && queuedCount > 0 && onSyncNow && (
-          <button
-            type="button"
-            onClick={() => void onSyncNow()}
-            disabled={syncing}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white font-medium transition-colors cursor-pointer disabled:opacity-60"
-          >
-            <RefreshCw className={`w-3 h-3 ${syncing ? 'animate-spin' : ''}`} />
-            <span>{syncing ? 'Syncing...' : 'Sync Queue Now'}</span>
-          </button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
