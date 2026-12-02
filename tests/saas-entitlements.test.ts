@@ -441,6 +441,7 @@ function runSaasEntitlementTests() {
       'stock_transfers',
       'advanced_inventory',
       'purchasing',
+      'loyalty_credit',
       'advanced_analytics',
       'advanced_permissions',
       'audit_logs',
@@ -451,8 +452,13 @@ function runSaasEntitlementTests() {
   assert.equal(businessInc.includedFromPlanName, 'Professional');
   assert.deepEqual(
     businessInc.additionalFeatures.map((f) => f.key),
-    ['multi_business', 'warehouse_management', 'custom_branding', 'custom_reports']
+    ['multi_business', 'warehouse_management', 'wholesale_pricing', 'custom_branding', 'custom_reports']
   );
+
+  assert.equal(checkFeatureAccess(starterAtCap, 'loyalty_credit').allowed, false);
+  assert.equal(checkFeatureAccess(professionalEnt, 'loyalty_credit').allowed, true);
+  assert.equal(checkFeatureAccess(professionalEnt, 'wholesale_pricing').allowed, false);
+  assert.equal(checkFeatureAccess(businessEnt, 'wholesale_pricing').allowed, true);
 
   const entInc = getIncrementalPlanFeatures(enterprisePlan, DEFAULT_SAAS_PLANS);
   assert.equal(entInc.includedFromPlanName, 'Business');

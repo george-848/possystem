@@ -614,6 +614,7 @@ export function SupervisorPinModal({
   open,
   onClose,
   onVerified,
+  organizationId,
   pinHash,
   title = 'Supervisor Override Required',
   subtitle = 'Enter the store Supervisor / Manager Override PIN to authorize this action.',
@@ -621,6 +622,7 @@ export function SupervisorPinModal({
   open: boolean;
   onClose: () => void;
   onVerified: () => void;
+  organizationId: string;
   pinHash?: string;
   title?: string;
   subtitle?: string;
@@ -652,7 +654,7 @@ export function SupervisorPinModal({
     setChecking(true);
     setError(null);
     try {
-      const ok = await verifySupervisorPin(pin.trim(), pinHash);
+      const ok = await verifySupervisorPin(organizationId, pin.trim(), pinHash);
       if (!ok) {
         setError('Invalid Supervisor PIN. Please try again.');
         return;

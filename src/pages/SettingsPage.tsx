@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { BarcodePrintTab } from '../components/BarcodePrintTab';
 import { useAuth } from '../contexts/AuthContext';
+import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { fromMinorUnits, toMinorUnits } from '../lib/money';
 import { hashSupervisorPin } from '../lib/pinHash';
@@ -32,9 +33,12 @@ interface ArchStage {
 
 export default function SettingsPage() {
   const { organization, systemSettings, hasPermission } = useAuth();
+  const { hasFeature } = useEntitlements();
   const { notify } = useToast();
 
   const canManage = hasPermission('settings.manage');
+  const loyaltyPlanEnabled = hasFeature('loyalty_credit');
+  const accountingPlanEnabled = hasFeature('accounting_hr_assets');
 
   const [tab, setTab] = useState<'org' | 'pos' | 'whatsapp' | 'barcode' | 'architecture'>('org');
   const [saving, setSaving] = useState(false);
@@ -273,11 +277,18 @@ export default function SettingsPage() {
         nextPinHash = await hashSupervisorPin(organization.organizationId, supervisorPinInput.trim());
       }
 
-      const loyaltyEarnRateBps = Math.max(
-        0,
-        Math.min(5000, Math.round((Number.parseFloat(loyaltyEarnPctStr || '0') || 0) * 100))
-      );
-      const loyaltyPointValueMinor = Math.max(0, toMinorUnits(loyaltyPointValueStr || '0'));
+      const loyaltyEarnRateBps = loyaltyPlanEnabled
+        ? Math.max(
+            0,
+            Math.min(5000, Math.round((Number.parseFloat(loyaltyEarnPctStr || '0') || 0) * 100))
+          )
+        : (systemSettings.loyaltyEarnRateBps ?? 200);
+      const loyaltyPointValueMinor = loyaltyPlanEnabled
+        ? Math.max(0, toMinorUnits(loyaltyPointValueStr || '0'))
+        : (systemSettings.loyaltyPointValueMinor ?? 10);
+      const nextAutoPostAccounting = accountingPlanEnabled
+        ? autoPostAccounting
+        : Boolean(systemSettings.autoPostAccounting);
 
       await updateSystemSettings(systemSettings.settingId, organization.organizationId, {
         receiptHeader: receiptHeader.trim() || `${organization.businessName} Receipt`,
@@ -296,7 +307,7 @@ export default function SettingsPage() {
         ...(nextPinHash !== undefined ? { supervisorOverridePinHash: nextPinHash } : {}),
         loyaltyEarnRateBps,
         loyaltyPointValueMinor,
-        autoPostAccounting,
+        autoPostAccounting: nextAutoPostAccounting,
       });
       setSupervisorPinInput('');
       setClearSupervisorPin(false);
@@ -985,45 +996,63 @@ export default function SettingsPage() {
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Loyalty Earn Rate (% of Spend)
+                  {!loyaltyPlanEnabled && (
+                    <span className="ml-1.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                      (Pro+)
+                    </span>
+                  )}
                 </label>
                 <input
                   type="number"
                   step="0.25"
                   min="0"
                   max="50"
-                  disabled={!canManage}
+                  disabled={!canManage || !loyaltyPlanEnabled}
                   value={loyaltyEarnPctStr}
                   onChange={(e) => setLoyaltyEarnPctStr(e.target.value)}
-                  className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
+                  className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 disabled:opacity-60"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  Set 0% to pause earning points.
+                  {loyaltyPlanEnabled
+                    ? 'Set 0% to pause earning points.'
+                    : 'Upgrade to Professional+ to configure loyalty points earning.'}
                 </p>
               </div>
 
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                   Value per Loyalty Point ({currencySymbol})
+                  {!loyaltyPlanEnabled && (
+                    <span className="ml-1.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                      (Pro+)
+                    </span>
+                  )}
                 </label>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
-                  disabled={!canManage}
+                  disabled={!canManage || !loyaltyPlanEnabled}
                   value={loyaltyPointValueStr}
                   onChange={(e) => setLoyaltyPointValueStr(e.target.value)}
-                  className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
+                  className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 disabled:opacity-60"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  Discount granted per redeemed point.
+                  {loyaltyPlanEnabled
+                    ? 'Discount granted per redeemed point.'
+                    : 'Upgrade to Professional+ to configure loyalty point redemptions.'}
                 </p>
               </div>
             </div>
 
-            <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 text-xs text-slate-800 dark:text-slate-200 cursor-pointer">
+            <label
+              className={`flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 text-xs text-slate-800 dark:text-slate-200 ${
+                canManage && accountingPlanEnabled ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'
+              }`}
+            >
               <input
                 type="checkbox"
-                disabled={!canManage}
+                disabled={!canManage || !accountingPlanEnabled}
                 checked={autoPostAccounting}
                 onChange={(e) => setAutoPostAccounting(e.target.checked)}
                 className="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600"
@@ -1031,6 +1060,11 @@ export default function SettingsPage() {
               <span>
                 <span className="font-semibold text-slate-900 dark:text-slate-100 block">
                   Auto-Sync Operational Journals in Accounting Workspace
+                  {!accountingPlanEnabled && (
+                    <span className="ml-1.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                      (Enterprise+)
+                    </span>
+                  )}
                 </span>
                 <span className="block text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                   Automatically posts balanced double-entry journals for completed sales, approved expenses, received POs, and paid payroll when opening Accounting.

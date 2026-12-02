@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Save, ShieldCheck, Trash2, UserCog } from 'lucide-react';
+import { Plus, RefreshCw, Save, ShieldCheck, Trash2, UserCog } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
-import { PERMISSION_CATALOG } from '../lib/permissions';
+import { DEFAULT_ROLE_PRESETS, PERMISSION_CATALOG } from '../lib/permissions';
 import {
   createRole,
   deleteUnusedRole,
@@ -85,6 +85,43 @@ export default function RolesPermissionsPage() {
   };
 
   const dirtyRoleIds = Object.keys(draftRolePerms);
+
+  const rolesMissingNewDefaults = useMemo(() => {
+    const orgId = organization?.organizationId;
+    const updates: Array<{ role: Role; missingPermissions: string[] }> = [];
+    for (const role of roles) {
+      const preset = DEFAULT_ROLE_PRESETS.find(
+        (p) => role.roleId === p.roleId || (orgId && role.roleId === `${orgId}_${p.roleId}`)
+      );
+      if (!preset) continue;
+      const existing = new Set(role.permissions || []);
+      const missing = preset.permissions.filter((perm) => !existing.has(perm));
+      if (missing.length > 0) {
+        updates.push({ role, missingPermissions: missing });
+      }
+    }
+    return updates;
+  }, [roles, organization?.organizationId]);
+
+  const handleSyncRoleDefaults = async () => {
+    if (!organization || !canEditRole || rolesMissingNewDefaults.length === 0) return;
+    setSavingMatrix(true);
+    try {
+      for (const { role, missingPermissions } of rolesMissingNewDefaults) {
+        const merged = Array.from(new Set([...(role.permissions || []), ...missingPermissions]));
+        await updateRole(role.roleId, organization.organizationId, { permissions: merged });
+      }
+      notify(
+        'success',
+        'Role Defaults Synced',
+        `Added new module permissions to ${rolesMissingNewDefaults.length} built-in role(s) without overwriting custom rules.`
+      );
+    } catch (err) {
+      notify('error', 'Sync Failed', err instanceof Error ? err.message : 'Unable to sync default role permissions.');
+    } finally {
+      setSavingMatrix(false);
+    }
+  };
 
   const handleSaveMatrix = async () => {
     if (!organization || dirtyRoleIds.length === 0) return;
@@ -217,10 +254,22 @@ export default function RolesPermissionsPage() {
             Roles & Access Control Matrix
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Configure organization & branch role policies across all 52 granular permissions and user overrides.
+            Configure organization &amp; branch role policies across all {PERMISSION_CATALOG.length} granular permissions and user overrides.
           </p>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {rolesMissingNewDefaults.length > 0 && canEditRole && (
+            <button
+              type="button"
+              disabled={savingMatrix}
+              onClick={() => void handleSyncRoleDefaults()}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-xs font-semibold whitespace-nowrap disabled:opacity-50"
+              title="Add newly released default module permissions to built-in roles without removing custom choices"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+              Sync New Role Defaults ({rolesMissingNewDefaults.length})
+            </button>
+          )}
           {dirtyRoleIds.length > 0 && canEditRole && (
             <button
               type="button"

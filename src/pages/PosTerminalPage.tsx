@@ -102,7 +102,7 @@ export function PosTerminalPage() {
     hasPermission,
   } = useAuth();
   const { products, categories, branchInventory, customers, cashSessions, sales } = useData();
-  const { terminals, entitlements, entitlementsLoading, memberships } = useEntitlements();
+  const { terminals, entitlements, entitlementsLoading, memberships, hasFeature } = useEntitlements();
   const { notify } = useToast();
 
   const branchTerminals = useMemo(
@@ -131,10 +131,11 @@ export function PosTerminalPage() {
   const [storeCreditInput, setStoreCreditInput] = useState('0');
   const [allowCreditSale, setAllowCreditSale] = useState(false);
   const [discountOverrideGranted, setDiscountOverrideGranted] = useState(false);
+  const [wholesaleOverrideGranted, setWholesaleOverrideGranted] = useState(false);
   const [creditOverrideGranted, setCreditOverrideGranted] = useState(false);
   const [overrideApprovedBy, setOverrideApprovedBy] = useState('');
   const [pinModalContext, setPinModalContext] = useState<{
-    reason: 'discount' | 'credit';
+    reason: 'discount' | 'credit' | 'wholesale' | 'credit_sale';
     title: string;
     subtitle: string;
   } | null>(null);
@@ -231,6 +232,16 @@ export function PosTerminalPage() {
     [userProfile, userRole, organization, memberships]
   );
 
+  const wholesalePlanEnabled = hasFeature('wholesale_pricing');
+  const loyaltyCreditPlanEnabled = hasFeature('loyalty_credit');
+  const canSwitchWholesale =
+    wholesalePlanEnabled &&
+    (hasPermission('sales.wholesale') || hasPermission('sales.approve') || isOwnerOrSuperAdmin);
+  const canCreditSaleRole =
+    loyaltyCreditPlanEnabled &&
+    (hasPermission('sales.credit') || hasPermission('sales.approve') || isOwnerOrSuperAdmin);
+  const canBypassLimitsDirectly = hasPermission('sales.approve') || isOwnerOrSuperAdmin;
+
   const activeCashSession = useMemo(() => {
     const branchOpen = cashSessions.filter(
       (c) => c.branchId === activeBranchId && c.status === 'open'
@@ -285,14 +296,42 @@ export function PosTerminalPage() {
     [activeBranchId, getUnitPriceForTier]
   );
 
+  const handleSelectPriceTier = (nextTier: PriceTier) => {
+    if (nextTier === 'retail') {
+      applyPriceTierToCart('retail');
+      return;
+    }
+    if (!wholesalePlanEnabled) {
+      notify(
+        'info',
+        'Business Plan Feature',
+        'Wholesale & tiered pricing requires the Business plan or higher.'
+      );
+      return;
+    }
+    const customerIsWholesale = selectedCustomer?.priceTier === 'wholesale';
+    if (!canSwitchWholesale && !wholesaleOverrideGranted && !customerIsWholesale) {
+      setPinModalContext({
+        reason: 'wholesale',
+        title: 'Wholesale Pricing Override',
+        subtitle:
+          'Cashiers require Supervisor PIN authorization to manually switch a retail order to wholesale prices.',
+      });
+      return;
+    }
+    applyPriceTierToCart('wholesale');
+  };
+
   useEffect(() => {
-    const nextTier: PriceTier = selectedCustomer?.priceTier === 'wholesale' ? 'wholesale' : 'retail';
+    const nextTier: PriceTier =
+      wholesalePlanEnabled && selectedCustomer?.priceTier === 'wholesale' ? 'wholesale' : 'retail';
     applyPriceTierToCart(nextTier);
     setLoyaltyPointsInput('0');
     setStoreCreditInput('0');
     setAllowCreditSale(false);
     setCreditOverrideGranted(false);
-  }, [selectedCustomerId, selectedCustomer?.priceTier, applyPriceTierToCart]);
+    setWholesaleOverrideGranted(false);
+  }, [selectedCustomerId, selectedCustomer?.priceTier, wholesalePlanEnabled, applyPriceTierToCart]);
 
   // Sync parked/held orders for current organization + branch
   useEffect(() => {
@@ -810,11 +849,18 @@ export function PosTerminalPage() {
 
   const availableLoyaltyPoints = Math.max(0, selectedCustomer?.loyaltyPoints ?? 0);
   const reqLoyaltyPoints = useMemo(() => {
-    if (!selectedCustomer || loyaltyPointValueMinor <= 0) return 0;
+    if (!loyaltyCreditPlanEnabled || !selectedCustomer || loyaltyPointValueMinor <= 0) return 0;
     const raw = Math.max(0, Number.parseInt(loyaltyPointsInput || '0', 10) || 0);
     const maxRedeemableForTotal = Math.ceil(totals.totalMinor / loyaltyPointValueMinor);
     return Math.min(raw, availableLoyaltyPoints, maxRedeemableForTotal);
-  }, [selectedCustomer, loyaltyPointValueMinor, loyaltyPointsInput, availableLoyaltyPoints, totals.totalMinor]);
+  }, [
+    loyaltyCreditPlanEnabled,
+    selectedCustomer,
+    loyaltyPointValueMinor,
+    loyaltyPointsInput,
+    availableLoyaltyPoints,
+    totals.totalMinor,
+  ]);
 
   const loyaltyDiscountMinor = useMemo(() => {
     if (reqLoyaltyPoints <= 0 || loyaltyPointValueMinor <= 0) return 0;
@@ -1037,13 +1083,35 @@ export function PosTerminalPage() {
       return;
     }
 
-    if (needsCreditOverride) {
+    if (allowCreditSale && remainingDueMinor > 0 && !loyaltyCreditPlanEnabled) {
+      notify('error', 'Upgrade Required', 'Customer credit sales require the Professional plan or higher.');
+      return;
+    }
+
+    if (allowCreditSale && remainingDueMinor > 0 && !canCreditSaleRole && !creditOverrideGranted) {
       setPinModalContext({
-        reason: 'credit',
-        title: 'Credit Limit Override Required',
-        subtitle: `Customer credit limit is ${formatMoney(customerCreditLimitMinor, sym)}. Enter Supervisor PIN to allow ${formatMoney(creditShortfallMinor, sym)} credit.`,
+        reason: 'credit_sale',
+        title: 'Credit Sale Authorization Required',
+        subtitle: `Enter Supervisor PIN to allow ${cust?.fullName || 'this customer'} to buy ${formatMoney(remainingDueMinor, sym)} on credit.`,
       });
       return;
+    }
+
+    let resolvedOverrideApprovedBy = overrideApprovedBy;
+    if (needsCreditOverride) {
+      if (canBypassLimitsDirectly) {
+        resolvedOverrideApprovedBy =
+          resolvedOverrideApprovedBy || `Direct Override (${userProfile.fullName})`;
+        setCreditOverrideGranted(true);
+        setOverrideApprovedBy(resolvedOverrideApprovedBy);
+      } else {
+        setPinModalContext({
+          reason: 'credit',
+          title: 'Credit Limit Override Required',
+          subtitle: `Customer credit limit is ${formatMoney(customerCreditLimitMinor, sym)}. Enter Supervisor PIN to allow ${formatMoney(creditShortfallMinor, sym)} credit.`,
+        });
+        return;
+      }
     }
 
     if (!allowCreditSale && totalTenderedMinor < netPayableDueMinor) {
@@ -1175,6 +1243,7 @@ export function PosTerminalPage() {
       setStoreCreditInput('0');
       setAllowCreditSale(false);
       setDiscountOverrideGranted(false);
+      setWholesaleOverrideGranted(false);
       setCreditOverrideGranted(false);
       setOverrideApprovedBy('');
       setShowPayment(false);
@@ -1214,7 +1283,7 @@ export function PosTerminalPage() {
         loyaltyPointsUsed: reqLoyaltyPoints > 0 ? reqLoyaltyPoints : undefined,
         storeCreditUsedMinor: appliedStoreCreditMinor > 0 ? appliedStoreCreditMinor : undefined,
         allowCreditSale: allowCreditSale && Boolean(cust),
-        overrideApprovedBy: overrideApprovedBy || undefined,
+        overrideApprovedBy: resolvedOverrideApprovedBy || undefined,
         orderDiscountMinor,
         items: cart.map((c) => ({
           productId: c.product.productId,
@@ -1286,6 +1355,7 @@ export function PosTerminalPage() {
       setStoreCreditInput('0');
       setAllowCreditSale(false);
       setDiscountOverrideGranted(false);
+      setWholesaleOverrideGranted(false);
       setCreditOverrideGranted(false);
       setOverrideApprovedBy('');
       setShowPayment(false);
@@ -1788,6 +1858,7 @@ export function PosTerminalPage() {
                   setStoreCreditInput('0');
                   setAllowCreditSale(false);
                   setDiscountOverrideGranted(false);
+                  setWholesaleOverrideGranted(false);
                   setCreditOverrideGranted(false);
                   setOverrideApprovedBy('');
                 }}
@@ -1804,22 +1875,36 @@ export function PosTerminalPage() {
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Price Tier
+              {!wholesalePlanEnabled && (
+                <span className="ml-1 text-[10px] text-slate-400 dark:text-slate-500">(Business+)</span>
+              )}
             </span>
             <div className="inline-flex rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5">
-              {(['retail', 'wholesale'] as const).map((tier) => (
-                <button
-                  key={tier}
-                  type="button"
-                  onClick={() => applyPriceTierToCart(tier)}
-                  className={`px-2.5 py-0.5 text-[11px] font-semibold rounded capitalize transition-colors ${
-                    priceTier === tier
-                      ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
-                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
-                  }`}
-                >
-                  {tier}
-                </button>
-              ))}
+              {(['retail', 'wholesale'] as const).map((tier) => {
+                const lockedByPlan = tier === 'wholesale' && !wholesalePlanEnabled;
+                return (
+                  <button
+                    key={tier}
+                    type="button"
+                    disabled={lockedByPlan}
+                    title={
+                      lockedByPlan
+                        ? 'Wholesale pricing tier requires the Business plan or higher'
+                        : tier === 'wholesale' && !canSwitchWholesale && selectedCustomer?.priceTier !== 'wholesale'
+                          ? 'Requires Wholesale permission or Supervisor PIN'
+                          : undefined
+                    }
+                    onClick={() => handleSelectPriceTier(tier)}
+                    className={`px-2.5 py-0.5 text-[11px] font-semibold rounded capitalize transition-colors disabled:opacity-45 disabled:cursor-not-allowed ${
+                      priceTier === tier
+                        ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    {tier}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -2015,7 +2100,21 @@ export function PosTerminalPage() {
                     <span className="text-[10px] text-slate-400 dark:text-slate-500">
                       Max {maxDiscountPct}% ({formatMoney(maxOrderDiscountMinor, sym)})
                     </span>
-                    {!discountOverrideGranted && systemSettings?.supervisorOverridePinHash && (
+                    {!discountOverrideGranted && canBypassLimitsDirectly && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDiscountOverrideGranted(true);
+                          setOverrideApprovedBy(`Direct Override (${userProfile?.fullName || 'Supervisor'})`);
+                          notify('success', 'Discount Cap Unlocked', 'You can apply up to 100% discount on this sale.');
+                        }}
+                        className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-indigo-700 dark:text-indigo-400 hover:underline"
+                      >
+                        <ShieldCheck className="w-3 h-3" />
+                        Bypass Cap
+                      </button>
+                    )}
+                    {!discountOverrideGranted && !canBypassLimitsDirectly && systemSettings?.supervisorOverridePinHash && (
                       <button
                         type="button"
                         onClick={() =>
@@ -2056,9 +2155,12 @@ export function PosTerminalPage() {
             </div>
           )}
 
-          {selectedCustomer && cart.length > 0 && (availableLoyaltyPoints > 0 && loyaltyPointValueMinor > 0 || availableStoreCreditMinor > 0) && (
+          {selectedCustomer &&
+            cart.length > 0 &&
+            ((loyaltyCreditPlanEnabled && availableLoyaltyPoints > 0 && loyaltyPointValueMinor > 0) ||
+              availableStoreCreditMinor > 0) && (
             <div className="space-y-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-800">
-              {availableLoyaltyPoints > 0 && loyaltyPointValueMinor > 0 && (
+              {loyaltyCreditPlanEnabled && availableLoyaltyPoints > 0 && loyaltyPointValueMinor > 0 && (
                 <div className="flex items-center justify-between text-xs gap-2">
                   <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1">
                     <Award className="w-3 h-3 text-amber-600 dark:text-amber-400" />
@@ -2167,7 +2269,11 @@ export function PosTerminalPage() {
             </span>
           </div>
 
-          {selectedCustomer && loyaltyEarnRateBps > 0 && loyaltyPointValueMinor > 0 && netPayableDueMinor > 0 && (
+          {loyaltyCreditPlanEnabled &&
+            selectedCustomer &&
+            loyaltyEarnRateBps > 0 &&
+            loyaltyPointValueMinor > 0 &&
+            netPayableDueMinor > 0 && (
             <p className="text-[11px] text-amber-700 dark:text-amber-400 font-mono tabular-nums">
               Est. Loyalty Earned: +{Math.floor((netPayableDueMinor * loyaltyEarnRateBps) / (10000 * loyaltyPointValueMinor))} pts
             </p>
@@ -2390,10 +2496,17 @@ export function PosTerminalPage() {
               </p>
             )}
 
-            {selectedCustomer && (
+            {selectedCustomer && loyaltyCreditPlanEnabled && (
               <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2">
                 <label className="flex items-center justify-between gap-2 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
-                  <span>Allow Customer Credit / Pay Later for remaining balance</span>
+                  <span>
+                    Allow Customer Credit / Pay Later for remaining balance
+                    {!canCreditSaleRole && !creditOverrideGranted && (
+                      <span className="ml-1.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                        (Requires Supervisor PIN)
+                      </span>
+                    )}
+                  </span>
                   <input
                     type="checkbox"
                     checked={allowCreditSale}
@@ -2412,22 +2525,56 @@ export function PosTerminalPage() {
                     </span>
                   </div>
                 )}
-                {needsCreditOverride && (
+                {allowCreditSale && remainingDueMinor > 0 && !canCreditSaleRole && !creditOverrideGranted && (
                   <div className="flex items-center justify-between gap-2 p-2 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-200">
-                    <span>Credit limit exceeded. Supervisor PIN override required.</span>
+                    <span>Credit sales require Customer Credit permission or Supervisor PIN.</span>
                     <button
                       type="button"
                       onClick={() =>
                         setPinModalContext({
-                          reason: 'credit',
-                          title: 'Credit Limit Override',
-                          subtitle: `Authorize ${formatMoney(creditShortfallMinor, sym)} credit above customer limit of ${formatMoney(customerCreditLimitMinor, sym)}.`,
+                          reason: 'credit_sale',
+                          title: 'Credit Sale Authorization',
+                          subtitle: `Authorize selling ${formatMoney(remainingDueMinor, sym)} on credit to ${selectedCustomer.fullName}.`,
                         })
                       }
                       className="px-2 py-1 rounded bg-amber-600 text-white font-semibold hover:bg-amber-700 whitespace-nowrap"
                     >
                       Enter PIN
                     </button>
+                  </div>
+                )}
+                {needsCreditOverride && (canCreditSaleRole || creditOverrideGranted) && (
+                  <div className="flex items-center justify-between gap-2 p-2 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-200">
+                    <span>
+                      Credit limit exceeded. {canBypassLimitsDirectly ? 'Supervisor approval required.' : 'Supervisor PIN override required.'}
+                    </span>
+                    {canBypassLimitsDirectly ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCreditOverrideGranted(true);
+                          setOverrideApprovedBy(`Direct Override (${userProfile?.fullName || 'Supervisor'})`);
+                          notify('success', 'Credit Override Approved', 'Above-limit credit authorized for this order.');
+                        }}
+                        className="px-2 py-1 rounded bg-indigo-600 text-white font-semibold hover:bg-indigo-700 whitespace-nowrap"
+                      >
+                        Approve Above Limit
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPinModalContext({
+                            reason: 'credit',
+                            title: 'Credit Limit Override',
+                            subtitle: `Authorize ${formatMoney(creditShortfallMinor, sym)} credit above customer limit of ${formatMoney(customerCreditLimitMinor, sym)}.`,
+                          })
+                        }
+                        className="px-2 py-1 rounded bg-amber-600 text-white font-semibold hover:bg-amber-700 whitespace-nowrap"
+                      >
+                        Enter PIN
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
@@ -2463,7 +2610,7 @@ export function PosTerminalPage() {
                 disabled={
                   processingSale ||
                   (!allowCreditSale && totalTenderedMinor < netPayableDueMinor) ||
-                  needsCreditOverride
+                  (needsCreditOverride && !canBypassLimitsDirectly)
                 }
                 onClick={() => void handleCompleteSale()}
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50"
@@ -2645,6 +2792,7 @@ export function PosTerminalPage() {
       <SupervisorPinModal
         open={Boolean(pinModalContext)}
         onClose={() => setPinModalContext(null)}
+        organizationId={organization?.organizationId || ''}
         pinHash={systemSettings?.supervisorOverridePinHash}
         title={pinModalContext?.title}
         subtitle={pinModalContext?.subtitle}
@@ -2654,9 +2802,13 @@ export function PosTerminalPage() {
           if (pinModalContext?.reason === 'discount') {
             setDiscountOverrideGranted(true);
             notify('success', 'Discount Override Unlocked', 'Discount limit raised to 100% for this sale.');
-          } else if (pinModalContext?.reason === 'credit') {
+          } else if (pinModalContext?.reason === 'wholesale') {
+            setWholesaleOverrideGranted(true);
+            applyPriceTierToCart('wholesale');
+            notify('success', 'Wholesale Pricing Unlocked', 'Wholesale pricing enabled for this order.');
+          } else if (pinModalContext?.reason === 'credit_sale' || pinModalContext?.reason === 'credit') {
             setCreditOverrideGranted(true);
-            notify('success', 'Credit Override Unlocked', 'Credit limit override approved for this sale.');
+            notify('success', 'Credit Override Unlocked', 'Customer credit sale approved for this order.');
           }
         }}
       />

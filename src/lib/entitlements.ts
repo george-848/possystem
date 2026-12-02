@@ -50,9 +50,9 @@ export const FEATURE_CATALOG: FeatureDefinition[] = [
   },
   {
     key: 'advanced_inventory',
-    label: 'Low-Stock Alerts, Stock Audits & Bulk Import',
+    label: 'Low-Stock Alerts, Cycle Counts & Bulk Import',
     description:
-      'Automated low-stock alerts, bulk CSV/Excel catalog import, barcode printing, and batch stock counts.',
+      'Automated low-stock alerts, bulk CSV/Excel catalog import, barcode printing, and barcode cycle count stocktakes with supervisor approval.',
     minimumPlan: 'professional',
   },
   {
@@ -60,6 +60,13 @@ export const FEATURE_CATALOG: FeatureDefinition[] = [
     label: 'Suppliers, Purchase Orders & Expense Tracking',
     description:
       'Supplier directory, PO approvals, goods receiving workflows, and branch expense tracking.',
+    minimumPlan: 'professional',
+  },
+  {
+    key: 'loyalty_credit',
+    label: 'Loyalty Points & Customer Credit Accounts',
+    description:
+      'Customer loyalty points earn/redeem rules, credit limits, pay-later sales, and credit repayment ledgers.',
     minimumPlan: 'professional',
   },
   {
@@ -98,6 +105,13 @@ export const FEATURE_CATALOG: FeatureDefinition[] = [
     minimumPlan: 'business',
   },
   {
+    key: 'wholesale_pricing',
+    label: 'Wholesale & Tiered Pricing',
+    description:
+      'Product wholesale pricing, wholesale customer account tiers, and POS retail/wholesale price switching.',
+    minimumPlan: 'business',
+  },
+  {
     key: 'custom_branding',
     label: 'Custom Invoice/Receipt Templates & Branding',
     description:
@@ -115,7 +129,7 @@ export const FEATURE_CATALOG: FeatureDefinition[] = [
     key: 'accounting_hr_assets',
     label: 'Accounting, HR/Payroll & Asset Modules',
     description:
-      'Enterprise suite entitlements for double-entry accounting, HR/payroll, and fixed asset tracking.',
+      'Enterprise suite entitlements for double-entry accounting, automated ledger journal sync, HR/payroll, and fixed asset tracking.',
     minimumPlan: 'enterprise',
   },
   {
@@ -176,6 +190,7 @@ const PROFESSIONAL_FEATURES: FeatureKey[] = [
   'stock_transfers',
   'advanced_inventory',
   'purchasing',
+  'loyalty_credit',
   'advanced_analytics',
   'advanced_permissions',
   'audit_logs',
@@ -185,6 +200,7 @@ const BUSINESS_FEATURES: FeatureKey[] = [
   ...PROFESSIONAL_FEATURES,
   'multi_business',
   'warehouse_management',
+  'wholesale_pricing',
   'custom_branding',
   'custom_reports',
 ];
@@ -225,7 +241,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     name: 'Professional',
     tagline: 'For growing multi-branch shops & teams',
     description:
-      'Up to 3 locations, 15 users, stock transfers, low-stock alerts, suppliers & POs, advanced analytics, roles & activity logs.',
+      'Up to 3 locations, 15 users, stock transfers, cycle counts, loyalty & credit accounts, suppliers & POs, advanced analytics, roles & activity logs.',
     currency: 'GHS',
     monthlyPriceMinor: 15000, // GH₵150.00 / mo
     annualPriceMinor: 150000, // GH₵1,500.00 / yr (~2 months free)
@@ -247,7 +263,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     name: 'Business',
     tagline: 'For multi-branch operations & wholesale',
     description:
-      'Up to 5 locations, 25 users, multi-business support, warehouse controls, custom branding, custom reports & dedicated success manager.',
+      'Up to 5 locations, 25 users, wholesale pricing tiers, multi-business support, warehouse controls, custom branding & custom reports.',
     currency: 'GHS',
     monthlyPriceMinor: 25000, // GH₵250.00 / mo
     annualPriceMinor: 250000, // GH₵2,500.00 / yr (~2 months free)
@@ -269,7 +285,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     name: 'Enterprise',
     tagline: 'For large businesses & multi-department chains',
     description:
-      'Up to 10 locations, 50 users, Accounting, HR & Payroll, Asset Management, 1 Online Storefront, ERP webhooks, and 24/7 phone support.',
+      'Up to 10 locations, 50 users, Double-Entry Accounting & Auto-Sync, HR & Payroll, Asset Management, 1 Online Storefront, ERP webhooks & 24/7 support.',
     currency: 'GHS',
     monthlyPriceMinor: 50000, // GH₵500.00 / mo
     annualPriceMinor: 500000, // GH₵5,000.00 / yr (~2 months free)

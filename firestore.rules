@@ -1555,6 +1555,8 @@ service cloud.firestore {
       allow create: if isValidId(customerId) && isVerifiedOrProvisionedUser() && isValidCustomer(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasBranchPermission(incoming().organizationId, incoming().branchId, 'customers.create') &&
+        ((!('priceTier' in incoming()) || incoming().priceTier == 'retail') || hasPermission(incoming().organizationId, 'customers.edit')) &&
+        ((!('creditLimitMinor' in incoming()) || incoming().creditLimitMinor == 0) || hasPermission(incoming().organizationId, 'customers.edit')) &&
         incoming().customerId == customerId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
@@ -2554,7 +2556,7 @@ service cloud.firestore {
       allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId;
       allow create: if isValidId(stocktakeId) && isVerifiedOrProvisionedUser() && isValidStocktake(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
-        hasBranchPermission(incoming().organizationId, incoming().branchId, 'inventory.adjust') &&
+        hasAnyBranchPermission(incoming().organizationId, incoming().branchId, ['inventory.stocktake', 'inventory.adjust']) &&
         incoming().stocktakeId == stocktakeId &&
         incoming().createdBy == request.auth.uid &&
         incoming().createdAt == request.time &&
@@ -2569,11 +2571,11 @@ service cloud.firestore {
         !(existing().status in ['approved', 'rejected']) && (
           (
             incoming().status in ['in_progress', 'pending_approval'] &&
-            hasBranchPermission(existing().organizationId, existing().branchId, 'inventory.adjust') &&
+            hasAnyBranchPermission(existing().organizationId, existing().branchId, ['inventory.stocktake', 'inventory.adjust']) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['items', 'totalExpectedQty', 'totalCountedQty', 'totalVarianceQty', 'varianceValueMinor', 'status', 'notes', 'updatedAt'])
           ) || (
             incoming().status in ['approved', 'rejected'] &&
-            hasAnyBranchPermission(existing().organizationId, existing().branchId, ['inventory.approve', 'inventory.adjust']) &&
+            hasBranchPermission(existing().organizationId, existing().branchId, 'inventory.approve') &&
             incoming().diff(existing()).affectedKeys().hasOnly(['items', 'totalExpectedQty', 'totalCountedQty', 'totalVarianceQty', 'varianceValueMinor', 'status', 'approvedBy', 'notes', 'updatedAt'])
           )
         );

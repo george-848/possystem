@@ -2,6 +2,7 @@
 import "dotenv/config";
 import express from "express";
 import fs2 from "fs";
+import http from "http";
 import path2 from "path";
 import { createServer as createViteServer } from "vite";
 
@@ -103,14 +104,20 @@ var FEATURE_CATALOG = [
   },
   {
     key: "advanced_inventory",
-    label: "Low-Stock Alerts, Stock Audits & Bulk Import",
-    description: "Automated low-stock alerts, bulk CSV/Excel catalog import, barcode printing, and batch stock counts.",
+    label: "Low-Stock Alerts, Cycle Counts & Bulk Import",
+    description: "Automated low-stock alerts, bulk CSV/Excel catalog import, barcode printing, and barcode cycle count stocktakes with supervisor approval.",
     minimumPlan: "professional"
   },
   {
     key: "purchasing",
     label: "Suppliers, Purchase Orders & Expense Tracking",
     description: "Supplier directory, PO approvals, goods receiving workflows, and branch expense tracking.",
+    minimumPlan: "professional"
+  },
+  {
+    key: "loyalty_credit",
+    label: "Loyalty Points & Customer Credit Accounts",
+    description: "Customer loyalty points earn/redeem rules, credit limits, pay-later sales, and credit repayment ledgers.",
     minimumPlan: "professional"
   },
   {
@@ -144,6 +151,12 @@ var FEATURE_CATALOG = [
     minimumPlan: "business"
   },
   {
+    key: "wholesale_pricing",
+    label: "Wholesale & Tiered Pricing",
+    description: "Product wholesale pricing, wholesale customer account tiers, and POS retail/wholesale price switching.",
+    minimumPlan: "business"
+  },
+  {
     key: "custom_branding",
     label: "Custom Invoice/Receipt Templates & Branding",
     description: "Custom receipt templates, domain branding, and tailored white-label business presentation.",
@@ -158,7 +171,7 @@ var FEATURE_CATALOG = [
   {
     key: "accounting_hr_assets",
     label: "Accounting, HR/Payroll & Asset Modules",
-    description: "Enterprise suite entitlements for double-entry accounting, HR/payroll, and fixed asset tracking.",
+    description: "Enterprise suite entitlements for double-entry accounting, automated ledger journal sync, HR/payroll, and fixed asset tracking.",
     minimumPlan: "enterprise"
   },
   {
@@ -210,6 +223,7 @@ var PROFESSIONAL_FEATURES = [
   "stock_transfers",
   "advanced_inventory",
   "purchasing",
+  "loyalty_credit",
   "advanced_analytics",
   "advanced_permissions",
   "audit_logs"
@@ -218,6 +232,7 @@ var BUSINESS_FEATURES = [
   ...PROFESSIONAL_FEATURES,
   "multi_business",
   "warehouse_management",
+  "wholesale_pricing",
   "custom_branding",
   "custom_reports"
 ];
@@ -256,7 +271,7 @@ var DEFAULT_SAAS_PLANS = [
     planId: "professional",
     name: "Professional",
     tagline: "For growing multi-branch shops & teams",
-    description: "Up to 3 locations, 15 users, stock transfers, low-stock alerts, suppliers & POs, advanced analytics, roles & activity logs.",
+    description: "Up to 3 locations, 15 users, stock transfers, cycle counts, loyalty & credit accounts, suppliers & POs, advanced analytics, roles & activity logs.",
     currency: "GHS",
     monthlyPriceMinor: 15e3,
     // GH₵150.00 / mo
@@ -279,7 +294,7 @@ var DEFAULT_SAAS_PLANS = [
     planId: "business",
     name: "Business",
     tagline: "For multi-branch operations & wholesale",
-    description: "Up to 5 locations, 25 users, multi-business support, warehouse controls, custom branding, custom reports & dedicated success manager.",
+    description: "Up to 5 locations, 25 users, wholesale pricing tiers, multi-business support, warehouse controls, custom branding & custom reports.",
     currency: "GHS",
     monthlyPriceMinor: 25e3,
     // GH₵250.00 / mo
@@ -302,7 +317,7 @@ var DEFAULT_SAAS_PLANS = [
     planId: "enterprise",
     name: "Enterprise",
     tagline: "For large businesses & multi-department chains",
-    description: "Up to 10 locations, 50 users, Accounting, HR & Payroll, Asset Management, 1 Online Storefront, ERP webhooks, and 24/7 phone support.",
+    description: "Up to 10 locations, 50 users, Double-Entry Accounting & Auto-Sync, HR & Payroll, Asset Management, 1 Online Storefront, ERP webhooks & 24/7 support.",
     currency: "GHS",
     monthlyPriceMinor: 5e4,
     // GH₵500.00 / mo
@@ -1370,11 +1385,13 @@ var FeatureKeySchema = z.enum([
   "stock_transfers",
   "advanced_inventory",
   "purchasing",
+  "loyalty_credit",
   "advanced_analytics",
   "advanced_permissions",
   "audit_logs",
   "multi_business",
   "warehouse_management",
+  "wholesale_pricing",
   "custom_branding",
   "custom_reports",
   "accounting_hr_assets",
@@ -1394,6 +1411,9 @@ var CheckoutVerifySchema = z.object({
   defaultTaxRateBps: z.number().int().min(0).max(5e3),
   taxIncludedInPrice: z.boolean().optional(),
   orderDiscountMinor: z.number().int().min(0),
+  loyaltyDiscountMinor: z.number().int().min(0).optional().default(0),
+  storeCreditUsedMinor: z.number().int().min(0).optional().default(0),
+  allowCreditSale: z.boolean().optional().default(false),
   items: z.array(
     z.object({
       productId: z.string().min(2).max(128),
@@ -1406,11 +1426,11 @@ var CheckoutVerifySchema = z.object({
   ).min(1).max(200),
   payments: z.array(
     z.object({
-      method: z.enum(["cash", "mobile_money", "card", "bank_transfer"]),
+      method: z.enum(["cash", "mobile_money", "card", "bank_transfer", "store_credit"]),
       amountMinor: z.number().int().min(0),
       reference: z.string().max(120).optional()
     })
-  ).min(1).max(6)
+  ).min(0).max(6)
 });
 var CsvExportSchema = z.object({
   organizationId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
@@ -2743,6 +2763,8 @@ var PERMISSION_CATALOG = [
   { id: "sales.view", module: "POS & Sales", action: "View", label: "View Sales", description: "Inspect sales history and receipts" },
   { id: "sales.create", module: "POS & Sales", action: "Create", label: "Create POS Sales", description: "Process checkout transactions at POS" },
   { id: "sales.edit", module: "POS & Sales", action: "Edit", label: "Apply Discounts", description: "Apply authorized line or cart discounts" },
+  { id: "sales.wholesale", module: "POS & Sales", action: "Manage", label: "Wholesale Price Tier", description: "Manually switch POS orders to wholesale pricing tier" },
+  { id: "sales.credit", module: "POS & Sales", action: "Manage", label: "Customer Credit Sales", description: "Sell on credit / pay-later up to customer credit limits" },
   { id: "sales.cancel", module: "POS & Sales", action: "Delete", label: "Cancel Sales", description: "Void unposted or pending sales" },
   { id: "sales.refund", module: "POS & Sales", action: "Create", label: "Request Refunds", description: "Submit customer return and refund requests" },
   { id: "sales.approve", module: "POS & Sales", action: "Approve", label: "Approve Refunds", description: "Approve and process refund requests" },
@@ -2752,9 +2774,10 @@ var PERMISSION_CATALOG = [
   { id: "products.edit", module: "Products", action: "Edit", label: "Edit Products", description: "Modify product pricing and details" },
   { id: "products.delete", module: "Products", action: "Delete", label: "Archive Products", description: "Archive inactive products" },
   { id: "inventory.view", module: "Inventory", action: "View", label: "View Inventory", description: "View branch stock levels and movements" },
-  { id: "inventory.adjust", module: "Inventory", action: "Edit", label: "Adjust Stock", description: "Perform stock additions, reductions, counts, and write-offs" },
+  { id: "inventory.stocktake", module: "Inventory", action: "Create", label: "Perform Cycle Counts", description: "Run barcode cycle counts and submit stocktakes for approval" },
+  { id: "inventory.adjust", module: "Inventory", action: "Edit", label: "Adjust Stock", description: "Perform direct stock additions, reductions, and write-offs" },
   { id: "inventory.transfer", module: "Inventory", action: "Create", label: "Stock Transfers", description: "Create, dispatch, and receive inter-branch stock transfers" },
-  { id: "inventory.approve", module: "Inventory", action: "Approve", label: "Approve Transfers", description: "Approve or reject stock transfer requests" },
+  { id: "inventory.approve", module: "Inventory", action: "Approve", label: "Approve Transfers & Stocktakes", description: "Approve or reject stock transfer requests and cycle count variances" },
   { id: "inventory.export", module: "Inventory", action: "Export", label: "Export Inventory", description: "Export inventory valuation and movement reports" },
   { id: "purchases.view", module: "Purchases", action: "View", label: "View Purchases", description: "View branch purchase orders and invoices" },
   { id: "purchases.create", module: "Purchases", action: "Create", label: "Create Purchases", description: "Create and submit purchase orders" },
@@ -2826,6 +2849,8 @@ var DEFAULT_ROLE_PRESETS = [
       "sales.view",
       "sales.create",
       "sales.edit",
+      "sales.wholesale",
+      "sales.credit",
       "sales.cancel",
       "sales.refund",
       "sales.approve",
@@ -2834,6 +2859,7 @@ var DEFAULT_ROLE_PRESETS = [
       "products.create",
       "products.edit",
       "inventory.view",
+      "inventory.stocktake",
       "inventory.adjust",
       "inventory.transfer",
       "inventory.approve",
@@ -2877,21 +2903,25 @@ var DEFAULT_ROLE_PRESETS = [
   {
     roleId: "role_supervisor",
     name: "Supervisor",
-    description: "Oversees daily floor operations, cashier shifts, refund approvals, stock adjustments, and branch expenses.",
+    description: "Oversees daily floor operations, cashier shifts, wholesale & credit overrides, refund/stocktake approvals, and branch expenses.",
     scope: "branch",
     permissions: [
       "dashboard.view",
       "sales.view",
       "sales.create",
       "sales.edit",
+      "sales.wholesale",
+      "sales.credit",
       "sales.refund",
       "sales.approve",
       "sales.export",
       "products.view",
       "inventory.view",
+      "inventory.stocktake",
       "inventory.adjust",
       "inventory.transfer",
       "inventory.approve",
+      "inventory.export",
       "purchases.view",
       "purchases.create",
       "suppliers.view",
@@ -2917,17 +2947,20 @@ var DEFAULT_ROLE_PRESETS = [
   {
     roleId: "role_cashier",
     name: "Cashier",
-    description: "Processes retail POS sales, opens/closes personal cash register shifts, and looks up customers.",
+    description: "Processes retail POS sales, capped discounts, loyalty/store-credit redemptions, credit repayments, and personal cash register shifts.",
     scope: "branch",
     permissions: [
       "dashboard.view",
       "sales.view",
       "sales.create",
+      "sales.edit",
       "sales.refund",
       "products.view",
       "inventory.view",
       "customers.view",
       "customers.create",
+      "expenses.view",
+      "expenses.create",
       "cashSessions.view",
       "cashSessions.open",
       "cashSessions.close"
@@ -4382,6 +4415,9 @@ apiRouter.post(
       branchId,
       items,
       orderDiscountMinor,
+      loyaltyDiscountMinor,
+      storeCreditUsedMinor,
+      allowCreditSale,
       defaultTaxRateBps,
       taxIncludedInPrice,
       payments
@@ -4409,11 +4445,14 @@ apiRouter.post(
       Boolean(taxIncludedInPrice)
     );
     const totalPaidMinor = payments.reduce((sum, p) => sum + p.amountMinor, 0);
-    if (totalPaidMinor < totals.totalMinor) {
+    const paymentStoreCreditMinor = payments.filter((p) => p.method === "store_credit").reduce((sum, p) => sum + p.amountMinor, 0);
+    const extraStoreCreditMinor = paymentStoreCreditMinor > 0 ? 0 : storeCreditUsedMinor || 0;
+    const totalSettledMinor = totalPaidMinor + (loyaltyDiscountMinor || 0) + extraStoreCreditMinor;
+    if (!allowCreditSale && totalSettledMinor < totals.totalMinor) {
       res.status(422).json({
         error: "Total payment tendered is less than the calculated grand total.",
         totals,
-        totalPaidMinor,
+        totalPaidMinor: totalSettledMinor,
         requestId: req.requestId
       });
       return;
@@ -4424,14 +4463,16 @@ apiRouter.post(
     ).padStart(2, "0")}`;
     const randomSuffix = crypto5.randomBytes(3).toString("hex").toUpperCase();
     const transactionNumber = `TXN-${datePart}-${randomSuffix}`;
-    const changeMinor = Math.max(0, totalPaidMinor - totals.totalMinor);
+    const changeMinor = Math.max(0, totalSettledMinor - totals.totalMinor);
+    const creditBalanceMinor = allowCreditSale ? Math.max(0, totals.totalMinor - totalSettledMinor) : 0;
     res.json({
       verified: true,
       transactionNumber,
       totals,
-      totalPaidMinor,
+      totalPaidMinor: totalSettledMinor,
+      creditBalanceMinor,
       changeMinor,
-      paymentIntegrationNote: "Cash payments settle immediately; Mobile Money, Card, and Bank Transfer are recorded as manual confirmation.",
+      paymentIntegrationNote: "Cash payments settle immediately; Mobile Money, Card, Bank Transfer, Store Credit, and Customer Credit are logged on the ledger.",
       requestId: req.requestId
     });
   }
@@ -4604,6 +4645,7 @@ apiRouter.post(
 // server.ts
 async function startServer() {
   const app = express();
+  const httpServer = http.createServer(app);
   const port = Number(process.env.PORT) || 3e3;
   const isProd = process.env.NODE_ENV === "production";
   app.set("trust proxy", 1);
@@ -4623,8 +4665,81 @@ async function startServer() {
     });
   });
   if (!isProd) {
+    if (process.env.DISABLE_HMR === "true") {
+      app.get("/@vite/client", (_req, res) => {
+        res.type("application/javascript").send(`
+import "/node_modules/vite/dist/client/env.mjs";
+const sheetsMap = new Map();
+const linkSheetsMap = new Map();
+if ("document" in globalThis) {
+  document.querySelectorAll("style[data-vite-dev-id]").forEach((el) => {
+    sheetsMap.set(el.getAttribute("data-vite-dev-id"), el);
+  });
+  document.querySelectorAll('link[rel="stylesheet"][data-vite-dev-id]').forEach((el) => {
+    linkSheetsMap.set(el.getAttribute("data-vite-dev-id"), el);
+  });
+}
+let lastInsertedStyle;
+export function updateStyle(id, content) {
+  if (linkSheetsMap.has(id)) return;
+  let style = sheetsMap.get(id);
+  if (!style) {
+    style = document.createElement("style");
+    style.setAttribute("type", "text/css");
+    style.setAttribute("data-vite-dev-id", id);
+    style.textContent = content;
+    if (!lastInsertedStyle) {
+      document.head.appendChild(style);
+      setTimeout(() => { lastInsertedStyle = undefined; }, 0);
+    } else {
+      lastInsertedStyle.insertAdjacentElement("afterend", style);
+    }
+    lastInsertedStyle = style;
+  } else if (style.textContent !== content) {
+    style.textContent = content;
+  }
+  sheetsMap.set(id, style);
+}
+export function removeStyle(id) {
+  if (linkSheetsMap.has(id)) {
+    document.querySelectorAll('link[rel="stylesheet"][data-vite-dev-id="' + CSS.escape(id) + '"]').forEach((el) => el.remove());
+    linkSheetsMap.delete(id);
+  }
+  const style = sheetsMap.get(id);
+  if (style) {
+    document.head.removeChild(style);
+    sheetsMap.delete(id);
+  }
+}
+export function createHotContext() {
+  return {
+    data: {},
+    accept() {},
+    acceptExports() {},
+    dispose() {},
+    prune() {},
+    decline() {},
+    invalidate() {},
+    on() {},
+    off() {},
+    send() {},
+  };
+}
+export function injectQuery(url, queryToInject) {
+  if (url[0] !== "." && url[0] !== "/") return url;
+  const pathname = url.replace(/[?#].*$/, "");
+  const { search, hash } = new URL(url, "http://vite.dev");
+  return pathname + "?" + queryToInject + (search ? "&" + search.slice(1) : "") + (hash || "");
+}
+export class ErrorOverlay extends HTMLElement {}
+`);
+      });
+    }
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: process.env.DISABLE_HMR === "true" ? false : { server: httpServer }
+      },
       appType: "spa"
     });
     app.use(vite.middlewares);
@@ -4637,7 +4752,7 @@ async function startServer() {
       });
     }
   }
-  app.listen(port, "0.0.0.0", () => {
+  httpServer.listen(port, "0.0.0.0", () => {
     console.log(
       JSON.stringify({
         severity: "INFO",

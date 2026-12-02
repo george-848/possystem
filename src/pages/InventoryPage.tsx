@@ -18,8 +18,10 @@ import {
   XCircle,
 } from 'lucide-react';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
+import { FeatureGate } from '../components/FeatureGate';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
+import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { downloadCsvFile } from '../lib/csv';
 import { isProductAvailableAtBranch, normalizeScannerInput } from '../lib/barcode';
@@ -60,6 +62,7 @@ interface BulkAdjustRowState {
 export function InventoryPage() {
   const { organization, activeBranchId, activeBranch, hasPermission } = useAuth();
   const { products, categories, branchInventory, stockMovements, stockBatches, stocktakes } = useData();
+  const { hasFeature } = useEntitlements();
   const { notify } = useToast();
 
   const [tab, setTab] = useState<'stock' | 'movements' | 'batches' | 'stocktakes'>('stock');
@@ -112,8 +115,10 @@ export function InventoryPage() {
   const sym = organization?.currencySymbol || 'GH₵';
   const currencyCode = organization?.currency || sym;
   const canAdjust = hasPermission('inventory.adjust');
-  const canApproveStocktake = hasPermission('inventory.approve') || hasPermission('inventory.adjust');
+  const canPerformStocktake = hasPermission('inventory.stocktake') || hasPermission('inventory.adjust');
+  const canApproveStocktake = hasPermission('inventory.approve');
   const canExport = hasPermission('inventory.export') || hasPermission('reports.export');
+  const stocktakesPlanEnabled = hasFeature('advanced_inventory');
 
   const productMap = useMemo(
     () => new Map(products.map((p) => [p.productId, p])),
@@ -866,6 +871,11 @@ export function InventoryPage() {
           >
             <ClipboardCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
             Cycle Counts &amp; Stocktakes ({branchStocktakes.length})
+            {!stocktakesPlanEnabled && (
+              <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                (Pro+)
+              </span>
+            )}
           </button>
         </nav>
       </div>
@@ -1271,6 +1281,11 @@ export function InventoryPage() {
       )}
 
       {tab === 'stocktakes' && (
+        <FeatureGate
+          feature="advanced_inventory"
+          title="Barcode Cycle Counts & Stocktakes"
+          description="Run barcode scan-as-you-go cycle counts, audit low-stock shelves, and enforce supervisor variance approval on the Professional plan and above."
+        >
         <div className="space-y-3">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
             <div className="p-3.5">
@@ -1309,7 +1324,7 @@ export function InventoryPage() {
             </div>
           </div>
 
-          {canAdjust && (
+          {canPerformStocktake && (
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-slate-600 dark:text-slate-300">
                 Start a cycle count using a barcode scanner, full branch sheet, or low-stock audit.
@@ -1416,7 +1431,7 @@ export function InventoryPage() {
                         </td>
                         <td className="px-4 py-2.5 text-right">
                           <div className="inline-flex items-center gap-1.5">
-                            {!isFinal && canAdjust && (
+                            {!isFinal && canPerformStocktake && (
                               <button
                                 type="button"
                                 onClick={() => openEditStocktakeModal(stk)}
@@ -1473,6 +1488,7 @@ export function InventoryPage() {
             </div>
           </div>
         </div>
+        </FeatureGate>
       )}
 
       {/* Stock Adjustment Modal */}
@@ -2234,6 +2250,7 @@ export function InventoryPage() {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {stocktakeItems.map((it) => {
                     const isReadonly =
+                      !canPerformStocktake ||
                       editingStocktake?.status === 'approved' ||
                       editingStocktake?.status === 'rejected';
                     const varianceQty = it.countedQty - it.expectedQty;

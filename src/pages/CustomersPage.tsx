@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
+import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime, formatMoney, fromMinorUnits, toMinorUnits } from '../lib/money';
 import {
@@ -26,11 +27,16 @@ export default function CustomersPage() {
   const { userProfile, organization, authorizedBranches, activeBranchId, hasPermission } =
     useAuth();
   const { customers, sales, cashSessions, customerCreditPayments } = useData();
+  const { hasFeature } = useEntitlements();
   const { notify } = useToast();
 
   const canCreate = hasPermission('customers.create');
   const canEdit = hasPermission('customers.edit');
   const canCollectPayment = hasPermission('sales.create');
+  const wholesalePlanEnabled = hasFeature('wholesale_pricing');
+  const loyaltyCreditPlanEnabled = hasFeature('loyalty_credit');
+  const canAssignTier = canEdit && wholesalePlanEnabled;
+  const canAssignCreditLimit = canEdit && loyaltyCreditPlanEnabled;
   const currency = organization?.currencySymbol || 'GH₵';
 
   const [search, setSearch] = useState('');
@@ -136,7 +142,18 @@ export default function CustomersPage() {
       return;
     }
 
-    const creditLimitMinor = Math.max(0, toMinorUnits(creditLimitStr || '0'));
+    const effectivePriceTier: PriceTier = canAssignTier
+      ? priceTier
+      : editing
+        ? editing.priceTier === 'wholesale'
+          ? 'wholesale'
+          : 'retail'
+        : 'retail';
+    const effectiveCreditLimitMinor = canAssignCreditLimit
+      ? Math.max(0, toMinorUnits(creditLimitStr || '0'))
+      : editing
+        ? Math.max(0, editing.creditLimitMinor || 0)
+        : 0;
 
     setSubmitting(true);
     try {
@@ -146,8 +163,8 @@ export default function CustomersPage() {
           phone: phone.trim(),
           email: email.trim(),
           address: address.trim(),
-          priceTier,
-          creditLimitMinor,
+          priceTier: effectivePriceTier,
+          creditLimitMinor: effectiveCreditLimitMinor,
         });
         notify('success', 'Customer Updated', `${fullName.trim()} updated.`);
       } else {
@@ -159,8 +176,8 @@ export default function CustomersPage() {
             phone: phone.trim() || undefined,
             email: email.trim() || undefined,
             address: address.trim() || undefined,
-            priceTier,
-            creditLimitMinor,
+            priceTier: effectivePriceTier,
+            creditLimitMinor: effectiveCreditLimitMinor,
           }
         );
         notify('success', 'Customer Registered', `${fullName.trim()} added.`);
@@ -569,12 +586,18 @@ export default function CustomersPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Pricing Tier
+                    Pricing Tier{' '}
+                    {!wholesalePlanEnabled ? (
+                      <span className="text-[10px] font-normal text-slate-400">(Business+)</span>
+                    ) : !canEdit ? (
+                      <span className="text-[10px] font-normal text-slate-400">(Supervisor+)</span>
+                    ) : null}
                   </label>
                   <select
-                    value={priceTier}
+                    disabled={!canAssignTier}
+                    value={canAssignTier ? priceTier : editing?.priceTier || 'retail'}
                     onChange={(e) => setPriceTier(e.target.value as PriceTier)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
                   >
                     <option value="retail">Retail</option>
                     <option value="wholesale">Wholesale</option>
@@ -582,15 +605,21 @@ export default function CustomersPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Credit Limit ({currency})
+                    Credit Limit ({currency}){' '}
+                    {!loyaltyCreditPlanEnabled ? (
+                      <span className="text-[10px] font-normal text-slate-400">(Pro+)</span>
+                    ) : !canEdit ? (
+                      <span className="text-[10px] font-normal text-slate-400">(Supervisor+)</span>
+                    ) : null}
                   </label>
                   <input
                     type="number"
                     step="0.01"
                     min="0"
+                    disabled={!canAssignCreditLimit}
                     value={creditLimitStr}
                     onChange={(e) => setCreditLimitStr(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
                   />
                 </div>
               </div>

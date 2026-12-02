@@ -32,9 +32,10 @@ import type { Product, TaxCategory } from '../types/pos';
 export function ProductsPage() {
   const { organization, branches, activeBranchId, hasPermission } = useAuth();
   const { products, categories, branchInventory } = useData();
-  const { checkQuota } = useEntitlements();
+  const { checkQuota, hasFeature } = useEntitlements();
   const { notify } = useToast();
   const productQuotaAllowed = checkQuota('products', 1).allowed;
+  const wholesalePlanEnabled = hasFeature('wholesale_pricing');
   const [searchParams] = useSearchParams();
   const categoryParam = searchParams.get('category') || 'all';
 
@@ -260,7 +261,11 @@ export function ProductsPage() {
     try {
       const costPriceMinor = toMinorUnits(costStr);
       const sellingPriceMinor = toMinorUnits(sellStr);
-      const wholesalePriceMinor = wholesaleStr ? toMinorUnits(wholesaleStr) : undefined;
+      const wholesalePriceMinor = wholesalePlanEnabled
+        ? wholesaleStr
+          ? toMinorUnits(wholesaleStr)
+          : undefined
+        : editingProduct?.wholesalePriceMinor;
       const minStk = Math.max(0, Number.parseInt(minimumStock || '0', 10));
 
       if (editingProduct) {
@@ -710,15 +715,22 @@ export function ProductsPage() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Wholesale Price ({sym})
+                  Wholesale Price ({sym}){' '}
+                  {!wholesalePlanEnabled && (
+                    <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500">
+                      (Business+)
+                    </span>
+                  )}
                 </label>
                 <input
                   type="number"
                   step="0.01"
                   min="0"
+                  disabled={!wholesalePlanEnabled}
                   value={wholesaleStr}
                   onChange={(e) => setWholesaleStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
+                  placeholder={!wholesalePlanEnabled ? 'Business plan or higher' : undefined}
+                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
                 />
               </div>
               <div>

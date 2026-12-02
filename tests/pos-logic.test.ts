@@ -156,10 +156,26 @@ async function runTests() {
   assert.equal(taxInclOrder.taxMinor, 1174); // round(9000 * 1500 / 11500)
   assert.equal(taxInclOrder.totalMinor, 18000); // customer pays product price minus discount
 
-  // 4. RBAC preset verification & 67 permissions
-  assert.equal(ALL_PERMISSION_IDS.length, 67);
+  // 4. RBAC preset verification & 70 permissions
+  assert.equal(ALL_PERMISSION_IDS.length, 70);
   const superAdminPreset = DEFAULT_ROLE_PRESETS.find((r) => r.roleId === 'role_super_admin')!;
+  const branchAdminPreset = DEFAULT_ROLE_PRESETS.find((r) => r.roleId === 'role_branch_admin')!;
+  const supervisorPreset = DEFAULT_ROLE_PRESETS.find((r) => r.roleId === 'role_supervisor')!;
   const cashierPreset = DEFAULT_ROLE_PRESETS.find((r) => r.roleId === 'role_cashier')!;
+
+  // New module permission boundary checks across roles
+  assert.equal(cashierPreset.permissions.includes('sales.edit'), true);
+  assert.equal(cashierPreset.permissions.includes('sales.wholesale'), false);
+  assert.equal(cashierPreset.permissions.includes('sales.credit'), false);
+  assert.equal(cashierPreset.permissions.includes('inventory.stocktake'), false);
+  assert.equal(cashierPreset.permissions.includes('customers.edit'), false);
+
+  for (const preset of [supervisorPreset, branchAdminPreset]) {
+    assert.equal(preset.permissions.includes('sales.wholesale'), true);
+    assert.equal(preset.permissions.includes('sales.credit'), true);
+    assert.equal(preset.permissions.includes('inventory.stocktake'), true);
+    assert.equal(preset.permissions.includes('inventory.approve'), true);
+  }
 
   const superAdminRole: Role = {
     ...superAdminPreset,
