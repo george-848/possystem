@@ -53,9 +53,6 @@ export const db = (() => {
 export const auth = getAuth(app);
 const provisionerAuth = getAuth(provisionerApp);
 export const googleProvider = new GoogleAuthProvider();
-for (const scope of WORKSPACE_SCOPES) {
-  googleProvider.addScope(scope);
-}
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 // In-memory cache only (never persisted to localStorage or sessionStorage)

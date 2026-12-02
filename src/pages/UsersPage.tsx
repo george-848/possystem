@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import {
+  AlertCircle,
   Check,
+  CheckCircle2,
   Copy,
   Edit2,
   Eye,
@@ -130,7 +132,9 @@ export default function UsersPage() {
   const [newEmail, setNewEmail] = useState('');
   const [newPhone, setNewPhone] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmNewPassword, setShowConfirmNewPassword] = useState(false);
   const [newRoleId, setNewRoleId] = useState('');
   const [newBranchIds, setNewBranchIds] = useState<string[]>([]);
   const [newDefaultBranchId, setNewDefaultBranchId] = useState('');
@@ -181,11 +185,14 @@ export default function UsersPage() {
   const openCreateModal = () => {
     const defaultRole = activeRoles.find((r) => r.roleId === 'role_cashier') || activeRoles[0];
     const firstBranch = branches[0]?.branchId || '';
+    const generated = generateTemporaryPassword();
     setNewFullName('');
     setNewEmail('');
     setNewPhone('');
-    setNewPassword(generateTemporaryPassword());
+    setNewPassword(generated);
+    setConfirmNewPassword(generated);
     setShowNewPassword(true);
+    setShowConfirmNewPassword(true);
     setNewRoleId(defaultRole?.roleId || '');
     setNewBranchIds(firstBranch ? [firstBranch] : []);
     setNewDefaultBranchId(firstBranch);
@@ -216,6 +223,14 @@ export default function UsersPage() {
     }
     if (newPassword.length < 8) {
       notify('error', 'Password Too Short', 'Assign a password of at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      notify(
+        'error',
+        'Passwords Do Not Match',
+        'Enter the same password in both password fields before creating this account.'
+      );
       return;
     }
     if (!newRoleId || newBranchIds.length === 0) {
@@ -815,41 +830,109 @@ export default function UsersPage() {
                 />
               </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Login Password * <span className="font-normal text-slate-400 dark:text-slate-500">(min 8 chars)</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNewPassword(generateTemporaryPassword());
-                      setShowNewPassword(true);
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline"
-                  >
-                    <RefreshCw className="w-3 h-3" />
-                    Generate strong password
-                  </button>
+              <div className="space-y-3">
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      Login Password * <span className="font-normal text-slate-400 dark:text-slate-500">(min 8 chars)</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const generated = generateTemporaryPassword();
+                        setNewPassword(generated);
+                        setConfirmNewPassword(generated);
+                        setShowNewPassword(true);
+                        setShowConfirmNewPassword(true);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap"
+                    >
+                      <RefreshCw className="w-3 h-3" />
+                      Generate strong password
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type={showNewPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="new-password"
+                      minLength={8}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      className="w-full pl-3 pr-10 py-2 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                      placeholder="Assign initial password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPassword((prev) => !prev)}
+                      aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      title={showNewPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
-                <div className="relative">
-                  <input
-                    type={showNewPassword ? 'text' : 'password'}
-                    required
-                    minLength={8}
-                    value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
-                    className="w-full pl-3 pr-10 py-2 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
-                    placeholder="Assign initial password"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowNewPassword((prev) => !prev)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                    title={showNewPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Confirm Password *
+                  </label>
+                  <div className="relative">
+                    <input
+                      type={showConfirmNewPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="new-password"
+                      minLength={8}
+                      value={confirmNewPassword}
+                      onChange={(e) => setConfirmNewPassword(e.target.value)}
+                      aria-invalid={confirmNewPassword.length > 0 && newPassword !== confirmNewPassword}
+                      className={`w-full pl-3 pr-10 py-2 text-sm font-mono border rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none ${
+                        confirmNewPassword.length > 0 && newPassword !== confirmNewPassword
+                          ? 'border-rose-400 dark:border-rose-500 focus:border-rose-500'
+                          : confirmNewPassword.length > 0 && newPassword === confirmNewPassword
+                            ? 'border-emerald-400 dark:border-emerald-500 focus:border-emerald-500'
+                            : 'border-slate-200 dark:border-slate-700 focus:border-indigo-500'
+                      }`}
+                      placeholder="Re-enter initial password"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmNewPassword((prev) => !prev)}
+                      aria-label={
+                        showConfirmNewPassword ? 'Hide confirm password' : 'Show confirm password'
+                      }
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      title={showConfirmNewPassword ? 'Hide confirm password' : 'Show confirm password'}
+                    >
+                      {showConfirmNewPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
+                  </div>
+                  {confirmNewPassword.length > 0 && (
+                    <p
+                      className={`mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium ${
+                        newPassword === confirmNewPassword
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-rose-600 dark:text-rose-400'
+                      }`}
+                    >
+                      {newPassword === confirmNewPassword ? (
+                        <>
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>Passwords match</span>
+                        </>
+                      ) : (
+                        <>
+                          <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                          <span>Passwords do not match</span>
+                        </>
+                      )}
+                    </p>
+                  )}
                 </div>
               </div>
 

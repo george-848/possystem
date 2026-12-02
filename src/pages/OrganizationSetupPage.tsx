@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Building2, CheckCircle2, LogOut, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -23,6 +23,12 @@ export function OrganizationSetupPage() {
   const [businessName, setBusinessName] = useState('');
   const [registrationNumber, setRegistrationNumber] = useState('');
   const [email, setEmail] = useState(firebaseUser?.email || '');
+
+  useEffect(() => {
+    if (!email && firebaseUser?.email) {
+      setEmail(firebaseUser.email);
+    }
+  }, [email, firebaseUser?.email]);
   const [phone, setPhone] = useState('');
   const [address, setAddress] = useState('');
   const [country, setCountry] = useState('Ghana');
@@ -142,7 +148,11 @@ export function OrganizationSetupPage() {
                 Register Retail Business Workspace
               </h1>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                Signed in as {firebaseUser?.email} · Provisions isolated tenant data, RBAC roles, POS-01, and 14-day free trial
+                Signed in as{' '}
+                {firebaseUser?.displayName
+                  ? `${firebaseUser.displayName} (${firebaseUser.email})`
+                  : firebaseUser?.email}{' '}
+                · Provisions isolated tenant data, RBAC roles, POS-01, and 14-day free trial
               </p>
             </div>
           </div>

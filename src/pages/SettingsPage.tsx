@@ -1127,7 +1127,7 @@ export default function SettingsPage() {
           </div>
 
           <p className="text-xs text-slate-600 dark:text-slate-400">
-            Configure your default international dialing code for local phone numbers (e.g., <span className="font-mono">233</span> converts <span className="font-mono">024...</span> to <span className="font-mono">+23324...</span>) and customize your digital WhatsApp receipt footer. When optional Meta Cloud API environment keys are configured on the server, messages send directly; otherwise, SellarPOS opens a one-click pre-filled <span className="font-mono">wa.me</span> chat link.
+            Configure your default international dialing code for local phone numbers (e.g., <span className="font-mono">233</span> converts <span className="font-mono">024...</span> to <span className="font-mono">+23324...</span>) and customize your digital WhatsApp receipt footer. When optional Meta Cloud API environment keys are configured on the server, messages send directly; otherwise, POINT OF SALE opens a one-click pre-filled <span className="font-mono">wa.me</span> chat link.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
