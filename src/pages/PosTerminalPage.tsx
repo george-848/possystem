@@ -65,6 +65,7 @@ import {
   formatMoney,
   formatTaxDisplayValue,
   fromMinorUnits,
+  resolveProductTaxCategory,
   toMinorUnits,
 } from '../lib/money';
 import {
@@ -207,6 +208,7 @@ export function PosTerminalPage() {
 
   const sym = organization?.currencySymbol || 'GH₵';
   const defaultTaxRateBps = organization?.defaultTaxRateBps || 0;
+  const defaultTaxCategory = organization?.defaultTaxCategory || 'standard';
   const taxIncludedInPrice = Boolean(systemSettings?.taxIncludedInPrice);
   const allowNegative = Boolean(organization?.allowNegativeInventory);
   const canApplyDiscounts = hasPermission('sales.edit');
@@ -839,13 +841,13 @@ export function PosTerminalPage() {
         costPriceMinor: c.costPriceMinor,
         quantity: c.quantity,
         discountMinor: c.discountMinor,
-        taxCategory: c.product.taxCategory,
+        taxCategory: resolveProductTaxCategory(c.product, defaultTaxCategory),
       })),
       orderDiscountMinor,
       defaultTaxRateBps,
       taxIncludedInPrice
     );
-  }, [cart, orderDiscountMinor, defaultTaxRateBps, taxIncludedInPrice]);
+  }, [cart, orderDiscountMinor, defaultTaxRateBps, defaultTaxCategory, taxIncludedInPrice]);
 
   const availableLoyaltyPoints = Math.max(0, selectedCustomer?.loyaltyPoints ?? 0);
   const reqLoyaltyPoints = useMemo(() => {
@@ -1167,7 +1169,10 @@ export function PosTerminalPage() {
           unitPriceMinor: c.unitPriceMinor,
           costPriceMinor: c.costPriceMinor,
           discountMinor: c.discountMinor,
-          taxRateBps: c.product.taxCategory === 'standard' ? defaultTaxRateBps : 0,
+          taxRateBps:
+            resolveProductTaxCategory(c.product, defaultTaxCategory) === 'standard'
+              ? defaultTaxRateBps
+              : 0,
         })),
         cartDiscountMinor: orderDiscountMinor,
         payments: payments.filter(
@@ -1186,7 +1191,7 @@ export function PosTerminalPage() {
             costPriceMinor: c.costPriceMinor,
             quantity: c.quantity,
             discountMinor: c.discountMinor,
-            taxCategory: c.product.taxCategory,
+            taxCategory: resolveProductTaxCategory(c.product, defaultTaxCategory),
           },
           defaultTaxRateBps,
           taxIncludedInPrice
@@ -1291,7 +1296,7 @@ export function PosTerminalPage() {
           sku: c.product.sku,
           quantity: c.quantity,
           discountMinor: c.discountMinor,
-          taxCategory: c.product.taxCategory,
+          taxCategory: resolveProductTaxCategory(c.product, defaultTaxCategory),
         })),
         payments,
         idempotencyKey,
@@ -1970,7 +1975,7 @@ export function PosTerminalPage() {
                 costPriceMinor: line.costPriceMinor,
                 quantity: line.quantity,
                 discountMinor: line.discountMinor,
-                taxCategory: line.product.taxCategory,
+                taxCategory: resolveProductTaxCategory(line.product, defaultTaxCategory),
               },
               defaultTaxRateBps,
               taxIncludedInPrice

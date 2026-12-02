@@ -55,6 +55,7 @@ export async function updateOrganization(
       | 'timezone'
       | 'defaultTaxRateBps'
       | 'taxLabel'
+      | 'defaultTaxCategory'
       | 'allowNegativeInventory'
       | 'status'
     >

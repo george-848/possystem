@@ -23,7 +23,7 @@ import {
 import { sanitizeImageSrc } from '../lib/url';
 import { apiRequest } from '../services/auditService';
 import { updateOrganization, updateSystemSettings } from '../services/orgService';
-import type { ReceiptFieldKey, SinglePaymentMethod, TaxDisplayMode } from '../types/pos';
+import type { ReceiptFieldKey, SinglePaymentMethod, TaxCategory, TaxDisplayMode } from '../types/pos';
 
 interface ArchStage {
   stage: number;
@@ -55,6 +55,7 @@ export default function SettingsPage() {
   const [currencySymbol, setCurrencySymbol] = useState('GH₵');
   const [taxRatePct, setTaxRatePct] = useState('15');
   const [taxLabel, setTaxLabel] = useState('VAT');
+  const [defaultTaxCategory, setDefaultTaxCategory] = useState<TaxCategory>('standard');
   const [allowNegativeInventory, setAllowNegativeInventory] = useState(false);
 
   // System / POS settings
@@ -100,6 +101,7 @@ export default function SettingsPage() {
     setCurrencySymbol(organization.currencySymbol);
     setTaxRatePct((organization.defaultTaxRateBps / 100).toString());
     setTaxLabel(organization.taxLabel || 'VAT');
+    setDefaultTaxCategory(organization.defaultTaxCategory || 'standard');
     setAllowNegativeInventory(organization.allowNegativeInventory);
   }, [organization]);
 
@@ -212,6 +214,7 @@ export default function SettingsPage() {
         currencySymbol: currencySymbol.trim(),
         defaultTaxRateBps: taxBps,
         taxLabel: taxLabel.trim() || 'VAT',
+        defaultTaxCategory,
         allowNegativeInventory,
       });
 
@@ -597,6 +600,29 @@ export default function SettingsPage() {
                 onChange={(e) => setTaxLabel(e.target.value)}
                 className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
               />
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/30 p-3 space-y-1.5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  Tax Category (Storewide · Highest Priority)
+                </label>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                  Affects all products across POS and receipts by default unless a product explicitly overrides it on the Add/Edit Product page.
+                </p>
+              </div>
+              <select
+                disabled={!canManage}
+                value={defaultTaxCategory}
+                onChange={(e) => setDefaultTaxCategory(e.target.value as TaxCategory)}
+                className="sm:w-56 px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 shrink-0"
+              >
+                <option value="standard">Standard Tax ({taxRatePct || '0'}% {taxLabel || 'VAT'})</option>
+                <option value="exempt">Tax Exempt (0%)</option>
+                <option value="zero">Zero-Rated (0%)</option>
+              </select>
             </div>
           </div>
 

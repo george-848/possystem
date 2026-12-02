@@ -69,6 +69,7 @@ export interface NormalizedImportProduct {
   sellingPriceMinor: number;
   wholesalePriceMinor?: number;
   taxCategory: TaxCategory;
+  taxCategoryOverride?: boolean;
   minimumStock: number;
   initialStock: number;
   description?: string;
@@ -456,8 +457,9 @@ export function evaluateImportRows(params: {
 
     const parsedTax = parseTaxCategory(taxStr);
     if (taxStr && !parsedTax.valid) {
-      warnings.push(`Unrecognized tax "${taxStr}", defaulted to standard.`);
+      warnings.push(`Unrecognized tax "${taxStr}", defaulted to System Settings.`);
     }
+    const taxCategoryOverride = Boolean(taxStr && parsedTax.valid);
 
     let minimumStock = 5;
     if (minStockStr) {
@@ -530,6 +532,7 @@ export function evaluateImportRows(params: {
               sellingPriceMinor: toMinorUnits(sellingPrice),
               wholesalePriceMinor,
               taxCategory: parsedTax.value,
+              taxCategoryOverride,
               minimumStock,
               initialStock,
               description: description || undefined,

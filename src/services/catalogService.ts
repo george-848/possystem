@@ -86,6 +86,7 @@ export interface ProductInput {
   sellingPriceMinor: number;
   wholesalePriceMinor?: number;
   taxCategory: 'standard' | 'exempt' | 'zero';
+  taxCategoryOverride?: boolean;
   minimumStock: number;
   availableBranchIds?: string[];
   initialBranchId?: string;
@@ -140,6 +141,7 @@ export async function createProduct(
             ? Math.max(0, Math.round(input.wholesalePriceMinor))
             : undefined,
         taxCategory: input.taxCategory,
+        taxCategoryOverride: input.taxCategoryOverride,
         minimumStock: Math.max(0, Math.round(input.minimumStock)),
         availableBranchIds: input.availableBranchIds,
         status: 'active',
@@ -203,6 +205,7 @@ export async function updateProduct(
       | 'sellingPriceMinor'
       | 'wholesalePriceMinor'
       | 'taxCategory'
+      | 'taxCategoryOverride'
       | 'minimumStock'
       | 'availableBranchIds'
       | 'status'
@@ -671,6 +674,7 @@ export interface BulkImportRowInput {
   sellingPriceMinor: number;
   wholesalePriceMinor?: number;
   taxCategory: 'standard' | 'exempt' | 'zero';
+  taxCategoryOverride?: boolean;
   minimumStock: number;
   initialStock: number;
   status: 'active' | 'archived';
@@ -765,6 +769,7 @@ export async function importProductsBatch(params: {
                   ? Math.max(0, Math.round(row.wholesalePriceMinor))
                   : undefined,
               taxCategory: row.taxCategory,
+              taxCategoryOverride: row.taxCategoryOverride,
               minimumStock: Math.max(0, Math.round(row.minimumStock)),
               availableBranchIds: params.availableBranchIds,
               status: row.status,
@@ -799,6 +804,7 @@ export async function importProductsBatch(params: {
                   ? Math.max(0, Math.round(row.wholesalePriceMinor))
                   : undefined,
               taxCategory: row.taxCategory,
+              taxCategoryOverride: row.taxCategoryOverride,
               minimumStock: Math.max(0, Math.round(row.minimumStock)),
               availableBranchIds: params.availableBranchIds,
               status: row.status,

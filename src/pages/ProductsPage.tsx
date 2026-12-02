@@ -20,7 +20,7 @@ import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAssignedToBranch, normalizeScannerInput } from '../lib/barcode';
-import { formatMoney, fromMinorUnits, toMinorUnits } from '../lib/money';
+import { formatMoney, fromMinorUnits, TAX_CATEGORY_LABELS, toMinorUnits } from '../lib/money';
 import { sanitizeHttpUrl } from '../lib/url';
 import {
   createCategory,
@@ -72,7 +72,8 @@ export function ProductsPage() {
   const [costStr, setCostStr] = useState('');
   const [sellStr, setSellStr] = useState('');
   const [wholesaleStr, setWholesaleStr] = useState('');
-  const [taxCategory, setTaxCategory] = useState<TaxCategory>('standard');
+  const [taxCategory, setTaxCategory] = useState<TaxCategory>('exempt');
+  const [taxCategoryOverride, setTaxCategoryOverride] = useState(false);
   const [minimumStock, setMinimumStock] = useState('5');
   const [initialQty, setInitialQty] = useState('0');
   const [imageUrl, setImageUrl] = useState('');
@@ -138,7 +139,8 @@ export function ProductsPage() {
     setCostStr('');
     setSellStr('');
     setWholesaleStr('');
-    setTaxCategory('standard');
+    setTaxCategory('exempt');
+    setTaxCategoryOverride(false);
     setMinimumStock('5');
     setInitialQty('0');
     setImageUrl('');
@@ -164,7 +166,15 @@ export function ProductsPage() {
         ? fromMinorUnits(p.wholesalePriceMinor).toFixed(2)
         : ''
     );
-    setTaxCategory(p.taxCategory);
+    const hasExplicitOverride =
+      p.taxCategoryOverride === true ||
+      (p.taxCategoryOverride === undefined && p.taxCategory !== 'standard');
+    setTaxCategoryOverride(hasExplicitOverride);
+    setTaxCategory(
+      hasExplicitOverride
+        ? p.taxCategory
+        : (organization?.defaultTaxCategory || p.taxCategory || 'exempt')
+    );
     setMinimumStock(String(p.minimumStock));
     setImageUrl(p.imageUrl || '');
     setDescription(p.description || '');
@@ -288,6 +298,7 @@ export function ProductsPage() {
             sellingPriceMinor,
             wholesalePriceMinor,
             taxCategory,
+            taxCategoryOverride,
             minimumStock: minStk,
             availableBranchIds,
           },
@@ -312,6 +323,7 @@ export function ProductsPage() {
           sellingPriceMinor,
           wholesalePriceMinor,
           taxCategory,
+          taxCategoryOverride,
           minimumStock: minStk,
           availableBranchIds,
           initialBranchId: targetInitialBranchId,
@@ -735,17 +747,38 @@ export function ProductsPage() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Tax Category
+                  Tax Category{' '}
+                  <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                    ({taxCategoryOverride
+                      ? 'Product Override'
+                      : `System: ${TAX_CATEGORY_LABELS[organization?.defaultTaxCategory || 'standard']}`})
+                  </span>
                 </label>
                 <select
                   value={taxCategory}
-                  onChange={(e) => setTaxCategory(e.target.value as TaxCategory)}
+                  onChange={(e) => {
+                    setTaxCategory(e.target.value as TaxCategory);
+                    setTaxCategoryOverride(true);
+                  }}
                   className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                 >
-                  <option value="standard">Standard Tax</option>
                   <option value="exempt">Tax Exempt</option>
+                  <option value="standard">Standard Tax</option>
                   <option value="zero">Zero-Rated</option>
                 </select>
+                <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={taxCategoryOverride}
+                    onChange={(e) => setTaxCategoryOverride(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600"
+                  />
+                  <span>
+                    {taxCategoryOverride
+                      ? 'Explicitly overriding System Settings for this product'
+                      : `Follows System Settings (${TAX_CATEGORY_LABELS[organization?.defaultTaxCategory || 'standard']})`}
+                  </span>
+                </label>
               </div>
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Unit</label>

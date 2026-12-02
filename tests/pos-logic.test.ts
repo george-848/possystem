@@ -7,6 +7,7 @@ import {
   formatTaxRatePercentage,
   fromMinorUnits,
   resolveDateRange,
+  resolveProductTaxCategory,
   toMinorUnits,
 } from '../src/lib/money.ts';
 import {
@@ -155,6 +156,28 @@ async function runTests() {
   assert.equal(taxInclOrder.discountMinor, 2000);
   assert.equal(taxInclOrder.taxMinor, 1174); // round(9000 * 1500 / 11500)
   assert.equal(taxInclOrder.totalMinor, 18000); // customer pays product price minus discount
+
+  // System Settings Tax Category priority vs explicit product override
+  assert.equal(
+    resolveProductTaxCategory({ taxCategory: 'exempt', taxCategoryOverride: false }, 'standard'),
+    'standard'
+  );
+  assert.equal(
+    resolveProductTaxCategory({ taxCategory: 'exempt', taxCategoryOverride: false }, 'zero'),
+    'zero'
+  );
+  assert.equal(
+    resolveProductTaxCategory({ taxCategory: 'exempt', taxCategoryOverride: true }, 'standard'),
+    'exempt'
+  );
+  assert.equal(
+    resolveProductTaxCategory({ taxCategory: 'standard', taxCategoryOverride: true }, 'exempt'),
+    'standard'
+  );
+  assert.equal(
+    resolveProductTaxCategory({ taxCategory: 'standard' }, 'exempt'),
+    'exempt'
+  );
 
   // 4. RBAC preset verification & 70 permissions
   assert.equal(ALL_PERMISSION_IDS.length, 70);

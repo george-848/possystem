@@ -17,6 +17,7 @@ import {
   formatMoney,
   formatTaxDisplayValue,
   getDateKey,
+  resolveProductTaxCategory,
 } from '../lib/money';
 import { resolveReceiptFields } from '../lib/receiptConfig';
 import type {
@@ -102,6 +103,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
 
   let resolvedTaxRateBps = 0;
   let resolvedTaxIncludedInPrice = false;
+  let resolvedTaxCategories: TaxCategory[] = [];
   let lowStockNotificationsEnabled = true;
   const lowStockAlertsTriggered: Array<{ productName: string; newQty: number; threshold: number }> = [];
 
@@ -142,6 +144,10 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       const org = orgSnap.data() as Organization;
       const allowNegative = Boolean(org.allowNegativeInventory);
       const defaultTaxRateBps = Number(org.defaultTaxRateBps || 0);
+      const defaultTaxCategory: TaxCategory =
+        org.defaultTaxCategory === 'exempt' || org.defaultTaxCategory === 'zero'
+          ? org.defaultTaxCategory
+          : 'standard';
       const settingData =
         settingSnap &&
         settingSnap.exists() &&
@@ -199,9 +205,10 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           available,
           unitPriceMinor,
           costPriceMinor,
-          taxCategory: prod.taxCategory,
+          taxCategory: resolveProductTaxCategory(prod, defaultTaxCategory),
         };
       });
+      resolvedTaxCategories = calcInputs.map((c) => c.taxCategory);
 
       const orderTotals = calculateOrderTotals(
         calcInputs.map((c) => ({
@@ -581,7 +588,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           unitPriceMinor: i.unitPriceMinor,
           costPriceMinor: i.costPriceMinor,
           discountMinor: i.discountMinor,
-          taxCategory: input.items[idx]?.taxCategory || 'standard',
+          taxCategory: resolvedTaxCategories[idx] || 'standard',
         })),
         payments: input.payments,
       }),

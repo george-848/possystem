@@ -61,6 +61,7 @@ export interface Organization {
   timezone: string;
   defaultTaxRateBps: number;
   taxLabel?: string;
+  defaultTaxCategory?: TaxCategory;
   allowNegativeInventory: boolean;
   status: RecordStatus;
   ownerUid: string;
@@ -169,6 +170,7 @@ export interface Product {
   sellingPriceMinor: number;
   wholesalePriceMinor?: number;
   taxCategory: TaxCategory;
+  taxCategoryOverride?: boolean;
   minimumStock: number;
   availableBranchIds?: string[];
   status: ProductStatus;

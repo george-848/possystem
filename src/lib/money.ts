@@ -40,6 +40,34 @@ export function formatTaxDisplayValue(params: {
   return formatMoney(params.taxMinor, params.currencySymbol || 'GH₵');
 }
 
+export const TAX_CATEGORY_LABELS: Record<'standard' | 'exempt' | 'zero', string> = {
+  standard: 'Standard Tax',
+  exempt: 'Tax Exempt',
+  zero: 'Zero-Rated',
+};
+
+/**
+ * Resolves the effective tax category for a product, giving System Settings
+ * priority over product defaults unless an explicit per-product override is set.
+ */
+export function resolveProductTaxCategory(
+  product: { taxCategory?: 'standard' | 'exempt' | 'zero'; taxCategoryOverride?: boolean },
+  systemTaxCategory?: 'standard' | 'exempt' | 'zero'
+): 'standard' | 'exempt' | 'zero' {
+  if (product.taxCategoryOverride === true) {
+    return product.taxCategory || 'standard';
+  }
+  if (product.taxCategoryOverride === false) {
+    return systemTaxCategory || 'standard';
+  }
+  // Legacy products created before taxCategoryOverride existed:
+  // preserve explicit non-standard exceptions, otherwise follow System Settings.
+  if (product.taxCategory && product.taxCategory !== 'standard') {
+    return product.taxCategory;
+  }
+  return systemTaxCategory || 'standard';
+}
+
 export interface CartCalculationInput {
   unitPriceMinor: number;
   costPriceMinor: number;

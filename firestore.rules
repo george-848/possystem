@@ -275,7 +275,7 @@ service cloud.firestore {
 
     function isValidOrganization(data) {
       return data.keys().hasAll(['organizationId', 'businessName', 'currency', 'currencySymbol', 'timezone', 'defaultTaxRateBps', 'allowNegativeInventory', 'status', 'ownerUid', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['organizationId', 'businessName', 'registrationNumber', 'logoUrl', 'email', 'phone', 'address', 'country', 'currency', 'currencySymbol', 'timezone', 'defaultTaxRateBps', 'taxLabel', 'allowNegativeInventory', 'status', 'ownerUid', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['organizationId', 'businessName', 'registrationNumber', 'logoUrl', 'email', 'phone', 'address', 'country', 'currency', 'currencySymbol', 'timezone', 'defaultTaxRateBps', 'taxLabel', 'defaultTaxCategory', 'allowNegativeInventory', 'status', 'ownerUid', 'createdAt', 'updatedAt']) &&
         isValidId(data.organizationId) &&
         data.businessName is string && data.businessName.size() >= 2 && data.businessName.size() <= 160 &&
         (!('registrationNumber' in data) || (data.registrationNumber is string && data.registrationNumber.size() <= 80)) &&
@@ -289,6 +289,7 @@ service cloud.firestore {
         data.timezone is string && data.timezone.size() >= 2 && data.timezone.size() <= 80 &&
         data.defaultTaxRateBps is int && data.defaultTaxRateBps >= 0 && data.defaultTaxRateBps <= 5000 &&
         (!('taxLabel' in data) || (data.taxLabel is string && data.taxLabel.size() <= 40)) &&
+        (!('defaultTaxCategory' in data) || data.defaultTaxCategory in ['standard', 'exempt', 'zero']) &&
         data.allowNegativeInventory is bool &&
         data.status in ['active', 'suspended'] &&
         isValidId(data.ownerUid);
@@ -390,7 +391,7 @@ service cloud.firestore {
 
     function isValidProduct(data) {
       return data.keys().hasAll(['productId', 'organizationId', 'name', 'sku', 'costPriceMinor', 'sellingPriceMinor', 'taxCategory', 'minimumStock', 'status', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['productId', 'organizationId', 'categoryId', 'name', 'sku', 'barcode', 'description', 'brand', 'unit', 'packUnit', 'unitsPerPack', 'imageUrl', 'costPriceMinor', 'sellingPriceMinor', 'wholesalePriceMinor', 'taxCategory', 'minimumStock', 'availableBranchIds', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['productId', 'organizationId', 'categoryId', 'name', 'sku', 'barcode', 'description', 'brand', 'unit', 'packUnit', 'unitsPerPack', 'imageUrl', 'costPriceMinor', 'sellingPriceMinor', 'wholesalePriceMinor', 'taxCategory', 'taxCategoryOverride', 'minimumStock', 'availableBranchIds', 'status', 'createdAt', 'updatedAt']) &&
         isValidId(data.productId) &&
         isValidId(data.organizationId) &&
         (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() <= 128)) &&
@@ -407,6 +408,7 @@ service cloud.firestore {
         data.sellingPriceMinor is int && data.sellingPriceMinor >= 0 &&
         (!('wholesalePriceMinor' in data) || (data.wholesalePriceMinor is int && data.wholesalePriceMinor >= 0)) &&
         data.taxCategory in ['standard', 'exempt', 'zero'] &&
+        (!('taxCategoryOverride' in data) || data.taxCategoryOverride is bool) &&
         data.minimumStock is int && data.minimumStock >= 0 &&
         (!('availableBranchIds' in data) || (data.availableBranchIds is list && data.availableBranchIds.size() <= 100)) &&
         data.status in ['active', 'archived'];
@@ -1230,7 +1232,7 @@ service cloud.firestore {
         incoming().ownerUid == existing().ownerUid &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'registrationNumber', 'logoUrl', 'email', 'phone', 'address', 'country', 'currency', 'currencySymbol', 'timezone', 'defaultTaxRateBps', 'taxLabel', 'allowNegativeInventory', 'status', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'registrationNumber', 'logoUrl', 'email', 'phone', 'address', 'country', 'currency', 'currencySymbol', 'timezone', 'defaultTaxRateBps', 'taxLabel', 'defaultTaxCategory', 'allowNegativeInventory', 'status', 'updatedAt']);
       allow delete: if false;
     }
 
@@ -1460,7 +1462,7 @@ service cloud.firestore {
         incoming().organizationId == existing().organizationId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'name', 'sku', 'barcode', 'description', 'brand', 'unit', 'packUnit', 'unitsPerPack', 'imageUrl', 'costPriceMinor', 'sellingPriceMinor', 'wholesalePriceMinor', 'taxCategory', 'minimumStock', 'availableBranchIds', 'status', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'name', 'sku', 'barcode', 'description', 'brand', 'unit', 'packUnit', 'unitsPerPack', 'imageUrl', 'costPriceMinor', 'sellingPriceMinor', 'wholesalePriceMinor', 'taxCategory', 'taxCategoryOverride', 'minimumStock', 'availableBranchIds', 'status', 'updatedAt']);
       allow delete: if false;
     }
 

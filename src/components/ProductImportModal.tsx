@@ -255,6 +255,7 @@ export function ProductImportModal({
         sellingPriceMinor: row.normalized.sellingPriceMinor,
         wholesalePriceMinor: row.normalized.wholesalePriceMinor,
         taxCategory: row.normalized.taxCategory,
+        taxCategoryOverride: row.normalized.taxCategoryOverride,
         minimumStock: row.normalized.minimumStock,
         initialStock: row.normalized.initialStock,
         status: row.normalized.status,
