@@ -11,11 +11,14 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { allocateLandedCostMinor } from '../lib/inventoryForecast';
 import { getDateKey } from '../lib/money';
 import type {
   ExpenseApprovalStatus,
   ExpensePaymentSource,
+  PriceTier,
   PurchaseItem,
+  SinglePaymentMethod,
   TransferItem,
 } from '../types/pos';
 import { cleanOptional, createNotification, makeId, recordAuditLog } from './auditService';
@@ -27,7 +30,14 @@ import { enforceServerEntitlement } from './saasService';
 export async function createCustomer(
   organizationId: string,
   branchId: string,
-  data: { fullName: string; phone?: string; email?: string; address?: string }
+  data: {
+    fullName: string;
+    phone?: string;
+    email?: string;
+    address?: string;
+    priceTier?: PriceTier;
+    creditLimitMinor?: number;
+  }
 ): Promise<string> {
   const customerId = makeId('cus');
   const path = `customers/${customerId}`;
@@ -42,6 +52,11 @@ export async function createCustomer(
         phone: data.phone?.trim(),
         email: data.email?.trim(),
         address: data.address?.trim(),
+        priceTier: data.priceTier || 'retail',
+        loyaltyPoints: 0,
+        storeCreditMinor: 0,
+        creditLimitMinor: Math.max(0, Math.round(data.creditLimitMinor || 0)),
+        creditBalanceMinor: 0,
         totalPurchasesMinor: 0,
         transactionCount: 0,
         createdAt: serverTimestamp(),
@@ -65,7 +80,14 @@ export async function createCustomer(
 export async function updateCustomer(
   customerId: string,
   organizationId: string,
-  updates: { fullName: string; phone?: string; email?: string; address?: string }
+  updates: {
+    fullName: string;
+    phone?: string;
+    email?: string;
+    address?: string;
+    priceTier?: PriceTier;
+    creditLimitMinor?: number;
+  }
 ): Promise<void> {
   const path = `customers/${customerId}`;
   try {
@@ -74,6 +96,8 @@ export async function updateCustomer(
       phone: updates.phone?.trim() || '',
       email: updates.email?.trim() || '',
       address: updates.address?.trim() || '',
+      priceTier: updates.priceTier || 'retail',
+      creditLimitMinor: Math.max(0, Math.round(updates.creditLimitMinor || 0)),
       updatedAt: serverTimestamp(),
     });
     await recordAuditLog({
@@ -85,6 +109,114 @@ export async function updateCustomer(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function recordCustomerCreditPayment(params: {
+  organizationId: string;
+  branchId: string;
+  customerId: string;
+  customerName: string;
+  amountMinor: number;
+  paymentMethod: SinglePaymentMethod;
+  reference?: string;
+  notes?: string;
+  cashSessionId?: string;
+}): Promise<string> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Authentication required.');
+  const safeAmount = Math.max(0, Math.round(params.amountMinor));
+  if (safeAmount <= 0) throw new Error('Repayment amount must be greater than zero.');
+
+  const creditPaymentId = makeId('ccp');
+  const path = `customerCreditPayments/${creditPaymentId}`;
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const custRef = doc(db, 'customers', params.customerId);
+      const sessionRef =
+        params.paymentMethod === 'cash' && params.cashSessionId
+          ? doc(db, 'cashSessions', params.cashSessionId)
+          : null;
+
+      const [custSnap, sessionSnap] = await Promise.all([
+        tx.get(custRef),
+        sessionRef ? tx.get(sessionRef) : Promise.resolve(null),
+      ]);
+
+      if (!custSnap.exists()) throw new Error('Customer record not found.');
+      const cust = custSnap.data();
+      const prevDebt = Math.max(0, Number(cust.creditBalanceMinor || 0));
+      if (safeAmount > prevDebt) {
+        throw new Error('Repayment amount exceeds customer outstanding balance.');
+      }
+
+      tx.update(custRef, {
+        creditBalanceMinor: prevDebt - safeAmount,
+        updatedAt: serverTimestamp(),
+      });
+
+      tx.set(
+        doc(db, 'customerCreditPayments', creditPaymentId),
+        cleanOptional({
+          creditPaymentId,
+          organizationId: params.organizationId,
+          branchId: params.branchId,
+          customerId: params.customerId,
+          customerName: params.customerName.trim(),
+          amountMinor: safeAmount,
+          paymentMethod: params.paymentMethod,
+          reference: params.reference?.trim() || undefined,
+          notes: params.notes?.trim() || undefined,
+          cashSessionId:
+            sessionSnap && sessionSnap.exists() && sessionSnap.data().status === 'open'
+              ? params.cashSessionId
+              : undefined,
+          collectedBy: currentUser.uid,
+          createdAt: serverTimestamp(),
+        })
+      );
+
+      if (sessionRef && sessionSnap && sessionSnap.exists() && sessionSnap.data().status === 'open') {
+        const sData = sessionSnap.data();
+        const nextDeposits = Number(sData.cashDepositsMinor || 0) + safeAmount;
+        const nextExpected = Number(sData.expectedClosingBalanceMinor || 0) + safeAmount;
+        tx.update(sessionRef, {
+          cashDepositsMinor: nextDeposits,
+          expectedClosingBalanceMinor: nextExpected,
+          updatedAt: serverTimestamp(),
+        });
+        const csTxId = makeId('cstx');
+        tx.set(doc(db, 'cashSessions', params.cashSessionId!, 'transactions', csTxId), {
+          transactionId: csTxId,
+          sessionId: params.cashSessionId!,
+          organizationId: params.organizationId,
+          branchId: params.branchId,
+          type: 'deposit',
+          amountMinor: safeAmount,
+          referenceId: creditPaymentId,
+          notes: `Credit payment from ${params.customerName}`.slice(0, 300),
+          performedBy: currentUser.uid,
+          createdAt: serverTimestamp(),
+        });
+      }
+    });
+
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      branchId: params.branchId,
+      action: 'customer.credit_payment',
+      resourceType: 'customerCreditPayment',
+      resourceId: creditPaymentId,
+      details: `Collected ${safeAmount} minor (${params.paymentMethod}) from ${params.customerName}`,
+    });
+
+    return creditPaymentId;
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('outstanding balance')) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
 
@@ -287,6 +419,7 @@ export async function updatePurchaseWorkflow(params: {
   branchId: string;
   action: 'submit' | 'approve' | 'reject' | 'receive' | 'record_payment';
   paidMinor?: number;
+  landedCostMinor?: number;
 }): Promise<void> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
@@ -322,8 +455,11 @@ export async function updatePurchaseWorkflow(params: {
     }
   }
 
-  // Receive Goods atomically into branchInventory
+  // Receive Goods atomically into branchInventory with optional landed cost allocation
   const poItems = await fetchPurchaseItems(params.purchaseId, params.organizationId);
+  const safeLandedCost = Math.max(0, Math.round(params.landedCostMinor || 0));
+  const landedUnitCosts = allocateLandedCostMinor(poItems, safeLandedCost);
+
   try {
     await runTransaction(db, async (tx) => {
       const poRef = doc(db, 'purchases', params.purchaseId);
@@ -354,11 +490,13 @@ export async function updatePurchaseWorkflow(params: {
         const prod = prodSnap.exists() ? prodSnap.data() : null;
         const prevQty = invSnap.exists() ? Number(invSnap.data().quantityAvailable || 0) : 0;
         const newQty = prevQty + item.quantity;
+        const effectiveCostMinor =
+          safeLandedCost > 0 ? (landedUnitCosts[i] ?? item.unitCostMinor) : item.unitCostMinor;
 
         if (invSnap.exists()) {
           tx.update(invRefs[i], {
             quantityAvailable: newQty,
-            costPriceMinor: item.unitCostMinor,
+            costPriceMinor: effectiveCostMinor,
             updatedAt: serverTimestamp(),
           });
         } else {
@@ -369,8 +507,8 @@ export async function updatePurchaseWorkflow(params: {
             productId: item.productId,
             quantityAvailable: newQty,
             reorderLevel: Number(prod?.minimumStock ?? 5),
-            costPriceMinor: item.unitCostMinor,
-            sellingPriceMinor: Number(prod?.sellingPriceMinor ?? item.unitCostMinor),
+            costPriceMinor: effectiveCostMinor,
+            sellingPriceMinor: Number(prod?.sellingPriceMinor ?? effectiveCostMinor),
             updatedAt: serverTimestamp(),
           });
         }
@@ -387,7 +525,10 @@ export async function updatePurchaseWorkflow(params: {
           newQuantity: newQty,
           referenceType: 'purchase',
           referenceId: params.purchaseId,
-          reason: `Goods received for ${po.purchaseNumber}`,
+          reason:
+            safeLandedCost > 0
+              ? `Goods received for ${po.purchaseNumber} (incl. landed cost)`
+              : `Goods received for ${po.purchaseNumber}`,
           performedBy: currentUser.uid,
           createdAt: serverTimestamp(),
         });
@@ -395,6 +536,7 @@ export async function updatePurchaseWorkflow(params: {
 
       tx.update(poRef, {
         status: 'received',
+        landedCostMinor: safeLandedCost,
         receivedBy: currentUser.uid,
         updatedAt: serverTimestamp(),
       });
@@ -414,7 +556,7 @@ export async function updatePurchaseWorkflow(params: {
       action: 'purchase.receive',
       resourceType: 'purchase',
       resourceId: params.purchaseId,
-      details: `Received ${poItems.length} line items into branch ${params.branchId}`,
+      details: `Received ${poItems.length} line items into branch ${params.branchId}${safeLandedCost > 0 ? ` with landedCostMinor=${safeLandedCost}` : ''}`,
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);

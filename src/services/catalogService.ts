@@ -79,6 +79,8 @@ export interface ProductInput {
   description?: string;
   brand?: string;
   unit?: string;
+  packUnit?: string;
+  unitsPerPack?: number;
   imageUrl?: string;
   costPriceMinor: number;
   sellingPriceMinor: number;
@@ -125,6 +127,11 @@ export async function createProduct(
         description: input.description?.trim(),
         brand: input.brand?.trim(),
         unit: input.unit?.trim() || 'pcs',
+        packUnit: input.packUnit?.trim() || undefined,
+        unitsPerPack:
+          input.unitsPerPack && input.unitsPerPack >= 1
+            ? Math.min(10000, Math.round(input.unitsPerPack))
+            : undefined,
         imageUrl: safeImageUrl,
         costPriceMinor: Math.max(0, Math.round(input.costPriceMinor)),
         sellingPriceMinor: Math.max(0, Math.round(input.sellingPriceMinor)),
@@ -189,6 +196,8 @@ export async function updateProduct(
       | 'description'
       | 'brand'
       | 'unit'
+      | 'packUnit'
+      | 'unitsPerPack'
       | 'imageUrl'
       | 'costPriceMinor'
       | 'sellingPriceMinor'
@@ -202,14 +211,24 @@ export async function updateProduct(
   priceChanged = false
 ): Promise<void> {
   const path = `products/${productId}`;
-  const sanitizedUpdates = { ...updates };
-  if (sanitizedUpdates.imageUrl !== undefined) {
-    const trimmed = sanitizedUpdates.imageUrl.trim();
+  const sanitizedUpdates: Record<string, unknown> = { ...updates };
+  if (updates.imageUrl !== undefined) {
+    const trimmed = updates.imageUrl.trim();
     const safeUrl = sanitizeOptionalImageUrl(trimmed);
     if (trimmed && !safeUrl) {
       throw new Error('Product image URL must be a valid http:// or https:// URL.');
     }
-    sanitizedUpdates.imageUrl = safeUrl;
+    sanitizedUpdates.imageUrl = safeUrl || deleteField();
+  }
+  if ('packUnit' in updates) {
+    const cleanPack = updates.packUnit?.trim();
+    sanitizedUpdates.packUnit = cleanPack || deleteField();
+  }
+  if ('unitsPerPack' in updates) {
+    sanitizedUpdates.unitsPerPack =
+      updates.unitsPerPack && updates.unitsPerPack >= 1
+        ? Math.min(10000, Math.round(updates.unitsPerPack))
+        : deleteField();
   }
 
   try {

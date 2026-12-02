@@ -288,7 +288,10 @@ export function ReceiptModal({
               {rf.customer && (
                 <div className="flex justify-between">
                   <span className="text-slate-500">Customer:</span>
-                  <span>{sale.customerName || 'Walk-in Customer'}</span>
+                  <span>
+                    {sale.customerName || 'Walk-in Customer'}
+                    {sale.priceTier === 'wholesale' ? ' (Wholesale)' : ''}
+                  </span>
                 </div>
               )}
             </div>
@@ -336,6 +339,16 @@ export function ReceiptModal({
                   <span className="tabular-nums">-{formatMoney(sale.discountMinor, sym)}</span>
                 </div>
               )}
+              {(sale.loyaltyDiscountMinor || 0) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-slate-500">
+                    Loyalty Redeemed ({sale.loyaltyPointsUsed || 0} pts)
+                  </span>
+                  <span className="tabular-nums">
+                    -{formatMoney(sale.loyaltyDiscountMinor || 0, sym)}
+                  </span>
+                </div>
+              )}
               {rf.tax && (
                 <div className="flex justify-between">
                   <span className="text-slate-500">
@@ -366,6 +379,14 @@ export function ReceiptModal({
                     {sale.paymentMethod.replace('_', ' ')}
                   </span>
                 </div>
+                {(sale.storeCreditUsedMinor || 0) > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">Store Credit Applied</span>
+                    <span className="tabular-nums">
+                      {formatMoney(sale.storeCreditUsedMinor || 0, sym)}
+                    </span>
+                  </div>
+                )}
                 {sale.amountTenderedMinor !== undefined && (
                   <div className="flex justify-between">
                     <span className="text-slate-500">Amount Received</span>
@@ -378,6 +399,26 @@ export function ReceiptModal({
                   <div className="flex justify-between">
                     <span className="text-slate-500">Change Given</span>
                     <span className="tabular-nums">{formatMoney(sale.changeMinor, sym)}</span>
+                  </div>
+                )}
+                {(sale.creditBalanceMinor || 0) > 0 && (
+                  <div className="flex justify-between font-bold text-rose-700">
+                    <span>Balance Due (Credit)</span>
+                    <span className="tabular-nums">
+                      {formatMoney(sale.creditBalanceMinor || 0, sym)}
+                    </span>
+                  </div>
+                )}
+                {(sale.loyaltyPointsEarned || 0) > 0 && (
+                  <div className="flex justify-between text-emerald-700">
+                    <span>Loyalty Points Earned</span>
+                    <span className="tabular-nums font-semibold">+{sale.loyaltyPointsEarned}</span>
+                  </div>
+                )}
+                {sale.overrideApprovedBy && (
+                  <div className="flex justify-between text-amber-700">
+                    <span>Supervisor Override</span>
+                    <span>PIN Authorized</span>
                   </div>
                 )}
               </div>

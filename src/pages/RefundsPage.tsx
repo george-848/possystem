@@ -9,7 +9,7 @@ import {
   fetchSaleItems,
   processRefundDecision,
 } from '../services/posService';
-import type { Sale, SaleItem, SinglePaymentMethod } from '../types/pos';
+import type { RefundMethod, Sale, SaleItem } from '../types/pos';
 
 export function RefundsPage() {
   const { userProfile, organization, activeBranchId, hasPermission } = useAuth();
@@ -25,7 +25,7 @@ export function RefundsPage() {
     Record<string, 'restock' | 'damaged'>
   >({});
   const [reason, setReason] = useState('');
-  const [refundMethod, setRefundMethod] = useState<SinglePaymentMethod>('cash');
+  const [refundMethod, setRefundMethod] = useState<RefundMethod>('cash');
   const [submitting, setSubmitting] = useState(false);
 
   const sym = organization?.currencySymbol || 'GH₵';
@@ -352,13 +352,16 @@ export function RefundsPage() {
                     </label>
                     <select
                       value={refundMethod}
-                      onChange={(e) => setRefundMethod(e.target.value as SinglePaymentMethod)}
+                      onChange={(e) => setRefundMethod(e.target.value as RefundMethod)}
                       className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                     >
                       <option value="cash">Cash</option>
                       <option value="mobile_money">Mobile Money</option>
                       <option value="card">Card</option>
                       <option value="bank_transfer">Bank Transfer</option>
+                      <option value="store_credit" disabled={!foundSale.customerId}>
+                        Store Credit {foundSale.customerId ? '(Add to Customer Wallet)' : '(Requires Customer)'}
+                      </option>
                     </select>
                   </div>
                   <div>

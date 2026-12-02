@@ -2,17 +2,20 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Clock,
+  KeyRound,
   Layers,
   PauseCircle,
   Printer,
   Receipt,
   Search,
+  ShieldCheck,
   Trash2,
   User,
   Wallet,
   X,
 } from 'lucide-react';
 import { formatDateTime, formatMoney } from '../lib/money';
+import { verifySupervisorPin } from '../lib/pinHash';
 import type { CashSession, Sale } from '../types/pos';
 
 export interface HeldOrderLine {
@@ -603,6 +606,138 @@ export function ShiftDrawerModal({
           </Link>
         </div>
       </div>
+    </div>
+  );
+}
+
+export function SupervisorPinModal({
+  open,
+  onClose,
+  onVerified,
+  pinHash,
+  title = 'Supervisor Override Required',
+  subtitle = 'Enter the store Supervisor / Manager Override PIN to authorize this action.',
+}: {
+  open: boolean;
+  onClose: () => void;
+  onVerified: () => void;
+  pinHash?: string;
+  title?: string;
+  subtitle?: string;
+}) {
+  const [pin, setPin] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  React.useEffect(() => {
+    if (open) {
+      setPin('');
+      setError(null);
+      setChecking(false);
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pinHash) {
+      setError('No Supervisor Override PIN is configured. Ask an admin to set one in Settings.');
+      return;
+    }
+    if (!pin.trim()) {
+      setError('Enter the supervisor PIN.');
+      return;
+    }
+    setChecking(true);
+    setError(null);
+    try {
+      const ok = await verifySupervisorPin(pin.trim(), pinHash);
+      if (!ok) {
+        setError('Invalid Supervisor PIN. Please try again.');
+        return;
+      }
+      onVerified();
+      onClose();
+    } catch {
+      setError('Unable to verify PIN right now.');
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+      <form
+        onSubmit={(e) => void handleSubmit(e)}
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg max-w-sm w-full p-5 shadow-xl space-y-4"
+      >
+        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            aria-label="Close PIN modal"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <p className="text-xs text-slate-600 dark:text-slate-300">{subtitle}</p>
+
+        {!pinHash && (
+          <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-200">
+            No Supervisor Override PIN has been set yet. Configure one under{' '}
+            <strong>Settings → Receipt, Payment &amp; Limits</strong>.
+          </div>
+        )}
+
+        <div>
+          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            Supervisor PIN
+          </label>
+          <div className="relative">
+            <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="password"
+              inputMode="numeric"
+              autoFocus
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              placeholder="••••"
+              maxLength={20}
+              className="w-full pl-8 pr-3 py-2 text-sm font-mono tracking-widest bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600"
+            />
+          </div>
+        </div>
+
+        {error && (
+          <p className="text-xs text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded px-2.5 py-1.5">
+            {error}
+          </p>
+        )}
+
+        <div className="flex justify-end gap-2 pt-1">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={checking || !pinHash}
+            className="px-4 py-2 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg disabled:opacity-50 whitespace-nowrap"
+          >
+            {checking ? 'Verifying...' : 'Authorize Override'}
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

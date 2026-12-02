@@ -390,7 +390,7 @@ service cloud.firestore {
 
     function isValidProduct(data) {
       return data.keys().hasAll(['productId', 'organizationId', 'name', 'sku', 'costPriceMinor', 'sellingPriceMinor', 'taxCategory', 'minimumStock', 'status', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['productId', 'organizationId', 'categoryId', 'name', 'sku', 'barcode', 'description', 'brand', 'unit', 'imageUrl', 'costPriceMinor', 'sellingPriceMinor', 'wholesalePriceMinor', 'taxCategory', 'minimumStock', 'availableBranchIds', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['productId', 'organizationId', 'categoryId', 'name', 'sku', 'barcode', 'description', 'brand', 'unit', 'packUnit', 'unitsPerPack', 'imageUrl', 'costPriceMinor', 'sellingPriceMinor', 'wholesalePriceMinor', 'taxCategory', 'minimumStock', 'availableBranchIds', 'status', 'createdAt', 'updatedAt']) &&
         isValidId(data.productId) &&
         isValidId(data.organizationId) &&
         (!('categoryId' in data) || (data.categoryId is string && data.categoryId.size() <= 128)) &&
@@ -400,6 +400,8 @@ service cloud.firestore {
         (!('description' in data) || (data.description is string && data.description.size() <= 600)) &&
         (!('brand' in data) || (data.brand is string && data.brand.size() <= 100)) &&
         (!('unit' in data) || (data.unit is string && data.unit.size() <= 40)) &&
+        (!('packUnit' in data) || (data.packUnit is string && data.packUnit.size() <= 40)) &&
+        (!('unitsPerPack' in data) || (data.unitsPerPack is int && data.unitsPerPack >= 1 && data.unitsPerPack <= 10000)) &&
         (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000)) &&
         data.costPriceMinor is int && data.costPriceMinor >= 0 &&
         data.sellingPriceMinor is int && data.sellingPriceMinor >= 0 &&
@@ -444,7 +446,7 @@ service cloud.firestore {
 
     function isValidSale(data) {
       return data.keys().hasAll(['saleId', 'transactionNumber', 'idempotencyKey', 'organizationId', 'branchId', 'cashierId', 'itemCount', 'subtotalMinor', 'discountMinor', 'taxMinor', 'totalMinor', 'cogsMinor', 'paymentMethod', 'paymentStatus', 'saleStatus', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['saleId', 'transactionNumber', 'idempotencyKey', 'organizationId', 'branchId', 'cashierId', 'cashierName', 'cashSessionId', 'customerId', 'customerName', 'itemCount', 'subtotalMinor', 'discountMinor', 'taxMinor', 'totalMinor', 'cogsMinor', 'amountTenderedMinor', 'changeMinor', 'paymentMethod', 'paymentStatus', 'saleStatus', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['saleId', 'transactionNumber', 'idempotencyKey', 'organizationId', 'branchId', 'cashierId', 'cashierName', 'cashSessionId', 'customerId', 'customerName', 'itemCount', 'subtotalMinor', 'discountMinor', 'taxMinor', 'totalMinor', 'cogsMinor', 'amountTenderedMinor', 'changeMinor', 'priceTier', 'loyaltyPointsEarned', 'loyaltyPointsUsed', 'loyaltyDiscountMinor', 'storeCreditUsedMinor', 'creditBalanceMinor', 'overrideApprovedBy', 'paymentMethod', 'paymentStatus', 'saleStatus', 'createdAt', 'updatedAt']) &&
         isValidId(data.saleId) &&
         data.transactionNumber is string && data.transactionNumber.size() >= 4 && data.transactionNumber.size() <= 64 &&
         data.idempotencyKey is string && data.idempotencyKey.size() >= 4 && data.idempotencyKey.size() <= 128 &&
@@ -463,8 +465,15 @@ service cloud.firestore {
         data.cogsMinor is int && data.cogsMinor >= 0 &&
         (!('amountTenderedMinor' in data) || (data.amountTenderedMinor is int && data.amountTenderedMinor >= 0)) &&
         (!('changeMinor' in data) || (data.changeMinor is int && data.changeMinor >= 0)) &&
-        data.paymentMethod in ['cash', 'mobile_money', 'card', 'bank_transfer', 'split'] &&
-        data.paymentStatus in ['paid', 'partial', 'refunded'] &&
+        (!('priceTier' in data) || data.priceTier in ['retail', 'wholesale']) &&
+        (!('loyaltyPointsEarned' in data) || (data.loyaltyPointsEarned is int && data.loyaltyPointsEarned >= 0)) &&
+        (!('loyaltyPointsUsed' in data) || (data.loyaltyPointsUsed is int && data.loyaltyPointsUsed >= 0)) &&
+        (!('loyaltyDiscountMinor' in data) || (data.loyaltyDiscountMinor is int && data.loyaltyDiscountMinor >= 0)) &&
+        (!('storeCreditUsedMinor' in data) || (data.storeCreditUsedMinor is int && data.storeCreditUsedMinor >= 0)) &&
+        (!('creditBalanceMinor' in data) || (data.creditBalanceMinor is int && data.creditBalanceMinor >= 0)) &&
+        (!('overrideApprovedBy' in data) || isValidId(data.overrideApprovedBy)) &&
+        data.paymentMethod in ['cash', 'mobile_money', 'card', 'bank_transfer', 'split', 'credit', 'store_credit'] &&
+        data.paymentStatus in ['paid', 'partial', 'credit', 'refunded'] &&
         data.saleStatus in ['completed', 'cancelled', 'refunded', 'partially_refunded'];
     }
 
@@ -494,7 +503,7 @@ service cloud.firestore {
         isValidId(data.organizationId) &&
         isValidId(data.branchId) &&
         isValidId(data.saleId) &&
-        data.method in ['cash', 'mobile_money', 'card', 'bank_transfer'] &&
+        data.method in ['cash', 'mobile_money', 'card', 'bank_transfer', 'store_credit'] &&
         data.amountMinor is int && data.amountMinor >= 0 &&
         (!('reference' in data) || (data.reference is string && data.reference.size() <= 120)) &&
         data.status in ['settled', 'manual_unintegrated', 'refunded'];
@@ -502,7 +511,7 @@ service cloud.firestore {
 
     function isValidCustomer(data) {
       return data.keys().hasAll(['customerId', 'organizationId', 'branchId', 'fullName', 'totalPurchasesMinor', 'transactionCount', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['customerId', 'organizationId', 'branchId', 'fullName', 'phone', 'email', 'address', 'totalPurchasesMinor', 'transactionCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['customerId', 'organizationId', 'branchId', 'fullName', 'phone', 'email', 'address', 'priceTier', 'loyaltyPoints', 'storeCreditMinor', 'creditLimitMinor', 'creditBalanceMinor', 'totalPurchasesMinor', 'transactionCount', 'createdAt', 'updatedAt']) &&
         isValidId(data.customerId) &&
         isValidId(data.organizationId) &&
         isValidId(data.branchId) &&
@@ -510,6 +519,11 @@ service cloud.firestore {
         (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
         (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
         (!('address' in data) || (data.address is string && data.address.size() <= 300)) &&
+        (!('priceTier' in data) || data.priceTier in ['retail', 'wholesale']) &&
+        (!('loyaltyPoints' in data) || (data.loyaltyPoints is int && data.loyaltyPoints >= 0)) &&
+        (!('storeCreditMinor' in data) || (data.storeCreditMinor is int && data.storeCreditMinor >= 0)) &&
+        (!('creditLimitMinor' in data) || (data.creditLimitMinor is int && data.creditLimitMinor >= 0)) &&
+        (!('creditBalanceMinor' in data) || (data.creditBalanceMinor is int && data.creditBalanceMinor >= 0)) &&
         data.totalPurchasesMinor is int && data.totalPurchasesMinor >= 0 &&
         data.transactionCount is int && data.transactionCount >= 0;
     }
@@ -530,7 +544,7 @@ service cloud.firestore {
 
     function isValidPurchase(data) {
       return data.keys().hasAll(['purchaseId', 'purchaseNumber', 'organizationId', 'branchId', 'supplierId', 'subtotalMinor', 'discountMinor', 'taxMinor', 'totalMinor', 'paidMinor', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['purchaseId', 'purchaseNumber', 'organizationId', 'branchId', 'supplierId', 'supplierName', 'invoiceNumber', 'subtotalMinor', 'discountMinor', 'taxMinor', 'totalMinor', 'paidMinor', 'status', 'createdBy', 'approvedBy', 'receivedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['purchaseId', 'purchaseNumber', 'organizationId', 'branchId', 'supplierId', 'supplierName', 'invoiceNumber', 'subtotalMinor', 'discountMinor', 'taxMinor', 'totalMinor', 'paidMinor', 'landedCostMinor', 'status', 'createdBy', 'approvedBy', 'receivedBy', 'createdAt', 'updatedAt']) &&
         isValidId(data.purchaseId) &&
         data.purchaseNumber is string && data.purchaseNumber.size() >= 3 && data.purchaseNumber.size() <= 64 &&
         isValidId(data.organizationId) &&
@@ -543,6 +557,7 @@ service cloud.firestore {
         data.taxMinor is int && data.taxMinor >= 0 &&
         data.totalMinor is int && data.totalMinor >= 0 &&
         data.paidMinor is int && data.paidMinor >= 0 &&
+        (!('landedCostMinor' in data) || (data.landedCostMinor is int && data.landedCostMinor >= 0)) &&
         data.status in ['draft', 'pending_approval', 'approved', 'received', 'rejected'] &&
         isValidId(data.createdBy) &&
         (!('approvedBy' in data) || isValidId(data.approvedBy)) &&
@@ -613,7 +628,7 @@ service cloud.firestore {
         (!('transactionNumber' in data) || (data.transactionNumber is string && data.transactionNumber.size() <= 64)) &&
         data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 300 &&
         data.refundTotalMinor is int && data.refundTotalMinor >= 0 &&
-        data.refundMethod in ['cash', 'mobile_money', 'card', 'bank_transfer'] &&
+        data.refundMethod in ['cash', 'mobile_money', 'card', 'bank_transfer', 'store_credit'] &&
         data.status in ['pending', 'approved', 'processed', 'rejected'] &&
         isValidId(data.requestedBy) &&
         (!('approvedBy' in data) || isValidId(data.approvedBy));
@@ -722,7 +737,7 @@ service cloud.firestore {
 
     function isValidSystemSettings(data) {
       return data.keys().hasAll(['settingId', 'organizationId', 'receiptHeader', 'receiptFooter', 'supportedPaymentMethods', 'maxCashierDiscountPct', 'expenseApprovalLimitMinor', 'refundWindowDays', 'lowStockNotificationsEnabled', 'updatedAt']) &&
-        data.keys().hasOnly(['settingId', 'organizationId', 'receiptHeader', 'receiptFooter', 'returnPolicy', 'receiptVisibleFields', 'supportedPaymentMethods', 'maxCashierDiscountPct', 'expenseApprovalLimitMinor', 'refundWindowDays', 'lowStockNotificationsEnabled', 'taxIncludedInPrice', 'taxDisplayMode', 'whatsappDefaultCountryCode', 'whatsappReceiptFooter', 'updatedAt']) &&
+        data.keys().hasOnly(['settingId', 'organizationId', 'receiptHeader', 'receiptFooter', 'returnPolicy', 'receiptVisibleFields', 'supportedPaymentMethods', 'maxCashierDiscountPct', 'expenseApprovalLimitMinor', 'refundWindowDays', 'lowStockNotificationsEnabled', 'taxIncludedInPrice', 'taxDisplayMode', 'whatsappDefaultCountryCode', 'whatsappReceiptFooter', 'supervisorOverridePinHash', 'loyaltyEarnRateBps', 'loyaltyPointValueMinor', 'autoPostAccounting', 'updatedAt']) &&
         isValidId(data.settingId) &&
         isValidId(data.organizationId) &&
         data.receiptHeader is string && data.receiptHeader.size() <= 300 &&
@@ -742,7 +757,11 @@ service cloud.firestore {
         (!('taxIncludedInPrice' in data) || data.taxIncludedInPrice is bool) &&
         (!('taxDisplayMode' in data) || data.taxDisplayMode in ['amount', 'percentage']) &&
         (!('whatsappDefaultCountryCode' in data) || (data.whatsappDefaultCountryCode is string && data.whatsappDefaultCountryCode.size() <= 8)) &&
-        (!('whatsappReceiptFooter' in data) || (data.whatsappReceiptFooter is string && data.whatsappReceiptFooter.size() <= 240));
+        (!('whatsappReceiptFooter' in data) || (data.whatsappReceiptFooter is string && data.whatsappReceiptFooter.size() <= 240)) &&
+        (!('supervisorOverridePinHash' in data) || (data.supervisorOverridePinHash is string && data.supervisorOverridePinHash.size() <= 128)) &&
+        (!('loyaltyEarnRateBps' in data) || (data.loyaltyEarnRateBps is int && data.loyaltyEarnRateBps >= 0 && data.loyaltyEarnRateBps <= 10000)) &&
+        (!('loyaltyPointValueMinor' in data) || (data.loyaltyPointValueMinor is int && data.loyaltyPointValueMinor >= 0 && data.loyaltyPointValueMinor <= 100000)) &&
+        (!('autoPostAccounting' in data) || data.autoPostAccounting is bool);
     }
 
     function isValidNotification(data) {
@@ -1441,7 +1460,7 @@ service cloud.firestore {
         incoming().organizationId == existing().organizationId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'name', 'sku', 'barcode', 'description', 'brand', 'unit', 'imageUrl', 'costPriceMinor', 'sellingPriceMinor', 'wholesalePriceMinor', 'taxCategory', 'minimumStock', 'availableBranchIds', 'status', 'updatedAt']);
+        incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'name', 'sku', 'barcode', 'description', 'brand', 'unit', 'packUnit', 'unitsPerPack', 'imageUrl', 'costPriceMinor', 'sellingPriceMinor', 'wholesalePriceMinor', 'taxCategory', 'minimumStock', 'availableBranchIds', 'status', 'updatedAt']);
       allow delete: if false;
     }
 
@@ -1546,9 +1565,11 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
           (hasPermission(existing().organizationId, 'customers.edit') &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'email', 'address', 'updatedAt'])) ||
-          (hasBranchPermission(existing().organizationId, existing().branchId, 'sales.create') &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['totalPurchasesMinor', 'transactionCount', 'updatedAt']))
+           incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'email', 'address', 'priceTier', 'creditLimitMinor', 'updatedAt'])) ||
+          (hasPermission(existing().organizationId, 'sales.create') &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['totalPurchasesMinor', 'transactionCount', 'loyaltyPoints', 'storeCreditMinor', 'creditBalanceMinor', 'updatedAt'])) ||
+          (hasPermission(existing().organizationId, 'sales.approve') &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['loyaltyPoints', 'storeCreditMinor', 'creditBalanceMinor', 'updatedAt']))
         );
       allow delete: if false;
     }
@@ -1594,7 +1615,7 @@ service cloud.firestore {
         existing().status != 'rejected' &&
         (
           (hasBranchPermission(existing().organizationId, existing().branchId, 'purchases.approve') &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedBy', 'receivedBy', 'paidMinor', 'invoiceNumber', 'updatedAt'])) ||
+           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedBy', 'receivedBy', 'paidMinor', 'landedCostMinor', 'invoiceNumber', 'updatedAt'])) ||
           (hasBranchPermission(existing().organizationId, existing().branchId, 'purchases.create') &&
            existing().status in ['draft', 'pending_approval'] &&
            incoming().status in ['draft', 'pending_approval'] &&
@@ -1911,7 +1932,7 @@ service cloud.firestore {
         data.entryNumber is string && data.entryNumber.size() >= 2 && data.entryNumber.size() <= 64 &&
         data.entryDate is string && data.entryDate.size() >= 8 && data.entryDate.size() <= 32 &&
         data.description is string && data.description.size() >= 2 && data.description.size() <= 300 &&
-        data.sourceModule in ['manual', 'pos_sale', 'expense', 'payroll', 'asset_depreciation', 'bank_reconciliation'] &&
+        data.sourceModule in ['manual', 'pos_sale', 'expense', 'payroll', 'purchase', 'asset_depreciation', 'bank_reconciliation'] &&
         (!('referenceId' in data) || (data.referenceId is string && data.referenceId.size() <= 128)) &&
         data.lines is list && data.lines.size() >= 2 && data.lines.size() <= 50 &&
         data.totalDebitMinor is int && data.totalDebitMinor > 0 &&
@@ -2506,6 +2527,83 @@ service cloud.firestore {
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'integrations.manage') &&
         incoming().deliveryId == deliveryId &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    function isValidStocktake(data) {
+      return data.keys().hasAll(['stocktakeId', 'stocktakeNumber', 'organizationId', 'branchId', 'status', 'items', 'totalExpectedQty', 'totalCountedQty', 'totalVarianceQty', 'varianceValueMinor', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['stocktakeId', 'stocktakeNumber', 'organizationId', 'branchId', 'status', 'items', 'totalExpectedQty', 'totalCountedQty', 'totalVarianceQty', 'varianceValueMinor', 'notes', 'createdBy', 'approvedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.stocktakeId) &&
+        data.stocktakeNumber is string && data.stocktakeNumber.size() >= 3 && data.stocktakeNumber.size() <= 64 &&
+        isValidId(data.organizationId) &&
+        isValidId(data.branchId) &&
+        data.status in ['in_progress', 'pending_approval', 'approved', 'rejected'] &&
+        data.items is list && data.items.size() <= 300 &&
+        data.totalExpectedQty is int &&
+        data.totalCountedQty is int && data.totalCountedQty >= 0 &&
+        data.totalVarianceQty is int &&
+        data.varianceValueMinor is int &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        isValidId(data.createdBy) &&
+        (!('approvedBy' in data) || isValidId(data.approvedBy));
+    }
+
+    match /stocktakes/{stocktakeId} {
+      allow get: if isValidId(stocktakeId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
+      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId;
+      allow create: if isValidId(stocktakeId) && isVerifiedOrProvisionedUser() && isValidStocktake(incoming()) &&
+        isTenantOperational(incoming().organizationId) &&
+        hasBranchPermission(incoming().organizationId, incoming().branchId, 'inventory.adjust') &&
+        incoming().stocktakeId == stocktakeId &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(stocktakeId) && isVerifiedOrProvisionedUser() && isValidStocktake(incoming()) &&
+        isTenantOperational(existing().organizationId) &&
+        incoming().stocktakeId == existing().stocktakeId &&
+        incoming().organizationId == existing().organizationId &&
+        incoming().branchId == existing().branchId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        !(existing().status in ['approved', 'rejected']) && (
+          (
+            incoming().status in ['in_progress', 'pending_approval'] &&
+            hasBranchPermission(existing().organizationId, existing().branchId, 'inventory.adjust') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['items', 'totalExpectedQty', 'totalCountedQty', 'totalVarianceQty', 'varianceValueMinor', 'status', 'notes', 'updatedAt'])
+          ) || (
+            incoming().status in ['approved', 'rejected'] &&
+            hasAnyBranchPermission(existing().organizationId, existing().branchId, ['inventory.approve', 'inventory.adjust']) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['items', 'totalExpectedQty', 'totalCountedQty', 'totalVarianceQty', 'varianceValueMinor', 'status', 'approvedBy', 'notes', 'updatedAt'])
+          )
+        );
+      allow delete: if false;
+    }
+
+    function isValidCustomerCreditPayment(data) {
+      return data.keys().hasAll(['creditPaymentId', 'organizationId', 'branchId', 'customerId', 'customerName', 'amountMinor', 'paymentMethod', 'collectedBy', 'createdAt']) &&
+        data.keys().hasOnly(['creditPaymentId', 'organizationId', 'branchId', 'customerId', 'customerName', 'amountMinor', 'paymentMethod', 'reference', 'notes', 'cashSessionId', 'collectedBy', 'createdAt']) &&
+        isValidId(data.creditPaymentId) &&
+        isValidId(data.organizationId) &&
+        isValidId(data.branchId) &&
+        isValidId(data.customerId) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 160 &&
+        data.amountMinor is int && data.amountMinor > 0 &&
+        data.paymentMethod in ['cash', 'mobile_money', 'card', 'bank_transfer'] &&
+        (!('reference' in data) || (data.reference is string && data.reference.size() <= 120)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 300)) &&
+        (!('cashSessionId' in data) || isValidId(data.cashSessionId)) &&
+        isValidId(data.collectedBy);
+    }
+
+    match /customerCreditPayments/{creditPaymentId} {
+      allow get: if isValidId(creditPaymentId) && isVerifiedOrProvisionedUser() && isOrgMember(existing().organizationId);
+      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId;
+      allow create: if isValidId(creditPaymentId) && isVerifiedOrProvisionedUser() && isValidCustomerCreditPayment(incoming()) &&
+        isTenantOperational(incoming().organizationId) &&
+        hasBranchPermission(incoming().organizationId, incoming().branchId, 'sales.create') &&
+        incoming().creditPaymentId == creditPaymentId &&
+        incoming().collectedBy == request.auth.uid &&
         incoming().createdAt == request.time;
       allow update, delete: if false;
     }

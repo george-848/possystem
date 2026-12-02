@@ -63,6 +63,9 @@ apiRouter.post(
       branchId,
       items,
       orderDiscountMinor,
+      loyaltyDiscountMinor,
+      storeCreditUsedMinor,
+      allowCreditSale,
       defaultTaxRateBps,
       taxIncludedInPrice,
       payments,
@@ -95,12 +98,17 @@ apiRouter.post(
       Boolean(taxIncludedInPrice)
     );
     const totalPaidMinor = payments.reduce((sum, p) => sum + p.amountMinor, 0);
+    const paymentStoreCreditMinor = payments
+      .filter((p) => p.method === 'store_credit')
+      .reduce((sum, p) => sum + p.amountMinor, 0);
+    const extraStoreCreditMinor = paymentStoreCreditMinor > 0 ? 0 : storeCreditUsedMinor || 0;
+    const totalSettledMinor = totalPaidMinor + (loyaltyDiscountMinor || 0) + extraStoreCreditMinor;
 
-    if (totalPaidMinor < totals.totalMinor) {
+    if (!allowCreditSale && totalSettledMinor < totals.totalMinor) {
       res.status(422).json({
         error: 'Total payment tendered is less than the calculated grand total.',
         totals,
-        totalPaidMinor,
+        totalPaidMinor: totalSettledMinor,
         requestId: req.requestId,
       });
       return;
@@ -112,16 +120,20 @@ apiRouter.post(
     ).padStart(2, '0')}`;
     const randomSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
     const transactionNumber = `TXN-${datePart}-${randomSuffix}`;
-    const changeMinor = Math.max(0, totalPaidMinor - totals.totalMinor);
+    const changeMinor = Math.max(0, totalSettledMinor - totals.totalMinor);
+    const creditBalanceMinor = allowCreditSale
+      ? Math.max(0, totals.totalMinor - totalSettledMinor)
+      : 0;
 
     res.json({
       verified: true,
       transactionNumber,
       totals,
-      totalPaidMinor,
+      totalPaidMinor: totalSettledMinor,
+      creditBalanceMinor,
       changeMinor,
       paymentIntegrationNote:
-        'Cash payments settle immediately; Mobile Money, Card, and Bank Transfer are recorded as manual confirmation.',
+        'Cash payments settle immediately; Mobile Money, Card, Bank Transfer, Store Credit, and Customer Credit are logged on the ledger.',
       requestId: req.requestId,
     });
   }

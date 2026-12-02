@@ -23,13 +23,15 @@ import type {
   Branch,
   Organization,
   PaymentMethod,
+  PriceTier,
   Product,
   RefundItem,
+  RefundMethod,
   Sale,
   SaleItem,
-  SinglePaymentMethod,
   SystemSettings,
   TaxCategory,
+  TenderMethod,
 } from '../types/pos';
 import { apiRequest, cleanOptional, createNotification, makeId, recordAuditLog } from './auditService';
 
@@ -43,7 +45,7 @@ export interface PosCartItemInput {
 }
 
 export interface PosPaymentSplit {
-  method: SinglePaymentMethod;
+  method: TenderMethod;
   amountMinor: number;
   reference?: string;
 }
@@ -56,6 +58,11 @@ export interface CreateSaleInput {
   cashSessionId?: string;
   customerId?: string;
   customerName?: string;
+  priceTier?: PriceTier;
+  loyaltyPointsUsed?: number;
+  storeCreditUsedMinor?: number;
+  allowCreditSale?: boolean;
+  overrideApprovedBy?: string;
   orderDiscountMinor: number;
   items: PosCartItemInput[];
   payments: PosPaymentSplit[];
@@ -71,6 +78,13 @@ export interface CreateSaleResult {
   totalMinor: number;
   amountTenderedMinor: number;
   changeMinor: number;
+  priceTier?: PriceTier;
+  loyaltyPointsEarned?: number;
+  loyaltyPointsUsed?: number;
+  loyaltyDiscountMinor?: number;
+  storeCreditUsedMinor?: number;
+  creditBalanceMinor?: number;
+  overrideApprovedBy?: string;
   items: SaleItem[];
 }
 
@@ -145,6 +159,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       const invSnaps = restSnaps.slice(0, input.items.length);
       const prodSnaps = restSnaps.slice(input.items.length);
 
+      const priceTier: PriceTier = input.priceTier === 'wholesale' ? 'wholesale' : 'retail';
+
       // Build authoritative line items using DB-stored prices (never trusting frontend prices)
       const calcInputs = input.items.map((item, idx) => {
         const invSnap = invSnaps[idx];
@@ -169,7 +185,12 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           );
         }
 
-        const unitPriceMinor = Number(inv.sellingPriceMinor ?? prod.sellingPriceMinor);
+        const retailPriceMinor = Number(inv.sellingPriceMinor ?? prod.sellingPriceMinor);
+        const wholesaleCandidate = Number(prod.wholesalePriceMinor || 0);
+        const unitPriceMinor =
+          priceTier === 'wholesale' && wholesaleCandidate > 0
+            ? wholesaleCandidate
+            : retailPriceMinor;
         const costPriceMinor = Number(inv.costPriceMinor ?? prod.costPriceMinor);
         return {
           item,
@@ -195,21 +216,106 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         taxIncludedInPrice
       );
 
-      const totalTenderedMinor = input.payments.reduce((s, p) => s + p.amountMinor, 0);
-      if (totalTenderedMinor < orderTotals.totalMinor) {
-        throw new Error(
-          `Payment tendered (${totalTenderedMinor}) is less than grand total (${orderTotals.totalMinor}).`
-        );
+      const reqLoyaltyPoints = Math.max(0, Math.round(input.loyaltyPointsUsed || 0));
+      const reqStoreCreditMinor = Math.max(0, Math.round(input.storeCreditUsedMinor || 0));
+      const pointValueMinor = Math.max(0, Math.round(Number(settingData?.loyaltyPointValueMinor || 0)));
+      const earnRateBps = Math.max(0, Math.round(Number(settingData?.loyaltyEarnRateBps || 0)));
+
+      const cData = customerSnap && customerSnap.exists() ? customerSnap.data() : null;
+      if (reqLoyaltyPoints > 0) {
+        if (!cData) throw new Error('Select a customer to redeem loyalty points.');
+        if (pointValueMinor <= 0) {
+          throw new Error('Loyalty point redemption value is not configured in Settings.');
+        }
+        const availablePoints = Math.max(0, Number(cData.loyaltyPoints || 0));
+        if (reqLoyaltyPoints > availablePoints) {
+          throw new Error(`Customer only has ${availablePoints} loyalty points available.`);
+        }
       }
-      const changeMinor = Math.max(0, totalTenderedMinor - orderTotals.totalMinor);
+      const loyaltyDiscountMinor = Math.min(
+        orderTotals.totalMinor,
+        reqLoyaltyPoints * pointValueMinor
+      );
+      const netAfterLoyalty = Math.max(0, orderTotals.totalMinor - loyaltyDiscountMinor);
+
+      let appliedStoreCreditMinor = 0;
+      if (reqStoreCreditMinor > 0) {
+        if (!cData) throw new Error('Select a customer to pay with store credit.');
+        const availableCredit = Math.max(0, Number(cData.storeCreditMinor || 0));
+        if (reqStoreCreditMinor > availableCredit) {
+          throw new Error('Requested store credit exceeds customer balance.');
+        }
+        appliedStoreCreditMinor = Math.min(netAfterLoyalty, reqStoreCreditMinor);
+      }
+      const remainingDueMinor = Math.max(0, netAfterLoyalty - appliedStoreCreditMinor);
+
+      const externalPayments = input.payments.filter(
+        (p) => p.method !== 'store_credit' && p.amountMinor > 0
+      );
+      const externalTenderedMinor = externalPayments.reduce((s, p) => s + p.amountMinor, 0);
+      const rawDiff = externalTenderedMinor - remainingDueMinor;
+
+      let creditAddedMinor = 0;
+      let changeMinor = 0;
+      if (rawDiff < 0) {
+        if (!input.allowCreditSale || !cData) {
+          throw new Error(
+            `Payment tendered (${externalTenderedMinor}) is less than grand total (${remainingDueMinor}).`
+          );
+        }
+        creditAddedMinor = Math.abs(rawDiff);
+        const prevCreditBal = Math.max(0, Number(cData.creditBalanceMinor || 0));
+        const creditLimit = Math.max(0, Number(cData.creditLimitMinor || 0));
+        if (
+          (creditLimit === 0 || prevCreditBal + creditAddedMinor > creditLimit) &&
+          !input.overrideApprovedBy
+        ) {
+          throw new Error(
+            creditLimit === 0
+              ? 'Customer credit limit is 0. Supervisor PIN override is required for credit sales.'
+              : 'Customer credit limit exceeded. Supervisor PIN override is required.'
+          );
+        }
+      } else {
+        changeMinor = rawDiff;
+      }
+
+      const settledExternalMinor = Math.max(0, externalTenderedMinor - changeMinor);
+      const totalTenderedMinor = externalTenderedMinor + appliedStoreCreditMinor;
+      const loyaltyPointsEarned =
+        cData && earnRateBps > 0 && pointValueMinor > 0
+          ? Math.floor((settledExternalMinor * earnRateBps) / (10000 * pointValueMinor))
+          : 0;
 
       if (sessionSnap && (!sessionSnap.exists() || sessionSnap.data().status !== 'open')) {
         throw new Error('Selected cash register session is not open.');
       }
 
       const txnNum = `TXN-${dateKey.replace(/-/g, '')}-${saleId.slice(-6).toUpperCase()}`;
-      const paymentMethod: PaymentMethod =
-        input.payments.length > 1 ? 'split' : input.payments[0].method;
+      const tenderEntries: PosPaymentSplit[] = [
+        ...externalPayments,
+        ...(appliedStoreCreditMinor > 0
+          ? [
+              {
+                method: 'store_credit' as const,
+                amountMinor: appliedStoreCreditMinor,
+                reference: 'STORE-CREDIT',
+              },
+            ]
+          : []),
+      ];
+
+      let paymentMethod: PaymentMethod = 'cash';
+      if (creditAddedMinor > 0 && tenderEntries.length === 0) {
+        paymentMethod = 'credit';
+      } else if (tenderEntries.length > 1 || (creditAddedMinor > 0 && tenderEntries.length > 0)) {
+        paymentMethod = 'split';
+      } else if (tenderEntries.length === 1) {
+        paymentMethod = tenderEntries[0].method;
+      }
+
+      const paymentStatus: Sale['paymentStatus'] =
+        creditAddedMinor > 0 ? (tenderEntries.length > 0 ? 'partial' : 'credit') : 'paid';
 
       // WRITES BEGIN
       tx.set(idempRef, {
@@ -242,8 +348,15 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           cogsMinor: orderTotals.cogsMinor,
           amountTenderedMinor: totalTenderedMinor,
           changeMinor,
+          priceTier,
+          loyaltyPointsEarned,
+          loyaltyPointsUsed: reqLoyaltyPoints > 0 ? reqLoyaltyPoints : undefined,
+          loyaltyDiscountMinor: loyaltyDiscountMinor > 0 ? loyaltyDiscountMinor : undefined,
+          storeCreditUsedMinor: appliedStoreCreditMinor > 0 ? appliedStoreCreditMinor : undefined,
+          creditBalanceMinor: creditAddedMinor > 0 ? creditAddedMinor : undefined,
+          overrideApprovedBy: input.overrideApprovedBy?.trim() || undefined,
           paymentMethod,
-          paymentStatus: 'paid',
+          paymentStatus,
           saleStatus: 'completed',
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -326,7 +439,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       // Payments breakdown (net cash after change for cash component)
       let remainingChange = changeMinor;
       let cashReceivedNetMinor = 0;
-      for (const p of input.payments) {
+      for (const p of tenderEntries) {
         const paymentId = makeId('pay');
         let netAmount = p.amountMinor;
         if (p.method === 'cash' && remainingChange > 0) {
@@ -347,7 +460,10 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
             method: p.method,
             amountMinor: netAmount,
             reference: p.reference,
-            status: p.method === 'cash' ? 'settled' : 'manual_unintegrated',
+            status:
+              p.method === 'cash' || p.method === 'store_credit'
+                ? 'settled'
+                : 'manual_unintegrated',
             createdAt: serverTimestamp(),
           })
         );
@@ -378,10 +494,25 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       }
 
       if (customerSnap && customerSnap.exists() && customerRef) {
-        const cData = customerSnap.data();
+        const nextPoints = Math.max(
+          0,
+          Number(customerSnap.data().loyaltyPoints || 0) - reqLoyaltyPoints + loyaltyPointsEarned
+        );
+        const nextStoreCredit = Math.max(
+          0,
+          Number(customerSnap.data().storeCreditMinor || 0) - appliedStoreCreditMinor
+        );
+        const nextCreditBalance = Math.max(
+          0,
+          Number(customerSnap.data().creditBalanceMinor || 0) + creditAddedMinor
+        );
         tx.update(customerRef, {
-          totalPurchasesMinor: Number(cData.totalPurchasesMinor || 0) + orderTotals.totalMinor,
-          transactionCount: Number(cData.transactionCount || 0) + 1,
+          totalPurchasesMinor:
+            Number(customerSnap.data().totalPurchasesMinor || 0) + orderTotals.totalMinor,
+          transactionCount: Number(customerSnap.data().transactionCount || 0) + 1,
+          loyaltyPoints: nextPoints,
+          storeCreditMinor: nextStoreCredit,
+          creditBalanceMinor: nextCreditBalance,
           updatedAt: serverTimestamp(),
         });
       }
@@ -390,9 +521,10 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         const prev = summarySnap.data();
         tx.update(summaryRef, {
           salesCount: Number(prev.salesCount || 0) + 1,
-          revenueMinor: Number(prev.revenueMinor || 0) + orderTotals.totalMinor,
+          revenueMinor: Number(prev.revenueMinor || 0) + netAfterLoyalty,
           cogsMinor: Number(prev.cogsMinor || 0) + orderTotals.cogsMinor,
-          discountsMinor: Number(prev.discountsMinor || 0) + orderTotals.discountMinor,
+          discountsMinor:
+            Number(prev.discountsMinor || 0) + orderTotals.discountMinor + loyaltyDiscountMinor,
           updatedAt: serverTimestamp(),
         });
       } else {
@@ -402,9 +534,9 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           branchId: input.branchId,
           dateKey,
           salesCount: 1,
-          revenueMinor: orderTotals.totalMinor,
+          revenueMinor: netAfterLoyalty,
           cogsMinor: orderTotals.cogsMinor,
-          discountsMinor: orderTotals.discountMinor,
+          discountsMinor: orderTotals.discountMinor + loyaltyDiscountMinor,
           refundsMinor: 0,
           expensesMinor: 0,
           updatedAt: serverTimestamp(),
@@ -420,6 +552,13 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         totalMinor: orderTotals.totalMinor,
         amountTenderedMinor: totalTenderedMinor,
         changeMinor,
+        priceTier,
+        loyaltyPointsEarned,
+        loyaltyPointsUsed: reqLoyaltyPoints,
+        loyaltyDiscountMinor,
+        storeCreditUsedMinor: appliedStoreCreditMinor,
+        creditBalanceMinor: creditAddedMinor,
+        overrideApprovedBy: input.overrideApprovedBy,
         items: builtItems,
       };
     });
@@ -433,6 +572,9 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         defaultTaxRateBps: resolvedTaxRateBps,
         taxIncludedInPrice: resolvedTaxIncludedInPrice,
         orderDiscountMinor: input.orderDiscountMinor,
+        loyaltyDiscountMinor: resultData.loyaltyDiscountMinor || 0,
+        storeCreditUsedMinor: resultData.storeCreditUsedMinor || 0,
+        allowCreditSale: Boolean(input.allowCreditSale),
         items: resultData.items.map((i, idx) => ({
           productId: i.productId,
           quantity: i.quantity,
@@ -466,10 +608,10 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       await recordAuditLog({
         organizationId: input.organizationId,
         branchId: input.branchId,
-        action: 'sale.create',
+        action: resultData.overrideApprovedBy ? 'sale.create_with_override' : 'sale.create',
         resourceType: 'sale',
         resourceId: saleId,
-        details: `Completed POS Sale ${resultData.transactionNumber} totalMinor=${resultData.totalMinor}`,
+        details: `Completed POS Sale ${resultData.transactionNumber} (${resultData.priceTier || 'retail'}) totalMinor=${resultData.totalMinor}${resultData.creditBalanceMinor ? ` credit=${resultData.creditBalanceMinor}` : ''}${resultData.overrideApprovedBy ? ` overrideBy=${resultData.overrideApprovedBy}` : ''}`,
       });
     } catch {
       // Sale transaction already committed; ignore post-commit logging errors
@@ -483,7 +625,10 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         error.message.includes('Duplicate transaction') ||
         error.message.includes('No inventory record') ||
         error.message.includes('Payment tendered') ||
-        error.message.includes('cash register session'))
+        error.message.includes('cash register session') ||
+        error.message.includes('loyalty points') ||
+        error.message.includes('store credit') ||
+        error.message.includes('credit limit'))
     ) {
       throw error;
     }
@@ -526,7 +671,7 @@ export async function createRefundRequest(params: {
   branchId: string;
   sale: Sale;
   reason: string;
-  refundMethod: SinglePaymentMethod;
+  refundMethod: RefundMethod;
   items: Array<{
     saleItem: SaleItem;
     returnQuantity: number;
@@ -666,6 +811,17 @@ export async function processRefundDecision(params: {
       ]);
 
       if (!saleSnap.exists()) throw new Error('Original sale not found.');
+      const saleCustomerId =
+        typeof saleSnap.data().customerId === 'string' && saleSnap.data().customerId
+          ? String(saleSnap.data().customerId)
+          : null;
+      const customerRef = saleCustomerId ? doc(db, 'customers', saleCustomerId) : null;
+      const customerSnap = customerRef ? await tx.get(customerRef) : null;
+
+      if (refundData.refundMethod === 'store_credit' && (!customerSnap || !customerSnap.exists())) {
+        throw new Error('Store credit refunds require a registered customer attached to the original sale.');
+      }
+
       const saleItemSnaps = otherSnaps.slice(0, refundItems.length);
       const invSnaps = otherSnaps.slice(refundItems.length);
 
@@ -725,6 +881,14 @@ export async function processRefundDecision(params: {
         approvedBy: currentUser.uid,
         updatedAt: serverTimestamp(),
       });
+
+      if (refundData.refundMethod === 'store_credit' && customerSnap && customerSnap.exists() && customerRef) {
+        const refundAmt = Number(refundData.refundTotalMinor || 0);
+        tx.update(customerRef, {
+          storeCreditMinor: Number(customerSnap.data().storeCreditMinor || 0) + refundAmt,
+          updatedAt: serverTimestamp(),
+        });
+      }
 
       if (sessionSnap && sessionSnap.exists() && sessionSnap.data().status === 'open' && sessionRef) {
         const sData = sessionSnap.data();
@@ -932,6 +1096,13 @@ export function downloadReceiptPdf(params: {
       });
       y += 15;
     }
+    if ((params.sale.loyaltyDiscountMinor || 0) > 0) {
+      docPdf.text('Loyalty Redeemed:', pageW - 200, y);
+      docPdf.text(`-${formatMoney(params.sale.loyaltyDiscountMinor || 0, sym)}`, pageW - margin - 8, y, {
+        align: 'right',
+      });
+      y += 15;
+    }
     if (rf.tax) {
       docPdf.text(`Tax (${taxTitle}):`, pageW - 200, y);
       docPdf.text(formattedTaxDisplay, pageW - margin - 8, y, {
@@ -945,7 +1116,32 @@ export function downloadReceiptPdf(params: {
     docPdf.text(formatMoney(params.sale.totalMinor, sym), pageW - margin - 8, y, {
       align: 'right',
     });
-    y += 24;
+    y += 18;
+    if ((params.sale.storeCreditUsedMinor || 0) > 0) {
+      docPdf.setFont('helvetica', 'normal');
+      docPdf.setFontSize(10);
+      docPdf.text('Store Credit Applied:', pageW - 200, y);
+      docPdf.text(formatMoney(params.sale.storeCreditUsedMinor || 0, sym), pageW - margin - 8, y, {
+        align: 'right',
+      });
+      y += 14;
+    }
+    if ((params.sale.creditBalanceMinor || 0) > 0) {
+      docPdf.setFont('helvetica', 'bold');
+      docPdf.setFontSize(10);
+      docPdf.text('Balance Due (Credit):', pageW - 200, y);
+      docPdf.text(formatMoney(params.sale.creditBalanceMinor || 0, sym), pageW - margin - 8, y, {
+        align: 'right',
+      });
+      y += 14;
+    }
+    if ((params.sale.loyaltyPointsEarned || 0) > 0) {
+      docPdf.setFont('helvetica', 'normal');
+      docPdf.setFontSize(9);
+      docPdf.text(`Points Earned: +${params.sale.loyaltyPointsEarned}`, margin, y);
+      y += 14;
+    }
+    y += 10;
 
     docPdf.setFont('helvetica', 'normal');
     docPdf.setFontSize(9);
@@ -1061,6 +1257,11 @@ export function downloadReceiptPdf(params: {
     docPdf.text(`-${formatMoney(params.sale.discountMinor, sym)}`, rightX, y, { align: 'right' });
     y += 3.8;
   }
+  if ((params.sale.loyaltyDiscountMinor || 0) > 0) {
+    docPdf.text('Loyalty Redeemed:', leftX, y);
+    docPdf.text(`-${formatMoney(params.sale.loyaltyDiscountMinor || 0, sym)}`, rightX, y, { align: 'right' });
+    y += 3.8;
+  }
   if (rf.tax) {
     docPdf.text(`Tax (${taxTitle}):`, leftX, y);
     docPdf.text(formattedTaxDisplay, rightX, y, { align: 'right' });
@@ -1078,12 +1279,26 @@ export function downloadReceiptPdf(params: {
   if (rf.paymentMethod) {
     docPdf.text(`Payment: ${params.sale.paymentMethod.replace('_', ' ').toUpperCase()}`, leftX, y);
     y += 3.8;
+    if ((params.sale.storeCreditUsedMinor || 0) > 0) {
+      docPdf.text(`Store Credit: ${formatMoney(params.sale.storeCreditUsedMinor || 0, sym)}`, leftX, y);
+      y += 3.8;
+    }
     if (params.sale.amountTenderedMinor !== undefined) {
       docPdf.text(`Tendered: ${formatMoney(params.sale.amountTenderedMinor, sym)}`, leftX, y);
       y += 3.8;
       docPdf.text(`Change: ${formatMoney(params.sale.changeMinor || 0, sym)}`, leftX, y);
       y += 3.8;
     }
+    if ((params.sale.creditBalanceMinor || 0) > 0) {
+      docPdf.setFont('helvetica', 'bold');
+      docPdf.text(`Balance Due: ${formatMoney(params.sale.creditBalanceMinor || 0, sym)}`, leftX, y);
+      docPdf.setFont('helvetica', 'normal');
+      y += 3.8;
+    }
+  }
+  if ((params.sale.loyaltyPointsEarned || 0) > 0) {
+    docPdf.text(`Points Earned: +${params.sale.loyaltyPointsEarned}`, leftX, y);
+    y += 3.8;
   }
 
   if (rf.returnPolicy && params.settings?.returnPolicy) {

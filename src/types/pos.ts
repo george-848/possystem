@@ -2,8 +2,18 @@ export type AccountStatus = 'active' | 'suspended' | 'invited';
 export type RecordStatus = 'active' | 'suspended';
 export type ProductStatus = 'active' | 'archived';
 export type TaxCategory = 'standard' | 'exempt' | 'zero';
-export type PaymentMethod = 'cash' | 'mobile_money' | 'card' | 'bank_transfer' | 'split';
+export type PaymentMethod =
+  | 'cash'
+  | 'mobile_money'
+  | 'card'
+  | 'bank_transfer'
+  | 'split'
+  | 'credit'
+  | 'store_credit';
 export type SinglePaymentMethod = 'cash' | 'mobile_money' | 'card' | 'bank_transfer';
+export type TenderMethod = SinglePaymentMethod | 'store_credit';
+export type RefundMethod = SinglePaymentMethod | 'store_credit';
+export type PriceTier = 'retail' | 'wholesale';
 export type SaleStatus = 'completed' | 'cancelled' | 'refunded' | 'partially_refunded';
 export type PurchaseStatus = 'draft' | 'pending_approval' | 'approved' | 'received' | 'rejected';
 export type TransferStatus =
@@ -152,6 +162,8 @@ export interface Product {
   description?: string;
   brand?: string;
   unit?: string;
+  packUnit?: string;
+  unitsPerPack?: number;
   imageUrl?: string;
   costPriceMinor: number;
   sellingPriceMinor: number;
@@ -212,8 +224,15 @@ export interface Sale {
   cogsMinor: number;
   amountTenderedMinor?: number;
   changeMinor?: number;
+  priceTier?: PriceTier;
+  loyaltyPointsEarned?: number;
+  loyaltyPointsUsed?: number;
+  loyaltyDiscountMinor?: number;
+  storeCreditUsedMinor?: number;
+  creditBalanceMinor?: number;
+  overrideApprovedBy?: string;
   paymentMethod: PaymentMethod;
-  paymentStatus: 'paid' | 'partial' | 'refunded';
+  paymentStatus: 'paid' | 'partial' | 'credit' | 'refunded';
   saleStatus: SaleStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -241,7 +260,7 @@ export interface Payment {
   organizationId: string;
   branchId: string;
   saleId: string;
-  method: SinglePaymentMethod;
+  method: TenderMethod;
   amountMinor: number;
   reference?: string;
   status: 'settled' | 'manual_unintegrated' | 'refunded';
@@ -256,6 +275,11 @@ export interface Customer {
   phone?: string;
   email?: string;
   address?: string;
+  priceTier?: PriceTier;
+  loyaltyPoints?: number;
+  storeCreditMinor?: number;
+  creditLimitMinor?: number;
+  creditBalanceMinor?: number;
   totalPurchasesMinor: number;
   transactionCount: number;
   createdAt?: unknown;
@@ -289,6 +313,7 @@ export interface Purchase {
   taxMinor: number;
   totalMinor: number;
   paidMinor: number;
+  landedCostMinor?: number;
   status: PurchaseStatus;
   createdBy: string;
   approvedBy?: string;
@@ -354,7 +379,7 @@ export interface Refund {
   transactionNumber?: string;
   reason: string;
   refundTotalMinor: number;
-  refundMethod: SinglePaymentMethod;
+  refundMethod: RefundMethod;
   status: RefundStatus;
   requestedBy: string;
   approvedBy?: string;
@@ -493,6 +518,10 @@ export interface SystemSettings {
   taxDisplayMode?: TaxDisplayMode;
   whatsappDefaultCountryCode?: string;
   whatsappReceiptFooter?: string;
+  supervisorOverridePinHash?: string;
+  loyaltyEarnRateBps?: number;
+  loyaltyPointValueMinor?: number;
+  autoPostAccounting?: boolean;
   updatedAt?: unknown;
 }
 
@@ -803,6 +832,7 @@ export type JournalSourceModule =
   | 'pos_sale'
   | 'expense'
   | 'payroll'
+  | 'purchase'
   | 'asset_depreciation'
   | 'bank_reconciliation';
 
@@ -1177,6 +1207,54 @@ export interface WebhookDelivery {
   httpStatus?: number;
   responsePreview?: string;
   payloadSummary: string;
+  createdAt?: unknown;
+}
+
+export type StocktakeStatus = 'in_progress' | 'pending_approval' | 'approved' | 'rejected';
+
+export interface StocktakeItem {
+  productId: string;
+  productName: string;
+  sku: string;
+  barcode?: string;
+  expectedQty: number;
+  countedQty: number;
+  varianceQty: number;
+  unitCostMinor: number;
+  varianceValueMinor: number;
+  lastScannedAt?: string;
+}
+
+export interface StocktakeSession {
+  stocktakeId: string;
+  stocktakeNumber: string;
+  organizationId: string;
+  branchId: string;
+  status: StocktakeStatus;
+  items: StocktakeItem[];
+  totalExpectedQty: number;
+  totalCountedQty: number;
+  totalVarianceQty: number;
+  varianceValueMinor: number;
+  notes?: string;
+  createdBy: string;
+  approvedBy?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface CustomerCreditPayment {
+  creditPaymentId: string;
+  organizationId: string;
+  branchId: string;
+  customerId: string;
+  customerName: string;
+  amountMinor: number;
+  paymentMethod: SinglePaymentMethod;
+  reference?: string;
+  notes?: string;
+  cashSessionId?: string;
+  collectedBy: string;
   createdAt?: unknown;
 }
 

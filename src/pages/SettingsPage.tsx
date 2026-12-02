@@ -7,12 +7,14 @@ import {
   Save,
   Server,
   Settings as SettingsIcon,
+  ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { BarcodePrintTab } from '../components/BarcodePrintTab';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
-import { toMinorUnits } from '../lib/money';
+import { fromMinorUnits, toMinorUnits } from '../lib/money';
+import { hashSupervisorPin } from '../lib/pinHash';
 import {
   DEFAULT_RECEIPT_VISIBLE_FIELDS,
   RECEIPT_FIELD_OPTIONS,
@@ -72,6 +74,11 @@ export default function SettingsPage() {
   const [taxDisplayMode, setTaxDisplayMode] = useState<TaxDisplayMode>('amount');
   const [whatsappDefaultCountryCode, setWhatsappDefaultCountryCode] = useState('233');
   const [whatsappReceiptFooter, setWhatsappReceiptFooter] = useState('');
+  const [supervisorPinInput, setSupervisorPinInput] = useState('');
+  const [clearSupervisorPin, setClearSupervisorPin] = useState(false);
+  const [loyaltyEarnPctStr, setLoyaltyEarnPctStr] = useState('2');
+  const [loyaltyPointValueStr, setLoyaltyPointValueStr] = useState('0.10');
+  const [autoPostAccounting, setAutoPostAccounting] = useState(false);
 
   // Architecture status from Express backend
   const [archStages, setArchStages] = useState<ArchStage[]>([]);
@@ -109,6 +116,19 @@ export default function SettingsPage() {
     setTaxDisplayMode(systemSettings.taxDisplayMode === 'percentage' ? 'percentage' : 'amount');
     setWhatsappDefaultCountryCode(systemSettings.whatsappDefaultCountryCode || '233');
     setWhatsappReceiptFooter(systemSettings.whatsappReceiptFooter || '');
+    setSupervisorPinInput('');
+    setClearSupervisorPin(false);
+    setLoyaltyEarnPctStr(
+      systemSettings.loyaltyEarnRateBps !== undefined
+        ? (systemSettings.loyaltyEarnRateBps / 100).toString()
+        : '2'
+    );
+    setLoyaltyPointValueStr(
+      systemSettings.loyaltyPointValueMinor !== undefined
+        ? fromMinorUnits(systemSettings.loyaltyPointValueMinor).toFixed(2)
+        : '0.10'
+    );
+    setAutoPostAccounting(Boolean(systemSettings.autoPostAccounting));
   }, [systemSettings]);
 
   useEffect(() => {
@@ -240,8 +260,25 @@ export default function SettingsPage() {
   const handleSavePosSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!organization || !systemSettings || !canManage) return;
+    if (supervisorPinInput.trim() && supervisorPinInput.trim().length < 4) {
+      notify('error', 'PIN Too Short', 'Supervisor Override PIN must be at least 4 digits/characters.');
+      return;
+    }
     setSaving(true);
     try {
+      let nextPinHash: string | undefined;
+      if (clearSupervisorPin) {
+        nextPinHash = '';
+      } else if (supervisorPinInput.trim()) {
+        nextPinHash = await hashSupervisorPin(organization.organizationId, supervisorPinInput.trim());
+      }
+
+      const loyaltyEarnRateBps = Math.max(
+        0,
+        Math.min(5000, Math.round((Number.parseFloat(loyaltyEarnPctStr || '0') || 0) * 100))
+      );
+      const loyaltyPointValueMinor = Math.max(0, toMinorUnits(loyaltyPointValueStr || '0'));
+
       await updateSystemSettings(systemSettings.settingId, organization.organizationId, {
         receiptHeader: receiptHeader.trim() || `${organization.businessName} Receipt`,
         receiptFooter: receiptFooter.trim() || 'Thank you for your business.',
@@ -256,8 +293,18 @@ export default function SettingsPage() {
         taxDisplayMode,
         whatsappDefaultCountryCode: whatsappDefaultCountryCode.replace(/\D/g, '') || '233',
         whatsappReceiptFooter: whatsappReceiptFooter.trim(),
+        ...(nextPinHash !== undefined ? { supervisorOverridePinHash: nextPinHash } : {}),
+        loyaltyEarnRateBps,
+        loyaltyPointValueMinor,
+        autoPostAccounting,
       });
-      notify('success', 'System Policies Saved', 'Tax calculation mode, receipt templates, and limits updated.');
+      setSupervisorPinInput('');
+      setClearSupervisorPin(false);
+      notify(
+        'success',
+        'System Policies Saved',
+        'Tax mode, override PIN, loyalty rules, and limits updated.'
+      );
     } catch (err) {
       notify('error', 'Save Failed', err instanceof Error ? err.message : 'Unable to save policies.');
     } finally {
@@ -883,6 +930,112 @@ export default function SettingsPage() {
                 className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600"
               />
               <span>Emit Low-Stock Notifications Automatically on Checkout &amp; Adjustments</span>
+            </label>
+          </div>
+
+          <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-3">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                Supervisor PIN Override, Loyalty Rewards &amp; Automated Accounting
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Supervisor Override PIN{' '}
+                  <span className="text-[11px] font-normal text-slate-500">
+                    ({systemSettings?.supervisorOverridePinHash && !clearSupervisorPin ? 'Configured' : 'Not set'})
+                  </span>
+                </label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    disabled={!canManage || clearSupervisorPin}
+                    value={supervisorPinInput}
+                    onChange={(e) => setSupervisorPinInput(e.target.value)}
+                    placeholder={systemSettings?.supervisorOverridePinHash ? 'Enter new PIN to replace' : 'Set 4-8 digit PIN'}
+                    maxLength={20}
+                    className="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
+                  />
+                  {canManage && systemSettings?.supervisorOverridePinHash && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClearSupervisorPin((v) => !v);
+                        setSupervisorPinInput('');
+                      }}
+                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap ${
+                        clearSupervisorPin
+                          ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
+                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      {clearSupervisorPin ? 'Undo' : 'Clear'}
+                    </button>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Unlocks discounts above {maxCashierDiscountPct}% and customer credit-limit overrides at POS. Stored as salted SHA-256 hash.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Loyalty Earn Rate (% of Spend)
+                </label>
+                <input
+                  type="number"
+                  step="0.25"
+                  min="0"
+                  max="50"
+                  disabled={!canManage}
+                  value={loyaltyEarnPctStr}
+                  onChange={(e) => setLoyaltyEarnPctStr(e.target.value)}
+                  className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Set 0% to pause earning points.
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Value per Loyalty Point ({currencySymbol})
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  disabled={!canManage}
+                  value={loyaltyPointValueStr}
+                  onChange={(e) => setLoyaltyPointValueStr(e.target.value)}
+                  className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Discount granted per redeemed point.
+                </p>
+              </div>
+            </div>
+
+            <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 text-xs text-slate-800 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                disabled={!canManage}
+                checked={autoPostAccounting}
+                onChange={(e) => setAutoPostAccounting(e.target.checked)}
+                className="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600"
+              />
+              <span>
+                <span className="font-semibold text-slate-900 dark:text-slate-100 block">
+                  Auto-Sync Operational Journals in Accounting Workspace
+                </span>
+                <span className="block text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                  Automatically posts balanced double-entry journals for completed sales, approved expenses, received POs, and paid payroll when opening Accounting.
+                </span>
+              </span>
             </label>
           </div>
 

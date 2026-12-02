@@ -112,6 +112,22 @@ export async function updateSystemSettings(
   if (updates.returnPolicy !== undefined && !updates.returnPolicy.trim()) {
     payload.returnPolicy = deleteField();
   }
+  if (updates.supervisorOverridePinHash !== undefined) {
+    const cleanHash = updates.supervisorOverridePinHash.trim();
+    payload.supervisorOverridePinHash = cleanHash || deleteField();
+  }
+  if (updates.loyaltyEarnRateBps !== undefined) {
+    payload.loyaltyEarnRateBps = Math.min(10000, Math.max(0, Math.round(updates.loyaltyEarnRateBps)));
+  }
+  if (updates.loyaltyPointValueMinor !== undefined) {
+    payload.loyaltyPointValueMinor = Math.min(
+      100000,
+      Math.max(0, Math.round(updates.loyaltyPointValueMinor))
+    );
+  }
+  if (updates.autoPostAccounting !== undefined) {
+    payload.autoPostAccounting = Boolean(updates.autoPostAccounting);
+  }
   try {
     await updateDoc(doc(db, 'systemSettings', settingId), {
       ...cleanOptional(payload),
@@ -122,7 +138,7 @@ export async function updateSystemSettings(
       action: 'settings.update',
       resourceType: 'systemSettings',
       resourceId: settingId,
-      details: 'Updated system, receipt, payment, WhatsApp, or approval settings',
+      details: 'Updated system, receipt, loyalty, PIN override, or accounting settings',
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);

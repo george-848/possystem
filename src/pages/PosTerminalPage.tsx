@@ -2,10 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import {
   AlertCircle,
+  Award,
   Barcode,
   Camera,
   CheckCircle2,
   CreditCard,
+  Gift,
   LayoutGrid,
   List,
   Minus,
@@ -16,6 +18,7 @@ import {
   Plus,
   Receipt,
   Search,
+  ShieldCheck,
   ShoppingCart,
   SlidersHorizontal,
   Trash2,
@@ -35,6 +38,7 @@ import {
   HoldOrderModal,
   RecentReceiptsModal,
   ShiftDrawerModal,
+  SupervisorPinModal,
   loadHeldOrders,
   saveHeldOrders,
   type HeldOrderRecord,
@@ -76,7 +80,7 @@ import { isSuperAdminOrAccountOwner } from '../lib/permissions';
 import { makeId } from '../services/auditService';
 import { createCustomer } from '../services/operationsService';
 import { fetchSaleItems, processPosSale, type PosPaymentSplit } from '../services/posService';
-import type { Product, Sale, SaleItem, SinglePaymentMethod } from '../types/pos';
+import type { BranchInventory, PriceTier, Product, Sale, SaleItem, SinglePaymentMethod } from '../types/pos';
 
 interface CartLine {
   product: Product;
@@ -122,6 +126,18 @@ export function PosTerminalPage() {
   const [orderDiscountInput, setOrderDiscountInput] = useState('0');
   const [orderNote, setOrderNote] = useState('');
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [priceTier, setPriceTier] = useState<PriceTier>('retail');
+  const [loyaltyPointsInput, setLoyaltyPointsInput] = useState('0');
+  const [storeCreditInput, setStoreCreditInput] = useState('0');
+  const [allowCreditSale, setAllowCreditSale] = useState(false);
+  const [discountOverrideGranted, setDiscountOverrideGranted] = useState(false);
+  const [creditOverrideGranted, setCreditOverrideGranted] = useState(false);
+  const [overrideApprovedBy, setOverrideApprovedBy] = useState('');
+  const [pinModalContext, setPinModalContext] = useState<{
+    reason: 'discount' | 'credit';
+    title: string;
+    subtitle: string;
+  } | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => makeId('idem'));
 
   // Hold / Park orders
@@ -193,7 +209,10 @@ export function PosTerminalPage() {
   const taxIncludedInPrice = Boolean(systemSettings?.taxIncludedInPrice);
   const allowNegative = Boolean(organization?.allowNegativeInventory);
   const canApplyDiscounts = hasPermission('sales.edit');
-  const maxDiscountPct = systemSettings?.maxCashierDiscountPct ?? 10;
+  const configuredMaxDiscountPct = systemSettings?.maxCashierDiscountPct ?? 10;
+  const maxDiscountPct = discountOverrideGranted ? 100 : configuredMaxDiscountPct;
+  const loyaltyPointValueMinor = Math.max(0, systemSettings?.loyaltyPointValueMinor ?? 0);
+  const loyaltyEarnRateBps = Math.max(0, systemSettings?.loyaltyEarnRateBps ?? 0);
   const supportedMethods = systemSettings?.supportedPaymentMethods || [
     'cash',
     'mobile_money',
@@ -233,6 +252,47 @@ export function PosTerminalPage() {
     () => customers.find((c) => c.customerId === selectedCustomerId) || null,
     [customers, selectedCustomerId]
   );
+
+  const getUnitPriceForTier = useCallback(
+    (
+      product: Product,
+      inv: BranchInventory | undefined,
+      tier: PriceTier
+    ): number => {
+      const retail = inv?.sellingPriceMinor ?? product.sellingPriceMinor;
+      const wholesale = product.wholesalePriceMinor ?? 0;
+      return tier === 'wholesale' && wholesale > 0 ? wholesale : retail;
+    },
+    []
+  );
+
+  const applyPriceTierToCart = useCallback(
+    (nextTier: PriceTier) => {
+      setPriceTier(nextTier);
+      setCart((prev) =>
+        prev.map((line) => {
+          const inv = effectiveBranchInventory.find(
+            (i) => i.branchId === activeBranchId && i.productId === line.product.productId
+          );
+          const nextPrice = getUnitPriceForTier(line.product, inv, nextTier);
+          return nextPrice === line.unitPriceMinor
+            ? line
+            : { ...line, unitPriceMinor: nextPrice };
+        })
+      );
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeBranchId, getUnitPriceForTier]
+  );
+
+  useEffect(() => {
+    const nextTier: PriceTier = selectedCustomer?.priceTier === 'wholesale' ? 'wholesale' : 'retail';
+    applyPriceTierToCart(nextTier);
+    setLoyaltyPointsInput('0');
+    setStoreCreditInput('0');
+    setAllowCreditSale(false);
+    setCreditOverrideGranted(false);
+  }, [selectedCustomerId, selectedCustomer?.priceTier, applyPriceTierToCart]);
 
   // Sync parked/held orders for current organization + branch
   useEffect(() => {
@@ -377,10 +437,11 @@ export function PosTerminalPage() {
         return { ok: false, reason };
       }
 
+      const unitPriceMinor = getUnitPriceForTier(product, inv, priceTier);
       const nextCart = existing
         ? currentCart.map((c) =>
             c.product.productId === product.productId
-              ? { ...c, quantity: nextQty, availableStock: inv.quantityAvailable }
+              ? { ...c, quantity: nextQty, unitPriceMinor, availableStock: inv.quantityAvailable }
               : c
           )
         : [
@@ -388,7 +449,7 @@ export function PosTerminalPage() {
             {
               product,
               quantity: quantityToAdd,
-              unitPriceMinor: inv.sellingPriceMinor ?? product.sellingPriceMinor,
+              unitPriceMinor,
               costPriceMinor: inv.costPriceMinor ?? product.costPriceMinor,
               discountMinor: 0,
               availableStock: inv.quantityAvailable,
@@ -401,7 +462,7 @@ export function PosTerminalPage() {
       highlightCartProduct(product.productId);
       return { ok: true };
     },
-    [inventoryByProduct, activeBranch, allowNegative, notify, highlightCartProduct]
+    [inventoryByProduct, activeBranch, allowNegative, notify, highlightCartProduct, getUnitPriceForTier, priceTier]
   );
 
   const processScannedCode = useCallback(
@@ -441,7 +502,7 @@ export function PosTerminalPage() {
 
       if (soundEnabled) playScannerTone('success');
       const inv = inventoryByProduct.get(matched.productId);
-      const unitPrice = inv?.sellingPriceMinor ?? matched.sellingPriceMinor;
+      const unitPrice = getUnitPriceForTier(matched, inv, priceTier);
       setLastScan({
         status: 'success',
         code: matched.barcode || matched.sku,
@@ -453,12 +514,14 @@ export function PosTerminalPage() {
     [
       scannerConfig,
       scanLookupMap,
-      products,
+      effectiveProducts,
       activeBranchId,
       soundEnabled,
       addProductToCart,
       notify,
       inventoryByProduct,
+      getUnitPriceForTier,
+      priceTier,
       sym,
     ]
   );
@@ -475,6 +538,7 @@ export function PosTerminalPage() {
     showHeldOrders ||
     showRecentReceipts ||
     showShiftDrawer ||
+    Boolean(pinModalContext) ||
     Boolean(receiptSale);
 
   const openPaymentModalRef = useRef<() => void>(() => {});
@@ -744,19 +808,43 @@ export function PosTerminalPage() {
     );
   }, [cart, orderDiscountMinor, defaultTaxRateBps, taxIncludedInPrice]);
 
+  const availableLoyaltyPoints = Math.max(0, selectedCustomer?.loyaltyPoints ?? 0);
+  const reqLoyaltyPoints = useMemo(() => {
+    if (!selectedCustomer || loyaltyPointValueMinor <= 0) return 0;
+    const raw = Math.max(0, Number.parseInt(loyaltyPointsInput || '0', 10) || 0);
+    const maxRedeemableForTotal = Math.ceil(totals.totalMinor / loyaltyPointValueMinor);
+    return Math.min(raw, availableLoyaltyPoints, maxRedeemableForTotal);
+  }, [selectedCustomer, loyaltyPointValueMinor, loyaltyPointsInput, availableLoyaltyPoints, totals.totalMinor]);
+
+  const loyaltyDiscountMinor = useMemo(() => {
+    if (reqLoyaltyPoints <= 0 || loyaltyPointValueMinor <= 0) return 0;
+    return Math.min(totals.totalMinor, reqLoyaltyPoints * loyaltyPointValueMinor);
+  }, [reqLoyaltyPoints, loyaltyPointValueMinor, totals.totalMinor]);
+
+  const netAfterLoyaltyMinor = Math.max(0, totals.totalMinor - loyaltyDiscountMinor);
+
+  const availableStoreCreditMinor = Math.max(0, selectedCustomer?.storeCreditMinor ?? 0);
+  const appliedStoreCreditMinor = useMemo(() => {
+    if (!selectedCustomer || availableStoreCreditMinor <= 0) return 0;
+    const raw = Math.max(0, toMinorUnits(storeCreditInput || '0'));
+    return Math.min(raw, availableStoreCreditMinor, netAfterLoyaltyMinor);
+  }, [selectedCustomer, availableStoreCreditMinor, storeCreditInput, netAfterLoyaltyMinor]);
+
+  const netPayableDueMinor = Math.max(0, netAfterLoyaltyMinor - appliedStoreCreditMinor);
+
   const openPaymentModal = useCallback(() => {
     if (cart.length === 0) return;
     if (entitlements && !entitlements.isOperational) return;
     setSplitPayments([
       {
         method: supportedMethods[0] || 'cash',
-        amountStr: fromMinorUnits(totals.totalMinor).toFixed(2),
+        amountStr: fromMinorUnits(netPayableDueMinor).toFixed(2),
         reference: '',
       },
     ]);
     setActiveSplitIdx(0);
     setShowPayment(true);
-  }, [cart.length, entitlements, supportedMethods, totals.totalMinor]);
+  }, [cart.length, entitlements, supportedMethods, netPayableDueMinor]);
 
   const openPaymentWithCash = useCallback(
     (amountMinor: number) => {
@@ -782,17 +870,26 @@ export function PosTerminalPage() {
     [splitPayments]
   );
 
-  const remainingDueMinor = Math.max(0, totals.totalMinor - totalTenderedMinor);
+  const remainingDueMinor = Math.max(0, netPayableDueMinor - totalTenderedMinor);
+
+  const creditShortfallMinor = allowCreditSale && selectedCustomer ? remainingDueMinor : 0;
+  const customerPrevCreditBalanceMinor = Math.max(0, selectedCustomer?.creditBalanceMinor ?? 0);
+  const customerCreditLimitMinor = Math.max(0, selectedCustomer?.creditLimitMinor ?? 0);
+  const creditLimitExceeded =
+    creditShortfallMinor > 0 &&
+    (customerCreditLimitMinor === 0 ||
+      customerPrevCreditBalanceMinor + creditShortfallMinor > customerCreditLimitMinor);
+  const needsCreditOverride = creditLimitExceeded && !creditOverrideGranted;
 
   const quickCashSuggestionsMinor = useMemo(() => {
-    const due = totals.totalMinor;
+    const due = netPayableDueMinor;
     if (due <= 0) return [];
     const baseBillsMinor = [1000, 2000, 5000, 10000, 20000];
     const nextTenMinor = Math.ceil(due / 1000) * 1000;
     const nextFiftyMinor = Math.ceil(due / 5000) * 5000;
     const set = new Set<number>([due, nextTenMinor, nextFiftyMinor, ...baseBillsMinor.filter((b) => b >= due)]);
     return Array.from(set).sort((a, b) => a - b).slice(0, 5);
-  }, [totals.totalMinor]);
+  }, [netPayableDueMinor]);
 
   const applyQuickTenderAmount = (amountMinor: number) => {
     setSplitPayments((prev) => {
@@ -868,7 +965,7 @@ export function PosTerminalPage() {
         warnings.push(`${prod.name} adjusted to ${targetQty} available`);
       }
 
-      const unitPriceMinor = inv.sellingPriceMinor ?? prod.sellingPriceMinor;
+      const unitPriceMinor = getUnitPriceForTier(prod, inv, priceTier);
       const costPriceMinor = inv.costPriceMinor ?? prod.costPriceMinor;
       const maxLineDisc = Math.round((unitPriceMinor * targetQty * maxDiscountPct) / 100);
       const mergedDisc =
@@ -933,8 +1030,24 @@ export function PosTerminalPage() {
 
   const handleCompleteSale = async () => {
     if (!organization || !userProfile || !activeBranchId) return;
-    if (totalTenderedMinor < totals.totalMinor) {
-      notify('error', 'Insufficient Payment', 'Tendered amount is less than Grand Total.');
+    const cust = customers.find((c) => c.customerId === selectedCustomerId);
+
+    if (allowCreditSale && !cust) {
+      notify('error', 'Customer Required', 'Select a registered customer to sell on credit.');
+      return;
+    }
+
+    if (needsCreditOverride) {
+      setPinModalContext({
+        reason: 'credit',
+        title: 'Credit Limit Override Required',
+        subtitle: `Customer credit limit is ${formatMoney(customerCreditLimitMinor, sym)}. Enter Supervisor PIN to allow ${formatMoney(creditShortfallMinor, sym)} credit.`,
+      });
+      return;
+    }
+
+    if (!allowCreditSale && totalTenderedMinor < netPayableDueMinor) {
+      notify('error', 'Insufficient Payment', 'Tendered amount is less than payable total.');
       return;
     }
 
@@ -955,6 +1068,12 @@ export function PosTerminalPage() {
       );
       return;
     }
+
+    const usesOnlineOnlyFeatures =
+      priceTier === 'wholesale' ||
+      reqLoyaltyPoints > 0 ||
+      appliedStoreCreditMinor > 0 ||
+      allowCreditSale;
 
     const queueSaleLocallyAndPrint = (custName?: string, custId?: string) => {
       const queueId = makeId('off');
@@ -983,7 +1102,10 @@ export function PosTerminalPage() {
           taxRateBps: c.product.taxCategory === 'standard' ? defaultTaxRateBps : 0,
         })),
         cartDiscountMinor: orderDiscountMinor,
-        payments,
+        payments: payments.filter(
+          (p): p is { method: SinglePaymentMethod; amountMinor: number; reference?: string } =>
+            p.method !== 'store_credit'
+        ),
         totalMinor: totals.totalMinor,
         createdAtIso: new Date().toISOString(),
         syncStatus: 'pending',
@@ -1037,7 +1159,7 @@ export function PosTerminalPage() {
         cogsMinor: totals.cogsMinor,
         amountTenderedMinor: totalTenderedMinor,
         changeMinor: Math.max(0, totalTenderedMinor - totals.totalMinor),
-        paymentMethod: payments.length > 1 ? 'split' : payments[0].method,
+        paymentMethod: payments.length > 1 ? 'split' : (payments[0]?.method || 'cash'),
         paymentStatus: 'paid',
         saleStatus: 'completed',
         createdAt: new Date(),
@@ -1049,6 +1171,12 @@ export function PosTerminalPage() {
       setOrderDiscountInput('0');
       setOrderNote('');
       setSelectedCustomerId('');
+      setLoyaltyPointsInput('0');
+      setStoreCreditInput('0');
+      setAllowCreditSale(false);
+      setDiscountOverrideGranted(false);
+      setCreditOverrideGranted(false);
+      setOverrideApprovedBy('');
       setShowPayment(false);
       setIdempotencyKey(makeId('idem'));
       notify(
@@ -1059,10 +1187,17 @@ export function PosTerminalPage() {
     };
 
     setProcessingSale(true);
-    const cust = customers.find((c) => c.customerId === selectedCustomerId);
     let timeoutId: number | undefined;
     try {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (usesOnlineOnlyFeatures) {
+          notify(
+            'error',
+            'Internet Required',
+            'Wholesale tier, loyalty redemptions, store credit, and credit sales require an active connection.'
+          );
+          return;
+        }
         queueSaleLocallyAndPrint(cust?.fullName, cust?.customerId);
         return;
       }
@@ -1075,6 +1210,11 @@ export function PosTerminalPage() {
         cashSessionId: activeCashSession?.sessionId,
         customerId: cust?.customerId,
         customerName: cust?.fullName,
+        priceTier,
+        loyaltyPointsUsed: reqLoyaltyPoints > 0 ? reqLoyaltyPoints : undefined,
+        storeCreditUsedMinor: appliedStoreCreditMinor > 0 ? appliedStoreCreditMinor : undefined,
+        allowCreditSale: allowCreditSale && Boolean(cust),
+        overrideApprovedBy: overrideApprovedBy || undefined,
         orderDiscountMinor,
         items: cart.map((c) => ({
           productId: c.product.productId,
@@ -1096,6 +1236,15 @@ export function PosTerminalPage() {
 
       const res = await Promise.race([salePromise, timeoutPromise]);
 
+      const tenderCount = payments.length + (appliedStoreCreditMinor > 0 ? 1 : 0);
+      const hasCredit = (res.creditBalanceMinor || 0) > 0;
+      const resolvedMethod: Sale['paymentMethod'] =
+        hasCredit && tenderCount === 0
+          ? 'credit'
+          : tenderCount > 1 || (hasCredit && tenderCount > 0)
+            ? 'split'
+            : payments[0]?.method || (appliedStoreCreditMinor > 0 ? 'store_credit' : 'cash');
+
       const syntheticSale: Sale = {
         saleId: res.saleId,
         transactionNumber: res.transactionNumber,
@@ -1114,8 +1263,15 @@ export function PosTerminalPage() {
         cogsMinor: totals.cogsMinor,
         amountTenderedMinor: res.amountTenderedMinor,
         changeMinor: res.changeMinor,
-        paymentMethod: payments.length > 1 ? 'split' : payments[0].method,
-        paymentStatus: 'paid',
+        priceTier: res.priceTier,
+        loyaltyPointsEarned: res.loyaltyPointsEarned,
+        loyaltyPointsUsed: res.loyaltyPointsUsed,
+        loyaltyDiscountMinor: res.loyaltyDiscountMinor,
+        storeCreditUsedMinor: res.storeCreditUsedMinor,
+        creditBalanceMinor: res.creditBalanceMinor,
+        overrideApprovedBy: res.overrideApprovedBy,
+        paymentMethod: resolvedMethod,
+        paymentStatus: hasCredit ? (tenderCount > 0 ? 'partial' : 'credit') : 'paid',
         saleStatus: 'completed',
         createdAt: new Date(),
       };
@@ -1126,11 +1282,17 @@ export function PosTerminalPage() {
       setOrderDiscountInput('0');
       setOrderNote('');
       setSelectedCustomerId('');
+      setLoyaltyPointsInput('0');
+      setStoreCreditInput('0');
+      setAllowCreditSale(false);
+      setDiscountOverrideGranted(false);
+      setCreditOverrideGranted(false);
+      setOverrideApprovedBy('');
       setShowPayment(false);
       setIdempotencyKey(makeId('idem'));
       notify('success', 'Sale Completed', `Receipt ${res.transactionNumber} recorded.`);
     } catch (err) {
-      if (shouldQueueOfflineError(err)) {
+      if (shouldQueueOfflineError(err) && !usesOnlineOnlyFeatures) {
         queueSaleLocallyAndPrint(cust?.fullName, cust?.customerId);
       } else {
         let errorMessage = err instanceof Error ? err.message : 'Unable to complete transaction.';
@@ -1476,7 +1638,8 @@ export function PosTerminalPage() {
             {branchProducts.map((p) => {
               const inv = inventoryByProduct.get(p.productId);
               const qty = inv?.quantityAvailable ?? 0;
-              const price = inv?.sellingPriceMinor ?? p.sellingPriceMinor;
+              const price = getUnitPriceForTier(p, inv, priceTier);
+              const isWholesale = priceTier === 'wholesale' && Boolean(p.wholesalePriceMinor && p.wholesalePriceMinor > 0);
               const outOfStock = !inv || (!allowNegative && qty <= 0);
               const isLow = inv && qty <= (inv.reorderLevel ?? p.minimumStock);
               const safeImg = sanitizeHttpUrl(p.imageUrl);
@@ -1513,6 +1676,7 @@ export function PosTerminalPage() {
                   <div className="pt-1.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-1.5">
                     <span className="text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                       {formatMoney(price, sym)}
+                      {isWholesale && <span className="ml-1 text-[9px] text-indigo-600 dark:text-indigo-400 font-sans">W</span>}
                     </span>
                     <span
                       className={`text-[10px] font-mono tabular-nums truncate ${
@@ -1538,7 +1702,8 @@ export function PosTerminalPage() {
             {branchProducts.map((p) => {
               const inv = inventoryByProduct.get(p.productId);
               const qty = inv?.quantityAvailable ?? 0;
-              const price = inv?.sellingPriceMinor ?? p.sellingPriceMinor;
+              const price = getUnitPriceForTier(p, inv, priceTier);
+              const isWholesale = priceTier === 'wholesale' && Boolean(p.wholesalePriceMinor && p.wholesalePriceMinor > 0);
               const outOfStock = !inv || (!allowNegative && qty <= 0);
               const isLow = inv && qty <= (inv.reorderLevel ?? p.minimumStock);
               return (
@@ -1567,8 +1732,9 @@ export function PosTerminalPage() {
                     >
                       {inv ? `${qty} ${p.unit || 'pcs'}` : 'Unstocked'}
                     </span>
-                    <span className="text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 w-20 text-right">
+                    <span className="text-xs font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 w-24 text-right">
                       {formatMoney(price, sym)}
+                      {isWholesale && <span className="ml-1 text-[9px] text-indigo-600 dark:text-indigo-400 font-sans">W</span>}
                     </span>
                   </div>
                 </button>
@@ -1618,6 +1784,12 @@ export function PosTerminalPage() {
                   setCart([]);
                   setOrderDiscountInput('0');
                   setOrderNote('');
+                  setLoyaltyPointsInput('0');
+                  setStoreCreditInput('0');
+                  setAllowCreditSale(false);
+                  setDiscountOverrideGranted(false);
+                  setCreditOverrideGranted(false);
+                  setOverrideApprovedBy('');
                 }}
                 className="text-xs text-rose-600 dark:text-rose-400 hover:underline whitespace-nowrap"
               >
@@ -1627,8 +1799,30 @@ export function PosTerminalPage() {
           )}
         </div>
 
-        {/* Customer Selection */}
+        {/* Customer Selection & Price Tier */}
         <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              Price Tier
+            </span>
+            <div className="inline-flex rounded-md border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 p-0.5">
+              {(['retail', 'wholesale'] as const).map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => applyPriceTierToCart(tier)}
+                  className={`px-2.5 py-0.5 text-[11px] font-semibold rounded capitalize transition-colors ${
+                    priceTier === tier
+                      ? 'bg-white dark:bg-slate-700 text-indigo-700 dark:text-indigo-300 shadow-xs'
+                      : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                  }`}
+                >
+                  {tier}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="flex items-center gap-2">
             <select
               aria-label="Select Customer"
@@ -1655,14 +1849,29 @@ export function PosTerminalPage() {
             )}
           </div>
           {selectedCustomer && (
-            <div className="flex items-center justify-between text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
-              <span>
-                {selectedCustomer.phone || 'No phone'} ·{' '}
-                <span className="font-mono tabular-nums">{selectedCustomer.transactionCount}</span> visits
-              </span>
-              <span className="font-mono tabular-nums font-medium text-emerald-700 dark:text-emerald-400">
-                Lifetime: {formatMoney(selectedCustomer.totalPurchasesMinor, sym)}
-              </span>
+            <div className="text-[11px] px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span>
+                  {selectedCustomer.phone || 'No phone'} ·{' '}
+                  <span className="font-mono tabular-nums">{selectedCustomer.transactionCount}</span> visits
+                </span>
+                <span className="font-mono tabular-nums font-medium text-emerald-700 dark:text-emerald-400">
+                  Lifetime: {formatMoney(selectedCustomer.totalPurchasesMinor, sym)}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70 dark:border-slate-700/70 font-mono tabular-nums">
+                <span className="text-amber-700 dark:text-amber-400">
+                  Pts: {availableLoyaltyPoints}
+                </span>
+                <span className="text-indigo-700 dark:text-indigo-400">
+                  Store Credit: {formatMoney(availableStoreCreditMinor, sym)}
+                </span>
+                {(customerPrevCreditBalanceMinor > 0 || customerCreditLimitMinor > 0) && (
+                  <span className="text-rose-700 dark:text-rose-400">
+                    Owing: {formatMoney(customerPrevCreditBalanceMinor, sym)} / {formatMoney(customerCreditLimitMinor, sym)}
+                  </span>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -1800,11 +2009,34 @@ export function PosTerminalPage() {
                   className="w-24 px-2 py-1 text-right font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded"
                 />
               </div>
-              {cart.length > 0 && maxDiscountPct > 0 && (
+              {cart.length > 0 && (
                 <div className="flex items-center justify-between gap-1.5">
-                  <span className="text-[10px] text-slate-400 dark:text-slate-500">
-                    Max {maxDiscountPct}% ({formatMoney(maxOrderDiscountMinor, sym)})
-                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] text-slate-400 dark:text-slate-500">
+                      Max {maxDiscountPct}% ({formatMoney(maxOrderDiscountMinor, sym)})
+                    </span>
+                    {!discountOverrideGranted && systemSettings?.supervisorOverridePinHash && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPinModalContext({
+                            reason: 'discount',
+                            title: 'Supervisor Discount Override',
+                            subtitle: `Current cashier cap is ${configuredMaxDiscountPct}%. Enter Supervisor PIN to allow up to 100% discount on this sale.`,
+                          })
+                        }
+                        className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400 hover:underline"
+                      >
+                        <ShieldCheck className="w-3 h-3" />
+                        Override
+                      </button>
+                    )}
+                    {discountOverrideGranted && (
+                      <span className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
+                        Override Active
+                      </span>
+                    )}
+                  </div>
                   <div className="flex items-center gap-1">
                     {[0, 5, 10]
                       .filter((pct) => pct <= maxDiscountPct)
@@ -1823,6 +2055,77 @@ export function PosTerminalPage() {
               )}
             </div>
           )}
+
+          {selectedCustomer && cart.length > 0 && (availableLoyaltyPoints > 0 && loyaltyPointValueMinor > 0 || availableStoreCreditMinor > 0) && (
+            <div className="space-y-1.5 pt-1 border-t border-slate-200/70 dark:border-slate-800">
+              {availableLoyaltyPoints > 0 && loyaltyPointValueMinor > 0 && (
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                    <Award className="w-3 h-3 text-amber-600 dark:text-amber-400" />
+                    Redeem Pts ({availableLoyaltyPoints} avail)
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      min={0}
+                      max={availableLoyaltyPoints}
+                      value={loyaltyPointsInput}
+                      onChange={(e) => setLoyaltyPointsInput(e.target.value)}
+                      className="w-20 px-2 py-1 text-right font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLoyaltyPointsInput(
+                          String(
+                            Math.min(
+                              availableLoyaltyPoints,
+                              Math.ceil(totals.totalMinor / loyaltyPointValueMinor)
+                            )
+                          )
+                        )
+                      }
+                      className="px-1.5 py-1 text-[10px] font-semibold rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400"
+                    >
+                      Max
+                    </button>
+                  </div>
+                </div>
+              )}
+              {availableStoreCreditMinor > 0 && (
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1">
+                    <Gift className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                    Store Credit ({formatMoney(availableStoreCreditMinor, sym)})
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min={0}
+                      value={storeCreditInput}
+                      onChange={(e) => setStoreCreditInput(e.target.value)}
+                      className="w-20 px-2 py-1 text-right font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setStoreCreditInput(
+                          fromMinorUnits(
+                            Math.min(availableStoreCreditMinor, netAfterLoyaltyMinor)
+                          ).toFixed(2)
+                        )
+                      }
+                      className="px-1.5 py-1 text-[10px] font-semibold rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-indigo-600 dark:text-indigo-400"
+                    >
+                      Max
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
             <span>Subtotal</span>
             <span className="font-mono tabular-nums">{formatMoney(totals.subtotalMinor, sym)}</span>
@@ -1831,6 +2134,18 @@ export function PosTerminalPage() {
             <span>Discounts</span>
             <span className="font-mono tabular-nums">-{formatMoney(totals.discountMinor, sym)}</span>
           </div>
+          {loyaltyDiscountMinor > 0 && (
+            <div className="flex justify-between text-xs text-amber-700 dark:text-amber-400">
+              <span>Loyalty Discount ({reqLoyaltyPoints} pts)</span>
+              <span className="font-mono tabular-nums">-{formatMoney(loyaltyDiscountMinor, sym)}</span>
+            </div>
+          )}
+          {appliedStoreCreditMinor > 0 && (
+            <div className="flex justify-between text-xs text-indigo-700 dark:text-indigo-400">
+              <span>Store Credit Applied</span>
+              <span className="font-mono tabular-nums">-{formatMoney(appliedStoreCreditMinor, sym)}</span>
+            </div>
+          )}
           <div className="flex justify-between text-xs text-slate-600 dark:text-slate-400">
             <span>
               Tax ({organization?.taxLabel || 'VAT'}
@@ -1846,11 +2161,17 @@ export function PosTerminalPage() {
             </span>
           </div>
           <div className="flex justify-between text-base font-bold text-slate-900 dark:text-slate-100 pt-2 border-t border-slate-200 dark:border-slate-800">
-            <span>Grand Total</span>
+            <span>{appliedStoreCreditMinor > 0 || loyaltyDiscountMinor > 0 ? 'Payable Total' : 'Grand Total'}</span>
             <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-              {formatMoney(totals.totalMinor, sym)}
+              {formatMoney(netPayableDueMinor, sym)}
             </span>
           </div>
+
+          {selectedCustomer && loyaltyEarnRateBps > 0 && loyaltyPointValueMinor > 0 && netPayableDueMinor > 0 && (
+            <p className="text-[11px] text-amber-700 dark:text-amber-400 font-mono tabular-nums">
+              Est. Loyalty Earned: +{Math.floor((netPayableDueMinor * loyaltyEarnRateBps) / (10000 * loyaltyPointValueMinor))} pts
+            </p>
+          )}
 
           {cart.length > 0 && quickCashSuggestionsMinor.length > 0 && (
             <div className="flex flex-wrap items-center gap-1 pt-0.5">
@@ -1919,13 +2240,22 @@ export function PosTerminalPage() {
               </button>
             </div>
 
-            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
-              <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
-                Total Amount Due
-              </span>
-              <span className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                {formatMoney(totals.totalMinor, sym)}
-              </span>
+            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-1">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                  Payable Amount Due
+                </span>
+                <span className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                  {formatMoney(netPayableDueMinor, sym)}
+                </span>
+              </div>
+              {(loyaltyDiscountMinor > 0 || appliedStoreCreditMinor > 0) && (
+                <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                  Order Total {formatMoney(totals.totalMinor, sym)}
+                  {loyaltyDiscountMinor > 0 ? ` · Loyalty -${formatMoney(loyaltyDiscountMinor, sym)}` : ''}
+                  {appliedStoreCreditMinor > 0 ? ` · Store Credit -${formatMoney(appliedStoreCreditMinor, sym)}` : ''}
+                </p>
+              )}
             </div>
 
             {quickCashSuggestionsMinor.length > 0 && (
@@ -2060,10 +2390,53 @@ export function PosTerminalPage() {
               </p>
             )}
 
+            {selectedCustomer && (
+              <div className="p-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 space-y-2">
+                <label className="flex items-center justify-between gap-2 text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer">
+                  <span>Allow Customer Credit / Pay Later for remaining balance</span>
+                  <input
+                    type="checkbox"
+                    checked={allowCreditSale}
+                    onChange={(e) => setAllowCreditSale(e.target.checked)}
+                    className="rounded border-slate-300 dark:border-slate-600 accent-indigo-600"
+                  />
+                </label>
+                {allowCreditSale && (
+                  <div className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
+                    <span>
+                      New Credit: <strong>{formatMoney(creditShortfallMinor, sym)}</strong>
+                    </span>
+                    <span>
+                      Limit: {formatMoney(customerCreditLimitMinor, sym)} (Current Debt:{' '}
+                      {formatMoney(customerPrevCreditBalanceMinor, sym)})
+                    </span>
+                  </div>
+                )}
+                {needsCreditOverride && (
+                  <div className="flex items-center justify-between gap-2 p-2 rounded bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-200">
+                    <span>Credit limit exceeded. Supervisor PIN override required.</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setPinModalContext({
+                          reason: 'credit',
+                          title: 'Credit Limit Override',
+                          subtitle: `Authorize ${formatMoney(creditShortfallMinor, sym)} credit above customer limit of ${formatMoney(customerCreditLimitMinor, sym)}.`,
+                        })
+                      }
+                      className="px-2 py-1 rounded bg-amber-600 text-white font-semibold hover:bg-amber-700 whitespace-nowrap"
+                    >
+                      Enter PIN
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             <div className="space-y-1.5 text-xs pt-2 border-t border-slate-200 dark:border-slate-800">
               {remainingDueMinor > 0 && (
                 <div className="flex items-center justify-between text-rose-700 dark:text-rose-400 font-medium">
-                  <span>Remaining Balance Due:</span>
+                  <span>{allowCreditSale ? 'Credit Balance to Record:' : 'Remaining Balance Due:'}</span>
                   <span className="font-mono font-bold tabular-nums">
                     {formatMoney(remainingDueMinor, sym)}
                   </span>
@@ -2072,7 +2445,7 @@ export function PosTerminalPage() {
               <div className="flex items-center justify-between">
                 <span className="text-slate-600 dark:text-slate-400">Change Due to Customer:</span>
                 <span className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                  {formatMoney(Math.max(0, totalTenderedMinor - totals.totalMinor), sym)}
+                  {formatMoney(Math.max(0, totalTenderedMinor - netPayableDueMinor), sym)}
                 </span>
               </div>
             </div>
@@ -2087,7 +2460,11 @@ export function PosTerminalPage() {
               </button>
               <button
                 type="button"
-                disabled={processingSale || totalTenderedMinor < totals.totalMinor}
+                disabled={
+                  processingSale ||
+                  (!allowCreditSale && totalTenderedMinor < netPayableDueMinor) ||
+                  needsCreditOverride
+                }
                 onClick={() => void handleCompleteSale()}
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50"
               >
@@ -2263,6 +2640,25 @@ export function PosTerminalPage() {
         settings={systemSettings}
         sale={receiptSale}
         items={receiptItems}
+      />
+
+      <SupervisorPinModal
+        open={Boolean(pinModalContext)}
+        onClose={() => setPinModalContext(null)}
+        pinHash={systemSettings?.supervisorOverridePinHash}
+        title={pinModalContext?.title}
+        subtitle={pinModalContext?.subtitle}
+        onVerified={() => {
+          const approverLabel = `Supervisor PIN (${userProfile?.fullName || 'Authorized'})`;
+          setOverrideApprovedBy(approverLabel);
+          if (pinModalContext?.reason === 'discount') {
+            setDiscountOverrideGranted(true);
+            notify('success', 'Discount Override Unlocked', 'Discount limit raised to 100% for this sale.');
+          } else if (pinModalContext?.reason === 'credit') {
+            setCreditOverrideGranted(true);
+            notify('success', 'Credit Override Unlocked', 'Credit limit override approved for this sale.');
+          }
+        }}
       />
     </div>
   );

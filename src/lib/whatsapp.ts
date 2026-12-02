@@ -49,10 +49,19 @@ export function buildReceiptWhatsAppMessage(params: {
     params.sale.discountMinor > 0
       ? `Discount: -${formatMoney(params.sale.discountMinor, params.currencySymbol)}`
       : null,
+    params.sale.loyaltyDiscountMinor && params.sale.loyaltyDiscountMinor > 0
+      ? `Loyalty Redeemed (${params.sale.loyaltyPointsUsed || 0} pts): -${formatMoney(params.sale.loyaltyDiscountMinor, params.currencySymbol)}`
+      : null,
     params.sale.taxMinor > 0
       ? `Tax: ${formatMoney(params.sale.taxMinor, params.currencySymbol)}`
       : null,
-    `*Total Paid: ${formatMoney(params.sale.totalMinor, params.currencySymbol)}*`,
+    `*Total: ${formatMoney(params.sale.totalMinor, params.currencySymbol)}*`,
+    params.sale.storeCreditUsedMinor && params.sale.storeCreditUsedMinor > 0
+      ? `Store Credit Applied: ${formatMoney(params.sale.storeCreditUsedMinor, params.currencySymbol)}`
+      : null,
+    params.sale.creditBalanceMinor && params.sale.creditBalanceMinor > 0
+      ? `Balance On Credit: ${formatMoney(params.sale.creditBalanceMinor, params.currencySymbol)}`
+      : null,
     `Method: ${params.sale.paymentMethod.replace('_', ' ').toUpperCase()}`,
     '',
     params.footer || 'Thank you for shopping with us!',

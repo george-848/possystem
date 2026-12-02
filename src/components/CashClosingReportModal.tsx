@@ -54,6 +54,8 @@ interface ShiftMetrics {
     card: number;
     bank_transfer: number;
     split: number;
+    credit: number;
+    store_credit: number;
   };
 }
 
@@ -302,6 +304,22 @@ function ClosingReportSheet({
             </span>
           </div>
         )}
+        {metrics.byMethod.credit > 0 && (
+          <div className="flex justify-between gap-2">
+            <span className="text-slate-600">Credit Account</span>
+            <span className="font-mono tabular-nums">
+              {formatMoney(metrics.byMethod.credit, sym)}
+            </span>
+          </div>
+        )}
+        {metrics.byMethod.store_credit > 0 && (
+          <div className="flex justify-between gap-2">
+            <span className="text-slate-600">Store Credit</span>
+            <span className="font-mono tabular-nums">
+              {formatMoney(metrics.byMethod.store_credit, sym)}
+            </span>
+          </div>
+        )}
       </div>
 
       {/* Manual Drawer Movements */}
@@ -472,6 +490,8 @@ export function CashClosingReportModal({
         card: 0,
         bank_transfer: 0,
         split: 0,
+        credit: 0,
+        store_credit: 0,
       },
     };
     if (!session) return empty;
@@ -695,6 +715,12 @@ export function CashClosingReportModal({
         ['Mobile Money Sales', formatMoney(metrics.byMethod.mobile_money, sym)],
         ['Card Sales', formatMoney(metrics.byMethod.card, sym)],
         ['Bank Transfer Sales', formatMoney(metrics.byMethod.bank_transfer, sym)],
+        ...(metrics.byMethod.credit > 0
+          ? [['Credit Account Sales', formatMoney(metrics.byMethod.credit, sym)] as [string, string]]
+          : []),
+        ...(metrics.byMethod.store_credit > 0
+          ? [['Store Credit Sales', formatMoney(metrics.byMethod.store_credit, sym)] as [string, string]]
+          : []),
       ]);
 
       if (drawerMovements.length > 0) {
@@ -836,6 +862,12 @@ export function CashClosingReportModal({
     writePair('Mobile Money', formatMoney(metrics.byMethod.mobile_money, sym));
     writePair('Card', formatMoney(metrics.byMethod.card, sym));
     writePair('Bank Transfer', formatMoney(metrics.byMethod.bank_transfer, sym));
+    if (metrics.byMethod.credit > 0) {
+      writePair('Credit Account', formatMoney(metrics.byMethod.credit, sym));
+    }
+    if (metrics.byMethod.store_credit > 0) {
+      writePair('Store Credit', formatMoney(metrics.byMethod.store_credit, sym));
+    }
     if (metrics.refundCount > 0) {
       writePair(
         `Refunds (${metrics.refundCount})`,

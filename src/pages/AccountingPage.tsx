@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
   CheckCircle2,
@@ -6,6 +6,7 @@ import {
   FileSpreadsheet,
   Landmark,
   Plus,
+  RefreshCw,
   Scale,
   Trash2,
   X,
@@ -17,6 +18,7 @@ import {
   computeFinancialStatements,
   validateJournalEntryLines,
 } from '../lib/accountingEngine';
+import { buildPendingJournalSpecs } from '../lib/accountingSync';
 import { downloadCsvFile } from '../lib/csv';
 import { formatMoney, getDateKey, toMinorUnits } from '../lib/money';
 import { downloadStructuredPdf } from '../lib/printPdf';
@@ -25,6 +27,7 @@ import {
   createBankReconciliation,
   postJournalEntry,
   seedDefaultGhanaCoa,
+  syncPendingAccountingJournals,
 } from '../services/enterpriseService';
 import type { AccountType, JournalEntryLine } from '../types/pos';
 
@@ -44,8 +47,16 @@ interface DraftJournalLine {
 }
 
 export default function AccountingPage() {
-  const { organization, activeBranchId, hasPermission } = useAuth();
-  const { accountingAccounts, journalEntries, bankReconciliations } = useData();
+  const { organization, activeBranchId, systemSettings, hasPermission } = useAuth();
+  const {
+    accountingAccounts,
+    journalEntries,
+    bankReconciliations,
+    sales,
+    expenses,
+    purchases,
+    payrollRuns,
+  } = useData();
   const { notify } = useToast();
 
   const sym = organization?.currencySymbol || 'GH₵';
@@ -54,6 +65,8 @@ export default function AccountingPage() {
 
   const [tab, setTab] = useState<AccountingTab>('coa');
   const [seedingCoa, setSeedingCoa] = useState(false);
+  const [syncingJournals, setSyncingJournals] = useState(false);
+  const autoSyncedOnMountRef = useRef(false);
 
   // Create Account Modal
   const [showAccModal, setShowAccModal] = useState(false);
@@ -116,6 +129,65 @@ export default function AccountingPage() {
       .filter((l) => l.accountId);
     return { lines: mapped, ...validateJournalEntryLines(mapped) };
   }, [jrnLines, sortedAccounts]);
+
+  const pendingSync = useMemo(() => {
+    if (!organization) return { missingAccountCodes: [] as string[], specs: [] };
+    return buildPendingJournalSpecs({
+      organizationId: organization.organizationId,
+      accounts: sortedAccounts,
+      existingEntries: journalEntries,
+      sales,
+      expenses,
+      purchases,
+      payrollRuns,
+    });
+  }, [organization, sortedAccounts, journalEntries, sales, expenses, purchases, payrollRuns]);
+
+  const handleSyncOperations = async (silent = false) => {
+    if (!organization || syncingJournals) return;
+    setSyncingJournals(true);
+    try {
+      const { postedCount } = await syncPendingAccountingJournals({
+        organizationId: organization.organizationId,
+        accounts: sortedAccounts,
+        existingEntries: journalEntries,
+        sales,
+        expenses,
+        purchases,
+        payrollRuns,
+      });
+      if (postedCount > 0) {
+        notify(
+          'success',
+          'General Ledger Synced',
+          `Auto-posted ${postedCount} balanced journal ${postedCount === 1 ? 'entry' : 'entries'} from operations.`
+        );
+      } else if (!silent) {
+        notify('info', 'Ledger Up To Date', 'All completed sales, expenses, purchases, and payroll runs are already posted.');
+      }
+    } catch (err) {
+      if (!silent) {
+        notify('error', 'Auto-Sync Failed', err instanceof Error ? err.message : 'Unable to sync journals.');
+      }
+    } finally {
+      setSyncingJournals(false);
+    }
+  };
+
+  useEffect(() => {
+    if (
+      autoSyncedOnMountRef.current ||
+      !systemSettings?.autoPostAccounting ||
+      !canManage ||
+      pendingSync.missingAccountCodes.length > 0 ||
+      pendingSync.specs.length === 0
+    ) {
+      return;
+    }
+    autoSyncedOnMountRef.current = true;
+    void handleSyncOperations(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [systemSettings?.autoPostAccounting, canManage, pendingSync.specs.length, pendingSync.missingAccountCodes.length]);
 
   const handleSeedCoa = async () => {
     if (!organization) return;
@@ -355,6 +427,19 @@ export default function AccountingPage() {
               {seedingCoa ? 'Seeding COA...' : 'Seed Ghana Retail COA'}
             </button>
           )}
+          {canManage && pendingSync.specs.length > 0 && (
+            <button
+              type="button"
+              disabled={syncingJournals}
+              onClick={() => void handleSyncOperations(false)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingJournals ? 'animate-spin' : ''}`} />
+              {syncingJournals
+                ? 'Syncing Ledger...'
+                : `Sync ${pendingSync.specs.length} Pending Journal${pendingSync.specs.length === 1 ? '' : 's'}`}
+            </button>
+          )}
           {canManage && (
             <>
               <button
@@ -378,6 +463,22 @@ export default function AccountingPage() {
           )}
         </div>
       </div>
+
+      {canManage && pendingSync.missingAccountCodes.length > 0 && sortedAccounts.length > 0 && (
+        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-lg px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900 dark:text-amber-200">
+          <span>
+            Automated POS/Expense/Purchase/Payroll sync needs standard COA codes ({pendingSync.missingAccountCodes.join(', ')}).
+          </span>
+          <button
+            type="button"
+            disabled={seedingCoa}
+            onClick={() => void handleSeedCoa()}
+            className="px-3 py-1 rounded bg-amber-700 hover:bg-amber-800 text-white font-semibold disabled:opacity-50"
+          >
+            {seedingCoa ? 'Seeding...' : 'Add Standard Accounts'}
+          </button>
+        </div>
+      )}
 
       {/* KPI Strip */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200 dark:divide-slate-800">

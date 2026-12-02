@@ -44,6 +44,9 @@ export const CheckoutVerifySchema = z.object({
   defaultTaxRateBps: z.number().int().min(0).max(5000),
   taxIncludedInPrice: z.boolean().optional(),
   orderDiscountMinor: z.number().int().min(0),
+  loyaltyDiscountMinor: z.number().int().min(0).optional().default(0),
+  storeCreditUsedMinor: z.number().int().min(0).optional().default(0),
+  allowCreditSale: z.boolean().optional().default(false),
   items: z
     .array(
       z.object({
@@ -60,12 +63,12 @@ export const CheckoutVerifySchema = z.object({
   payments: z
     .array(
       z.object({
-        method: z.enum(['cash', 'mobile_money', 'card', 'bank_transfer']),
+        method: z.enum(['cash', 'mobile_money', 'card', 'bank_transfer', 'store_credit']),
         amountMinor: z.number().int().min(0),
         reference: z.string().max(120).optional(),
       })
     )
-    .min(1)
+    .min(0)
     .max(6),
 });
 

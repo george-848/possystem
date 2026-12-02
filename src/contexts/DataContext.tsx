@@ -20,6 +20,7 @@ import type {
   CrmLead,
   CrmQuote,
   Customer,
+  CustomerCreditPayment,
   CustomReportTemplate,
   Employee,
   Expense,
@@ -37,6 +38,7 @@ import type {
   Sale,
   StockBatch,
   StockMovement,
+  StocktakeSession,
   StockTransfer,
   StorefrontConfig,
   StorefrontOrder,
@@ -56,8 +58,10 @@ interface DataContextValue {
   branchInventory: BranchInventory[];
   stockMovements: StockMovement[];
   stockBatches: StockBatch[];
+  stocktakes: StocktakeSession[];
   sales: Sale[];
   customers: Customer[];
+  customerCreditPayments: CustomerCreditPayment[];
   suppliers: Supplier[];
   purchases: Purchase[];
   stockTransfers: StockTransfer[];
@@ -105,8 +109,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [branchInventory, setBranchInventory] = useState<BranchInventory[]>([]);
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
   const [stockBatches, setStockBatches] = useState<StockBatch[]>([]);
+  const [stocktakes, setStocktakes] = useState<StocktakeSession[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
+  const [customerCreditPayments, setCustomerCreditPayments] = useState<CustomerCreditPayment[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [stockTransfers, setStockTransfers] = useState<StockTransfer[]>([]);
@@ -160,8 +166,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setBranchInventory([]);
       setStockMovements([]);
       setStockBatches([]);
+      setStocktakes([]);
       setSales([]);
       setCustomers([]);
+      setCustomerCreditPayments([]);
       setSuppliers([]);
       setPurchases([]);
       setStockTransfers([]);
@@ -228,8 +236,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     safeSub('branchInventory', (d) => setBranchInventory(filterBranch(d as BranchInventory[])), 800);
     safeSub('stockMovements', (d) => setStockMovements(sortByCreatedDesc(filterBranch(d as StockMovement[]))), 400);
     safeSub('stockBatches', (d) => setStockBatches(sortByCreatedDesc(filterBranch(d as StockBatch[]))), 400);
+    safeSub('stocktakes', (d) => setStocktakes(sortByCreatedDesc(filterBranch(d as StocktakeSession[]))), 200);
     safeSub('sales', (d) => setSales(sortByCreatedDesc(filterBranch(d as Sale[]))), 500);
     safeSub('customers', (d) => setCustomers(d as Customer[]), 400);
+    safeSub('customerCreditPayments', (d) => setCustomerCreditPayments(sortByCreatedDesc(d as CustomerCreditPayment[])), 300);
     safeSub('stockTransfers', (d) => {
       const list = d as StockTransfer[];
       const scoped = isSuperAdmin
@@ -386,8 +396,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         branchInventory,
         stockMovements,
         stockBatches,
+        stocktakes,
         sales,
         customers,
+        customerCreditPayments,
         suppliers,
         purchases,
         stockTransfers,

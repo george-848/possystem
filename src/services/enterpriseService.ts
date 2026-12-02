@@ -12,6 +12,7 @@ import {
   DEFAULT_GHANA_COA,
   validateJournalEntryLines,
 } from '../lib/accountingEngine';
+import { buildPendingJournalSpecs } from '../lib/accountingSync';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { calculateEmployeePayrollBreakdown, summarizePayrollLines } from '../lib/ghanaPayroll';
 import type {
@@ -24,13 +25,20 @@ import type {
   CustomReportDataset,
   DepreciationMethod,
   Employee,
+  Expense,
   FixedAsset,
+  JournalEntry,
   JournalEntryLine,
   JournalSourceModule,
   LeaveType,
+  Organization,
   PayrollRun,
   PayrollRunLine,
   Product,
+  Purchase,
+  Sale,
+  StocktakeItem,
+  StocktakeStatus,
   StorefrontCatalogItem,
   StorefrontConfig,
   StorefrontOrder,
@@ -1531,5 +1539,350 @@ export async function recordWebhookDelivery(params: {
     return deliveryId;
   } catch (error) {
     handleFirestoreError(error, OperationType.CREATE, `webhookDeliveries/${deliveryId}`);
+  }
+}
+
+// ============================================================================
+// 9. Barcode Cycle Counting (Stocktakes) & Automated Accounting Sync
+// ============================================================================
+
+function summarizeStocktakeItems(rawItems: StocktakeItem[]) {
+  const items = rawItems.slice(0, 300).map((it) => {
+    const expectedQty = Math.round(it.expectedQty || 0);
+    const countedQty = Math.max(0, Math.round(it.countedQty || 0));
+    const varianceQty = countedQty - expectedQty;
+    const unitCostMinor = Math.max(0, Math.round(it.unitCostMinor || 0));
+    return cleanOptional({
+      productId: it.productId,
+      productName: it.productName.trim().slice(0, 180),
+      sku: it.sku.trim().slice(0, 64),
+      barcode: it.barcode?.trim() || undefined,
+      expectedQty,
+      countedQty,
+      varianceQty,
+      unitCostMinor,
+      varianceValueMinor: varianceQty * unitCostMinor,
+      lastScannedAt: it.lastScannedAt || undefined,
+    }) as StocktakeItem;
+  });
+
+  const totalExpectedQty = items.reduce((s, it) => s + it.expectedQty, 0);
+  const totalCountedQty = items.reduce((s, it) => s + it.countedQty, 0);
+  const totalVarianceQty = items.reduce((s, it) => s + it.varianceQty, 0);
+  const varianceValueMinor = items.reduce((s, it) => s + it.varianceValueMinor, 0);
+
+  return {
+    items,
+    totalExpectedQty,
+    totalCountedQty,
+    totalVarianceQty,
+    varianceValueMinor,
+  };
+}
+
+export async function createStocktakeSession(params: {
+  organizationId: string;
+  branchId: string;
+  notes?: string;
+  status?: Extract<StocktakeStatus, 'in_progress' | 'pending_approval'>;
+  items: StocktakeItem[];
+}): Promise<string> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  if (params.items.length === 0) {
+    throw new Error('Add at least one product to start a stocktake session.');
+  }
+
+  const stocktakeId = makeId('stk');
+  const stocktakeNumber = `STK-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${stocktakeId.slice(-5).toUpperCase()}`;
+  const summary = summarizeStocktakeItems(params.items);
+
+  try {
+    await setDoc(
+      doc(db, 'stocktakes', stocktakeId),
+      cleanOptional({
+        stocktakeId,
+        stocktakeNumber,
+        organizationId: params.organizationId,
+        branchId: params.branchId,
+        status: params.status || 'in_progress',
+        items: summary.items,
+        totalExpectedQty: summary.totalExpectedQty,
+        totalCountedQty: summary.totalCountedQty,
+        totalVarianceQty: summary.totalVarianceQty,
+        varianceValueMinor: summary.varianceValueMinor,
+        notes: params.notes?.trim().slice(0, 400) || undefined,
+        createdBy: uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      branchId: params.branchId,
+      action: 'stocktake.create',
+      resourceType: 'stocktake',
+      resourceId: stocktakeId,
+      details: `Started stocktake ${stocktakeNumber} (${summary.items.length} products)`,
+    });
+    return stocktakeId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `stocktakes/${stocktakeId}`);
+  }
+}
+
+export async function updateStocktakeSession(params: {
+  stocktakeId: string;
+  status?: Extract<StocktakeStatus, 'in_progress' | 'pending_approval'>;
+  items: StocktakeItem[];
+  notes?: string;
+}): Promise<void> {
+  const summary = summarizeStocktakeItems(params.items);
+  try {
+    await updateDoc(
+      doc(db, 'stocktakes', params.stocktakeId),
+      cleanOptional({
+        items: summary.items,
+        totalExpectedQty: summary.totalExpectedQty,
+        totalCountedQty: summary.totalCountedQty,
+        totalVarianceQty: summary.totalVarianceQty,
+        varianceValueMinor: summary.varianceValueMinor,
+        status: params.status || 'in_progress',
+        notes: params.notes?.trim().slice(0, 400) || undefined,
+        updatedAt: serverTimestamp(),
+      })
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `stocktakes/${params.stocktakeId}`);
+  }
+}
+
+export async function decideStocktakeSession(params: {
+  stocktakeId: string;
+  organizationId: string;
+  branchId: string;
+  decision: 'approved' | 'rejected';
+  notes?: string;
+}): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  const path = `stocktakes/${params.stocktakeId}`;
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const stkRef = doc(db, 'stocktakes', params.stocktakeId);
+      const orgRef = doc(db, 'organizations', params.organizationId);
+      const [stkSnap, orgSnap] = await Promise.all([tx.get(stkRef), tx.get(orgRef)]);
+      if (!stkSnap.exists()) throw new Error('Stocktake session not found.');
+      const stkData = stkSnap.data();
+      if (stkData.status === 'approved' || stkData.status === 'rejected') {
+        throw new Error('This stocktake session has already been finalized.');
+      }
+
+      if (params.decision === 'rejected') {
+        tx.update(
+          stkRef,
+          cleanOptional({
+            status: 'rejected',
+            approvedBy: uid,
+            notes: params.notes?.trim().slice(0, 400) || stkData.notes,
+            updatedAt: serverTimestamp(),
+          })
+        );
+        return;
+      }
+
+      if (!orgSnap.exists()) throw new Error('Organization not found.');
+      void (orgSnap.data() as Organization);
+
+      const items = (Array.isArray(stkData.items) ? stkData.items : []) as StocktakeItem[];
+      const invRefs = items.map((it) =>
+        doc(db, 'branchInventory', `${params.branchId}_${it.productId}`)
+      );
+      const prodRefs = items.map((it) => doc(db, 'products', it.productId));
+      const allSnaps = await Promise.all([
+        ...invRefs.map((r) => tx.get(r)),
+        ...prodRefs.map((r) => tx.get(r)),
+      ]);
+      const invSnaps = allSnaps.slice(0, items.length);
+      const prodSnaps = allSnaps.slice(items.length);
+
+      const updatedItems: StocktakeItem[] = items.map((it, idx) => {
+        const invSnap = invSnaps[idx];
+        const prodSnap = prodSnaps[idx];
+        const prod = prodSnap.exists() ? (prodSnap.data() as Product) : null;
+        const prevQty = invSnap.exists() ? Number(invSnap.data().quantityAvailable || 0) : it.expectedQty;
+        const countedQty = Math.max(0, Math.round(it.countedQty || 0));
+        const varianceQty = countedQty - prevQty;
+        const unitCost = invSnap.exists()
+          ? Number(invSnap.data().costPriceMinor || it.unitCostMinor || 0)
+          : Math.max(0, Math.round(it.unitCostMinor || prod?.costPriceMinor || 0));
+
+        if (varianceQty !== 0 || !invSnap.exists()) {
+          if (invSnap.exists()) {
+            tx.update(invRefs[idx], {
+              quantityAvailable: countedQty,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            tx.set(invRefs[idx], {
+              inventoryId: `${params.branchId}_${it.productId}`,
+              organizationId: params.organizationId,
+              branchId: params.branchId,
+              productId: it.productId,
+              quantityAvailable: countedQty,
+              reorderLevel: prod?.minimumStock ?? 5,
+              costPriceMinor: unitCost,
+              sellingPriceMinor: prod?.sellingPriceMinor ?? unitCost,
+              updatedAt: serverTimestamp(),
+            });
+          }
+
+          if (varianceQty !== 0) {
+            const movementId = makeId('mov');
+            tx.set(doc(db, 'stockMovements', movementId), {
+              movementId,
+              organizationId: params.organizationId,
+              branchId: params.branchId,
+              productId: it.productId,
+              movementType: 'stock_count',
+              quantity: varianceQty,
+              previousQuantity: prevQty,
+              newQuantity: countedQty,
+              referenceType: 'stocktake',
+              referenceId: params.stocktakeId,
+              reason: `Stocktake ${stkData.stocktakeNumber} cycle count adjustment`,
+              performedBy: uid,
+              createdAt: serverTimestamp(),
+            });
+          }
+        }
+
+        return {
+          ...it,
+          expectedQty: prevQty,
+          countedQty,
+          varianceQty,
+          unitCostMinor: unitCost,
+          varianceValueMinor: varianceQty * unitCost,
+        };
+      });
+
+      const summary = summarizeStocktakeItems(updatedItems);
+      tx.update(
+        stkRef,
+        cleanOptional({
+          status: 'approved',
+          approvedBy: uid,
+          items: summary.items,
+          totalExpectedQty: summary.totalExpectedQty,
+          totalCountedQty: summary.totalCountedQty,
+          totalVarianceQty: summary.totalVarianceQty,
+          varianceValueMinor: summary.varianceValueMinor,
+          notes: params.notes?.trim().slice(0, 400) || stkData.notes,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    });
+
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      branchId: params.branchId,
+      action: `stocktake.${params.decision}`,
+      resourceType: 'stocktake',
+      resourceId: params.stocktakeId,
+      details: `Stocktake ${params.stocktakeId} ${params.decision} by ${uid}`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function syncPendingAccountingJournals(params: {
+  organizationId: string;
+  accounts: AccountingAccount[];
+  existingEntries: JournalEntry[];
+  sales: Sale[];
+  expenses: Expense[];
+  purchases: Purchase[];
+  payrollRuns: PayrollRun[];
+}): Promise<{ postedCount: number }> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+
+  const { missingAccountCodes, specs } = buildPendingJournalSpecs(params);
+  if (missingAccountCodes.length > 0) {
+    throw new Error(
+      `Missing standard Chart of Accounts codes (${missingAccountCodes.join(', ')}). Seed Ghana Retail COA first.`
+    );
+  }
+  if (specs.length === 0) {
+    return { postedCount: 0 };
+  }
+
+  let postedCount = 0;
+  const chunkSize = 400;
+  const batchPrefix = Date.now().toString(36).toUpperCase();
+
+  try {
+    for (let offset = 0; offset < specs.length; offset += chunkSize) {
+      const slice = specs.slice(offset, offset + chunkSize);
+      const batch = writeBatch(db);
+      let chunkWrites = 0;
+
+      slice.forEach((spec, idx) => {
+        const check = validateJournalEntryLines(spec.lines);
+        if (!check.valid) return;
+        const entryId = makeId('jrn');
+        const entryNumber = `JRN-${batchPrefix}-${String(offset + idx + 1).padStart(3, '0')}`;
+        batch.set(
+          doc(db, 'journalEntries', entryId),
+          cleanOptional({
+            entryId,
+            organizationId: params.organizationId,
+            branchId: spec.branchId,
+            entryNumber,
+            entryDate: spec.entryDate,
+            description: spec.description.trim().slice(0, 300),
+            sourceModule: spec.sourceModule,
+            referenceId: spec.referenceId,
+            lines: spec.lines.map((l) => ({
+              accountId: l.accountId,
+              accountCode: l.accountCode,
+              accountName: l.accountName,
+              debitMinor: Math.max(0, Math.round(l.debitMinor || 0)),
+              creditMinor: Math.max(0, Math.round(l.creditMinor || 0)),
+              ...(l.memo ? { memo: l.memo.slice(0, 140) } : {}),
+            })),
+            totalDebitMinor: check.totalDebitMinor,
+            totalCreditMinor: check.totalCreditMinor,
+            status: 'posted',
+            createdBy: uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          })
+        );
+        chunkWrites += 1;
+        postedCount += 1;
+      });
+
+      if (chunkWrites > 0) {
+        await batch.commit();
+      }
+    }
+
+    if (postedCount > 0) {
+      await recordAuditLog({
+        organizationId: params.organizationId,
+        action: 'accounting.auto_sync',
+        resourceType: 'journalEntry',
+        resourceId: params.organizationId,
+        details: `Auto-posted ${postedCount} balanced journal entries from operations`,
+      });
+    }
+
+    return { postedCount };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, 'journalEntries');
   }
 }
