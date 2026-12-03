@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { ShieldAlert } from 'lucide-react';
 import { AppLayout } from './components/AppLayout';
@@ -75,10 +75,10 @@ function BusinessCreatorRoute({ children }: { children: React.ReactNode }) {
 
   if (!isOwner) {
     return (
-      <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#090E1A] flex items-center justify-center p-6">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-8 max-w-lg w-full text-center shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-none">
-          <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
+      <div className="min-h-screen bg-[#f3f4f6] dark:bg-[#121a2d] flex items-center justify-center p-6">
+        <div className="bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl p-8 max-w-lg w-full text-center shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none">
+          <ShieldAlert className="w-10 h-10 text-[#ea4d4d] mx-auto mb-3" />
+          <h2 className="text-base font-bold text-[#283c50] dark:text-[#e7eaf3]">
             Business Owner Access Required
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
@@ -120,6 +120,11 @@ function PermissionRoute({
   return <>{children}</>;
 }
 
+function RedirectToLoginWithSearch() {
+  const location = useLocation();
+  return <Navigate to={{ pathname: '/login', search: location.search }} replace />;
+}
+
 function AppRoutes() {
   const {
     authReady,
@@ -129,57 +134,51 @@ function AppRoutes() {
     userProfile,
     userRole,
     pendingInvitation,
-    needsOrgSetup,
+    isEmailVerified,
     isBootstrapEmail,
   } = useAuth();
   const { deploymentMode } = useEntitlements();
 
   if (!authReady || (firebaseUser && (loadingProfile || loadingRole))) {
     return (
-      <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#090E1A] flex items-center justify-center p-6">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl px-6 py-5 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-none">
+      <div className="min-h-screen bg-[#f3f4f6] dark:bg-[#121a2d] flex items-center justify-center p-6">
+        <div className="bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl px-6 py-5 text-sm font-medium text-[#283c50] dark:text-[#e7eaf3] shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none">
           Verifying session and branch access policies...
         </div>
       </div>
     );
   }
 
-  // Unauthenticated routes
-  if (!firebaseUser) {
+  // Unauthenticated or email-unverified routes
+  if (!firebaseUser || !isEmailVerified) {
     return (
       <Routes>
         <Route path="/shop/:orgId" element={<PublicShopPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/auth/action" element={<LoginPage />} />
+        <Route path="/verify-email" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<RedirectToLoginWithSearch />} />
       </Routes>
     );
   }
 
-  // First Super Admin organization bootstrap
-  if (needsOrgSetup) {
-    return (
-      <Routes>
-        <Route path="/shop/:orgId" element={<PublicShopPage />} />
-        <Route path="/setup" element={<OrganizationSetupPage />} />
-        <Route path="*" element={<Navigate to="/setup" replace />} />
-      </Routes>
-    );
-  }
-
-  // Invited / Uninvited / Suspended / Inactive role guard
+  // Invited / Uninvited / Suspended / Verified new-owner setup guard
   if (!userProfile || userProfile.accountStatus !== 'active' || !userRole) {
     const canAccessSetup =
       !userProfile &&
       !pendingInvitation &&
+      isEmailVerified &&
       (deploymentMode === 'shared' || isBootstrapEmail);
 
     return (
       <Routes>
         <Route path="/shop/:orgId" element={<PublicShopPage />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/auth/action" element={<LoginPage />} />
+        <Route path="/verify-email" element={<LoginPage />} />
         {canAccessSetup && <Route path="/setup" element={<OrganizationSetupPage />} />}
-        <Route path="*" element={<Navigate to="/login" replace />} />
+        <Route path="*" element={<RedirectToLoginWithSearch />} />
       </Routes>
     );
   }

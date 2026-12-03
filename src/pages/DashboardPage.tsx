@@ -59,7 +59,7 @@ import {
 
 type MainChartView = 'trajectory' | 'swing' | 'margin';
 
-const BAR_PALETTE = ['#059669', '#4F46E5', '#0284C7', '#D97706', '#0D9488', '#6366F1'];
+const BAR_PALETTE = ['#17C666', '#3454D1', '#3DC7BE', '#FFA21D', '#41B2C4', '#4D79DF'];
 
 const PAYMENT_STYLES: Record<
   string,
@@ -67,52 +67,52 @@ const PAYMENT_STYLES: Record<
 > = {
   cash: {
     label: 'Cash',
-    bar: 'bg-emerald-600',
-    dot: 'text-emerald-700 dark:text-emerald-400',
-    hex: '#059669',
+    bar: 'bg-[#17c666]',
+    dot: 'text-[#168579] dark:text-[#3dc7be]',
+    hex: '#17C666',
   },
   mobile_money: {
     label: 'Mobile Money',
-    bar: 'bg-amber-500',
-    dot: 'text-amber-700 dark:text-amber-400',
-    hex: '#D97706',
+    bar: 'bg-[#ffa21d]',
+    dot: 'text-amber-700 dark:text-[#ffa21d]',
+    hex: '#FFA21D',
   },
   card: {
     label: 'Card',
-    bar: 'bg-indigo-600',
-    dot: 'text-indigo-700 dark:text-indigo-400',
-    hex: '#4F46E5',
+    bar: 'bg-[#3454d1]',
+    dot: 'text-[#3454d1] dark:text-[#7f9cff]',
+    hex: '#3454D1',
   },
   bank_transfer: {
     label: 'Bank Transfer',
-    bar: 'bg-sky-600',
-    dot: 'text-sky-700 dark:text-sky-400',
-    hex: '#0284C7',
+    bar: 'bg-[#3dc7be]',
+    dot: 'text-[#168579] dark:text-[#3dc7be]',
+    hex: '#3DC7BE',
   },
   split: {
     label: 'Split Payment',
-    bar: 'bg-violet-600',
-    dot: 'text-violet-700 dark:text-violet-400',
-    hex: '#7C3AED',
+    bar: 'bg-[#6610f2]',
+    dot: 'text-violet-700 dark:text-[#b8c7ff]',
+    hex: '#6610F2',
   },
 };
 
 const CATEGORY_BAR_COLORS = [
-  'bg-emerald-600',
-  'bg-indigo-600',
-  'bg-sky-600',
-  'bg-amber-500',
-  'bg-teal-600',
-  'bg-rose-500',
+  'bg-[#17c666]',
+  'bg-[#3454d1]',
+  'bg-[#3dc7be]',
+  'bg-[#ffa21d]',
+  'bg-[#41b2c4]',
+  'bg-[#ea4d4d]',
 ];
 
 const CATEGORY_HEX_COLORS = [
-  '#059669',
-  '#4F46E5',
-  '#0284C7',
-  '#D97706',
-  '#0D9488',
-  '#E11D48',
+  '#17C666',
+  '#3454D1',
+  '#3DC7BE',
+  '#FFA21D',
+  '#41B2C4',
+  '#EA4D4D',
 ];
 
 export function DashboardPage() {
@@ -145,9 +145,9 @@ export function DashboardPage() {
   } = useData();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
-  const chartGridStroke = isDark ? '#1E293B' : '#E2E8F0';
-  const chartAxisTick = { fontSize: 11, fill: isDark ? '#94A3B8' : '#64748B' };
-  const emptyPieFill = isDark ? '#1E293B' : '#E2E8F0';
+  const chartGridStroke = isDark ? '#263257' : '#E5E7EB';
+  const chartAxisTick = { fontSize: 11, fill: isDark ? '#AEBBD0' : '#64748B' };
+  const emptyPieFill = isDark ? '#202F50' : '#E5E7EB';
 
   const [datePreset, setDatePreset] = useState<DatePreset>('last30');
   const [customStart, setCustomStart] = useState('');
@@ -741,7 +741,7 @@ export function DashboardPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, ease: CORP_EASE }}
-            className="relative overflow-hidden flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#0F172A] via-[#162344] to-[#0F172A] text-white rounded-lg p-4 border border-slate-800"
+            className="relative overflow-hidden flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#10193a] via-[#1c3a8a] to-[#10193a] text-white rounded-xl p-4 border border-[#263257]"
           >
             <svg
               aria-hidden="true"
@@ -802,18 +802,18 @@ export function DashboardPage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.24, delay: 0.05, ease: CORP_EASE }}
-              className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+              className="corp-card-hover bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl p-4 flex flex-col justify-between shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-[#aebbd0]">
                     Today&apos;s Personal Sales
                   </p>
-                  <span className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-lg bg-[#e1fbed] dark:bg-[#17c666]/15 text-[#168579] dark:text-[#17c666] flex items-center justify-center shrink-0">
                     <TrendingUp className="w-3.5 h-3.5" />
                   </span>
                 </div>
-                <p className="text-2xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5">
+                <p className="text-2xl font-bold text-[#283c50] dark:text-[#e7eaf3] font-mono tabular-nums mt-1.5">
                   <AnimatedCounter
                     value={todayRev}
                     formatter={(v) => formatMoney(Math.round(v), sym)}
@@ -821,7 +821,7 @@ export function DashboardPage() {
                 </p>
                 <div className="mt-1 flex flex-wrap items-center gap-2">
                   <SwingIndicator current={todayRev} previous={yesterdayRev} suffix="vs yesterday" />
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                  <span className="text-[11px] text-slate-500 dark:text-[#aebbd0] tabular-nums">
                     · {myTodaySales.length} receipts
                   </span>
                 </div>
@@ -831,8 +831,8 @@ export function DashboardPage() {
                   <AreaChart data={mySevenDaySeries}>
                     <defs>
                       <linearGradient id="kpiCashierRevGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#059669" stopOpacity={0.28} />
-                        <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
+                        <stop offset="5%" stopColor="#17C666" stopOpacity={0.28} />
+                        <stop offset="95%" stopColor="#17C666" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
                     <Tooltip
@@ -842,7 +842,7 @@ export function DashboardPage() {
                       type="monotone"
                       dataKey="revenue"
                       name="Sales"
-                      stroke="#059669"
+                      stroke="#17C666"
                       strokeWidth={2}
                       fill="url(#kpiCashierRevGrad)"
                       isAnimationActive
@@ -856,21 +856,21 @@ export function DashboardPage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.24, delay: 0.1, ease: CORP_EASE }}
-              className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+              className="corp-card-hover bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl p-4 flex flex-col justify-between shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-[#aebbd0]">
                     Current Cash Register Shift
                   </p>
-                  <span className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-lg bg-[#ffebd0] dark:bg-[#ffa21d]/15 text-[#d97706] dark:text-[#ffa21d] flex items-center justify-center shrink-0">
                     <Wallet className="w-3.5 h-3.5" />
                   </span>
                 </div>
-                <p className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-1.5">
+                <p className="text-lg font-bold text-[#283c50] dark:text-[#e7eaf3] mt-1.5">
                   {myOpenSession ? 'Shift Open' : 'No Active Open Shift'}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+                <p className="text-xs text-slate-500 dark:text-[#aebbd0] mt-0.5 font-mono tabular-nums">
                   {myOpenSession
                     ? `Expected Drawer: ${formatMoney(myOpenSession.expectedClosingBalanceMinor, sym)}`
                     : 'Open a shift in Cash Register before cash sales'}
@@ -882,7 +882,7 @@ export function DashboardPage() {
                     <Tooltip
                       content={<CorporateChartTooltip currencySymbol={sym} />}
                     />
-                    <Bar dataKey="count" name="Receipts" fill="#4F46E5" radius={[3, 3, 0, 0]} isAnimationActive />
+                    <Bar dataKey="count" name="Receipts" fill="#3454D1" radius={[3, 3, 0, 0]} isAnimationActive />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -892,21 +892,21 @@ export function DashboardPage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.24, delay: 0.15, ease: CORP_EASE }}
-              className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+              className="corp-card-hover bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl p-4 flex flex-col justify-between shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none"
             >
               <div>
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  <p className="text-xs font-semibold text-slate-600 dark:text-[#aebbd0]">
                     Assigned Branch Access
                   </p>
-                  <span className="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-lg bg-[#dce8ff] dark:bg-[#3dc7be]/15 text-[#3454d1] dark:text-[#3dc7be] flex items-center justify-center shrink-0">
                     <Building className="w-3.5 h-3.5" />
                   </span>
                 </div>
-                <p className="text-lg font-bold text-slate-900 dark:text-slate-100 mt-1.5">
+                <p className="text-lg font-bold text-[#283c50] dark:text-[#e7eaf3] mt-1.5">
                   {authorizedBranches.length} Branch(es)
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                <p className="text-xs text-slate-500 dark:text-[#aebbd0] mt-0.5 tabular-nums">
                   Active: {activeBranch?.branchCode || '—'} · {branchStockTotal.toLocaleString()} stock units
                 </p>
               </div>
@@ -919,7 +919,7 @@ export function DashboardPage() {
                         : [{ name: 'Stock', skuCount: 1 }]
                     }
                   >
-                    <Bar dataKey="skuCount" fill="#059669" radius={[3, 3, 0, 0]} isAnimationActive />
+                    <Bar dataKey="skuCount" fill="#17C666" radius={[3, 3, 0, 0]} isAnimationActive />
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -1032,22 +1032,22 @@ export function DashboardPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.26, delay: 0.22, ease: CORP_EASE }}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+            className="bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl overflow-hidden shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none"
           >
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <div className="px-4 py-3 border-b border-[#e2e8f0] dark:border-[#304667] flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#283c50] dark:text-[#e7eaf3]">
                 My Recent Transactions
               </h3>
               <Link
                 to="/sales"
-                className="text-xs font-medium text-indigo-700 dark:text-indigo-400 hover:underline"
+                className="text-xs font-medium text-[#3454d1] dark:text-[#7f9cff] hover:underline"
               >
                 View All Sales
               </Link>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-[#f8fafc] dark:bg-[#10193a] text-xs text-slate-500 dark:text-[#aebbd0] border-b border-[#e2e8f0] dark:border-[#304667]">
                   <tr>
                     <th className="text-left px-4 py-2 font-medium">Receipt No.</th>
                     <th className="text-left px-4 py-2 font-medium">Payment</th>
@@ -1056,11 +1056,11 @@ export function DashboardPage() {
                     <th className="text-right px-4 py-2 font-medium">Time</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#263257]">
                   {myTodaySales.slice(0, 10).map((s) => (
                     <tr
                       key={s.saleId}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                      className="hover:bg-[#f8fafc] dark:hover:bg-[#202f50] transition-colors"
                     >
                       <td className="px-4 py-2.5 font-mono text-xs font-medium text-slate-900 dark:text-slate-100">
                         {s.transactionNumber}
@@ -1133,7 +1133,7 @@ export function DashboardPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.24, ease: CORP_EASE }}
-          className="relative overflow-hidden flex flex-wrap items-center justify-between gap-3 rounded-lg bg-gradient-to-r from-[#0F172A] via-[#172554]/90 to-[#0F172A] text-white p-4 border border-slate-800"
+          className="relative overflow-hidden flex flex-wrap items-center justify-between gap-3 rounded-xl bg-gradient-to-r from-[#10193a] via-[#1c3a8a] to-[#10193a] text-white p-4 border border-[#263257]"
         >
           <svg
             aria-hidden="true"
@@ -1270,16 +1270,16 @@ export function DashboardPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, delay: 0.04, ease: CORP_EASE }}
-            className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-3.5 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+            className="corp-card-hover bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl p-3.5 flex flex-col justify-between shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none"
           >
             <div>
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+              <div className="flex items-center justify-between text-slate-600 dark:text-[#aebbd0]">
                 <span className="text-xs font-semibold">Gross Sales Revenue</span>
-                <span className="w-6 h-6 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-md bg-[#e1fbed] dark:bg-[#17c666]/15 text-[#168579] dark:text-[#17c666] flex items-center justify-center shrink-0">
                   <TrendingUp className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5">
+              <p className="text-xl font-bold text-[#283c50] dark:text-[#e7eaf3] font-mono tabular-nums mt-1.5">
                 <AnimatedCounter
                   value={financials.revenueMinor}
                   formatter={(v) => formatMoney(Math.round(v), sym)}
@@ -1291,12 +1291,12 @@ export function DashboardPage() {
                   previous={prevFinancials.revenueMinor}
                   suffix="prior"
                 />
-                <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                <span className="text-[11px] text-slate-500 dark:text-[#aebbd0] tabular-nums">
                   · {financials.salesCount} txns
                 </span>
               </div>
               {isSuperAdmin && activeBranch && (
-                <p className="text-[11px] leading-snug font-medium text-emerald-700 dark:text-emerald-400 mt-0.5 font-mono tabular-nums">
+                <p className="text-[11px] leading-snug font-medium text-[#168579] dark:text-[#17c666] mt-0.5 font-mono tabular-nums">
                   {activeBranch.branchCode}: {formatMoney(branchFinancials.revenueMinor, sym)} ({branchFinancials.shareOfOrgPct}%)
                 </p>
               )}
@@ -1306,8 +1306,8 @@ export function DashboardPage() {
                 <AreaChart data={salesTrendData}>
                   <defs>
                     <linearGradient id="kpiRevGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#059669" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
+                      <stop offset="5%" stopColor="#17C666" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#17C666" stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
                   <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
@@ -1315,7 +1315,7 @@ export function DashboardPage() {
                     type="monotone"
                     dataKey="revenue"
                     name="Revenue"
-                    stroke="#059669"
+                    stroke="#17C666"
                     strokeWidth={2}
                     fill="url(#kpiRevGrad)"
                     isAnimationActive
@@ -1330,16 +1330,16 @@ export function DashboardPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, delay: 0.08, ease: CORP_EASE }}
-            className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-3.5 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+            className="corp-card-hover bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl p-3.5 flex flex-col justify-between shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none"
           >
             <div>
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+              <div className="flex items-center justify-between text-slate-600 dark:text-[#aebbd0]">
                 <span className="text-xs font-semibold">Gross Profit &amp; Margin</span>
-                <span className="w-6 h-6 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-md bg-[#ebeefa] dark:bg-[#3454d1]/20 text-[#3454d1] dark:text-[#7f9cff] flex items-center justify-center shrink-0">
                   <BarChart2 className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5">
+              <p className="text-xl font-bold text-[#283c50] dark:text-[#e7eaf3] font-mono tabular-nums mt-1.5">
                 <AnimatedCounter
                   value={financials.grossProfitMinor}
                   formatter={(v) => formatMoney(Math.round(v), sym)}
@@ -1351,11 +1351,11 @@ export function DashboardPage() {
                   previous={prevFinancials.grossProfitMinor}
                   suffix="prior"
                 />
-                <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 font-mono tabular-nums">
+                <span className="text-[11px] font-semibold text-[#3454d1] dark:text-[#7f9cff] font-mono tabular-nums">
                   · {financials.grossMarginPct}% margin
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-500 dark:text-[#aebbd0] mt-0.5 font-mono tabular-nums">
                 Net Operating: {formatMoney(financials.netProfitMinor, sym)}
               </p>
             </div>
@@ -1364,8 +1364,8 @@ export function DashboardPage() {
                 <AreaChart data={salesTrendData}>
                   <defs>
                     <linearGradient id="kpiProfitGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.02} />
+                      <stop offset="5%" stopColor="#3454D1" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#3454D1" stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
                   <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
@@ -1373,7 +1373,7 @@ export function DashboardPage() {
                     type="monotone"
                     dataKey="grossProfit"
                     name="Gross Profit"
-                    stroke="#4F46E5"
+                    stroke="#3454D1"
                     strokeWidth={2}
                     fill="url(#kpiProfitGrad)"
                     isAnimationActive
@@ -1388,16 +1388,16 @@ export function DashboardPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, delay: 0.12, ease: CORP_EASE }}
-            className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-3.5 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+            className="corp-card-hover bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl p-3.5 flex flex-col justify-between shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none"
           >
             <div>
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+              <div className="flex items-center justify-between text-slate-600 dark:text-[#aebbd0]">
                 <span className="text-xs font-semibold">Approved Expenses</span>
-                <span className="w-6 h-6 rounded-md bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-md bg-[#ffebd0] dark:bg-[#ffa21d]/15 text-[#d97706] dark:text-[#ffa21d] flex items-center justify-center shrink-0">
                   <Wallet className="w-3.5 h-3.5" />
                 </span>
               </div>
-              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5">
+              <p className="text-xl font-bold text-[#283c50] dark:text-[#e7eaf3] font-mono tabular-nums mt-1.5">
                 <AnimatedCounter
                   value={financials.expensesMinor}
                   formatter={(v) => formatMoney(Math.round(v), sym)}
@@ -1411,7 +1411,7 @@ export function DashboardPage() {
                   suffix="prior"
                 />
               </div>
-              <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+              <p className="text-[11px] leading-snug text-slate-500 dark:text-[#aebbd0] mt-0.5 tabular-nums">
                 Pending: {pendingApprovals.expenses} expenses · {pendingApprovals.refunds} refunds
               </p>
             </div>
@@ -1422,7 +1422,7 @@ export function DashboardPage() {
                   <Bar
                     dataKey="expenses"
                     name="Expenses"
-                    fill="#D97706"
+                    fill="#FFA21D"
                     radius={[2, 2, 0, 0]}
                     isAnimationActive
                   />
@@ -1436,41 +1436,41 @@ export function DashboardPage() {
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, delay: 0.16, ease: CORP_EASE }}
-            className="corp-card-hover bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg p-3.5 flex flex-col justify-between shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none"
+            className="corp-card-hover bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl p-3.5 flex flex-col justify-between shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none"
           >
             <div>
-              <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
+              <div className="flex items-center justify-between text-slate-600 dark:text-[#aebbd0]">
                 <span className="text-xs font-semibold">
                   {isSuperAdmin ? 'Organization Footprint' : 'Branch Inventory Valuation'}
                 </span>
-                <span className="w-6 h-6 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
+                <span className="w-6 h-6 rounded-md bg-[#e0f8f6] dark:bg-[#3dc7be]/15 text-[#0f766e] dark:text-[#3dc7be] flex items-center justify-center shrink-0">
                   {isSuperAdmin ? <Building className="w-3.5 h-3.5" /> : <Package className="w-3.5 h-3.5" />}
                 </span>
               </div>
               {isSuperAdmin ? (
                 <>
-                  <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5">
+                  <p className="text-xl font-bold text-[#283c50] dark:text-[#e7eaf3] font-mono tabular-nums mt-1.5">
                     {branches.filter((b) => b.status === 'active').length} / {branches.length} Branches
                   </p>
-                  <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                  <p className="text-[11px] leading-snug text-slate-500 dark:text-[#aebbd0] mt-1 tabular-nums">
                     {users.length} staff · Stock: {formatMoney(financials.inventoryValuationMinor, sym)}
                   </p>
-                  <p className="text-[11px] text-indigo-700 dark:text-indigo-400 mt-0.5 font-mono tabular-nums">
+                  <p className="text-[11px] text-[#3454d1] dark:text-[#7f9cff] mt-0.5 font-mono tabular-nums">
                     Avg Basket: {formatMoney(financials.aovMinor, sym)}
                   </p>
                 </>
               ) : (
                 <>
-                  <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1.5">
+                  <p className="text-xl font-bold text-[#283c50] dark:text-[#e7eaf3] font-mono tabular-nums mt-1.5">
                     <AnimatedCounter
                       value={financials.inventoryValuationMinor}
                       formatter={(v) => formatMoney(Math.round(v), sym)}
                     />
                   </p>
-                  <p className="text-[11px] leading-snug text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
+                  <p className="text-[11px] leading-snug text-slate-500 dark:text-[#aebbd0] mt-1 tabular-nums">
                     {branchLowStockAlerts.length} low-stock SKU alert(s)
                   </p>
-                  <p className="text-[11px] text-indigo-700 dark:text-indigo-400 mt-0.5 font-mono tabular-nums">
+                  <p className="text-[11px] text-[#3454d1] dark:text-[#7f9cff] mt-0.5 font-mono tabular-nums">
                     Avg Basket: {formatMoney(financials.aovMinor, sym)}
                   </p>
                 </>
@@ -1489,7 +1489,7 @@ export function DashboardPage() {
                 >
                   <Bar
                     dataKey="metric"
-                    fill="#0284C7"
+                    fill="#3DC7BE"
                     radius={[2, 2, 0, 0]}
                     isAnimationActive
                   />
@@ -1590,16 +1590,16 @@ export function DashboardPage() {
                       <AreaChart data={salesTrendData}>
                         <defs>
                           <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#059669" stopOpacity={0.32} />
-                            <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
+                            <stop offset="5%" stopColor="#17C666" stopOpacity={0.32} />
+                            <stop offset="95%" stopColor="#17C666" stopOpacity={0.01} />
                           </linearGradient>
                           <linearGradient id="profitGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.26} />
-                            <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.01} />
+                            <stop offset="5%" stopColor="#3454D1" stopOpacity={0.26} />
+                            <stop offset="95%" stopColor="#3454D1" stopOpacity={0.01} />
                           </linearGradient>
                           <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#D97706" stopOpacity={0.2} />
-                            <stop offset="95%" stopColor="#D97706" stopOpacity={0.01} />
+                            <stop offset="5%" stopColor="#FFA21D" stopOpacity={0.2} />
+                            <stop offset="95%" stopColor="#FFA21D" stopOpacity={0.01} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
@@ -1610,7 +1610,7 @@ export function DashboardPage() {
                           type="monotone"
                           dataKey="revenue"
                           name={`Revenue (${sym})`}
-                          stroke="#059669"
+                          stroke="#17C666"
                           fill="url(#revGrad)"
                           strokeWidth={2.5}
                           isAnimationActive
@@ -1620,7 +1620,7 @@ export function DashboardPage() {
                           type="monotone"
                           dataKey="grossProfit"
                           name={`Gross Profit (${sym})`}
-                          stroke="#4F46E5"
+                          stroke="#3454D1"
                           fill="url(#profitGrad)"
                           strokeWidth={2}
                           isAnimationActive
@@ -1630,7 +1630,7 @@ export function DashboardPage() {
                           type="monotone"
                           dataKey="expenses"
                           name={`Expenses (${sym})`}
-                          stroke="#D97706"
+                          stroke="#FFA21D"
                           fill="url(#expGrad)"
                           strokeWidth={1.75}
                           isAnimationActive
@@ -1646,7 +1646,7 @@ export function DashboardPage() {
                         <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
                         <XAxis dataKey="date" tick={chartAxisTick} axisLine={false} tickLine={false} />
                         <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} />
-                        <ReferenceLine y={0} stroke={isDark ? '#475569' : '#94A3B8'} strokeWidth={1.25} />
+                        <ReferenceLine y={0} stroke={isDark ? '#40506f' : '#94A3B8'} strokeWidth={1.25} />
                         <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
                         <Bar
                           dataKey="netSwing"
@@ -1658,7 +1658,7 @@ export function DashboardPage() {
                           {salesTrendData.map((entry) => (
                             <Cell
                               key={entry.date}
-                              fill={entry.netSwing >= 0 ? '#10B981' : '#F43F5E'}
+                              fill={entry.netSwing >= 0 ? '#17C666' : '#EA4D4D'}
                             />
                           ))}
                         </Bar>
@@ -1686,7 +1686,7 @@ export function DashboardPage() {
                           yAxisId="left"
                           dataKey="revenue"
                           name={`Revenue (${sym})`}
-                          fill="#4F46E5"
+                          fill="#3454D1"
                           radius={[4, 4, 0, 0]}
                           barSize={18}
                           isAnimationActive
@@ -1696,9 +1696,9 @@ export function DashboardPage() {
                           type="monotone"
                           dataKey="marginPct"
                           name="Gross Margin %"
-                          stroke="#10B981"
+                          stroke="#17C666"
                           strokeWidth={2.5}
-                          dot={{ r: 2.5, fill: '#10B981' }}
+                          dot={{ r: 2.5, fill: '#17C666' }}
                           isAnimationActive
                         />
                       </ComposedChart>
@@ -1742,8 +1742,8 @@ export function DashboardPage() {
                         return (
                           <Cell
                             key={entry.name}
-                            fill={isSelectedBranch ? '#0D9488' : BAR_PALETTE[idx % BAR_PALETTE.length]}
-                            stroke={isSelectedBranch ? (isDark ? '#F1F5F9' : '#0F172A') : undefined}
+                            fill={isSelectedBranch ? '#3DC7BE' : BAR_PALETTE[idx % BAR_PALETTE.length]}
+                            stroke={isSelectedBranch ? (isDark ? '#E7EAF3' : '#283C50') : undefined}
                             strokeWidth={isSelectedBranch ? 1.5 : 0}
                           />
                         );
@@ -1911,8 +1911,8 @@ export function DashboardPage() {
                 <ComposedChart data={hourlyTrafficData}>
                   <defs>
                     <linearGradient id="hourlyAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#0284C7" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#0284C7" stopOpacity={0.02} />
+                      <stop offset="5%" stopColor="#3DC7BE" stopOpacity={0.28} />
+                      <stop offset="95%" stopColor="#3DC7BE" stopOpacity={0.02} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
@@ -1923,7 +1923,7 @@ export function DashboardPage() {
                     type="monotone"
                     dataKey="revenue"
                     name={`Revenue (${sym})`}
-                    stroke="#0284C7"
+                    stroke="#3DC7BE"
                     fill="url(#hourlyAreaGrad)"
                     strokeWidth={2}
                     isAnimationActive
@@ -1931,7 +1931,7 @@ export function DashboardPage() {
                   <Bar
                     dataKey="txCount"
                     name="Receipts"
-                    fill="#4F46E5"
+                    fill="#3454D1"
                     radius={[3, 3, 0, 0]}
                     barSize={8}
                     isAnimationActive
@@ -2051,7 +2051,7 @@ export function DashboardPage() {
           >
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-[#f8fafc] dark:bg-[#10193a] text-xs text-slate-500 dark:text-[#aebbd0] border-b border-[#e2e8f0] dark:border-[#304667]">
                   <tr>
                     <th className="text-left px-4 py-2 font-medium">Product</th>
                     <th className="text-left px-4 py-2 font-medium">Branch</th>
@@ -2059,34 +2059,34 @@ export function DashboardPage() {
                     <th className="text-right px-4 py-2 font-medium">Reorder</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#263257]">
                   {lowStockItems.map((item) => (
                     <tr
                       key={item.key}
-                      className="hover:bg-amber-50/30 dark:hover:bg-amber-950/20 transition-colors"
+                      className="hover:bg-[#ffebd0]/30 dark:hover:bg-[#202f50] transition-colors"
                     >
                       <td className="px-4 py-2">
-                        <p className="text-xs font-medium text-slate-900 dark:text-slate-100">
+                        <p className="text-xs font-medium text-[#283c50] dark:text-[#e7eaf3]">
                           {item.productName}
                         </p>
-                        <p className="text-[11px] font-mono text-slate-400 dark:text-slate-500">
+                        <p className="text-[11px] font-mono text-slate-400 dark:text-[#7587a7]">
                           {item.sku}
                         </p>
                       </td>
-                      <td className="px-4 py-2 text-xs text-slate-600 dark:text-slate-400">
+                      <td className="px-4 py-2 text-xs text-slate-600 dark:text-[#aebbd0]">
                         {item.branchName} ({item.branchCode})
                       </td>
-                      <td className="px-4 py-2 text-right font-mono text-xs font-semibold text-rose-700 dark:text-rose-400 tabular-nums">
+                      <td className="px-4 py-2 text-right font-mono text-xs font-semibold text-[#ea4d4d] tabular-nums">
                         {item.quantityAvailable}
                       </td>
-                      <td className="px-4 py-2 text-right font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                      <td className="px-4 py-2 text-right font-mono text-xs text-slate-500 dark:text-[#aebbd0] tabular-nums">
                         {item.minimumThreshold}
                       </td>
                     </tr>
                   ))}
                   {lowStockItems.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="px-4 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                      <td colSpan={4} className="px-4 py-6 text-center text-xs text-slate-500 dark:text-[#aebbd0]">
                         All monitored products are above reorder thresholds.
                       </td>
                     </tr>
@@ -2099,14 +2099,14 @@ export function DashboardPage() {
           <CorporateChartCard
             title="Recent Transactions"
             icon={
-              <span className="w-6 h-6 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-md bg-[#ebeefa] dark:bg-[#3454d1]/20 text-[#3454d1] dark:text-[#7f9cff] flex items-center justify-center shrink-0">
                 <Users className="w-3.5 h-3.5" />
               </span>
             }
             rightSlot={
               <Link
                 to="/sales"
-                className="inline-flex items-center gap-1 text-xs font-medium text-indigo-700 dark:text-indigo-400 hover:underline whitespace-nowrap"
+                className="inline-flex items-center gap-1 text-xs font-medium text-[#3454d1] dark:text-[#7f9cff] hover:underline whitespace-nowrap"
               >
                 View All <ArrowRight className="w-3 h-3" />
               </Link>
@@ -2115,7 +2115,7 @@ export function DashboardPage() {
           >
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-[#f8fafc] dark:bg-[#10193a] text-xs text-slate-500 dark:text-[#aebbd0] border-b border-[#e2e8f0] dark:border-[#304667]">
                   <tr>
                     <th className="text-left px-4 py-2 font-medium">Receipt</th>
                     <th className="text-left px-4 py-2 font-medium">Cashier</th>
@@ -2123,11 +2123,11 @@ export function DashboardPage() {
                     <th className="text-right px-4 py-2 font-medium">Total</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                <tbody className="divide-y divide-slate-100 dark:divide-[#263257]">
                   {scopedSales.slice(0, 8).map((s) => (
                     <tr
                       key={s.saleId}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors"
+                      className="hover:bg-[#f8fafc] dark:hover:bg-[#202f50] transition-colors"
                     >
                       <td className="px-4 py-2 font-mono text-xs font-medium text-slate-900 dark:text-slate-100">
                         {s.transactionNumber}

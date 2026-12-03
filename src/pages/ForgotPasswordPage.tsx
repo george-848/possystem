@@ -32,7 +32,7 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#090E1A] flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+    <div className="relative min-h-screen bg-[#121a2d] flex items-center justify-center p-4 sm:p-6 overflow-hidden">
       {!backdropFailed && (
         <img
           src={supermarketPosBackdrop}
@@ -40,33 +40,37 @@ export function ForgotPasswordPage() {
           aria-hidden="true"
           referrerPolicy="no-referrer"
           onError={() => setBackdropFailed(true)}
-          className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-105 blur-[2px] opacity-35"
+          className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-105 blur-[2px] opacity-30"
         />
       )}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-slate-950/90 via-slate-950/75 to-slate-900/90"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(52,84,209,0.28),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(23,198,102,0.14),transparent_52%)]"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#0c1324]/95 via-[#10193a]/82 to-[#121a2d]/92"
       />
 
-      <div className="relative z-10 max-w-md w-full bg-white dark:bg-slate-900 border border-white/12 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-[0_24px_64px_rgba(2,6,23,0.55)]">
-        <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100 dark:border-slate-800">
+      <div className="relative z-10 max-w-md w-full bg-white dark:bg-[#182544] border border-white/12 dark:border-[#304667] rounded-2xl p-6 sm:p-8 shadow-[0_24px_64px_rgba(2,6,23,0.55)]">
+        <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#e5e7eb] dark:border-[#304667]">
           <Link
             to="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#717782] dark:text-[#aebbd0] hover:text-[#20252c] dark:hover:text-[#e7eaf3] whitespace-nowrap"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to Sign In
           </Link>
-          <div className="inline-flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-100 font-display tracking-wide">
-            <Building2 className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+          <div className="inline-flex items-center gap-2 text-xs font-bold text-[#20252c] dark:text-[#e7eaf3] font-display tracking-wide">
+            <Building2 className="w-4 h-4 text-[#3454d1] dark:text-[#7f9cff]" />
             <span>POINT OF SALE</span>
           </div>
         </div>
 
-        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 font-display tracking-tight">
+        <h1 className="text-xl font-bold text-[#20252c] dark:text-[#e7eaf3] font-display tracking-tight">
           Reset Account Password
         </h1>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 mb-6 leading-relaxed">
+        <p className="text-xs text-[#717782] dark:text-[#aebbd0] mt-1.5 mb-6 leading-relaxed">
           Enter your registered staff email address to receive a Firebase password reset link.
         </p>
 
@@ -80,7 +84,7 @@ export function ForgotPasswordPage() {
         ) : (
           <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#283c50] dark:text-[#c4d0e2] mb-1">
                 Email Address
               </label>
               <div className="relative">
@@ -91,14 +95,14 @@ export function ForgotPasswordPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="staff@company.com"
-                  className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                  className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm border border-[#e1e4e8] dark:border-[#304667] rounded-lg bg-white dark:bg-[#10193a] text-[#283c50] dark:text-[#e7eaf3] placeholder:text-slate-400 focus:outline-none focus:border-[#3454d1]"
                 />
               </div>
             </div>
             <button
               type="submit"
               disabled={submitting}
-              className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors disabled:opacity-50 whitespace-nowrap"
+              className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[#3454d1] hover:bg-[#2742b5] text-white text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
             >
               {submitting ? 'Sending Reset Link...' : 'Send Password Reset Email'}
             </button>

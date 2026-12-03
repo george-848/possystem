@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, MotionConfig } from 'motion/react';
 import {
@@ -11,14 +11,36 @@ import {
   Lock,
   Mail,
   MailCheck,
+  RefreshCw,
   ShieldAlert,
-  Store,
   User,
 } from 'lucide-react';
 import supermarketPosBackdrop from '../assets/images/supermarket_pos_warehouse_1796215878412.jpg';
 import { CORP_EASE } from '../components/AnalyticsPrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+
+const AUTH_INTENT_STORAGE_KEY = 'pos_owner_auth_intent';
+
+function readAuthIntent(): 'signin' | 'register' {
+  if (typeof window === 'undefined') return 'signin';
+  try {
+    return window.sessionStorage.getItem(AUTH_INTENT_STORAGE_KEY) === 'register'
+      ? 'register'
+      : 'signin';
+  } catch {
+    return 'signin';
+  }
+}
+
+function writeAuthIntent(intent: 'signin' | 'register') {
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(AUTH_INTENT_STORAGE_KEY, intent);
+  } catch {
+    // Ignore storage restrictions
+  }
+}
 
 export function LoginPage() {
   const {
@@ -27,10 +49,15 @@ export function LoginPage() {
     userProfile,
     userRole,
     pendingInvitation,
+    hasExistingRegistration,
+    isEmailVerified,
     acceptPendingInvitation,
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
+    sendVerificationEmailForCurrentUser,
+    refreshEmailVerification,
+    applyEmailVerificationCode,
     logout,
   } = useAuth();
   const { notify } = useToast();
@@ -38,8 +65,12 @@ export function LoginPage() {
   const [searchParams] = useSearchParams();
   const invitedEmailParam = (searchParams.get('email') || '').trim();
   const hasInviteLink = Boolean(searchParams.get('invite') || invitedEmailParam);
+  const actionMode = searchParams.get('mode') || '';
+  const actionOobCode = searchParams.get('oobCode') || '';
+  const verifiedParam = searchParams.get('verified') === '1';
 
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authIntent, setAuthIntent] = useState<'signin' | 'register'>(readAuthIntent);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState(invitedEmailParam);
   const [password, setPassword] = useState('');
@@ -47,43 +78,177 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [checkingVerification, setCheckingVerification] = useState(false);
+  const [verifyingActionCode, setVerifyingActionCode] = useState(false);
+  const [emailLinkConfirmedBanner, setEmailLinkConfirmedBanner] = useState(false);
+  const [emailLinkError, setEmailLinkError] = useState<string | null>(null);
+  const [verificationDispatched, setVerificationDispatched] = useState(false);
+  const [resendCooldown, setResendCooldown] = useState(0);
   const [backdropFailed, setBackdropFailed] = useState(false);
 
-  const setOwnerSignupIntent = (active: boolean) => {
-    try {
-      if (active) {
-        sessionStorage.setItem('pos_owner_signup_redirect', '1');
-      } else {
-        sessionStorage.removeItem('pos_owner_signup_redirect');
-      }
-    } catch {
-      // Ignore storage restrictions
-    }
-  };
+  const handledOobCodeRef = useRef<string | null>(null);
+  const handledVerifiedRef = useRef(false);
 
+  const isUnregisteredSignedIn = Boolean(
+    firebaseUser &&
+      isEmailVerified &&
+      !loadingProfile &&
+      !pendingInvitation &&
+      userProfile?.accountStatus !== 'suspended' &&
+      (!userProfile || !userRole)
+  );
+
+  // Handle Firebase Authentication email action link (?mode=verifyEmail&oobCode=...)
   useEffect(() => {
-    if (!firebaseUser || loadingProfile) return;
-    let hasSignupIntent = false;
-    try {
-      hasSignupIntent = sessionStorage.getItem('pos_owner_signup_redirect') === '1';
-    } catch {
-      hasSignupIntent = false;
+    if (actionMode !== 'verifyEmail' || !actionOobCode) return;
+    if (handledOobCodeRef.current === actionOobCode) return;
+    handledOobCodeRef.current = actionOobCode;
+
+    let active = true;
+    setVerifyingActionCode(true);
+    setEmailLinkError(null);
+
+    void applyEmailVerificationCode(actionOobCode)
+      .then(() => {
+        if (!active) return;
+        setEmailLinkConfirmedBanner(true);
+        notify(
+          'success',
+          'Email Verified',
+          'Your email address has been confirmed via your verification link.'
+        );
+        navigate('/login', { replace: true });
+      })
+      .catch((err) => {
+        if (!active) return;
+        const code =
+          typeof err === 'object' && err !== null && 'code' in err
+            ? String((err as { code?: unknown }).code)
+            : '';
+        const message =
+          code === 'auth/expired-action-code' || code === 'auth/invalid-action-code'
+            ? 'This verification link has expired or was already used. Sign in below to check your status or request a fresh link.'
+            : err instanceof Error
+              ? err.message
+              : 'Unable to verify email link.';
+        setEmailLinkError(message);
+        notify('error', 'Verification Link Issue', message);
+        navigate('/login', { replace: true });
+      })
+      .finally(() => {
+        if (active) setVerifyingActionCode(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [actionMode, actionOobCode, applyEmailVerificationCode, navigate, notify]);
+
+  // Handle redirect return (?verified=1) from Firebase's default Templates action handler
+  useEffect(() => {
+    if (!verifiedParam) return;
+    if (handledVerifiedRef.current) return;
+    handledVerifiedRef.current = true;
+
+    if (!firebaseUser) {
+      setEmailLinkConfirmedBanner(true);
+      navigate('/login', { replace: true });
+      return;
     }
-    if (!hasSignupIntent) return;
-    setOwnerSignupIntent(false);
-    if (!userProfile && !pendingInvitation) {
+
+    void refreshEmailVerification()
+      .then((verified) => {
+        if (verified) {
+          notify(
+            'success',
+            'Email Verified',
+            'Your email is confirmed. Continuing registration.'
+          );
+        }
+      })
+      .finally(() => {
+        navigate('/login', { replace: true });
+      });
+  }, [verifiedParam, firebaseUser, refreshEmailVerification, navigate, notify]);
+
+  // Automatically check verification when user returns from clicking inbox link
+  useEffect(() => {
+    if (!firebaseUser || isEmailVerified) return;
+
+    let checking = false;
+    const poll = () => {
+      if (checking || document.visibilityState === 'hidden') return;
+      checking = true;
+      void refreshEmailVerification()
+        .then((verified) => {
+          if (verified) {
+            notify(
+              'success',
+              'Email Verified',
+              'Your email address has been verified.'
+            );
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          checking = false;
+        });
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        poll();
+      }
+    };
+
+    window.addEventListener('focus', poll);
+    document.addEventListener('visibilitychange', onVisibility);
+    const interval = window.setInterval(poll, 4500);
+
+    return () => {
+      window.removeEventListener('focus', poll);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(interval);
+    };
+  }, [firebaseUser, isEmailVerified, refreshEmailVerification, notify]);
+
+  // Resend cooldown timer
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = window.setTimeout(() => {
+      setResendCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [resendCooldown]);
+
+  // Reset local verification dispatch state on sign out
+  useEffect(() => {
+    if (!firebaseUser) {
+      setVerificationDispatched(false);
+      setResendCooldown(0);
+    }
+  }, [firebaseUser]);
+
+  // Once a registering owner has a verified email & no existing org, advance smoothly to /setup
+  useEffect(() => {
+    if (
+      authIntent === 'register' &&
+      isUnregisteredSignedIn &&
+      !hasExistingRegistration
+    ) {
       navigate('/setup', { replace: true });
     }
-  }, [firebaseUser, loadingProfile, userProfile, pendingInvitation, navigate]);
+  }, [authIntent, isUnregisteredSignedIn, hasExistingRegistration, navigate]);
 
   const handleGoogleLogin = async () => {
-    const isRegisterFlow = authMode === 'signup';
-    setOwnerSignupIntent(isRegisterFlow);
+    const intent = authMode === 'signup' ? 'register' : 'signin';
+    setAuthIntent(intent);
+    writeAuthIntent(intent);
+    setEmailLinkError(null);
     setSubmitting(true);
     try {
       await signInWithGoogle();
     } catch (err) {
-      setOwnerSignupIntent(false);
       const code =
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code?: unknown }).code)
@@ -100,7 +265,7 @@ export function LoginPage() {
       }
       notify(
         'error',
-        isRegisterFlow ? 'Google Registration Failed' : 'Google Sign-In Failed',
+        intent === 'register' ? 'Google Registration Failed' : 'Google Sign-In Failed',
         message
       );
     } finally {
@@ -110,6 +275,7 @@ export function LoginPage() {
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
+    setEmailLinkError(null);
     if (authMode === 'signup') {
       if (password.length < 8) {
         notify('error', 'Password Too Short', 'Use a password of at least 8 characters.');
@@ -124,22 +290,34 @@ export function LoginPage() {
         return;
       }
     }
-    const isRegisterFlow = authMode === 'signup';
-    setOwnerSignupIntent(isRegisterFlow);
+    const intent = authMode === 'signup' ? 'register' : 'signin';
+    setAuthIntent(intent);
+    writeAuthIntent(intent);
     setSubmitting(true);
     try {
-      if (isRegisterFlow) {
-        await signUpWithEmail(email, password, fullName);
-        notify(
-          'success',
-          'Account Created',
-          'Complete your retail business profile to activate your 14-day trial.'
-        );
+      if (intent === 'register') {
+        const result = await signUpWithEmail(email, password, fullName);
+        if (result.verificationEmailSent) {
+          setVerificationDispatched(true);
+          setResendCooldown(60);
+          notify(
+            'success',
+            'Verification Email Sent',
+            `Open the link sent to ${email.trim()} to verify your account and confirm registration.`
+          );
+        } else {
+          setVerificationDispatched(false);
+          notify(
+            'error',
+            'Account Created — Email Send Issue',
+            result.verificationError ||
+              'Click Resend Verification Email below to receive your verification link.'
+          );
+        }
       } else {
         await signInWithEmail(email, password);
       }
     } catch (err) {
-      setOwnerSignupIntent(false);
       const code =
         typeof err === 'object' && err !== null && 'code' in err
           ? String((err as { code?: unknown }).code)
@@ -159,7 +337,61 @@ export function LoginPage() {
       } else if (code === 'auth/too-many-requests') {
         message = 'Too many failed attempts. Wait a few minutes or reset your password.';
       }
-      notify('error', authMode === 'signup' ? 'Registration Failed' : 'Sign-In Failed', message);
+      notify('error', intent === 'register' ? 'Registration Failed' : 'Sign-In Failed', message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCheckVerificationStatus = async () => {
+    setCheckingVerification(true);
+    try {
+      const verified = await refreshEmailVerification();
+      if (verified) {
+        notify(
+          'success',
+          'Email Verified',
+          'Your email has been confirmed.'
+        );
+        if (authIntent === 'register' && !userProfile && !pendingInvitation) {
+          navigate('/setup', { replace: true });
+        }
+      } else {
+        notify(
+          'error',
+          'Not Verified Yet',
+          `Open the verification link in ${firebaseUser?.email || 'your email inbox'} first, then confirm.`
+        );
+      }
+    } catch (err) {
+      notify(
+        'error',
+        'Verification Check Failed',
+        err instanceof Error ? err.message : 'Unable to refresh verification status.'
+      );
+    } finally {
+      setCheckingVerification(false);
+    }
+  };
+
+  const handleResendVerificationEmail = async () => {
+    if (resendCooldown > 0) return;
+    setSubmitting(true);
+    try {
+      await sendVerificationEmailForCurrentUser();
+      setVerificationDispatched(true);
+      setResendCooldown(60);
+      notify(
+        'success',
+        'Verification Link Sent',
+        `Check ${firebaseUser?.email || 'your inbox'} (and spam folder) for the verification link.`
+      );
+    } catch (err) {
+      notify(
+        'error',
+        'Could Not Send Email',
+        err instanceof Error ? err.message : 'Unable to dispatch verification email right now.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -182,28 +414,38 @@ export function LoginPage() {
   };
 
   const panelTitle = firebaseUser
-    ? pendingInvitation
-      ? 'Activate Staff Workspace'
-      : userProfile?.accountStatus === 'suspended'
-        ? 'Account Access Restricted'
-        : 'Complete Business Setup'
+    ? !isEmailVerified
+      ? 'Verify Your Email Address'
+      : pendingInvitation
+        ? 'Activate Staff Workspace'
+        : userProfile?.accountStatus === 'suspended'
+          ? 'Account Access Restricted'
+          : authIntent === 'register' && !hasExistingRegistration
+            ? 'Email Verified'
+            : hasExistingRegistration
+              ? 'Workspace Registration Check'
+              : 'No Registered Business Found'
     : authMode === 'signup'
       ? 'Create Owner Account'
       : 'Welcome back';
 
   const panelSubtitle = firebaseUser
-    ? pendingInvitation
-      ? 'Verify your branch invitation below to enter the POS console.'
-      : userProfile?.accountStatus === 'suspended'
-        ? 'Your organization administrator has paused access for this profile.'
-        : 'Set up your store branches, tax rules, and staff permissions.'
+    ? !isEmailVerified
+      ? 'Open the verification link sent to your email inbox to confirm your registration.'
+      : pendingInvitation
+        ? 'Verify your branch invitation below to enter the POS console.'
+        : userProfile?.accountStatus === 'suspended'
+          ? 'Your organization administrator has paused access for this profile.'
+          : authIntent === 'register' && !hasExistingRegistration
+            ? 'Your email address is verified. Continue to configure your business workspace.'
+            : 'We checked our registry for this account and found no active store profile.'
     : authMode === 'signup'
-      ? 'Launch an isolated multi-branch retail workspace with a 14-day trial.'
+      ? 'Register with email verification or Google, then configure your retail branches.'
       : 'Sign in to access your point of sale, stock ledger, and branch reports.';
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen bg-[#090E1A] flex items-center justify-center p-4 sm:p-6 lg:p-10 overflow-hidden">
+      <div className="relative min-h-screen bg-[#121a2d] flex items-center justify-center p-4 sm:p-6 lg:p-10 overflow-hidden">
         {/* Ambient Full-Bleed Architectural Backdrop + Measured Scrim */}
         {!backdropFailed && (
           <img
@@ -212,16 +454,16 @@ export function LoginPage() {
             aria-hidden="true"
             referrerPolicy="no-referrer"
             onError={() => setBackdropFailed(true)}
-            className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-105 blur-[2px] opacity-35"
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-105 blur-[2px] opacity-30"
           />
         )}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(79,70,229,0.22),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(16,185,129,0.16),transparent_52%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(52,84,209,0.28),transparent_50%),radial-gradient(ellipse_at_bottom_right,rgba(23,198,102,0.14),transparent_52%)]"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-slate-950/90 via-slate-950/75 to-slate-900/90"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#0c1324]/95 via-[#10193a]/82 to-[#121a2d]/92"
         />
 
         {/* Balanced Two-Column Enterprise Auth Frame */}
@@ -229,10 +471,10 @@ export function LoginPage() {
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.28, ease: CORP_EASE }}
-          className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-2xl overflow-hidden border border-white/12 bg-white dark:bg-slate-900 shadow-[0_28px_80px_rgba(2,6,23,0.65)]"
+          className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-2xl overflow-hidden border border-white/12 dark:border-[#304667] bg-white dark:bg-[#182544] shadow-[0_28px_80px_rgba(2,6,23,0.65)]"
         >
           {/* Left Editorial Retail Showcase (Desktop) */}
-          <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-10 bg-slate-900 text-white overflow-hidden">
+          <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-10 bg-[#0f172a] text-white overflow-hidden">
             {!backdropFailed ? (
               <img
                 src={supermarketPosBackdrop}
@@ -311,33 +553,119 @@ export function LoginPage() {
           </div>
 
           {/* Right Authentication Panel */}
-          <div className="lg:col-span-6 xl:col-span-5 bg-white dark:bg-slate-900 p-6 sm:p-8 lg:p-10 flex flex-col justify-center">
+          <div className="lg:col-span-6 xl:col-span-5 bg-white dark:bg-[#182544] p-6 sm:p-8 lg:p-10 flex flex-col justify-center">
             {/* Compact Brand Header for Mobile / Tablet */}
-            <div className="flex lg:hidden items-center gap-3 pb-5 mb-6 border-b border-slate-100 dark:border-slate-800">
-              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-600 to-emerald-600 text-white flex items-center justify-center shrink-0">
+            <div className="flex lg:hidden items-center gap-3 pb-5 mb-6 border-b border-[#e5e7eb] dark:border-[#304667]">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#2d6cdf] to-[#5fa8ff] text-white flex items-center justify-center shrink-0">
                 <Building2 className="w-4 h-4" />
               </div>
               <div>
-                <p className="text-sm font-bold text-slate-900 dark:text-slate-100 font-display tracking-wide">
+                <p className="text-sm font-bold text-[#20252c] dark:text-[#e7eaf3] font-display tracking-wide">
                   POINT OF SALE
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-[#717782] dark:text-[#aebbd0]">
                   Multi-Branch Retail &amp; Inventory
                 </p>
               </div>
             </div>
 
             <div className="mb-6">
-              <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100 font-display tracking-tight">
+              <h1 className="text-2xl font-bold text-[#20252c] dark:text-[#e7eaf3] font-display tracking-tight">
                 {panelTitle}
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">
+              <p className="text-xs text-[#717782] dark:text-[#aebbd0] mt-1.5 leading-relaxed">
                 {panelSubtitle}
               </p>
             </div>
 
+            {/* Verifying Email Action Code Loader */}
+            {verifyingActionCode && (
+              <div className="mb-4 p-4 rounded-lg bg-[#ebeefa] dark:bg-[#3454d1]/15 border border-[#c7d2fe] dark:border-[#3454d1]/40 flex items-center gap-3">
+                <RefreshCw className="w-4 h-4 text-[#3454d1] dark:text-[#7f9cff] animate-spin shrink-0" />
+                <p className="text-xs font-medium text-[#283c50] dark:text-[#e7eaf3]">
+                  Confirming your email verification link...
+                </p>
+              </div>
+            )}
+
+            {/* Email Verification Required Gate (Inbuilt Firebase Email Verification) */}
+            {firebaseUser && !isEmailVerified && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-lg bg-[#ebeefa]/75 dark:bg-[#3454d1]/15 border border-[#c7d2fe] dark:border-[#3454d1]/40 flex items-start gap-3">
+                  <MailCheck className="w-5 h-5 text-[#3454d1] dark:text-[#7f9cff] shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-semibold text-[#20252c] dark:text-[#e7eaf3]">
+                      {verificationDispatched
+                        ? 'Check Your Email Inbox'
+                        : 'Email Verification Required'}
+                    </p>
+                    <p className="text-xs text-[#4b5563] dark:text-[#c4d0e2] mt-1 leading-relaxed">
+                      {verificationDispatched ? (
+                        <>
+                          A verification link was sent to{' '}
+                          <strong className="font-mono text-[#20252c] dark:text-white">
+                            {firebaseUser.email}
+                          </strong>
+                          . Open the link in that email to verify your account and confirm
+                          registration.
+                        </>
+                      ) : (
+                        <>
+                          Your account (
+                          <strong className="font-mono text-[#20252c] dark:text-white">
+                            {firebaseUser.email}
+                          </strong>
+                          ) must be verified via email link before accessing your workspace or
+                          registering a business. Check your inbox or send a fresh verification
+                          link below.
+                        </>
+                      )}
+                    </p>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  disabled={checkingVerification || submitting}
+                  onClick={() => void handleCheckVerificationStatus()}
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[#3454d1] hover:bg-[#2742b5] text-white text-sm font-semibold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>
+                    {checkingVerification
+                      ? 'Checking Verification Status...'
+                      : "I've Clicked the Link — Confirm & Continue"}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={submitting || resendCooldown > 0}
+                  onClick={() => void handleResendVerificationEmail()}
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-lg border border-[#dfe4ed] dark:border-[#304667] bg-white dark:bg-[#10193a] text-[#20252c] dark:text-[#e7eaf3] text-sm font-medium hover:bg-[#f8fafc] dark:hover:bg-[#202f50] transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                >
+                  <RefreshCw className={`w-4 h-4 ${submitting ? 'animate-spin' : ''}`} />
+                  <span>
+                    {resendCooldown > 0
+                      ? `Resend Verification Link (${resendCooldown}s)`
+                      : verificationDispatched
+                        ? 'Resend Verification Link'
+                        : 'Send Verification Link'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="w-full min-h-[42px] py-2 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+                >
+                  Sign Out &amp; Use Another Account
+                </button>
+              </div>
+            )}
+
             {/* Pending Staff Invitation Claim */}
-            {firebaseUser && pendingInvitation && (
+            {firebaseUser && isEmailVerified && pendingInvitation && (
               <div className="space-y-4">
                 <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50">
                   <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
@@ -368,7 +696,7 @@ export function LoginPage() {
             )}
 
             {/* Suspended Account Guard */}
-            {firebaseUser && userProfile?.accountStatus === 'suspended' && (
+            {firebaseUser && isEmailVerified && userProfile?.accountStatus === 'suspended' && (
               <div className="space-y-4">
                 <div className="p-4 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 flex items-start gap-3">
                   <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
@@ -392,38 +720,74 @@ export function LoginPage() {
               </div>
             )}
 
-            {/* Authenticated User Without Active Workspace Role */}
+            {/* Verified User Without Active Workspace Profile */}
             {firebaseUser &&
+              isEmailVerified &&
               !pendingInvitation &&
               userProfile?.accountStatus !== 'suspended' &&
               (!userProfile || !userRole) && (
                 <div className="space-y-4">
-                  <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex items-start gap-3">
-                    <Store className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-200">
-                        Start Your Retail Business Workspace
-                      </p>
-                      <p className="text-xs text-emerald-900 dark:text-emerald-300 mt-1 leading-relaxed">
-                        Signed in as <strong>{firebaseUser.email}</strong>. Launch a new
-                        multi-branch retail workspace with a 14-day free trial, or sign out if you
-                        expected an invitation from an existing store.
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/setup')}
-                    className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors whitespace-nowrap"
-                  >
-                    Register New Retail Business
-                  </button>
+                  {authIntent === 'register' && !hasExistingRegistration ? (
+                    <>
+                      <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex items-start gap-3">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-200">
+                            Account Verified
+                          </p>
+                          <p className="text-xs text-emerald-900 dark:text-emerald-300 mt-1 leading-relaxed">
+                            <strong>{firebaseUser.email}</strong> is verified. Proceed to configure
+                            your business workspace and 14-day trial.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/setup')}
+                        className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                      >
+                        <span>Continue to Business Registration</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 flex items-start gap-3">
+                        <ShieldAlert className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-semibold text-amber-950 dark:text-amber-200">
+                            {hasExistingRegistration
+                              ? 'Workspace Profile Needs Sync'
+                              : 'Account Not Registered Yet'}
+                          </p>
+                          <p className="text-xs text-amber-900 dark:text-amber-300 mt-1 leading-relaxed">
+                            Signed in as <strong>{firebaseUser.email}</strong>.{' '}
+                            {hasExistingRegistration
+                              ? 'An organization record exists for this account, but your active branch user profile could not be loaded.'
+                              : 'No business owner or invited staff account is registered with this account yet. You can register a new business workspace or sign out.'}
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAuthIntent('register');
+                          writeAuthIntent('register');
+                          navigate('/setup');
+                        }}
+                        className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[#3454d1] hover:bg-[#2742b5] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                      >
+                        <span>Continue to Business Registration</span>
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={() => void logout()}
                     className="w-full min-h-[44px] py-2.5 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
                   >
-                    Sign Out &amp; Try Another Account
+                    Sign Out &amp; Use Another Account
                   </button>
                 </div>
               )}
@@ -431,6 +795,25 @@ export function LoginPage() {
             {/* Unauthenticated Sign-In / Sign-Up View */}
             {!firebaseUser && (
               <div className="space-y-4">
+                {emailLinkConfirmedBanner && (
+                  <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+                    <p className="text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
+                      Email verified successfully. Sign in below to continue to your business
+                      registration or POS workspace.
+                    </p>
+                  </div>
+                )}
+
+                {emailLinkError && (
+                  <div className="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
+                    <p className="text-xs text-rose-900 dark:text-rose-200 leading-relaxed">
+                      {emailLinkError}
+                    </p>
+                  </div>
+                )}
+
                 {hasInviteLink && (
                   <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex items-start gap-2.5">
                     <MailCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
@@ -447,19 +830,20 @@ export function LoginPage() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg text-xs font-medium">
+                <div className="grid grid-cols-2 gap-1 p-1 bg-[#f3f4f6] dark:bg-[#10193a] rounded-lg text-xs font-medium border border-[#e5e7eb] dark:border-[#263257]">
                   <button
                     type="button"
                     onClick={() => {
                       setAuthMode('signin');
-                      setOwnerSignupIntent(false);
+                      setAuthIntent('signin');
+                      writeAuthIntent('signin');
                       setConfirmPassword('');
                       setShowConfirmPassword(false);
                     }}
                     className={`py-2 px-3 rounded-md transition-colors whitespace-nowrap ${
                       authMode === 'signin'
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs font-semibold'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                        ? 'bg-white dark:bg-[#182544] text-[#20252c] dark:text-[#e7eaf3] shadow-xs font-semibold'
+                        : 'text-[#717782] dark:text-[#aebbd0] hover:text-[#20252c] dark:hover:text-[#e7eaf3]'
                     }`}
                   >
                     Sign In
@@ -468,13 +852,14 @@ export function LoginPage() {
                     type="button"
                     onClick={() => {
                       setAuthMode('signup');
+                      setAuthIntent('register');
                       setConfirmPassword('');
                       setShowConfirmPassword(false);
                     }}
                     className={`py-2 px-3 rounded-md transition-colors whitespace-nowrap ${
                       authMode === 'signup'
-                        ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs font-semibold'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                        ? 'bg-white dark:bg-[#182544] text-[#20252c] dark:text-[#e7eaf3] shadow-xs font-semibold'
+                        : 'text-[#717782] dark:text-[#aebbd0] hover:text-[#20252c] dark:hover:text-[#e7eaf3]'
                     }`}
                   >
                     Register Business
@@ -485,7 +870,7 @@ export function LoginPage() {
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleGoogleLogin()}
-                  className="w-full min-h-[44px] py-2.5 px-4 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-700/80 transition-colors flex items-center justify-center gap-3 disabled:opacity-50 whitespace-nowrap"
+                  className="w-full min-h-[44px] py-2.5 px-4 rounded-lg border border-[#dfe4ed] dark:border-[#304667] bg-white dark:bg-[#10193a] text-[#20252c] dark:text-[#e7eaf3] text-sm font-medium hover:bg-[#f8fafc] dark:hover:bg-[#202f50] transition-colors flex items-center justify-center gap-3 disabled:opacity-50 whitespace-nowrap"
                 >
                   <svg
                     version="1.1"
@@ -546,14 +931,14 @@ export function LoginPage() {
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Kwame Mensah"
-                          className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                          className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm border border-[#e1e4e8] dark:border-[#304667] rounded-lg bg-white dark:bg-[#10193a] text-[#283c50] dark:text-[#e7eaf3] placeholder:text-slate-400 focus:outline-none focus:border-[#3454d1]"
                         />
                       </div>
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-xs font-medium text-[#283c50] dark:text-[#c4d0e2] mb-1">
                       Work Email
                     </label>
                     <div className="relative">
@@ -564,14 +949,14 @@ export function LoginPage() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="owner@company.com"
-                        className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                        className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm border border-[#e1e4e8] dark:border-[#304667] rounded-lg bg-white dark:bg-[#10193a] text-[#283c50] dark:text-[#e7eaf3] placeholder:text-slate-400 focus:outline-none focus:border-[#3454d1]"
                       />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      <label className="block text-xs font-medium text-[#283c50] dark:text-[#c4d0e2]">
                         {authMode === 'signup' ? (
                           <>
                             Create Password{' '}
@@ -586,7 +971,7 @@ export function LoginPage() {
                       {authMode === 'signin' && (
                         <Link
                           to="/forgot-password"
-                          className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap"
+                          className="text-xs font-medium text-[#3454d1] dark:text-[#7f9cff] hover:underline whitespace-nowrap"
                         >
                           Forgot password?
                         </Link>
@@ -602,7 +987,7 @@ export function LoginPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full min-h-[42px] pl-9 pr-10 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                        className="w-full min-h-[42px] pl-9 pr-10 py-2 text-sm border border-[#e1e4e8] dark:border-[#304667] rounded-lg bg-white dark:bg-[#10193a] text-[#283c50] dark:text-[#e7eaf3] placeholder:text-slate-400 focus:outline-none focus:border-[#3454d1]"
                       />
                       <button
                         type="button"
@@ -631,12 +1016,12 @@ export function LoginPage() {
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           aria-invalid={confirmPassword.length > 0 && password !== confirmPassword}
                           placeholder="Re-enter password"
-                          className={`w-full min-h-[42px] pl-9 pr-10 py-2 text-sm border rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none ${
+                          className={`w-full min-h-[42px] pl-9 pr-10 py-2 text-sm border rounded-lg bg-white dark:bg-[#10193a] text-[#283c50] dark:text-[#e7eaf3] placeholder:text-slate-400 focus:outline-none ${
                             confirmPassword.length > 0 && password !== confirmPassword
                               ? 'border-rose-400 dark:border-rose-500 focus:border-rose-500'
                               : confirmPassword.length > 0 && password === confirmPassword
                                 ? 'border-emerald-400 dark:border-emerald-500 focus:border-emerald-500'
-                                : 'border-slate-200 dark:border-slate-700 focus:border-indigo-500'
+                                : 'border-[#e1e4e8] dark:border-[#304667] focus:border-[#3454d1]'
                           }`}
                         />
                         <button

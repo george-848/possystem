@@ -185,7 +185,7 @@ export function CorporateChartTooltip({
               <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300 truncate max-w-[140px]">
                 <span
                   className="w-2 h-2 rounded-xs shrink-0"
-                  style={{ backgroundColor: entry.color || '#4F46E5' }}
+                  style={{ backgroundColor: entry.color || '#3454D1' }}
                 />
                 <span className="truncate">{entry.name || keyStr}</span>
               </span>
@@ -272,17 +272,17 @@ export function CorporateChartCard({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.24, delay, ease: CORP_EASE }}
-      className={`bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none overflow-hidden ${className}`}
+      className={`bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none overflow-hidden ${className}`}
     >
-      <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800/90 flex flex-wrap items-center justify-between gap-2">
+      <div className="px-4 py-3 border-b border-[#eaebef] dark:border-[#263257] flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           {icon}
           <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display truncate">
+            <h3 className="text-sm font-bold text-[#283c50] dark:text-[#e7eaf3] font-display truncate">
               {title}
             </h3>
             {subtitle && (
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-[11px] text-[#7587a7] dark:text-[#aebbd0] truncate">
                 {subtitle}
               </p>
             )}

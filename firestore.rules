@@ -1238,13 +1238,15 @@ service cloud.firestore {
 
     match /branches/{branchId} {
       allow get: if isValidId(branchId) && isVerifiedOrProvisionedUser() && (
+        resource == null ||
         isPlatformAdmin() ||
+        isOrgOwner(existing().organizationId) ||
         hasBranchAccess(existing().organizationId, branchId) ||
         hasPermission(existing().organizationId, 'branches.view')
       );
       allow list: if isVerifiedOrProvisionedUser() && (
-        isPlatformAdmin() ||
-        (hasUserProfile() && existing().organizationId == currentUser().organizationId)
+        (hasUserProfile() && existing().organizationId == currentUser().organizationId) ||
+        isPlatformAdmin()
       );
       allow create: if isValidId(branchId) && isSignedIn() && isValidBranch(incoming()) &&
         exists(orgPath(incoming().organizationId)) &&
@@ -1340,8 +1342,16 @@ service cloud.firestore {
     }
 
     match /roles/{roleId} {
-      allow get: if isValidId(roleId) && isVerifiedOrProvisionedUser() && (isPlatformAdmin() || isOrgMember(existing().organizationId));
-      allow list: if isVerifiedOrProvisionedUser() && (isPlatformAdmin() || (hasUserProfile() && existing().organizationId == currentUser().organizationId));
+      allow get: if isValidId(roleId) && isVerifiedOrProvisionedUser() && (
+        resource == null ||
+        isPlatformAdmin() ||
+        isTenantMember(existing().organizationId) ||
+        isOrgOwner(existing().organizationId)
+      );
+      allow list: if isVerifiedOrProvisionedUser() && (
+        (hasUserProfile() && existing().organizationId == currentUser().organizationId) ||
+        isPlatformAdmin()
+      );
       allow create: if isValidId(roleId) && isSignedIn() && isValidRole(incoming()) &&
         (
           isPlatformAdmin() ||
@@ -1852,8 +1862,16 @@ service cloud.firestore {
     }
 
     match /systemSettings/{settingId} {
-      allow get: if isValidId(settingId) && isVerifiedOrProvisionedUser() && (isPlatformAdmin() || isOrgMember(existing().organizationId));
-      allow list: if isVerifiedOrProvisionedUser() && (isPlatformAdmin() || (hasUserProfile() && existing().organizationId == currentUser().organizationId));
+      allow get: if isValidId(settingId) && isVerifiedOrProvisionedUser() && (
+        resource == null ||
+        isPlatformAdmin() ||
+        isTenantMember(existing().organizationId) ||
+        isOrgOwner(existing().organizationId)
+      );
+      allow list: if isVerifiedOrProvisionedUser() && (
+        (hasUserProfile() && existing().organizationId == currentUser().organizationId) ||
+        isPlatformAdmin()
+      );
       allow create, update: if isValidId(settingId) && isSignedIn() && isValidSystemSettings(incoming()) &&
         (
           isPlatformAdmin() ||

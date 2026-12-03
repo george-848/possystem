@@ -75,7 +75,7 @@ type ReportTab =
 
 type StatusFilter = 'all' | 'healthy_completed' | 'attention_flagged' | 'pending_transit';
 
-const CHART_COLORS = ['#059669', '#4F46E5', '#0284C7', '#D97706', '#E11D48', '#0D9488'];
+const CHART_COLORS = ['#17C666', '#3454D1', '#3DC7BE', '#FFA21D', '#EA4D4D', '#41B2C4'];
 
 const TAB_ITEMS: Array<{ key: ReportTab; label: string }> = [
   { key: 'overview', label: 'Executive Overview' },
@@ -2084,8 +2084,8 @@ export default function ReportsPage() {
                               <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
                             </linearGradient>
                             <linearGradient id="execProfitGrad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.2} />
-                              <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.01} />
+                              <stop offset="5%" stopColor="#3454D1" stopOpacity={0.2} />
+                              <stop offset="95%" stopColor="#3454D1" stopOpacity={0.01} />
                             </linearGradient>
                           </defs>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
@@ -2096,7 +2096,7 @@ export default function ReportsPage() {
                             type="monotone"
                             dataKey="revenue"
                             name={`Revenue (${currency})`}
-                            stroke="#059669"
+                            stroke="#17C666"
                             fill="url(#execRevGrad)"
                             strokeWidth={2}
                           />
@@ -2104,7 +2104,7 @@ export default function ReportsPage() {
                             type="monotone"
                             dataKey="grossProfit"
                             name={`Gross Profit (${currency})`}
-                            stroke="#4F46E5"
+                            stroke="#3454D1"
                             fill="url(#execProfitGrad)"
                             strokeWidth={2}
                           />
@@ -2178,7 +2178,7 @@ export default function ReportsPage() {
                             yAxisId="left"
                             dataKey="revenue"
                             name={`Revenue (${currency})`}
-                            fill="#4F46E5"
+                            fill="#3454D1"
                             fillOpacity={0.85}
                             radius={[4, 4, 0, 0]}
                           />
@@ -2308,7 +2308,7 @@ export default function ReportsPage() {
                       yAxisId="left"
                       dataKey="grossProfit"
                       name={`Gross Profit (${currency})`}
-                      fill="#4F46E5"
+                      fill="#3454D1"
                       radius={[4, 4, 0, 0]}
                     />
                     <Line
@@ -3006,7 +3006,7 @@ export default function ReportsPage() {
                     <Bar
                       dataKey="costValue"
                       name={`Cost (${currency})`}
-                      fill="#4F46E5"
+                      fill="#3454D1"
                       radius={[4, 4, 0, 0]}
                     />
                     <Bar
@@ -3322,12 +3322,12 @@ export default function ReportsPage() {
                         <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
                       </linearGradient>
                       <linearGradient id="finCogsGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.18} />
-                        <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.01} />
+                        <stop offset="5%" stopColor="#3454D1" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="#3454D1" stopOpacity={0.01} />
                       </linearGradient>
                       <linearGradient id="finExpGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#D97706" stopOpacity={0.18} />
-                        <stop offset="95%" stopColor="#D97706" stopOpacity={0.01} />
+                        <stop offset="5%" stopColor="#FFA21D" stopOpacity={0.18} />
+                        <stop offset="95%" stopColor="#FFA21D" stopOpacity={0.01} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
@@ -3338,7 +3338,7 @@ export default function ReportsPage() {
                       type="monotone"
                       dataKey="revenue"
                       name={`Revenue (${currency})`}
-                      stroke="#059669"
+                      stroke="#17C666"
                       fill="url(#finRevGrad)"
                       strokeWidth={2}
                     />
@@ -3346,7 +3346,7 @@ export default function ReportsPage() {
                       type="monotone"
                       dataKey="cogs"
                       name={`COGS (${currency})`}
-                      stroke="#4F46E5"
+                      stroke="#3454D1"
                       fill="url(#finCogsGrad)"
                       strokeWidth={2}
                     />

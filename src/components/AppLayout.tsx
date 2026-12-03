@@ -67,38 +67,38 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, iconColor: 'text-emerald-600', permission: 'dashboard.view', section: 'Core' },
-  { to: '/pos', label: 'POS Terminal', icon: ShoppingCart, iconColor: 'text-blue-600', permission: 'sales.create', section: 'Core' },
-  { to: '/cash-register', label: 'Cash Register', icon: Wallet, iconColor: 'text-amber-600', permission: 'cashSessions.view', section: 'Core' },
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, iconColor: 'text-[#168579] dark:text-[#3dc7be]', permission: 'dashboard.view', section: 'Core' },
+  { to: '/pos', label: 'POS Terminal', icon: ShoppingCart, iconColor: 'text-[#3454d1] dark:text-[#7f9cff]', permission: 'sales.create', section: 'Core' },
+  { to: '/cash-register', label: 'Cash Register', icon: Wallet, iconColor: 'text-[#d97706] dark:text-[#ffa21d]', permission: 'cashSessions.view', section: 'Core' },
 
-  { to: '/products', label: 'Products & Catalog', icon: Package, iconColor: 'text-indigo-600', permission: 'products.view', section: 'Catalog & Stock' },
-  { to: '/categories', label: 'Categories', icon: Tags, iconColor: 'text-violet-600', permission: 'products.view', section: 'Catalog & Stock' },
-  { to: '/inventory', label: 'Branch Inventory', icon: Boxes, iconColor: 'text-cyan-600', permission: 'inventory.view', section: 'Catalog & Stock' },
-  { to: '/transfers', label: 'Stock Transfers', icon: ArrowLeftRight, iconColor: 'text-sky-600', permission: 'inventory.transfer', section: 'Catalog & Stock' },
+  { to: '/products', label: 'Products & Catalog', icon: Package, iconColor: 'text-[#2d6cdf] dark:text-[#7f9cff]', permission: 'products.view', section: 'Catalog & Stock' },
+  { to: '/categories', label: 'Categories', icon: Tags, iconColor: 'text-[#6610f2] dark:text-[#b8c7ff]', permission: 'products.view', section: 'Catalog & Stock' },
+  { to: '/inventory', label: 'Branch Inventory', icon: Boxes, iconColor: 'text-[#41b2c4] dark:text-[#3dc7be]', permission: 'inventory.view', section: 'Catalog & Stock' },
+  { to: '/transfers', label: 'Stock Transfers', icon: ArrowLeftRight, iconColor: 'text-[#3454d1] dark:text-[#7f9cff]', permission: 'inventory.transfer', section: 'Catalog & Stock' },
 
-  { to: '/sales', label: 'Sales & Receipts', icon: ReceiptText, iconColor: 'text-emerald-600', permission: 'sales.view', section: 'Transactions' },
-  { to: '/refunds', label: 'Returns & Refunds', icon: RotateCcw, iconColor: 'text-orange-600', permission: 'sales.view', section: 'Transactions' },
-  { to: '/purchases', label: 'Purchases', icon: ClipboardList, iconColor: 'text-teal-600', permission: 'purchases.view', section: 'Transactions' },
-  { to: '/suppliers', label: 'Suppliers', icon: Truck, iconColor: 'text-indigo-600', permission: 'suppliers.view', section: 'Transactions' },
-  { to: '/customers', label: 'Customers', icon: UserCheck, iconColor: 'text-sky-600', permission: 'customers.view', section: 'Transactions' },
-  { to: '/expenses', label: 'Expenses', icon: CreditCard, iconColor: 'text-rose-600', permission: 'expenses.view', section: 'Transactions' },
+  { to: '/sales', label: 'Sales & Receipts', icon: ReceiptText, iconColor: 'text-[#168579] dark:text-[#17c666]', permission: 'sales.view', section: 'Transactions' },
+  { to: '/refunds', label: 'Returns & Refunds', icon: RotateCcw, iconColor: 'text-[#ea4d4d] dark:text-[#ffb8bf]', permission: 'sales.view', section: 'Transactions' },
+  { to: '/purchases', label: 'Purchases', icon: ClipboardList, iconColor: 'text-[#41b2c4] dark:text-[#3dc7be]', permission: 'purchases.view', section: 'Transactions' },
+  { to: '/suppliers', label: 'Suppliers', icon: Truck, iconColor: 'text-[#2d6cdf] dark:text-[#7f9cff]', permission: 'suppliers.view', section: 'Transactions' },
+  { to: '/customers', label: 'Customers', icon: UserCheck, iconColor: 'text-[#3454d1] dark:text-[#7f9cff]', permission: 'customers.view', section: 'Transactions' },
+  { to: '/expenses', label: 'Expenses', icon: CreditCard, iconColor: 'text-[#ea4d4d] dark:text-[#ffb8bf]', permission: 'expenses.view', section: 'Transactions' },
 
-  { to: '/crm', label: 'CRM & Pipeline', icon: Briefcase, iconColor: 'text-sky-600', permission: 'crm.view', section: 'CRM & Production' },
-  { to: '/manufacturing', label: 'Manufacturing (BOM)', icon: Factory, iconColor: 'text-teal-600', permission: 'manufacturing.view', section: 'CRM & Production' },
+  { to: '/crm', label: 'CRM & Pipeline', icon: Briefcase, iconColor: 'text-[#2d6cdf] dark:text-[#7f9cff]', permission: 'crm.view', section: 'CRM & Production' },
+  { to: '/manufacturing', label: 'Manufacturing (BOM)', icon: Factory, iconColor: 'text-[#168579] dark:text-[#3dc7be]', permission: 'manufacturing.view', section: 'CRM & Production' },
 
-  { to: '/accounting', label: 'Accounting', icon: Landmark, iconColor: 'text-emerald-600', permission: 'accounting.view', section: 'Enterprise Suite' },
-  { to: '/hr-payroll', label: 'HR & Payroll', icon: UserCog, iconColor: 'text-indigo-600', permission: 'hr.view', section: 'Enterprise Suite' },
-  { to: '/assets', label: 'Fixed Assets', icon: HardDrive, iconColor: 'text-amber-600', permission: 'assets.view', section: 'Enterprise Suite' },
-  { to: '/storefront', label: 'Online Storefront', icon: Globe, iconColor: 'text-cyan-600', permission: 'storefront.view', section: 'Enterprise Suite' },
-  { to: '/integrations', label: 'Webhooks & ERP', icon: Webhook, iconColor: 'text-violet-600', permission: 'integrations.view', section: 'Enterprise Suite' },
+  { to: '/accounting', label: 'Accounting', icon: Landmark, iconColor: 'text-[#168579] dark:text-[#17c666]', permission: 'accounting.view', section: 'Enterprise Suite' },
+  { to: '/hr-payroll', label: 'HR & Payroll', icon: UserCog, iconColor: 'text-[#3454d1] dark:text-[#7f9cff]', permission: 'hr.view', section: 'Enterprise Suite' },
+  { to: '/assets', label: 'Fixed Assets', icon: HardDrive, iconColor: 'text-[#d97706] dark:text-[#ffa21d]', permission: 'assets.view', section: 'Enterprise Suite' },
+  { to: '/storefront', label: 'Online Storefront', icon: Globe, iconColor: 'text-[#41b2c4] dark:text-[#3dc7be]', permission: 'storefront.view', section: 'Enterprise Suite' },
+  { to: '/integrations', label: 'Webhooks & ERP', icon: Webhook, iconColor: 'text-[#6610f2] dark:text-[#b8c7ff]', permission: 'integrations.view', section: 'Enterprise Suite' },
 
-  { to: '/reports', label: 'Reports & Analytics', icon: BarChart3, iconColor: 'text-violet-600', permission: 'reports.view', section: 'Administration' },
-  { to: '/branches', label: 'Branches', icon: Store, iconColor: 'text-teal-600', permission: 'branches.view', section: 'Administration' },
-  { to: '/users', label: 'Staff & Access', icon: Users, iconColor: 'text-blue-600', permission: 'users.view', section: 'Administration' },
-  { to: '/roles', label: 'Roles & Permissions', icon: ShieldCheck, iconColor: 'text-emerald-600', permission: 'roles.view', section: 'Administration' },
-  { to: '/audit-logs', label: 'Audit Logs', icon: FileSpreadsheet, iconColor: 'text-amber-600', permission: 'auditLogs.view', section: 'Administration' },
-  { to: '/settings', label: 'System Settings', icon: Settings, iconColor: 'text-cyan-700', permission: 'settings.view', section: 'Administration' },
-  { to: '/billing', label: 'Plan & Billing', icon: Crown, iconColor: 'text-amber-500', permission: 'settings.view', section: 'Administration' },
+  { to: '/reports', label: 'Reports & Analytics', icon: BarChart3, iconColor: 'text-[#3454d1] dark:text-[#7f9cff]', permission: 'reports.view', section: 'Administration' },
+  { to: '/branches', label: 'Branches', icon: Store, iconColor: 'text-[#41b2c4] dark:text-[#3dc7be]', permission: 'branches.view', section: 'Administration' },
+  { to: '/users', label: 'Staff & Access', icon: Users, iconColor: 'text-[#2d6cdf] dark:text-[#7f9cff]', permission: 'users.view', section: 'Administration' },
+  { to: '/roles', label: 'Roles & Permissions', icon: ShieldCheck, iconColor: 'text-[#168579] dark:text-[#17c666]', permission: 'roles.view', section: 'Administration' },
+  { to: '/audit-logs', label: 'Audit Logs', icon: FileSpreadsheet, iconColor: 'text-[#d97706] dark:text-[#ffa21d]', permission: 'auditLogs.view', section: 'Administration' },
+  { to: '/settings', label: 'System Settings', icon: Settings, iconColor: 'text-[#283c50] dark:text-[#aebbd0]', permission: 'settings.view', section: 'Administration' },
+  { to: '/billing', label: 'Plan & Billing', icon: Crown, iconColor: 'text-[#d97706] dark:text-[#ffa21d]', permission: 'settings.view', section: 'Administration' },
 ];
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -292,7 +292,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         to: '/platform-admin',
         label: 'Platform Super Admin',
         icon: ShieldAlert,
-        iconColor: 'text-rose-600',
+        iconColor: 'text-rose-400',
         permission: 'dashboard.view',
         section: 'Platform Owner',
         isPlatform: true,
@@ -450,12 +450,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   const renderSidebar = (collapsed: boolean) => (
     <div
-      className={`flex flex-col h-full bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 transition-[width] duration-150 ${
+      className={`flex flex-col h-full bg-white dark:bg-[#0f172a] text-[#283c50] dark:text-[#c4d0e2] border-r border-[#e5e7eb] dark:border-[#1b2436] transition-[width] duration-150 ${
         collapsed ? 'w-[64px]' : 'w-60'
       }`}
     >
       <div
-        className={`py-3 border-b border-slate-200 dark:border-slate-800 shrink-0 space-y-2 ${
+        className={`py-3 border-b border-[#e5e7eb] dark:border-[#1b2436] shrink-0 space-y-2 ${
           collapsed ? 'px-2' : 'px-3.5'
         }`}
       >
@@ -463,7 +463,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {safeOrgLogo && !logoError ? (
             <div
               title={organization?.businessName || 'Organization Logo'}
-              className="w-8 h-8 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 flex items-center justify-center overflow-hidden shrink-0"
+              className="w-8 h-8 rounded-lg border border-[#dcdee4] dark:border-[#304667] bg-white dark:bg-[#182544] flex items-center justify-center overflow-hidden shrink-0"
             >
               <img
                 src={safeOrgLogo}
@@ -476,17 +476,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           ) : (
             <div
               title={organization?.businessName || 'Multi-Branch POS'}
-              className="w-8 h-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white shrink-0"
+              className="w-8 h-8 rounded-lg bg-[#3454d1] flex items-center justify-center text-white shrink-0 shadow-[0_4px_10px_rgba(52,84,209,0.24)]"
             >
               <Building2 className="w-4 h-4" />
             </div>
           )}
           {!collapsed && (
             <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-bold text-slate-900 dark:text-slate-100 truncate font-display leading-tight">
+              <p className="text-[13px] font-bold text-[#283c50] dark:text-[#e7eaf3] truncate font-display leading-tight">
                 {organization?.businessName || 'Multi-Branch POS'}
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+              <p className="text-[11px] text-[#7587a7] dark:text-[#aebbd0] truncate">
                 {userRole?.name || 'Operations'}
                 {entitlements && ` · ${entitlements.plan.name}`}
               </p>
@@ -502,10 +502,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 disabled={switchingTenant}
                 value={organization?.organizationId || ''}
                 onChange={(e) => void handleTenantSwitch(e.target.value)}
-                className="flex-1 min-w-0 px-2 py-1 text-xs font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md text-slate-700 dark:text-slate-200 truncate"
+                className="flex-1 min-w-0 px-2 py-1 text-xs font-medium bg-[#eff0f6] dark:bg-[#182544] border border-[#dcdee4] dark:border-[#304667] rounded-md text-[#283c50] dark:text-[#e7eaf3] truncate focus:outline-none focus:border-[#3454d1]"
               >
                 {memberships.map((m) => (
-                  <option key={m.membershipId} value={m.tenantId}>
+                  <option key={m.membershipId} value={m.tenantId} className="bg-white dark:bg-[#182544] text-[#283c50] dark:text-[#e7eaf3]">
                     {m.tenantId === organization?.organizationId
                       ? organization.businessName
                       : m.tenantId}
@@ -521,7 +521,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   navigate('/setup');
                 }}
                 title="Register another retail business"
-                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 rounded-md shrink-0 whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#3454d1] dark:text-[#dce8ff] bg-[#ebeefa] dark:bg-[#273765] border border-[#dae0f7] dark:border-[#5274ad] hover:bg-[#dce8ff] dark:hover:bg-[#2d6cdf]/40 rounded-md shrink-0 whitespace-nowrap transition-colors"
               >
                 <PlusCircle className="w-3 h-3" />
                 {memberships.length <= 1 ? 'New Business' : 'Add'}
@@ -535,7 +535,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         {sections.map(([sectionName, items]) => (
           <div key={sectionName}>
             {!collapsed && (
-              <p className="px-2.5 mb-1 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+              <p className="px-2.5 mb-1.5 text-[10px] font-bold uppercase tracking-[0.07em] text-[#7587a7] dark:text-[#aebbd0]">
                 {sectionName}
               </p>
             )}
@@ -552,13 +552,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     onClick={() => setMobileMenuOpen(false)}
                     className={({ isActive }) =>
                       `group relative flex items-center rounded-lg text-[13px] transition-colors whitespace-nowrap ${
-                        collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5'
+                        collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-2'
                       } ${
                         isActive
                           ? item.isPlatform
                             ? 'text-white font-semibold'
-                            : 'text-indigo-950 dark:text-indigo-100 font-semibold'
-                          : 'font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100/80 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
+                            : 'text-[#001327] dark:text-white font-semibold'
+                          : 'font-semibold text-[#283c50] dark:text-[#c4d0e2] hover:bg-[#eaebef] dark:hover:bg-[#182544] hover:text-[#001327] dark:hover:text-white'
                       }`
                     }
                   >
@@ -570,24 +570,26 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                             transition={{ type: 'spring', stiffness: 460, damping: 38 }}
                             className={`absolute inset-0 rounded-lg ${
                               item.isPlatform
-                                ? 'bg-slate-900 dark:bg-indigo-600'
-                                : 'bg-indigo-50/90 dark:bg-indigo-950/70 border border-indigo-200/70 dark:border-indigo-800/60'
+                                ? 'bg-[#3454d1] dark:bg-[#3454d1]'
+                                : 'bg-[#eaebef] dark:bg-[#182544] border border-[#e5e7eb] dark:border-[#304667]'
                             }`}
                           />
                         )}
                         <Icon
                           className={`relative z-10 w-4 h-4 shrink-0 transition-transform duration-150 group-hover:scale-105 ${
                             isActive && item.isPlatform
-                              ? 'text-emerald-400 dark:text-white'
-                              : item.iconColor
+                              ? 'text-white'
+                              : isActive
+                                ? 'text-[#3454d1] dark:text-[#7f9cff]'
+                                : item.iconColor
                           }`}
                         />
                         {!collapsed && <span className="relative z-10 truncate flex-1">{item.label}</span>}
                         {isLocked &&
                           (collapsed ? (
-                            <Lock className="w-2.5 h-2.5 text-red-600 dark:text-red-500 absolute top-1 right-1 z-10" />
+                            <Lock className="w-2.5 h-2.5 text-[#ea4d4d] absolute top-1 right-1 z-10" />
                           ) : (
-                            <Lock className="relative z-10 w-3.5 h-3.5 text-red-600 dark:text-red-500 shrink-0" />
+                            <Lock className="relative z-10 w-3.5 h-3.5 text-[#ea4d4d] shrink-0" />
                           ))}
                       </>
                     )}
@@ -600,16 +602,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       </nav>
 
       <div
-        className={`py-2.5 border-t border-slate-200 dark:border-slate-800 space-y-1.5 shrink-0 ${
+        className={`py-2.5 border-t border-[#e5e7eb] dark:border-[#1b2436] space-y-1.5 shrink-0 ${
           collapsed ? 'px-1.5' : 'px-3'
         }`}
       >
         {!collapsed && (
           <div className="px-1.5 py-0.5">
-            <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+            <p className="text-xs font-semibold text-[#283c50] dark:text-[#e7eaf3] truncate">
               {userProfile?.fullName}
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[11px] text-[#7587a7] dark:text-[#aebbd0] truncate">
               {userProfile?.email}
             </p>
           </div>
@@ -618,11 +620,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => void logout()}
           title={collapsed ? 'Sign Out' : undefined}
-          className={`group w-full flex items-center rounded-lg text-[13px] font-medium text-slate-600 dark:text-slate-300 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-300 transition-colors ${
+          className={`group w-full flex items-center rounded-lg text-[13px] font-semibold text-[#283c50] dark:text-[#c4d0e2] hover:bg-[#fdeded] dark:hover:bg-[#4a2633] hover:text-[#ea4d4d] dark:hover:text-[#ffb8bf] transition-colors ${
             collapsed ? 'justify-center py-2 px-0' : 'gap-2 px-2 py-1.5'
           }`}
         >
-          <LogOut className="w-4 h-4 text-rose-500 group-hover:text-rose-600 shrink-0" />
+          <LogOut className="w-4 h-4 text-[#ea4d4d] dark:text-[#ffb8bf] shrink-0" />
           {!collapsed && <span>Sign Out</span>}
         </button>
       </div>
@@ -631,7 +633,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <MotionConfig reducedMotion="user">
-    <div className="min-h-screen flex bg-[#F4F6FA] dark:bg-[#090E1A] text-[#0F172A] dark:text-slate-100">
+    <div className="min-h-screen flex bg-[#f3f4f6] dark:bg-[#121a2d] text-[#283c50] dark:text-[#e7eaf3]">
       {/* Desktop Sidebar (Collapsible Mini Icon Rail) */}
       <aside className="no-print hidden lg:block shrink-0 sticky top-0 h-screen">
         {renderSidebar(sidebarCollapsed)}
@@ -641,7 +643,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       {mobileMenuOpen && (
         <div className="no-print fixed inset-0 z-40 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-[#001327]/55 backdrop-blur-[2px]"
             onClick={() => setMobileMenuOpen(false)}
           />
           <div className="relative z-10 h-full">{renderSidebar(false)}</div>
@@ -650,12 +652,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="no-print h-13 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3.5 lg:px-5 flex items-center justify-between gap-3 sticky top-0 z-30">
+        <header className="no-print h-14 bg-white dark:bg-[#10193a] border-b border-[#e5e7eb] dark:border-[#263257] px-3.5 lg:px-5 flex items-center justify-between gap-3 sticky top-0 z-30">
           <div className="flex items-center gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-indigo-600 dark:text-indigo-400 hover:bg-slate-50 dark:hover:bg-slate-800"
+              className="lg:hidden p-1.5 rounded-lg border border-[#dcdee4] dark:border-[#304667] text-[#3454d1] dark:text-[#7f9cff] hover:bg-[#eff0f6] dark:hover:bg-[#182544]"
               aria-label="Open navigation menu"
             >
               <Menu className="w-4 h-4" />
@@ -663,32 +665,37 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={toggleSidebarCollapse}
-              className="hidden lg:inline-flex p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="hidden lg:inline-flex p-1.5 rounded-lg border border-[#dcdee4] dark:border-[#304667] text-[#283c50] dark:text-[#c4d0e2] hover:bg-[#eff0f6] dark:hover:bg-[#182544] transition-colors"
               aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse to mini icon rail'}
             >
               {sidebarCollapsed ? (
-                <PanelLeftOpen className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <PanelLeftOpen className="w-4 h-4 text-[#3454d1] dark:text-[#7f9cff]" />
               ) : (
-                <PanelLeftClose className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <PanelLeftClose className="w-4 h-4 text-[#3454d1] dark:text-[#7f9cff]" />
               )}
             </button>
-            <div className="flex items-baseline gap-2 min-w-0">
-              <h1 className="text-[15px] font-semibold text-slate-900 dark:text-slate-100 truncate font-display">
-                {currentPageLabel}
-              </h1>
-              <span className="text-xs text-slate-400 dark:text-slate-500 hidden sm:inline truncate">
-                {activeBranch
-                  ? `· ${activeBranch.branchName} (${activeBranch.branchCode})`
-                  : ''}
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="hidden sm:inline-flex w-7 h-7 rounded-full bg-gradient-to-br from-[#2d6cdf] to-[#5fa8ff] text-white items-center justify-center shrink-0 shadow-[0_4px_10px_rgba(45,108,223,0.28)]">
+                <LayoutDashboard className="w-3.5 h-3.5" />
               </span>
+              <div className="flex items-baseline gap-2 min-w-0">
+                <h1 className="text-[14px] font-bold text-[#19324f] dark:text-[#e7eaf3] truncate font-display">
+                  {currentPageLabel}
+                </h1>
+                <span className="text-xs text-[#7587a7] dark:text-[#aebbd0] hidden sm:inline truncate">
+                  {activeBranch
+                    ? `· ${activeBranch.branchName} (${activeBranch.branchCode})`
+                    : ''}
+                </span>
+              </div>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
             {/* Global Search */}
             <div className="relative hidden md:block w-56 lg:w-68">
-              <Search className="w-4 h-4 text-emerald-600 dark:text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-[#3454d1] dark:text-[#7f9cff] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchTerm}
@@ -696,10 +703,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 onFocus={() => setSearchFocused(true)}
                 onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                 placeholder="Search SKU, receipt, customer..."
-                className="w-full pl-9 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-600 focus:bg-white dark:focus:bg-slate-800"
+                className="w-full pl-9 pr-3 py-1.5 text-xs bg-[#eff0f6] dark:bg-[#182544] border border-[#dcdee4] dark:border-[#304667] rounded-lg text-[#283c50] dark:text-[#e7eaf3] placeholder:text-[#7587a7] dark:placeholder:text-[#aebbd0] focus:outline-none focus:border-[#3454d1] focus:bg-white dark:focus:bg-[#202f50]"
               />
               {searchFocused && globalSearchResults.length > 0 && (
-                <div className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg z-50 max-h-80 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl shadow-[0_12px_32px_rgba(31,60,93,0.14)] z-50 max-h-80 overflow-y-auto divide-y divide-[#eaebef] dark:divide-[#263257]">
                   {globalSearchResults.map((res) => (
                     <button
                       key={`${res.type}_${res.id}`}
@@ -708,17 +715,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                         setSearchTerm('');
                         navigate(res.to);
                       }}
-                      className="w-full text-left px-3.5 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/70 flex items-center justify-between gap-2"
+                      className="w-full text-left px-3.5 py-2.5 hover:bg-[#eff0f6] dark:hover:bg-[#202f50] flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-medium text-slate-900 dark:text-slate-100 truncate">
+                        <p className="text-sm font-semibold text-[#283c50] dark:text-[#e7eaf3] truncate">
                           {res.title}
                         </p>
-                        <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                        <p className="text-xs text-[#64748b] dark:text-[#aebbd0] truncate">
                           {res.subtitle}
                         </p>
                       </div>
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 shrink-0">
+                      <span className="text-[11px] font-semibold text-[#3454d1] dark:text-[#7f9cff] shrink-0">
                         {res.type}
                       </span>
                     </button>
@@ -733,10 +740,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 aria-label="Active Branch"
                 value={activeBranchId}
                 onChange={(e) => void handleBranchSwitch(e.target.value)}
-                className="px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100 focus:outline-none focus:border-indigo-600 max-w-[180px] truncate"
+                className="px-2.5 py-1.5 text-xs font-semibold bg-white dark:bg-[#182544] border border-[#dcdee4] dark:border-[#304667] rounded-lg text-[#283c50] dark:text-[#e7eaf3] focus:outline-none focus:border-[#3454d1] max-w-[180px] truncate"
               >
                 {authorizedBranches.map((b) => (
-                  <option key={b.branchId} value={b.branchId}>
+                  <option key={b.branchId} value={b.branchId} className="bg-white dark:bg-[#182544] text-[#283c50] dark:text-[#e7eaf3]">
                     {b.branchCode} — {b.branchName}
                   </option>
                 ))}
@@ -752,12 +759,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               onClick={toggleTheme}
               aria-label={isDark ? 'Switch to light mode' : 'Switch to dark terminal mode'}
               title={isDark ? 'Switch to Light Mode' : 'Switch to Dark Terminal Mode'}
-              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/70 transition-colors"
+              className="p-2 rounded-lg border border-[#dcdee4] dark:border-[#304667] bg-white dark:bg-[#182544] hover:bg-[#eff0f6] dark:hover:bg-[#202f50] transition-colors"
             >
               {isDark ? (
-                <Sun className="w-4 h-4 text-amber-400" />
+                <Sun className="w-4 h-4 text-[#ffa21d]" />
               ) : (
-                <Moon className="w-4 h-4 text-indigo-600" />
+                <Moon className="w-4 h-4 text-[#3454d1]" />
               )}
             </button>
 
@@ -766,34 +773,34 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setNotifOpen((v) => !v)}
-                className="relative p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 hover:bg-amber-50/60 dark:hover:bg-slate-700/70 transition-colors"
+                className="relative p-2 rounded-lg border border-[#dcdee4] dark:border-[#304667] bg-white dark:bg-[#182544] text-[#283c50] dark:text-[#e7eaf3] hover:bg-[#eff0f6] dark:hover:bg-[#202f50] transition-colors"
                 aria-label="Open notifications"
               >
-                <Bell className="w-4 h-4" />
+                <Bell className="w-4 h-4 text-[#3454d1] dark:text-[#7f9cff]" />
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-semibold flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#17c666] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-xl z-50">
-                  <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl shadow-[0_12px_32px_rgba(31,60,93,0.16)] z-50">
+                  <div className="px-4 py-3 border-b border-[#e5e7eb] dark:border-[#263257] flex items-center justify-between">
+                    <span className="text-sm font-bold text-[#283c50] dark:text-[#e7eaf3]">
                       Notifications
                     </span>
                     <button
                       type="button"
                       onClick={() => setNotifOpen(false)}
-                      className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1"
+                      className="text-[#7587a7] hover:text-[#283c50] dark:hover:text-[#e7eaf3] p-1"
                     >
                       <X className="w-4 h-4" />
                     </button>
                   </div>
-                  <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                  <div className="max-h-96 overflow-y-auto divide-y divide-[#eaebef] dark:divide-[#263257]">
                     {notifications.length === 0 ? (
-                      <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                      <div className="p-6 text-center text-xs text-[#7587a7] dark:text-[#aebbd0]">
                         No alerts recorded yet.
                       </div>
                     ) : (
@@ -804,8 +811,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                             key={n.notificationId}
                             className={`p-3.5 text-left ${
                               isRead
-                                ? 'bg-white dark:bg-slate-900'
-                                : 'bg-indigo-50/40 dark:bg-indigo-950/30'
+                                ? 'bg-white dark:bg-[#182544]'
+                                : 'bg-[#ebeefa]/70 dark:bg-[#202f50]'
                             }`}
                           >
                             <div className="flex items-start justify-between gap-2">

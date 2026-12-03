@@ -9,7 +9,14 @@ import { formatMoney } from '../lib/money';
 import { registerTenantBusiness } from '../services/saasService';
 
 export function OrganizationSetupPage() {
-  const { firebaseUser, userProfile, pendingInvitation, isSuperAdmin, logout } = useAuth();
+  const {
+    firebaseUser,
+    userProfile,
+    pendingInvitation,
+    isEmailVerified,
+    isSuperAdmin,
+    logout,
+  } = useAuth();
   const { plans, isPlatformAdmin, memberships } = useEntitlements();
   const { notify } = useToast();
   const navigate = useNavigate();
@@ -18,6 +25,9 @@ export function OrganizationSetupPage() {
   const isBlockedExistingStaff = Boolean(
     pendingInvitation ||
       (userProfile && !isSuperAdmin && !isPlatformAdmin && !hasOwnedMembership)
+  );
+  const needsOwnerAccountVerification = Boolean(
+    !userProfile && !pendingInvitation && !isEmailVerified
   );
 
   const [businessName, setBusinessName] = useState('');
@@ -45,12 +55,22 @@ export function OrganizationSetupPage() {
   const [seedStarterCategories, setSeedStarterCategories] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (needsOwnerAccountVerification) {
+      navigate('/login', { replace: true });
+    }
+  }, [needsOwnerAccountVerification, navigate]);
+
+  if (needsOwnerAccountVerification) {
+    return null;
+  }
+
   if (isBlockedExistingStaff) {
     return (
-      <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#090E1A] flex items-center justify-center p-6">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-8 max-w-lg w-full text-center shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-none">
-          <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
-          <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 font-display">
+      <div className="min-h-screen bg-[#f3f4f6] dark:bg-[#121a2d] flex items-center justify-center p-6">
+        <div className="bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl p-8 max-w-lg w-full text-center shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none">
+          <ShieldAlert className="w-10 h-10 text-[#ea4d4d] mx-auto mb-3" />
+          <h2 className="text-base font-bold text-[#283c50] dark:text-[#e7eaf3] font-display">
             Business Owner Access Required
           </h2>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
@@ -136,18 +156,18 @@ export function OrganizationSetupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F6FA] dark:bg-[#090E1A] py-10 px-4">
-      <div className="max-w-3xl mx-auto bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-6 sm:p-8 shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-none">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5 mb-6">
+    <div className="min-h-screen bg-[#f3f4f6] dark:bg-[#121a2d] py-10 px-4">
+      <div className="max-w-3xl mx-auto bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl p-6 sm:p-8 shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#e5e7eb] dark:border-[#304667] pb-5 mb-6">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-emerald-600 text-white flex items-center justify-center">
+            <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-[#2d6cdf] to-[#5fa8ff] text-white flex items-center justify-center shadow-[0_6px_14px_rgba(45,108,223,0.3)]">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 font-display">
+              <h1 className="text-xl font-bold text-[#283c50] dark:text-[#e7eaf3] font-display">
                 Register Retail Business Workspace
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-500 dark:text-[#aebbd0]">
                 Signed in as{' '}
                 {firebaseUser?.displayName
                   ? `${firebaseUser.displayName} (${firebaseUser.email})`
@@ -197,8 +217,8 @@ export function OrganizationSetupPage() {
                     }
                     className={`text-left p-4 rounded-lg border transition-colors ${
                       selected
-                        ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/50 dark:bg-indigo-950/30'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                        ? 'border-[#3454d1] dark:border-[#7f9cff] bg-[#ebeefa]/60 dark:bg-[#3454d1]/15'
+                        : 'border-[#e2e8f0] dark:border-[#304667] bg-white dark:bg-[#10193a] hover:bg-[#f8fafc] dark:hover:bg-[#202f50]'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">

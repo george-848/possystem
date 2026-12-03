@@ -4,9 +4,11 @@ import React, {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 import {
+  applyActionCode,
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -21,6 +23,7 @@ import {
   collection,
   doc,
   getDocs,
+  limit,
   onSnapshot,
   query,
   where,
@@ -29,6 +32,7 @@ import {
   auth,
   authorizeGmailAccess,
   db,
+  dispatchVerificationEmail,
   getGmailAccessToken,
   googleProvider,
   handleFirestoreError,
@@ -70,6 +74,8 @@ interface AuthContextValue {
   activeBranch: Branch | null;
   setActiveBranchId: (branchId: string) => Promise<void>;
   pendingInvitation: Invitation | null;
+  hasExistingRegistration: boolean;
+  isEmailVerified: boolean;
   needsOrgSetup: boolean;
   isBootstrapEmail: boolean;
   isSuperAdmin: boolean;
@@ -78,7 +84,14 @@ interface AuthContextValue {
   canAccessBranch: (branchId: string) => boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
-  signUpWithEmail: (email: string, password: string, fullName: string) => Promise<void>;
+  signUpWithEmail: (
+    email: string,
+    password: string,
+    fullName: string
+  ) => Promise<{ verificationEmailSent: boolean; verificationError?: string }>;
+  sendVerificationEmailForCurrentUser: () => Promise<void>;
+  refreshEmailVerification: () => Promise<boolean>;
+  applyEmailVerificationCode: (oobCode: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   acceptPendingInvitation: () => Promise<void>;
   gmailConnected: boolean;
@@ -93,6 +106,7 @@ const BOOTSTRAP_EMAIL = 'appiahkubi848@gmail.com';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
+  const [authUserVersion, setAuthUserVersion] = useState(0);
   const [authReady, setAuthReady] = useState(false);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [loadingRole, setLoadingRole] = useState(false);
@@ -103,8 +117,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [activeBranchId, setActiveBranchState] = useState<string>('');
   const [pendingInvitation, setPendingInvitation] = useState<Invitation | null>(null);
+  const [hasExistingOrgOrMembership, setHasExistingOrgOrMembership] = useState(false);
   const [needsOrgSetup, setNeedsOrgSetup] = useState(false);
-  const [loginLoggedUid, setLoginLoggedUid] = useState<string | null>(null);
+  const loginLoggedUidRef = useRef<string | null>(null);
+  const userRoleRef = useRef<Role | null>(null);
+  userRoleRef.current = userRole;
   const [gmailConnected, setGmailConnected] = useState(false);
 
   useEffect(() => {
@@ -114,6 +131,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
+      setAuthUserVersion((v) => v + 1);
       setAuthReady(true);
       if (!user) {
         setUserProfile(null);
@@ -123,10 +141,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setBranches([]);
         setActiveBranchState('');
         setPendingInvitation(null);
+        setHasExistingOrgOrMembership(false);
         setNeedsOrgSetup(false);
         setLoadingProfile(false);
         setLoadingRole(false);
-        setLoginLoggedUid(null);
+        loginLoggedUidRef.current = null;
         return;
       }
       setLoadingProfile(true);
@@ -135,83 +154,170 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => unsub();
   }, []);
 
-  // Listen to user profile document
+  // Listen to user profile document (wait for server confirmation when online so stale IndexedDB cache never queries the wrong org)
   useEffect(() => {
     if (!authReady || !firebaseUser) return;
 
     const path = `users/${firebaseUser.uid}`;
-    const unsub = onSnapshot(
-      doc(db, 'users', firebaseUser.uid),
-      async (snap) => {
-        if (snap.exists()) {
-          const profile = snap.data() as UserProfile;
-          setUserProfile(profile);
-          setPendingInvitation(null);
-          setNeedsOrgSetup(false);
-          if (profile.accountStatus === 'active') {
-            setLoadingRole(true);
-          } else {
-            setLoadingRole(false);
-          }
-          setLoadingProfile(false);
+    let cancelled = false;
+    let offlineCacheTimer: ReturnType<typeof setTimeout> | null = null;
 
-          if (profile.accountStatus === 'active' && loginLoggedUid !== profile.uid) {
-            setLoginLoggedUid(profile.uid);
-            void recordUserLastLogin(
-              profile.uid,
-              profile.organizationId,
-              profile.defaultBranchId
-            );
+    const processProfileSnapshot = async (snap: import('firebase/firestore').DocumentSnapshot) => {
+      if (cancelled) return;
+      if (snap.exists()) {
+        const profile = snap.data() as UserProfile;
+        setUserProfile((prev) => {
+          if (
+            prev &&
+            prev.uid === profile.uid &&
+            prev.organizationId === profile.organizationId &&
+            prev.roleId === profile.roleId &&
+            prev.accountStatus === profile.accountStatus &&
+            prev.defaultBranchId === profile.defaultBranchId &&
+            prev.fullName === profile.fullName &&
+            JSON.stringify(prev.branchIds) === JSON.stringify(profile.branchIds) &&
+            JSON.stringify(prev.grantedPermissions) === JSON.stringify(profile.grantedPermissions) &&
+            JSON.stringify(prev.deniedPermissions) === JSON.stringify(profile.deniedPermissions)
+          ) {
+            return prev;
           }
-          return;
+          return profile;
+        });
+        setPendingInvitation(null);
+        setHasExistingOrgOrMembership(true);
+        setNeedsOrgSetup(false);
+        if (profile.accountStatus === 'active') {
+          setLoadingRole((prev) => prev || !userRoleRef.current);
+        } else {
+          setLoadingRole(false);
+        }
+        setLoadingProfile(false);
+
+        if (profile.accountStatus === 'active' && loginLoggedUidRef.current !== profile.uid) {
+          loginLoggedUidRef.current = profile.uid;
+          void recordUserLastLogin(
+            profile.uid,
+            profile.organizationId,
+            profile.defaultBranchId
+          );
+        }
+        return;
+      }
+
+      // No user profile yet -> check pending invitation & whether this account already owns/belongs to an org
+      setUserProfile(null);
+      if (!firebaseUser.emailVerified) {
+        setPendingInvitation(null);
+        setHasExistingOrgOrMembership(false);
+        setNeedsOrgSetup(false);
+        setLoadingProfile(false);
+        return;
+      }
+      try {
+        const emailLower = (firebaseUser.email || '').toLowerCase();
+        if (emailLower) {
+          const invSnap = await getDocs(
+            query(
+              collection(db, 'invitations'),
+              where('email', '==', emailLower),
+              where('status', '==', 'pending')
+            )
+          );
+          if (cancelled) return;
+          if (!invSnap.empty) {
+            setPendingInvitation(invSnap.docs[0].data() as Invitation);
+            setHasExistingOrgOrMembership(false);
+            setNeedsOrgSetup(false);
+            setLoadingProfile(false);
+            return;
+          }
         }
 
-        // No user profile yet -> check pending invitation by verified email
-        setUserProfile(null);
-        try {
-          const emailLower = (firebaseUser.email || '').toLowerCase();
-          if (emailLower) {
-            const invSnap = await getDocs(
-              query(
-                collection(db, 'invitations'),
-                where('email', '==', emailLower),
-                where('status', '==', 'pending')
-              )
-            );
-            if (!invSnap.empty) {
-              setPendingInvitation(invSnap.docs[0].data() as Invitation);
-              setNeedsOrgSetup(false);
-              setLoadingProfile(false);
-              return;
-            }
-          }
+        const [ownedOrgsSnap, memberSnap] = await Promise.all([
+          getDocs(
+            query(
+              collection(db, 'organizations'),
+              where('ownerUid', '==', firebaseUser.uid),
+              limit(1)
+            )
+          ).catch(() => null),
+          getDocs(
+            query(
+              collection(db, 'tenantMemberships'),
+              where('uid', '==', firebaseUser.uid),
+              limit(1)
+            )
+          ).catch(() => null),
+        ]);
+        if (cancelled) return;
 
-          setPendingInvitation(null);
-          if (emailLower === BOOTSTRAP_EMAIL) {
-            setNeedsOrgSetup(true);
-          } else {
-            setNeedsOrgSetup(false);
-          }
-        } catch {
+        setHasExistingOrgOrMembership(
+          Boolean(ownedOrgsSnap && !ownedOrgsSnap.empty) ||
+            Boolean(memberSnap && !memberSnap.empty)
+        );
+        setPendingInvitation(null);
+        if (emailLower === BOOTSTRAP_EMAIL) {
+          setNeedsOrgSetup(true);
+        } else {
+          setNeedsOrgSetup(false);
+        }
+      } catch {
+        if (!cancelled) {
+          setHasExistingOrgOrMembership(false);
           if ((firebaseUser.email || '').toLowerCase() === BOOTSTRAP_EMAIL) {
             setNeedsOrgSetup(true);
           }
-        } finally {
+        }
+      } finally {
+        if (!cancelled) {
           setLoadingProfile(false);
         }
+      }
+    };
+
+    const unsub = onSnapshot(
+      doc(db, 'users', firebaseUser.uid),
+      { includeMetadataChanges: true },
+      (snap) => {
+        if (snap.metadata.fromCache && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+          if (offlineCacheTimer) clearTimeout(offlineCacheTimer);
+          offlineCacheTimer = setTimeout(() => {
+            void processProfileSnapshot(snap);
+          }, 1800);
+          return;
+        }
+        if (offlineCacheTimer) {
+          clearTimeout(offlineCacheTimer);
+          offlineCacheTimer = null;
+        }
+        void processProfileSnapshot(snap);
       },
       (error) => {
+        if (offlineCacheTimer) {
+          clearTimeout(offlineCacheTimer);
+          offlineCacheTimer = null;
+        }
         setLoadingProfile(false);
         handleFirestoreError(error, OperationType.GET, path);
       }
     );
 
-    return () => unsub();
-  }, [authReady, firebaseUser, loginLoggedUid]);
+    return () => {
+      cancelled = true;
+      if (offlineCacheTimer) {
+        clearTimeout(offlineCacheTimer);
+      }
+      unsub();
+    };
+  }, [authReady, firebaseUser, authUserVersion]);
+
+  const activeProfileStatus = userProfile?.accountStatus || '';
+  const activeProfileOrgId = userProfile?.organizationId || '';
+  const activeProfileRoleId = userProfile?.roleId || '';
 
   // Listen to Organization, Role, Branches, Settings once userProfile is active
   useEffect(() => {
-    if (!userProfile || userProfile.accountStatus !== 'active') {
+    if (activeProfileStatus !== 'active' || !activeProfileOrgId || !activeProfileRoleId) {
       setUserRole(null);
       setLoadingRole(false);
       setOrganization(null);
@@ -220,7 +326,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const orgId = userProfile.organizationId;
+    const orgId = activeProfileOrgId;
+    const roleId = activeProfileRoleId;
     setLoadingRole(true);
 
     const unsubOrg = onSnapshot(
@@ -232,14 +339,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
 
     const unsubRole = onSnapshot(
-      doc(db, 'roles', userProfile.roleId),
+      doc(db, 'roles', roleId),
       (snap) => {
         setUserRole(snap.exists() ? (snap.data() as Role) : null);
         setLoadingRole(false);
       },
       (err) => {
         setLoadingRole(false);
-        handleFirestoreError(err, OperationType.GET, `roles/${userProfile.roleId}`);
+        handleFirestoreError(err, OperationType.GET, `roles/${roleId}`);
       }
     );
 
@@ -271,7 +378,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       unsubBranches();
       unsubSettings();
     };
-  }, [userProfile]);
+  }, [activeProfileStatus, activeProfileOrgId, activeProfileRoleId]);
 
   const isSuperAdmin = useMemo(
     () => Boolean(userRole?.scope === 'organization' && userRole?.isActive),
@@ -341,14 +448,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
-    await signInWithEmailAndPassword(auth, email.trim(), password);
+    const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+    await cred.user.reload().catch(() => {});
+    setFirebaseUser(auth.currentUser || cred.user);
+    setAuthUserVersion((v) => v + 1);
   }, []);
 
   const signUpWithEmail = useCallback(
-    async (email: string, password: string, fullName: string) => {
+    async (
+      email: string,
+      password: string,
+      fullName: string
+    ): Promise<{ verificationEmailSent: boolean; verificationError?: string }> => {
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
       if (fullName.trim()) {
         await updateProfile(cred.user, { displayName: fullName.trim() });
+      }
+      setFirebaseUser(auth.currentUser || cred.user);
+      setAuthUserVersion((v) => v + 1);
+
+      try {
+        await dispatchVerificationEmail(cred.user);
+        return { verificationEmailSent: true };
+      } catch (err) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Unable to send verification email automatically.';
+        return { verificationEmailSent: false, verificationError: message };
       }
     },
     []
@@ -371,8 +498,62 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return getGmailAccessToken();
   }, []);
 
+  const sendVerificationEmailForCurrentUser = useCallback(async () => {
+    const user = auth.currentUser;
+    if (!user) {
+      throw new Error('No active user session found.');
+    }
+    try {
+      await dispatchVerificationEmail(user);
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/too-many-requests') {
+        throw new Error(
+          'Too many verification emails were sent recently. Wait a minute before requesting another link.'
+        );
+      }
+      throw err;
+    }
+  }, []);
+
+  const refreshEmailVerification = useCallback(async (): Promise<boolean> => {
+    const user = auth.currentUser;
+    if (!user) return false;
+    await user.reload();
+    const refreshed = auth.currentUser || user;
+    if (refreshed.emailVerified) {
+      await refreshed.getIdToken(true);
+      await apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
+    }
+    setFirebaseUser(refreshed);
+    setAuthUserVersion((v) => v + 1);
+    return Boolean(refreshed.emailVerified);
+  }, []);
+
+  const applyEmailVerificationCode = useCallback(async (oobCode: string) => {
+    await applyActionCode(auth, oobCode);
+    const user = auth.currentUser;
+    if (user) {
+      await user.reload();
+      const refreshed = auth.currentUser || user;
+      await refreshed.getIdToken(true);
+      await apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
+      setFirebaseUser(refreshed);
+    }
+    setAuthUserVersion((v) => v + 1);
+  }, []);
+
   const logout = useCallback(async () => {
     setGmailAccessToken(null);
+    try {
+      window.sessionStorage.removeItem('pos_owner_auth_intent');
+      window.sessionStorage.removeItem('pos_verified_owner_uid');
+    } catch {
+      // Ignore storage errors
+    }
     await signOut(auth);
   }, []);
 
@@ -380,6 +561,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => (firebaseUser?.email || '').toLowerCase() === BOOTSTRAP_EMAIL,
     [firebaseUser]
   );
+
+  const hasExistingRegistration = useMemo(
+    () => Boolean(userProfile || hasExistingOrgOrMembership),
+    [userProfile, hasExistingOrgOrMembership]
+  );
+
+  const isEmailVerified = useMemo(() => {
+    void authUserVersion;
+    return Boolean(firebaseUser?.emailVerified);
+  }, [firebaseUser, authUserVersion]);
 
   return (
     <AuthContext.Provider
@@ -398,6 +589,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         activeBranch,
         setActiveBranchId,
         pendingInvitation,
+        hasExistingRegistration,
+        isEmailVerified,
         needsOrgSetup,
         isBootstrapEmail,
         isSuperAdmin,
@@ -407,6 +600,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInWithGoogle,
         signInWithEmail,
         signUpWithEmail,
+        sendVerificationEmailForCurrentUser,
+        refreshEmailVerification,
+        applyEmailVerificationCode,
         requestPasswordReset,
         acceptPendingInvitation,
         gmailConnected,
