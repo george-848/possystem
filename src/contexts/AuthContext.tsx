@@ -8,10 +8,11 @@ import React, {
   useState,
 } from 'react';
 import {
-  applyActionCode,
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   onAuthStateChanged,
+  reauthenticateWithPopup,
+  sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
@@ -32,7 +33,6 @@ import {
   auth,
   authorizeGmailAccess,
   db,
-  dispatchVerificationEmail,
   getGmailAccessToken,
   googleProvider,
   handleFirestoreError,
@@ -75,7 +75,7 @@ interface AuthContextValue {
   setActiveBranchId: (branchId: string) => Promise<void>;
   pendingInvitation: Invitation | null;
   hasExistingRegistration: boolean;
-  isEmailVerified: boolean;
+  googleRegistrationVerified: boolean;
   needsOrgSetup: boolean;
   isBootstrapEmail: boolean;
   isSuperAdmin: boolean;
@@ -84,14 +84,10 @@ interface AuthContextValue {
   canAccessBranch: (branchId: string) => boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
-  signUpWithEmail: (
-    email: string,
-    password: string,
-    fullName: string
-  ) => Promise<{ verificationEmailSent: boolean; verificationError?: string }>;
+  signUpWithEmail: (email: string, password: string, fullName: string) => Promise<void>;
+  verifyOwnerAccountForSetup: (confirmedEmail: string) => Promise<void>;
+  reverifyWithGooglePopup: () => Promise<void>;
   sendVerificationEmailForCurrentUser: () => Promise<void>;
-  refreshEmailVerification: () => Promise<boolean>;
-  applyEmailVerificationCode: (oobCode: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   acceptPendingInvitation: () => Promise<void>;
   gmailConnected: boolean;
@@ -104,9 +100,32 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 const BOOTSTRAP_EMAIL = 'appiahkubi848@gmail.com';
 
+const VERIFIED_OWNER_UID_STORAGE_KEY = 'pos_verified_owner_uid';
+
+function readStoredVerifiedOwnerUid(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage.getItem(VERIFIED_OWNER_UID_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredVerifiedOwnerUid(uid: string | null) {
+  if (typeof window === 'undefined') return;
+  try {
+    if (uid) {
+      window.sessionStorage.setItem(VERIFIED_OWNER_UID_STORAGE_KEY, uid);
+    } else {
+      window.sessionStorage.removeItem(VERIFIED_OWNER_UID_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
-  const [authUserVersion, setAuthUserVersion] = useState(0);
   const [authReady, setAuthReady] = useState(false);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [loadingRole, setLoadingRole] = useState(false);
@@ -118,6 +137,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [activeBranchId, setActiveBranchState] = useState<string>('');
   const [pendingInvitation, setPendingInvitation] = useState<Invitation | null>(null);
   const [hasExistingOrgOrMembership, setHasExistingOrgOrMembership] = useState(false);
+  const [verifiedSetupUid, setVerifiedSetupUid] = useState<string | null>(readStoredVerifiedOwnerUid);
+  const [verifiedEmailUid, setVerifiedEmailUid] = useState<string | null>(null);
   const [needsOrgSetup, setNeedsOrgSetup] = useState(false);
   const loginLoggedUidRef = useRef<string | null>(null);
   const userRoleRef = useRef<Role | null>(null);
@@ -131,7 +152,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
-      setAuthUserVersion((v) => v + 1);
       setAuthReady(true);
       if (!user) {
         setUserProfile(null);
@@ -142,11 +162,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setActiveBranchState('');
         setPendingInvitation(null);
         setHasExistingOrgOrMembership(false);
+        setVerifiedSetupUid(null);
+        setVerifiedEmailUid(null);
+        writeStoredVerifiedOwnerUid(null);
         setNeedsOrgSetup(false);
         setLoadingProfile(false);
         setLoadingRole(false);
         loginLoggedUidRef.current = null;
         return;
+      }
+      const storedUid = readStoredVerifiedOwnerUid();
+      if (storedUid && storedUid !== user.uid) {
+        setVerifiedSetupUid(null);
+        writeStoredVerifiedOwnerUid(null);
       }
       setLoadingProfile(true);
       void apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
@@ -206,13 +234,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // No user profile yet -> check pending invitation & whether this account already owns/belongs to an org
       setUserProfile(null);
-      if (!firebaseUser.emailVerified) {
-        setPendingInvitation(null);
-        setHasExistingOrgOrMembership(false);
-        setNeedsOrgSetup(false);
-        setLoadingProfile(false);
-        return;
-      }
       try {
         const emailLower = (firebaseUser.email || '').toLowerCase();
         if (emailLower) {
@@ -309,7 +330,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       unsub();
     };
-  }, [authReady, firebaseUser, authUserVersion]);
+  }, [authReady, firebaseUser]);
 
   const activeProfileStatus = userProfile?.accountStatus || '';
   const activeProfileOrgId = userProfile?.organizationId || '';
@@ -448,34 +469,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
-    const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-    await cred.user.reload().catch(() => {});
-    setFirebaseUser(auth.currentUser || cred.user);
-    setAuthUserVersion((v) => v + 1);
+    await signInWithEmailAndPassword(auth, email.trim(), password);
   }, []);
 
   const signUpWithEmail = useCallback(
-    async (
-      email: string,
-      password: string,
-      fullName: string
-    ): Promise<{ verificationEmailSent: boolean; verificationError?: string }> => {
+    async (email: string, password: string, fullName: string) => {
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
       if (fullName.trim()) {
         await updateProfile(cred.user, { displayName: fullName.trim() });
-      }
-      setFirebaseUser(auth.currentUser || cred.user);
-      setAuthUserVersion((v) => v + 1);
-
-      try {
-        await dispatchVerificationEmail(cred.user);
-        return { verificationEmailSent: true };
-      } catch (err) {
-        const message =
-          err instanceof Error
-            ? err.message
-            : 'Unable to send verification email automatically.';
-        return { verificationEmailSent: false, verificationError: message };
       }
     },
     []
@@ -498,59 +499,73 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return getGmailAccessToken();
   }, []);
 
+  const verifyOwnerAccountForSetup = useCallback(async (confirmedEmail: string) => {
+    const user = auth.currentUser;
+    if (!user) {
+      throw new Error('Sign in with your Google or owner account before verifying.');
+    }
+
+    await user.reload();
+    const refreshed = auth.currentUser || user;
+
+    if (!refreshed.emailVerified) {
+      throw new Error(
+        'Your email address is not verified yet. Open the verification link in your inbox or use a verified Google account.'
+      );
+    }
+
+    const activeEmail = (refreshed.email || '').trim().toLowerCase();
+    const typedEmail = confirmedEmail.trim().toLowerCase();
+    if (!activeEmail || activeEmail !== typedEmail) {
+      throw new Error(
+        `Confirmation email does not match your signed-in account (${refreshed.email || 'unknown'}).`
+      );
+    }
+
+    await refreshed.getIdToken(true);
+    await apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
+    setVerifiedEmailUid(refreshed.uid);
+    setVerifiedSetupUid(refreshed.uid);
+    writeStoredVerifiedOwnerUid(refreshed.uid);
+  }, []);
+
+  const reverifyWithGooglePopup = useCallback(async () => {
+    const user = auth.currentUser;
+    if (!user) {
+      throw new Error('Sign in first to verify your Google account.');
+    }
+    const verifyProvider = new GoogleAuthProvider();
+    verifyProvider.setCustomParameters({
+      prompt: 'select_account',
+      ...(user.email ? { login_hint: user.email } : {}),
+    });
+    const result = await reauthenticateWithPopup(user, verifyProvider);
+    await result.user.reload();
+    if (!result.user.emailVerified) {
+      throw new Error('Google did not confirm a verified email address for this account.');
+    }
+    await result.user.getIdToken(true);
+    await apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
+    setVerifiedEmailUid(result.user.uid);
+    setVerifiedSetupUid(result.user.uid);
+    writeStoredVerifiedOwnerUid(result.user.uid);
+  }, []);
+
   const sendVerificationEmailForCurrentUser = useCallback(async () => {
     const user = auth.currentUser;
     if (!user) {
       throw new Error('No active user session found.');
     }
-    try {
-      await dispatchVerificationEmail(user);
-    } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code)
-          : '';
-      if (code === 'auth/too-many-requests') {
-        throw new Error(
-          'Too many verification emails were sent recently. Wait a minute before requesting another link.'
-        );
-      }
-      throw err;
-    }
-  }, []);
-
-  const refreshEmailVerification = useCallback(async (): Promise<boolean> => {
-    const user = auth.currentUser;
-    if (!user) return false;
-    await user.reload();
-    const refreshed = auth.currentUser || user;
-    if (refreshed.emailVerified) {
-      await refreshed.getIdToken(true);
-      await apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
-    }
-    setFirebaseUser(refreshed);
-    setAuthUserVersion((v) => v + 1);
-    return Boolean(refreshed.emailVerified);
-  }, []);
-
-  const applyEmailVerificationCode = useCallback(async (oobCode: string) => {
-    await applyActionCode(auth, oobCode);
-    const user = auth.currentUser;
-    if (user) {
-      await user.reload();
-      const refreshed = auth.currentUser || user;
-      await refreshed.getIdToken(true);
-      await apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
-      setFirebaseUser(refreshed);
-    }
-    setAuthUserVersion((v) => v + 1);
+    await sendEmailVerification(user);
   }, []);
 
   const logout = useCallback(async () => {
     setGmailAccessToken(null);
+    setVerifiedEmailUid(null);
+    setVerifiedSetupUid(null);
+    writeStoredVerifiedOwnerUid(null);
     try {
       window.sessionStorage.removeItem('pos_owner_auth_intent');
-      window.sessionStorage.removeItem('pos_verified_owner_uid');
     } catch {
       // Ignore storage errors
     }
@@ -567,10 +582,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [userProfile, hasExistingOrgOrMembership]
   );
 
-  const isEmailVerified = useMemo(() => {
-    void authUserVersion;
-    return Boolean(firebaseUser?.emailVerified);
-  }, [firebaseUser, authUserVersion]);
+  const googleRegistrationVerified = useMemo(
+    () =>
+      Boolean(
+        firebaseUser &&
+          (firebaseUser.emailVerified || verifiedEmailUid === firebaseUser.uid) &&
+          verifiedSetupUid &&
+          verifiedSetupUid === firebaseUser.uid
+      ),
+    [firebaseUser, verifiedEmailUid, verifiedSetupUid]
+  );
 
   return (
     <AuthContext.Provider
@@ -590,7 +611,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setActiveBranchId,
         pendingInvitation,
         hasExistingRegistration,
-        isEmailVerified,
+        googleRegistrationVerified,
         needsOrgSetup,
         isBootstrapEmail,
         isSuperAdmin,
@@ -600,9 +621,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInWithGoogle,
         signInWithEmail,
         signUpWithEmail,
+        verifyOwnerAccountForSetup,
+        reverifyWithGooglePopup,
         sendVerificationEmailForCurrentUser,
-        refreshEmailVerification,
-        applyEmailVerificationCode,
         requestPasswordReset,
         acceptPendingInvitation,
         gmailConnected,

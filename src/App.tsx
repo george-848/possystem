@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { ShieldAlert } from 'lucide-react';
 import { AppLayout } from './components/AppLayout';
@@ -120,11 +120,6 @@ function PermissionRoute({
   return <>{children}</>;
 }
 
-function RedirectToLoginWithSearch() {
-  const location = useLocation();
-  return <Navigate to={{ pathname: '/login', search: location.search }} replace />;
-}
-
 function AppRoutes() {
   const {
     authReady,
@@ -134,7 +129,7 @@ function AppRoutes() {
     userProfile,
     userRole,
     pendingInvitation,
-    isEmailVerified,
+    googleRegistrationVerified,
     isBootstrapEmail,
   } = useAuth();
   const { deploymentMode } = useEntitlements();
@@ -149,36 +144,32 @@ function AppRoutes() {
     );
   }
 
-  // Unauthenticated or email-unverified routes
-  if (!firebaseUser || !isEmailVerified) {
+  // Unauthenticated routes
+  if (!firebaseUser) {
     return (
       <Routes>
         <Route path="/shop/:orgId" element={<PublicShopPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/auth/action" element={<LoginPage />} />
-        <Route path="/verify-email" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="*" element={<RedirectToLoginWithSearch />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
   }
 
-  // Invited / Uninvited / Suspended / Verified new-owner setup guard
+  // Invited / Uninvited / Suspended / Unverified owner setup guard
   if (!userProfile || userProfile.accountStatus !== 'active' || !userRole) {
     const canAccessSetup =
       !userProfile &&
       !pendingInvitation &&
-      isEmailVerified &&
+      googleRegistrationVerified &&
       (deploymentMode === 'shared' || isBootstrapEmail);
 
     return (
       <Routes>
         <Route path="/shop/:orgId" element={<PublicShopPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/auth/action" element={<LoginPage />} />
-        <Route path="/verify-email" element={<LoginPage />} />
         {canAccessSetup && <Route path="/setup" element={<OrganizationSetupPage />} />}
-        <Route path="*" element={<RedirectToLoginWithSearch />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     );
   }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, MotionConfig } from 'motion/react';
 import {
@@ -11,9 +11,10 @@ import {
   Lock,
   Mail,
   MailCheck,
-  RefreshCw,
   ShieldAlert,
+  ShieldCheck,
   User,
+  UserCheck,
 } from 'lucide-react';
 import supermarketPosBackdrop from '../assets/images/supermarket_pos_warehouse_1796215878412.jpg';
 import { CORP_EASE } from '../components/AnalyticsPrimitives';
@@ -50,14 +51,14 @@ export function LoginPage() {
     userRole,
     pendingInvitation,
     hasExistingRegistration,
-    isEmailVerified,
+    googleRegistrationVerified,
     acceptPendingInvitation,
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
+    verifyOwnerAccountForSetup,
+    reverifyWithGooglePopup,
     sendVerificationEmailForCurrentUser,
-    refreshEmailVerification,
-    applyEmailVerificationCode,
     logout,
   } = useAuth();
   const { notify } = useToast();
@@ -65,12 +66,12 @@ export function LoginPage() {
   const [searchParams] = useSearchParams();
   const invitedEmailParam = (searchParams.get('email') || '').trim();
   const hasInviteLink = Boolean(searchParams.get('invite') || invitedEmailParam);
-  const actionMode = searchParams.get('mode') || '';
-  const actionOobCode = searchParams.get('oobCode') || '';
-  const verifiedParam = searchParams.get('verified') === '1';
 
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [authIntent, setAuthIntent] = useState<'signin' | 'register'>(readAuthIntent);
+  const [showVerifyGate, setShowVerifyGate] = useState(false);
+  const [confirmVerifyEmail, setConfirmVerifyEmail] = useState('');
+  const [ownerAttested, setOwnerAttested] = useState(false);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState(invitedEmailParam);
   const [password, setPassword] = useState('');
@@ -78,173 +79,39 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [checkingVerification, setCheckingVerification] = useState(false);
-  const [verifyingActionCode, setVerifyingActionCode] = useState(false);
-  const [emailLinkConfirmedBanner, setEmailLinkConfirmedBanner] = useState(false);
-  const [emailLinkError, setEmailLinkError] = useState<string | null>(null);
-  const [verificationDispatched, setVerificationDispatched] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
   const [backdropFailed, setBackdropFailed] = useState(false);
-
-  const handledOobCodeRef = useRef<string | null>(null);
-  const handledVerifiedRef = useRef(false);
 
   const isUnregisteredSignedIn = Boolean(
     firebaseUser &&
-      isEmailVerified &&
       !loadingProfile &&
       !pendingInvitation &&
       userProfile?.accountStatus !== 'suspended' &&
       (!userProfile || !userRole)
   );
 
-  // Handle Firebase Authentication email action link (?mode=verifyEmail&oobCode=...)
+  // Determine whether user needs to see the "Not Registered" notice or the "Verify Google Account" step
   useEffect(() => {
-    if (actionMode !== 'verifyEmail' || !actionOobCode) return;
-    if (handledOobCodeRef.current === actionOobCode) return;
-    handledOobCodeRef.current = actionOobCode;
-
-    let active = true;
-    setVerifyingActionCode(true);
-    setEmailLinkError(null);
-
-    void applyEmailVerificationCode(actionOobCode)
-      .then(() => {
-        if (!active) return;
-        setEmailLinkConfirmedBanner(true);
-        notify(
-          'success',
-          'Email Verified',
-          'Your email address has been confirmed via your verification link.'
-        );
-        navigate('/login', { replace: true });
-      })
-      .catch((err) => {
-        if (!active) return;
-        const code =
-          typeof err === 'object' && err !== null && 'code' in err
-            ? String((err as { code?: unknown }).code)
-            : '';
-        const message =
-          code === 'auth/expired-action-code' || code === 'auth/invalid-action-code'
-            ? 'This verification link has expired or was already used. Sign in below to check your status or request a fresh link.'
-            : err instanceof Error
-              ? err.message
-              : 'Unable to verify email link.';
-        setEmailLinkError(message);
-        notify('error', 'Verification Link Issue', message);
-        navigate('/login', { replace: true });
-      })
-      .finally(() => {
-        if (active) setVerifyingActionCode(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [actionMode, actionOobCode, applyEmailVerificationCode, navigate, notify]);
-
-  // Handle redirect return (?verified=1) from Firebase's default Templates action handler
-  useEffect(() => {
-    if (!verifiedParam) return;
-    if (handledVerifiedRef.current) return;
-    handledVerifiedRef.current = true;
-
     if (!firebaseUser) {
-      setEmailLinkConfirmedBanner(true);
-      navigate('/login', { replace: true });
+      setShowVerifyGate(false);
+      setConfirmVerifyEmail('');
+      setOwnerAttested(false);
       return;
     }
+    if (loadingProfile) return;
 
-    void refreshEmailVerification()
-      .then((verified) => {
-        if (verified) {
-          notify(
-            'success',
-            'Email Verified',
-            'Your email is confirmed. Continuing registration.'
-          );
-        }
-      })
-      .finally(() => {
-        navigate('/login', { replace: true });
-      });
-  }, [verifiedParam, firebaseUser, refreshEmailVerification, navigate, notify]);
-
-  // Automatically check verification when user returns from clicking inbox link
-  useEffect(() => {
-    if (!firebaseUser || isEmailVerified) return;
-
-    let checking = false;
-    const poll = () => {
-      if (checking || document.visibilityState === 'hidden') return;
-      checking = true;
-      void refreshEmailVerification()
-        .then((verified) => {
-          if (verified) {
-            notify(
-              'success',
-              'Email Verified',
-              'Your email address has been verified.'
-            );
-          }
-        })
-        .catch(() => {})
-        .finally(() => {
-          checking = false;
-        });
-    };
-
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible') {
-        poll();
-      }
-    };
-
-    window.addEventListener('focus', poll);
-    document.addEventListener('visibilitychange', onVisibility);
-    const interval = window.setInterval(poll, 4500);
-
-    return () => {
-      window.removeEventListener('focus', poll);
-      document.removeEventListener('visibilitychange', onVisibility);
-      window.clearInterval(interval);
-    };
-  }, [firebaseUser, isEmailVerified, refreshEmailVerification, notify]);
-
-  // Resend cooldown timer
-  useEffect(() => {
-    if (resendCooldown <= 0) return;
-    const timer = window.setTimeout(() => {
-      setResendCooldown((prev) => Math.max(0, prev - 1));
-    }, 1000);
-    return () => window.clearTimeout(timer);
-  }, [resendCooldown]);
-
-  // Reset local verification dispatch state on sign out
-  useEffect(() => {
-    if (!firebaseUser) {
-      setVerificationDispatched(false);
-      setResendCooldown(0);
+    if (authIntent === 'register' && isUnregisteredSignedIn) {
+      setShowVerifyGate(true);
     }
-  }, [firebaseUser]);
+  }, [firebaseUser, loadingProfile, authIntent, isUnregisteredSignedIn]);
 
-  // Once a registering owner has a verified email & no existing org, advance smoothly to /setup
-  useEffect(() => {
-    if (
-      authIntent === 'register' &&
-      isUnregisteredSignedIn &&
-      !hasExistingRegistration
-    ) {
-      navigate('/setup', { replace: true });
-    }
-  }, [authIntent, isUnregisteredSignedIn, hasExistingRegistration, navigate]);
-
+  // If user is already verified for setup and clicked verify, allow direct entry
   const handleGoogleLogin = async () => {
     const intent = authMode === 'signup' ? 'register' : 'signin';
     setAuthIntent(intent);
     writeAuthIntent(intent);
-    setEmailLinkError(null);
+    setShowVerifyGate(intent === 'register');
+    setConfirmVerifyEmail('');
+    setOwnerAttested(false);
     setSubmitting(true);
     try {
       await signInWithGoogle();
@@ -275,7 +142,6 @@ export function LoginPage() {
 
   const handleEmailAuth = async (e: React.FormEvent) => {
     e.preventDefault();
-    setEmailLinkError(null);
     if (authMode === 'signup') {
       if (password.length < 8) {
         notify('error', 'Password Too Short', 'Use a password of at least 8 characters.');
@@ -293,27 +159,19 @@ export function LoginPage() {
     const intent = authMode === 'signup' ? 'register' : 'signin';
     setAuthIntent(intent);
     writeAuthIntent(intent);
+    setShowVerifyGate(intent === 'register');
+    setConfirmVerifyEmail('');
+    setOwnerAttested(false);
     setSubmitting(true);
     try {
       if (intent === 'register') {
-        const result = await signUpWithEmail(email, password, fullName);
-        if (result.verificationEmailSent) {
-          setVerificationDispatched(true);
-          setResendCooldown(60);
-          notify(
-            'success',
-            'Verification Email Sent',
-            `Open the link sent to ${email.trim()} to verify your account and confirm registration.`
-          );
-        } else {
-          setVerificationDispatched(false);
-          notify(
-            'error',
-            'Account Created — Email Send Issue',
-            result.verificationError ||
-              'Click Resend Verification Email below to receive your verification link.'
-          );
-        }
+        await signUpWithEmail(email, password, fullName);
+        await sendVerificationEmailForCurrentUser().catch(() => {});
+        notify(
+          'success',
+          'Account Created — Verification Required',
+          'Verify your email address before proceeding to business registration.'
+        );
       } else {
         await signInWithEmail(email, password);
       }
@@ -343,48 +201,72 @@ export function LoginPage() {
     }
   };
 
-  const handleCheckVerificationStatus = async () => {
-    setCheckingVerification(true);
+  const handleVerifyAndProceed = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ownerAttested) {
+      notify(
+        'error',
+        'Confirmation Required',
+        'Confirm that you are registering this business workspace as the Account Owner.'
+      );
+      return;
+    }
+    setSubmitting(true);
     try {
-      const verified = await refreshEmailVerification();
-      if (verified) {
-        notify(
-          'success',
-          'Email Verified',
-          'Your email has been confirmed.'
-        );
-        if (authIntent === 'register' && !userProfile && !pendingInvitation) {
-          navigate('/setup', { replace: true });
-        }
-      } else {
-        notify(
-          'error',
-          'Not Verified Yet',
-          `Open the verification link in ${firebaseUser?.email || 'your email inbox'} first, then confirm.`
-        );
-      }
+      await verifyOwnerAccountForSetup(confirmVerifyEmail);
+      notify(
+        'success',
+        'Account Verified',
+        'Your Google/owner identity is verified. Complete your business workspace details.'
+      );
+      navigate('/setup', { replace: true });
     } catch (err) {
       notify(
         'error',
-        'Verification Check Failed',
-        err instanceof Error ? err.message : 'Unable to refresh verification status.'
+        'Verification Incomplete',
+        err instanceof Error ? err.message : 'Unable to verify your account.'
       );
     } finally {
-      setCheckingVerification(false);
+      setSubmitting(false);
+    }
+  };
+
+  const handleGooglePopupReverify = async () => {
+    setSubmitting(true);
+    try {
+      await reverifyWithGooglePopup();
+      notify(
+        'success',
+        'Google Account Verified',
+        'Ownership confirmed via Google. Proceeding to business registration.'
+      );
+      navigate('/setup', { replace: true });
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        return;
+      }
+      notify(
+        'error',
+        'Google Verification Failed',
+        err instanceof Error ? err.message : 'Unable to re-verify your Google account.'
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
   const handleResendVerificationEmail = async () => {
-    if (resendCooldown > 0) return;
     setSubmitting(true);
     try {
       await sendVerificationEmailForCurrentUser();
-      setVerificationDispatched(true);
-      setResendCooldown(60);
       notify(
         'success',
-        'Verification Link Sent',
-        `Check ${firebaseUser?.email || 'your inbox'} (and spam folder) for the verification link.`
+        'Verification Email Sent',
+        `Check ${firebaseUser?.email || 'your inbox'} for the verification link, then return here.`
       );
     } catch (err) {
       notify(
@@ -414,33 +296,29 @@ export function LoginPage() {
   };
 
   const panelTitle = firebaseUser
-    ? !isEmailVerified
-      ? 'Verify Your Email Address'
-      : pendingInvitation
-        ? 'Activate Staff Workspace'
-        : userProfile?.accountStatus === 'suspended'
-          ? 'Account Access Restricted'
-          : authIntent === 'register' && !hasExistingRegistration
-            ? 'Email Verified'
-            : hasExistingRegistration
-              ? 'Workspace Registration Check'
-              : 'No Registered Business Found'
+    ? pendingInvitation
+      ? 'Activate Staff Workspace'
+      : userProfile?.accountStatus === 'suspended'
+        ? 'Account Access Restricted'
+        : showVerifyGate || googleRegistrationVerified
+          ? 'Verify Account Before Setup'
+          : hasExistingRegistration
+            ? 'Workspace Registration Check'
+            : 'No Registered Business Found'
     : authMode === 'signup'
       ? 'Create Owner Account'
       : 'Welcome back';
 
   const panelSubtitle = firebaseUser
-    ? !isEmailVerified
-      ? 'Open the verification link sent to your email inbox to confirm your registration.'
-      : pendingInvitation
-        ? 'Verify your branch invitation below to enter the POS console.'
-        : userProfile?.accountStatus === 'suspended'
-          ? 'Your organization administrator has paused access for this profile.'
-          : authIntent === 'register' && !hasExistingRegistration
-            ? 'Your email address is verified. Continue to configure your business workspace.'
-            : 'We checked our registry for this account and found no active store profile.'
+    ? pendingInvitation
+      ? 'Verify your branch invitation below to enter the POS console.'
+      : userProfile?.accountStatus === 'suspended'
+        ? 'Your organization administrator has paused access for this profile.'
+        : showVerifyGate || googleRegistrationVerified
+          ? 'Verify your Google account ownership before entering the business registration page.'
+          : 'We checked our registry for this Google account and found no active store profile.'
     : authMode === 'signup'
-      ? 'Register with email verification or Google, then configure your retail branches.'
+      ? 'Register with Google or email, verify your account, then configure your retail branches.'
       : 'Sign in to access your point of sale, stock ledger, and branch reports.';
 
   return (
@@ -578,94 +456,8 @@ export function LoginPage() {
               </p>
             </div>
 
-            {/* Verifying Email Action Code Loader */}
-            {verifyingActionCode && (
-              <div className="mb-4 p-4 rounded-lg bg-[#ebeefa] dark:bg-[#3454d1]/15 border border-[#c7d2fe] dark:border-[#3454d1]/40 flex items-center gap-3">
-                <RefreshCw className="w-4 h-4 text-[#3454d1] dark:text-[#7f9cff] animate-spin shrink-0" />
-                <p className="text-xs font-medium text-[#283c50] dark:text-[#e7eaf3]">
-                  Confirming your email verification link...
-                </p>
-              </div>
-            )}
-
-            {/* Email Verification Required Gate (Inbuilt Firebase Email Verification) */}
-            {firebaseUser && !isEmailVerified && (
-              <div className="space-y-4">
-                <div className="p-4 rounded-lg bg-[#ebeefa]/75 dark:bg-[#3454d1]/15 border border-[#c7d2fe] dark:border-[#3454d1]/40 flex items-start gap-3">
-                  <MailCheck className="w-5 h-5 text-[#3454d1] dark:text-[#7f9cff] shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-sm font-semibold text-[#20252c] dark:text-[#e7eaf3]">
-                      {verificationDispatched
-                        ? 'Check Your Email Inbox'
-                        : 'Email Verification Required'}
-                    </p>
-                    <p className="text-xs text-[#4b5563] dark:text-[#c4d0e2] mt-1 leading-relaxed">
-                      {verificationDispatched ? (
-                        <>
-                          A verification link was sent to{' '}
-                          <strong className="font-mono text-[#20252c] dark:text-white">
-                            {firebaseUser.email}
-                          </strong>
-                          . Open the link in that email to verify your account and confirm
-                          registration.
-                        </>
-                      ) : (
-                        <>
-                          Your account (
-                          <strong className="font-mono text-[#20252c] dark:text-white">
-                            {firebaseUser.email}
-                          </strong>
-                          ) must be verified via email link before accessing your workspace or
-                          registering a business. Check your inbox or send a fresh verification
-                          link below.
-                        </>
-                      )}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  disabled={checkingVerification || submitting}
-                  onClick={() => void handleCheckVerificationStatus()}
-                  className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[#3454d1] hover:bg-[#2742b5] text-white text-sm font-semibold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                >
-                  <CheckCircle2 className="w-4 h-4" />
-                  <span>
-                    {checkingVerification
-                      ? 'Checking Verification Status...'
-                      : "I've Clicked the Link — Confirm & Continue"}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  disabled={submitting || resendCooldown > 0}
-                  onClick={() => void handleResendVerificationEmail()}
-                  className="w-full min-h-[44px] py-2.5 px-4 rounded-lg border border-[#dfe4ed] dark:border-[#304667] bg-white dark:bg-[#10193a] text-[#20252c] dark:text-[#e7eaf3] text-sm font-medium hover:bg-[#f8fafc] dark:hover:bg-[#202f50] transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                >
-                  <RefreshCw className={`w-4 h-4 ${submitting ? 'animate-spin' : ''}`} />
-                  <span>
-                    {resendCooldown > 0
-                      ? `Resend Verification Link (${resendCooldown}s)`
-                      : verificationDispatched
-                        ? 'Resend Verification Link'
-                        : 'Send Verification Link'}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => void logout()}
-                  className="w-full min-h-[42px] py-2 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
-                >
-                  Sign Out &amp; Use Another Account
-                </button>
-              </div>
-            )}
-
             {/* Pending Staff Invitation Claim */}
-            {firebaseUser && isEmailVerified && pendingInvitation && (
+            {firebaseUser && pendingInvitation && (
               <div className="space-y-4">
                 <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50">
                   <p className="text-sm font-semibold text-emerald-900 dark:text-emerald-200">
@@ -696,7 +488,7 @@ export function LoginPage() {
             )}
 
             {/* Suspended Account Guard */}
-            {firebaseUser && isEmailVerified && userProfile?.accountStatus === 'suspended' && (
+            {firebaseUser && userProfile?.accountStatus === 'suspended' && (
               <div className="space-y-4">
                 <div className="p-4 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 flex items-start gap-3">
                   <ShieldAlert className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
@@ -720,37 +512,14 @@ export function LoginPage() {
               </div>
             )}
 
-            {/* Verified User Without Active Workspace Profile */}
+            {/* Authenticated User Without Active Workspace Role */}
             {firebaseUser &&
-              isEmailVerified &&
               !pendingInvitation &&
               userProfile?.accountStatus !== 'suspended' &&
               (!userProfile || !userRole) && (
                 <div className="space-y-4">
-                  {authIntent === 'register' && !hasExistingRegistration ? (
-                    <>
-                      <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex items-start gap-3">
-                        <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
-                        <div>
-                          <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-200">
-                            Account Verified
-                          </p>
-                          <p className="text-xs text-emerald-900 dark:text-emerald-300 mt-1 leading-relaxed">
-                            <strong>{firebaseUser.email}</strong> is verified. Proceed to configure
-                            your business workspace and 14-day trial.
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/setup')}
-                        className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
-                      >
-                        <span>Continue to Business Registration</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </button>
-                    </>
-                  ) : (
+                  {/* Step 1: When trying to Sign In with an unregistered Google account */}
+                  {!showVerifyGate && !googleRegistrationVerified ? (
                     <>
                       <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 flex items-start gap-3">
                         <ShieldAlert className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
@@ -763,8 +532,8 @@ export function LoginPage() {
                           <p className="text-xs text-amber-900 dark:text-amber-300 mt-1 leading-relaxed">
                             Signed in as <strong>{firebaseUser.email}</strong>.{' '}
                             {hasExistingRegistration
-                              ? 'An organization record exists for this account, but your active branch user profile could not be loaded.'
-                              : 'No business owner or invited staff account is registered with this account yet. You can register a new business workspace or sign out.'}
+                              ? 'An organization record exists for this Google account, but your active branch user profile could not be loaded. Try signing out and back in or verifying ownership to configure a workspace.'
+                              : 'No business owner or invited staff account is registered with this Google account yet. If you are a new owner, verify your Google account first to register your business.'}
                           </p>
                         </div>
                       </div>
@@ -773,47 +542,221 @@ export function LoginPage() {
                         onClick={() => {
                           setAuthIntent('register');
                           writeAuthIntent('register');
-                          navigate('/setup');
+                          setShowVerifyGate(true);
                         }}
-                        className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-[#3454d1] hover:bg-[#2742b5] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                        className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                      >
+                        <UserCheck className="w-4 h-4" />
+                        <span>Verify Google Account to Register Business</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void logout()}
+                        className="w-full min-h-[44px] py-2.5 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+                      >
+                        Sign Out &amp; Use Registered Google Account
+                      </button>
+                    </>
+                  ) : googleRegistrationVerified ? (
+                    /* Step 2B: Verified & ready for /setup */
+                    <>
+                      <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex items-start gap-3">
+                        <CheckCircle2 className="w-5 h-5 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-sm font-semibold text-emerald-950 dark:text-emerald-200">
+                            Account Verified
+                          </p>
+                          <p className="text-xs text-emerald-900 dark:text-emerald-300 mt-1 leading-relaxed">
+                            <strong>{firebaseUser.email}</strong> is verified for owner registration.
+                            Proceed to configure your business workspace and 14-day trial.
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/setup')}
+                        className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-emerald-600 text-white text-sm font-semibold hover:bg-emerald-700 transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
                       >
                         <span>Continue to Business Registration</span>
                         <ArrowRight className="w-4 h-4" />
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => void logout()}
+                        className="w-full min-h-[44px] py-2.5 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+                      >
+                        Sign Out &amp; Switch Account
+                      </button>
                     </>
+                  ) : (
+                    /* Step 2A: Verify Google / Owner Account Gate prior to /setup */
+                    <form onSubmit={(e) => void handleVerifyAndProceed(e)} className="space-y-4">
+                      <div className="flex items-center justify-between text-[11px] font-medium text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-2.5">
+                        <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                          1. Account Linked
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span className="text-indigo-700 dark:text-indigo-400 font-semibold">
+                          2. Verify Ownership
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>3. Business Setup</span>
+                      </div>
+
+                      <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/50 flex items-center gap-3">
+                        {firebaseUser.photoURL ? (
+                          <img
+                            src={firebaseUser.photoURL}
+                            alt={firebaseUser.displayName || firebaseUser.email || 'Google account'}
+                            referrerPolicy="no-referrer"
+                            className="w-10 h-10 rounded-full object-cover border border-slate-200 dark:border-slate-700 shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-indigo-600 text-white flex items-center justify-center text-sm font-bold shrink-0">
+                            {(firebaseUser.displayName || firebaseUser.email || 'O')[0].toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            {firebaseUser.displayName || 'Account Owner'}
+                          </p>
+                          <p className="text-xs font-mono text-slate-600 dark:text-slate-300 truncate">
+                            {firebaseUser.email}
+                          </p>
+                          <p
+                            className={`text-[11px] font-medium mt-0.5 inline-flex items-center gap-1 ${
+                              firebaseUser.emailVerified
+                                ? 'text-emerald-700 dark:text-emerald-400'
+                                : 'text-amber-700 dark:text-amber-400'
+                            }`}
+                          >
+                            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                            <span>
+                              {firebaseUser.emailVerified
+                                ? 'Google email verified · Registry check passed (new owner)'
+                                : 'Email verification required before business setup'}
+                            </span>
+                          </p>
+                        </div>
+                      </div>
+
+                      {firebaseUser.emailVerified ? (
+                        <>
+                          <div>
+                            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                              Confirm Your Google Email to Verify Ownership
+                            </label>
+                            <div className="relative">
+                              <Mail className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                              <input
+                                type="email"
+                                required
+                                value={confirmVerifyEmail}
+                                onChange={(e) => setConfirmVerifyEmail(e.target.value)}
+                                placeholder={firebaseUser.email || 'Confirm your Google email'}
+                                className="w-full min-h-[42px] pl-9 pr-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-600"
+                              />
+                            </div>
+                          </div>
+
+                          <label className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 cursor-pointer leading-relaxed">
+                            <input
+                              type="checkbox"
+                              checked={ownerAttested}
+                              onChange={(e) => setOwnerAttested(e.target.checked)}
+                              className="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600"
+                            />
+                            <span>
+                              I verify that <strong>{firebaseUser.email}</strong> belongs to the
+                              Account Owner and should administer the new retail workspace.
+                            </span>
+                          </label>
+
+                          <button
+                            type="submit"
+                            disabled={submitting}
+                            className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                          >
+                            <ShieldCheck className="w-4 h-4" />
+                            <span>
+                              {submitting
+                                ? 'Verifying Account...'
+                                : 'Verify Account & Continue to Setup'}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => void handleGooglePopupReverify()}
+                            className="w-full min-h-[42px] py-2 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+                          >
+                            Or Re-authenticate via Google Popup
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <div className="p-3.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+                            A verification link has been sent to <strong>{firebaseUser.email}</strong>.
+                            Open the link in your inbox, then click confirm below to unlock business
+                            registration.
+                          </div>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => {
+                              setConfirmVerifyEmail(firebaseUser.email || '');
+                              setSubmitting(true);
+                              void verifyOwnerAccountForSetup(firebaseUser.email || '')
+                                .then(() => {
+                                  notify(
+                                    'success',
+                                    'Email Verified',
+                                    'Proceeding to business workspace registration.'
+                                  );
+                                  navigate('/setup', { replace: true });
+                                })
+                                .catch((err) =>
+                                  notify(
+                                    'error',
+                                    'Not Verified Yet',
+                                    err instanceof Error
+                                      ? err.message
+                                      : 'Verify your email inbox link first.'
+                                  )
+                                )
+                                .finally(() => setSubmitting(false));
+                            }}
+                            className="w-full min-h-[44px] py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
+                          >
+                            I&apos;ve Verified My Email — Continue
+                          </button>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => void handleResendVerificationEmail()}
+                            className="w-full min-h-[42px] py-2 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+                          >
+                            Resend Verification Email
+                          </button>
+                        </>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => void logout()}
+                        className="w-full min-h-[42px] py-2 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
+                      >
+                        Sign Out &amp; Use Another Account
+                      </button>
+                    </form>
                   )}
-                  <button
-                    type="button"
-                    onClick={() => void logout()}
-                    className="w-full min-h-[44px] py-2.5 px-4 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap"
-                  >
-                    Sign Out &amp; Use Another Account
-                  </button>
                 </div>
               )}
 
             {/* Unauthenticated Sign-In / Sign-Up View */}
             {!firebaseUser && (
               <div className="space-y-4">
-                {emailLinkConfirmedBanner && (
-                  <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex items-start gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
-                    <p className="text-xs text-emerald-900 dark:text-emerald-200 leading-relaxed">
-                      Email verified successfully. Sign in below to continue to your business
-                      registration or POS workspace.
-                    </p>
-                  </div>
-                )}
-
-                {emailLinkError && (
-                  <div className="p-3.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 flex items-start gap-2.5">
-                    <AlertCircle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-                    <p className="text-xs text-rose-900 dark:text-rose-200 leading-relaxed">
-                      {emailLinkError}
-                    </p>
-                  </div>
-                )}
-
                 {hasInviteLink && (
                   <div className="p-3.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex items-start gap-2.5">
                     <MailCheck className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
@@ -837,6 +780,7 @@ export function LoginPage() {
                       setAuthMode('signin');
                       setAuthIntent('signin');
                       writeAuthIntent('signin');
+                      setShowVerifyGate(false);
                       setConfirmPassword('');
                       setShowConfirmPassword(false);
                     }}

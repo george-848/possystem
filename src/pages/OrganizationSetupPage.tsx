@@ -13,7 +13,7 @@ export function OrganizationSetupPage() {
     firebaseUser,
     userProfile,
     pendingInvitation,
-    isEmailVerified,
+    googleRegistrationVerified,
     isSuperAdmin,
     logout,
   } = useAuth();
@@ -27,7 +27,7 @@ export function OrganizationSetupPage() {
       (userProfile && !isSuperAdmin && !isPlatformAdmin && !hasOwnedMembership)
   );
   const needsOwnerAccountVerification = Boolean(
-    !userProfile && !pendingInvitation && !isEmailVerified
+    !userProfile && !pendingInvitation && !googleRegistrationVerified
   );
 
   const [businessName, setBusinessName] = useState('');

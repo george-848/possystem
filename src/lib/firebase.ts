@@ -163,37 +163,6 @@ function mapAuthProvisionError(error: unknown): Error {
   return error instanceof Error ? error : new Error('Unable to create staff authentication account.');
 }
 
-export function buildVerificationActionCodeSettings() {
-  if (typeof window === 'undefined') return undefined;
-  return {
-    url: `${window.location.origin}/login?verified=1`,
-    handleCodeInApp: false,
-  };
-}
-
-export async function dispatchVerificationEmail(
-  user: import('firebase/auth').User
-): Promise<void> {
-  const settings = buildVerificationActionCodeSettings();
-  if (settings) {
-    try {
-      await sendEmailVerification(user, settings);
-      return;
-    } catch (error) {
-      const code =
-        typeof error === 'object' && error !== null && 'code' in error
-          ? String((error as { code?: unknown }).code)
-          : '';
-      if (code === 'auth/unauthorized-continue-uri' || code === 'auth/invalid-continue-uri') {
-        await sendEmailVerification(user);
-        return;
-      }
-      throw error;
-    }
-  }
-  await sendEmailVerification(user);
-}
-
 export async function provisionStaffAuthUser(params: {
   email: string;
   password: string;
@@ -223,7 +192,7 @@ export async function provisionStaffAuthUser(params: {
     }
 
     try {
-      await dispatchVerificationEmail(cred.user);
+      await sendEmailVerification(cred.user);
       verificationEmailSent = true;
     } catch {
       verificationEmailSent = false;
