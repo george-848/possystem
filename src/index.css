@@ -36,8 +36,8 @@
     font-family: var(--font-sans);
     background-color: #F3F4F6;
     color: #283C50;
-    font-size: 13.5px;
-    line-height: 1.55;
+    font-size: 13.4px;
+    line-height: 1.52;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
@@ -47,7 +47,7 @@
     color: #E7EAF3;
   }
 
-  h1, h2, h3, h4, .font-display {
+  h1, h2, h3, h4, h5, h6, .font-display {
     font-family: var(--font-display);
     letter-spacing: -0.02em;
     text-wrap: balance;
@@ -83,13 +83,248 @@
   }
 }
 
+/* ==========================================================================
+   Hubnet Console Signatures: Icon Swings, 3D Breadcrumb & Compact Surfaces
+   ========================================================================== */
+
+@keyframes hubnetBreadcrumbEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hubnetBreadcrumbIconEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.86) rotate(-6deg);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) rotate(0);
+  }
+}
+
+@keyframes hubnetBreadcrumbTextEnter {
+  from {
+    opacity: 0;
+    transform: translateX(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes hubnetBreadcrum3dSpin {
+  0%, 100% {
+    transform: rotateY(0deg) translateY(0);
+  }
+  25% {
+    transform: rotateY(14deg) translateY(-1.5px);
+  }
+  50% {
+    transform: rotateY(0deg) translateY(-2px);
+  }
+  75% {
+    transform: rotateY(-14deg) translateY(-1px);
+  }
+}
+
+@keyframes hubnetMetricIconFloat {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes hubnetIconSwing {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(12deg);
+  }
+  45% {
+    transform: rotate(-10deg);
+  }
+  70% {
+    transform: rotate(6deg);
+  }
+  85% {
+    transform: rotate(-3deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes hubnetNavIconTap {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  30% {
+    transform: scale(0.82) rotate(-8deg);
+  }
+  58% {
+    transform: scale(1.16) rotate(7deg);
+  }
+  80% {
+    transform: scale(0.96) rotate(-3deg);
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+.hubnet-breadcrumb-header {
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+  box-shadow: 0 6px 16px rgba(31, 60, 93, 0.05);
+  animation: hubnetBreadcrumbEnter 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+html.dark .hubnet-breadcrumb-header {
+  background: rgba(16, 25, 58, 0.65);
+  border-color: rgba(127, 156, 255, 0.18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 20px rgba(0, 0, 0, 0.32);
+}
+
+.hubnet-breadcrumb-home {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 50%;
+  color: #ffffff;
+  background: linear-gradient(145deg, #2d6cdf, #5fa8ff);
+  box-shadow: 0 4px 10px rgba(45, 108, 223, 0.28);
+  animation: hubnetBreadcrumbIconEnter 420ms 60ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease;
+}
+
+.hubnet-breadcrumb-home:hover {
+  transform: translateY(-2px) rotate(-6deg);
+  box-shadow: 0 6px 14px rgba(45, 108, 223, 0.38);
+}
+
+html.dark .hubnet-breadcrumb-home {
+  background: linear-gradient(145deg, #2d6cdf, #7f9cff);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+}
+
+.hubnet-breadcrumb-title {
+  animation: hubnetBreadcrumbTextEnter 340ms 90ms ease-out both;
+}
+
+.hubnet-3d-scene {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 220px;
+}
+
+.hubnet-3d-icon {
+  transform-style: preserve-3d;
+  animation: hubnetBreadcrum3dSpin 4.2s ease-in-out infinite;
+}
+
+.hubnet-metric-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 8px;
+  animation: hubnetMetricIconFloat 3.4s ease-in-out infinite;
+  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.hubnet-metric-icon-delay-1 {
+  animation-delay: 120ms;
+}
+
+.hubnet-metric-icon-delay-2 {
+  animation-delay: 240ms;
+}
+
+.hubnet-metric-icon-delay-3 {
+  animation-delay: 360ms;
+}
+
+.hubnet-icon-swing {
+  transform-origin: top center;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.group:hover .hubnet-icon-swing,
+button:hover > .hubnet-icon-swing,
+a:hover > .hubnet-icon-swing,
+.hubnet-icon-swing:hover {
+  animation: hubnetIconSwing 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.group:hover .hubnet-metric-icon,
+.corp-card-hover:hover .hubnet-metric-icon {
+  animation: hubnetIconSwing 560ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.hubnet-nav-item:active .hubnet-icon-swing {
+  animation: hubnetNavIconTap 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.hubnet-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 6px 16px rgba(31, 60, 93, 0.05);
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html.dark .hubnet-card {
+  background: #182544;
+  border-color: #304667;
+  box-shadow: none;
+}
+
 .corp-card-hover {
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
     box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
     border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
 }
+
 .corp-card-hover:hover {
   transform: translateY(-2px);
+  border-color: #cbd5e1;
+  box-shadow: 0 10px 24px rgba(31, 60, 93, 0.08);
+}
+
+html.dark .corp-card-hover:hover {
+  border-color: #5274ad;
+  background-color: #1c2b4f;
+  box-shadow: none;
+}
+
+.hubnet-card-header {
+  border-bottom: 1px solid #edf1f6;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
+}
+
+html.dark .hubnet-card-header {
+  border-bottom-color: #263257;
+  background: linear-gradient(180deg, #182544 0%, #16233e 100%);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -98,7 +333,8 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
-  .corp-card-hover:hover {
+  .corp-card-hover:hover,
+  .hubnet-breadcrumb-home:hover {
     transform: none;
   }
 }
