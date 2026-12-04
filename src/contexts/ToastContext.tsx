@@ -39,19 +39,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={t.id}
             role="status"
-            className="pointer-events-auto flex items-start gap-3 rounded-lg border border-slate-200 bg-white p-3.5 shadow-lg text-slate-900"
+            className="pointer-events-auto api-glass-card flex items-start gap-3 p-3.5 text-[#1E293B] dark:text-white shadow-lg"
           >
-            {t.type === 'success' && <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />}
-            {t.type === 'error' && <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />}
-            {t.type === 'info' && <Info className="w-5 h-5 text-slate-600 shrink-0 mt-0.5" />}
+            {t.type === 'success' && <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5 hubnet-icon-swing" />}
+            {t.type === 'error' && <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5 hubnet-icon-swing-idle" />}
+            {t.type === 'info' && <Info className="w-5 h-5 text-[#2546D0] dark:text-blue-400 shrink-0 mt-0.5 hubnet-icon-swing" />}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-slate-900">{t.title}</p>
-              {t.message && <p className="text-xs text-slate-600 mt-0.5 break-words">{t.message}</p>}
+              <p className="text-sm font-bold text-[#0F172A] dark:text-white">{t.title}</p>
+              {t.message && <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 break-words">{t.message}</p>}
             </div>
             <button
               type="button"
               onClick={() => dismiss(t.id)}
-              className="text-slate-400 hover:text-slate-600 p-1 rounded"
+              className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg"
               aria-label="Close notification"
             >
               <X className="w-4 h-4" />

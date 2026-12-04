@@ -267,7 +267,7 @@ export async function createStaffUserManually(
     defaultBranchId: string;
     accountStatus?: 'active' | 'suspended';
   }
-): Promise<{ uid: string; verificationEmailSent: boolean }> {
+): Promise<{ uid: string }> {
   const currentAdmin = auth.currentUser;
   if (!currentAdmin) throw new Error('Administrator authentication required.');
 
@@ -299,7 +299,7 @@ export async function createStaffUserManually(
     increment: 1,
   });
 
-  const { uid, verificationEmailSent } = await provisionStaffAuthUser({
+  const { uid } = await provisionStaffAuthUser({
     email: cleanEmail,
     password: data.password,
     displayName: cleanName,
@@ -362,7 +362,7 @@ export async function createStaffUserManually(
     }),
   ]);
 
-  return { uid, verificationEmailSent };
+  return { uid };
 }
 
 export async function sendStaffPasswordReset(email: string): Promise<void> {

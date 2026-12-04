@@ -31,15 +31,15 @@ export class ErrorBoundary extends React.Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#f3f4f6] dark:bg-[#121a2d] flex items-center justify-center p-6">
-          <div className="max-w-lg w-full bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl p-8 shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none">
-            <div className="flex items-center gap-3 text-[#ea4d4d] mb-3">
-              <AlertTriangle className="w-6 h-6 shrink-0" />
-              <h1 className="text-lg font-semibold text-[#283c50] dark:text-[#e7eaf3]">
+        <div className="min-h-screen flex items-center justify-center p-6">
+          <div className="api-glass-card max-w-lg w-full p-8">
+            <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400 mb-3">
+              <AlertTriangle className="w-6 h-6 shrink-0 hubnet-icon-swing-idle" />
+              <h1 className="text-lg font-bold text-[#0F172A] dark:text-white">
                 Application Error Encountered
               </h1>
             </div>
-            <p className="text-sm text-slate-600 dark:text-[#aebbd0] mb-6 break-words">
+            <p className="text-sm text-slate-700 dark:text-slate-300 mb-6 break-words">
               {this.state.errorMessage}
             </p>
             <button
@@ -48,9 +48,9 @@ export class ErrorBoundary extends React.Component<
                 this.setState({ hasError: false, errorMessage: '' });
                 window.location.reload();
               }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#3454d1] text-white text-sm font-medium hover:bg-[#2742b5] transition-colors"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2546D0] text-white text-sm font-semibold hover:bg-[#1C36AD] transition-colors shadow-xs"
             >
-              <RotateCcw className="w-4 h-4" />
+              <RotateCcw className="w-4 h-4 hubnet-icon-swing" />
               Reload Application
             </button>
           </div>

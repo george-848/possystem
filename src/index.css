@@ -2,49 +2,130 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-display: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Hubnet Console Primary Accent Scale (#3454d1 / #2742b5 / #2d6cdf) */
-  --color-indigo-50: #EBEEFA;
-  --color-indigo-100: #DCE8FF;
-  --color-indigo-200: #C6CFF2;
-  --color-indigo-300: #9BB1FF;
-  --color-indigo-400: #7F9CFF;
-  --color-indigo-500: #4D79DF;
-  --color-indigo-600: #3454D1;
-  --color-indigo-700: #2742B5;
-  --color-indigo-800: #1C3A8A;
-  --color-indigo-900: #16265C;
-  --color-indigo-950: #10193A;
+  /* Deep Royal Cobalt Blue Accent Scale (#2546D0) */
+  --color-indigo-50: #E8EEFF;
+  --color-indigo-100: #D2DFFF;
+  --color-indigo-200: #ABC1FF;
+  --color-indigo-300: #7B9CFF;
+  --color-indigo-400: #4F75F7;
+  --color-indigo-500: #2E54E4;
+  --color-indigo-600: #2546D0;
+  --color-indigo-700: #1C36AD;
+  --color-indigo-800: #162B8A;
+  --color-indigo-900: #102069;
+  --color-indigo-950: #091342;
 }
 
 @layer base {
   :root {
-    --font-display: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    /* Fonts */
+    --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+    /* Deep, Clear & High-Contrast Centralized Design Tokens (Light Theme) */
+    --api-primary: #2546D0;
+    --api-primary-hover: #1C36AD;
+    --api-primary-tint: #DCE6FF;
+    --api-secondary: #0E8692;
+    --api-secondary-hover: #0A6B75;
+    --api-accent-gold-bg: #FDE68A;
+    --api-accent-gold-fg: #B45309;
+    --api-accent-slate-bg: #E2E9F4;
+    --api-accent-slate-fg: #1E293B;
+
+    /* Crisp Cool Slate-Blue Canvas so Pure White Cards Pop Clearly */
+    --api-bg-canvas: #E6EDF8;
+    --api-bg-secondary: #FFFFFF;
+    --api-bg-recessed: #EEF3FA;
+    --api-glass-surface: #FFFFFF;
+    --api-glass-solid: #FFFFFF;
+    --api-glass-border: #CBD8EA;
+    --api-hairline: #DAE4F2;
+    --api-hero-gradient: linear-gradient(135deg, #0742A4 0%, #032578 52%, #020E38 100%);
+
+    /* Deep Clear Typography Hierarchy (WCAG AA+) */
+    --api-text-primary: #0F172A;
+    --api-text-body: #1E293B;
+    --api-text-secondary: #475569;
+    --api-text-muted: #64748B;
+
+    --api-success: #059669;
+    --api-warning: #D97706;
+    --api-error: #DC2626;
+
+    --api-radius-card: 18px;
+    --api-radius-pill: 9999px;
+    --api-shadow-glass: 0 6px 20px rgba(15, 23, 42, 0.075), 0 1px 3px rgba(15, 23, 42, 0.05);
+    --api-shadow-elevated: 0 14px 32px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+    --api-shadow-pill: 0 4px 12px rgba(15, 23, 42, 0.09);
+    --api-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
     color-scheme: light;
   }
 
   html.dark {
+    --api-primary: #5B7CFA;
+    --api-primary-hover: #4263EB;
+    --api-primary-tint: rgba(59, 130, 246, 0.24);
+    --api-secondary: #1496A3;
+    --api-secondary-hover: #0E7C87;
+    --api-accent-gold-bg: rgba(245, 158, 11, 0.22);
+    --api-accent-gold-fg: #FCD34D;
+    --api-accent-slate-bg: rgba(30, 41, 59, 0.92);
+    --api-accent-slate-fg: #E2E8F0;
+
+    /* Deep Obsidian-Navy Canvas with Crisp Midnight Card Separation */
+    --api-bg-canvas: #060C1A;
+    --api-bg-secondary: #0D1629;
+    --api-bg-recessed: #0A1120;
+    --api-glass-surface: #111C34;
+    --api-glass-solid: #111C34;
+    --api-glass-border: rgba(96, 165, 250, 0.22);
+    --api-hairline: rgba(148, 163, 184, 0.16);
+    --api-hero-gradient: linear-gradient(135deg, #0B4BB8 0%, #05267A 54%, #020E38 100%);
+
+    --api-text-primary: #F8FAFC;
+    --api-text-body: #E2E8F0;
+    --api-text-secondary: #CBD5E1;
+    --api-text-muted: #94A3B8;
+
+    --api-success: #10B981;
+    --api-warning: #F59E0B;
+    --api-error: #F43F5E;
+
+    --api-shadow-glass: 0 10px 26px rgba(0, 0, 0, 0.42), 0 1px 0 rgba(148, 163, 184, 0.06) inset;
+    --api-shadow-elevated: 0 18px 40px rgba(0, 0, 0, 0.56);
+    --api-shadow-pill: 0 6px 16px rgba(0, 0, 0, 0.36);
+
     color-scheme: dark;
   }
 
   body {
     font-family: var(--font-sans);
-    background-color: #F3F4F6;
-    color: #283C50;
-    font-size: 13.4px;
-    line-height: 1.52;
+    background-color: var(--api-bg-canvas);
+    background-image:
+      radial-gradient(ellipse 75% 45% at 18% 0%, rgba(37, 70, 208, 0.085), transparent 65%),
+      radial-gradient(ellipse 60% 45% at 88% 100%, rgba(14, 134, 146, 0.065), transparent 65%);
+    background-attachment: fixed;
+    color: var(--api-text-primary);
+    font-size: 13.5px;
+    line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
   html.dark body {
-    background-color: #121A2D;
-    color: #E7EAF3;
+    background-color: var(--api-bg-canvas);
+    background-image:
+      radial-gradient(ellipse 75% 45% at 16% 0%, rgba(37, 99, 235, 0.19), transparent 60%),
+      radial-gradient(ellipse 60% 45% at 86% 100%, rgba(14, 150, 163, 0.11), transparent 65%);
+    background-attachment: fixed;
+    color: var(--api-text-primary);
   }
 
   h1, h2, h3, h4, h5, h6, .font-display {
@@ -62,32 +143,38 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #3454D1;
-    outline-offset: 1px;
+    outline: 2px solid var(--api-primary);
+    outline-offset: 2px;
   }
 
-  /* Subtle Hubnet console scrollbars */
+  /* Clean Slate & Cobalt Scrollbars */
   ::-webkit-scrollbar {
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
   }
   ::-webkit-scrollbar-track {
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(117, 135, 167, 0.3);
+    background: rgba(71, 85, 105, 0.34);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(52, 84, 209, 0.48);
+    background: rgba(37, 70, 208, 0.62);
+  }
+  html.dark ::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.3);
+  }
+  html.dark ::-webkit-scrollbar-thumb:hover {
+    background: rgba(91, 124, 250, 0.65);
   }
 }
 
 /* ==========================================================================
-   Hubnet Console Signatures: Icon Swings, 3D Breadcrumb & Compact Surfaces
+   Deep Surfaces, Cobalt Hero Card, Pill Controls & Pendulum Icon Swings
    ========================================================================== */
 
-@keyframes hubnetBreadcrumbEnter {
+@keyframes apiBreadcrumbEnter {
   from {
     opacity: 0;
     transform: translateY(-5px);
@@ -98,10 +185,10 @@
   }
 }
 
-@keyframes hubnetBreadcrumbIconEnter {
+@keyframes apiBreadcrumbIconEnter {
   from {
     opacity: 0;
-    transform: scale(0.86) rotate(-6deg);
+    transform: scale(0.86) rotate(-8deg);
   }
   to {
     opacity: 1;
@@ -109,7 +196,7 @@
   }
 }
 
-@keyframes hubnetBreadcrumbTextEnter {
+@keyframes apiBreadcrumbTextEnter {
   from {
     opacity: 0;
     transform: translateX(7px);
@@ -120,60 +207,87 @@
   }
 }
 
-@keyframes hubnetBreadcrum3dSpin {
+@keyframes apiBreadcrum3dSpin {
   0%, 100% {
-    transform: rotateY(0deg) translateY(0);
+    transform: rotateY(0deg) rotateZ(0deg) translateY(0);
   }
   25% {
-    transform: rotateY(14deg) translateY(-1.5px);
+    transform: rotateY(22deg) rotateZ(-5deg) translateY(-2px);
   }
   50% {
-    transform: rotateY(0deg) translateY(-2px);
+    transform: rotateY(0deg) rotateZ(0deg) translateY(-3px);
   }
   75% {
-    transform: rotateY(-14deg) translateY(-1px);
+    transform: rotateY(-22deg) rotateZ(5deg) translateY(-1.5px);
   }
 }
 
-@keyframes hubnetMetricIconFloat {
+@keyframes apiMetricIconSwing {
   0%, 100% {
-    transform: translateY(0);
+    transform: translateY(0) rotate(0deg);
   }
-  50% {
-    transform: translateY(-3px);
+  20% {
+    transform: translateY(-2px) rotate(6deg);
+  }
+  45% {
+    transform: translateY(-3px) rotate(-5.5deg);
+  }
+  70% {
+    transform: translateY(-1.5px) rotate(3.5deg);
+  }
+  85% {
+    transform: translateY(-0.5px) rotate(-2deg);
   }
 }
 
-@keyframes hubnetIconSwing {
+@keyframes apiIdlePendulumSwing {
+  0%, 54%, 100% {
+    transform: rotate(0deg);
+  }
+  62% {
+    transform: rotate(11deg);
+  }
+  71% {
+    transform: rotate(-9deg);
+  }
+  80% {
+    transform: rotate(5.5deg);
+  }
+  89% {
+    transform: rotate(-3deg);
+  }
+}
+
+@keyframes apiIconSwing {
   0% {
     transform: rotate(0deg);
   }
-  20% {
-    transform: rotate(12deg);
+  18% {
+    transform: rotate(15deg) scale(1.06);
   }
-  45% {
-    transform: rotate(-10deg);
+  38% {
+    transform: rotate(-12deg) scale(1.04);
   }
-  70% {
-    transform: rotate(6deg);
+  58% {
+    transform: rotate(8deg);
   }
-  85% {
-    transform: rotate(-3deg);
+  78% {
+    transform: rotate(-4deg);
   }
   100% {
-    transform: rotate(0deg);
+    transform: rotate(0deg) scale(1);
   }
 }
 
-@keyframes hubnetNavIconTap {
+@keyframes apiNavIconTap {
   0% {
     transform: scale(1) rotate(0deg);
   }
   30% {
-    transform: scale(0.82) rotate(-8deg);
+    transform: scale(0.84) rotate(-10deg);
   }
   58% {
-    transform: scale(1.16) rotate(7deg);
+    transform: scale(1.15) rotate(8deg);
   }
   80% {
     transform: scale(0.96) rotate(-3deg);
@@ -183,47 +297,173 @@
   }
 }
 
-.hubnet-breadcrumb-header {
-  border-radius: 14px;
-  border: 1px solid #e2e8f0;
-  background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
-  box-shadow: 0 6px 16px rgba(31, 60, 93, 0.05);
-  animation: hubnetBreadcrumbEnter 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+/* Crisp High-Contrast Top Header Bar */
+.api-glass-header {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--api-glass-border);
+  box-shadow: 0 3px 14px rgba(15, 23, 42, 0.06);
 }
 
-html.dark .hubnet-breadcrumb-header {
-  background: rgba(16, 25, 58, 0.65);
-  border-color: rgba(127, 156, 255, 0.18);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 8px 20px rgba(0, 0, 0, 0.32);
+html.dark .api-glass-header {
+  background: rgba(13, 22, 41, 0.94);
+  border-bottom-color: rgba(96, 165, 250, 0.2);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.36);
+}
+
+/* Crisp High-Contrast Sidebar */
+.api-glass-sidebar {
+  background: var(--api-bg-secondary);
+  border-right: 1px solid var(--api-glass-border);
+  box-shadow: 3px 0 18px rgba(15, 23, 42, 0.06);
+}
+
+html.dark .api-glass-sidebar {
+  background: #0D1629;
+  border-right-color: rgba(96, 165, 250, 0.2);
+  box-shadow: 3px 0 22px rgba(0, 0, 0, 0.42);
+}
+
+/* Deep Royal Cobalt-to-Navy Hero Card */
+.api-hero-card {
+  background: var(--api-hero-gradient);
+  border-radius: 20px;
+  border: 1px solid rgba(147, 197, 253, 0.28);
+  box-shadow: 0 16px 36px rgba(2, 14, 56, 0.32);
+  color: #FFFFFF;
+}
+
+html.dark .api-hero-card {
+  border-color: rgba(96, 165, 250, 0.32);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.54);
+}
+
+/* Crisp Pure White Card (High Separation Against Slate-Blue Canvas) */
+.api-glass-card,
+.hubnet-card {
+  background: var(--api-glass-surface);
+  border: 1px solid var(--api-glass-border);
+  border-radius: var(--api-radius-card);
+  box-shadow: var(--api-shadow-glass);
+  transition: transform 180ms var(--api-ease),
+    box-shadow 180ms var(--api-ease),
+    border-color 180ms var(--api-ease);
+}
+
+.corp-card-hover {
+  transition: transform 180ms var(--api-ease),
+    box-shadow 180ms var(--api-ease),
+    border-color 180ms var(--api-ease);
+}
+
+.corp-card-hover:hover {
+  transform: translateY(-2px);
+  border-color: #9EB5D8;
+  box-shadow: var(--api-shadow-elevated);
+}
+
+html.dark .corp-card-hover:hover {
+  border-color: rgba(96, 165, 250, 0.42);
+  background: #162340;
+  box-shadow: var(--api-shadow-elevated);
+}
+
+.api-glass-header-strip,
+.hubnet-card-header {
+  border-bottom: 1px solid var(--api-hairline);
+  background: rgba(235, 241, 250, 0.72);
+}
+
+html.dark .api-glass-header-strip,
+html.dark .hubnet-card-header {
+  border-bottom-color: rgba(96, 165, 250, 0.16);
+  background: rgba(15, 26, 49, 0.88);
+}
+
+/* Deep Tinted Rounded-Square Icon Badge */
+.api-medallion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: #DCE6FF;
+  border: 1px solid #BCCDFD;
+}
+
+html.dark .api-medallion {
+  background: rgba(37, 99, 235, 0.24);
+  border-color: rgba(96, 165, 250, 0.34);
+}
+
+/* Crisp Bordered Action Button */
+.api-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: 12px;
+  background: #FFFFFF;
+  border: 1px solid #C7D5E8;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.06);
+  transition: transform 160ms var(--api-ease),
+    background-color 160ms var(--api-ease),
+    border-color 160ms var(--api-ease),
+    box-shadow 160ms var(--api-ease);
+}
+
+.api-pill-btn:hover {
+  background: #F1F6FC;
+  border-color: #9EB5D8;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.09);
+}
+
+html.dark .api-pill-btn {
+  background: #17233D;
+  border-color: rgba(96, 165, 250, 0.28);
+  color: #F8FAFC;
+}
+
+html.dark .api-pill-btn:hover {
+  background: #1F2E50;
+  border-color: rgba(96, 165, 250, 0.46);
+}
+
+/* Breadcrumb Card Strip */
+.hubnet-breadcrumb-header {
+  border-radius: 18px;
+  border: 1px solid var(--api-glass-border);
+  background: var(--api-glass-surface);
+  box-shadow: var(--api-shadow-glass);
+  animation: apiBreadcrumbEnter 280ms var(--api-ease) both;
 }
 
 .hubnet-breadcrumb-home {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 32px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
   border-radius: 50%;
-  color: #ffffff;
-  background: linear-gradient(145deg, #2d6cdf, #5fa8ff);
-  box-shadow: 0 4px 10px rgba(45, 108, 223, 0.28);
-  animation: hubnetBreadcrumbIconEnter 420ms 60ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms ease;
+  color: #FFFFFF;
+  background: linear-gradient(145deg, #3B66F5, #1D3FD1);
+  box-shadow: 0 6px 16px rgba(29, 63, 209, 0.34);
+  animation: apiBreadcrumbIconEnter 400ms 50ms var(--api-ease) both;
+  transition: transform 200ms var(--api-ease), box-shadow 200ms ease;
 }
 
 .hubnet-breadcrumb-home:hover {
-  transform: translateY(-2px) rotate(-6deg);
-  box-shadow: 0 6px 14px rgba(45, 108, 223, 0.38);
+  transform: translateY(-2px) rotate(-8deg);
+  box-shadow: 0 8px 20px rgba(29, 63, 209, 0.44);
 }
 
 html.dark .hubnet-breadcrumb-home {
-  background: linear-gradient(145deg, #2d6cdf, #7f9cff);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  background: linear-gradient(145deg, #5B82FF, #2546D0);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48);
 }
 
 .hubnet-breadcrumb-title {
-  animation: hubnetBreadcrumbTextEnter 340ms 90ms ease-out both;
+  animation: apiBreadcrumbTextEnter 300ms 70ms ease-out both;
 }
 
 .hubnet-3d-scene {
@@ -235,96 +475,75 @@ html.dark .hubnet-breadcrumb-home {
 
 .hubnet-3d-icon {
   transform-style: preserve-3d;
-  animation: hubnetBreadcrum3dSpin 4.2s ease-in-out infinite;
+  animation: apiBreadcrum3dSpin 4.2s ease-in-out infinite;
 }
 
+/* Metric Icons Always Gently Float & Pendulum Swing, Plus Crisp Hover Swing */
 .hubnet-metric-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
-  flex: 0 0 30px;
-  border-radius: 8px;
-  animation: hubnetMetricIconFloat 3.4s ease-in-out infinite;
-  transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  border-radius: 12px;
+  transform-origin: top center;
+  will-change: transform;
+  animation: apiMetricIconSwing 4.2s ease-in-out infinite;
+  transition: transform 220ms var(--api-ease);
 }
 
 .hubnet-metric-icon-delay-1 {
-  animation-delay: 120ms;
+  animation-delay: 280ms;
 }
 
 .hubnet-metric-icon-delay-2 {
-  animation-delay: 240ms;
+  animation-delay: 560ms;
 }
 
 .hubnet-metric-icon-delay-3 {
-  animation-delay: 360ms;
+  animation-delay: 840ms;
 }
 
+/* Interactive Swing Icons (Fixed Descendant Selectors + Pendulum Origin) */
 .hubnet-icon-swing {
+  display: inline-block;
   transform-origin: top center;
-  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+  transition: transform 200ms var(--api-ease);
+}
+
+/* Ambient Periodic Pendulum Swing for Priority Live Icons (Bell, Wallet, Sync Truck, Active Nav) */
+.hubnet-icon-swing-idle {
+  display: inline-block;
+  transform-origin: top center;
+  will-change: transform;
+  animation: apiIdlePendulumSwing 4.4s ease-in-out infinite;
 }
 
 .group:hover .hubnet-icon-swing,
-button:hover > .hubnet-icon-swing,
-a:hover > .hubnet-icon-swing,
-.hubnet-icon-swing:hover {
-  animation: hubnetIconSwing 560ms cubic-bezier(0.22, 1, 0.36, 1);
+button:hover .hubnet-icon-swing,
+button:focus-visible .hubnet-icon-swing,
+a:hover .hubnet-icon-swing,
+a:focus-visible .hubnet-icon-swing,
+[role="button"]:hover .hubnet-icon-swing,
+tr:hover .hubnet-icon-swing,
+.hubnet-icon-swing:hover,
+.group:hover .hubnet-icon-swing-idle,
+button:hover .hubnet-icon-swing-idle,
+a:hover .hubnet-icon-swing-idle {
+  animation: apiIconSwing 620ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .group:hover .hubnet-metric-icon,
 .corp-card-hover:hover .hubnet-metric-icon {
-  animation: hubnetIconSwing 560ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: apiIconSwing 620ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.hubnet-nav-item:active .hubnet-icon-swing {
-  animation: hubnetNavIconTap 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-.hubnet-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  box-shadow: 0 6px 16px rgba(31, 60, 93, 0.05);
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-html.dark .hubnet-card {
-  background: #182544;
-  border-color: #304667;
-  box-shadow: none;
-}
-
-.corp-card-hover {
-  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 180ms cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 180ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-.corp-card-hover:hover {
-  transform: translateY(-2px);
-  border-color: #cbd5e1;
-  box-shadow: 0 10px 24px rgba(31, 60, 93, 0.08);
-}
-
-html.dark .corp-card-hover:hover {
-  border-color: #5274ad;
-  background-color: #1c2b4f;
-  box-shadow: none;
-}
-
-.hubnet-card-header {
-  border-bottom: 1px solid #edf1f6;
-  background: linear-gradient(180deg, #ffffff 0%, #fbfcfe 100%);
-}
-
-html.dark .hubnet-card-header {
-  border-bottom-color: #263257;
-  background: linear-gradient(180deg, #182544 0%, #16233e 100%);
+.hubnet-nav-item:active .hubnet-icon-swing,
+button:active .hubnet-icon-swing,
+a:active .hubnet-icon-swing {
+  animation: apiNavIconTap 460ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -348,6 +567,7 @@ html.dark .hubnet-card-header {
   }
   body {
     background: #FFFFFF !important;
+    background-image: none !important;
     color: #000000 !important;
   }
   body.print-sheet-active > *:not(#ledgerbranch-print-sheet) {

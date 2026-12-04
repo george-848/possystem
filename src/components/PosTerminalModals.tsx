@@ -110,40 +110,42 @@ export function HoldOrderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
       <form
         onSubmit={handleSubmit}
-        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg max-w-md w-full p-5 shadow-xl space-y-4"
+        className="api-glass-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-          <div className="flex items-center gap-2">
-            <PauseCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+        <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="api-medallion w-7 h-7 text-amber-700 dark:text-amber-400">
+              <PauseCircle className="w-3.5 h-3.5 hubnet-icon-swing-idle" />
+            </span>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
               Hold / Park Current Order
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800"
             aria-label="Close hold modal"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
-          <span className="text-slate-600 dark:text-slate-300">
+        <div className="p-3 rounded-xl bg-[#E9EFF8] dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700/80 flex items-center justify-between text-xs">
+          <span className="text-slate-700 dark:text-slate-300 font-medium">
             {itemCount} {itemCount === 1 ? 'item' : 'items'} in cart
           </span>
-          <span className="font-mono font-bold tabular-nums text-slate-900 dark:text-slate-100">
+          <span className="font-mono font-bold tabular-nums text-[#2546D0] dark:text-blue-400">
             {formatMoney(totalMinor, currencySymbol)}
           </span>
         </div>
 
         <div className="space-y-3">
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
               Hold Reference Label
             </label>
             <input
@@ -153,11 +155,11 @@ export function HoldOrderModal({
               onChange={(e) => setLabel(e.target.value)}
               placeholder="e.g. Counter 2, Blue Bag, Ama stepping out"
               maxLength={60}
-              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600"
+              className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
               Order Note (optional)
             </label>
             <input
@@ -166,7 +168,7 @@ export function HoldOrderModal({
               onChange={(e) => setNote(e.target.value)}
               placeholder="Gift wrap, waiting for transfer, etc."
               maxLength={120}
-              className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600"
+              className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
             />
           </div>
         </div>
@@ -175,15 +177,15 @@ export function HoldOrderModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+            className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-[#d97706] hover:bg-[#b45309] text-white rounded-xl whitespace-nowrap shadow-xs transition-colors"
           >
-            <PauseCircle className="w-3.5 h-3.5" />
+            <PauseCircle className="w-3.5 h-3.5 hubnet-icon-swing" />
             Park Order
           </button>
         </div>
@@ -228,12 +230,14 @@ export function HeldOrdersModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg max-w-2xl w-full max-h-[85vh] flex flex-col shadow-xl">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <PauseCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
+      <div className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+        <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="api-medallion w-7 h-7 text-amber-600 dark:text-amber-400">
+              <PauseCircle className="w-3.5 h-3.5" />
+            </span>
+            <h3 className="text-sm font-bold text-[#1E293B] dark:text-white font-display">
               Held / Parked Orders ({heldOrders.length})
             </h3>
           </div>
@@ -242,7 +246,7 @@ export function HeldOrdersModal({
               <button
                 type="button"
                 onClick={onClearAll}
-                className="text-xs font-medium text-rose-600 dark:text-rose-400 hover:underline whitespace-nowrap"
+                className="text-xs font-semibold text-rose-600 dark:text-rose-400 hover:underline whitespace-nowrap"
               >
                 Clear All
               </button>
@@ -250,7 +254,7 @@ export function HeldOrdersModal({
             <button
               type="button"
               onClick={onClose}
-              className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
               aria-label="Close held orders"
             >
               <X className="w-4 h-4" />
@@ -259,15 +263,15 @@ export function HeldOrdersModal({
         </div>
 
         {heldOrders.length > 0 && (
-          <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-800">
+          <div className="px-5 py-3 border-b border-[#DAE4F2] dark:border-slate-800">
             <div className="relative">
-              <Search className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 placeholder="Search held orders by label, customer, or item..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600"
+                className="w-full pl-9 pr-3.5 py-2 text-xs bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
               />
             </div>
           </div>
@@ -277,61 +281,61 @@ export function HeldOrdersModal({
           {filtered.map((order) => (
             <div
               key={order.holdId}
-              className="border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
+              className="border border-[#CBD8EA] dark:border-slate-700/80 bg-[#E9EFF8] dark:bg-[#0A1120] rounded-2xl p-4 space-y-3 hover:border-[#2546D0]/60 transition-colors"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                    <span className="text-sm font-bold text-[#0F172A] dark:text-slate-100">
                       {order.referenceLabel}
                     </span>
-                    <span className="text-[11px] font-mono text-amber-700 dark:text-amber-400 font-medium">
+                    <span className="text-[11px] font-mono text-amber-800 dark:text-amber-400 font-semibold">
                       · {order.itemCount} {order.itemCount === 1 ? 'item' : 'items'}
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-600 dark:text-slate-300 mt-1">
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-sky-600 dark:text-sky-400" />
+                      <Clock className="w-3 h-3 text-[#0E8692] dark:text-cyan-400" />
                       {formatDateTime(order.createdAt)}
                     </span>
                     {order.customerName && (
-                      <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200 font-medium">
-                        <User className="w-3 h-3 text-indigo-500 dark:text-indigo-400" />
+                      <span className="inline-flex items-center gap-1 text-slate-800 dark:text-slate-100 font-semibold">
+                        <User className="w-3 h-3 text-[#2546D0] dark:text-blue-400" />
                         {order.customerName}
                       </span>
                     )}
                     <span>Cashier: {order.cashierName}</span>
                   </div>
                   {order.orderNote && (
-                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1.5 bg-slate-50 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700 rounded px-2.5 py-1">
+                    <p className="text-xs text-slate-700 dark:text-slate-200 mt-1.5 bg-white dark:bg-slate-800/90 border border-[#CBD8EA] dark:border-slate-700 rounded-lg px-2.5 py-1">
                       Note: {order.orderNote}
                     </p>
                   )}
                 </div>
                 <div className="text-right">
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Est. Total</p>
-                  <p className="text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">Est. Total</p>
+                  <p className="text-base font-bold font-mono tabular-nums text-[#059669] dark:text-emerald-400">
                     {formatMoney(order.totalMinor, currencySymbol)}
                   </p>
                 </div>
               </div>
 
-              <div className="bg-slate-50 dark:bg-slate-800/70 rounded-lg p-2.5 text-xs text-slate-600 dark:text-slate-300 space-y-1">
+              <div className="bg-white dark:bg-slate-800/80 rounded-xl p-2.5 text-xs text-slate-700 dark:text-slate-200 space-y-1 border border-[#DAE4F2] dark:border-slate-700/70">
                 {order.items.slice(0, 4).map((item) => (
                   <div key={item.productId} className="flex items-center justify-between gap-2">
                     <span className="truncate">
-                      <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">
+                      <span className="font-mono font-semibold text-[#0F172A] dark:text-slate-100">
                         {item.quantity}×
                       </span>{' '}
                       {item.productName}
                     </span>
-                    <span className="font-mono tabular-nums text-slate-700 dark:text-slate-200 shrink-0">
+                    <span className="font-mono tabular-nums text-slate-800 dark:text-slate-100 shrink-0 font-semibold">
                       {formatMoney(item.unitPriceMinor * item.quantity, currencySymbol)}
                     </span>
                   </div>
                 ))}
                 {order.items.length > 4 && (
-                  <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
                     +{order.items.length - 4} more line item(s)
                   </p>
                 )}
@@ -341,9 +345,9 @@ export function HeldOrdersModal({
                 <button
                   type="button"
                   onClick={() => onDiscard(order.holdId)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-100/70 dark:hover:bg-rose-950/50 rounded-lg whitespace-nowrap"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3.5 h-3.5 hubnet-icon-swing" />
                   Discard
                 </button>
                 <div className="flex items-center gap-2">
@@ -351,16 +355,16 @@ export function HeldOrdersModal({
                     <button
                       type="button"
                       onClick={() => onResume(order, 'merge')}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                      className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
                     >
-                      <Layers className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                      <Layers className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                       Merge Into Cart
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => onResume(order, 'replace')}
-                    className="px-3.5 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg whitespace-nowrap"
+                    className="px-4 py-1.5 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl whitespace-nowrap shadow-xs transition-colors"
                   >
                     {hasActiveCart ? 'Replace Cart & Resume' : 'Resume Order'}
                   </button>
@@ -370,7 +374,7 @@ export function HeldOrdersModal({
           ))}
 
           {filtered.length === 0 && (
-            <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="py-10 text-center text-xs font-medium text-slate-600 dark:text-slate-300">
               {heldOrders.length === 0
                 ? 'No orders are currently held at this branch.'
                 : 'No held orders match your search.'}
@@ -414,78 +418,80 @@ export function RecentReceiptsModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg max-w-2xl w-full max-h-[85vh] flex flex-col shadow-xl">
-        <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Receipt className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
+      <div className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+        <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span className="api-medallion w-7 h-7 text-[#2546D0] dark:text-blue-400">
+              <Receipt className="w-3.5 h-3.5 hubnet-icon-swing-idle" />
+            </span>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
               Recent Branch Receipts ({sales.length})
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800"
             aria-label="Close recent receipts"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="px-5 py-3 border-b border-slate-100 dark:border-slate-800">
+        <div className="px-5 py-3 border-b border-[#DAE4F2] dark:border-slate-800">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Search receipt #, customer, or cashier..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600"
+              className="w-full pl-9 pr-3.5 py-2 text-xs bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
             />
           </div>
         </div>
 
-        <div className="overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800 flex-1">
+        <div className="overflow-y-auto divide-y divide-[#DAE4F2] dark:divide-slate-800 flex-1">
           {filteredSales.map((s) => (
             <div
               key={s.saleId}
-              className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50 dark:hover:bg-slate-800/60"
+              className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-[#E9EFF8] dark:hover:bg-slate-800/50 transition-colors"
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  <span className="font-mono text-xs font-bold text-[#0F172A] dark:text-white">
                     {s.transactionNumber}
                   </span>
                   <span
-                    className={`text-[11px] font-medium capitalize ${
+                    className={`text-[11px] font-semibold capitalize ${
                       s.saleStatus === 'completed'
-                        ? 'text-emerald-700 dark:text-emerald-400'
+                        ? 'text-[#059669] dark:text-emerald-400'
                         : 'text-rose-700 dark:text-rose-400'
                     }`}
                   >
                     · {s.saleStatus.replace('_', ' ')}
                   </span>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 capitalize">
+                  <span className="text-[11px] text-slate-600 dark:text-slate-300 capitalize">
                     · {s.paymentMethod.replace('_', ' ')}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                   {formatDateTime(s.createdAt)} · {s.customerName || 'Walk-in'} · Cashier:{' '}
                   {s.cashierName || 'Staff'} · {s.itemCount} item(s)
                 </p>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                <span className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                <span className="text-sm font-bold font-mono tabular-nums text-[#0F172A] dark:text-white">
                   {formatMoney(s.totalMinor, currencySymbol)}
                 </span>
                 <button
                   type="button"
                   disabled={loadingSaleId === s.saleId}
                   onClick={() => onSelectSale(s)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 whitespace-nowrap disabled:opacity-50"
+                  className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap disabled:opacity-50"
                 >
-                  <Printer className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                  <Printer className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                   {loadingSaleId === s.saleId ? 'Loading...' : 'Reprint'}
                 </button>
               </div>
@@ -493,7 +499,7 @@ export function RecentReceiptsModal({
           ))}
 
           {filteredSales.length === 0 && (
-            <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+            <div className="py-10 text-center text-xs font-medium text-slate-600 dark:text-slate-300">
               No recent receipts match your search for this branch.
             </div>
           )}
@@ -519,19 +525,21 @@ export function ShiftDrawerModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg max-w-md w-full p-5 shadow-xl space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-          <div className="flex items-center gap-2">
-            <Wallet className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+      <div className="api-glass-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+        <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="api-medallion w-7 h-7 text-amber-700 dark:text-amber-400">
+              <Wallet className="w-3.5 h-3.5 hubnet-icon-swing-idle" />
+            </span>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
               Shift Cash Drawer
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            className="p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800"
             aria-label="Close shift drawer modal"
           >
             <X className="w-4 h-4" />
@@ -540,43 +548,43 @@ export function ShiftDrawerModal({
 
         {session ? (
           <div className="space-y-3 text-xs">
-            <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 flex items-center justify-between">
-              <span className="text-emerald-900 dark:text-emerald-200 font-medium">
+            <div className="p-3.5 rounded-xl bg-[#DCE6FF] dark:bg-blue-950/50 border border-[#9DB6FA] dark:border-blue-800/60 flex items-center justify-between">
+              <span className="text-[#1C36AD] dark:text-blue-200 font-bold">
                 Expected Drawer Balance
               </span>
-              <span className="text-lg font-bold font-mono tabular-nums text-emerald-800 dark:text-emerald-300">
+              <span className="text-lg font-extrabold font-mono tabular-nums text-[#1C36AD] dark:text-blue-200">
                 {formatMoney(session.expectedClosingBalanceMinor, currencySymbol)}
               </span>
             </div>
 
-            <div className="border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800">
-              <div className="px-3 py-2 flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Opened At</span>
-                <span className="text-slate-800 dark:text-slate-200 font-medium">
+            <div className="border border-[#CBD8EA] dark:border-slate-700/80 bg-[#E9EFF8] dark:bg-[#0A1120] rounded-xl divide-y divide-[#DAE4F2] dark:divide-slate-800">
+              <div className="px-3.5 py-2.5 flex justify-between">
+                <span className="text-slate-600 dark:text-slate-300 font-medium">Opened At</span>
+                <span className="text-[#0F172A] dark:text-white font-semibold">
                   {formatDateTime(session.openedAt)}
                 </span>
               </div>
-              <div className="px-3 py-2 flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Opening Float</span>
-                <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200">
+              <div className="px-3.5 py-2.5 flex justify-between">
+                <span className="text-slate-600 dark:text-slate-300 font-medium">Opening Float</span>
+                <span className="font-mono tabular-nums text-[#0F172A] dark:text-white font-semibold">
                   {formatMoney(session.openingBalanceMinor, currencySymbol)}
                 </span>
               </div>
-              <div className="px-3 py-2 flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Cash Sales</span>
-                <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-medium">
+              <div className="px-3.5 py-2.5 flex justify-between">
+                <span className="text-slate-600 dark:text-slate-300 font-medium">Cash Sales</span>
+                <span className="font-mono tabular-nums text-[#059669] dark:text-emerald-400 font-bold">
                   +{formatMoney(session.cashSalesMinor, currencySymbol)}
                 </span>
               </div>
-              <div className="px-3 py-2 flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Cash Refunds</span>
-                <span className="font-mono tabular-nums text-rose-700 dark:text-rose-400">
+              <div className="px-3.5 py-2.5 flex justify-between">
+                <span className="text-slate-600 dark:text-slate-300 font-medium">Cash Refunds</span>
+                <span className="font-mono tabular-nums text-rose-700 dark:text-rose-400 font-semibold">
                   -{formatMoney(session.cashRefundsMinor, currencySymbol)}
                 </span>
               </div>
-              <div className="px-3 py-2 flex justify-between">
-                <span className="text-slate-500 dark:text-slate-400">Deposits / Withdrawals</span>
-                <span className="font-mono tabular-nums text-slate-700 dark:text-slate-300">
+              <div className="px-3.5 py-2.5 flex justify-between">
+                <span className="text-slate-600 dark:text-slate-300 font-medium">Deposits / Withdrawals</span>
+                <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200 font-semibold">
                   +{formatMoney(session.cashDepositsMinor, currencySymbol)} / -
                   {formatMoney(session.cashWithdrawalsMinor, currencySymbol)}
                 </span>
@@ -584,7 +592,7 @@ export function ShiftDrawerModal({
             </div>
           </div>
         ) : (
-          <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200">
+          <div className="p-4 rounded-xl bg-amber-100/80 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 text-xs text-amber-950 dark:text-amber-100">
             No active cash drawer session is open for your account at <strong>{branchName}</strong>.
           </div>
         )}
@@ -593,14 +601,14 @@ export function ShiftDrawerModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+            className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
           >
             Close
           </button>
           <Link
             to="/cash-register"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-semibold bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-700 text-white rounded-lg whitespace-nowrap"
+            className="px-4 py-2 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl whitespace-nowrap shadow-xs transition-colors"
           >
             Manage Cash Register
           </Link>
@@ -669,41 +677,43 @@ export function SupervisorPinModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4">
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg max-w-sm w-full p-5 shadow-xl space-y-4"
+        className="api-glass-card rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4"
       >
-        <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
+        <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center gap-2.5">
+            <span className="api-medallion w-7 h-7 text-amber-600 dark:text-amber-400">
+              <ShieldCheck className="w-3.5 h-3.5" />
+            </span>
+            <h3 className="text-sm font-bold text-[#1E293B] dark:text-white font-display">{title}</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
             aria-label="Close PIN modal"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <p className="text-xs text-slate-600 dark:text-slate-300">{subtitle}</p>
+        <p className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>
 
         {!pinHash && (
-          <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-200">
+          <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-[11px] text-amber-800 dark:text-amber-200">
             No Supervisor Override PIN has been set yet. Configure one under{' '}
             <strong>Settings → Receipt, Payment &amp; Limits</strong>.
           </div>
         )}
 
         <div>
-          <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
             Supervisor PIN
           </label>
           <div className="relative">
-            <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="password"
               inputMode="numeric"
@@ -712,13 +722,13 @@ export function SupervisorPinModal({
               onChange={(e) => setPin(e.target.value)}
               placeholder="••••"
               maxLength={20}
-              className="w-full pl-8 pr-3 py-2 text-sm font-mono tracking-widest bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600"
+              className="w-full pl-9 pr-3.5 py-2 text-sm font-mono tracking-widest bg-white dark:bg-[#0F172A] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
             />
           </div>
         </div>
 
         {error && (
-          <p className="text-xs text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded px-2.5 py-1.5">
+          <p className="text-xs text-rose-700 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl px-3 py-1.5">
             {error}
           </p>
         )}
@@ -727,14 +737,14 @@ export function SupervisorPinModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+            className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={checking || !pinHash}
-            className="px-4 py-2 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg disabled:opacity-50 whitespace-nowrap"
+            className="px-4 py-2 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl disabled:opacity-50 whitespace-nowrap shadow-xs transition-colors"
           >
             {checking ? 'Verifying...' : 'Authorize Override'}
           </button>

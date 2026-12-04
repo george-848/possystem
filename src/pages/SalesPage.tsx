@@ -66,32 +66,40 @@ export function SalesPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
-            Sales &amp; Receipt Ledger
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Inspect completed transactions, print thermal receipts, and export PDF copies
-          </p>
+        <div className="flex items-center gap-3">
+          <span className="api-medallion w-10 h-10 text-[#2546D0] dark:text-blue-400 shrink-0">
+            <ReceiptText className="w-5 h-5 hubnet-icon-swing-idle" />
+          </span>
+          <div>
+            <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
+              Sales &amp; Receipt Ledger
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Inspect completed transactions, print thermal receipts, and export PDF copies
+            </p>
+          </div>
+        </div>
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-white dark:bg-[#111C34] border border-[#CBD8EA] dark:border-slate-700/80 text-xs font-bold text-[#0F172A] dark:text-white font-mono tabular-nums shadow-xs">
+          {filteredSales.length} receipt{filteredSales.length === 1 ? '' : 's'}
         </div>
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex flex-wrap items-center gap-2.5">
+      <div className="api-glass-card p-3 flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-emerald-600 dark:text-emerald-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#2546D0] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search receipt number, cashier, or customer..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+            className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
           />
         </div>
         {isSuperAdmin && (
           <select
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
-            className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+            className="px-3.5 py-2 text-xs font-semibold rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
           >
             <option value="active">Active Branch Only</option>
             <option value="all">All Branches</option>
@@ -104,55 +112,55 @@ export function SalesPage() {
         )}
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+      <div className="api-glass-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <thead className="api-glass-header-strip text-xs text-slate-700 dark:text-slate-200">
               <tr>
-                <th className="text-left px-4 py-2.5 font-medium">Receipt No.</th>
-                <th className="text-left px-4 py-2.5 font-medium">Date</th>
-                <th className="text-left px-4 py-2.5 font-medium">Branch</th>
-                <th className="text-left px-4 py-2.5 font-medium">Cashier</th>
-                <th className="text-left px-4 py-2.5 font-medium">Customer</th>
-                <th className="text-left px-4 py-2.5 font-medium">Payment</th>
-                <th className="text-left px-4 py-2.5 font-medium">Status</th>
-                <th className="text-right px-4 py-2.5 font-medium">Total</th>
-                <th className="text-right px-4 py-2.5 font-medium">Receipt</th>
+                <th className="text-left px-4 py-3 font-semibold">Receipt No.</th>
+                <th className="text-left px-4 py-3 font-semibold">Date</th>
+                <th className="text-left px-4 py-3 font-semibold">Branch</th>
+                <th className="text-left px-4 py-3 font-semibold">Cashier</th>
+                <th className="text-left px-4 py-3 font-semibold">Customer</th>
+                <th className="text-left px-4 py-3 font-semibold">Payment</th>
+                <th className="text-left px-4 py-3 font-semibold">Status</th>
+                <th className="text-right px-4 py-3 font-semibold">Total</th>
+                <th className="text-right px-4 py-3 font-semibold">Receipt</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
               {filteredSales.map((s) => (
-                <tr key={s.saleId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                  <td className="px-4 py-2.5 font-mono text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <tr key={s.saleId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                  <td className="px-4 py-2.5 font-mono text-xs font-bold text-[#0F172A] dark:text-white">
                     {s.transactionNumber}
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-slate-500 dark:text-slate-400">
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-300">
                     {formatDateTime(s.createdAt)}
                   </td>
-                  <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">
+                  <td className="px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300">
                     {branchMap.get(s.branchId)?.branchCode || s.branchId}
                   </td>
-                  <td className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-300">
+                  <td className="px-4 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-200">
                     {s.cashierName || 'Staff'}
                   </td>
-                  <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">
+                  <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300">
                     {s.customerName || 'Walk-in'}
                   </td>
-                  <td className="px-4 py-2.5 text-xs capitalize text-slate-600 dark:text-slate-400">
+                  <td className="px-4 py-2.5 text-xs capitalize text-slate-600 dark:text-slate-300">
                     {s.paymentMethod.replace('_', ' ')}
                   </td>
                   <td className="px-4 py-2.5 text-xs capitalize">
                     <span
-                      className={
+                      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
                         s.saleStatus === 'completed'
-                          ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                          : 'text-amber-700 dark:text-amber-400 font-medium'
-                      }
+                          ? 'bg-[#D1FAE5] dark:bg-emerald-950/60 text-[#065F46] dark:text-emerald-300'
+                          : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                      }`}
                     >
                       {s.saleStatus.replace('_', ' ')}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs font-bold tabular-nums text-[#0F172A] dark:text-white">
                     {formatMoney(s.totalMinor, sym)}
                   </td>
                   <td className="px-4 py-2.5 text-right">
@@ -160,17 +168,17 @@ export function SalesPage() {
                       <button
                         type="button"
                         onClick={() => void handleOpenReceipt(s)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                        className="api-pill-btn px-3 py-1 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
                       >
-                        <ReceiptText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                        <ReceiptText className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                         View
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleDirectPrintReceipt(s)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 text-xs font-medium text-white hover:bg-emerald-700"
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-xs font-semibold text-white shadow-xs transition-colors"
                       >
-                        <Printer className="w-3.5 h-3.5" />
+                        <Printer className="w-3.5 h-3.5 hubnet-icon-swing" />
                         Print
                       </button>
                     </div>
@@ -179,7 +187,7 @@ export function SalesPage() {
               ))}
               {filteredSales.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <td colSpan={9} className="px-4 py-10 text-center text-xs font-medium text-slate-600 dark:text-slate-300">
                     No sales records match the current filters.
                   </td>
                 </tr>

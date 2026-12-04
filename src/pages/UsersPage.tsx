@@ -106,7 +106,6 @@ export default function UsersPage() {
     roleName: string;
     branchSummary: string;
     accountStatus: 'active' | 'suspended';
-    verificationEmailSent: boolean;
   } | null>(null);
 
   const [shareModal, setShareModal] = useState<{
@@ -244,7 +243,7 @@ export default function UsersPage() {
         ? newDefaultBranchId
         : newBranchIds[0];
 
-      const { verificationEmailSent } = await createStaffUserManually(organization.organizationId, {
+      await createStaffUserManually(organization.organizationId, {
         fullName: newFullName.trim(),
         email: cleanEmail,
         phone: newPhone.trim() || undefined,
@@ -266,7 +265,6 @@ export default function UsersPage() {
         roleName,
         branchSummary,
         accountStatus: newAccountStatus,
-        verificationEmailSent,
       });
       notify('success', 'Staff Account Created', `${newFullName.trim()} can now sign in with their email & password.`);
     } catch (err) {
@@ -1086,12 +1084,6 @@ export default function UsersPage() {
                 </span>
               </div>
             </div>
-
-            {createdCredentialsModal.verificationEmailSent && (
-              <p className="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
-                A verification email was also dispatched, though this user can sign in immediately with email &amp; password.
-              </p>
-            )}
 
             <div className="flex items-center justify-end gap-2 mt-5">
               <button

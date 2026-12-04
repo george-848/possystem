@@ -29,9 +29,9 @@ export function PWAInstallButton() {
       onClick={handleInstall}
       disabled={installing}
       title="Install offline-ready desktop or mobile POS app"
-      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 text-xs font-medium hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition-colors cursor-pointer disabled:opacity-60"
+      className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2546D0] dark:text-blue-300 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
     >
-      <Download className="w-3.5 h-3.5" />
+      <Download className="w-3.5 h-3.5 hubnet-icon-swing" />
       <span>{installing ? 'Installing...' : 'Install App'}</span>
     </button>
   );
@@ -64,10 +64,10 @@ export function OfflineSyncBanner({
 
   return (
     <div
-      className={`border-b px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 ${
+      className={`mx-3 lg:mx-5 mt-3 rounded-xl border px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 shadow-xs ${
         !isOnline
-          ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200'
-          : 'bg-indigo-50 dark:bg-indigo-950/60 border-indigo-200 dark:border-indigo-800/70 text-indigo-900 dark:text-indigo-200'
+          ? 'bg-amber-100/85 dark:bg-amber-950/65 border-amber-300 dark:border-amber-700/70 text-amber-950 dark:text-amber-100'
+          : 'bg-[#DCE6FF] dark:bg-blue-950/60 border-[#AFC4FF] dark:border-blue-700/60 text-[#1C36AD] dark:text-blue-100'
       }`}
     >
       <div className="flex items-center gap-2 font-medium">

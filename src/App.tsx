@@ -53,10 +53,10 @@ function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
   const { isPlatformAdmin } = useEntitlements();
   if (!isPlatformAdmin) {
     return (
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 max-w-lg mx-auto mt-10 text-center">
+      <div className="api-glass-card p-8 max-w-lg mx-auto mt-10 text-center">
         <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Platform Admin Access Required</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+        <h2 className="text-base font-bold text-[#1E293B] dark:text-white">Platform Admin Access Required</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Only authorized platform administrators may access the SaaS control plane.
         </p>
       </div>
@@ -75,18 +75,18 @@ function BusinessCreatorRoute({ children }: { children: React.ReactNode }) {
 
   if (!isOwner) {
     return (
-      <div className="min-h-screen bg-[#f3f4f6] dark:bg-[#121a2d] flex items-center justify-center p-6">
-        <div className="bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl p-8 max-w-lg w-full text-center shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none">
-          <ShieldAlert className="w-10 h-10 text-[#ea4d4d] mx-auto mb-3" />
-          <h2 className="text-base font-bold text-[#283c50] dark:text-[#e7eaf3]">
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="api-glass-card p-8 max-w-lg w-full text-center">
+          <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
+          <h2 className="text-base font-bold text-[#1E293B] dark:text-white">
             Business Owner Access Required
           </h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
             Only Business Owners (Super Admins) or Platform Administrators can create a new business.
           </p>
           <Link
             to="/dashboard"
-            className="inline-flex items-center justify-center mt-5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors"
+            className="inline-flex items-center justify-center mt-5 px-5 py-2.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold transition-colors shadow-xs"
           >
             Return to Dashboard
           </Link>
@@ -107,10 +107,10 @@ function PermissionRoute({
   const { hasPermission } = useAuth();
   if (!hasPermission(permission)) {
     return (
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 max-w-lg mx-auto mt-10 text-center">
+      <div className="api-glass-card p-8 max-w-lg mx-auto mt-10 text-center">
         <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">Access Restricted</h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
+        <h2 className="text-base font-bold text-[#1E293B] dark:text-white">Access Restricted</h2>
+        <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Your role or permission overrides do not grant access to this module (
           <code className="font-mono text-xs">{permission}</code>).
         </p>
@@ -134,49 +134,44 @@ function AppRoutes() {
     userProfile,
     userRole,
     pendingInvitation,
-    isEmailVerified,
     isBootstrapEmail,
   } = useAuth();
   const { deploymentMode } = useEntitlements();
 
   if (!authReady || (firebaseUser && (loadingProfile || loadingRole))) {
     return (
-      <div className="min-h-screen bg-[#f3f4f6] dark:bg-[#121a2d] flex items-center justify-center p-6">
-        <div className="bg-white dark:bg-[#182544] border border-[#e2e8f0] dark:border-[#304667] rounded-xl px-6 py-5 text-sm font-medium text-[#283c50] dark:text-[#e7eaf3] shadow-[0_6px_16px_rgba(31,60,93,0.05)] dark:shadow-none">
-          Verifying session and branch access policies...
+      <div className="min-h-screen flex items-center justify-center p-6">
+        <div className="api-glass-card px-6 py-5 text-sm font-medium text-[#0F172A] dark:text-white flex items-center gap-3">
+          <span className="w-2.5 h-2.5 rounded-full bg-[#2546D0] dark:bg-blue-400 animate-ping" />
+          <span>Verifying session and branch access policies...</span>
         </div>
       </div>
     );
   }
 
-  // Unauthenticated or email-unverified routes
-  if (!firebaseUser || !isEmailVerified) {
+  // Unauthenticated routes
+  if (!firebaseUser) {
     return (
       <Routes>
         <Route path="/shop/:orgId" element={<PublicShopPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/auth/action" element={<LoginPage />} />
-        <Route path="/verify-email" element={<LoginPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="*" element={<RedirectToLoginWithSearch />} />
       </Routes>
     );
   }
 
-  // Invited / Uninvited / Suspended / Verified new-owner setup guard
+  // Invited / Uninvited / Suspended / New-owner setup guard
   if (!userProfile || userProfile.accountStatus !== 'active' || !userRole) {
     const canAccessSetup =
       !userProfile &&
       !pendingInvitation &&
-      isEmailVerified &&
       (deploymentMode === 'shared' || isBootstrapEmail);
 
     return (
       <Routes>
         <Route path="/shop/:orgId" element={<PublicShopPage />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/auth/action" element={<LoginPage />} />
-        <Route path="/verify-email" element={<LoginPage />} />
         {canAccessSetup && <Route path="/setup" element={<OrganizationSetupPage />} />}
         <Route path="*" element={<RedirectToLoginWithSearch />} />
       </Routes>

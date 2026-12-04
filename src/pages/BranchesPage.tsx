@@ -232,8 +232,8 @@ export default function BranchesPage() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">Branch Network &amp; POS Terminals</h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">Branch Network &amp; POS Terminals</h2>
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             Configure retail outlets, registered POS counter terminals, operating hours, and branch status.
           </p>
         </div>
@@ -242,9 +242,9 @@ export default function BranchesPage() {
             type="button"
             disabled={!branchQuotaAllowed}
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
             Register Branch
           </button>
         )}
@@ -267,15 +267,15 @@ export default function BranchesPage() {
           return (
             <div
               key={b.branchId}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 flex flex-col justify-between gap-3"
+              className="api-glass-card corp-card-hover p-4 flex flex-col justify-between gap-3 group"
             >
               <div>
                 <div className="flex items-start justify-between gap-2 mb-2.5">
                   <div>
-                    <span className="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                    <span className="text-xs font-mono font-bold text-[#0E8692] dark:text-cyan-400">
                       {b.branchCode}
                     </span>
-                    <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{b.branchName}</h3>
+                    <h3 className="text-base font-bold text-[#0F172A] dark:text-slate-100">{b.branchName}</h3>
                   </div>
                   <span
                     className={`text-xs font-semibold capitalize ${
@@ -288,59 +288,59 @@ export default function BranchesPage() {
                   </span>
                 </div>
 
-                <div className="space-y-1.5 text-xs text-slate-600 dark:text-slate-400">
+                <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-300">
                   <p className="flex items-center gap-1.5">
-                    <MapPin className="w-3.5 h-3.5 text-rose-500 dark:text-rose-400 shrink-0" />
+                    <MapPin className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400 shrink-0 hubnet-icon-swing" />
                     <span className="truncate">
                       {[b.address, b.city, b.region].filter(Boolean).join(', ') || 'No address set'}
                     </span>
                   </p>
                   <p className="flex items-center gap-1.5 font-mono">
-                    <Phone className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <Phone className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0 hubnet-icon-swing" />
                     <span>{b.contactNumber || '—'}</span>
                   </p>
                   <p className="flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <Clock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0 hubnet-icon-swing" />
                     <span>{b.operatingHours || 'Hours not set'}</span>
                   </p>
                   <p className="flex items-center gap-1.5">
-                    <Store className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+                    <Store className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 shrink-0 hubnet-icon-swing" />
                     <span>Manager: {b.managerName || 'Unassigned'}</span>
                   </p>
                   <p className="flex items-start gap-1.5">
-                    <Warehouse className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
-                    <span className="text-slate-600 dark:text-slate-400 leading-snug">
+                    <Warehouse className="w-3.5 h-3.5 text-[#0E8692] dark:text-cyan-400 shrink-0 mt-0.5 hubnet-icon-swing" />
+                    <span className="text-slate-700 dark:text-slate-300 leading-snug">
                       Zones: {getBranchStorageLocations(b).join(' · ')}
                     </span>
                   </p>
                 </div>
               </div>
 
-              <div className="border-t border-slate-100 dark:border-slate-800 pt-3 grid grid-cols-3 gap-2 text-xs">
+              <div className="border-t border-[#DAE4F2] dark:border-slate-800 pt-3 grid grid-cols-3 gap-2 text-xs">
                 <div>
-                  <p className="text-slate-500 dark:text-slate-400">Catalog SKUs</p>
-                  <p className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                  <p className="text-slate-600 dark:text-slate-300 font-medium">Catalog SKUs</p>
+                  <p className="font-mono font-bold text-[#0F172A] dark:text-slate-100 tabular-nums">
                     {stats.skuCount}
                   </p>
                 </div>
                 <div>
-                  <p className="text-slate-500 dark:text-slate-400">Gross Sales ({stats.salesCount})</p>
-                  <p className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                  <p className="text-slate-600 dark:text-slate-300 font-medium">Gross Sales ({stats.salesCount})</p>
+                  <p className="font-mono font-bold text-[#0F172A] dark:text-slate-100 tabular-nums">
                     {formatMoney(stats.salesTotal, currency)}
                   </p>
                 </div>
                 <div>
-                  <p className="text-slate-500 dark:text-slate-400">Stock Cost Value</p>
-                  <p className="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
+                  <p className="text-slate-600 dark:text-slate-300 font-medium">Stock Cost Value</p>
+                  <p className="font-mono font-bold text-[#0F172A] dark:text-slate-100 tabular-nums">
                     {formatMoney(stats.stockValue, currency)}
                   </p>
                 </div>
               </div>
 
-              <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2">
+              <div className="border-t border-[#DAE4F2] dark:border-slate-800 pt-3 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300 inline-flex items-center gap-1.5">
-                    <Monitor className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                  <span className="font-semibold text-[#0F172A] dark:text-slate-200 inline-flex items-center gap-1.5">
+                    <Monitor className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                     POS Terminals (
                     {terminals.filter((t) => t.branchId === b.branchId && t.status === 'active').length}
                     )
@@ -354,7 +354,7 @@ export default function BranchesPage() {
                         setTerminalName('');
                         setTerminalDeviceLabel('');
                       }}
-                      className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium disabled:opacity-40"
+                      className="text-[#2546D0] dark:text-blue-400 hover:underline font-semibold disabled:opacity-40"
                     >
                       + Add Terminal
                     </button>
@@ -366,11 +366,11 @@ export default function BranchesPage() {
                     .map((t) => (
                       <div
                         key={t.terminalId}
-                        className="flex items-center justify-between text-xs bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5"
+                        className="flex items-center justify-between text-xs bg-[#E9EFF8] dark:bg-slate-800/80 border border-[#CBD8EA] dark:border-slate-700 rounded-lg px-2.5 py-1.5"
                       >
                         <div className="min-w-0">
-                          <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">{t.terminalCode}</span>
-                          <span className="text-slate-600 dark:text-slate-400 ml-1.5 truncate">{t.name}</span>
+                          <span className="font-mono font-bold text-[#0F172A] dark:text-slate-100">{t.terminalCode}</span>
+                          <span className="text-slate-700 dark:text-slate-300 ml-1.5 truncate">{t.name}</span>
                         </div>
                         {canManage && (
                           <button
@@ -379,7 +379,7 @@ export default function BranchesPage() {
                             className={`text-[11px] font-semibold shrink-0 ml-2 ${
                               t.status === 'active'
                                 ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-rose-600 dark:text-rose-400'
+                                : 'text-rose-700 dark:text-rose-400'
                             }`}
                           >
                             {t.status === 'active' ? 'Active' : 'Suspended'}
@@ -388,30 +388,30 @@ export default function BranchesPage() {
                       </div>
                     ))}
                   {terminals.filter((t) => t.branchId === b.branchId).length === 0 && (
-                    <p className="text-[11px] text-slate-400 dark:text-slate-500">No terminals registered yet.</p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400">No terminals registered yet.</p>
                   )}
                 </div>
               </div>
 
               {(canEdit || canManage) && (
-                <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#DAE4F2] dark:border-slate-800">
                   {canEdit && (
                     <button
                       type="button"
                       onClick={() => openEditModal(b)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
                     >
-                      <Edit2 className="w-3.5 h-3.5" /> Edit
+                      <Edit2 className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" /> Edit
                     </button>
                   )}
                   {canManage && (
                     <button
                       type="button"
                       onClick={() => setConfirmToggle(b)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
                         b.status === 'active'
-                          ? 'border-rose-200 dark:border-rose-800/70 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
-                          : 'border-emerald-200 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
+                          ? 'border-rose-300 dark:border-rose-800/70 text-rose-700 dark:text-rose-400 hover:bg-rose-100/70 dark:hover:bg-rose-950/40'
+                          : 'border-emerald-300 dark:border-emerald-800/70 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/40'
                       }`}
                     >
                       {b.status === 'active' ? 'Suspend' : 'Activate'}

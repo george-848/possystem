@@ -75,7 +75,7 @@ type ReportTab =
 
 type StatusFilter = 'all' | 'healthy_completed' | 'attention_flagged' | 'pending_transit';
 
-const CHART_COLORS = ['#17C666', '#3454D1', '#3DC7BE', '#FFA21D', '#EA4D4D', '#41B2C4'];
+const CHART_COLORS = ['#2546D0', '#059669', '#0E8692', '#D97706', '#4F46E5', '#E11D48'];
 
 const TAB_ITEMS: Array<{ key: ReportTab; label: string }> = [
   { key: 'overview', label: 'Executive Overview' },
@@ -201,9 +201,9 @@ export default function ReportsPage() {
   const { notify } = useToast();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
-  const chartGridStroke = isDark ? '#1E293B' : '#E2E8F0';
-  const chartAxisTick = { fontSize: 11, fill: isDark ? '#94A3B8' : '#64748B' };
-  const emptyPieFill = isDark ? '#1E293B' : '#E2E8F0';
+  const chartGridStroke = isDark ? 'rgba(96,165,250,0.16)' : '#CBD8EA';
+  const chartAxisTick = { fontSize: 11, fill: isDark ? '#CBD5E1' : '#334155', fontWeight: 500 };
+  const emptyPieFill = isDark ? 'rgba(37,70,208,0.28)' : '#CBD8EA';
 
   const canExport = hasPermission('reports.export') || hasPermission('sales.export');
   const currency = organization?.currencySymbol || 'GH₵';
@@ -1673,20 +1673,20 @@ export default function ReportsPage() {
       {/* Compact Header */}
       <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display tracking-tight leading-tight">
+          <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display tracking-tight leading-tight">
             Reports &amp; Cross-App Analytics
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 truncate">
             Executive reporting across POS sales, product velocity, branch inventory, transfers, P&amp;L, cash shifts, and audit logs.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setPrintOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 transition-colors"
+            className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap shrink-0"
           >
-            <Printer className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" /> Print
+            <Printer className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" /> Print
           </button>
           {canExport && (
             <>
@@ -1694,16 +1694,16 @@ export default function ReportsPage() {
                 type="button"
                 disabled={exporting}
                 onClick={() => void handleExportCsv()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 transition-colors"
+                className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap shrink-0"
               >
-                <Download className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" /> Export CSV
+                <Download className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" /> Export CSV
               </button>
               <button
                 type="button"
                 onClick={handleExportPdf}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors shadow-xs"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors shadow-xs"
               >
-                <FileText className="w-3.5 h-3.5" /> Export PDF
+                <FileText className="w-3.5 h-3.5 hubnet-icon-swing" /> Export PDF
               </button>
             </>
           )}
@@ -1711,9 +1711,9 @@ export default function ReportsPage() {
       </div>
 
       {/* Unified Tabs & Cross-Application Filter Control Panel */}
-      <div className="no-print bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none overflow-hidden">
+      <div className="no-print api-glass-card overflow-hidden">
         {/* Integrated Underline Tab Bar + Active Window Readout */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40">
+        <div className="api-glass-header-strip flex flex-wrap items-center justify-between gap-2 px-3">
           <div className="overflow-x-auto flex-1 min-w-0">
             <nav className="flex items-center gap-0.5 min-w-max" aria-label="Report sections">
               {TAB_ITEMS.map((item) => {
@@ -1723,10 +1723,10 @@ export default function ReportsPage() {
                     key={item.key}
                     type="button"
                     onClick={() => setTab(item.key)}
-                    className={`relative px-2.5 py-2 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    className={`relative px-2.5 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       active
-                        ? 'text-indigo-700 dark:text-indigo-400'
-                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                        ? 'text-[#2546D0] dark:text-blue-400'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white'
                     }`}
                   >
                     {item.label}
@@ -1734,7 +1734,7 @@ export default function ReportsPage() {
                       <motion.span
                         layoutId="reportsTabUnderline"
                         transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                        className="absolute bottom-0 left-0 right-0 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-t-full"
+                        className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#2546D0] dark:bg-blue-400 rounded-t-full"
                       />
                     )}
                   </button>
@@ -1744,7 +1744,7 @@ export default function ReportsPage() {
           </div>
 
           <div className="flex items-center gap-2 py-1 shrink-0">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums whitespace-nowrap">
+            <span className="text-[11px] text-slate-600 dark:text-slate-300 font-mono tabular-nums whitespace-nowrap font-medium">
               {activeFilterCount > 0
                 ? `${activeFilterCount} filter(s) active · `
                 : ''}
@@ -1754,7 +1754,7 @@ export default function ReportsPage() {
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap shrink-0"
+                className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold text-[#1E293B] dark:text-white whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                 Reset
@@ -2080,12 +2080,12 @@ export default function ReportsPage() {
                         <AreaChart data={timelineSeries}>
                           <defs>
                             <linearGradient id="execRevGrad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#059669" stopOpacity={0.24} />
-                              <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
+                              <stop offset="5%" stopColor="#2546D0" stopOpacity={0.34} />
+                              <stop offset="95%" stopColor="#2546D0" stopOpacity={0.02} />
                             </linearGradient>
                             <linearGradient id="execProfitGrad" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#3454D1" stopOpacity={0.2} />
-                              <stop offset="95%" stopColor="#3454D1" stopOpacity={0.01} />
+                              <stop offset="5%" stopColor="#059669" stopOpacity={0.28} />
+                              <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
                             </linearGradient>
                           </defs>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
@@ -2096,15 +2096,15 @@ export default function ReportsPage() {
                             type="monotone"
                             dataKey="revenue"
                             name={`Revenue (${currency})`}
-                            stroke="#17C666"
+                            stroke="#2546D0"
                             fill="url(#execRevGrad)"
-                            strokeWidth={2}
+                            strokeWidth={2.5}
                           />
                           <Area
                             type="monotone"
                             dataKey="grossProfit"
                             name={`Gross Profit (${currency})`}
-                            stroke="#3454D1"
+                            stroke="#10B981"
                             fill="url(#execProfitGrad)"
                             strokeWidth={2}
                           />
@@ -2178,9 +2178,9 @@ export default function ReportsPage() {
                             yAxisId="left"
                             dataKey="revenue"
                             name={`Revenue (${currency})`}
-                            fill="#3454D1"
-                            fillOpacity={0.85}
-                            radius={[4, 4, 0, 0]}
+                            fill="#2546D0"
+                            fillOpacity={0.92}
+                            radius={[6, 6, 0, 0]}
                           />
                           <Line
                             yAxisId="right"
@@ -2301,15 +2301,15 @@ export default function ReportsPage() {
                       yAxisId="left"
                       dataKey="netRevenue"
                       name={`Net Revenue (${currency})`}
-                      fill="#059669"
-                      radius={[4, 4, 0, 0]}
+                      fill="#2546D0"
+                      radius={[6, 6, 0, 0]}
                     />
                     <Bar
                       yAxisId="left"
                       dataKey="grossProfit"
                       name={`Gross Profit (${currency})`}
-                      fill="#3454D1"
-                      radius={[4, 4, 0, 0]}
+                      fill="#0E8692"
+                      radius={[6, 6, 0, 0]}
                     />
                     <Line
                       yAxisId="right"
@@ -3006,14 +3006,14 @@ export default function ReportsPage() {
                     <Bar
                       dataKey="costValue"
                       name={`Cost (${currency})`}
-                      fill="#3454D1"
-                      radius={[4, 4, 0, 0]}
+                      fill="#0E8692"
+                      radius={[6, 6, 0, 0]}
                     />
                     <Bar
                       dataKey="retailValue"
                       name={`Retail (${currency})`}
-                      fill="#059669"
-                      radius={[4, 4, 0, 0]}
+                      fill="#2546D0"
+                      radius={[6, 6, 0, 0]}
                     />
                   </BarChart>
                 </ResponsiveContainer>
@@ -3318,16 +3318,16 @@ export default function ReportsPage() {
                   <AreaChart data={timelineSeries}>
                     <defs>
                       <linearGradient id="finRevGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#059669" stopOpacity={0.22} />
-                        <stop offset="95%" stopColor="#059669" stopOpacity={0.01} />
+                        <stop offset="5%" stopColor="#2546D0" stopOpacity={0.32} />
+                        <stop offset="95%" stopColor="#2546D0" stopOpacity={0.02} />
                       </linearGradient>
                       <linearGradient id="finCogsGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#3454D1" stopOpacity={0.18} />
-                        <stop offset="95%" stopColor="#3454D1" stopOpacity={0.01} />
+                        <stop offset="5%" stopColor="#0E8692" stopOpacity={0.26} />
+                        <stop offset="95%" stopColor="#0E8692" stopOpacity={0.02} />
                       </linearGradient>
                       <linearGradient id="finExpGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#FFA21D" stopOpacity={0.18} />
-                        <stop offset="95%" stopColor="#FFA21D" stopOpacity={0.01} />
+                        <stop offset="5%" stopColor="#D97706" stopOpacity={0.22} />
+                        <stop offset="95%" stopColor="#D97706" stopOpacity={0.02} />
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
@@ -3338,17 +3338,17 @@ export default function ReportsPage() {
                       type="monotone"
                       dataKey="revenue"
                       name={`Revenue (${currency})`}
-                      stroke="#17C666"
+                      stroke="#2546D0"
                       fill="url(#finRevGrad)"
-                      strokeWidth={2}
+                      strokeWidth={2.5}
                     />
                     <Area
                       type="monotone"
                       dataKey="cogs"
                       name={`COGS (${currency})`}
-                      stroke="#3454D1"
+                      stroke="#0E8692"
                       fill="url(#finCogsGrad)"
-                      strokeWidth={2}
+                      strokeWidth={2.25}
                     />
                     <Area
                       type="monotone"

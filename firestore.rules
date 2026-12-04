@@ -951,8 +951,8 @@ service cloud.firestore {
     // 4. SaaS Platform & Billing Collections
 
     match /tenants/{tenantId} {
-      allow get: if isValidId(tenantId) && isVerifiedOrProvisionedUser() && (isPlatformAdmin() || isTenantMember(tenantId) || isOrgOwner(tenantId));
-      allow list: if isVerifiedOrProvisionedUser() && (
+      allow get: if isValidId(tenantId) && isSignedIn() && (isPlatformAdmin() || isTenantMember(tenantId) || isOrgOwner(tenantId));
+      allow list: if isSignedIn() && (
         isPlatformAdmin() ||
         existing().ownerUid == request.auth.uid ||
         (hasUserProfile() && existing().tenantId == currentUser().organizationId)
@@ -1206,12 +1206,12 @@ service cloud.firestore {
     // 5. Tenant Operational POS & Inventory Collection Rules
 
     match /organizations/{organizationId} {
-      allow get: if isValidId(organizationId) && isVerifiedOrProvisionedUser() && (
+      allow get: if isValidId(organizationId) && isSignedIn() && (
         isPlatformAdmin() ||
         isTenantMember(organizationId) ||
         isOrgOwner(organizationId)
       );
-      allow list: if isVerifiedOrProvisionedUser() && (
+      allow list: if isSignedIn() && (
         isPlatformAdmin() ||
         existing().ownerUid == request.auth.uid ||
         (hasUserProfile() && existing().organizationId == currentUser().organizationId)

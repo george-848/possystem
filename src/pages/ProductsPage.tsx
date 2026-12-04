@@ -371,19 +371,19 @@ export function ProductsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
+          <h2 className="text-lg font-bold text-[#0F172A] dark:text-slate-100 font-display">
             Central Product Catalog
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-600 dark:text-slate-300">
             Manage master SKUs, pricing, tax categories, and branch availability
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
             to="/categories"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 whitespace-nowrap"
+            className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
           >
-            <Tags className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+            <Tags className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
             All Categories ({categories.length})
           </Link>
           {canCreate && (
@@ -391,26 +391,26 @@ export function ProductsPage() {
               <button
                 type="button"
                 onClick={() => setShowCatModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 whitespace-nowrap"
+                className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
               >
-                <FolderPlus className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                <FolderPlus className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                 Add Category
               </button>
               <button
                 type="button"
                 onClick={() => setShowImportModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/60 whitespace-nowrap"
+                className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
               >
-                <Upload className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Upload className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                 Import Excel / CSV
               </button>
               <button
                 type="button"
                 disabled={!productQuotaAllowed}
                 onClick={openCreateModal}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
                 New Product
               </button>
             </>
@@ -421,32 +421,32 @@ export function ProductsPage() {
       <QuotaStatusBar resource="products" label="Product Catalog SKUs" />
 
       {/* Filters */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex flex-wrap items-center gap-2.5">
+      <div className="api-glass-card p-3 flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[220px] flex items-center gap-1.5">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-indigo-600 dark:text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#2546D0] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, SKU, barcode, brand..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
+              className="w-full pl-10 pr-4 py-2 text-xs bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
             />
           </div>
           <button
             type="button"
             onClick={() => setScannerContext('lookup')}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap"
+            className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
             title="Scan a barcode by camera to find an existing product or start registering a new one"
           >
-            <Camera className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+            <Camera className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
             <span className="hidden sm:inline">Scan Barcode</span>
           </button>
         </div>
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+          className="px-3.5 py-2 text-xs font-semibold border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
         >
           <option value="all">All Branches</option>
           {branches.map((b) => (
@@ -458,7 +458,7 @@ export function ProductsPage() {
         <select
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+          className="px-3.5 py-2 text-xs font-semibold border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
         >
           <option value="all">All Categories</option>
           {categories.map((c) => (
@@ -470,7 +470,7 @@ export function ProductsPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'active' | 'archived' | 'all')}
-          className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+          className="px-3.5 py-2 text-xs font-semibold border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
         >
           <option value="active">Active Only</option>
           <option value="archived">Archived</option>
@@ -479,23 +479,23 @@ export function ProductsPage() {
       </div>
 
       {/* Products Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+      <div className="api-glass-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <thead className="api-glass-header-strip text-xs text-slate-700 dark:text-slate-200">
               <tr>
-                <th className="text-left px-4 py-2.5 font-medium">Product</th>
-                <th className="text-left px-4 py-2.5 font-medium">SKU / Barcode</th>
-                <th className="text-left px-4 py-2.5 font-medium">Category</th>
-                <th className="text-left px-4 py-2.5 font-medium">Branches</th>
-                <th className="text-right px-4 py-2.5 font-medium">Cost</th>
-                <th className="text-right px-4 py-2.5 font-medium">Selling</th>
-                <th className="text-right px-4 py-2.5 font-medium">Branch Stock</th>
-                <th className="text-left px-4 py-2.5 font-medium">Status</th>
-                <th className="text-right px-4 py-2.5 font-medium">Actions</th>
+                <th className="text-left px-4 py-3 font-semibold">Product</th>
+                <th className="text-left px-4 py-3 font-semibold">SKU / Barcode</th>
+                <th className="text-left px-4 py-3 font-semibold">Category</th>
+                <th className="text-left px-4 py-3 font-semibold">Branches</th>
+                <th className="text-right px-4 py-3 font-semibold">Cost</th>
+                <th className="text-right px-4 py-3 font-semibold">Selling</th>
+                <th className="text-right px-4 py-3 font-semibold">Branch Stock</th>
+                <th className="text-left px-4 py-3 font-semibold">Status</th>
+                <th className="text-right px-4 py-3 font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
               {filteredProducts.map((p) => {
                 const branchLabels = !p.availableBranchIds
                   ? 'All Branches'
@@ -503,10 +503,10 @@ export function ProductsPage() {
                     ? 'Unassigned'
                     : p.availableBranchIds.map((id) => branchCodeMap.get(id) || id).join(', ');
                 return (
-                <tr key={p.productId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                <tr key={p.productId} className="group hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-indigo-50/70 dark:bg-indigo-950/50 flex items-center justify-center shrink-0 overflow-hidden">
+                      <div className="api-medallion w-9 h-9 shrink-0 overflow-hidden text-[#2546D0] dark:text-blue-400">
                         {(() => {
                           const safeImg = sanitizeHttpUrl(p.imageUrl);
                           return safeImg ? (
@@ -517,43 +517,43 @@ export function ProductsPage() {
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <Package className="w-4 h-4 text-indigo-500 dark:text-indigo-400" />
+                            <Package className="w-4 h-4 hubnet-icon-swing" />
                           );
                         })()}
                       </div>
                       <div>
-                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">{p.name}</p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="text-xs font-bold text-[#0F172A] dark:text-slate-100">{p.name}</p>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300">
                           {p.brand || 'Generic'} · {p.unit || 'pcs'}
                         </p>
                       </div>
                     </div>
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-slate-700 dark:text-slate-300">
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-800 dark:text-slate-200">
                     <div>{p.sku}</div>
-                    {p.barcode && <div className="text-[11px] text-slate-400 dark:text-slate-500">{p.barcode}</div>}
+                    {p.barcode && <div className="text-[11px] text-slate-600 dark:text-slate-400">{p.barcode}</div>}
                   </td>
-                  <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">
+                  <td className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-300">
                     {(p.categoryId && categoryMap.get(p.categoryId)) || 'Uncategorized'}
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-400">
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-700 dark:text-slate-300">
                     {branchLabels}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-600 dark:text-slate-400">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-700 dark:text-slate-300">
                     {formatMoney(p.costPriceMinor, sym)}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-bold text-[#0F172A] dark:text-slate-100">
                     {formatMoney(p.sellingPriceMinor, sym)}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-800 dark:text-slate-200">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-semibold text-slate-800 dark:text-slate-200">
                     {stockInBranch.get(p.productId) ?? 0}
                   </td>
                   <td className="px-4 py-2.5 text-xs capitalize">
                     <span
                       className={
                         p.status === 'active'
-                          ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                          : 'text-slate-400 dark:text-slate-500'
+                          ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                          : 'text-slate-600 dark:text-slate-400'
                       }
                     >
                       {p.status}
@@ -600,19 +600,19 @@ export function ProductsPage() {
 
       {/* Product Modal */}
       {showProductModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleSaveProduct(e)}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-xl"
+            className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-[#1E293B] dark:text-white">
                 {editingProduct ? 'Edit Product' : 'Register New Product'}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowProductModal(false)}
-                className="text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -886,18 +886,18 @@ export function ProductsPage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setShowProductModal(false)}
-                className="px-4 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#1E293B] dark:text-slate-200"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving || availableBranchIds.length === 0}
-                className="px-5 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50"
+                className="px-5 py-2 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
               >
                 {saving ? 'Saving...' : editingProduct ? 'Save Changes' : 'Create Product'}
               </button>
@@ -908,12 +908,12 @@ export function ProductsPage() {
 
       {/* Category Modal */}
       {showCatModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 dark:bg-slate-950/75 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleCreateCategory(e)}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-sm w-full p-5 space-y-4 shadow-xl"
+            className="api-glass-card rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl"
           >
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">New Product Category</h3>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">New Product Category</h3>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Name *</label>
               <input
@@ -921,7 +921,7 @@ export function ProductsPage() {
                 required
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
+                className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0F172A] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
               />
             </div>
             <div>
@@ -930,20 +930,20 @@ export function ProductsPage() {
                 type="text"
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
+                className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0F172A] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowCatModal(false)}
-                className="px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="api-pill-btn px-4 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 text-xs font-medium bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
+                className="px-4 py-1.5 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl shadow-xs transition-colors"
               >
                 Save Category
               </button>

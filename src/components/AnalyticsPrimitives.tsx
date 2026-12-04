@@ -44,7 +44,6 @@ export function AnimatedCounter({
     const tick = (now: number) => {
       const elapsed = now - startTime;
       const t = Math.min(1, elapsed / durationMs);
-      // Cubic ease-out settling
       const eased = 1 - Math.pow(1 - t, 3);
       const next = startVal + (value - startVal) * eased;
       setDisplay(next);
@@ -69,7 +68,7 @@ export function AnimatedCounter({
 export function computeSwingPct(current: number, previous: number): number | null {
   if (previous === 0) {
     if (current === 0) return 0;
-    return null; // New baseline activity
+    return null;
   }
   return Math.round(((current - previous) / Math.abs(previous)) * 1000) / 10;
 }
@@ -77,9 +76,11 @@ export function computeSwingPct(current: number, previous: number): number | nul
 interface SwingIndicatorProps {
   current: number;
   previous: number;
-  inverse?: boolean; // true when lower is better (e.g., expenses/refunds)
+  inverse?: boolean;
   suffix?: string;
   className?: string;
+  pill?: boolean;
+  onDark?: boolean;
 }
 
 export function SwingIndicator({
@@ -88,18 +89,33 @@ export function SwingIndicator({
   inverse = false,
   suffix = 'vs prior period',
   className = '',
+  pill = false,
+  onDark = false,
 }: SwingIndicatorProps) {
   const pct = computeSwingPct(current, previous);
   const delta = current - previous;
 
   if (pct === null) {
+    if (pill) {
+      return (
+        <span
+          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums border ${
+            onDark
+              ? 'bg-[#D1FAE5] border-[#6EE7B7] text-[#065F46]'
+              : 'bg-[#DCE6FF] border-[#B6CAFF] dark:bg-blue-950/75 dark:border-blue-700/60 text-[#1D3FD1] dark:text-blue-200'
+          } ${className}`}
+        >
+          <span>+ Active</span>
+        </span>
+      );
+    }
     return (
       <span
-        className={`inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 tabular-nums ${className}`}
+        className={`inline-flex items-center gap-1 text-[11px] font-semibold text-[#2546D0] dark:text-blue-400 tabular-nums ${className}`}
       >
-        <ArrowUpRight className="w-3 h-3 shrink-0" />
+        <ArrowUpRight className="w-3 h-3 shrink-0 hubnet-icon-swing" />
         <span>New activity</span>
-        {suffix && <span className="text-slate-400 dark:text-slate-500 font-normal">{suffix}</span>}
+        {suffix && <span className="text-slate-600 dark:text-slate-400 font-normal">{suffix}</span>}
       </span>
     );
   }
@@ -108,29 +124,123 @@ export function SwingIndicator({
   const isUp = delta > 0;
   const isGood = isZero ? null : inverse ? !isUp : isUp;
 
+  if (pill) {
+    const pillTone = isZero
+      ? onDark
+        ? 'bg-white/20 border-white/25 text-white'
+        : 'bg-slate-200/80 border-slate-300 dark:bg-slate-800 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+      : isGood
+        ? 'bg-[#D1FAE5] border-[#86EFAC] text-[#065F46] dark:bg-emerald-950/80 dark:border-emerald-700/60 dark:text-emerald-200'
+        : 'bg-[#FFE4E6] border-[#FDA4AF] text-[#BE123C] dark:bg-rose-950/80 dark:border-rose-700/60 dark:text-rose-200';
+
+    return (
+      <span
+        className={`inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full border text-[11px] font-bold tabular-nums shrink-0 ${pillTone} ${className}`}
+      >
+        <span>
+          {isZero ? '0.00%' : `${isUp ? '+ ' : '- '}${Math.abs(pct).toFixed(2)}%`}
+        </span>
+      </span>
+    );
+  }
+
   const toneClass = isZero
-    ? 'text-slate-500 dark:text-slate-400'
+    ? 'text-slate-600 dark:text-slate-300'
     : isGood
       ? 'text-emerald-700 dark:text-emerald-400'
-      : 'text-rose-600 dark:text-rose-400';
+      : 'text-rose-700 dark:text-rose-400';
 
   return (
     <span className={`inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums ${toneClass} ${className}`}>
       {isZero ? (
         <Minus className="w-3 h-3 shrink-0" />
       ) : isUp ? (
-        <ArrowUpRight className="w-3 h-3 shrink-0" />
+        <ArrowUpRight className="w-3 h-3 shrink-0 hubnet-icon-swing" />
       ) : (
-        <ArrowDownRight className="w-3 h-3 shrink-0" />
+        <ArrowDownRight className="w-3 h-3 shrink-0 hubnet-icon-swing" />
       )}
       <span>
         {isUp && !isZero ? '+' : ''}
         {pct.toFixed(1)}%
       </span>
       {suffix && (
-        <span className="text-slate-500 dark:text-slate-400 font-normal">{suffix}</span>
+        <span className="text-slate-600 dark:text-slate-400 font-normal">{suffix}</span>
       )}
     </span>
+  );
+}
+
+interface RadialArcGaugeProps {
+  percentage: number;
+  color: string;
+  trackColor?: string;
+  size?: number;
+  strokeWidth?: number;
+}
+
+export function RadialArcGauge({
+  percentage,
+  color,
+  trackColor,
+  size = 114,
+  strokeWidth = 11,
+}: RadialArcGaugeProps) {
+  const clamped = Math.max(0, Math.min(100, Math.round(percentage)));
+  const radius = (size - strokeWidth) / 2;
+  const circumference = 2 * Math.PI * radius;
+  // 270-degree open bottom arc (75% of circle)
+  const arcLength = circumference * 0.75;
+  const filledLength = (clamped / 100) * arcLength;
+
+  return (
+    <div className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="overflow-visible">
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={radius}
+          fill="none"
+          stroke={trackColor || 'currentColor'}
+          className={!trackColor ? 'text-slate-300 dark:text-slate-700/80' : undefined}
+          strokeWidth={strokeWidth}
+          strokeDasharray={`${arcLength} ${circumference}`}
+          strokeLinecap="round"
+          transform={`rotate(135 ${size / 2} ${size / 2})`}
+        />
+        {clamped > 0 ? (
+          <motion.circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            initial={{ strokeDasharray: `0 ${circumference}` }}
+            animate={{ strokeDasharray: `${filledLength} ${circumference}` }}
+            transition={{ duration: 0.7, ease: CORP_EASE }}
+            transform={`rotate(135 ${size / 2} ${size / 2})`}
+          />
+        ) : (
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            fill="none"
+            stroke={color}
+            strokeWidth={strokeWidth}
+            strokeLinecap="round"
+            strokeDasharray={`1 ${circumference}`}
+            transform={`rotate(135 ${size / 2} ${size / 2})`}
+          />
+        )}
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <span className="text-lg font-extrabold text-[#0F172A] dark:text-white font-mono tabular-nums">
+          {clamped}%
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -162,13 +272,13 @@ export function CorporateChartTooltip({
   if (!active || !payload || payload.length === 0) return null;
 
   return (
-    <div className="rounded-[10px] border border-[#b9cdf0] dark:border-[#304667] bg-white/95 dark:bg-[#10193a]/95 backdrop-blur-md shadow-[0_10px_24px_rgba(45,70,150,0.18)] dark:shadow-none overflow-hidden text-xs min-w-[168px]">
+    <div className="rounded-xl border border-[#CBD8EA] dark:border-blue-400/25 bg-white dark:bg-[#111C34] shadow-[0_14px_30px_rgba(15,23,42,0.16)] dark:shadow-[0_16px_36px_rgba(0,0,0,0.5)] overflow-hidden text-xs min-w-[168px]">
       {label !== undefined && label !== '' && (
-        <p className="px-2.5 py-1.5 font-semibold text-[#3449a0] dark:text-[#b8c7ff] bg-[#eef3ff] dark:bg-[#182544] border-b border-[#d9e5ff] dark:border-[#263257] font-display text-[11.5px]">
+        <p className="px-3 py-1.5 font-bold text-[#2546D0] dark:text-blue-300 bg-[#EEF3FA] dark:bg-slate-800/90 border-b border-[#DAE4F2] dark:border-slate-700/80 font-display text-[11.5px]">
           {label}
         </p>
       )}
-      <div className="px-2.5 py-1.5 space-y-1">
+      <div className="px-3 py-2 space-y-1">
         {payload.map((entry, idx) => {
           const rawVal = Number(entry.value ?? 0);
           const keyStr = String(entry.dataKey || '');
@@ -182,14 +292,14 @@ export function CorporateChartTooltip({
 
           return (
             <div key={`${keyStr}_${idx}`} className="flex items-center justify-between gap-4">
-              <span className="inline-flex items-center gap-1.5 text-[#5a6c85] dark:text-[#cbd5e1] truncate max-w-[140px]">
+              <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 truncate max-w-[140px]">
                 <span
-                  className="w-2 h-2 rounded-xs shrink-0"
-                  style={{ backgroundColor: entry.color || '#3454D1' }}
+                  className="w-2 h-2 rounded-full shrink-0"
+                  style={{ backgroundColor: entry.color || '#2546D0' }}
                 />
                 <span className="truncate">{entry.name || keyStr}</span>
               </span>
-              <span className="font-mono tabular-nums font-semibold text-[#19324f] dark:text-[#e7eaf3] shrink-0">
+              <span className="font-mono tabular-nums font-semibold text-[#0F172A] dark:text-white shrink-0">
                 {formatted}
               </span>
             </div>
@@ -219,7 +329,7 @@ export function AnimatedSegmentedControl<T extends string>({
   layoutId,
 }: AnimatedSegmentedControlProps<T>) {
   return (
-    <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#eef1ff]/80 dark:bg-[#10193a] border border-[#dce4f5] dark:border-[#304667]">
+    <div className="inline-flex items-center gap-0.5 p-1 rounded-full bg-[#E6EDF8] dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700/80">
       {options.map((opt) => {
         const active = value === opt.key;
         return (
@@ -227,17 +337,17 @@ export function AnimatedSegmentedControl<T extends string>({
             key={opt.key}
             type="button"
             onClick={() => onChange(opt.key)}
-            className={`relative px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+            className={`relative px-3 py-1 text-[11px] font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 ${
               active
-                ? 'text-[#3454d1] dark:text-white'
-                : 'text-[#7587a7] dark:text-[#aebbd0] hover:text-[#283c50] dark:hover:text-white'
+                ? 'text-[#1D3FD1] dark:text-white'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white'
             }`}
           >
             {active && (
               <motion.span
                 layoutId={layoutId}
                 transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                className="absolute inset-0 rounded-md bg-white dark:bg-[#1e2d52] shadow-xs border border-[#cbd4ff]/70 dark:border-[#5274ad]/50"
+                className="absolute inset-0 rounded-full bg-white dark:bg-[#1C2B4B] shadow-xs border border-[#C7D5E8] dark:border-blue-400/30"
               />
             )}
             <span className="relative z-10">{opt.label}</span>
@@ -274,22 +384,22 @@ export function CorporateChartCard({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.22, delay, ease: CORP_EASE }}
-      className={`group hubnet-card overflow-hidden flex flex-col ${className}`}
+      className={`group api-glass-card overflow-hidden flex flex-col ${className}`}
     >
-      <div className="hubnet-card-header px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
+      <div className="api-glass-header-strip px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
           {icon}
           <div className="min-w-0">
             {kicker && (
-              <p className="text-[10.5px] font-semibold text-[#8795a7] dark:text-[#94a3b8] leading-tight truncate">
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 leading-tight truncate">
                 {kicker}
               </p>
             )}
-            <h3 className="text-[13px] font-bold text-[#19324f] dark:text-[#e7eaf3] font-display truncate leading-snug">
+            <h3 className="text-[13.5px] font-bold text-[#0F172A] dark:text-white font-display truncate leading-snug">
               {title}
             </h3>
             {subtitle && (
-              <p className="text-[11px] text-[#7587a7] dark:text-[#aebbd0] truncate leading-tight">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate leading-tight">
                 {subtitle}
               </p>
             )}

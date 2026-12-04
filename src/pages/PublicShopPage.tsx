@@ -51,7 +51,7 @@ interface CartEntry {
 
 function safeHexColor(raw?: string): string {
   if (raw && /^#[0-9a-fA-F]{6}$/.test(raw)) return raw;
-  return '#059669';
+  return '#2546D0';
 }
 
 export default function PublicShopPage() {
@@ -321,8 +321,8 @@ export default function PublicShopPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-6 py-5 text-sm font-medium text-slate-600 dark:text-slate-300">
+      <div className="min-h-screen bg-[#E6EDF8] dark:bg-[#060C1A] flex items-center justify-center p-6">
+        <div className="api-glass-card px-7 py-5 text-sm font-medium text-slate-700 dark:text-slate-300">
           Loading online storefront catalog...
         </div>
       </div>
@@ -331,13 +331,15 @@ export default function PublicShopPage() {
 
   if (!storefront || offlineNotice) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-8 text-center">
-          <Store className="w-10 h-10 text-slate-400 mx-auto mb-3" />
-          <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+      <div className="min-h-screen bg-[#E6EDF8] dark:bg-[#060C1A] flex items-center justify-center p-6">
+        <div className="max-w-md w-full api-glass-card p-8 text-center">
+          <div className="api-medallion w-14 h-14 mx-auto mb-3 text-[#2546D0] dark:text-blue-400">
+            <Store className="w-6 h-6 hubnet-icon-swing-idle" />
+          </div>
+          <h1 className="text-lg font-bold text-[#0F172A] dark:text-white">
             Storefront Unavailable
           </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
             {offlineNotice || 'This business has not published an online catalog yet.'}
           </p>
         </div>
@@ -358,53 +360,87 @@ export default function PublicShopPage() {
     : '#';
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <header
-        className="text-white shadow-sm"
-        style={{ backgroundColor: brandColor }}
-      >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2.5">
-              <ShoppingBag className="w-6 h-6" />
-              <h1 className="text-xl font-bold tracking-tight">{storefront.storeName}</h1>
-            </div>
-            {storefront.tagline && (
-              <p className="text-sm text-white/90 mt-1">{storefront.tagline}</p>
-            )}
+    <div className="min-h-screen bg-[#E6EDF8] dark:bg-[#060C1A] text-[#0F172A] dark:text-white pb-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 space-y-4">
+        {/* Crisp Header */}
+        <header className="api-glass-header rounded-2xl px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="api-medallion w-9 h-9 text-[#2546D0] dark:text-blue-400 shrink-0">
+              <ShoppingBag className="w-4 h-4 hubnet-icon-swing" />
+            </span>
+            <span className="font-bold text-sm tracking-tight text-[#0F172A] dark:text-white truncate">
+              {storefront.storeName}
+            </span>
           </div>
-          <div className="flex items-center gap-3 text-xs font-medium">
+          <div className="flex items-center gap-2 text-xs font-semibold">
             {storefront.pickupEnabled && (
-              <span className="inline-flex items-center gap-1.5 bg-white/15 px-2.5 py-1.5 rounded-md">
-                <MapPin className="w-3.5 h-3.5" /> Store Pickup
+              <span className="api-pill-btn px-3.5 py-1.5 text-[#0F172A] dark:text-white">
+                <MapPin className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                <span className="hidden sm:inline">Store Pickup</span>
               </span>
             )}
             {storefront.deliveryEnabled && (
-              <span className="inline-flex items-center gap-1.5 bg-white/15 px-2.5 py-1.5 rounded-md">
-                <Truck className="w-3.5 h-3.5" /> Delivery ({formatMoney(storefront.deliveryFeeMinor, sym)})
+              <span className="api-pill-btn px-3.5 py-1.5 text-[#0F172A] dark:text-white">
+                <Truck className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                <span>Delivery ({formatMoney(storefront.deliveryFeeMinor, sym)})</span>
               </span>
             )}
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Deep Cobalt-to-Navy Hero Showcase Banner */}
+        <section
+          className="api-hero-card p-5 sm:p-7"
+          style={
+            brandColor !== '#2546D0'
+              ? { background: `linear-gradient(140deg, ${brandColor} 0%, #041547 100%)` }
+              : undefined
+          }
+        >
+          <div className="max-w-2xl">
+            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-white">
+              {storefront.storeName}
+            </h1>
+            <p className="text-sm sm:text-base font-medium text-white/90 mt-1">
+              {storefront.tagline || 'Fast, Reliable Storefront Ordering & Direct Fulfilment'}
+            </p>
+            <div className="mt-4 pt-3.5 border-t border-white/20 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-white/90">
+              {storefront.pickupEnabled && <span>Store pickup ready</span>}
+              {storefront.deliveryEnabled && (
+                <span>Delivery ({formatMoney(storefront.deliveryFeeMinor, sym)})</span>
+              )}
+              <span>{storefront.publishedCatalog.length} catalog products</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 space-y-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 flex flex-col sm:flex-row gap-3">
+          <div className="text-center sm:text-left">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400">
+              CHOOSE YOUR ITEMS
+            </p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              Select products below to add them to your order bag
+            </p>
+          </div>
+
+          <div className="api-glass-card p-3 flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#2546D0] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search products by name or SKU..."
-                className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800"
+                className="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2546D0]"
               />
             </div>
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800"
+              className="px-4 py-2 text-sm font-medium rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2546D0]"
             >
               {categories.map((cat) => (
                 <option key={cat} value={cat}>
@@ -415,7 +451,7 @@ export default function PublicShopPage() {
           </div>
 
           {filteredCatalog.length === 0 ? (
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center text-sm text-slate-500">
+            <div className="api-glass-card p-10 text-center text-sm text-slate-600 dark:text-slate-400">
               No products match your search criteria.
             </div>
           ) : (
@@ -426,45 +462,47 @@ export default function PublicShopPage() {
                 return (
                   <div
                     key={item.productId}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col justify-between gap-3"
+                    className="api-glass-card corp-card-hover group p-4 flex flex-col justify-between gap-3.5 relative text-center"
                   >
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                          <Package className="w-3 h-3" />
-                          {item.categoryName || 'Catalog'}
-                        </span>
-                        <span
-                          className={`text-[11px] font-mono tabular-nums px-2 py-0.5 rounded ${
-                            outOfStock
-                              ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
-                              : 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
-                          }`}
-                        >
-                          {outOfStock ? 'Out of stock' : `${item.availableQty} in stock`}
-                        </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`text-[11px] font-mono font-semibold tabular-nums px-2.5 py-0.5 rounded-full ${
+                          outOfStock
+                            ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
+                            : 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300'
+                        }`}
+                      >
+                        {outOfStock ? 'Out of stock' : `${item.availableQty} in stock`}
+                      </span>
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#DCE6F5] dark:bg-slate-800 text-slate-800 dark:text-slate-300">
+                        {item.categoryName || 'Catalog'}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col items-center">
+                      <div className="api-medallion w-14 h-14 mb-2.5 text-[#2546D0] dark:text-blue-400">
+                        <Package className="w-6 h-6 hubnet-icon-swing" />
                       </div>
-                      <h2 className="font-semibold text-slate-900 dark:text-slate-100 mt-2.5 text-sm leading-snug">
+                      <h2 className="font-bold text-[#0F172A] dark:text-white text-sm leading-snug">
                         {item.name}
                       </h2>
                       {item.sku && (
-                        <p className="text-[11px] font-mono text-slate-400 mt-0.5">
+                        <p className="text-[11px] font-mono text-slate-600 dark:text-slate-400 mt-0.5">
                           SKU: {item.sku}
                         </p>
                       )}
+                      <p className="text-base font-extrabold font-mono tabular-nums text-[#2546D0] dark:text-blue-400 mt-2">
+                        {formatMoney(item.sellingPriceMinor, sym)}
+                      </p>
                     </div>
 
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-                      <span className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
-                        {formatMoney(item.sellingPriceMinor, sym)}
-                      </span>
-
+                    <div className="pt-1 flex items-center justify-center">
                       {inCart > 0 ? (
-                        <div className="inline-flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 rounded-lg p-1">
+                        <div className="inline-flex items-center gap-2 bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 rounded-xl p-1 shadow-xs">
                           <button
                             type="button"
                             onClick={() => updateCartQty(item, -1)}
-                            className="p-1 rounded hover:bg-white dark:hover:bg-slate-700"
+                            className="w-7 h-7 rounded-lg inline-flex items-center justify-center hover:bg-[#EEF2FF] dark:hover:bg-slate-800"
                             aria-label="Decrease quantity"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -476,7 +514,7 @@ export default function PublicShopPage() {
                             type="button"
                             onClick={() => updateCartQty(item, 1)}
                             disabled={inCart >= item.availableQty}
-                            className="p-1 rounded hover:bg-white dark:hover:bg-slate-700 disabled:opacity-40"
+                            className="w-7 h-7 rounded-lg inline-flex items-center justify-center hover:bg-[#EEF2FF] dark:hover:bg-slate-800 disabled:opacity-40"
                             aria-label="Increase quantity"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -487,10 +525,10 @@ export default function PublicShopPage() {
                           type="button"
                           disabled={outOfStock}
                           onClick={() => updateCartQty(item, 1)}
-                          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-white disabled:opacity-40"
-                          style={{ backgroundColor: brandColor }}
+                          className="api-pill-btn w-full py-2 px-4 text-xs font-semibold text-[#1E293B] dark:text-white disabled:opacity-40"
                         >
-                          Add to Bag
+                          <span>Add to Bag</span>
+                          <span>→</span>
                         </button>
                       )}
                     </div>
@@ -539,38 +577,40 @@ export default function PublicShopPage() {
             </div>
           )}
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+          <div className="api-glass-card p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-bold text-sm flex items-center gap-2">
-                <ShoppingCart className="w-4 h-4" />
+              <h2 className="font-bold text-sm flex items-center gap-2 text-[#0F172A] dark:text-white">
+                <span className="api-medallion w-7 h-7 text-[#2546D0] dark:text-blue-400">
+                  <ShoppingCart className="w-3.5 h-3.5 hubnet-icon-swing" />
+                </span>
                 Your Bag ({cartItems.reduce((s, c) => s + c.quantity, 0)})
               </h2>
               {cartItems.length > 0 && (
                 <button
                   type="button"
                   onClick={() => setCart({})}
-                  className="text-xs text-rose-600 hover:underline inline-flex items-center gap-1"
+                  className="text-xs font-semibold text-rose-600 hover:underline inline-flex items-center gap-1"
                 >
-                  <Trash2 className="w-3.5 h-3.5" /> Clear
+                  <Trash2 className="w-3.5 h-3.5 hubnet-icon-swing" /> Clear
                 </button>
               )}
             </div>
 
             {cartItems.length === 0 ? (
-              <p className="text-xs text-slate-500 py-4 text-center border border-dashed border-slate-200 dark:border-slate-800 rounded-lg">
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center border border-dashed border-[#CBD8EA] dark:border-slate-700 rounded-2xl">
                 Select products from the catalog to place an order.
               </p>
             ) : (
               <>
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto">
+                <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 max-h-60 overflow-y-auto">
                   {cartItems.map(({ item, quantity }) => (
                     <div
                       key={item.productId}
                       className="py-2.5 flex items-center justify-between gap-2 text-xs"
                     >
                       <div className="min-w-0">
-                        <p className="font-medium truncate">{item.name}</p>
-                        <p className="text-slate-500 font-mono tabular-nums">
+                        <p className="font-semibold truncate text-[#0F172A] dark:text-white">{item.name}</p>
+                        <p className="text-slate-600 dark:text-slate-400 font-mono tabular-nums">
                           {quantity} × {formatMoney(item.sellingPriceMinor, sym)}
                         </p>
                       </div>
@@ -581,7 +621,7 @@ export default function PublicShopPage() {
                   ))}
                 </div>
 
-                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5 text-xs">
+                <div className="pt-3 border-t border-[#DAE4F2] dark:border-slate-800 space-y-1.5 text-xs">
                   <div className="flex justify-between text-slate-600 dark:text-slate-400">
                     <span>Subtotal</span>
                     <span className="font-mono tabular-nums">
@@ -596,9 +636,9 @@ export default function PublicShopPage() {
                       </span>
                     </div>
                   )}
-                  <div className="flex justify-between font-bold text-sm pt-1 border-t border-slate-100 dark:border-slate-800">
+                  <div className="flex justify-between font-bold text-sm pt-1 border-t border-[#DAE4F2] dark:border-slate-800">
                     <span>Total</span>
-                    <span className="font-mono tabular-nums">
+                    <span className="font-mono tabular-nums text-[#2546D0] dark:text-blue-400">
                       {formatMoney(totalMinor, sym)}
                     </span>
                   </div>
@@ -606,18 +646,18 @@ export default function PublicShopPage() {
 
                 <form onSubmit={handleCheckout} className="space-y-3 pt-2">
                   <div>
-                    <label className="block text-xs font-medium mb-1">Full Name *</label>
+                    <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">Full Name *</label>
                     <input
                       type="text"
                       required
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                       placeholder="Ama Mensah"
-                      className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                      className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2546D0]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">
+                    <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
                       Phone / WhatsApp *
                     </label>
                     <input
@@ -626,23 +666,23 @@ export default function PublicShopPage() {
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       placeholder="024 000 0000"
-                      className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                      className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2546D0]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-medium mb-1">Email (optional)</label>
+                    <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">Email (optional)</label>
                     <input
                       type="email"
                       value={customerEmail}
                       onChange={(e) => setCustomerEmail(e.target.value)}
                       placeholder="customer@example.com"
-                      className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                      className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2546D0]"
                     />
                   </div>
 
                   {(storefront.pickupEnabled || storefront.deliveryEnabled) && (
                     <div>
-                      <label className="block text-xs font-medium mb-1">
+                      <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
                         Fulfillment Method
                       </label>
                       <div className="grid grid-cols-2 gap-2">
@@ -650,10 +690,10 @@ export default function PublicShopPage() {
                           <button
                             type="button"
                             onClick={() => setFulfillmentType('pickup')}
-                            className={`py-2 px-3 rounded-lg text-xs font-semibold border ${
+                            className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
                               fulfillmentType === 'pickup'
-                                ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                                : 'border-slate-200 dark:border-slate-700'
+                                ? 'border-[#2546D0] bg-[#DCE6FF] dark:bg-blue-950/50 text-[#2546D0] dark:text-blue-300'
+                                : 'border-[#CBD8EA] dark:border-slate-700'
                             }`}
                           >
                             Store Pickup
@@ -663,10 +703,10 @@ export default function PublicShopPage() {
                           <button
                             type="button"
                             onClick={() => setFulfillmentType('delivery')}
-                            className={`py-2 px-3 rounded-lg text-xs font-semibold border ${
+                            className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
                               fulfillmentType === 'delivery'
-                                ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
-                                : 'border-slate-200 dark:border-slate-700'
+                                ? 'border-[#2546D0] bg-[#DCE6FF] dark:bg-blue-950/50 text-[#2546D0] dark:text-blue-300'
+                                : 'border-[#CBD8EA] dark:border-slate-700'
                             }`}
                           >
                             Delivery
@@ -678,7 +718,7 @@ export default function PublicShopPage() {
 
                   {fulfillmentType === 'delivery' && (
                     <div>
-                      <label className="block text-xs font-medium mb-1">
+                      <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
                         Delivery Address *
                       </label>
                       <textarea
@@ -687,24 +727,24 @@ export default function PublicShopPage() {
                         value={deliveryAddress}
                         onChange={(e) => setDeliveryAddress(e.target.value)}
                         placeholder="Digital address / street / landmark..."
-                        className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2546D0]"
                       />
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-xs font-medium mb-1">Order Notes</label>
+                    <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">Order Notes</label>
                     <input
                       type="text"
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="Preferred pickup time or delivery instructions"
-                      className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                      className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2546D0]"
                     />
                   </div>
 
                   {submitError && (
-                    <p className="text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-lg p-2.5">
+                    <p className="text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl p-2.5">
                       {submitError}
                     </p>
                   )}
@@ -712,7 +752,7 @@ export default function PublicShopPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full py-2.5 rounded-lg text-sm font-semibold text-white disabled:opacity-50"
+                    className="w-full py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm disabled:opacity-50"
                     style={{ backgroundColor: brandColor }}
                   >
                     {submitting

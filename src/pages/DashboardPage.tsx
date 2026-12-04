@@ -5,11 +5,20 @@ import {
   AlertTriangle,
   ArrowRight,
   BarChart2,
+  Box,
+  Boxes,
   Building,
   Clock,
+  Cpu,
   CreditCard,
-  LayoutDashboard,
+  DollarSign,
+  Flag,
+  Home,
+  MapPin,
   Package,
+  Radio,
+  ReceiptText,
+  ShoppingBag,
   ShoppingCart,
   Tags,
   TrendingUp,
@@ -39,6 +48,7 @@ import {
   CORP_EASE,
   CorporateChartCard,
   CorporateChartTooltip,
+  RadialArcGauge,
   SwingIndicator,
 } from '../components/AnalyticsPrimitives';
 import { DashboardStockNotificationPanel } from '../components/DashboardStockNotificationPanel';
@@ -57,10 +67,11 @@ import {
   resolveDateRange,
   timestampToDate,
 } from '../lib/money';
+import { getOfflineSalesQueue } from '../lib/offlineQueue';
 
 type MainChartView = 'trajectory' | 'swing' | 'margin';
 
-const BAR_PALETTE = ['#17C666', '#3454D1', '#3DC7BE', '#FFA21D', '#41B2C4', '#4D79DF'];
+const BAR_PALETTE = ['#2546D0', '#059669', '#0E8692', '#D97706', '#4F46E5', '#E11D48'];
 
 const PAYMENT_STYLES: Record<
   string,
@@ -68,52 +79,52 @@ const PAYMENT_STYLES: Record<
 > = {
   cash: {
     label: 'Cash',
-    bar: 'bg-[#17c666]',
-    dot: 'text-[#168579] dark:text-[#3dc7be]',
-    hex: '#17C666',
+    bar: 'bg-[#2546D0]',
+    dot: 'text-[#2546D0] dark:text-blue-400',
+    hex: '#2546D0',
   },
   mobile_money: {
     label: 'Mobile Money',
-    bar: 'bg-[#ffa21d]',
-    dot: 'text-amber-700 dark:text-[#ffa21d]',
-    hex: '#FFA21D',
+    bar: 'bg-[#D97706]',
+    dot: 'text-amber-700 dark:text-amber-400',
+    hex: '#D97706',
   },
   card: {
     label: 'Card',
-    bar: 'bg-[#3454d1]',
-    dot: 'text-[#3454d1] dark:text-[#7f9cff]',
-    hex: '#3454D1',
+    bar: 'bg-[#0E8692]',
+    dot: 'text-[#0E8692] dark:text-cyan-400',
+    hex: '#0E8692',
   },
   bank_transfer: {
     label: 'Bank Transfer',
-    bar: 'bg-[#3dc7be]',
-    dot: 'text-[#168579] dark:text-[#3dc7be]',
-    hex: '#3DC7BE',
+    bar: 'bg-indigo-600',
+    dot: 'text-indigo-700 dark:text-indigo-400',
+    hex: '#4F46E5',
   },
   split: {
     label: 'Split Payment',
-    bar: 'bg-[#6610f2]',
-    dot: 'text-violet-700 dark:text-[#b8c7ff]',
-    hex: '#6610F2',
+    bar: 'bg-emerald-600',
+    dot: 'text-emerald-700 dark:text-emerald-400',
+    hex: '#059669',
   },
 };
 
 const CATEGORY_BAR_COLORS = [
-  'bg-[#17c666]',
-  'bg-[#3454d1]',
-  'bg-[#3dc7be]',
-  'bg-[#ffa21d]',
-  'bg-[#41b2c4]',
-  'bg-[#ea4d4d]',
+  'bg-[#2546D0]',
+  'bg-[#059669]',
+  'bg-[#0E8692]',
+  'bg-[#D97706]',
+  'bg-[#4F46E5]',
+  'bg-[#E11D48]',
 ];
 
 const CATEGORY_HEX_COLORS = [
-  '#17C666',
-  '#3454D1',
-  '#3DC7BE',
-  '#FFA21D',
-  '#41B2C4',
-  '#EA4D4D',
+  '#2546D0',
+  '#059669',
+  '#0E8692',
+  '#D97706',
+  '#4F46E5',
+  '#E11D48',
 ];
 
 export function DashboardPage() {
@@ -146,9 +157,9 @@ export function DashboardPage() {
   } = useData();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
-  const chartGridStroke = isDark ? '#263257' : '#E5E7EB';
-  const chartAxisTick = { fontSize: 11, fill: isDark ? '#AEBBD0' : '#64748B' };
-  const emptyPieFill = isDark ? '#202F50' : '#E5E7EB';
+  const chartGridStroke = isDark ? '#1E2E4A' : '#CBD8EA';
+  const chartAxisTick = { fontSize: 11, fill: isDark ? '#CBD5E1' : '#334155' };
+  const emptyPieFill = isDark ? '#1E293B' : '#CBD5E1';
 
   const [datePreset, setDatePreset] = useState<DatePreset>('last30');
   const [customStart, setCustomStart] = useState('');
@@ -156,6 +167,8 @@ export function DashboardPage() {
   const [mainChartView, setMainChartView] = useState<MainChartView>('trajectory');
 
   const sym = organization?.currencySymbol || 'GH₵';
+  const firstName = (userProfile?.fullName || 'User').trim().split(' ')[0];
+
   const { start, end } = useMemo(
     () => resolveDateRange(datePreset, customStart, customEnd),
     [datePreset, customStart, customEnd]
@@ -216,6 +229,53 @@ export function DashboardPage() {
       ? branchInventory
       : branchInventory.filter((i) => i.branchId === activeBranchId);
   }, [branchInventory, isSuperAdmin, activeBranchId]);
+
+  // Today vs 7-day daily average for the Hubnet-style TODAY arc gauges
+  const todayStats = useMemo(() => {
+    const todayRange = resolveDateRange('today');
+    const yestRange = resolveDateRange('yesterday');
+    const base = isSuperAdmin ? sales : sales.filter((s) => s.branchId === activeBranchId);
+    const activeSales = base.filter((s) => s.saleStatus !== 'cancelled');
+
+    const todaySalesList = activeSales.filter((s) => {
+      const t = timestampToDate(s.createdAt).getTime();
+      return t >= todayRange.start.getTime() && t <= todayRange.end.getTime();
+    });
+    const yestSalesList = activeSales.filter((s) => {
+      const t = timestampToDate(s.createdAt).getTime();
+      return t >= yestRange.start.getTime() && t <= yestRange.end.getTime();
+    });
+
+    const todayRevMinor = todaySalesList.reduce((acc, s) => acc + s.totalMinor, 0);
+    const yestRevMinor = yestSalesList.reduce((acc, s) => acc + s.totalMinor, 0);
+    const todayCount = todaySalesList.length;
+
+    const avgDailyRevMinor =
+      scopedSales.length > 0
+        ? Math.max(1, Math.round(scopedSales.reduce((a, b) => a + b.totalMinor, 0) / Math.max(1, Math.min(30, Math.ceil((end.getTime() - start.getTime()) / 86_400_000)))))
+        : Math.max(1, yestRevMinor || todayRevMinor || 1);
+
+    const pacePct =
+      todayRevMinor > 0
+        ? Math.min(100, Math.round((todayRevMinor / avgDailyRevMinor) * 100))
+        : 0;
+
+    const deltaVsYest =
+      yestRevMinor > 0
+        ? Math.round(((todayRevMinor - yestRevMinor) / yestRevMinor) * 100)
+        : todayRevMinor > 0
+          ? 100
+          : 0;
+
+    return {
+      todayRevMinor,
+      yestRevMinor,
+      todayCount,
+      pacePct,
+      deltaVsYest,
+      latestSale: activeSales[0] || null,
+    };
+  }, [sales, isSuperAdmin, activeBranchId, scopedSales, start, end]);
 
   const financials = useMemo(() => {
     const revenueMinor = scopedSales.reduce((s, x) => s + x.totalMinor, 0);
@@ -364,6 +424,22 @@ export function DashboardPage() {
   );
 
   const lowStockItems = useMemo(() => branchLowStockAlerts.slice(0, 8), [branchLowStockAlerts]);
+
+  const stockHealthStats = useMemo(() => {
+    const totalTracked = Math.max(1, scopedInventory.length);
+    const healthyCount = Math.max(0, scopedInventory.length - branchLowStockAlerts.length);
+    const pct = scopedInventory.length > 0 ? Math.round((healthyCount / totalTracked) * 100) : 100;
+    return {
+      totalTracked: scopedInventory.length,
+      healthyCount,
+      pct,
+    };
+  }, [scopedInventory.length, branchLowStockAlerts.length]);
+
+  const queuedOfflineCount = useMemo(
+    () => (organization?.organizationId ? getOfflineSalesQueue(organization.organizationId).length : 0),
+    [organization?.organizationId, sales.length]
+  );
 
   // Continuous timeline series with netCashflow swing & marginPct
   const salesTrendData = useMemo(() => {
@@ -637,7 +713,6 @@ export function DashboardPage() {
 
   const roleName = (userRole?.name || '').toLowerCase();
   const isCashierOnly = !isSuperAdmin && roleName.includes('cashier');
-  const isSupervisor = !isSuperAdmin && roleName.includes('supervisor');
 
   const myOpenSession = useMemo(
     () =>
@@ -648,6 +723,16 @@ export function DashboardPage() {
           c.status === 'open'
       ) || null,
     [cashSessions, activeBranchId, userProfile]
+  );
+
+  const anyOpenSession = useMemo(
+    () =>
+      cashSessions.find(
+        (c) =>
+          (isSuperAdmin ? true : c.branchId === activeBranchId) &&
+          c.status === 'open'
+      ) || null,
+    [cashSessions, activeBranchId, isSuperAdmin]
   );
 
   const myTodaySales = useMemo(() => {
@@ -727,6 +812,74 @@ export function DashboardPage() {
     }));
   }, [myTodaySales]);
 
+  // Shared Hubnet Activities rows using real tenant & POS data
+  const activitiesRows = useMemo(() => {
+    const latestSale = todayStats.latestSale || scopedSales[0] || null;
+    const latestReceiptText = latestSale ? latestSale.transactionNumber : 'No receipts yet';
+    const latestReceiptAmt = latestSale ? formatMoney(latestSale.totalMinor, sym) : formatMoney(0, sym);
+    const activeShift = isCashierOnly ? myOpenSession : anyOpenSession;
+
+    return [
+      {
+        id: 'session',
+        title: 'Active Terminal',
+        subtitle: activeShift
+          ? `Shift opened ${formatDateTime(activeShift.openedAt)}`
+          : `${userRole?.name || 'Operations'} · Web Console`,
+        value: 'Web',
+        icon: Flag,
+        badgeClass: 'bg-rose-100 dark:bg-rose-950/75 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-700/70',
+      },
+      {
+        id: 'drawer',
+        title: 'Cash Register',
+        subtitle: activeShift
+          ? `Drawer ${activeShift.sessionId.slice(0, 10)} · ${activeBranch?.branchCode || 'HQ'}`
+          : 'No active cash drawer session open',
+        value: activeShift ? formatMoney(activeShift.expectedClosingBalanceMinor, sym) : 'Closed',
+        icon: Cpu,
+        badgeClass: 'bg-amber-100 dark:bg-amber-950/75 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700/70',
+      },
+      {
+        id: 'branch',
+        title: 'Branch Location',
+        subtitle: activeBranch ? `${activeBranch.branchName} (${activeBranch.city || 'Active'})` : 'Multi-Branch Scope',
+        value: activeBranch?.branchCode || 'HQ',
+        icon: MapPin,
+        badgeClass: 'bg-emerald-100 dark:bg-emerald-950/75 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700/70',
+      },
+      {
+        id: 'sale',
+        title: 'Recent Sale',
+        subtitle: latestReceiptText,
+        value: latestReceiptAmt,
+        icon: DollarSign,
+        badgeClass: 'bg-indigo-100 dark:bg-indigo-950/75 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700/70',
+      },
+      {
+        id: 'sync',
+        title: 'Offline Sync Queue',
+        subtitle:
+          queuedOfflineCount === 0
+            ? 'All checkout receipts synced to ledger'
+            : `${queuedOfflineCount} checkout(s) pending sync`,
+        value: queuedOfflineCount === 0 ? 'Synced' : `${queuedOfflineCount} queued`,
+        icon: Wallet,
+        badgeClass: 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-300 dark:border-slate-600',
+      },
+    ];
+  }, [
+    todayStats.latestSale,
+    scopedSales,
+    sym,
+    isCashierOnly,
+    myOpenSession,
+    anyOpenSession,
+    userRole?.name,
+    activeBranch,
+    queuedOfflineCount,
+  ]);
+
   // CASHIER DASHBOARD
   if (isCashierOnly) {
     const todayRev = myTodaySales.reduce((s, x) => s + x.totalMinor, 0);
@@ -737,42 +890,148 @@ export function DashboardPage() {
 
     return (
       <MotionConfig reducedMotion="user">
-        <div className="space-y-3">
-          {/* Hubnet Compact Breadcrumb Command Header */}
-          <div className="hubnet-breadcrumb-header px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5 min-w-0">
+        <div className="space-y-3.5">
+          {/* Breadcrumb Header Card */}
+          <div className="hubnet-breadcrumb-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-3 min-w-0">
               <span className="hubnet-breadcrumb-home" aria-hidden="true">
-                <span className="hubnet-3d-scene">
-                  <LayoutDashboard className="w-4 h-4 hubnet-3d-icon" />
-                </span>
+                <Home className="w-4 h-4 hubnet-icon-swing" />
               </span>
               <div className="hubnet-breadcrumb-title min-w-0">
-                <h2 className="text-[15px] font-bold font-display text-[#19324f] dark:text-[#e7eaf3] leading-tight truncate">
-                  Cashier Operations — {userProfile?.fullName}
+                <h2 className="text-[15px] font-bold font-display text-[#0F172A] dark:text-white leading-tight truncate">
+                  Dashboard
                 </h2>
-                <p className="text-[11px] font-medium text-[#7587a7] dark:text-[#aebbd0] truncate">
-                  Workspace · {activeBranch?.branchName} ({activeBranch?.branchCode})
+                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
+                  {activeBranch?.branchName} ({activeBranch?.branchCode}) · Cashier Workspace
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
               <Link
                 to="/cash-register"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-[#304667] bg-white dark:bg-[#10193a] text-xs font-semibold text-[#283c50] dark:text-[#e7eaf3] hover:bg-slate-50 dark:hover:bg-[#202f50] transition-colors whitespace-nowrap"
+                className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
               >
-                <Wallet className="w-3.5 h-3.5 text-[#c47b00] dark:text-[#ffd77d] hubnet-icon-swing" />
+                <Wallet className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 hubnet-icon-swing" />
                 Cash Register
               </Link>
               {hasPermission('sales.create') && (
                 <Link
                   to="/pos"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3454d1] hover:bg-[#2742b5] text-white text-xs font-semibold transition-colors whitespace-nowrap shadow-xs"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold transition-colors whitespace-nowrap shadow-[0_6px_16px_rgba(37,70,208,0.28)]"
                 >
                   <ShoppingCart className="w-3.5 h-3.5 hubnet-icon-swing" />
                   Open POS Terminal
                 </Link>
               )}
+              <span className="hubnet-3d-scene hidden sm:inline-flex text-[#2546D0] dark:text-blue-400 ml-1" aria-hidden="true">
+                <Box className="w-5 h-5 hubnet-3d-icon" />
+              </span>
             </div>
+          </div>
+
+          {/* OVERVIEW Section Header */}
+          <div className="flex flex-wrap items-end justify-between gap-2 px-0.5">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-600 dark:text-slate-300">
+                OVERVIEW
+              </p>
+              <h1 className="text-lg sm:text-xl font-bold font-display text-[#0F172A] dark:text-white tracking-tight">
+                Welcome back, {firstName}
+              </h1>
+            </div>
+          </div>
+
+          {/* Hero Cobalt Gradient Card + White Metric Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, ease: CORP_EASE }}
+              className="group api-hero-card p-4 sm:p-5 flex flex-col justify-between"
+            >
+              <div className="flex items-center gap-2">
+                <Wallet className="w-4 h-4 text-[#4ADE80] shrink-0 hubnet-icon-swing hubnet-icon-swing-idle" />
+                <span className="text-xs font-semibold text-blue-100">
+                  Today&apos;s Personal Sales
+                </span>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <p className="text-2xl font-extrabold text-white font-mono tabular-nums">
+                  <AnimatedCounter
+                    value={todayRev}
+                    formatter={(v) => formatMoney(Math.round(v), sym)}
+                  />
+                </p>
+                <SwingIndicator current={todayRev} previous={yesterdayRev} pill onDark />
+              </div>
+              <p className="mt-3 text-xs text-blue-100 font-mono tabular-nums">
+                Receipts today: <strong className="text-white">{myTodaySales.length}</strong>
+              </p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, delay: 0.05, ease: CORP_EASE }}
+              className="group corp-card-hover api-glass-card p-4 sm:p-5 flex flex-col justify-between"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="hubnet-metric-icon bg-[#DCE6FF] border border-[#B8CBFF] dark:bg-blue-950/75 dark:border-blue-700/60 text-[#1D3FD1] dark:text-blue-300">
+                  <ShoppingBag className="w-4 h-4" />
+                </span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Current Cash Register
+                </span>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums">
+                  {myOpenSession
+                    ? formatMoney(myOpenSession.expectedClosingBalanceMinor, sym)
+                    : 'Closed'}
+                </p>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${
+                    myOpenSession
+                      ? 'bg-[#D1FAE5] border-[#86EFAC] text-[#065F46] dark:bg-emerald-950/80 dark:border-emerald-700/60 dark:text-emerald-200'
+                      : 'bg-amber-100 border-amber-300 text-amber-800 dark:bg-amber-950/80 dark:border-amber-700/60 dark:text-amber-200'
+                  }`}
+                >
+                  {myOpenSession ? 'Shift Open' : 'No Shift'}
+                </span>
+              </div>
+              <p className="mt-3 text-xs text-slate-600 dark:text-slate-300 truncate">
+                {myOpenSession
+                  ? `Active at ${activeBranch?.branchCode || 'Terminal'}`
+                  : 'Open shift in Cash Register'}
+              </p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, delay: 0.1, ease: CORP_EASE }}
+              className="group corp-card-hover api-glass-card p-4 sm:p-5 flex flex-col justify-between"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className="hubnet-metric-icon hubnet-metric-icon-delay-1 bg-[#D1FAE5] border border-[#86EFAC] dark:bg-emerald-950/75 dark:border-emerald-700/60 text-[#047857] dark:text-emerald-300">
+                  <Building className="w-4 h-4" />
+                </span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Assigned Branch Stock
+                </span>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums">
+                  {branchStockTotal.toLocaleString()} units
+                </p>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-[#DCE6FF] border-[#B6CAFF] text-[#1D3FD1] dark:bg-blue-950/80 dark:border-blue-700/60 dark:text-blue-200">
+                  {authorizedBranches.length} branch
+                </span>
+              </div>
+              <p className="mt-3 text-xs text-slate-600 dark:text-slate-300 truncate">
+                Active: <strong className="text-[#0F172A] dark:text-white">{activeBranch?.branchCode || '—'}</strong>
+              </p>
+            </motion.div>
           </div>
 
           <DashboardStockNotificationPanel
@@ -790,155 +1049,27 @@ export function DashboardPage() {
             compact
           />
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, delay: 0.04, ease: CORP_EASE }}
-              className="group corp-card-hover hubnet-card p-3 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11.5px] font-semibold text-[#7587a7] dark:text-[#aebbd0]">
-                    Today&apos;s Personal Sales
-                  </p>
-                  <span className="hubnet-metric-icon bg-[#e8faf5] dark:bg-[#1d4a49] text-[#0b9b87] dark:text-[#8de0d0] border border-[#b8e8dc] dark:border-[#2e6b69] shadow-[0_5px_12px_rgba(11,155,135,0.14)] dark:shadow-none">
-                    <TrendingUp className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <p className="text-xl font-bold text-[#19324f] dark:text-[#e7eaf3] font-mono tabular-nums mt-1">
-                  <AnimatedCounter
-                    value={todayRev}
-                    formatter={(v) => formatMoney(Math.round(v), sym)}
-                  />
-                </p>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <SwingIndicator current={todayRev} previous={yesterdayRev} suffix="vs yesterday" />
-                  <span className="text-[11px] text-[#7587a7] dark:text-[#aebbd0] tabular-nums">
-                    · {myTodaySales.length} receipts
-                  </span>
-                </div>
-              </div>
-              <div className="h-8 mt-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={mySevenDaySeries}>
-                    <defs>
-                      <linearGradient id="kpiCashierRevGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#17C666" stopOpacity={0.28} />
-                        <stop offset="95%" stopColor="#17C666" stopOpacity={0.02} />
-                      </linearGradient>
-                    </defs>
-                    <Tooltip
-                      content={<CorporateChartTooltip currencySymbol={sym} />}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="revenue"
-                      name="Sales"
-                      stroke="#17C666"
-                      strokeWidth={2}
-                      fill="url(#kpiCashierRevGrad)"
-                      isAnimationActive
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, delay: 0.08, ease: CORP_EASE }}
-              className="group corp-card-hover hubnet-card p-3 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11.5px] font-semibold text-[#7587a7] dark:text-[#aebbd0]">
-                    Current Cash Register Shift
-                  </p>
-                  <span className="hubnet-metric-icon hubnet-metric-icon-delay-1 bg-[#fff6df] dark:bg-[#4b3b20] text-[#c47b00] dark:text-[#ffd77d] border border-[#efd58b] dark:border-[#785e32] shadow-[0_5px_12px_rgba(196,123,0,0.14)] dark:shadow-none">
-                    <Wallet className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <p className="text-lg font-bold text-[#19324f] dark:text-[#e7eaf3] mt-1">
-                  {myOpenSession ? 'Shift Open' : 'No Active Open Shift'}
-                </p>
-                <p className="text-[11.5px] text-[#7587a7] dark:text-[#aebbd0] mt-0.5 font-mono tabular-nums">
-                  {myOpenSession
-                    ? `Expected Drawer: ${formatMoney(myOpenSession.expectedClosingBalanceMinor, sym)}`
-                    : 'Open a shift in Cash Register before cash sales'}
-                </p>
-              </div>
-              <div className="h-8 mt-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={mySevenDaySeries}>
-                    <Tooltip
-                      content={<CorporateChartTooltip currencySymbol={sym} />}
-                    />
-                    <Bar dataKey="count" name="Receipts" fill="#3454D1" radius={[3, 3, 0, 0]} isAnimationActive />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, delay: 0.12, ease: CORP_EASE }}
-              className="group corp-card-hover hubnet-card p-3 flex flex-col justify-between"
-            >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-[11.5px] font-semibold text-[#7587a7] dark:text-[#aebbd0]">
-                    Assigned Branch Access
-                  </p>
-                  <span className="hubnet-metric-icon hubnet-metric-icon-delay-2 bg-[#eef1ff] dark:bg-[#273765] text-[#4f67d4] dark:text-[#b8c7ff] border border-[#cbd4ff] dark:border-[#364d7a] shadow-[0_5px_12px_rgba(79,103,212,0.14)] dark:shadow-none">
-                    <Building className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <p className="text-lg font-bold text-[#19324f] dark:text-[#e7eaf3] mt-1">
-                  {authorizedBranches.length} Branch(es)
-                </p>
-                <p className="text-[11.5px] text-[#7587a7] dark:text-[#aebbd0] mt-0.5 tabular-nums">
-                  Active: {activeBranch?.branchCode || '—'} · {branchStockTotal.toLocaleString()} stock units
-                </p>
-              </div>
-              <div className="h-8 mt-2">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={
-                      categoryDistribution.length > 0
-                        ? categoryDistribution.map((c) => ({ name: c.name, skuCount: c.skuCount }))
-                        : [{ name: 'Stock', skuCount: 1 }]
-                    }
-                  >
-                    <Bar dataKey="skuCount" fill="#17C666" radius={[3, 3, 0, 0]} isAnimationActive />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </motion.div>
-          </div>
-
-          {/* Cashier Charts Row */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {/* Cashier Charts + Activities Row */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
             <CorporateChartCard
+              className="lg:col-span-2"
               title="My 7-Day Sales Trend"
               subtitle={`Personal daily POS volume (${sym})`}
               icon={
-                <span className="w-6 h-6 rounded-md bg-[#eef1ff] dark:bg-[#273765] text-[#4f67d4] dark:text-[#b8c7ff] border border-[#cbd4ff] dark:border-[#364d7a] flex items-center justify-center shrink-0">
-                  <BarChart2 className="w-3.5 h-3.5 hubnet-icon-swing" />
+                <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-300 shrink-0">
+                  <BarChart2 className="w-4 h-4 hubnet-icon-swing" />
                 </span>
               }
               delay={0.14}
             >
-              <div className="p-3 h-52">
+              <div className="p-3.5 h-56">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={mySevenDaySeries}>
                     <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
                     <XAxis dataKey="date" tick={chartAxisTick} axisLine={false} tickLine={false} />
                     <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} />
                     <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
-                    <Bar dataKey="revenue" name={`Sales (${sym})`} radius={[4, 4, 0, 0]} isAnimationActive>
+                    <Bar dataKey="revenue" name={`Sales (${sym})`} radius={[6, 6, 0, 0]} isAnimationActive>
                       {mySevenDaySeries.map((entry, idx) => (
                         <Cell key={entry.date} fill={BAR_PALETTE[idx % BAR_PALETTE.length]} />
                       ))}
@@ -948,18 +1079,64 @@ export function DashboardPage() {
               </div>
             </CorporateChartCard>
 
+            {/* Activities Card */}
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, delay: 0.16, ease: CORP_EASE }}
+              className="api-glass-card overflow-hidden flex flex-col"
+            >
+              <div className="api-glass-header-strip px-4 py-3">
+                <h3 className="text-[14px] font-bold text-[#0F172A] dark:text-white font-display">
+                  Activities
+                </h3>
+              </div>
+              <div className="p-3 space-y-2">
+                {activitiesRows.map((row) => {
+                  const Icon = row.icon;
+                  return (
+                    <div
+                      key={row.id}
+                      className="group rounded-xl bg-[#E9EFF8] dark:bg-[#16233E] border border-[#CBD8EA] dark:border-slate-700/80 px-3 py-2.5 flex items-center justify-between gap-2.5 transition-colors hover:border-[#9EB5D8] dark:hover:border-blue-500/40"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-8 h-8 rounded-full border flex items-center justify-center shrink-0 ${row.badgeClass}`}
+                        >
+                          <Icon className="w-3.5 h-3.5 hubnet-icon-swing" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[#0F172A] dark:text-white truncate">
+                            {row.title}
+                          </p>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                            {row.subtitle}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-bold text-[#0F172A] dark:text-slate-100 font-mono tabular-nums shrink-0">
+                        {row.value}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </motion.div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
             <CorporateChartCard
               title="Today's Payment Breakdown"
               subtitle="Distribution of your shift receipts"
               icon={
-                <span className="w-6 h-6 rounded-md bg-[#e8faf5] dark:bg-[#1d4a49] text-[#0b9b87] dark:text-[#8de0d0] border border-[#b8e8dc] dark:border-[#2e6b69] flex items-center justify-center shrink-0">
-                  <CreditCard className="w-3.5 h-3.5 hubnet-icon-swing" />
+                <span className="api-medallion w-8 h-8 !bg-[#D1FAE5] !border-[#86EFAC] dark:!bg-emerald-950/75 dark:!border-emerald-700/60 text-[#047857] dark:text-emerald-300 shrink-0">
+                  <CreditCard className="w-4 h-4 hubnet-icon-swing" />
                 </span>
               }
-              delay={0.16}
+              delay={0.18}
             >
-              <div className="p-3 flex flex-col sm:flex-row items-center gap-4">
-                <div className="w-32 h-32 shrink-0 relative">
+              <div className="p-3.5 flex flex-col sm:flex-row items-center gap-4">
+                <div className="w-28 h-28 shrink-0 relative">
                   <ResponsiveContainer width="100%" height="100%">
                     <PieChart>
                       <Pie
@@ -970,8 +1147,8 @@ export function DashboardPage() {
                         }
                         dataKey="value"
                         nameKey="label"
-                        innerRadius={38}
-                        outerRadius={54}
+                        innerRadius={34}
+                        outerRadius={48}
                         paddingAngle={myPaymentMix.length > 1 ? 3 : 0}
                         isAnimationActive
                       >
@@ -988,33 +1165,33 @@ export function DashboardPage() {
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-sm font-bold font-mono tabular-nums text-[#19324f] dark:text-[#e7eaf3]">
+                    <span className="text-sm font-bold font-mono tabular-nums text-[#0F172A] dark:text-white">
                       {myTodaySales.length}
                     </span>
-                    <span className="text-[10px] text-[#7587a7] dark:text-[#aebbd0]">txns</span>
+                    <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">txns</span>
                   </div>
                 </div>
                 <div className="flex-1 w-full space-y-2">
                   {myPaymentMix.length === 0 ? (
-                    <p className="text-xs text-[#7587a7] dark:text-[#aebbd0]">
+                    <p className="text-xs text-slate-600 dark:text-slate-300">
                       Process your first receipt today to populate payment method shares.
                     </p>
                   ) : (
                     myPaymentMix.map((pm) => (
                       <div key={pm.method} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="inline-flex items-center gap-2 font-medium text-[#283c50] dark:text-slate-300">
+                          <span className="inline-flex items-center gap-2 font-medium text-slate-800 dark:text-slate-200">
                             <span
-                              className="w-2.5 h-2.5 rounded-sm shrink-0"
+                              className="w-2.5 h-2.5 rounded-full shrink-0"
                               style={{ backgroundColor: pm.hex }}
                             />
                             {pm.label}
                           </span>
-                          <span className="font-mono font-semibold text-[#19324f] dark:text-[#e7eaf3] tabular-nums">
+                          <span className="font-mono font-semibold text-[#0F172A] dark:text-white tabular-nums">
                             {formatMoney(pm.totalMinor, sym)} ({pm.pct}%)
                           </span>
                         </div>
-                        <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div className="h-1.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                           <motion.div
                             initial={{ scaleX: 0 }}
                             animate={{ scaleX: Math.max(0.03, pm.pct / 100) }}
@@ -1029,75 +1206,75 @@ export function DashboardPage() {
                 </div>
               </div>
             </CorporateChartCard>
-          </div>
 
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, delay: 0.18, ease: CORP_EASE }}
-            className="group hubnet-card overflow-hidden"
-          >
-            <div className="hubnet-card-header px-3.5 py-2 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="w-6 h-6 rounded-md bg-[#eef1ff] dark:bg-[#273765] text-[#4f67d4] dark:text-[#b8c7ff] border border-[#cbd4ff] dark:border-[#364d7a] flex items-center justify-center shrink-0">
-                  <Users className="w-3.5 h-3.5 hubnet-icon-swing" />
-                </span>
-                <h3 className="text-[13px] font-bold text-[#19324f] dark:text-[#e7eaf3]">
-                  My Recent Transactions
-                </h3>
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.22, delay: 0.2, ease: CORP_EASE }}
+              className="lg:col-span-2 group api-glass-card overflow-hidden"
+            >
+              <div className="api-glass-header-strip px-4 py-2.5 flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span className="api-medallion w-7 h-7 text-[#2546D0] dark:text-blue-300 shrink-0">
+                    <Users className="w-3.5 h-3.5 hubnet-icon-swing" />
+                  </span>
+                  <h3 className="text-[13.5px] font-bold text-[#0F172A] dark:text-white">
+                    My Recent Transactions
+                  </h3>
+                </div>
+                <Link
+                  to="/sales"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2546D0] dark:text-blue-400 hover:underline"
+                >
+                  View All Sales <ArrowRight className="w-3 h-3 hubnet-icon-swing" />
+                </Link>
               </div>
-              <Link
-                to="/sales"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#3454d1] dark:text-[#7f9cff] hover:underline"
-              >
-                View All Sales <ArrowRight className="w-3 h-3 hubnet-icon-swing" />
-              </Link>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-[#f8fafc] dark:bg-[#10193a] text-[11.5px] text-[#7587a7] dark:text-[#aebbd0] border-b border-[#e2e8f0] dark:border-[#304667]">
-                  <tr>
-                    <th className="text-left px-3.5 py-2 font-semibold">Receipt No.</th>
-                    <th className="text-left px-3.5 py-2 font-semibold">Payment</th>
-                    <th className="text-left px-3.5 py-2 font-semibold">Status</th>
-                    <th className="text-right px-3.5 py-2 font-semibold">Total</th>
-                    <th className="text-right px-3.5 py-2 font-semibold">Time</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#263257]">
-                  {myTodaySales.slice(0, 10).map((s) => (
-                    <tr
-                      key={s.saleId}
-                      className="hover:bg-[#f8fafc] dark:hover:bg-[#202f50] transition-colors"
-                    >
-                      <td className="px-3.5 py-2 font-mono text-xs font-medium text-[#19324f] dark:text-slate-100">
-                        {s.transactionNumber}
-                      </td>
-                      <td className="px-3.5 py-2 text-xs capitalize text-[#7587a7] dark:text-slate-400">
-                        {s.paymentMethod.replace('_', ' ')}
-                      </td>
-                      <td className="px-3.5 py-2 text-xs capitalize text-[#0b9b87] dark:text-[#8de0d0] font-semibold">
-                        {s.saleStatus}
-                      </td>
-                      <td className="px-3.5 py-2 text-right font-mono tabular-nums text-xs font-semibold text-[#19324f] dark:text-slate-100">
-                        {formatMoney(s.totalMinor, sym)}
-                      </td>
-                      <td className="px-3.5 py-2 text-right text-xs text-[#7587a7] dark:text-slate-400 font-mono">
-                        {formatDateTime(s.createdAt)}
-                      </td>
-                    </tr>
-                  ))}
-                  {myTodaySales.length === 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-[#EEF3FA] dark:bg-slate-900/70 text-[11.5px] text-slate-700 dark:text-slate-300 border-b border-[#DAE4F2] dark:border-slate-800">
                     <tr>
-                      <td colSpan={5} className="px-3.5 py-5 text-center text-xs text-[#7587a7] dark:text-slate-400">
-                        No transactions processed today yet.
-                      </td>
+                      <th className="text-left px-4 py-2.5 font-semibold">Receipt No.</th>
+                      <th className="text-left px-4 py-2.5 font-semibold">Payment</th>
+                      <th className="text-left px-4 py-2.5 font-semibold">Status</th>
+                      <th className="text-right px-4 py-2.5 font-semibold">Total</th>
+                      <th className="text-right px-4 py-2.5 font-semibold">Time</th>
                     </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </motion.div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
+                    {myTodaySales.slice(0, 8).map((s) => (
+                      <tr
+                        key={s.saleId}
+                        className="hover:bg-[#E9EFF8] dark:hover:bg-slate-800/50 transition-colors"
+                      >
+                        <td className="px-4 py-2.5 font-mono text-xs font-medium text-[#0F172A] dark:text-white">
+                          {s.transactionNumber}
+                        </td>
+                        <td className="px-4 py-2.5 text-xs capitalize text-slate-700 dark:text-slate-200">
+                          {s.paymentMethod.replace('_', ' ')}
+                        </td>
+                        <td className="px-4 py-2.5 text-xs capitalize text-emerald-700 dark:text-emerald-400 font-semibold">
+                          {s.saleStatus}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono tabular-nums text-xs font-semibold text-[#0F172A] dark:text-white">
+                          {formatMoney(s.totalMinor, sym)}
+                        </td>
+                        <td className="px-4 py-2.5 text-right text-xs text-slate-600 dark:text-slate-300 font-mono">
+                          {formatDateTime(s.createdAt)}
+                        </td>
+                      </tr>
+                    ))}
+                    {myTodaySales.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-4 py-6 text-center text-xs text-slate-600 dark:text-slate-300">
+                          No transactions processed today yet.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </motion.div>
+          </div>
         </div>
       </MotionConfig>
     );
@@ -1135,34 +1312,29 @@ export function DashboardPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="space-y-3">
-        {/* Hubnet Compact Breadcrumb Command Header */}
-        <div className="hubnet-breadcrumb-header px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-2.5 min-w-0">
+      <div className="space-y-3.5">
+        {/* Breadcrumb Card */}
+        <div className="hubnet-breadcrumb-header px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-3 min-w-0">
             <span className="hubnet-breadcrumb-home" aria-hidden="true">
-              <span className="hubnet-3d-scene">
-                <LayoutDashboard className="w-4 h-4 hubnet-3d-icon" />
-              </span>
+              <Home className="w-4 h-4 hubnet-icon-swing" />
             </span>
             <div className="hubnet-breadcrumb-title min-w-0">
-              <h2 className="text-[15px] sm:text-base font-bold font-display text-[#19324f] dark:text-[#e7eaf3] leading-tight truncate">
-                {isSuperAdmin
-                  ? 'Head Office Executive Overview'
-                  : isSupervisor
-                    ? `Supervisor Operations — ${activeBranch?.branchName || ''}`
-                    : `Branch Overview — ${activeBranch?.branchName || ''}`}
+              <h2 className="text-[15px] font-bold font-display text-[#0F172A] dark:text-white leading-tight truncate">
+                Dashboard
               </h2>
-              <p className="text-[11px] font-medium text-[#7587a7] dark:text-[#aebbd0] truncate">
+              <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate">
+                {organization?.businessName || 'Enterprise Command'} ·{' '}
                 {isSuperAdmin
-                  ? `Enterprise Command · ${branches.length} branches across organization`
-                  : `Branch Command · ${activeBranch?.branchCode || ''}`}
+                  ? `${branches.length} branches`
+                  : `${activeBranch?.branchName || ''} (${activeBranch?.branchCode || ''})`}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
-            {/* Quick Window Buttons */}
-            <div className="hidden sm:inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#eef1ff]/80 dark:bg-[#10193a] border border-[#dce4f5] dark:border-[#304667]">
+            {/* Compact Quick Date Window Pills */}
+            <div className="hidden sm:inline-flex items-center gap-0.5 p-1 rounded-full bg-[#E6EDF8] dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700/80">
               {quickPresets.map((p) => {
                 const active = datePreset === p.key;
                 return (
@@ -1170,10 +1342,10 @@ export function DashboardPage() {
                     key={p.key}
                     type="button"
                     onClick={() => setDatePreset(p.key)}
-                    className={`px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-full transition-colors whitespace-nowrap ${
                       active
-                        ? 'bg-white dark:bg-[#1e2d52] text-[#3454d1] dark:text-white shadow-xs border border-[#cbd4ff]/70 dark:border-[#5274ad]/50'
-                        : 'text-[#7587a7] dark:text-[#aebbd0] hover:text-[#19324f] dark:hover:text-white'
+                        ? 'bg-white dark:bg-[#1C2B4B] text-[#1D3FD1] dark:text-white shadow-xs border border-[#C7D5E8] dark:border-blue-400/30'
+                        : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white'
                     }`}
                   >
                     {p.label}
@@ -1187,7 +1359,7 @@ export function DashboardPage() {
                 aria-label="Selected Branch"
                 value={activeBranchId}
                 onChange={(e) => void setActiveBranchId(e.target.value)}
-                className="px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-[#10193a] border border-[#e2e8f0] dark:border-[#304667] rounded-lg text-[#283c50] dark:text-[#e7eaf3] focus:outline-none focus:border-[#3454d1] max-w-[180px] truncate"
+                className="px-2.5 py-1.5 text-xs font-semibold bg-[#E9EFF8] dark:bg-[#0A1120] border border-[#C7D5E8] dark:border-slate-700 rounded-xl text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0] max-w-[165px] truncate"
               >
                 {authorizedBranches.map((b) => (
                   <option key={b.branchId} value={b.branchId}>
@@ -1201,7 +1373,7 @@ export function DashboardPage() {
               aria-label="Date Filter"
               value={datePreset}
               onChange={(e) => setDatePreset(e.target.value as DatePreset)}
-              className="px-2.5 py-1.5 text-xs font-medium bg-white dark:bg-[#10193a] border border-[#e2e8f0] dark:border-[#304667] rounded-lg text-[#283c50] dark:text-[#e7eaf3] focus:outline-none focus:border-[#3454d1]"
+              className="px-2.5 py-1.5 text-xs font-semibold bg-[#E9EFF8] dark:bg-[#0A1120] border border-[#C7D5E8] dark:border-slate-700 rounded-xl text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
             >
               <option value="today">Today</option>
               <option value="yesterday">Yesterday</option>
@@ -1218,14 +1390,14 @@ export function DashboardPage() {
                   type="date"
                   value={customStart}
                   onChange={(e) => setCustomStart(e.target.value)}
-                  className="px-2 py-1 text-xs bg-white dark:bg-[#10193a] text-[#283c50] dark:text-white border border-[#e2e8f0] dark:border-[#304667] rounded-lg"
+                  className="px-2.5 py-1 text-xs bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white border border-[#C7D5E8] dark:border-slate-700 rounded-xl"
                 />
-                <span className="text-xs text-[#7587a7] dark:text-[#aebbd0]">to</span>
+                <span className="text-xs text-slate-600 dark:text-slate-300">to</span>
                 <input
                   type="date"
                   value={customEnd}
                   onChange={(e) => setCustomEnd(e.target.value)}
-                  className="px-2 py-1 text-xs bg-white dark:bg-[#10193a] text-[#283c50] dark:text-white border border-[#e2e8f0] dark:border-[#304667] rounded-lg"
+                  className="px-2.5 py-1 text-xs bg-white dark:bg-slate-800 text-[#0F172A] dark:text-white border border-[#C7D5E8] dark:border-slate-700 rounded-xl"
                 />
               </div>
             )}
@@ -1233,13 +1405,366 @@ export function DashboardPage() {
             {hasPermission('sales.create') && (
               <Link
                 to="/pos"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#3454d1] hover:bg-[#2742b5] text-white text-xs font-semibold transition-colors whitespace-nowrap shadow-xs"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold transition-colors whitespace-nowrap shadow-[0_6px_16px_rgba(37,70,208,0.28)]"
               >
                 <ShoppingCart className="w-3.5 h-3.5 hubnet-icon-swing" />
                 POS Terminal
               </Link>
             )}
+
+            <span
+              className="hubnet-3d-scene hidden sm:inline-flex text-[#2546D0] dark:text-blue-400 ml-1"
+              aria-hidden="true"
+            >
+              <Box className="w-5 h-5 hubnet-3d-icon" />
+            </span>
           </div>
+        </div>
+
+        {/* OVERVIEW Section Header */}
+        <div className="flex flex-wrap items-end justify-between gap-2 px-0.5 pt-0.5">
+          <div>
+            <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-600 dark:text-slate-300">
+              OVERVIEW
+            </p>
+            <h1 className="text-lg sm:text-xl font-bold font-display text-[#0F172A] dark:text-white tracking-tight">
+              Welcome back, {firstName}
+            </h1>
+          </div>
+          {isSuperAdmin && activeBranch && (
+            <p className="text-xs text-slate-700 dark:text-slate-300 font-mono tabular-nums">
+              Spotlight: <strong className="text-[#2546D0] dark:text-blue-300">{activeBranch.branchCode}</strong> ·{' '}
+              {formatMoney(branchFinancials.revenueMinor, sym)} ({branchFinancials.shareOfOrgPct}%)
+            </p>
+          )}
+        </div>
+
+        {/* Hero Deep Cobalt Gradient Card + 3 Crisp White Metric Cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+          {/* Card 1: Deep Cobalt Gradient Hero Revenue Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, ease: CORP_EASE }}
+            className="group api-hero-card p-4 sm:p-5 flex flex-col justify-between"
+          >
+            <div>
+              <div className="flex items-center gap-2">
+                <Wallet className="w-4 h-4 text-[#4ADE80] shrink-0 hubnet-icon-swing hubnet-icon-swing-idle" />
+                <span className="text-xs font-semibold text-blue-100">
+                  Gross Sales Revenue
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <p className="text-2xl font-extrabold text-white font-mono tabular-nums">
+                  <AnimatedCounter
+                    value={financials.revenueMinor}
+                    formatter={(v) => formatMoney(Math.round(v), sym)}
+                  />
+                </p>
+                <SwingIndicator
+                  current={financials.revenueMinor}
+                  previous={prevFinancials.revenueMinor}
+                  pill
+                  onDark
+                />
+              </div>
+              <p className="mt-2.5 text-xs text-blue-100 font-mono tabular-nums">
+                Net Operating:{' '}
+                <strong className="text-white">{formatMoney(financials.netProfitMinor, sym)}</strong>
+              </p>
+            </div>
+            <div className="h-7 mt-2 opacity-95">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={salesTrendData}>
+                  <defs>
+                    <linearGradient id="heroCobaltSpark" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#4ADE80" stopOpacity={0.42} />
+                      <stop offset="95%" stopColor="#4ADE80" stopOpacity={0.04} />
+                    </linearGradient>
+                  </defs>
+                  <Area
+                    type="monotone"
+                    dataKey="revenue"
+                    stroke="#4ADE80"
+                    strokeWidth={2}
+                    fill="url(#heroCobaltSpark)"
+                    isAnimationActive
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.div>
+
+          {/* Card 2: Total Orders (Crisp White Card with Deep Cobalt Rounded-Square Icon) */}
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, delay: 0.04, ease: CORP_EASE }}
+            className="group corp-card-hover api-glass-card p-4 sm:p-5 flex flex-col justify-between"
+          >
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="hubnet-metric-icon bg-[#DCE6FF] border border-[#B8CBFF] dark:bg-blue-950/75 dark:border-blue-700/60 text-[#1D3FD1] dark:text-blue-300">
+                  <ShoppingBag className="w-4 h-4" />
+                </span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Total Orders
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <p className="text-2xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums">
+                  {financials.salesCount.toLocaleString()}
+                </p>
+                <SwingIndicator
+                  current={financials.salesCount}
+                  previous={prevFinancials.salesCount}
+                  pill
+                />
+              </div>
+              <p className="mt-2.5 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                Today orders: <strong className="text-[#0F172A] dark:text-white">{todayStats.todayCount}</strong>
+              </p>
+            </div>
+            <div className="h-7 mt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={salesTrendData.slice(-14)}>
+                  <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                  <Bar dataKey="count" name="Orders" fill="#2546D0" radius={[3, 3, 0, 0]} isAnimationActive />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.div>
+
+          {/* Card 3: Gross Profit & Margin (Crisp White Card with Deep Emerald Rounded-Square Icon) */}
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, delay: 0.08, ease: CORP_EASE }}
+            className="group corp-card-hover api-glass-card p-4 sm:p-5 flex flex-col justify-between"
+          >
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="hubnet-metric-icon hubnet-metric-icon-delay-1 bg-[#D1FAE5] border border-[#86EFAC] dark:bg-emerald-950/75 dark:border-emerald-700/60 text-[#047857] dark:text-emerald-300">
+                  <ReceiptText className="w-4 h-4" />
+                </span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  Gross Profit
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <p className="text-2xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums">
+                  <AnimatedCounter
+                    value={financials.grossProfitMinor}
+                    formatter={(v) => formatMoney(Math.round(v), sym)}
+                  />
+                </p>
+                <SwingIndicator
+                  current={financials.grossProfitMinor}
+                  previous={prevFinancials.grossProfitMinor}
+                  pill
+                />
+              </div>
+              <p className="mt-2.5 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                Margin <strong className="text-[#047857] dark:text-emerald-400">{financials.grossMarginPct}%</strong> · Avg{' '}
+                <strong className="text-[#0F172A] dark:text-white">{formatMoney(financials.aovMinor, sym)}</strong>
+              </p>
+            </div>
+            <div className="h-7 mt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={salesTrendData}>
+                  <defs>
+                    <linearGradient id="kpiProfitGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#059669" stopOpacity={0.34} />
+                      <stop offset="95%" stopColor="#059669" stopOpacity={0.03} />
+                    </linearGradient>
+                  </defs>
+                  <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                  <Area
+                    type="monotone"
+                    dataKey="grossProfit"
+                    name="Gross Profit"
+                    stroke="#059669"
+                    strokeWidth={2}
+                    fill="url(#kpiProfitGrad)"
+                    isAnimationActive
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.div>
+
+          {/* Card 4: Approved Expenses & Inventory Value */}
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, delay: 0.12, ease: CORP_EASE }}
+            className="group corp-card-hover api-glass-card p-4 sm:p-5 flex flex-col justify-between"
+          >
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="hubnet-metric-icon hubnet-metric-icon-delay-2 bg-[#FEF3C7] border border-[#FCD34D] dark:bg-amber-950/75 dark:border-amber-700/60 text-[#B45309] dark:text-amber-300">
+                  <Package className="w-4 h-4" />
+                </span>
+                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  {isSuperAdmin ? 'Approved Expenses' : 'Branch Stock Value'}
+                </span>
+              </div>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <p className="text-2xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums">
+                  <AnimatedCounter
+                    value={isSuperAdmin ? financials.expensesMinor : financials.inventoryValuationMinor}
+                    formatter={(v) => formatMoney(Math.round(v), sym)}
+                  />
+                </p>
+                {isSuperAdmin ? (
+                  <SwingIndicator
+                    current={financials.expensesMinor}
+                    previous={prevFinancials.expensesMinor}
+                    inverse
+                    pill
+                  />
+                ) : (
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold border bg-[#DCE6FF] border-[#B6CAFF] text-[#1D3FD1] dark:bg-blue-950/80 dark:border-blue-700/60 dark:text-blue-200">
+                    {branchLowStockAlerts.length} alerts
+                  </span>
+                )}
+              </div>
+              <p className="mt-2.5 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums truncate">
+                {isSuperAdmin
+                  ? `Stock: ${formatMoney(financials.inventoryValuationMinor, sym)} · ${branches.filter((b) => b.status === 'active').length}/${branches.length} branches`
+                  : `Pending: ${pendingApprovals.expenses} exp · ${pendingApprovals.refunds} ref`}
+              </p>
+            </div>
+            <div className="h-7 mt-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={salesTrendData.slice(-14)}>
+                  <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
+                  <Bar
+                    dataKey="expenses"
+                    name="Expenses"
+                    fill="#D97706"
+                    radius={[3, 3, 0, 0]}
+                    isAnimationActive
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </motion.div>
+        </div>
+
+        {/* TODAY Radial Arc Gauge Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+          {/* Gauge 1: Today's Daily Sales Pace */}
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, delay: 0.14, ease: CORP_EASE }}
+            className="group corp-card-hover api-glass-card p-4 sm:p-5 flex flex-col justify-between gap-3"
+          >
+            <div className="flex items-start gap-3">
+              <span className="hubnet-metric-icon bg-[#DCE6FF] border border-[#B8CBFF] dark:bg-blue-950/75 dark:border-blue-700/60 text-[#1D3FD1] dark:text-blue-300 shrink-0">
+                <Radio className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-slate-600 dark:text-slate-300">
+                  TODAY
+                </p>
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white leading-tight truncate">
+                  Daily Sales Pace
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums mt-0.5">
+                  {formatMoney(todayStats.todayRevMinor, sym)} sales made
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-center gap-5 pt-1">
+              <RadialArcGauge percentage={todayStats.pacePct} color="#2546D0" />
+              <div className="text-xs leading-snug">
+                <p className="font-bold text-[#2546D0] dark:text-blue-400 tabular-nums">
+                  {todayStats.deltaVsYest >= 0
+                    ? `${todayStats.deltaVsYest}% more`
+                    : `${Math.abs(todayStats.deltaVsYest)}% less`}
+                </p>
+                <p className="text-slate-600 dark:text-slate-300">from yesterday</p>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Gauge 2: Margin Capture (Deep Gold Ring) */}
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, delay: 0.16, ease: CORP_EASE }}
+            className="group corp-card-hover api-glass-card p-4 sm:p-5 flex flex-col justify-between gap-3"
+          >
+            <div className="flex items-start gap-3">
+              <span className="hubnet-metric-icon hubnet-metric-icon-delay-1 bg-[#FEF3C7] border border-[#FCD34D] dark:bg-amber-950/75 dark:border-amber-700/60 text-[#B45309] dark:text-amber-300 shrink-0">
+                <TrendingUp className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-slate-600 dark:text-slate-300">
+                  TODAY
+                </p>
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white leading-tight truncate">
+                  Gross Margin Capture
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums mt-0.5">
+                  {formatMoney(financials.grossProfitMinor, sym)} profit earned
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-center gap-5 pt-1">
+              <RadialArcGauge
+                percentage={Math.max(0, Math.min(100, Math.round(financials.grossMarginPct)))}
+                color="#D97706"
+              />
+              <div className="text-xs leading-snug">
+                <p className="font-bold text-[#B45309] dark:text-amber-400 tabular-nums">
+                  {financials.grossMarginPct >= prevFinancials.grossMarginPct
+                    ? `${(financials.grossMarginPct - prevFinancials.grossMarginPct).toFixed(1)}% more`
+                    : `${Math.abs(financials.grossMarginPct - prevFinancials.grossMarginPct).toFixed(1)}% lower`}
+                </p>
+                <p className="text-slate-600 dark:text-slate-300">from prior period</p>
+              </div>
+            </div>
+          </motion.div>
+
+          {/* Gauge 3: Inventory Stock Health (Deep Emerald Ring) */}
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, delay: 0.18, ease: CORP_EASE }}
+            className="group corp-card-hover api-glass-card p-4 sm:p-5 flex flex-col justify-between gap-3"
+          >
+            <div className="flex items-start gap-3">
+              <span className="hubnet-metric-icon hubnet-metric-icon-delay-2 bg-[#D1FAE5] border border-[#86EFAC] dark:bg-emerald-950/75 dark:border-emerald-700/60 text-[#047857] dark:text-emerald-300 shrink-0">
+                <Boxes className="w-4 h-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-slate-600 dark:text-slate-300">
+                  TODAY
+                </p>
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white leading-tight truncate">
+                  Inventory Stock Health
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums mt-0.5">
+                  {stockHealthStats.healthyCount} of {stockHealthStats.totalTracked} items healthy
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-center gap-5 pt-1">
+              <RadialArcGauge percentage={stockHealthStats.pct} color="#059669" />
+              <div className="text-xs leading-snug">
+                <p className="font-bold text-[#047857] dark:text-emerald-400 tabular-nums">
+                  {branchLowStockAlerts.length} low-stock
+                </p>
+                <p className="text-slate-600 dark:text-slate-300">
+                  across {dashboardScopeBranches.length} branch(es)
+                </p>
+              </div>
+            </div>
+          </motion.div>
         </div>
 
         <DashboardStockNotificationPanel
@@ -1260,255 +1785,13 @@ export function DashboardPage() {
           onSwitchBranch={setActiveBranchId}
         />
 
-        {/* Primary KPI Grid with Period Swings & Embedded Sparklines */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {/* KPI 1: Gross Revenue */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, delay: 0.04, ease: CORP_EASE }}
-            className="group corp-card-hover hubnet-card p-3 flex flex-col justify-between"
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-semibold text-[#7587a7] dark:text-[#aebbd0]">
-                  Gross Sales Revenue
-                </span>
-                <span className="hubnet-metric-icon bg-[#e8faf5] dark:bg-[#1d4a49] text-[#0b9b87] dark:text-[#8de0d0] border border-[#b8e8dc] dark:border-[#2e6b69] shadow-[0_5px_12px_rgba(11,155,135,0.14)] dark:shadow-none">
-                  <TrendingUp className="w-3.5 h-3.5" />
-                </span>
-              </div>
-              <p className="text-xl font-bold text-[#19324f] dark:text-[#e7eaf3] font-mono tabular-nums mt-1">
-                <AnimatedCounter
-                  value={financials.revenueMinor}
-                  formatter={(v) => formatMoney(Math.round(v), sym)}
-                />
-              </p>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <SwingIndicator
-                  current={financials.revenueMinor}
-                  previous={prevFinancials.revenueMinor}
-                  suffix="prior"
-                />
-                <span className="text-[11px] text-[#7587a7] dark:text-[#aebbd0] tabular-nums">
-                  · {financials.salesCount} txns
-                </span>
-              </div>
-              {isSuperAdmin && activeBranch && (
-                <p className="text-[11px] leading-snug font-medium text-[#0b9b87] dark:text-[#8de0d0] mt-0.5 font-mono tabular-nums">
-                  {activeBranch.branchCode}: {formatMoney(branchFinancials.revenueMinor, sym)} ({branchFinancials.shareOfOrgPct}%)
-                </p>
-              )}
-            </div>
-            <div className="h-8 mt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={salesTrendData}>
-                  <defs>
-                    <linearGradient id="kpiRevGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#17C666" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#17C666" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
-                  <Area
-                    type="monotone"
-                    dataKey="revenue"
-                    name="Revenue"
-                    stroke="#17C666"
-                    strokeWidth={2}
-                    fill="url(#kpiRevGrad)"
-                    isAnimationActive
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </motion.div>
-
-          {/* KPI 2: Gross Profit & Margin */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, delay: 0.08, ease: CORP_EASE }}
-            className="group corp-card-hover hubnet-card p-3 flex flex-col justify-between"
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-semibold text-[#7587a7] dark:text-[#aebbd0]">
-                  Gross Profit &amp; Margin
-                </span>
-                <span className="hubnet-metric-icon hubnet-metric-icon-delay-1 bg-[#eef1ff] dark:bg-[#273765] text-[#4f67d4] dark:text-[#b8c7ff] border border-[#cbd4ff] dark:border-[#364d7a] shadow-[0_5px_12px_rgba(79,103,212,0.14)] dark:shadow-none">
-                  <BarChart2 className="w-3.5 h-3.5" />
-                </span>
-              </div>
-              <p className="text-xl font-bold text-[#19324f] dark:text-[#e7eaf3] font-mono tabular-nums mt-1">
-                <AnimatedCounter
-                  value={financials.grossProfitMinor}
-                  formatter={(v) => formatMoney(Math.round(v), sym)}
-                />
-              </p>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <SwingIndicator
-                  current={financials.grossProfitMinor}
-                  previous={prevFinancials.grossProfitMinor}
-                  suffix="prior"
-                />
-                <span className="text-[11px] font-semibold text-[#3454d1] dark:text-[#7f9cff] font-mono tabular-nums">
-                  · {financials.grossMarginPct}% margin
-                </span>
-              </div>
-              <p className="text-[11px] text-[#7587a7] dark:text-[#aebbd0] mt-0.5 font-mono tabular-nums">
-                Net Operating: {formatMoney(financials.netProfitMinor, sym)}
-              </p>
-            </div>
-            <div className="h-8 mt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={salesTrendData}>
-                  <defs>
-                    <linearGradient id="kpiProfitGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3454D1" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#3454D1" stopOpacity={0.02} />
-                    </linearGradient>
-                  </defs>
-                  <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
-                  <Area
-                    type="monotone"
-                    dataKey="grossProfit"
-                    name="Gross Profit"
-                    stroke="#3454D1"
-                    strokeWidth={2}
-                    fill="url(#kpiProfitGrad)"
-                    isAnimationActive
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </motion.div>
-
-          {/* KPI 3: Approved Expenses */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, delay: 0.12, ease: CORP_EASE }}
-            className="group corp-card-hover hubnet-card p-3 flex flex-col justify-between"
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-semibold text-[#7587a7] dark:text-[#aebbd0]">
-                  Approved Expenses
-                </span>
-                <span className="hubnet-metric-icon hubnet-metric-icon-delay-2 bg-[#fff6df] dark:bg-[#4b3b20] text-[#c47b00] dark:text-[#ffd77d] border border-[#efd58b] dark:border-[#785e32] shadow-[0_5px_12px_rgba(196,123,0,0.14)] dark:shadow-none">
-                  <Wallet className="w-3.5 h-3.5" />
-                </span>
-              </div>
-              <p className="text-xl font-bold text-[#19324f] dark:text-[#e7eaf3] font-mono tabular-nums mt-1">
-                <AnimatedCounter
-                  value={financials.expensesMinor}
-                  formatter={(v) => formatMoney(Math.round(v), sym)}
-                />
-              </p>
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <SwingIndicator
-                  current={financials.expensesMinor}
-                  previous={prevFinancials.expensesMinor}
-                  inverse
-                  suffix="prior"
-                />
-              </div>
-              <p className="text-[11px] leading-snug text-[#7587a7] dark:text-[#aebbd0] mt-0.5 tabular-nums">
-                Pending: {pendingApprovals.expenses} expenses · {pendingApprovals.refunds} refunds
-              </p>
-            </div>
-            <div className="h-8 mt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={salesTrendData.slice(-14)}>
-                  <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
-                  <Bar
-                    dataKey="expenses"
-                    name="Expenses"
-                    fill="#FFA21D"
-                    radius={[2, 2, 0, 0]}
-                    isAnimationActive
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </motion.div>
-
-          {/* KPI 4: Organization Footprint / Inventory Valuation */}
-          <motion.div
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.22, delay: 0.16, ease: CORP_EASE }}
-            className="group corp-card-hover hubnet-card p-3 flex flex-col justify-between"
-          >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[11.5px] font-semibold text-[#7587a7] dark:text-[#aebbd0]">
-                  {isSuperAdmin ? 'Organization Footprint' : 'Branch Inventory Valuation'}
-                </span>
-                <span className="hubnet-metric-icon hubnet-metric-icon-delay-3 bg-[#e0f8f6] dark:bg-[#193b47] text-[#0f766e] dark:text-[#6ee7df] border border-[#b2ebe6] dark:border-[#2a5c6b] shadow-[0_5px_12px_rgba(15,118,110,0.14)] dark:shadow-none">
-                  {isSuperAdmin ? <Building className="w-3.5 h-3.5" /> : <Package className="w-3.5 h-3.5" />}
-                </span>
-              </div>
-              {isSuperAdmin ? (
-                <>
-                  <p className="text-xl font-bold text-[#19324f] dark:text-[#e7eaf3] font-mono tabular-nums mt-1">
-                    {branches.filter((b) => b.status === 'active').length} / {branches.length} Branches
-                  </p>
-                  <p className="text-[11px] leading-snug text-[#7587a7] dark:text-[#aebbd0] mt-1 tabular-nums">
-                    {users.length} staff · Stock: {formatMoney(financials.inventoryValuationMinor, sym)}
-                  </p>
-                  <p className="text-[11px] text-[#3454d1] dark:text-[#7f9cff] mt-0.5 font-mono tabular-nums">
-                    Avg Basket: {formatMoney(financials.aovMinor, sym)}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <p className="text-xl font-bold text-[#19324f] dark:text-[#e7eaf3] font-mono tabular-nums mt-1">
-                    <AnimatedCounter
-                      value={financials.inventoryValuationMinor}
-                      formatter={(v) => formatMoney(Math.round(v), sym)}
-                    />
-                  </p>
-                  <p className="text-[11px] leading-snug text-[#7587a7] dark:text-[#aebbd0] mt-1 tabular-nums">
-                    {branchLowStockAlerts.length} low-stock SKU alert(s)
-                  </p>
-                  <p className="text-[11px] text-[#3454d1] dark:text-[#7f9cff] mt-0.5 font-mono tabular-nums">
-                    Avg Basket: {formatMoney(financials.aovMinor, sym)}
-                  </p>
-                </>
-              )}
-            </div>
-            <div className="h-8 mt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={
-                    isSuperAdmin
-                      ? branchChartData.map((b) => ({ name: b.name, metric: b.stockValue }))
-                      : categoryDistribution.length > 0
-                        ? categoryDistribution.map((c) => ({ name: c.name, metric: c.units }))
-                        : [{ name: 'Stock', metric: 0 }]
-                  }
-                >
-                  <Bar
-                    dataKey="metric"
-                    fill="#3DC7BE"
-                    radius={[2, 2, 0, 0]}
-                    isAnimationActive
-                  />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Flagship Charts Row: Interactive Switchable Main Chart + Branch/Staff Leaderboard */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+        {/* Flagship Charts Row: Interactive Main Chart + Branch/Staff Leaderboard */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
           <CorporateChartCard
             className="lg:col-span-2"
             icon={
-              <span className="w-6 h-6 rounded-md bg-[#eef1ff] dark:bg-[#273765] text-[#4f67d4] dark:text-[#b8c7ff] border border-[#cbd4ff] dark:border-[#364d7a] flex items-center justify-center shrink-0">
-                <TrendingUp className="w-3.5 h-3.5 hubnet-icon-swing" />
+              <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-300 shrink-0">
+                <TrendingUp className="w-4 h-4 hubnet-icon-swing" />
               </span>
             }
             title={
@@ -1537,53 +1820,53 @@ export function DashboardPage() {
             }
             delay={0.14}
           >
-            <div className="px-3.5 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7587a7] dark:text-slate-400">
+            <div className="px-4 pt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300">
               {mainChartView === 'trajectory' && (
-                <div className="flex items-center gap-3.5">
+                <div className="flex items-center gap-3.5 font-medium">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-600" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#2546D0]" />
                     Revenue
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-indigo-600" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#059669]" />
                     Gross Profit
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-amber-500" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#D97706]" />
                     Expenses
                   </span>
                 </div>
               )}
               {mainChartView === 'swing' && (
-                <div className="flex items-center gap-3.5">
+                <div className="flex items-center gap-3.5 font-medium">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#059669]" />
                     Positive Net Day
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-rose-500" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-rose-600" />
                     Deficit / Expense-Heavy Day
                   </span>
                 </div>
               )}
               {mainChartView === 'margin' && (
-                <div className="flex items-center gap-3.5">
+                <div className="flex items-center gap-3.5 font-medium">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-indigo-600" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#2546D0]" />
                     Revenue Volume ({sym})
                   </span>
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500" />
+                    <span className="w-2.5 h-2.5 rounded-full bg-[#059669]" />
                     Gross Margin %
                   </span>
                 </div>
               )}
-              <span className="font-mono tabular-nums text-[#283c50] dark:text-[#aebbd0] font-medium">
+              <span className="font-mono tabular-nums text-[#0F172A] dark:text-white font-semibold">
                 Net: {formatMoney(financials.netProfitMinor, sym)}
               </span>
             </div>
 
-            <div className="p-3 h-56">
+            <div className="p-3.5 h-56">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={mainChartView}
@@ -1598,16 +1881,16 @@ export function DashboardPage() {
                       <AreaChart data={salesTrendData}>
                         <defs>
                           <linearGradient id="revGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#17C666" stopOpacity={0.32} />
-                            <stop offset="95%" stopColor="#17C666" stopOpacity={0.01} />
+                            <stop offset="5%" stopColor="#2546D0" stopOpacity={0.34} />
+                            <stop offset="95%" stopColor="#2546D0" stopOpacity={0.02} />
                           </linearGradient>
                           <linearGradient id="profitGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#3454D1" stopOpacity={0.26} />
-                            <stop offset="95%" stopColor="#3454D1" stopOpacity={0.01} />
+                            <stop offset="5%" stopColor="#059669" stopOpacity={0.3} />
+                            <stop offset="95%" stopColor="#059669" stopOpacity={0.02} />
                           </linearGradient>
                           <linearGradient id="expGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#FFA21D" stopOpacity={0.2} />
-                            <stop offset="95%" stopColor="#FFA21D" stopOpacity={0.01} />
+                            <stop offset="5%" stopColor="#D97706" stopOpacity={0.25} />
+                            <stop offset="95%" stopColor="#D97706" stopOpacity={0.02} />
                           </linearGradient>
                         </defs>
                         <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
@@ -1618,7 +1901,7 @@ export function DashboardPage() {
                           type="monotone"
                           dataKey="revenue"
                           name={`Revenue (${sym})`}
-                          stroke="#17C666"
+                          stroke="#2546D0"
                           fill="url(#revGrad)"
                           strokeWidth={2.5}
                           isAnimationActive
@@ -1628,7 +1911,7 @@ export function DashboardPage() {
                           type="monotone"
                           dataKey="grossProfit"
                           name={`Gross Profit (${sym})`}
-                          stroke="#3454D1"
+                          stroke="#059669"
                           fill="url(#profitGrad)"
                           strokeWidth={2}
                           isAnimationActive
@@ -1638,7 +1921,7 @@ export function DashboardPage() {
                           type="monotone"
                           dataKey="expenses"
                           name={`Expenses (${sym})`}
-                          stroke="#FFA21D"
+                          stroke="#D97706"
                           fill="url(#expGrad)"
                           strokeWidth={1.75}
                           isAnimationActive
@@ -1654,19 +1937,19 @@ export function DashboardPage() {
                         <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
                         <XAxis dataKey="date" tick={chartAxisTick} axisLine={false} tickLine={false} />
                         <YAxis tick={chartAxisTick} axisLine={false} tickLine={false} />
-                        <ReferenceLine y={0} stroke={isDark ? '#40506f' : '#94A3B8'} strokeWidth={1.25} />
+                        <ReferenceLine y={0} stroke={isDark ? '#64748B' : '#64748B'} strokeWidth={1.25} />
                         <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
                         <Bar
                           dataKey="netSwing"
                           name={`Net Operating Swing (${sym})`}
-                          radius={[4, 4, 4, 4]}
+                          radius={[5, 5, 5, 5]}
                           isAnimationActive
                           animationDuration={550}
                         >
                           {salesTrendData.map((entry) => (
                             <Cell
                               key={entry.date}
-                              fill={entry.netSwing >= 0 ? '#17C666' : '#EA4D4D'}
+                              fill={entry.netSwing >= 0 ? '#059669' : '#E11D48'}
                             />
                           ))}
                         </Bar>
@@ -1694,8 +1977,8 @@ export function DashboardPage() {
                           yAxisId="left"
                           dataKey="revenue"
                           name={`Revenue (${sym})`}
-                          fill="#3454D1"
-                          radius={[4, 4, 0, 0]}
+                          fill="#2546D0"
+                          radius={[5, 5, 0, 0]}
                           barSize={18}
                           isAnimationActive
                         />
@@ -1704,9 +1987,9 @@ export function DashboardPage() {
                           type="monotone"
                           dataKey="marginPct"
                           name="Gross Margin %"
-                          stroke="#17C666"
+                          stroke="#059669"
                           strokeWidth={2.5}
-                          dot={{ r: 2.5, fill: '#17C666' }}
+                          dot={{ r: 2.5, fill: '#059669' }}
                           isAnimationActive
                         />
                       </ComposedChart>
@@ -1719,8 +2002,8 @@ export function DashboardPage() {
 
           <CorporateChartCard
             icon={
-              <span className="w-6 h-6 rounded-md bg-[#e8faf5] dark:bg-[#1d4a49] text-[#0b9b87] dark:text-[#8de0d0] border border-[#b8e8dc] dark:border-[#2e6b69] flex items-center justify-center shrink-0">
-                <Building className="w-3.5 h-3.5 hubnet-icon-swing" />
+              <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-300 shrink-0">
+                <Building className="w-4 h-4 hubnet-icon-swing" />
               </span>
             }
             title={isSuperAdmin ? 'Branch Revenue Comparison' : 'Cashier Sales Performance'}
@@ -1733,7 +2016,7 @@ export function DashboardPage() {
             }
             delay={0.18}
           >
-            <div className="p-3 flex-1 flex flex-col justify-between gap-2.5">
+            <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
               <div className="h-40">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart data={secondaryBarData}>
@@ -1744,7 +2027,7 @@ export function DashboardPage() {
                     <Bar
                       dataKey="revenue"
                       name={`Revenue (${sym})`}
-                      radius={[4, 4, 0, 0]}
+                      radius={[5, 5, 0, 0]}
                       isAnimationActive
                     >
                       {secondaryBarData.map((entry, idx) => {
@@ -1755,8 +2038,8 @@ export function DashboardPage() {
                         return (
                           <Cell
                             key={entry.name}
-                            fill={isSelectedBranch ? '#3DC7BE' : BAR_PALETTE[idx % BAR_PALETTE.length]}
-                            stroke={isSelectedBranch ? (isDark ? '#E7EAF3' : '#283C50') : undefined}
+                            fill={isSelectedBranch ? '#0E8692' : BAR_PALETTE[idx % BAR_PALETTE.length]}
+                            stroke={isSelectedBranch ? (isDark ? '#F8FAFC' : '#0F172A') : undefined}
                             strokeWidth={isSelectedBranch ? 1.5 : 0}
                           />
                         );
@@ -1767,7 +2050,7 @@ export function DashboardPage() {
               </div>
 
               {isSuperAdmin && branchChartData.length > 0 && (
-                <div className="space-y-1 border-t border-slate-100 dark:border-[#263257] pt-2">
+                <div className="space-y-1 border-t border-[#DAE4F2] dark:border-slate-800 pt-2">
                   {branchChartData.slice(0, 4).map((b) => {
                     const isCurrent = b.branchId === activeBranchId;
                     return (
@@ -1775,16 +2058,16 @@ export function DashboardPage() {
                         key={b.branchId}
                         type="button"
                         onClick={() => void setActiveBranchId(b.branchId)}
-                        className={`w-full flex items-center justify-between text-xs px-2 py-1 rounded-md transition-colors ${
+                        className={`w-full flex items-center justify-between text-xs px-3 py-1.5 rounded-xl transition-colors ${
                           isCurrent
-                            ? 'bg-[#eef1ff] dark:bg-[#1e2d52] text-[#3454d1] dark:text-[#b8c7ff] font-semibold'
-                            : 'hover:bg-slate-50 dark:hover:bg-[#202f50] text-[#283c50] dark:text-slate-300'
+                            ? 'bg-[#DCE6FF] dark:bg-blue-950/75 text-[#1C36AD] dark:text-blue-200 font-semibold border border-[#B0C5FF] dark:border-blue-700/60'
+                            : 'hover:bg-[#E9EFF8] dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200'
                         }`}
                       >
                         <span className="truncate">
                           {b.name} · {b.salesCount} txns
                         </span>
-                        <span className="font-mono font-semibold text-[#0b9b87] dark:text-[#8de0d0] tabular-nums shrink-0">
+                        <span className="font-mono font-semibold text-[#2546D0] dark:text-blue-300 tabular-nums shrink-0">
                           {formatMoney(b.revenueMinor, sym)}
                         </span>
                       </button>
@@ -1794,13 +2077,13 @@ export function DashboardPage() {
               )}
 
               {!isSuperAdmin && cashierLeaderboard.length > 0 && (
-                <div className="space-y-1 border-t border-slate-100 dark:border-[#263257] pt-2">
+                <div className="space-y-1 border-t border-[#DAE4F2] dark:border-slate-800 pt-2">
                   {cashierLeaderboard.slice(0, 3).map((c) => (
                     <div key={c.name} className="flex items-center justify-between text-xs">
-                      <span className="font-medium text-[#283c50] dark:text-slate-300 truncate">
+                      <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
                         {c.name} · {c.count} sales
                       </span>
-                      <span className="font-mono font-semibold text-[#0b9b87] dark:text-[#8de0d0] tabular-nums shrink-0">
+                      <span className="font-mono font-semibold text-[#2546D0] dark:text-blue-300 tabular-nums shrink-0">
                         {formatMoney(c.totalMinor, sym)}
                       </span>
                     </div>
@@ -1811,27 +2094,74 @@ export function DashboardPage() {
           </CorporateChartCard>
         </div>
 
-        {/* 3-Column Insights Row: Payment Mix Donut, Hourly Velocity Curve, Category Coverage Donut */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        {/* 3-Column Row: Activities Card, Payment Mix Donut & Peak Hours */}
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+          {/* Activities Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.22, delay: 0.2, ease: CORP_EASE }}
+            className="api-glass-card overflow-hidden flex flex-col"
+          >
+            <div className="api-glass-header-strip px-4 py-3 flex items-center justify-between">
+              <h3 className="text-[14px] font-bold text-[#0F172A] dark:text-white font-display">
+                Activities
+              </h3>
+              <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 font-mono">
+                {activeBranch?.branchCode || 'LIVE'}
+              </span>
+            </div>
+            <div className="p-3 space-y-2 flex-1">
+              {activitiesRows.map((row) => {
+                const Icon = row.icon;
+                return (
+                  <div
+                    key={row.id}
+                    className="group rounded-xl bg-[#E9EFF8] dark:bg-[#16233E] border border-[#CBD8EA] dark:border-slate-700/80 px-3 py-2 flex items-center justify-between gap-2.5 transition-colors hover:border-[#9EB5D8] dark:hover:border-blue-500/40"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        className={`w-8 h-8 rounded-full border flex items-center justify-center shrink-0 ${row.badgeClass}`}
+                      >
+                        <Icon className="w-3.5 h-3.5 hubnet-icon-swing" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-[#0F172A] dark:text-white truncate">
+                          {row.title}
+                        </p>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                          {row.subtitle}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-xs font-bold text-[#0F172A] dark:text-slate-100 font-mono tabular-nums shrink-0">
+                      {row.value}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </motion.div>
+
           <CorporateChartCard
             title="Payment Method Mix"
             subtitle="Settlement share across completed sales"
             icon={
-              <span className="w-6 h-6 rounded-md bg-[#eef1ff] dark:bg-[#273765] text-[#4f67d4] dark:text-[#b8c7ff] border border-[#cbd4ff] dark:border-[#364d7a] flex items-center justify-center shrink-0">
-                <CreditCard className="w-3.5 h-3.5 hubnet-icon-swing" />
+              <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-300 shrink-0">
+                <CreditCard className="w-4 h-4 hubnet-icon-swing" />
               </span>
             }
             rightSlot={
               <Link
                 to="/reports"
-                className="text-xs font-semibold text-[#3454d1] dark:text-[#7f9cff] hover:underline whitespace-nowrap"
+                className="text-xs font-semibold text-[#2546D0] dark:text-blue-400 hover:underline whitespace-nowrap"
               >
                 Full Analytics
               </Link>
             }
-            delay={0.2}
+            delay={0.22}
           >
-            <div className="p-3 flex flex-col sm:flex-row items-center gap-3.5">
+            <div className="p-3.5 flex flex-col sm:flex-row items-center gap-3.5">
               <div className="w-26 h-26 shrink-0 relative">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
@@ -1861,16 +2191,16 @@ export function DashboardPage() {
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="text-xs font-bold font-mono tabular-nums text-[#19324f] dark:text-slate-100">
+                  <span className="text-xs font-bold font-mono tabular-nums text-[#0F172A] dark:text-white">
                     {financials.salesCount}
                   </span>
-                  <span className="text-[10px] text-[#7587a7] dark:text-slate-400">txns</span>
+                  <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">txns</span>
                 </div>
               </div>
 
               <div className="flex-1 w-full space-y-1.5">
                 {paymentMixData.length === 0 ? (
-                  <p className="text-xs text-[#7587a7] dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     No completed transactions in the selected range yet.
                   </p>
                 ) : (
@@ -1878,21 +2208,21 @@ export function DashboardPage() {
                     const style = PAYMENT_STYLES[pm.method] || {
                       label: pm.method,
                       bar: 'bg-slate-600',
-                      dot: 'text-slate-700 dark:text-slate-300',
-                      hex: '#64748B',
+                      dot: 'text-slate-800 dark:text-slate-200',
+                      hex: '#475569',
                     };
                     return (
                       <div key={pm.method} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
                           <span className={`font-semibold ${style.dot}`}>
                             {style.label} ·{' '}
-                            <span className="font-normal text-[#7587a7] dark:text-slate-400">{pm.count}</span>
+                            <span className="font-normal text-slate-600 dark:text-slate-300">{pm.count}</span>
                           </span>
-                          <span className="font-mono font-semibold text-[#19324f] dark:text-slate-100 tabular-nums">
+                          <span className="font-mono font-semibold text-[#0F172A] dark:text-white tabular-nums">
                             {formatMoney(pm.totalMinor, sym)} ({pm.pct}%)
                           </span>
                         </div>
-                        <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div className="h-1.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                           <motion.div
                             initial={{ scaleX: 0 }}
                             animate={{ scaleX: Math.max(0.03, pm.pct / 100) }}
@@ -1910,22 +2240,23 @@ export function DashboardPage() {
           </CorporateChartCard>
 
           <CorporateChartCard
+            className="md:col-span-2 xl:col-span-1"
             title="Peak Operating Hours"
             subtitle="Hourly revenue & ticket velocity"
             icon={
-              <span className="w-6 h-6 rounded-md bg-[#e0f8f6] dark:bg-[#193b47] text-[#0f766e] dark:text-[#6ee7df] border border-[#b2ebe6] dark:border-[#2a5c6b] flex items-center justify-center shrink-0">
-                <Clock className="w-3.5 h-3.5 hubnet-icon-swing" />
+              <span className="api-medallion w-8 h-8 !bg-cyan-100 !border-cyan-300 dark:!bg-cyan-950/75 dark:!border-cyan-700/60 text-[#0E8692] dark:text-cyan-300 shrink-0">
+                <Clock className="w-4 h-4 hubnet-icon-swing" />
               </span>
             }
-            delay={0.22}
+            delay={0.24}
           >
-            <div className="p-3 h-40">
+            <div className="p-3.5 h-44">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={hourlyTrafficData}>
                   <defs>
                     <linearGradient id="hourlyAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#3DC7BE" stopOpacity={0.28} />
-                      <stop offset="95%" stopColor="#3DC7BE" stopOpacity={0.02} />
+                      <stop offset="5%" stopColor="#0E8692" stopOpacity={0.34} />
+                      <stop offset="95%" stopColor="#0E8692" stopOpacity={0.03} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
@@ -1936,7 +2267,7 @@ export function DashboardPage() {
                     type="monotone"
                     dataKey="revenue"
                     name={`Revenue (${sym})`}
-                    stroke="#3DC7BE"
+                    stroke="#0E8692"
                     fill="url(#hourlyAreaGrad)"
                     strokeWidth={2}
                     isAnimationActive
@@ -1944,7 +2275,7 @@ export function DashboardPage() {
                   <Bar
                     dataKey="txCount"
                     name="Receipts"
-                    fill="#3454D1"
+                    fill="#2546D0"
                     radius={[3, 3, 0, 0]}
                     barSize={8}
                     isAnimationActive
@@ -1953,28 +2284,30 @@ export function DashboardPage() {
               </ResponsiveContainer>
             </div>
           </CorporateChartCard>
+        </div>
 
+        {/* Bottom Insights & Tables: Catalog Coverage + Low Stock + Recent Transactions */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3.5">
           <CorporateChartCard
-            className="md:col-span-2 xl:col-span-1"
             title="Catalog by Category"
             subtitle={`${categories.length} category group(s) · Active SKUs`}
             icon={
-              <span className="w-6 h-6 rounded-md bg-[#e8faf5] dark:bg-[#1d4a49] text-[#0b9b87] dark:text-[#8de0d0] border border-[#b8e8dc] dark:border-[#2e6b69] flex items-center justify-center shrink-0">
-                <Tags className="w-3.5 h-3.5 hubnet-icon-swing" />
+              <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-300 shrink-0">
+                <Tags className="w-4 h-4 hubnet-icon-swing" />
               </span>
             }
             rightSlot={
               <Link
                 to="/categories"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#3454d1] dark:text-[#7f9cff] hover:underline whitespace-nowrap"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2546D0] dark:text-blue-400 hover:underline whitespace-nowrap"
               >
                 Manage <ArrowRight className="w-3 h-3 hubnet-icon-swing" />
               </Link>
             }
-            delay={0.24}
+            delay={0.26}
           >
-            <div className="p-3 flex flex-col sm:flex-row items-center gap-3.5">
-              <div className="w-26 h-26 shrink-0 relative">
+            <div className="p-3.5 flex flex-col sm:flex-row items-center gap-3.5">
+              <div className="w-24 h-24 shrink-0 relative">
                 <ResponsiveContainer width="100%" height="100%">
                   <PieChart>
                     <Pie
@@ -1985,8 +2318,8 @@ export function DashboardPage() {
                       }
                       dataKey="skuCount"
                       nameKey="name"
-                      innerRadius={30}
-                      outerRadius={46}
+                      innerRadius={28}
+                      outerRadius={42}
                       paddingAngle={categoryDistribution.length > 1 ? 3 : 0}
                       isAnimationActive
                     >
@@ -2003,30 +2336,30 @@ export function DashboardPage() {
                   </PieChart>
                 </ResponsiveContainer>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                  <span className="text-xs font-bold font-mono tabular-nums text-[#19324f] dark:text-slate-100">
+                  <span className="text-xs font-bold font-mono tabular-nums text-[#0F172A] dark:text-white">
                     {products.filter((p) => p.status === 'active').length}
                   </span>
-                  <span className="text-[10px] text-[#7587a7] dark:text-slate-400">SKUs</span>
+                  <span className="text-[10px] font-semibold text-slate-600 dark:text-slate-300">SKUs</span>
                 </div>
               </div>
 
               <div className="flex-1 w-full space-y-1.5">
                 {categoryDistribution.length === 0 ? (
-                  <p className="text-xs text-[#7587a7] dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     Add categories and products to visualize catalog coverage.
                   </p>
                 ) : (
                   categoryDistribution.map((cat, idx) => (
                     <div key={cat.id} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-[#19324f] dark:text-slate-200 truncate">
+                        <span className="font-semibold text-[#0F172A] dark:text-white truncate">
                           {cat.name}
                         </span>
-                        <span className="font-mono text-[#7587a7] dark:text-slate-400 tabular-nums shrink-0">
-                          {cat.skuCount} SKUs · {cat.units} u
+                        <span className="font-mono font-medium text-slate-600 dark:text-slate-300 tabular-nums shrink-0">
+                          {cat.skuCount} SKUs
                         </span>
                       </div>
-                      <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div className="h-1.5 w-full bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
                         <motion.div
                           initial={{ scaleX: 0 }}
                           animate={{ scaleX: cat.widthRatio / 100 }}
@@ -2041,65 +2374,62 @@ export function DashboardPage() {
               </div>
             </div>
           </CorporateChartCard>
-        </div>
 
-        {/* Bottom Tables: Low Stock Alerts & Recent Transactions */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           <CorporateChartCard
             title="Low-Stock Alerts"
             icon={
-              <span className="w-6 h-6 rounded-md bg-[#fff6df] dark:bg-[#4b3b20] text-[#c47b00] dark:text-[#ffd77d] border border-[#efd58b] dark:border-[#785e32] flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-3.5 h-3.5 hubnet-icon-swing" />
+              <span className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 dark:bg-amber-950/75 dark:border-amber-700/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-4 h-4 hubnet-icon-swing hubnet-icon-swing-idle" />
               </span>
             }
             rightSlot={
               <Link
                 to="/inventory"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#3454d1] dark:text-[#7f9cff] hover:underline whitespace-nowrap"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2546D0] dark:text-blue-400 hover:underline whitespace-nowrap"
               >
                 Manage Stock <ArrowRight className="w-3 h-3 hubnet-icon-swing" />
               </Link>
             }
-            delay={0.26}
+            delay={0.28}
           >
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-[#f8fafc] dark:bg-[#10193a] text-[11.5px] text-[#7587a7] dark:text-[#aebbd0] border-b border-[#e2e8f0] dark:border-[#304667]">
+                <thead className="bg-[#EEF3FA] dark:bg-slate-900/70 text-[11.5px] text-slate-700 dark:text-slate-300 border-b border-[#DAE4F2] dark:border-slate-800">
                   <tr>
-                    <th className="text-left px-3.5 py-2 font-semibold">Product</th>
-                    <th className="text-left px-3.5 py-2 font-semibold">Branch</th>
-                    <th className="text-right px-3.5 py-2 font-semibold">Available</th>
-                    <th className="text-right px-3.5 py-2 font-semibold">Reorder</th>
+                    <th className="text-left px-4 py-2 font-semibold">Product</th>
+                    <th className="text-left px-4 py-2 font-semibold">Branch</th>
+                    <th className="text-right px-4 py-2 font-semibold">Avail</th>
+                    <th className="text-right px-4 py-2 font-semibold">Min</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#263257]">
-                  {lowStockItems.map((item) => (
+                <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
+                  {lowStockItems.slice(0, 6).map((item) => (
                     <tr
                       key={item.key}
-                      className="hover:bg-[#fff6df]/40 dark:hover:bg-[#202f50] transition-colors"
+                      className="hover:bg-amber-100/45 dark:hover:bg-slate-800/50 transition-colors"
                     >
-                      <td className="px-3.5 py-1.5">
-                        <p className="text-xs font-semibold text-[#19324f] dark:text-[#e7eaf3]">
+                      <td className="px-4 py-2">
+                        <p className="text-xs font-semibold text-[#0F172A] dark:text-white truncate max-w-[130px]">
                           {item.productName}
                         </p>
-                        <p className="text-[11px] font-mono text-[#7587a7] dark:text-[#7587a7]">
+                        <p className="text-[10.5px] font-mono text-slate-600 dark:text-slate-300">
                           {item.sku}
                         </p>
                       </td>
-                      <td className="px-3.5 py-1.5 text-xs text-[#7587a7] dark:text-[#aebbd0]">
-                        {item.branchName} ({item.branchCode})
+                      <td className="px-4 py-2 text-xs font-medium text-slate-700 dark:text-slate-300">
+                        {item.branchCode}
                       </td>
-                      <td className="px-3.5 py-1.5 text-right font-mono text-xs font-semibold text-[#ea4d4d] tabular-nums">
+                      <td className="px-4 py-2 text-right font-mono text-xs font-bold text-rose-700 dark:text-rose-400 tabular-nums">
                         {item.quantityAvailable}
                       </td>
-                      <td className="px-3.5 py-1.5 text-right font-mono text-xs text-[#7587a7] dark:text-[#aebbd0] tabular-nums">
+                      <td className="px-4 py-2 text-right font-mono text-xs text-slate-700 dark:text-slate-300 tabular-nums">
                         {item.minimumThreshold}
                       </td>
                     </tr>
                   ))}
                   {lowStockItems.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="px-3.5 py-5 text-center text-xs text-[#7587a7] dark:text-[#aebbd0]">
+                      <td colSpan={4} className="px-4 py-6 text-center text-xs text-slate-600 dark:text-slate-300">
                         All monitored products are above reorder thresholds.
                       </td>
                     </tr>
@@ -2112,53 +2442,49 @@ export function DashboardPage() {
           <CorporateChartCard
             title="Recent Transactions"
             icon={
-              <span className="w-6 h-6 rounded-md bg-[#eef1ff] dark:bg-[#273765] text-[#4f67d4] dark:text-[#b8c7ff] border border-[#cbd4ff] dark:border-[#364d7a] flex items-center justify-center shrink-0">
-                <Users className="w-3.5 h-3.5 hubnet-icon-swing" />
+              <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-300 shrink-0">
+                <Users className="w-4 h-4 hubnet-icon-swing" />
               </span>
             }
             rightSlot={
               <Link
                 to="/sales"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#3454d1] dark:text-[#7f9cff] hover:underline whitespace-nowrap"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#2546D0] dark:text-blue-400 hover:underline whitespace-nowrap"
               >
                 View All <ArrowRight className="w-3 h-3 hubnet-icon-swing" />
               </Link>
             }
-            delay={0.28}
+            delay={0.3}
           >
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="bg-[#f8fafc] dark:bg-[#10193a] text-[11.5px] text-[#7587a7] dark:text-[#aebbd0] border-b border-[#e2e8f0] dark:border-[#304667]">
+                <thead className="bg-[#EEF3FA] dark:bg-slate-900/70 text-[11.5px] text-slate-700 dark:text-slate-300 border-b border-[#DAE4F2] dark:border-slate-800">
                   <tr>
-                    <th className="text-left px-3.5 py-2 font-semibold">Receipt</th>
-                    <th className="text-left px-3.5 py-2 font-semibold">Cashier</th>
-                    <th className="text-left px-3.5 py-2 font-semibold">Method</th>
-                    <th className="text-right px-3.5 py-2 font-semibold">Total</th>
+                    <th className="text-left px-4 py-2 font-semibold">Receipt</th>
+                    <th className="text-left px-4 py-2 font-semibold">Cashier</th>
+                    <th className="text-right px-4 py-2 font-semibold">Total</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#263257]">
-                  {scopedSales.slice(0, 8).map((s) => (
+                <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800">
+                  {scopedSales.slice(0, 6).map((s) => (
                     <tr
                       key={s.saleId}
-                      className="hover:bg-[#f8fafc] dark:hover:bg-[#202f50] transition-colors"
+                      className="hover:bg-[#E9EFF8] dark:hover:bg-slate-800/50 transition-colors"
                     >
-                      <td className="px-3.5 py-1.5 font-mono text-xs font-medium text-[#19324f] dark:text-slate-100">
+                      <td className="px-4 py-2 font-mono text-xs font-medium text-[#0F172A] dark:text-white">
                         {s.transactionNumber}
                       </td>
-                      <td className="px-3.5 py-1.5 text-xs text-[#7587a7] dark:text-slate-400">
+                      <td className="px-4 py-2 text-xs text-slate-700 dark:text-slate-300 truncate max-w-[100px]">
                         {s.cashierName || 'Staff'}
                       </td>
-                      <td className="px-3.5 py-1.5 text-xs capitalize text-[#7587a7] dark:text-slate-400">
-                        {s.paymentMethod.replace('_', ' ')}
-                      </td>
-                      <td className="px-3.5 py-1.5 text-right font-mono text-xs font-semibold text-[#0b9b87] dark:text-[#8de0d0] tabular-nums">
+                      <td className="px-4 py-2 text-right font-mono text-xs font-bold text-[#2546D0] dark:text-blue-400 tabular-nums">
                         {formatMoney(s.totalMinor, sym)}
                       </td>
                     </tr>
                   ))}
                   {scopedSales.length === 0 && (
                     <tr>
-                      <td colSpan={4} className="px-3.5 py-5 text-center text-xs text-[#7587a7] dark:text-slate-400">
+                      <td colSpan={3} className="px-4 py-6 text-center text-xs text-slate-600 dark:text-slate-300">
                         No completed sales in the selected range.
                       </td>
                     </tr>

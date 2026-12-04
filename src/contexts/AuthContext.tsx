@@ -8,7 +8,6 @@ import React, {
   useState,
 } from 'react';
 import {
-  applyActionCode,
   createUserWithEmailAndPassword,
   GoogleAuthProvider,
   onAuthStateChanged,
@@ -32,7 +31,6 @@ import {
   auth,
   authorizeGmailAccess,
   db,
-  dispatchVerificationEmail,
   getGmailAccessToken,
   googleProvider,
   handleFirestoreError,
@@ -75,7 +73,6 @@ interface AuthContextValue {
   setActiveBranchId: (branchId: string) => Promise<void>;
   pendingInvitation: Invitation | null;
   hasExistingRegistration: boolean;
-  isEmailVerified: boolean;
   needsOrgSetup: boolean;
   isBootstrapEmail: boolean;
   isSuperAdmin: boolean;
@@ -84,14 +81,7 @@ interface AuthContextValue {
   canAccessBranch: (branchId: string) => boolean;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
-  signUpWithEmail: (
-    email: string,
-    password: string,
-    fullName: string
-  ) => Promise<{ verificationEmailSent: boolean; verificationError?: string }>;
-  sendVerificationEmailForCurrentUser: () => Promise<void>;
-  refreshEmailVerification: () => Promise<boolean>;
-  applyEmailVerificationCode: (oobCode: string) => Promise<void>;
+  signUpWithEmail: (email: string, password: string, fullName: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   acceptPendingInvitation: () => Promise<void>;
   gmailConnected: boolean;
@@ -206,25 +196,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // No user profile yet -> check pending invitation & whether this account already owns/belongs to an org
       setUserProfile(null);
-      if (!firebaseUser.emailVerified) {
-        setPendingInvitation(null);
-        setHasExistingOrgOrMembership(false);
-        setNeedsOrgSetup(false);
-        setLoadingProfile(false);
-        return;
-      }
       try {
         const emailLower = (firebaseUser.email || '').toLowerCase();
-        if (emailLower) {
+        if (emailLower && firebaseUser.emailVerified) {
           const invSnap = await getDocs(
             query(
               collection(db, 'invitations'),
               where('email', '==', emailLower),
               where('status', '==', 'pending')
             )
-          );
+          ).catch(() => null);
           if (cancelled) return;
-          if (!invSnap.empty) {
+          if (invSnap && !invSnap.empty) {
             setPendingInvitation(invSnap.docs[0].data() as Invitation);
             setHasExistingOrgOrMembership(false);
             setNeedsOrgSetup(false);
@@ -455,28 +438,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signUpWithEmail = useCallback(
-    async (
-      email: string,
-      password: string,
-      fullName: string
-    ): Promise<{ verificationEmailSent: boolean; verificationError?: string }> => {
+    async (email: string, password: string, fullName: string): Promise<void> => {
       const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
       if (fullName.trim()) {
         await updateProfile(cred.user, { displayName: fullName.trim() });
       }
       setFirebaseUser(auth.currentUser || cred.user);
       setAuthUserVersion((v) => v + 1);
-
-      try {
-        await dispatchVerificationEmail(cred.user);
-        return { verificationEmailSent: true };
-      } catch (err) {
-        const message =
-          err instanceof Error
-            ? err.message
-            : 'Unable to send verification email automatically.';
-        return { verificationEmailSent: false, verificationError: message };
-      }
     },
     []
   );
@@ -496,54 +464,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const getGmailToken = useCallback(() => {
     return getGmailAccessToken();
-  }, []);
-
-  const sendVerificationEmailForCurrentUser = useCallback(async () => {
-    const user = auth.currentUser;
-    if (!user) {
-      throw new Error('No active user session found.');
-    }
-    try {
-      await dispatchVerificationEmail(user);
-    } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code)
-          : '';
-      if (code === 'auth/too-many-requests') {
-        throw new Error(
-          'Too many verification emails were sent recently. Wait a minute before requesting another link.'
-        );
-      }
-      throw err;
-    }
-  }, []);
-
-  const refreshEmailVerification = useCallback(async (): Promise<boolean> => {
-    const user = auth.currentUser;
-    if (!user) return false;
-    await user.reload();
-    const refreshed = auth.currentUser || user;
-    if (refreshed.emailVerified) {
-      await refreshed.getIdToken(true);
-      await apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
-    }
-    setFirebaseUser(refreshed);
-    setAuthUserVersion((v) => v + 1);
-    return Boolean(refreshed.emailVerified);
-  }, []);
-
-  const applyEmailVerificationCode = useCallback(async (oobCode: string) => {
-    await applyActionCode(auth, oobCode);
-    const user = auth.currentUser;
-    if (user) {
-      await user.reload();
-      const refreshed = auth.currentUser || user;
-      await refreshed.getIdToken(true);
-      await apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
-      setFirebaseUser(refreshed);
-    }
-    setAuthUserVersion((v) => v + 1);
   }, []);
 
   const logout = useCallback(async () => {
@@ -567,11 +487,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [userProfile, hasExistingOrgOrMembership]
   );
 
-  const isEmailVerified = useMemo(() => {
-    void authUserVersion;
-    return Boolean(firebaseUser?.emailVerified);
-  }, [firebaseUser, authUserVersion]);
-
   return (
     <AuthContext.Provider
       value={{
@@ -590,7 +505,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setActiveBranchId,
         pendingInvitation,
         hasExistingRegistration,
-        isEmailVerified,
         needsOrgSetup,
         isBootstrapEmail,
         isSuperAdmin,
@@ -600,9 +514,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signInWithGoogle,
         signInWithEmail,
         signUpWithEmail,
-        sendVerificationEmailForCurrentUser,
-        refreshEmailVerification,
-        applyEmailVerificationCode,
         requestPasswordReset,
         acceptPendingInvitation,
         gmailConnected,
