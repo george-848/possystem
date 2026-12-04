@@ -224,8 +224,8 @@ export function LoginPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen bg-[#E6EDF8] dark:bg-[#060C1A] flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-hidden">
-        {/* Ambient Subtle Architectural Backdrop */}
+      <div className="relative min-h-screen bg-[#040B1B] flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-hidden">
+        {/* Deep Blue-Black Ambient Backdrop */}
         {!backdropFailed && (
           <img
             src={supermarketPosBackdrop}
@@ -233,12 +233,12 @@ export function LoginPage() {
             aria-hidden="true"
             referrerPolicy="no-referrer"
             onError={() => setBackdropFailed(true)}
-            className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-105 blur-[3px] opacity-[0.07] dark:opacity-15"
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-105 blur-[2px] opacity-25"
           />
         )}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(37,70,208,0.16),transparent_52%),radial-gradient(ellipse_at_bottom_right,rgba(14,134,146,0.12),transparent_54%)]"
+          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(37,70,208,0.34),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(14,134,146,0.22),transparent_55%),linear-gradient(180deg,rgba(4,11,27,0.72)_0%,rgba(2,7,18,0.88)_100%)]"
         />
 
         {/* Balanced Two-Column Enterprise Auth Frame */}
@@ -246,17 +246,17 @@ export function LoginPage() {
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.28, ease: CORP_EASE }}
-          className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-2xl overflow-hidden bg-white dark:bg-[#111C34] border border-[#CBD8EA] dark:border-blue-400/20 shadow-[0_24px_64px_rgba(15,23,42,0.14)] dark:shadow-[0_28px_80px_rgba(0,0,0,0.7)]"
+          className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-2xl overflow-hidden bg-white dark:bg-[#0D172B] border border-blue-400/25 shadow-[0_28px_80px_rgba(0,0,0,0.68)]"
         >
-          {/* Left Deep Cobalt Retail Showcase (Desktop) */}
-          <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-9 bg-[#041547] text-white overflow-hidden">
+          {/* Left Deep Blue-Black Retail Showcase (Desktop) */}
+          <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-9 bg-[#030C22] text-white overflow-hidden">
             {!backdropFailed ? (
               <img
                 src={supermarketPosBackdrop}
                 alt="Supermarket point-of-sale checkout counters, retail shelves, and wholesale warehouse aisles"
                 referrerPolicy="no-referrer"
                 onError={() => setBackdropFailed(true)}
-                className="absolute inset-0 w-full h-full object-cover opacity-30 mix-blend-luminosity"
+                className="absolute inset-0 w-full h-full object-cover object-center opacity-90 contrast-[1.06] saturate-[1.05]"
               />
             ) : (
               <svg
@@ -272,54 +272,60 @@ export function LoginPage() {
               </svg>
             )}
 
-            {/* Measured Deep Cobalt-Navy Scrim for >= 4.5:1 Contrast */}
+            {/* Directional Blue-Black Scrim: keeps center retail POS scene vivid while ensuring crisp text contrast */}
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-br from-[#063D93]/94 via-[#002169]/92 to-[#041547]/96"
+              className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,11,30,0.72)_0%,rgba(6,28,74,0.28)_38%,rgba(4,16,46,0.76)_72%,rgba(2,8,23,0.96)_100%)]"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-r from-[#041236]/55 via-transparent to-[#041236]/35"
             />
 
             {/* Top Brand Lockup */}
-            <div className="relative z-10 flex items-center gap-3 group">
-              <div className="w-10 h-10 rounded-xl bg-white text-[#2546D0] shadow-[0_8px_20px_rgba(0,0,0,0.22)] flex items-center justify-center shrink-0">
-                <Building2 className="w-5 h-5 hubnet-icon-swing-idle" />
+            <div className="relative z-10 flex items-center">
+              <div className="inline-flex items-center gap-3 group px-3.5 py-2 rounded-xl bg-[#030B1E]/65 backdrop-blur-md border border-white/15 shadow-lg">
+                <div className="w-9 h-9 rounded-lg bg-white text-[#2546D0] shadow-[0_6px_16px_rgba(0,0,0,0.28)] flex items-center justify-center shrink-0">
+                  <Building2 className="w-5 h-5 hubnet-icon-swing-idle" />
+                </div>
+                <span className="text-sm font-extrabold font-display tracking-wide text-white whitespace-nowrap">
+                  POINT OF SALE
+                </span>
               </div>
-              <span className="text-base font-extrabold font-display tracking-wide text-white whitespace-nowrap">
-                POINT OF SALE
-              </span>
             </div>
 
             {/* Bottom Editorial Narrative & Operational Pillars */}
-            <div className="relative z-10 space-y-6">
+            <div className="relative z-10 space-y-5 pt-16">
               <div className="space-y-3 max-w-lg">
-                <span className="inline-flex items-center px-3 py-1 rounded-lg bg-white/12 border border-white/15 text-[11px] font-semibold tracking-wide text-blue-100">
+                <span className="inline-flex items-center px-3 py-1 rounded-lg bg-[#081A45]/80 backdrop-blur-xs border border-blue-300/25 text-[11px] font-semibold tracking-wide text-blue-100">
                   Multi-Branch Retail Operations · Inventory &amp; Finance
                 </span>
-                <h2 className="text-3xl xl:text-[2.1rem] font-extrabold font-display leading-[1.15] tracking-tight text-white">
+                <h2 className="text-3xl xl:text-[2.1rem] font-extrabold font-display leading-[1.15] tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
                   Precision retail control across every register and branch.
                 </h2>
-                <p className="text-sm text-blue-100/90 leading-relaxed max-w-md">
+                <p className="text-sm text-blue-100/95 leading-relaxed max-w-md drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]">
                   Run high-speed checkout, reconcile cash shifts with shift expenses, track
                   inter-branch stock transfers, and enforce supervisor approval limits from one
                   unified ledger.
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-5 pt-5 border-t border-white/15">
+              <div className="grid grid-cols-3 gap-5 pt-5 border-t border-white/20">
                 <div>
                   <p className="text-xs font-semibold text-white">Offline-Ready POS</p>
-                  <p className="text-[11px] text-blue-100/80 mt-0.5 leading-snug">
+                  <p className="text-[11px] text-blue-100/85 mt-0.5 leading-snug">
                     Barcode, wholesale tiers &amp; split tenders
                   </p>
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-white">Branch Stock Control</p>
-                  <p className="text-[11px] text-blue-100/80 mt-0.5 leading-snug">
+                  <p className="text-[11px] text-blue-100/85 mt-0.5 leading-snug">
                     Cycle counts, batches &amp; PO receiving
                   </p>
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-white">Role Governance</p>
-                  <p className="text-[11px] text-blue-100/80 mt-0.5 leading-snug">
+                  <p className="text-[11px] text-blue-100/85 mt-0.5 leading-snug">
                     PIN overrides &amp; audit trail
                   </p>
                 </div>
