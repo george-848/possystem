@@ -39,6 +39,7 @@ import {
   parseSpreadsheetBuffer,
 } from '../src/lib/productImport.ts';
 import { resolveReceiptFields } from '../src/lib/receiptConfig.ts';
+import { resolveDestinationBranchProduct } from '../src/lib/transferLocations.ts';
 import { createRequire } from 'node:module';
 import writeXlsxFile from 'write-excel-file/node';
 import type { Category, Organization, Product, Role, SystemSettings, UserProfile } from '../src/types/pos.ts';
@@ -856,6 +857,100 @@ async function runTests() {
   assert.equal(shiftExpSummary.shiftExpenses.length, 2);
   assert.equal(shiftExpSummary.cashDrawerExpensesMinor, 4500);
   assert.equal(shiftExpSummary.totalShiftExpensesMinor, 6500);
+
+  // Stock transfer destination product name matching
+  const transferProducts: Product[] = [
+    {
+      productId: 'prd_src_cola',
+      organizationId: 'org_1',
+      name: 'Coca Cola 500ml',
+      sku: 'COKE-A1',
+      costPriceMinor: 500,
+      sellingPriceMinor: 800,
+      taxCategory: 'exempt',
+      minimumStock: 5,
+      availableBranchIds: ['br_1'],
+      status: 'active',
+    },
+    {
+      productId: 'prd_dest_cola',
+      organizationId: 'org_1',
+      name: '  coca   cola 500ML ',
+      sku: 'COKE-B1',
+      costPriceMinor: 520,
+      sellingPriceMinor: 850,
+      taxCategory: 'exempt',
+      minimumStock: 5,
+      availableBranchIds: ['br_2'],
+      status: 'active',
+    },
+    {
+      productId: 'prd_src_fanta',
+      organizationId: 'org_1',
+      name: 'Fanta Orange 500ml',
+      sku: 'FANTA-1',
+      costPriceMinor: 500,
+      sellingPriceMinor: 800,
+      taxCategory: 'exempt',
+      minimumStock: 5,
+      availableBranchIds: ['br_1'],
+      status: 'active',
+    },
+    {
+      productId: 'prd_dest_fanta_archived',
+      organizationId: 'org_1',
+      name: 'Fanta Orange 500ml',
+      sku: 'FANTA-OLD',
+      costPriceMinor: 500,
+      sellingPriceMinor: 800,
+      taxCategory: 'exempt',
+      minimumStock: 5,
+      availableBranchIds: ['br_2'],
+      status: 'archived',
+    },
+    {
+      productId: 'prd_shared_sprite',
+      organizationId: 'org_1',
+      name: 'Sprite 500ml',
+      sku: 'SPR-1',
+      costPriceMinor: 500,
+      sellingPriceMinor: 800,
+      taxCategory: 'exempt',
+      minimumStock: 5,
+      availableBranchIds: ['br_1', 'br_2'],
+      status: 'active',
+    },
+  ];
+
+  // Matches existing product in receiving branch by normalized name
+  const nameMatchResult = resolveDestinationBranchProduct({
+    sourceProductId: 'prd_src_cola',
+    sourceProductName: 'Coca Cola 500ml',
+    destinationBranchId: 'br_2',
+    products: transferProducts,
+  });
+  assert.equal(nameMatchResult.matchType, 'matched_by_name');
+  assert.equal(nameMatchResult.targetProductId, 'prd_dest_cola');
+
+  // Adds product to new branch when no active product with that name exists in receiving branch
+  const newToBranchResult = resolveDestinationBranchProduct({
+    sourceProductId: 'prd_src_fanta',
+    sourceProductName: 'Fanta Orange 500ml',
+    destinationBranchId: 'br_2',
+    products: transferProducts,
+  });
+  assert.equal(newToBranchResult.matchType, 'new_to_branch');
+  assert.equal(newToBranchResult.targetProductId, 'prd_src_fanta');
+
+  // Adds quantity to same product when already assigned to receiving branch
+  const sameProdResult = resolveDestinationBranchProduct({
+    sourceProductId: 'prd_shared_sprite',
+    sourceProductName: 'Sprite 500ml',
+    destinationBranchId: 'br_2',
+    products: transferProducts,
+  });
+  assert.equal(sameProdResult.matchType, 'same_product');
+  assert.equal(sameProdResult.targetProductId, 'prd_shared_sprite');
 
   console.log('ALL POS LOGIC & RBAC TESTS PASSED');
 }

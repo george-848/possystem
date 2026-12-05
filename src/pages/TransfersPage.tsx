@@ -28,6 +28,7 @@ import {
   filterStockTransfersByLocation,
   formatBranchAddressSummary,
   getBranchStorageLocations,
+  resolveDestinationBranchProduct,
   type TransferDirectionFilter,
 } from '../lib/transferLocations';
 import {
@@ -1059,6 +1060,20 @@ export default function TransfersPage() {
                   const invRec = inventoryRecordMap.get(`${sourceBranchId}_${line.productId}`);
                   const avail = invRec?.quantityAvailable ?? 0;
                   const currentBin = invRec?.storageLocation;
+                  const destMatch = destinationBranchId
+                    ? resolveDestinationBranchProduct({
+                        sourceProductId: line.productId,
+                        sourceProductName: line.productName,
+                        destinationBranchId,
+                        products,
+                      })
+                    : null;
+                  const destQty = destMatch
+                    ? inventoryRecordMap.get(`${destinationBranchId}_${destMatch.targetProductId}`)
+                        ?.quantityAvailable ?? 0
+                    : 0;
+                  const destBranchCode =
+                    branchesById.get(destinationBranchId)?.branchCode || 'Destination';
                   return (
                     <div key={idx} className="p-3 grid grid-cols-12 gap-2 items-end">
                       <div className="col-span-7">
@@ -1118,6 +1133,22 @@ export default function TransfersPage() {
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
+                      {destMatch && (
+                        <p className="col-span-12 text-[11px] text-slate-600 dark:text-slate-400">
+                          {destMatch.matchType === 'new_to_branch' ? (
+                            <>
+                              Not yet in <strong className="font-mono">{destBranchCode}</strong> — will add product with{' '}
+                              <strong className="font-mono">+{line.requestedQuantity}</strong> on receipt
+                            </>
+                          ) : (
+                            <>
+                              Exists in <strong className="font-mono">{destBranchCode}</strong> (stock:{' '}
+                              <strong className="font-mono">{destQty}</strong>) — will add{' '}
+                              <strong className="font-mono">+{line.requestedQuantity}</strong> on receipt
+                            </>
+                          )}
+                        </p>
+                      )}
                     </div>
                   );
                 })}
@@ -1451,10 +1482,30 @@ export default function TransfersPage() {
                         destinationLocation:
                           it.destinationLocation || activeRouteSummary.destinationZone,
                       };
+                      const destMatch = resolveDestinationBranchProduct({
+                        sourceProductId: it.productId,
+                        sourceProductName: it.productName,
+                        destinationBranchId: activeTransfer.destinationBranchId,
+                        products,
+                      });
+                      const destStock =
+                        inventoryRecordMap.get(
+                          `${activeTransfer.destinationBranchId}_${destMatch.targetProductId}`
+                        )?.quantityAvailable ?? 0;
+                      const destBranchCode =
+                        branchesById.get(activeTransfer.destinationBranchId)?.branchCode ||
+                        activeTransfer.destinationBranchId;
                       return (
                         <tr key={it.itemId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                           <td className="py-2.5 px-3 font-medium text-[#0F172A] dark:text-slate-100">
-                            {it.productName}
+                            <div>{it.productName}</div>
+                            <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                              {destMatch.matchType === 'matched_by_name' && destMatch.matchedProduct
+                                ? `Adds to existing "${destMatch.matchedProduct.name}" in ${destBranchCode} (stock: ${destStock})`
+                                : destMatch.matchType === 'same_product'
+                                  ? `Adds to existing stock in ${destBranchCode} (stock: ${destStock})`
+                                  : `New to ${destBranchCode} — will add product on receipt`}
+                            </div>
                           </td>
                           <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
                             {it.sourceLocation || activeRouteSummary.originZone}

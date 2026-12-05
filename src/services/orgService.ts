@@ -159,7 +159,7 @@ export async function createBranch(
   });
 
   const branchId = makeId('br');
-  const branchCode = `BR-${String(existingBranchesCount + 1).padStart(3, '0')}`;
+  const branchCode = `BR-${String(existingBranchesCount + 1).padStart(3, '0')}`.slice(0, 32);
   const path = `branches/${branchId}`;
   const normalizedLocations = (data.storageLocations || [])
     .map((loc) => loc.trim().slice(0, 64))
@@ -173,15 +173,15 @@ export async function createBranch(
         branchId,
         organizationId,
         branchCode,
-        branchName: data.branchName.trim(),
-        address: data.address?.trim(),
-        city: data.city?.trim(),
-        region: data.region?.trim(),
-        country: data.country?.trim(),
-        contactNumber: data.contactNumber?.trim(),
-        email: data.email?.trim(),
-        managerName: data.managerName?.trim(),
-        operatingHours: data.operatingHours?.trim(),
+        branchName: data.branchName.trim().slice(0, 160),
+        address: data.address?.trim().slice(0, 300),
+        city: data.city?.trim().slice(0, 100),
+        region: data.region?.trim().slice(0, 100),
+        country: data.country?.trim().slice(0, 80),
+        contactNumber: data.contactNumber?.trim().slice(0, 40),
+        email: data.email?.trim().slice(0, 160),
+        managerName: data.managerName?.trim().slice(0, 120),
+        operatingHours: data.operatingHours?.trim().slice(0, 120),
         storageLocations: normalizedLocations.length > 0 ? normalizedLocations : undefined,
         status: data.status,
         createdAt: serverTimestamp(),
@@ -209,6 +209,36 @@ export async function updateBranch(
 ): Promise<void> {
   const path = `branches/${branchId}`;
   const normalizedUpdates: Record<string, unknown> = { ...updates };
+  if (updates.branchCode !== undefined) {
+    normalizedUpdates.branchCode = updates.branchCode.trim().slice(0, 32);
+  }
+  if (updates.branchName !== undefined) {
+    normalizedUpdates.branchName = updates.branchName.trim().slice(0, 160);
+  }
+  if (updates.address !== undefined) {
+    normalizedUpdates.address = updates.address.trim().slice(0, 300);
+  }
+  if (updates.city !== undefined) {
+    normalizedUpdates.city = updates.city.trim().slice(0, 100);
+  }
+  if (updates.region !== undefined) {
+    normalizedUpdates.region = updates.region.trim().slice(0, 100);
+  }
+  if (updates.country !== undefined) {
+    normalizedUpdates.country = updates.country.trim().slice(0, 80);
+  }
+  if (updates.contactNumber !== undefined) {
+    normalizedUpdates.contactNumber = updates.contactNumber.trim().slice(0, 40);
+  }
+  if (updates.email !== undefined) {
+    normalizedUpdates.email = updates.email.trim().slice(0, 160);
+  }
+  if (updates.managerName !== undefined) {
+    normalizedUpdates.managerName = updates.managerName.trim().slice(0, 120);
+  }
+  if (updates.operatingHours !== undefined) {
+    normalizedUpdates.operatingHours = updates.operatingHours.trim().slice(0, 120);
+  }
   if (updates.storageLocations !== undefined) {
     normalizedUpdates.storageLocations = updates.storageLocations
       .map((loc) => loc.trim().slice(0, 64))

@@ -14,10 +14,12 @@ import {
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { allocateLandedCostMinor } from '../lib/inventoryForecast';
 import { getDateKey } from '../lib/money';
+import { resolveDestinationBranchProduct } from '../lib/transferLocations';
 import type {
   ExpenseApprovalStatus,
   ExpensePaymentSource,
   PriceTier,
+  Product,
   PurchaseItem,
   SinglePaymentMethod,
   TransferItem,
@@ -771,6 +773,18 @@ export async function transitionStockTransfer(params: {
   }
 
   const items = await fetchTransferItems(params.transferId, params.organizationId);
+  const orgActiveProducts: Product[] =
+    params.action === 'receive'
+      ? (
+          await getDocs(
+            query(
+              collection(db, 'products'),
+              where('organizationId', '==', params.organizationId),
+              where('status', '==', 'active')
+            )
+          )
+        ).docs.map((d) => d.data() as Product)
+      : [];
 
   try {
     await runTransaction(db, async (tx) => {
@@ -881,16 +895,47 @@ export async function transitionStockTransfer(params: {
         if (trf.status !== 'dispatched' && trf.status !== 'partially_received') {
           throw new Error('Transfer must be dispatched before confirming receipt.');
         }
-        const destInvRefs = items.map((it) =>
-          doc(db, 'branchInventory', `${trf.destinationBranchId}_${it.productId}`)
+
+        const resolutions = items.map((it) =>
+          resolveDestinationBranchProduct({
+            sourceProductId: it.productId,
+            sourceProductName: it.productName,
+            destinationBranchId: trf.destinationBranchId,
+            products: orgActiveProducts,
+          })
         );
-        const prodRefs = items.map((it) => doc(db, 'products', it.productId));
-        const allSnaps = await Promise.all([
-          ...destInvRefs.map((r) => tx.get(r)),
-          ...prodRefs.map((r) => tx.get(r)),
+
+        const uniqueDestProductIds = Array.from(
+          new Set(resolutions.map((r) => r.targetProductId))
+        );
+        const uniqueAllProductIds = Array.from(
+          new Set([
+            ...items.map((it) => it.productId),
+            ...resolutions.map((r) => r.targetProductId),
+          ])
+        );
+
+        const destInvRefByProdId = new Map(
+          uniqueDestProductIds.map((pid) => [
+            pid,
+            doc(db, 'branchInventory', `${trf.destinationBranchId}_${pid}`),
+          ])
+        );
+        const prodRefById = new Map(
+          uniqueAllProductIds.map((pid) => [pid, doc(db, 'products', pid)])
+        );
+
+        const [destInvSnapsArr, prodSnapsArr] = await Promise.all([
+          Promise.all(uniqueDestProductIds.map((pid) => tx.get(destInvRefByProdId.get(pid)!))),
+          Promise.all(uniqueAllProductIds.map((pid) => tx.get(prodRefById.get(pid)!))),
         ]);
-        const destInvSnaps = allSnaps.slice(0, items.length);
-        const prodSnaps = allSnaps.slice(items.length);
+
+        const destInvSnapByProdId = new Map(
+          uniqueDestProductIds.map((pid, idx) => [pid, destInvSnapsArr[idx]])
+        );
+        const prodSnapById = new Map(
+          uniqueAllProductIds.map((pid, idx) => [pid, prodSnapsArr[idx]])
+        );
 
         const resolvedHeaderDestLoc =
           params.destinationLocation?.trim().slice(0, 120) ||
@@ -898,9 +943,17 @@ export async function transitionStockTransfer(params: {
 
         let allFullyReceived = true;
         let totalProcessedNow = 0;
+        const runningQtyByDestProdId = new Map<string, number>();
+        const pendingDestWrites = new Map<
+          string,
+          { exists: boolean; newQty: number; putAwayBin?: string; prodData: Record<string, unknown> | null }
+        >();
+        const updatedDestBranchOnProduct = new Set<string>();
 
         for (let i = 0; i < items.length; i++) {
           const item = items[i];
+          const resolution = resolutions[i];
+          const targetProductId = resolution.targetProductId;
           const prevRec = Math.max(0, Math.round(Number(item.receivedQuantity || 0)));
           const prevDmg = Math.max(0, Math.round(Number(item.damagedQuantity || 0)));
           const remainingQty = Math.max(0, item.requestedQuantity - prevRec - prevDmg);
@@ -931,48 +984,39 @@ export async function transitionStockTransfer(params: {
             allFullyReceived = false;
           }
 
-          const destSnap = destInvSnaps[i];
-          const prodSnap = prodSnaps[i];
-          const prod = prodSnap.exists() ? prodSnap.data() : null;
-
           if (recQty > 0) {
-            const prevQty = destSnap.exists() ? Number(destSnap.data().quantityAvailable || 0) : 0;
-            const newQty = prevQty + recQty;
+            const destSnap = destInvSnapByProdId.get(targetProductId)!;
+            const targetProdSnap = prodSnapById.get(targetProductId);
+            const sourceProdSnap = prodSnapById.get(item.productId);
+            const targetProdData = targetProdSnap?.exists() ? targetProdSnap.data() : null;
+            const sourceProdData = sourceProdSnap?.exists() ? sourceProdSnap.data() : null;
+            const effectiveProdData = targetProdData || sourceProdData;
 
-            if (destSnap.exists()) {
-              tx.update(
-                destInvRefs[i],
-                cleanOptional({
-                  quantityAvailable: newQty,
-                  storageLocation: putAwayBin || undefined,
-                  updatedAt: serverTimestamp(),
-                })
-              );
-            } else {
-              tx.set(
-                destInvRefs[i],
-                cleanOptional({
-                  inventoryId: `${trf.destinationBranchId}_${item.productId}`,
-                  organizationId: params.organizationId,
-                  branchId: trf.destinationBranchId,
-                  productId: item.productId,
-                  quantityAvailable: newQty,
-                  reorderLevel: Math.max(0, Math.round(Number(prod?.minimumStock ?? 5))),
-                  costPriceMinor: Math.max(0, Math.round(Number(prod?.costPriceMinor ?? 0))),
-                  sellingPriceMinor: Math.max(0, Math.round(Number(prod?.sellingPriceMinor ?? 0))),
-                  storageLocation: putAwayBin || undefined,
-                  updatedAt: serverTimestamp(),
-                })
-              );
-            }
+            const baseQty = runningQtyByDestProdId.has(targetProductId)
+              ? runningQtyByDestProdId.get(targetProductId)!
+              : destSnap.exists()
+                ? Number(destSnap.data().quantityAvailable || 0)
+                : 0;
+            const newQty = baseQty + recQty;
+            runningQtyByDestProdId.set(targetProductId, newQty);
 
-            // Ensure destination branch is included in product's availableBranchIds so stock appears in Inventory, POS, and Catalog
+            pendingDestWrites.set(targetProductId, {
+              exists: destSnap.exists(),
+              newQty,
+              putAwayBin: putAwayBin || pendingDestWrites.get(targetProductId)?.putAwayBin,
+              prodData: effectiveProdData || null,
+            });
+
+            // Only assign destinationBranchId on the product when the product does not already exist in the receiving branch
             if (
-              prodSnap.exists() &&
-              Array.isArray(prod?.availableBranchIds) &&
-              !prod.availableBranchIds.includes(trf.destinationBranchId)
+              resolution.matchType === 'new_to_branch' &&
+              !updatedDestBranchOnProduct.has(item.productId) &&
+              sourceProdSnap?.exists() &&
+              Array.isArray(sourceProdData?.availableBranchIds) &&
+              !sourceProdData.availableBranchIds.includes(trf.destinationBranchId)
             ) {
-              tx.update(prodRefs[i], {
+              updatedDestBranchOnProduct.add(item.productId);
+              tx.update(prodRefById.get(item.productId)!, {
                 availableBranchIds: arrayUnion(trf.destinationBranchId),
                 updatedAt: serverTimestamp(),
               });
@@ -980,18 +1024,24 @@ export async function transitionStockTransfer(params: {
 
             const movementId = makeId('mov');
             const binNote = putAwayBin ? ` -> ${putAwayBin}` : '';
+            const matchNote =
+              resolution.matchType === 'matched_by_name' && resolution.matchedProduct
+                ? ` -> matched existing "${resolution.matchedProduct.name}"`
+                : resolution.matchType === 'new_to_branch'
+                  ? ' -> added product to branch'
+                  : '';
             tx.set(doc(db, 'stockMovements', movementId), {
               movementId,
               organizationId: params.organizationId,
               branchId: trf.destinationBranchId,
-              productId: item.productId,
+              productId: targetProductId,
               movementType: 'transfer_in',
               quantity: recQty,
-              previousQuantity: prevQty,
+              previousQuantity: baseQty,
               newQuantity: newQty,
               referenceType: 'stockTransfer',
               referenceId: params.transferId,
-              reason: `Received transfer ${trf.transferNumber}${binNote} (damaged/shortage: ${dmgQty})`.slice(
+              reason: `Received transfer ${trf.transferNumber}${binNote}${matchNote} (damaged/shortage: ${dmgQty})`.slice(
                 0,
                 300
               ),
@@ -1014,6 +1064,42 @@ export async function transitionStockTransfer(params: {
 
         if (totalProcessedNow <= 0) {
           throw new Error('Enter at least 1 received or damaged unit to confirm receipt.');
+        }
+
+        for (const [targetProductId, writeInfo] of pendingDestWrites.entries()) {
+          const destInvRef = destInvRefByProdId.get(targetProductId)!;
+          if (writeInfo.exists) {
+            tx.update(
+              destInvRef,
+              cleanOptional({
+                quantityAvailable: writeInfo.newQty,
+                storageLocation: writeInfo.putAwayBin || undefined,
+                updatedAt: serverTimestamp(),
+              })
+            );
+          } else {
+            tx.set(
+              destInvRef,
+              cleanOptional({
+                inventoryId: `${trf.destinationBranchId}_${targetProductId}`,
+                organizationId: params.organizationId,
+                branchId: trf.destinationBranchId,
+                productId: targetProductId,
+                quantityAvailable: writeInfo.newQty,
+                reorderLevel: Math.max(0, Math.round(Number(writeInfo.prodData?.minimumStock ?? 5))),
+                costPriceMinor: Math.max(
+                  0,
+                  Math.round(Number(writeInfo.prodData?.costPriceMinor ?? 0))
+                ),
+                sellingPriceMinor: Math.max(
+                  0,
+                  Math.round(Number(writeInfo.prodData?.sellingPriceMinor ?? 0))
+                ),
+                storageLocation: writeInfo.putAwayBin || undefined,
+                updatedAt: serverTimestamp(),
+              })
+            );
+          }
         }
 
         const deliveryStatusLabel = allFullyReceived ? 'Delivered' : 'Partially Delivered';

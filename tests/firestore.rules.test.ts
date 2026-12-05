@@ -34,6 +34,14 @@ async function describeSecurityAssertions() {
     rulesText.includes("hasPermission(existing().organizationId, 'products.edit')"),
     'Catalog price sync permission on branchInventory missing'
   );
+  assert.ok(
+    rulesText.includes('isOwnerAccount(incoming().organizationId)'),
+    'Owner branch create guard missing'
+  );
+  assert.ok(
+    rulesText.includes("user.branchIds is list") && rulesText.includes("role.permissions is list"),
+    'List type guards in RBAC helpers missing'
+  );
 
   console.log('Security rules structural verification passed against security_spec.md');
 }

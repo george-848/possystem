@@ -1,4 +1,5 @@
-import type { Branch, StockTransfer } from '../types/pos';
+import type { Branch, Product, StockTransfer } from '../types/pos';
+import { isProductAvailableAtBranch } from './barcode';
 
 export const DEFAULT_BRANCH_STORAGE_LOCATIONS: string[] = [
   'Main Sales Floor',
@@ -163,5 +164,72 @@ export function buildTransferRouteSummary(
     destinationBranchLabel,
     destinationAddress: formatBranchAddressSummary(dstBranch) || 'Branch address not set',
     destinationZone: trf.destinationLocation?.trim() || 'Receiving Dock',
+  };
+}
+
+export interface DestinationProductMatch {
+  targetProductId: string;
+  matchType: 'same_product' | 'matched_by_name' | 'new_to_branch';
+  matchedProduct: Product | null;
+}
+
+export function normalizeProductNameKey(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/**
+ * Checks whether a transferred product (by exact ID or normalized product name)
+ * already exists in the receiving branch. If it exists there, returns the existing
+ * product in the receiving branch so stock is added to it; otherwise flags it to
+ * be added to the receiving branch with the transferred quantity.
+ */
+export function resolveDestinationBranchProduct(params: {
+  sourceProductId: string;
+  sourceProductName: string;
+  destinationBranchId: string;
+  products: Product[];
+}): DestinationProductMatch {
+  const activeProducts = params.products.filter((p) => p.status === 'active');
+  const sourceProd = params.products.find((p) => p.productId === params.sourceProductId) || null;
+  const targetNameKey = normalizeProductNameKey(sourceProd?.name || params.sourceProductName);
+
+  if (
+    sourceProd &&
+    sourceProd.status === 'active' &&
+    isProductAvailableAtBranch(sourceProd, params.destinationBranchId)
+  ) {
+    return {
+      targetProductId: sourceProd.productId,
+      matchType: 'same_product',
+      matchedProduct: sourceProd,
+    };
+  }
+
+  if (targetNameKey) {
+    const nameMatches = activeProducts.filter(
+      (p) =>
+        p.productId !== params.sourceProductId &&
+        isProductAvailableAtBranch(p, params.destinationBranchId) &&
+        normalizeProductNameKey(p.name) === targetNameKey
+    );
+
+    if (nameMatches.length > 0) {
+      const sourceSku = sourceProd?.sku?.trim().toLowerCase();
+      const skuMatch = sourceSku
+        ? nameMatches.find((p) => p.sku.trim().toLowerCase() === sourceSku)
+        : undefined;
+      const chosen = skuMatch || nameMatches[0];
+      return {
+        targetProductId: chosen.productId,
+        matchType: 'matched_by_name',
+        matchedProduct: chosen,
+      };
+    }
+  }
+
+  return {
+    targetProductId: params.sourceProductId,
+    matchType: 'new_to_branch',
+    matchedProduct: null,
   };
 }

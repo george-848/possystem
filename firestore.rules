@@ -85,6 +85,35 @@ service cloud.firestore {
       return get(userPath(request.auth.uid)).data;
     }
 
+    function sameOrgProfile(orgId) {
+      return hasUserProfile() && orgId == currentUser().organizationId;
+    }
+
+    function isValidInvitationClaim(data) {
+      let invPath = /databases/$(database)/documents/invitations/$(data.invitationId);
+      return exists(invPath) && checkInvitationDocClaim(data, get(invPath).data);
+    }
+
+    function checkInvitationDocClaim(data, inv) {
+      return inv.status == 'pending' &&
+        inv.email.lower() == request.auth.token.email.lower() &&
+        data.organizationId == inv.organizationId &&
+        data.roleId == inv.roleId &&
+        data.branchIds == inv.branchIds &&
+        data.defaultBranchId == inv.defaultBranchId;
+    }
+
+    function isValidMembershipSwitch(data, userId) {
+      let mPath = membershipPath(data.organizationId, userId);
+      return exists(mPath) && checkMembershipSwitchDoc(data, get(mPath).data);
+    }
+
+    function checkMembershipSwitchDoc(data, m) {
+      return m.status == 'active' &&
+        data.roleId == m.roleId &&
+        data.branchIds == m.branchIds;
+    }
+
     function isOrgOwner(orgId) {
       return isSignedIn() &&
         exists(orgPath(orgId)) &&
@@ -111,14 +140,17 @@ service cloud.firestore {
       );
     }
 
-    function isTenantOperational(orgId) {
-      return !exists(tenantPath(orgId)) || (
-        get(tenantPath(orgId)).data.status == 'active' &&
-        (
-          !exists(subscriptionPath(get(tenantPath(orgId)).data.subscriptionId)) ||
-          get(subscriptionPath(get(tenantPath(orgId)).data.subscriptionId)).data.status in ['trial', 'active', 'grace_period']
-        )
+    function checkTenantOperationalDoc(tenant) {
+      return tenant.status == 'active' && (
+        !('subscriptionId' in tenant) ||
+        !(tenant.subscriptionId is string && tenant.subscriptionId.size() >= 2 && tenant.subscriptionId.size() <= 128) ||
+        !exists(subscriptionPath(tenant.subscriptionId)) ||
+        get(subscriptionPath(tenant.subscriptionId)).data.status in ['trial', 'active', 'grace_period', 'past_due']
       );
+    }
+
+    function isTenantOperational(orgId) {
+      return !exists(tenantPath(orgId)) || checkTenantOperationalDoc(get(tenantPath(orgId)).data);
     }
 
     function checkOrgMemberDoc(user, orgId) {
@@ -143,22 +175,26 @@ service cloud.firestore {
         checkSuperAdminDoc(get(userPath(request.auth.uid)).data, get(userPath(request.auth.uid)).data.organizationId);
     }
 
+    function isOwnerAccount(orgId) {
+      return isOrgOwner(orgId) || (
+        isSignedIn() &&
+        exists(membershipPath(orgId, request.auth.uid)) &&
+        get(membershipPath(orgId, request.auth.uid)).data.status == 'active' &&
+        get(membershipPath(orgId, request.auth.uid)).data.isOwner == true
+      );
+    }
+
     function isSuperAdminOrOwner(orgId) {
-      return isOrgOwner(orgId) ||
+      return isOwnerAccount(orgId) ||
         (
           exists(userPath(request.auth.uid)) &&
           checkSuperAdminDoc(get(userPath(request.auth.uid)).data, orgId)
-        ) ||
-        (
-          exists(membershipPath(orgId, request.auth.uid)) &&
-          get(membershipPath(orgId, request.auth.uid)).data.status == 'active' &&
-          get(membershipPath(orgId, request.auth.uid)).data.isOwner == true
         );
     }
 
     function checkBranchAccessDoc(user, orgId, branchId) {
       return checkOrgMemberDoc(user, orgId) && (
-        (branchId in user.branchIds) ||
+        ('branchIds' in user && user.branchIds is list && (branchId in user.branchIds)) ||
         checkSuperAdminDoc(user, orgId)
       );
     }
@@ -169,13 +205,23 @@ service cloud.firestore {
         checkBranchAccessDoc(get(userPath(request.auth.uid)).data, orgId, branchId);
     }
 
+    function isPermNotDenied(user, perm) {
+      return !('deniedPermissions' in user) || !(user.deniedPermissions is list) || !(perm in user.deniedPermissions);
+    }
+
+    function hasAnyAllowedPerm(permList, user, perms) {
+      return ('deniedPermissions' in user && user.deniedPermissions is list)
+        ? permList.removeAll(user.deniedPermissions).hasAny(perms)
+        : permList.hasAny(perms);
+    }
+
     function checkPermWithRole(user, perm) {
       let role = get(rolePath(user.roleId)).data;
       return role.isActive == true && (
         role.scope == 'organization' ||
         (
-          (!('deniedPermissions' in user) || !(perm in user.deniedPermissions)) &&
-          (perm in role.permissions)
+          isPermNotDenied(user, perm) &&
+          ('permissions' in role && role.permissions is list && (perm in role.permissions))
         )
       );
     }
@@ -183,8 +229,8 @@ service cloud.firestore {
     function checkPermissionDoc(user, orgId, perm) {
       return checkOrgMemberDoc(user, orgId) && (
         (
-          (!('deniedPermissions' in user) || !(perm in user.deniedPermissions)) &&
-          ('grantedPermissions' in user && perm in user.grantedPermissions)
+          isPermNotDenied(user, perm) &&
+          ('grantedPermissions' in user && user.grantedPermissions is list && (perm in user.grantedPermissions))
         ) || (
           exists(rolePath(user.roleId)) &&
           checkPermWithRole(user, perm)
@@ -202,11 +248,11 @@ service cloud.firestore {
       let role = get(rolePath(user.roleId)).data;
       return role.isActive == true && (
         role.scope == 'organization' || (
-          (branchId in user.branchIds) &&
-          (!('deniedPermissions' in user) || !(perm in user.deniedPermissions)) &&
+          ('branchIds' in user && user.branchIds is list && (branchId in user.branchIds)) &&
+          isPermNotDenied(user, perm) &&
           (
-            ('grantedPermissions' in user && perm in user.grantedPermissions) ||
-            (perm in role.permissions)
+            ('grantedPermissions' in user && user.grantedPermissions is list && (perm in user.grantedPermissions)) ||
+            ('permissions' in role && role.permissions is list && (perm in role.permissions))
           )
         )
       );
@@ -215,9 +261,9 @@ service cloud.firestore {
     function checkBranchPermissionDoc(user, orgId, branchId, perm) {
       return checkOrgMemberDoc(user, orgId) && (
         (
-          (branchId in user.branchIds) &&
-          (!('deniedPermissions' in user) || !(perm in user.deniedPermissions)) &&
-          ('grantedPermissions' in user && perm in user.grantedPermissions)
+          ('branchIds' in user && user.branchIds is list && (branchId in user.branchIds)) &&
+          isPermNotDenied(user, perm) &&
+          ('grantedPermissions' in user && user.grantedPermissions is list && (perm in user.grantedPermissions))
         ) || (
           exists(rolePath(user.roleId)) &&
           checkBranchPermWithRole(user, branchId, perm)
@@ -235,16 +281,9 @@ service cloud.firestore {
       let role = get(rolePath(user.roleId)).data;
       return role.isActive == true && (
         role.scope == 'organization' || (
-          (branchId in user.branchIds) && (
-            (
-              'grantedPermissions' in user && (
-                (!('deniedPermissions' in user) && user.grantedPermissions.hasAny(perms)) ||
-                ('deniedPermissions' in user && user.grantedPermissions.removeAll(user.deniedPermissions).hasAny(perms))
-              )
-            ) || (
-              (!('deniedPermissions' in user) && role.permissions.hasAny(perms)) ||
-              ('deniedPermissions' in user && role.permissions.removeAll(user.deniedPermissions).hasAny(perms))
-            )
+          ('branchIds' in user && user.branchIds is list && (branchId in user.branchIds)) && (
+            (('grantedPermissions' in user && user.grantedPermissions is list) && hasAnyAllowedPerm(user.grantedPermissions, user, perms)) ||
+            (('permissions' in role && role.permissions is list) && hasAnyAllowedPerm(role.permissions, user, perms))
           )
         )
       );
@@ -253,11 +292,9 @@ service cloud.firestore {
     function checkBranchAnyPermissionDoc(user, orgId, branchId, perms) {
       return checkOrgMemberDoc(user, orgId) && (
         (
-          (branchId in user.branchIds) &&
-          'grantedPermissions' in user && (
-            (!('deniedPermissions' in user) && user.grantedPermissions.hasAny(perms)) ||
-            ('deniedPermissions' in user && user.grantedPermissions.removeAll(user.deniedPermissions).hasAny(perms))
-          )
+          ('branchIds' in user && user.branchIds is list && (branchId in user.branchIds)) &&
+          ('grantedPermissions' in user && user.grantedPermissions is list) &&
+          hasAnyAllowedPerm(user.grantedPermissions, user, perms)
         ) || (
           exists(rolePath(user.roleId)) &&
           checkBranchAnyPermWithRole(user, branchId, perms)
@@ -1010,7 +1047,7 @@ service cloud.firestore {
           ) ||
           (
             isTenantOperational(incoming().tenantId) &&
-            hasPermission(incoming().tenantId, 'users.create') &&
+            (isOwnerAccount(incoming().tenantId) || hasPermission(incoming().tenantId, 'users.create')) &&
             incoming().isOwner == false
           ) ||
           (
@@ -1032,7 +1069,7 @@ service cloud.firestore {
           isPlatformAdmin() ||
           (
             isTenantOperational(existing().tenantId) &&
-            (hasPermission(existing().tenantId, 'users.edit') || hasPermission(existing().tenantId, 'users.manage') || hasPermission(existing().tenantId, 'users.suspend')) &&
+            (isOwnerAccount(existing().tenantId) || hasPermission(existing().tenantId, 'users.edit') || hasPermission(existing().tenantId, 'users.manage') || hasPermission(existing().tenantId, 'users.suspend')) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'roleId', 'branchIds', 'defaultBranchId', 'status', 'updatedAt'])
           )
         );
@@ -1040,14 +1077,17 @@ service cloud.firestore {
     }
 
     match /terminals/{terminalId} {
-      allow get: if isValidId(terminalId) && isVerifiedOrProvisionedUser() && (isPlatformAdmin() || hasBranchAccess(existing().organizationId, existing().branchId));
+      allow get: if isValidId(terminalId) && isVerifiedOrProvisionedUser() && (isPlatformAdmin() || isOrgOwner(existing().organizationId) || hasBranchAccess(existing().organizationId, existing().branchId));
       allow list: if isVerifiedOrProvisionedUser() && (isPlatformAdmin() || (hasUserProfile() && existing().organizationId == currentUser().organizationId));
       allow create: if isValidId(terminalId) && isSignedIn() && isValidTerminal(incoming()) &&
         exists(branchPath(incoming().branchId)) &&
         (
           isPlatformAdmin() ||
           isBootstrapOrgOwner(incoming().organizationId) ||
-          (isTenantOperational(incoming().organizationId) && hasPermission(incoming().organizationId, 'branches.manage'))
+          (
+            isTenantOperational(incoming().organizationId) &&
+            (isOwnerAccount(incoming().organizationId) || hasPermission(incoming().organizationId, 'branches.manage'))
+          )
         ) &&
         incoming().terminalId == terminalId &&
         incoming().createdBy == request.auth.uid &&
@@ -1061,7 +1101,7 @@ service cloud.firestore {
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
           (
-            hasPermission(existing().organizationId, 'branches.manage') &&
+            (isPlatformAdmin() || isOwnerAccount(existing().organizationId) || hasPermission(existing().organizationId, 'branches.manage')) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['terminalCode', 'name', 'deviceLabel', 'status', 'lastActiveAt', 'updatedAt'])
           ) ||
           (
@@ -1244,23 +1284,32 @@ service cloud.firestore {
         hasBranchAccess(existing().organizationId, branchId) ||
         hasPermission(existing().organizationId, 'branches.view')
       );
-      allow list: if isVerifiedOrProvisionedUser() && (
-        (hasUserProfile() && existing().organizationId == currentUser().organizationId) ||
-        isPlatformAdmin()
-      );
-      allow create: if isValidId(branchId) && isSignedIn() && isValidBranch(incoming()) &&
+      allow list: if isPlatformAdmin() ||
+        (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow create: if isSignedIn() && isValidBranch(incoming()) &&
         exists(orgPath(incoming().organizationId)) &&
         (
           isPlatformAdmin() ||
           isBootstrapOrgOwner(incoming().organizationId) ||
-          (isTenantOperational(incoming().organizationId) && hasPermission(incoming().organizationId, 'branches.create'))
+          (
+            isTenantOperational(incoming().organizationId) &&
+            (
+              isOwnerAccount(incoming().organizationId) ||
+              hasPermission(incoming().organizationId, 'branches.create')
+            )
+          )
         ) &&
         incoming().branchId == branchId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(branchId) && isVerifiedOrProvisionedUser() && isValidBranch(incoming()) &&
         isTenantOperational(existing().organizationId) &&
-        (hasPermission(existing().organizationId, 'branches.edit') || hasPermission(existing().organizationId, 'branches.manage')) &&
+        (
+          isPlatformAdmin() ||
+          isOwnerAccount(existing().organizationId) ||
+          hasPermission(existing().organizationId, 'branches.edit') ||
+          hasPermission(existing().organizationId, 'branches.manage')
+        ) &&
         incoming().branchId == existing().branchId &&
         incoming().organizationId == existing().organizationId &&
         incoming().createdAt == existing().createdAt &&
@@ -1273,30 +1322,25 @@ service cloud.firestore {
       allow get: if isValidId(userId) && isSignedIn() && (
         request.auth.uid == userId ||
         isPlatformAdmin() ||
+        isOwnerAccount(existing().organizationId) ||
         hasPermission(existing().organizationId, 'users.view')
       );
       allow list: if isVerifiedOrProvisionedUser() && (
         existing().uid == request.auth.uid ||
         isPlatformAdmin() ||
-        (hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'users.view'))
+        (hasUserProfile() && existing().organizationId == currentUser().organizationId && (isOwnerAccount(existing().organizationId) || hasPermission(existing().organizationId, 'users.view')))
       );
-      allow create: if isValidId(userId) && isSignedIn() && isValidUser(incoming()) &&
+      allow create: if isSignedIn() && isValidUser(incoming()) &&
         incoming().uid == userId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time && (
           (isBootstrapOrgOwner(incoming().organizationId) && incoming().uid == request.auth.uid && incoming().accountStatus == 'active') ||
-          (isTenantOperational(incoming().organizationId) && hasPermission(incoming().organizationId, 'users.create')) ||
+          (isTenantOperational(incoming().organizationId) && (isOwnerAccount(incoming().organizationId) || hasPermission(incoming().organizationId, 'users.create'))) ||
           (
             isEmailVerified() &&
             incoming().uid == request.auth.uid &&
             'invitationId' in incoming() &&
-            exists(/databases/$(database)/documents/invitations/$(incoming().invitationId)) &&
-            get(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.status == 'pending' &&
-            get(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.email.lower() == request.auth.token.email.lower() &&
-            incoming().organizationId == get(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.organizationId &&
-            incoming().roleId == get(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.roleId &&
-            incoming().branchIds == get(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.branchIds &&
-            incoming().defaultBranchId == get(/databases/$(database)/documents/invitations/$(incoming().invitationId)).data.defaultBranchId &&
+            isValidInvitationClaim(incoming()) &&
             incoming().grantedPermissions.size() == 0 &&
             incoming().deniedPermissions.size() == 0 &&
             incoming().accountStatus == 'active'
@@ -1315,10 +1359,7 @@ service cloud.firestore {
           (
             request.auth.uid == userId &&
             existing().accountStatus == 'active' &&
-            exists(membershipPath(incoming().organizationId, userId)) &&
-            get(membershipPath(incoming().organizationId, userId)).data.status == 'active' &&
-            incoming().roleId == get(membershipPath(incoming().organizationId, userId)).data.roleId &&
-            incoming().branchIds == get(membershipPath(incoming().organizationId, userId)).data.branchIds &&
+            isValidMembershipSwitch(incoming(), userId) &&
             incoming().grantedPermissions.size() == 0 &&
             incoming().deniedPermissions.size() == 0 &&
             incoming().diff(existing()).affectedKeys().hasOnly(['organizationId', 'roleId', 'branchIds', 'defaultBranchId', 'grantedPermissions', 'deniedPermissions', 'lastLogin', 'updatedAt'])
@@ -1334,7 +1375,7 @@ service cloud.firestore {
           (
             incoming().organizationId == existing().organizationId &&
             isTenantOperational(existing().organizationId) &&
-            (hasPermission(existing().organizationId, 'users.edit') || hasPermission(existing().organizationId, 'users.manage') || hasPermission(existing().organizationId, 'users.suspend')) &&
+            (isOwnerAccount(existing().organizationId) || hasPermission(existing().organizationId, 'users.edit') || hasPermission(existing().organizationId, 'users.manage') || hasPermission(existing().organizationId, 'users.suspend')) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'phone', 'branchIds', 'defaultBranchId', 'roleId', 'grantedPermissions', 'deniedPermissions', 'accountStatus', 'updatedAt'])
           )
         );
@@ -1356,14 +1397,14 @@ service cloud.firestore {
         (
           isPlatformAdmin() ||
           isBootstrapOrgOwner(incoming().organizationId) ||
-          (isTenantOperational(incoming().organizationId) && hasPermission(incoming().organizationId, 'roles.create'))
+          (isTenantOperational(incoming().organizationId) && (isOwnerAccount(incoming().organizationId) || hasPermission(incoming().organizationId, 'roles.create')))
         ) &&
         incoming().roleId == roleId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(roleId) && isVerifiedOrProvisionedUser() && isValidRole(incoming()) &&
         isTenantOperational(existing().organizationId) &&
-        (hasPermission(existing().organizationId, 'roles.edit') || hasPermission(existing().organizationId, 'roles.manage')) &&
+        (isOwnerAccount(existing().organizationId) || hasPermission(existing().organizationId, 'roles.edit') || hasPermission(existing().organizationId, 'roles.manage')) &&
         incoming().roleId == existing().roleId &&
         incoming().organizationId == existing().organizationId &&
         incoming().createdAt == existing().createdAt &&
@@ -1371,7 +1412,7 @@ service cloud.firestore {
         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'scope', 'permissions', 'isActive', 'updatedAt']);
       allow delete: if isValidId(roleId) && isVerifiedOrProvisionedUser() &&
         isTenantOperational(existing().organizationId) &&
-        hasPermission(existing().organizationId, 'roles.delete') &&
+        (isOwnerAccount(existing().organizationId) || hasPermission(existing().organizationId, 'roles.delete')) &&
         existing().isSystem == false;
     }
 
@@ -1382,7 +1423,7 @@ service cloud.firestore {
         (
           isPlatformAdmin() ||
           isBootstrapOrgOwner(incoming().organizationId) ||
-          (isTenantOperational(incoming().organizationId) && hasPermission(incoming().organizationId, 'roles.manage'))
+          (isTenantOperational(incoming().organizationId) && (isOwnerAccount(incoming().organizationId) || hasPermission(incoming().organizationId, 'roles.manage')))
         );
       allow delete: if false;
     }
@@ -1391,7 +1432,7 @@ service cloud.firestore {
       allow get: if isValidId(invitationId) && (
         isPlatformAdmin() ||
         (isEmailVerified() && existing().email.lower() == request.auth.token.email.lower()) ||
-        (isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'users.view'))
+        (isVerifiedOrProvisionedUser() && (isOwnerAccount(existing().organizationId) || hasPermission(existing().organizationId, 'users.view')))
       );
       allow list: if (
         isPlatformAdmin() ||
@@ -1399,12 +1440,12 @@ service cloud.firestore {
           existing().email == request.auth.token.email.lower() ||
           existing().email == request.auth.token.email
         )) ||
-        (hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'users.view'))
+        (hasUserProfile() && existing().organizationId == currentUser().organizationId && (isOwnerAccount(existing().organizationId) || hasPermission(existing().organizationId, 'users.view')))
       );
       allow create: if isValidId(invitationId) && isVerifiedOrProvisionedUser() && isValidInvitation(incoming()) &&
         (
           isPlatformAdmin() ||
-          (isTenantOperational(incoming().organizationId) && hasPermission(incoming().organizationId, 'users.create'))
+          (isTenantOperational(incoming().organizationId) && (isOwnerAccount(incoming().organizationId) || hasPermission(incoming().organizationId, 'users.create')))
         ) &&
         incoming().invitationId == invitationId &&
         incoming().invitedBy == request.auth.uid &&
@@ -1427,7 +1468,7 @@ service cloud.firestore {
           (
             isVerifiedOrProvisionedUser() &&
             isTenantOperational(existing().organizationId) &&
-            (hasPermission(existing().organizationId, 'users.create') || hasPermission(existing().organizationId, 'users.edit') || hasPermission(existing().organizationId, 'users.manage')) &&
+            (isOwnerAccount(existing().organizationId) || hasPermission(existing().organizationId, 'users.create') || hasPermission(existing().organizationId, 'users.edit') || hasPermission(existing().organizationId, 'users.manage')) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'roleId', 'branchIds', 'defaultBranchId', 'updatedAt'])
           )
         );
@@ -1436,7 +1477,7 @@ service cloud.firestore {
 
     match /categories/{categoryId} {
       allow get: if isValidId(categoryId) && isVerifiedOrProvisionedUser() && isOrgMember(existing().organizationId);
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(categoryId) && isSignedIn() && isValidCategory(incoming()) &&
         (
           isBootstrapOrgOwner(incoming().organizationId) ||
@@ -1458,7 +1499,7 @@ service cloud.firestore {
 
     match /products/{productId} {
       allow get: if isValidId(productId) && isVerifiedOrProvisionedUser() && isOrgMember(existing().organizationId);
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(productId) && isVerifiedOrProvisionedUser() && isValidProduct(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'products.create') &&
@@ -1487,7 +1528,7 @@ service cloud.firestore {
 
     match /branchInventory/{inventoryId} {
       allow get: if isValidCompositeId(inventoryId) && isVerifiedOrProvisionedUser() && (resource == null || hasBranchAccess(existing().organizationId, existing().branchId));
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidCompositeId(inventoryId) && isVerifiedOrProvisionedUser() && isValidBranchInventory(incoming()) &&
         exists(branchPath(incoming().branchId)) &&
         isTenantOperational(incoming().organizationId) &&
@@ -1515,7 +1556,7 @@ service cloud.firestore {
 
     match /stockMovements/{movementId} {
       allow get: if isValidId(movementId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(movementId) && isVerifiedOrProvisionedUser() && isValidStockMovement(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasBranchAccess(incoming().organizationId, incoming().branchId) &&
@@ -1527,7 +1568,7 @@ service cloud.firestore {
 
     match /sales/{saleId} {
       allow get: if isValidId(saleId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(saleId) && isVerifiedOrProvisionedUser() && isValidSale(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasBranchPermission(incoming().organizationId, incoming().branchId, 'sales.create') &&
@@ -1548,7 +1589,7 @@ service cloud.firestore {
 
       match /items/{itemId} {
         allow get: if isValidId(saleId) && isValidId(itemId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-        allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+        allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
         allow create: if isValidId(saleId) && isValidId(itemId) && isVerifiedOrProvisionedUser() && isValidSaleItem(incoming()) &&
           isTenantOperational(incoming().organizationId) &&
           hasBranchPermission(incoming().organizationId, incoming().branchId, 'sales.create') &&
@@ -1564,7 +1605,7 @@ service cloud.firestore {
 
     match /payments/{paymentId} {
       allow get: if isValidId(paymentId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(paymentId) && isVerifiedOrProvisionedUser() && isValidPayment(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasBranchPermission(incoming().organizationId, incoming().branchId, 'sales.create') &&
@@ -1579,7 +1620,7 @@ service cloud.firestore {
 
     match /customers/{customerId} {
       allow get: if isValidId(customerId) && isVerifiedOrProvisionedUser() && isOrgMember(existing().organizationId);
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(customerId) && isVerifiedOrProvisionedUser() && isValidCustomer(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasBranchPermission(incoming().organizationId, incoming().branchId, 'customers.create') &&
@@ -1606,7 +1647,7 @@ service cloud.firestore {
 
     match /suppliers/{supplierId} {
       allow get: if isValidId(supplierId) && isVerifiedOrProvisionedUser() && isOrgMember(existing().organizationId);
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(supplierId) && isVerifiedOrProvisionedUser() && isValidSupplier(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'suppliers.manage') &&
@@ -1626,7 +1667,7 @@ service cloud.firestore {
 
     match /purchases/{purchaseId} {
       allow get: if isValidId(purchaseId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(purchaseId) && isVerifiedOrProvisionedUser() && isValidPurchase(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasBranchPermission(incoming().organizationId, incoming().branchId, 'purchases.create') &&
@@ -1655,7 +1696,7 @@ service cloud.firestore {
 
       match /items/{itemId} {
         allow get: if isValidId(purchaseId) && isValidId(itemId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-        allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+        allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
         allow create: if isValidId(purchaseId) && isValidId(itemId) && isVerifiedOrProvisionedUser() && isValidPurchaseItem(incoming()) &&
           isTenantOperational(incoming().organizationId) &&
           hasBranchPermission(incoming().organizationId, incoming().branchId, 'purchases.create') &&
@@ -1670,7 +1711,7 @@ service cloud.firestore {
         hasBranchAccess(existing().organizationId, existing().sourceBranchId) ||
         hasBranchAccess(existing().organizationId, existing().destinationBranchId)
       );
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(transferId) && isVerifiedOrProvisionedUser() && isValidStockTransfer(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasBranchPermission(incoming().organizationId, incoming().sourceBranchId, 'inventory.transfer') &&
@@ -1697,7 +1738,7 @@ service cloud.firestore {
 
       match /items/{itemId} {
         allow get: if isValidId(transferId) && isValidId(itemId) && isVerifiedOrProvisionedUser() && isOrgMember(existing().organizationId);
-        allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+        allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
         allow create: if isValidId(transferId) && isValidId(itemId) && isVerifiedOrProvisionedUser() && isValidTransferItem(incoming()) &&
           isTenantOperational(incoming().organizationId) &&
           hasPermission(incoming().organizationId, 'inventory.transfer') &&
@@ -1713,7 +1754,7 @@ service cloud.firestore {
 
     match /refunds/{refundId} {
       allow get: if isValidId(refundId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(refundId) && isVerifiedOrProvisionedUser() && isValidRefund(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasBranchPermission(incoming().organizationId, incoming().branchId, 'sales.refund') &&
@@ -1736,7 +1777,7 @@ service cloud.firestore {
 
       match /items/{itemId} {
         allow get: if isValidId(refundId) && isValidId(itemId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-        allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+        allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
         allow create: if isValidId(refundId) && isValidId(itemId) && isVerifiedOrProvisionedUser() && isValidRefundItem(incoming()) &&
           isTenantOperational(incoming().organizationId) &&
           hasBranchPermission(incoming().organizationId, incoming().branchId, 'sales.refund') &&
@@ -1748,7 +1789,7 @@ service cloud.firestore {
 
     match /cashSessions/{sessionId} {
       allow get: if isValidId(sessionId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(sessionId) && isVerifiedOrProvisionedUser() && isValidCashSession(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasBranchPermission(incoming().organizationId, incoming().branchId, 'cashSessions.open') &&
@@ -1808,7 +1849,7 @@ service cloud.firestore {
 
       match /transactions/{transactionId} {
         allow get: if isValidId(sessionId) && isValidId(transactionId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-        allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+        allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
         allow create: if isValidId(sessionId) && isValidId(transactionId) && isVerifiedOrProvisionedUser() && isValidCashSessionTx(incoming()) &&
           isTenantOperational(incoming().organizationId) &&
           (
@@ -1826,7 +1867,7 @@ service cloud.firestore {
 
     match /expenses/{expenseId} {
       allow get: if isValidId(expenseId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(expenseId) && isVerifiedOrProvisionedUser() && isValidExpense(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasBranchPermission(incoming().organizationId, incoming().branchId, 'expenses.create') &&
@@ -1868,7 +1909,7 @@ service cloud.firestore {
 
     match /branchDailySummaries/{summaryId} {
       allow get: if isValidCompositeId(summaryId) && isVerifiedOrProvisionedUser() && (resource == null || hasBranchAccess(existing().organizationId, existing().branchId));
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create, update: if isValidCompositeId(summaryId) && isVerifiedOrProvisionedUser() && isValidBranchDailySummary(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasBranchAccess(incoming().organizationId, incoming().branchId) &&
@@ -1901,7 +1942,7 @@ service cloud.firestore {
 
     match /notifications/{notificationId} {
       allow get: if isValidId(notificationId) && isVerifiedOrProvisionedUser() && isOrgMember(existing().organizationId);
-      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
+      allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(notificationId) && isVerifiedOrProvisionedUser() && isValidNotification(incoming()) &&
         isOrgMember(incoming().organizationId) &&
         incoming().notificationId == notificationId &&
@@ -2244,7 +2285,7 @@ service cloud.firestore {
 
     match /stockBatches/{batchId} {
       allow get: if isValidId(batchId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId;
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId;
       allow create: if isValidId(batchId) && isVerifiedOrProvisionedUser() && isValidStockBatch(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         (hasBranchPermission(incoming().organizationId, incoming().branchId, 'inventory.adjust') || hasBranchPermission(incoming().organizationId, incoming().branchId, 'manufacturing.manage')) &&
@@ -2266,7 +2307,7 @@ service cloud.firestore {
 
     match /accountingAccounts/{accountId} {
       allow get: if isValidId(accountId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'accounting.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'accounting.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'accounting.view');
       allow create: if isValidId(accountId) && isVerifiedOrProvisionedUser() && isValidAccountingAccount(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'accounting.manage') &&
@@ -2286,7 +2327,7 @@ service cloud.firestore {
 
     match /journalEntries/{entryId} {
       allow get: if isValidId(entryId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'accounting.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'accounting.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'accounting.view');
       allow create: if isValidId(entryId) && isVerifiedOrProvisionedUser() && isValidJournalEntry(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'accounting.manage') &&
@@ -2307,7 +2348,7 @@ service cloud.firestore {
 
     match /bankReconciliations/{reconciliationId} {
       allow get: if isValidId(reconciliationId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'accounting.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'accounting.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'accounting.view');
       allow create: if isValidId(reconciliationId) && isVerifiedOrProvisionedUser() && isValidBankReconciliation(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'accounting.manage') &&
@@ -2320,7 +2361,7 @@ service cloud.firestore {
 
     match /employees/{employeeId} {
       allow get: if isValidId(employeeId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'hr.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'hr.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'hr.view');
       allow create: if isValidId(employeeId) && isVerifiedOrProvisionedUser() && isValidEmployee(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'hr.manage') &&
@@ -2341,7 +2382,7 @@ service cloud.firestore {
 
     match /leaveRequests/{leaveId} {
       allow get: if isValidId(leaveId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'hr.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'hr.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'hr.view');
       allow create: if isValidId(leaveId) && isVerifiedOrProvisionedUser() && isValidLeaveRequest(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'hr.manage') &&
@@ -2363,7 +2404,7 @@ service cloud.firestore {
 
     match /payrollRuns/{payrollRunId} {
       allow get: if isValidId(payrollRunId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'hr.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'hr.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'hr.view');
       allow create: if isValidId(payrollRunId) && isVerifiedOrProvisionedUser() && isValidPayrollRun(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'hr.manage') &&
@@ -2385,7 +2426,7 @@ service cloud.firestore {
 
     match /fixedAssets/{assetId} {
       allow get: if isValidId(assetId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'assets.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'assets.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'assets.view');
       allow create: if isValidId(assetId) && isVerifiedOrProvisionedUser() && isValidFixedAsset(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'assets.manage') &&
@@ -2409,7 +2450,7 @@ service cloud.firestore {
         (resource != null && existing().isPublished == true) ||
         (isVerifiedOrProvisionedUser() && (resource == null || isOrgMember(existing().organizationId)))
       );
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId;
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId;
       allow create, update: if isValidId(configId) && isVerifiedOrProvisionedUser() && isValidStorefrontConfig(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'storefront.manage') &&
@@ -2423,7 +2464,7 @@ service cloud.firestore {
 
     match /storefrontOrders/{orderId} {
       allow get: if isValidId(orderId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'storefront.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'storefront.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'storefront.view');
       allow create: if isValidId(orderId) && isValidStorefrontOrder(incoming()) &&
         exists(/databases/$(database)/documents/storefrontConfigs/$(incoming().organizationId)) &&
         get(/databases/$(database)/documents/storefrontConfigs/$(incoming().organizationId)).data.isPublished == true &&
@@ -2444,7 +2485,7 @@ service cloud.firestore {
 
     match /crmLeads/{leadId} {
       allow get: if isValidId(leadId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'crm.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'crm.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'crm.view');
       allow create: if isValidId(leadId) && isVerifiedOrProvisionedUser() && isValidCrmLead(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'crm.manage') &&
@@ -2465,7 +2506,7 @@ service cloud.firestore {
 
     match /crmQuotes/{quoteId} {
       allow get: if isValidId(quoteId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'crm.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'crm.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'crm.view');
       allow create: if isValidId(quoteId) && isVerifiedOrProvisionedUser() && isValidCrmQuote(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'crm.manage') &&
@@ -2486,7 +2527,7 @@ service cloud.firestore {
 
     match /manufacturingBoms/{bomId} {
       allow get: if isValidId(bomId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'manufacturing.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'manufacturing.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'manufacturing.view');
       allow create: if isValidId(bomId) && isVerifiedOrProvisionedUser() && isValidManufacturingBom(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'manufacturing.manage') &&
@@ -2507,7 +2548,7 @@ service cloud.firestore {
 
     match /productionRuns/{runId} {
       allow get: if isValidId(runId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'manufacturing.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'manufacturing.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'manufacturing.view');
       allow create: if isValidId(runId) && isVerifiedOrProvisionedUser() && isValidProductionRun(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasBranchPermission(incoming().organizationId, incoming().branchId, 'manufacturing.manage') &&
@@ -2520,7 +2561,7 @@ service cloud.firestore {
 
     match /customReports/{reportId} {
       allow get: if isValidId(reportId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'reports.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'reports.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'reports.view');
       allow create: if isValidId(reportId) && isVerifiedOrProvisionedUser() && isValidCustomReport(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'reports.view') &&
@@ -2537,7 +2578,7 @@ service cloud.firestore {
 
     match /webhookEndpoints/{endpointId} {
       allow get: if isValidId(endpointId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'integrations.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'integrations.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'integrations.view');
       allow create: if isValidId(endpointId) && isVerifiedOrProvisionedUser() && isValidWebhookEndpoint(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'integrations.manage') &&
@@ -2560,7 +2601,7 @@ service cloud.firestore {
 
     match /webhookDeliveries/{deliveryId} {
       allow get: if isValidId(deliveryId) && isVerifiedOrProvisionedUser() && hasPermission(existing().organizationId, 'integrations.view');
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'integrations.view');
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId && hasPermission(existing().organizationId, 'integrations.view');
       allow create: if isValidId(deliveryId) && isVerifiedOrProvisionedUser() && isValidWebhookDelivery(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'integrations.manage') &&
@@ -2589,7 +2630,7 @@ service cloud.firestore {
 
     match /stocktakes/{stocktakeId} {
       allow get: if isValidId(stocktakeId) && isVerifiedOrProvisionedUser() && hasBranchAccess(existing().organizationId, existing().branchId);
-      allow list: if isVerifiedOrProvisionedUser() && hasUserProfile() && existing().organizationId == currentUser().organizationId;
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId;
       allow create: if isValidId(stocktakeId) && isVerifiedOrProvisionedUser() && isValidStocktake(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasAnyBranchPermission(incoming().organizationId, incoming().branchId, ['inventory.stocktake', 'inventory.adjust']) &&
