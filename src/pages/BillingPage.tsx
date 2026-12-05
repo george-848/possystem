@@ -284,17 +284,17 @@ export default function BillingPage() {
   return (
     <div className="space-y-4">
       {/* Header & Current Subscription Strip */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="api-glass-card p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/50 text-indigo-700 dark:text-indigo-400 flex items-center justify-center">
-              <Crown className="w-4 h-4" />
+          <div className="flex items-center gap-3">
+            <div className="api-medallion w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+              <Crown className="w-5 h-5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
+              <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
                 Subscription Plan &amp; Billing
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-400">
                 Manage entitlements, branch &amp; terminal quotas, Paystack &amp; Ghana Mobile Money renewals.
               </p>
             </div>
@@ -302,16 +302,16 @@ export default function BillingPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <div className="px-3.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+          <div className="px-3.5 py-2 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#DAE4F2] dark:border-slate-800">
             <p className="text-slate-500 dark:text-slate-400">Active Plan</p>
-            <p className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            <p className="text-sm font-bold text-[#0F172A] dark:text-white">
               {entitlements.plan.name}{' '}
               <span className="font-normal text-slate-500 dark:text-slate-400 capitalize">
                 ({entitlements.billingCycle})
               </span>
             </p>
           </div>
-          <div className="px-3.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800">
+          <div className="px-3.5 py-2 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#DAE4F2] dark:border-slate-800">
             <p className="text-slate-500 dark:text-slate-400">Subscription Status</p>
             {entitlementsLoading ? (
               <p className="text-sm font-bold text-slate-500 dark:text-slate-400">Checking...</p>
@@ -336,7 +336,7 @@ export default function BillingPage() {
             )}
           </div>
           {subscription?.pendingPlanId && (
-            <div className="px-3.5 py-2 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200">
+            <div className="px-3.5 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-amber-900 dark:text-amber-200">
               <p className="font-semibold">Scheduled Change</p>
               <p className="capitalize">
                 Switches to {getPlanById(subscription.pendingPlanId, plans).name} at period end
@@ -356,8 +356,8 @@ export default function BillingPage() {
 
       {/* Active Temporary Overrides */}
       {safeOverrides.length > 0 && (
-        <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-lg p-3.5 flex items-start gap-2.5">
-          <Sparkles className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5" />
+        <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-2xl p-3.5 flex items-start gap-2.5">
+          <Sparkles className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0 mt-0.5 hubnet-icon-swing" />
           <div className="text-xs text-emerald-950 dark:text-emerald-200 space-y-1">
             <p className="font-semibold">Active Platform Entitlement Overrides</p>
             {safeOverrides.map((ov) => (
@@ -371,17 +371,17 @@ export default function BillingPage() {
       )}
 
       {/* Paystack Checkout Options & Verification Box */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3">
+      <div className="api-glass-card p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Billing Cycle:</span>
-            <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 p-0.5 bg-slate-50 dark:bg-slate-800">
+            <div className="inline-flex rounded-xl border border-[#CBD8EA] dark:border-slate-700 p-0.5 bg-[#F8FAFE] dark:bg-[#0A1120]">
               <button
                 type="button"
                 onClick={() => setBillingCycle('monthly')}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   billingCycle === 'monthly'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs'
+                    ? 'bg-white dark:bg-[#111C34] text-[#0F172A] dark:text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400'
                 }`}
               >
@@ -390,7 +390,7 @@ export default function BillingPage() {
               <button
                 type="button"
                 onClick={() => setBillingCycle('annual')}
-                className={`px-3 py-1.5 rounded-md text-xs font-semibold ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
                   billingCycle === 'annual'
                     ? 'bg-emerald-600 text-white shadow-xs'
                     : 'text-slate-600 dark:text-slate-400'
@@ -408,7 +408,7 @@ export default function BillingPage() {
               onChange={(e) =>
                 setChannel(e.target.value as 'mobile_money' | 'card' | 'bank_transfer')
               }
-              className="px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+              className="px-3 py-1.5 text-xs font-medium border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
             >
               <option value="mobile_money">Ghana Mobile Money (MoMo / Telecel / AT)</option>
               <option value="card">Visa / Mastercard (Paystack)</option>
@@ -418,7 +418,7 @@ export default function BillingPage() {
               <select
                 value={momoNetwork}
                 onChange={(e) => setMomoNetwork(e.target.value as 'mtn' | 'telecel' | 'airteltigo')}
-                className="px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="px-3 py-1.5 text-xs font-medium border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
               >
                 <option value="mtn">MTN Mobile Money</option>
                 <option value="telecel">Telecel Cash</option>
@@ -429,8 +429,8 @@ export default function BillingPage() {
         </div>
 
         {!paystackReady && (
-          <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+          <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 hubnet-icon-swing-idle" />
             <span>
               Paystack gateway secret (`PAYSTACK_SECRET_KEY`) is not configured on this environment yet. Paid upgrades are blocked from frontend bypass; contact your Platform Admin or set server keys.
             </span>
@@ -438,7 +438,7 @@ export default function BillingPage() {
         )}
 
         {pendingCheckoutUrl && (
-          <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex flex-wrap items-center justify-between gap-3">
+          <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-emerald-950 dark:text-emerald-200">
               <p className="font-bold">
                 Checkout initialized for {pendingCheckoutUrl.planName} ({pendingCheckoutUrl.reference})
@@ -451,29 +451,29 @@ export default function BillingPage() {
               href={pendingCheckoutUrl.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm shrink-0 transition-colors"
             >
-              <Smartphone className="w-3.5 h-3.5" />
+              <Smartphone className="w-3.5 h-3.5 hubnet-icon-swing" />
               Authorize on Paystack
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
         )}
 
-        <form onSubmit={(e) => void handleManualVerify(e)} className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <form onSubmit={(e) => void handleManualVerify(e)} className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
           <input
             type="text"
             value={verifyRefInput}
             onChange={(e) => setVerifyRefInput(e.target.value)}
             placeholder="Enter Paystack payment reference to verify..."
-            className="flex-1 min-w-[220px] px-3 py-2 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+            className="flex-1 min-w-[220px] px-3 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
           />
           <button
             type="submit"
             disabled={verifyingRef || !verifyRefInput.trim()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
           >
-            {verifyingRef ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+            {verifyingRef ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 hubnet-icon-swing" />}
             Verify Payment Reference
           </button>
         </form>
@@ -495,29 +495,29 @@ export default function BillingPage() {
           return (
             <div
               key={plan.planId}
-              className={`bg-white dark:bg-slate-900 rounded-lg p-4 flex flex-col justify-between gap-3.5 border ${
+              className={`api-glass-card corp-card-hover p-4 flex flex-col justify-between gap-3.5 ${
                 isCurrent
-                  ? 'border-indigo-600 dark:border-indigo-400 ring-1 ring-indigo-600 dark:ring-indigo-400'
+                  ? 'border-[#2546D0] dark:border-blue-400 ring-1 ring-[#2546D0] dark:ring-blue-400'
                   : isPopular
                     ? 'border-emerald-500/80 dark:border-emerald-500/70'
-                    : 'border-slate-200 dark:border-slate-800'
+                    : ''
               }`}
             >
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 font-display">{plan.name}</h3>
+                      <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">{plan.name}</h3>
                       {isPopular && !isCurrent && (
                         <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                           · Popular
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{plan.tagline}</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{plan.tagline}</p>
                   </div>
                   {isCurrent && (
-                    <span className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 shrink-0">
+                    <span className="text-[11px] font-semibold text-[#2546D0] dark:text-blue-400 shrink-0">
                       Current
                     </span>
                   )}
@@ -525,14 +525,14 @@ export default function BillingPage() {
 
                 <div>
                   {isCustomQuote ? (
-                    <p className="text-xl font-bold font-display text-slate-900 dark:text-slate-100">
+                    <p className="text-xl font-bold font-display text-[#0F172A] dark:text-white">
                       Custom
                       <span className="block text-[11px] font-sans font-normal text-slate-500 dark:text-slate-400 mt-0.5">
                         Tailored enterprise quote
                       </span>
                     </p>
                   ) : (
-                    <p className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                    <p className="text-xl font-bold font-mono tabular-nums text-[#0F172A] dark:text-white">
                       {formatMoney(priceMinor, 'GH₵')}
                       <span className="text-xs font-sans font-normal text-slate-500 dark:text-slate-400">
                         /{billingCycle === 'annual' ? 'yr' : 'mo'}
@@ -542,7 +542,7 @@ export default function BillingPage() {
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">{plan.description}</p>
                 </div>
 
-                <div className="border-t border-slate-100 dark:border-slate-800 pt-2.5 space-y-1 text-xs text-slate-700 dark:text-slate-300 font-mono tabular-nums">
+                <div className="border-t border-[#DAE4F2] dark:border-slate-800 pt-2.5 space-y-1 text-xs text-slate-700 dark:text-slate-300 font-mono tabular-nums">
                   <p>
                     Locations: <strong>{plan.limits.maxBranches ?? 'Unlimited'}</strong>
                   </p>
@@ -562,13 +562,13 @@ export default function BillingPage() {
                   </p>
                 </div>
 
-                <div className="border-t border-slate-100 dark:border-slate-800 pt-2.5 space-y-1">
+                <div className="border-t border-[#DAE4F2] dark:border-slate-800 pt-2.5 space-y-1">
                   {(() => {
                     const summary = getIncrementalPlanFeatures(plan, activePlans);
                     return (
                       <>
                         {summary.includedFromPlanName && (
-                          <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">
+                          <p className="text-xs font-semibold text-[#2546D0] dark:text-blue-400">
                             Everything in {summary.includedFromPlanName}
                             {summary.additionalFeatures.length > 0 ? ', plus:' : ''}
                           </p>
@@ -587,7 +587,7 @@ export default function BillingPage() {
 
               <div className="pt-1.5 space-y-2">
                 {!compat.compatible && (
-                  <p className="text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded p-2">
+                  <p className="text-[11px] text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800/50 rounded-xl p-2">
                     {compat.warnings[0]}
                   </p>
                 )}
@@ -595,11 +595,11 @@ export default function BillingPage() {
                   type="button"
                   disabled={!canManageBilling || isBusy || !compat.compatible}
                   onClick={() => void handleSelectPlan(plan)}
-                  className={`w-full py-2 px-3 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 ${
+                  className={`w-full py-2 px-3 rounded-xl text-xs font-semibold shadow-sm transition-colors disabled:opacity-50 ${
                     isCurrent
-                      ? 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                      ? 'bg-[#2546D0] hover:bg-[#1C36AD] text-white'
                       : isCustomQuote
-                        ? 'bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white'
+                        ? 'bg-[#0B1733] dark:bg-slate-700 hover:bg-[#12224A] dark:hover:bg-slate-600 text-white'
                         : 'bg-emerald-600 hover:bg-emerald-700 text-white'
                   }`}
                 >
@@ -622,38 +622,38 @@ export default function BillingPage() {
       {/* Payments Ledger & Support Desk */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Payment History */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="api-glass-card overflow-hidden">
+          <div className="api-glass-header-strip px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">Subscription Payment History</h3>
+              <CreditCard className="w-4 h-4 text-emerald-600 dark:text-emerald-400 hubnet-icon-swing" />
+              <h3 className="text-sm font-semibold text-[#0F172A] dark:text-white font-display">Subscription Payment History</h3>
             </div>
             <button
               type="button"
               onClick={() => void loadHistory()}
-              className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 inline-flex items-center gap-1"
+              className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingHistory ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingHistory ? 'animate-spin' : 'hubnet-icon-swing'}`} />
               Refresh
             </button>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400">
-                  <th className="py-2.5 px-4">Reference</th>
-                  <th className="py-2.5 px-4">Plan</th>
-                  <th className="py-2.5 px-4">Channel</th>
-                  <th className="py-2.5 px-4 text-right">Amount</th>
-                  <th className="py-2.5 px-4">Status</th>
+              <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#DAE4F2] dark:border-slate-800">
+                <tr>
+                  <th className="py-2.5 px-4 font-semibold">Reference</th>
+                  <th className="py-2.5 px-4 font-semibold">Plan</th>
+                  <th className="py-2.5 px-4 font-semibold">Channel</th>
+                  <th className="py-2.5 px-4 font-semibold text-right">Amount</th>
+                  <th className="py-2.5 px-4 font-semibold">Status</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                 {safePayments.map((pay) => (
-                  <tr key={pay.paymentId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
-                    <td className="py-2.5 px-4 font-mono text-slate-800 dark:text-slate-200">
+                  <tr key={pay.paymentId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                    <td className="py-2.5 px-4 font-mono text-[#0F172A] dark:text-slate-200">
                       <div>{pay.reference}</div>
-                      <div className="text-[10px] text-slate-400 dark:text-slate-500">
+                      <div className="text-[10px] text-slate-500 dark:text-slate-500">
                         {formatDateTime(pay.createdAt)}
                       </div>
                     </td>
@@ -664,7 +664,7 @@ export default function BillingPage() {
                       {pay.channel.replace('_', ' ')}
                       {pay.mobileMoneyNetwork ? ` · ${pay.mobileMoneyNetwork}` : ''}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#0F172A] dark:text-white">
                       {formatMoney(pay.amountMinor, 'GH₵')}
                     </td>
                     <td className="py-2.5 px-4">
@@ -684,7 +684,7 @@ export default function BillingPage() {
                 ))}
                 {safePayments.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="py-8 text-center text-slate-400 dark:text-slate-500">
+                    <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400">
                       No subscription payments recorded yet.
                     </td>
                   </tr>
@@ -697,12 +697,12 @@ export default function BillingPage() {
         {/* Support Tickets */}
         <div
           id="support-inquiry-box"
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-5 space-y-4"
+          className="api-glass-card p-5 space-y-4"
         >
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+          <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
             <div className="flex items-center gap-2">
-              <HelpCircle className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+              <HelpCircle className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+              <h3 className="text-sm font-semibold text-[#0F172A] dark:text-white font-display">
                 Platform Support &amp; Custom Plan Requests
               </h3>
             </div>
@@ -722,7 +722,7 @@ export default function BillingPage() {
                     e.target.value as 'billing' | 'technical' | 'entitlements' | 'onboarding' | 'other'
                   )
                 }
-                className="px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
               >
                 <option value="billing">Billing &amp; Renewals</option>
                 <option value="entitlements">Plan Quotas &amp; Upgrades</option>
@@ -735,7 +735,7 @@ export default function BillingPage() {
                 onChange={(e) =>
                   setTicketPriority(e.target.value as 'low' | 'medium' | 'high' | 'urgent')
                 }
-                className="px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
               >
                 <option value="low">Low Priority</option>
                 <option value="medium">Medium Priority</option>
@@ -749,7 +749,7 @@ export default function BillingPage() {
               value={ticketSubject}
               onChange={(e) => setTicketSubject(e.target.value)}
               placeholder="Ticket subject..."
-              className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+              className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
             />
             <textarea
               rows={3}
@@ -757,13 +757,13 @@ export default function BillingPage() {
               value={ticketMessage}
               onChange={(e) => setTicketMessage(e.target.value)}
               placeholder="Describe your billing, quota, or deployment request..."
-              className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+              className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
             />
             <div className="flex justify-end">
               <button
                 type="submit"
                 disabled={submittingTicket}
-                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
               >
                 {submittingTicket ? 'Submitting...' : 'Open Support Ticket'}
               </button>
@@ -771,21 +771,21 @@ export default function BillingPage() {
           </form>
 
           {safeTickets.length > 0 && (
-            <div className="border-t border-slate-100 dark:border-slate-800 pt-3 space-y-2 max-h-48 overflow-y-auto">
+            <div className="border-t border-[#DAE4F2] dark:border-slate-800 pt-3 space-y-2 max-h-48 overflow-y-auto">
               {safeTickets.map((t) => (
                 <div
                   key={t.ticketId}
-                  className="p-3 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-800 rounded-lg text-xs"
+                  className="p-3 bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#DAE4F2] dark:border-slate-800 rounded-xl text-xs"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900 dark:text-slate-100">{t.subject}</span>
-                    <span className="capitalize font-semibold text-indigo-700 dark:text-indigo-400">
+                    <span className="font-semibold text-[#0F172A] dark:text-white">{t.subject}</span>
+                    <span className="capitalize font-semibold text-[#2546D0] dark:text-blue-400">
                       {t.status.replace('_', ' ')}
                     </span>
                   </div>
                   <p className="text-slate-600 dark:text-slate-400 mt-1">{t.message}</p>
                   {t.adminNotes && (
-                    <p className="text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded p-2 mt-2">
+                    <p className="text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 rounded-xl p-2 mt-2">
                       <strong>Platform Reply:</strong> {t.adminNotes}
                     </p>
                   )}

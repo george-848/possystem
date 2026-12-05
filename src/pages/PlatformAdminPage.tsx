@@ -212,12 +212,14 @@ export default function PlatformAdminPage() {
 
   if (!isPlatformAdmin) {
     return (
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 max-w-lg mx-auto mt-10 text-center">
-        <ShieldAlert className="w-10 h-10 text-rose-600 dark:text-rose-400 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 font-display">
+      <div className="api-glass-card p-8 max-w-lg mx-auto mt-10 text-center">
+        <span className="api-medallion w-12 h-12 text-rose-600 dark:text-rose-400 mx-auto mb-3">
+          <ShieldAlert className="w-6 h-6 hubnet-icon-swing" />
+        </span>
+        <h2 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
           Platform Super Admin Access Required
         </h2>
-        <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
+        <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5">
           Account <span className="font-mono text-xs">{firebaseUser?.email}</span> is not authorized
           as a platform administrator.
         </p>
@@ -478,14 +480,14 @@ export default function PlatformAdminPage() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-indigo-700 dark:text-indigo-400">
-            <Crown className="w-3.5 h-3.5 text-amber-500" />
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#2546D0] dark:text-blue-400">
+            <Crown className="w-3.5 h-3.5 text-amber-500 hubnet-icon-swing" />
             Platform Owner Control Plane
           </div>
-          <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display mt-0.5">
+          <h1 className="text-lg font-bold text-[#0F172A] dark:text-white font-display mt-0.5">
             Platform Super Admin
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             Manage registered businesses, subscription plans, feature overrides, Paystack revenue,
             and customer support across all tenants.
           </p>
@@ -496,12 +498,12 @@ export default function PlatformAdminPage() {
             type="button"
             onClick={() => void handleRunRenewalSweep()}
             disabled={runningSweep}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 disabled:opacity-60 whitespace-nowrap shrink-0"
           >
             {runningSweep ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 dark:text-indigo-400" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2546D0] dark:text-blue-400" />
             ) : (
-              <Activity className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+              <Activity className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
             )}
             Run Renewal Sweep
           </button>
@@ -509,27 +511,27 @@ export default function PlatformAdminPage() {
             type="button"
             onClick={() => void loadOverview()}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 disabled:opacity-60 whitespace-nowrap shrink-0"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-slate-500 dark:text-slate-400 ${loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#0E8692] dark:text-cyan-400 hubnet-icon-swing ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
           <button
             type="button"
             onClick={() => setShowCreateTenant(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
             Register Tenant
           </button>
         </div>
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Registered Tenants</div>
-          <div className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+      <div className="api-glass-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#DAE4F2] dark:divide-slate-800">
+        <div className="p-4">
+          <div className="text-xs font-medium text-slate-600 dark:text-slate-300">Registered Tenants</div>
+          <div className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
             {metrics?.totalTenants ?? 0}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
@@ -538,8 +540,8 @@ export default function PlatformAdminPage() {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Monthly Recurring Revenue</div>
+        <div className="p-4">
+          <div className="text-xs font-medium text-slate-600 dark:text-slate-300">Monthly Recurring Revenue</div>
           <div className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
             {formatMoney(metrics?.mrrMinor ?? 0, 'GH₵')}
           </div>
@@ -548,9 +550,9 @@ export default function PlatformAdminPage() {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Collected Revenue</div>
-          <div className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+        <div className="p-4">
+          <div className="text-xs font-medium text-slate-600 dark:text-slate-300">Collected Revenue</div>
+          <div className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
             {formatMoney(metrics?.totalRevenueMinor ?? 0, 'GH₵')}
           </div>
           <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
@@ -559,8 +561,8 @@ export default function PlatformAdminPage() {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
-          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Attention Queue</div>
+        <div className="p-4">
+          <div className="text-xs font-medium text-slate-600 dark:text-slate-300">Attention Queue</div>
           <div className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
             {(metrics?.graceOrExpiredCount ?? 0) + (metrics?.openTicketsCount ?? 0)}
           </div>
@@ -572,7 +574,7 @@ export default function PlatformAdminPage() {
       </div>
 
       {/* Navigation Tabs */}
-      <div className="border-b border-slate-200 dark:border-slate-800 flex items-center gap-1 overflow-x-auto">
+      <div className="border-b border-[#DAE4F2] dark:border-slate-800 flex items-center gap-1 overflow-x-auto">
         {(
           [
             { id: 'tenants', label: 'Businesses & Tenants', icon: Building2 },
@@ -592,11 +594,11 @@ export default function PlatformAdminPage() {
               onClick={() => setTab(item.id)}
               className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                 active
-                  ? 'border-indigo-600 dark:border-indigo-400 text-indigo-700 dark:text-indigo-400'
-                  : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:border-slate-300 dark:hover:border-slate-700'
+                  ? 'border-[#2546D0] dark:border-blue-400 text-[#2546D0] dark:text-blue-400'
+                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:border-[#CBD8EA] dark:hover:border-slate-700'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-3.5 h-3.5 hubnet-icon-swing" />
               {item.label}
             </button>
           );
@@ -604,19 +606,19 @@ export default function PlatformAdminPage() {
       </div>
 
       {loading && !overview ? (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 flex items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-          <Loader2 className="w-4 h-4 animate-spin text-indigo-600 dark:text-indigo-400" />
+        <div className="api-glass-card p-8 flex items-center justify-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <Loader2 className="w-4 h-4 animate-spin text-[#2546D0] dark:text-blue-400" />
           Loading platform telemetry...
         </div>
       ) : null}
 
       {/* TAB 1: TENANTS */}
       {overview && tab === 'tenants' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="api-glass-card overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#DAE4F2] dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 font-display">Registered Retail Tenants</h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <h2 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">Registered Retail Tenants</h2>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 Inspect usage quotas, assign plans, or suspend non-compliant accounts.
               </p>
             </div>
@@ -625,14 +627,14 @@ export default function PlatformAdminPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search business name, email, or tenant ID..."
-              className="w-full sm:w-72 px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+              className="w-full sm:w-72 px-3.5 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
             />
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                <tr className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <th className="px-4 py-2.5">Business & Owner</th>
                   <th className="px-4 py-2.5">Plan & Cycle</th>
                   <th className="px-4 py-2.5">Status / Expiry</th>
@@ -640,7 +642,7 @@ export default function PlatformAdminPage() {
                   <th className="px-4 py-2.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                 {filteredTenants.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
@@ -657,10 +659,10 @@ export default function PlatformAdminPage() {
                       tenant.status === 'suspended' || lifecycle.effectiveStatus === 'suspended';
 
                     return (
-                      <tr key={tenant.tenantId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                      <tr key={tenant.tenantId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-slate-900 dark:text-slate-100">{tenant.businessName}</div>
-                          <div className="text-xs text-slate-500 dark:text-slate-400">{tenant.ownerEmail}</div>
+                          <div className="font-semibold text-[#0F172A] dark:text-slate-100">{tenant.businessName}</div>
+                          <div className="text-xs text-slate-600 dark:text-slate-300">{tenant.ownerEmail}</div>
                           <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500 mt-0.5">
                             {tenant.tenantId} · {tenant.deploymentMode || 'shared'}
                           </div>
@@ -699,17 +701,17 @@ export default function PlatformAdminPage() {
                           <button
                             type="button"
                             onClick={() => openManageSub(tenant)}
-                            className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
                           >
                             Manage Plan
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleToggleStatus(tenant)}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-medium ${
+                            className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
                               tenant.status === 'suspended'
                                 ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                                : 'border border-rose-200 dark:border-rose-800/50 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30'
+                                : 'border border-rose-300 dark:border-rose-800/60 text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40'
                             }`}
                           >
                             {tenant.status === 'suspended' ? 'Activate' : 'Suspend'}
@@ -728,7 +730,7 @@ export default function PlatformAdminPage() {
       {/* TAB 2: PLANS & FEATURES */}
       {overview && tab === 'plans' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-4 space-y-2">
+          <div className="lg:col-span-4 space-y-2.5">
             {(overview.plans || []).map((p) => {
               const selected = p.planId === editingPlanId;
               return (
@@ -736,21 +738,21 @@ export default function PlatformAdminPage() {
                   key={p.planId}
                   type="button"
                   onClick={() => handleSelectPlanForEdit(p)}
-                  className={`w-full text-left p-3.5 rounded-lg border transition-colors ${
+                  className={`w-full text-left p-4 rounded-2xl border transition-all ${
                     selected
-                      ? 'bg-indigo-600 text-white border-indigo-600'
-                      : 'bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                      ? 'bg-[#2546D0] text-white border-[#2546D0] shadow-md'
+                      : 'api-glass-card corp-card-hover text-[#0F172A] dark:text-slate-100'
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm">{p.name}</span>
-                    <span className="text-xs font-mono opacity-80">
+                    <span className="font-bold text-sm font-display">{p.name}</span>
+                    <span className="text-xs font-mono opacity-85">
                       {p.isCustomPricing && p.monthlyPriceMinor <= 0
                         ? 'Custom'
                         : `${formatMoney(p.monthlyPriceMinor, 'GH₵')}/mo`}
                     </span>
                   </div>
-                  <p className={`text-xs mt-0.5 ${selected ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'}`}>
+                  <p className={`text-xs mt-0.5 ${selected ? 'text-blue-100' : 'text-slate-600 dark:text-slate-400'}`}>
                     {p.tagline}
                   </p>
                 </button>
@@ -761,21 +763,21 @@ export default function PlatformAdminPage() {
           {planDraft && (
             <form
               onSubmit={handleSavePlanConfig}
-              className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 space-y-4"
+              className="lg:col-span-8 api-glass-card p-5 space-y-4"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
                 <div>
-                  <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 font-display">
+                  <h2 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
                     Configure {planDraft.name} Plan
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     Changes propagate immediately to the Entitlement Engine and Billing checkout.
                   </p>
                 </div>
                 <button
                   type="submit"
                   disabled={savingPlan}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-60 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 whitespace-nowrap"
                 >
                   {savingPlan && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   Save Plan Configuration
@@ -800,11 +802,11 @@ export default function PlatformAdminPage() {
                         monthlyPriceMinor: toMinorUnits(val),
                       });
                     }}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Annual Price (GH₵)
                   </label>
                   <input
@@ -820,11 +822,11 @@ export default function PlatformAdminPage() {
                         annualPriceMinor: toMinorUnits(val),
                       });
                     }}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Trial Days
                   </label>
                   <input
@@ -837,11 +839,11 @@ export default function PlatformAdminPage() {
                         trialDays: Math.max(0, Number.parseInt(e.target.value || '0', 10) || 0),
                       })
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                     Grace Period Days
                   </label>
                   <input
@@ -857,11 +859,11 @@ export default function PlatformAdminPage() {
                         ),
                       })
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                   />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={Boolean(planDraft.isCustomPricing)}
@@ -871,7 +873,7 @@ export default function PlatformAdminPage() {
                           isCustomPricing: e.target.checked,
                         })
                       }
-                      className="rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-indigo-600 accent-indigo-600 focus:ring-indigo-500"
+                      className="rounded border-[#CBD8EA] dark:border-slate-600 bg-white dark:bg-[#0A1120] text-[#2546D0] accent-[#2546D0] focus:ring-[#2546D0]"
                     />
                     Custom Quote Pricing (Talk to Sales instead of self-serve Paystack checkout when price is 0)
                   </label>
@@ -879,7 +881,7 @@ export default function PlatformAdminPage() {
               </div>
 
               <div>
-                <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2">
                   Usage Limits (Leave Blank for Unlimited)
                 </h3>
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
@@ -899,7 +901,7 @@ export default function PlatformAdminPage() {
                           },
                         })
                       }
-                      className="w-full px-2.5 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-1.5 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                     />
                   </div>
                   <div>
@@ -918,7 +920,7 @@ export default function PlatformAdminPage() {
                           },
                         })
                       }
-                      className="w-full px-2.5 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-1.5 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                     />
                   </div>
                   <div>
@@ -937,7 +939,7 @@ export default function PlatformAdminPage() {
                           },
                         })
                       }
-                      className="w-full px-2.5 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-1.5 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                     />
                   </div>
                   <div>
@@ -956,7 +958,7 @@ export default function PlatformAdminPage() {
                           },
                         })
                       }
-                      className="w-full px-2.5 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-1.5 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                     />
                   </div>
                   <div>
@@ -975,14 +977,14 @@ export default function PlatformAdminPage() {
                           },
                         })
                       }
-                      className="w-full px-2.5 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-indigo-500"
+                      className="w-full px-3 py-1.5 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                     />
                   </div>
                 </div>
               </div>
 
               <div>
-                <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2">
                   Entitled Features
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -991,7 +993,7 @@ export default function PlatformAdminPage() {
                     return (
                       <label
                         key={feat.key}
-                        className="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-800/40 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
+                        className="flex items-start gap-2.5 p-2.5 rounded-xl border border-[#DAE4F2] dark:border-slate-800 bg-[#F8FAFE] dark:bg-[#0A1120]/60 hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/60 cursor-pointer transition-colors"
                       >
                         <input
                           type="checkbox"
@@ -1005,10 +1007,10 @@ export default function PlatformAdminPage() {
                               },
                             })
                           }
-                          className="mt-0.5 rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-indigo-600 accent-indigo-600 focus:ring-indigo-500"
+                          className="mt-0.5 rounded border-[#CBD8EA] dark:border-slate-600 bg-white dark:bg-[#0A1120] text-[#2546D0] accent-[#2546D0] focus:ring-[#2546D0]"
                         />
                         <div className="min-w-0">
-                          <div className="text-xs font-semibold text-slate-900 dark:text-slate-100">{feat.label}</div>
+                          <div className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">{feat.label}</div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">{feat.description}</div>
                         </div>
                       </label>
@@ -1026,26 +1028,26 @@ export default function PlatformAdminPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           <form
             onSubmit={handleGrantOverride}
-            className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3 h-fit"
+            className="lg:col-span-5 api-glass-card p-5 space-y-3.5 h-fit"
           >
             <div>
-              <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 font-display">
+              <h2 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
                 Grant Temporary Feature / Quota Override
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 Unlock specific features or raise quotas temporarily for trials, migrations, or
                 onboarding exceptions.
               </p>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Target Tenant
               </label>
               <select
                 value={overrideForm.tenantId}
                 onChange={(e) => setOverrideForm({ ...overrideForm, tenantId: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                 required
               >
                 <option value="">Select tenant...</option>
@@ -1059,7 +1061,7 @@ export default function PlatformAdminPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Feature</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Feature</label>
                 <select
                   value={overrideForm.featureKey}
                   onChange={(e) =>
@@ -1068,7 +1070,7 @@ export default function PlatformAdminPage() {
                       featureKey: e.target.value as FeatureKey,
                     })
                   }
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                 >
                   {FEATURE_CATALOG.map((f) => (
                     <option key={f.key} value={f.key}>
@@ -1078,7 +1080,7 @@ export default function PlatformAdminPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Duration (Days)
                 </label>
                 <input
@@ -1089,7 +1091,7 @@ export default function PlatformAdminPage() {
                   onChange={(e) =>
                     setOverrideForm({ ...overrideForm, durationDays: e.target.value })
                   }
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                 />
               </div>
             </div>
@@ -1106,7 +1108,7 @@ export default function PlatformAdminPage() {
                   onChange={(e) =>
                     setOverrideForm({ ...overrideForm, maxBranches: e.target.value })
                   }
-                  className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-1.5 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                 />
               </div>
               <div>
@@ -1116,13 +1118,13 @@ export default function PlatformAdminPage() {
                   placeholder="Optional"
                   value={overrideForm.maxStaff}
                   onChange={(e) => setOverrideForm({ ...overrideForm, maxStaff: e.target.value })}
-                  className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-1.5 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Audit Reason
               </label>
               <input
@@ -1131,34 +1133,34 @@ export default function PlatformAdminPage() {
                 placeholder="e.g. 14-day pilot for warehouse module"
                 value={overrideForm.reason}
                 onChange={(e) => setOverrideForm({ ...overrideForm, reason: e.target.value })}
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
 
             <button
               type="submit"
               disabled={grantingOverride}
-              className="w-full py-2.5 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 disabled:opacity-60"
+              className="w-full py-2.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-60"
             >
               {grantingOverride ? 'Granting...' : 'Grant Temporary Override'}
             </button>
           </form>
 
-          <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-              <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 font-display">Active & Historical Overrides</h2>
+          <div className="lg:col-span-7 api-glass-card overflow-hidden">
+            <div className="px-4 py-3 border-b border-[#DAE4F2] dark:border-slate-800">
+              <h2 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">Active & Historical Overrides</h2>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
                 <thead>
-                  <tr className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  <tr className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
                     <th className="px-4 py-2.5">Tenant & Feature</th>
                     <th className="px-4 py-2.5">Reason</th>
                     <th className="px-4 py-2.5">Expires</th>
                     <th className="px-4 py-2.5 text-right">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                   {(overview.overrides || []).length === 0 ? (
                     <tr>
                       <td colSpan={4} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
@@ -1167,9 +1169,9 @@ export default function PlatformAdminPage() {
                     </tr>
                   ) : (
                     (overview.overrides || []).map((ov) => (
-                      <tr key={ov.overrideId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                      <tr key={ov.overrideId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                         <td className="px-4 py-2.5">
-                          <div className="font-semibold text-slate-900 dark:text-slate-100">
+                          <div className="font-semibold text-[#0F172A] dark:text-slate-100">
                             {tenantNameMap.get(ov.tenantId) || ov.tenantId}
                           </div>
                           <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
@@ -1185,7 +1187,7 @@ export default function PlatformAdminPage() {
                             <button
                               type="button"
                               onClick={() => void handleRevokeOverride(ov.overrideId)}
-                              className="px-3 py-1 rounded-lg border border-rose-200 dark:border-rose-800/50 text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                              className="px-3 py-1 rounded-xl border border-rose-300 dark:border-rose-800/60 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                             >
                               Revoke
                             </button>
@@ -1205,19 +1207,19 @@ export default function PlatformAdminPage() {
 
       {/* TAB 4: PAYMENTS & EXPIRIES */}
       {overview && tab === 'payments' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 font-display">
+        <div className="api-glass-card overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#DAE4F2] dark:border-slate-800">
+            <h2 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
               Subscription Payments & Paystack Ledger
             </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Verified webhook and transaction records across Card and Ghanaian Mobile Money.
             </p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                <tr className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <th className="px-4 py-2.5">Reference</th>
                   <th className="px-4 py-2.5">Tenant</th>
                   <th className="px-4 py-2.5">Plan & Channel</th>
@@ -1226,7 +1228,7 @@ export default function PlatformAdminPage() {
                   <th className="px-4 py-2.5">Verified</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                 {(overview.payments || []).length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
@@ -1235,16 +1237,16 @@ export default function PlatformAdminPage() {
                   </tr>
                 ) : (
                   (overview.payments || []).map((p) => (
-                    <tr key={p.paymentId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                    <tr key={p.paymentId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="px-4 py-2.5 font-mono text-xs text-slate-800 dark:text-slate-200">{p.reference}</td>
-                      <td className="px-4 py-2.5 font-medium text-slate-900 dark:text-slate-100">
+                      <td className="px-4 py-2.5 font-medium text-[#0F172A] dark:text-slate-100">
                         {tenantNameMap.get(p.tenantId) || p.tenantId}
                       </td>
                       <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 capitalize">
                         {p.planId} ({p.billingCycle}) · {p.channel.replace('_', ' ')}
                         {p.mobileMoneyNetwork ? ` (${p.mobileMoneyNetwork.toUpperCase()})` : ''}
                       </td>
-                      <td className="px-4 py-2.5 font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                      <td className="px-4 py-2.5 font-mono tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                         {formatMoney(p.amountMinor, 'GH₵')}
                       </td>
                       <td className="px-4 py-2.5">
@@ -1281,7 +1283,7 @@ export default function PlatformAdminPage() {
       {overview && tab === 'tickets' && (
         <div className="space-y-3">
           {(overview.tickets || []).length === 0 ? (
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="api-glass-card p-8 text-center text-sm text-slate-500 dark:text-slate-400">
               No customer support tickets submitted yet.
             </div>
           ) : (
@@ -1294,15 +1296,15 @@ export default function PlatformAdminPage() {
               return (
                 <div
                   key={tk.ticketId}
-                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-2.5"
+                  className="api-glass-card corp-card-hover p-4 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 capitalize">
                         {tk.tenantName} · {tk.category.replace('_', ' ')}
                       </div>
-                      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mt-0.5">{tk.subject}</h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <h3 className="text-base font-bold text-[#0F172A] dark:text-white mt-0.5">{tk.subject}</h3>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
                         Submitted by {tk.createdByEmail || tk.createdBy} ·{' '}
                         {formatDateTime(tk.createdAt)}
                       </p>
@@ -1319,7 +1321,7 @@ export default function PlatformAdminPage() {
                             },
                           })
                         }
-                        className="px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-500"
+                        className="px-2.5 py-1.5 text-xs bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
                       >
                         <option value="low">Low Priority</option>
                         <option value="medium">Medium Priority</option>
@@ -1337,7 +1339,7 @@ export default function PlatformAdminPage() {
                             },
                           })
                         }
-                        className="px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg font-medium focus:outline-none focus:border-indigo-500"
+                        className="px-2.5 py-1.5 text-xs bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl font-medium focus:outline-none focus:border-[#2546D0]"
                       >
                         <option value="open">Open</option>
                         <option value="in_progress">In Progress</option>
@@ -1347,7 +1349,7 @@ export default function PlatformAdminPage() {
                     </div>
                   </div>
 
-                  <p className="text-sm text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-950/60 border border-slate-100 dark:border-slate-800 rounded-lg p-3">
+                  <p className="text-sm text-slate-700 dark:text-slate-200 bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#DAE4F2] dark:border-slate-800 rounded-xl p-3">
                     {tk.message}
                   </p>
 
@@ -1362,13 +1364,13 @@ export default function PlatformAdminPage() {
                           [tk.ticketId]: { ...draft, adminNotes: e.target.value },
                         })
                       }
-                      className="flex-1 min-w-[240px] px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-500"
+                      className="flex-1 min-w-[240px] px-3.5 py-2 text-sm bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                     />
                     <button
                       type="button"
                       disabled={savingTicketId === tk.ticketId}
                       onClick={() => void handleSaveTicket(tk.ticketId)}
-                      className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60 transition-colors"
+                      className="px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs disabled:opacity-60 transition-colors"
                     >
                       {savingTicketId === tk.ticketId ? 'Saving...' : 'Save Response'}
                     </button>
@@ -1382,16 +1384,16 @@ export default function PlatformAdminPage() {
 
       {/* TAB 6: PLATFORM AUDIT LOGS */}
       {overview && tab === 'audit' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-          <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-            <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 font-display">
+        <div className="api-glass-card overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#DAE4F2] dark:border-slate-800">
+            <h2 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
               Platform Administration Audit Trail
             </h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                <tr className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <th className="px-4 py-2.5">Timestamp</th>
                   <th className="px-4 py-2.5">Actor</th>
                   <th className="px-4 py-2.5">Action</th>
@@ -1399,7 +1401,7 @@ export default function PlatformAdminPage() {
                   <th className="px-4 py-2.5">Details</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                 {(overview.auditLogs || []).length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
@@ -1408,14 +1410,14 @@ export default function PlatformAdminPage() {
                   </tr>
                 ) : (
                   (overview.auditLogs || []).map((log) => (
-                    <tr key={log.logId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                    <tr key={log.logId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {formatDateTime(log.createdAt)}
                       </td>
                       <td className="px-4 py-3 text-xs font-mono text-slate-700 dark:text-slate-300">
                         {log.actorEmail || log.actorUid}
                       </td>
-                      <td className="px-4 py-3 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      <td className="px-4 py-3 text-xs font-semibold text-[#0F172A] dark:text-slate-100">
                         {log.action}
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
@@ -1435,25 +1437,30 @@ export default function PlatformAdminPage() {
 
       {/* REGISTER TENANT MODAL */}
       {showCreateTenant && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#040B1B]/72 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleCreateTenant}
-            className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 w-full max-w-lg p-6 space-y-4 shadow-xl"
+            className="api-glass-card rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Register Business Tenant</h2>
+            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-400 shrink-0">
+                  <Building2 className="w-4 h-4 hubnet-icon-swing" />
+                </span>
+                <h2 className="text-base font-bold text-[#0F172A] dark:text-white font-display">Register Business Tenant</h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowCreateTenant(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-md"
+                className="p-1.5 rounded-xl text-slate-500 hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Business Name
                 </label>
                 <input
@@ -1463,11 +1470,11 @@ export default function PlatformAdminPage() {
                   onChange={(e) =>
                     setNewTenantForm({ ...newTenantForm, businessName: e.target.value })
                   }
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Owner Email</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Owner Email</label>
                 <input
                   type="email"
                   required
@@ -1475,28 +1482,28 @@ export default function PlatformAdminPage() {
                   onChange={(e) =>
                     setNewTenantForm({ ...newTenantForm, ownerEmail: e.target.value })
                   }
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Owner Name</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Owner Name</label>
                 <input
                   type="text"
                   value={newTenantForm.ownerName}
                   onChange={(e) =>
                     setNewTenantForm({ ...newTenantForm, ownerName: e.target.value })
                   }
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Subscription Plan
                 </label>
                 <select
                   value={newTenantForm.planId}
                   onChange={(e) => setNewTenantForm({ ...newTenantForm, planId: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 >
                   {(overview?.plans || []).map((p) => (
                     <option key={p.planId} value={p.planId}>
@@ -1506,7 +1513,7 @@ export default function PlatformAdminPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Initial Status
                 </label>
                 <select
@@ -1517,14 +1524,14 @@ export default function PlatformAdminPage() {
                       status: e.target.value as 'trial' | 'active',
                     })
                   }
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 >
                   <option value="trial">Trial Period</option>
                   <option value="active">Active Paid</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Billing Cycle
                 </label>
                 <select
@@ -1535,14 +1542,14 @@ export default function PlatformAdminPage() {
                       billingCycle: e.target.value as BillingCycle,
                     })
                   }
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 >
                   <option value="monthly">Monthly</option>
                   <option value="annual">Annual</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Deployment Mode
                 </label>
                 <select
@@ -1553,7 +1560,7 @@ export default function PlatformAdminPage() {
                       deploymentMode: e.target.value as 'shared' | 'dedicated',
                     })
                   }
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 >
                   <option value="shared">Shared Multi-Tenant SaaS</option>
                   <option value="dedicated">Dedicated Enterprise GCP</option>
@@ -1561,18 +1568,18 @@ export default function PlatformAdminPage() {
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setShowCreateTenant(false)}
-                className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors"
+                className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={creatingTenant}
-                className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-700 disabled:opacity-60 transition-colors"
+                className="px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs disabled:opacity-60 transition-colors"
               >
                 {creatingTenant ? 'Provisioning...' : 'Create Tenant'}
               </button>
@@ -1583,36 +1590,36 @@ export default function PlatformAdminPage() {
 
       {/* MANAGE SUBSCRIPTION MODAL */}
       {manageTenant && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#040B1B]/72 backdrop-blur-xs flex items-center justify-center p-4">
           <form
             onSubmit={handleSaveAssignment}
-            className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 w-full max-w-lg p-6 space-y-4 shadow-xl"
+            className="api-glass-card rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
               <div>
-                <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                <h2 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
                   Manage Subscription — {manageTenant.businessName}
                 </h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
                   Assign plan, change lifecycle status, or set custom Enterprise quotas.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setManageTenant(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-md"
+                className="p-1.5 rounded-xl text-slate-500 hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Plan</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Plan</label>
                 <select
                   value={assignForm.planId}
                   onChange={(e) => setAssignForm({ ...assignForm, planId: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 >
                   {(overview?.plans || []).map((p) => (
                     <option key={p.planId} value={p.planId}>
@@ -1622,7 +1629,7 @@ export default function PlatformAdminPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Status</label>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Status</label>
                 <select
                   value={assignForm.status}
                   onChange={(e) =>
@@ -1631,7 +1638,7 @@ export default function PlatformAdminPage() {
                       status: e.target.value as SubscriptionStatus,
                     })
                   }
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 >
                   <option value="trial">Trial</option>
                   <option value="active">Active</option>
@@ -1641,7 +1648,7 @@ export default function PlatformAdminPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Billing Cycle
                 </label>
                 <select
@@ -1652,14 +1659,14 @@ export default function PlatformAdminPage() {
                       billingCycle: e.target.value as BillingCycle,
                     })
                   }
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 >
                   <option value="monthly">Monthly</option>
                   <option value="annual">Annual</option>
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Period Length (Days)
                 </label>
                 <input
@@ -1667,13 +1674,13 @@ export default function PlatformAdminPage() {
                   min="1"
                   value={assignForm.periodDays}
                   onChange={(e) => setAssignForm({ ...assignForm, periodDays: e.target.value })}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg font-mono focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl font-mono focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
             </div>
 
             <div>
-              <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+              <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2">
                 Custom Tenant Limit Overrides (Optional, e.g. Enterprise)
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -1684,7 +1691,7 @@ export default function PlatformAdminPage() {
                     placeholder="Plan default"
                     value={assignForm.maxBranches}
                     onChange={(e) => setAssignForm({ ...assignForm, maxBranches: e.target.value })}
-                    className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl font-mono focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
                 <div>
@@ -1696,7 +1703,7 @@ export default function PlatformAdminPage() {
                     onChange={(e) =>
                       setAssignForm({ ...assignForm, maxTerminals: e.target.value })
                     }
-                    className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl font-mono focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
                 <div>
@@ -1706,7 +1713,7 @@ export default function PlatformAdminPage() {
                     placeholder="Plan default"
                     value={assignForm.maxStaff}
                     onChange={(e) => setAssignForm({ ...assignForm, maxStaff: e.target.value })}
-                    className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl font-mono focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
                 <div>
@@ -1716,24 +1723,24 @@ export default function PlatformAdminPage() {
                     placeholder="Plan default"
                     value={assignForm.maxProducts}
                     onChange={(e) => setAssignForm({ ...assignForm, maxProducts: e.target.value })}
-                    className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg font-mono focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl font-mono focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setManageTenant(null)}
-                className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-sm font-medium text-slate-700 dark:text-slate-200 transition-colors"
+                className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={savingAssignment}
-                className="px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-60 transition-colors"
+                className="px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs disabled:opacity-60 transition-colors"
               >
                 {savingAssignment ? 'Saving...' : 'Apply Subscription'}
               </button>

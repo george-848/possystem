@@ -135,10 +135,10 @@ export function RefundsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
+          <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
             Returns &amp; Refunds Management
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             Process item returns with supervisor approval, restocking, and damaged-goods tracking
           </p>
         </div>
@@ -146,61 +146,61 @@ export function RefundsPage() {
           <button
             type="button"
             onClick={() => setShowNew(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
             New Refund Request
           </button>
         )}
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+      <div className="api-glass-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <thead className="api-glass-header-strip text-xs text-slate-700 dark:text-slate-200">
               <tr>
-                <th className="text-left px-4 py-2.5 font-medium">Refund No.</th>
-                <th className="text-left px-4 py-2.5 font-medium">Original Sale</th>
-                <th className="text-left px-4 py-2.5 font-medium">Reason</th>
-                <th className="text-left px-4 py-2.5 font-medium">Method</th>
-                <th className="text-right px-4 py-2.5 font-medium">Amount</th>
-                <th className="text-left px-4 py-2.5 font-medium">Status</th>
-                <th className="text-left px-4 py-2.5 font-medium">Date</th>
-                <th className="text-right px-4 py-2.5 font-medium">Actions</th>
+                <th className="text-left px-4 py-2.5 font-semibold">Refund No.</th>
+                <th className="text-left px-4 py-2.5 font-semibold">Original Sale</th>
+                <th className="text-left px-4 py-2.5 font-semibold">Reason</th>
+                <th className="text-left px-4 py-2.5 font-semibold">Method</th>
+                <th className="text-right px-4 py-2.5 font-semibold">Amount</th>
+                <th className="text-left px-4 py-2.5 font-semibold">Status</th>
+                <th className="text-left px-4 py-2.5 font-semibold">Date</th>
+                <th className="text-right px-4 py-2.5 font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
               {branchRefunds.map((r) => (
-                <tr key={r.refundId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                  <td className="px-4 py-2.5 font-mono text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <tr key={r.refundId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                  <td className="px-4 py-2.5 font-mono text-xs font-semibold text-[#0F172A] dark:text-white">
                     {r.refundNumber}
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-400">
+                  <td className="px-4 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-300">
                     {r.transactionNumber || r.saleId}
                   </td>
-                  <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 max-w-xs truncate">
+                  <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300 max-w-xs truncate">
                     {r.reason}
                   </td>
-                  <td className="px-4 py-2.5 text-xs capitalize text-slate-600 dark:text-slate-400">
+                  <td className="px-4 py-2.5 text-xs capitalize text-slate-600 dark:text-slate-300">
                     {r.refundMethod.replace('_', ' ')}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs font-semibold tabular-nums text-[#0F172A] dark:text-white">
                     {formatMoney(r.refundTotalMinor, sym)}
                   </td>
                   <td className="px-4 py-2.5 text-xs capitalize">
                     <span
                       className={
                         r.status === 'processed'
-                          ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                          ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
                           : r.status === 'rejected'
-                            ? 'text-rose-700 dark:text-rose-400 font-medium'
-                            : 'text-amber-700 dark:text-amber-400 font-medium'
+                            ? 'text-rose-700 dark:text-rose-400 font-semibold'
+                            : 'text-amber-700 dark:text-amber-400 font-semibold'
                       }
                     >
                       {r.status}
                     </span>
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-slate-500 dark:text-slate-400">
+                  <td className="px-4 py-2.5 font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
                     {formatDateTime(r.createdAt)}
                   </td>
                   <td className="px-4 py-2.5 text-right">
@@ -209,28 +209,28 @@ export function RefundsPage() {
                         <button
                           type="button"
                           onClick={() => void handleDecision(r.refundId, 'approve')}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                         >
-                          <Check className="w-3 h-3" />
+                          <Check className="w-3.5 h-3.5 hubnet-icon-swing" />
                           Approve
                         </button>
                         <button
                           type="button"
                           onClick={() => void handleDecision(r.refundId, 'reject')}
-                          className="px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-400 whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           Reject
                         </button>
                       </div>
                     ) : (
-                      <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">—</span>
                     )}
                   </td>
                 </tr>
               ))}
               {branchRefunds.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <td colSpan={8} className="px-4 py-10 text-center text-xs text-slate-600 dark:text-slate-300">
                     No refund requests recorded for this branch.
                   </td>
                 </tr>
@@ -241,19 +241,21 @@ export function RefundsPage() {
       </div>
 
       {showNew && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <RotateCcw className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="api-medallion w-8 h-8 shrink-0">
+                  <RotateCcw className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                </span>
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   Submit Return &amp; Refund Request
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowNew(false)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="p-1.5 rounded-xl text-slate-500 hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -261,19 +263,19 @@ export function RefundsPage() {
 
             <div className="flex gap-2">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-orange-600 dark:text-orange-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#2546D0] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={txnSearch}
                   onChange={(e) => setTxnSearch(e.target.value)}
                   placeholder="Enter exact receipt number (e.g., TXN-20261121-XXXXXX)"
-                  className="w-full pl-9 pr-3 py-2 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                  className="w-full pl-9 pr-3 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
               <button
                 type="button"
                 onClick={() => void handleFindSale()}
-                className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium"
+                className="px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer"
               >
                 Lookup Sale
               </button>
@@ -281,31 +283,31 @@ export function RefundsPage() {
 
             {foundSale && (
               <form onSubmit={(e) => void handleSubmitRefund(e)} className="space-y-4">
-                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs flex justify-between text-slate-700 dark:text-slate-300">
+                <div className="p-3 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#DAE4F2] dark:border-slate-800 text-xs flex justify-between text-slate-700 dark:text-slate-200">
                   <span>
                     Sale:{' '}
-                    <strong className="font-mono text-slate-900 dark:text-slate-100">
+                    <strong className="font-mono text-[#0F172A] dark:text-white">
                       {foundSale.transactionNumber}
                     </strong>
                   </span>
-                  <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                  <span className="font-mono tabular-nums font-bold text-[#0F172A] dark:text-white">
                     Total: {formatMoney(foundSale.totalMinor, sym)}
                   </span>
                 </div>
 
-                <div className="space-y-2">
+                <div className="border border-[#DAE4F2] dark:border-slate-800 rounded-xl divide-y divide-[#DAE4F2] dark:divide-slate-800 overflow-hidden">
                   {saleItems.map((it) => {
                     const remaining = it.quantity - (it.returnedQuantity || 0);
                     return (
                       <div
                         key={it.itemId}
-                        className="flex flex-wrap items-center justify-between gap-3 p-3 border border-slate-200 dark:border-slate-800 rounded-lg text-xs bg-white dark:bg-slate-900/50"
+                        className="flex flex-wrap items-center justify-between gap-3 p-3 text-xs bg-white dark:bg-[#111C34]"
                       >
                         <div>
-                          <p className="font-semibold text-slate-900 dark:text-slate-100">
+                          <p className="font-semibold text-[#0F172A] dark:text-white">
                             {it.productName}
                           </p>
-                          <p className="text-slate-500 dark:text-slate-400 font-mono">
+                          <p className="text-slate-600 dark:text-slate-300 font-mono tabular-nums">
                             Purchased: {it.quantity} · Returnable: {remaining}
                           </p>
                         </div>
@@ -324,7 +326,7 @@ export function RefundsPage() {
                                 ),
                               }))
                             }
-                            className="w-16 px-2 py-1 font-mono border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                            className="w-16 px-2 py-1.5 font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                           />
                           <select
                             value={returnConditions[it.itemId] || 'restock'}
@@ -334,7 +336,7 @@ export function RefundsPage() {
                                 [it.itemId]: e.target.value as 'restock' | 'damaged',
                               }))
                             }
-                            className="px-2 py-1 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                            className="px-2.5 py-1.5 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                           >
                             <option value="restock">Restock (Good)</option>
                             <option value="damaged">Damaged (Do Not Restock)</option>
@@ -347,13 +349,13 @@ export function RefundsPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                       Refund Method
                     </label>
                     <select
                       value={refundMethod}
                       onChange={(e) => setRefundMethod(e.target.value as RefundMethod)}
-                      className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                     >
                       <option value="cash">Cash</option>
                       <option value="mobile_money">Mobile Money</option>
@@ -365,7 +367,7 @@ export function RefundsPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                       Return Reason *
                     </label>
                     <input
@@ -374,23 +376,23 @@ export function RefundsPage() {
                       value={reason}
                       onChange={(e) => setReason(e.target.value)}
                       placeholder="Defective item, wrong size, etc."
-                      className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                      className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
                     />
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2">
+                <div className="flex justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
                   <button
                     type="button"
                     onClick={() => setShowNew(false)}
-                    className="px-4 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50"
+                    className="px-4 py-2 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
                   >
                     {submitting ? 'Submitting...' : 'Submit Refund Request'}
                   </button>

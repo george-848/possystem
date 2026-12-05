@@ -348,21 +348,21 @@ export default function SettingsPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">System Settings</h2>
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+        <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">System Settings</h2>
+        <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
           Manage organization profile, tax &amp; currency rules, receipt policies, and deployment readiness.
         </p>
       </div>
 
-      <div className="border-b border-slate-200 dark:border-slate-800 overflow-x-auto">
+      <div className="border-b border-[#DAE4F2] dark:border-slate-800 overflow-x-auto">
         <nav className="flex items-center gap-1 min-w-max" aria-label="Settings sections">
           <button
             type="button"
             onClick={() => setTab('org')}
             className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               tab === 'org'
-                ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-400'
-                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:border-slate-300 dark:hover:border-slate-700'
+                ? 'border-[#2546D0] text-[#2546D0] dark:border-blue-400 dark:text-blue-400'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:border-[#CBD8EA] dark:hover:border-slate-700'
             }`}
           >
             Organization &amp; Tax
@@ -372,8 +372,8 @@ export default function SettingsPage() {
             onClick={() => setTab('pos')}
             className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               tab === 'pos'
-                ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-400'
-                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:border-slate-300 dark:hover:border-slate-700'
+                ? 'border-[#2546D0] text-[#2546D0] dark:border-blue-400 dark:text-blue-400'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:border-[#CBD8EA] dark:hover:border-slate-700'
             }`}
           >
             Receipt, Payment &amp; Limits
@@ -383,8 +383,8 @@ export default function SettingsPage() {
             onClick={() => setTab('whatsapp')}
             className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               tab === 'whatsapp'
-                ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-400'
-                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:border-slate-300 dark:hover:border-slate-700'
+                ? 'border-[#2546D0] text-[#2546D0] dark:border-blue-400 dark:text-blue-400'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:border-[#CBD8EA] dark:hover:border-slate-700'
             }`}
           >
             WhatsApp Messaging
@@ -394,8 +394,8 @@ export default function SettingsPage() {
             onClick={() => setTab('barcode')}
             className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               tab === 'barcode'
-                ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-400'
-                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:border-slate-300 dark:hover:border-slate-700'
+                ? 'border-[#2546D0] text-[#2546D0] dark:border-blue-400 dark:text-blue-400'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:border-[#CBD8EA] dark:hover:border-slate-700'
             }`}
           >
             Barcode Print Generation
@@ -405,8 +405,8 @@ export default function SettingsPage() {
             onClick={() => setTab('architecture')}
             className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
               tab === 'architecture'
-                ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-400'
-                : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:border-slate-300 dark:hover:border-slate-700'
+                ? 'border-[#2546D0] text-[#2546D0] dark:border-blue-400 dark:text-blue-400'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:border-[#CBD8EA] dark:hover:border-slate-700'
             }`}
           >
             Architecture &amp; Readiness
@@ -417,18 +417,20 @@ export default function SettingsPage() {
       {tab === 'org' && (
         <form
           onSubmit={(e) => void handleSaveOrg(e)}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 max-w-4xl space-y-3.5"
+          className="api-glass-card p-5 max-w-4xl space-y-4"
         >
-          <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
-            <SettingsIcon className="w-4 h-4 text-indigo-600 dark:text-indigo-400 shrink-0" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <div className="flex items-center gap-2.5 border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+            <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-400 shrink-0">
+              <SettingsIcon className="w-4 h-4 hubnet-icon-swing" />
+            </span>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
               Business Identity, Logo &amp; Financial Rules
             </h3>
           </div>
 
           {/* Organization Logo Upload & URL */}
-          <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/50 p-3 flex flex-col sm:flex-row sm:items-center gap-3">
-            <div className="w-14 h-14 rounded-lg border border-slate-200 dark:border-slate-700 bg-indigo-50/40 dark:bg-indigo-950/40 flex items-center justify-center overflow-hidden shrink-0">
+          <div className="rounded-xl border border-[#DAE4F2] dark:border-slate-800 bg-[#F8FAFE] dark:bg-[#0A1120] p-3.5 flex flex-col sm:flex-row sm:items-center gap-3">
+            <div className="w-14 h-14 rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#111C34] flex items-center justify-center overflow-hidden shrink-0">
               {safePreviewLogo && !logoPreviewError ? (
                 <img
                   src={safePreviewLogo}
@@ -438,21 +440,21 @@ export default function SettingsPage() {
                   className="w-full h-full object-contain p-1"
                 />
               ) : (
-                <Building2 className="w-6 h-6 text-indigo-500 dark:text-indigo-400" />
+                <Building2 className="w-6 h-6 text-[#2546D0] dark:text-blue-400" />
               )}
             </div>
             <div className="flex-1 min-w-0 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">Organization Logo</p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">Organization Logo</p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
                     Shown in the workspace sidebar, printed sales receipts, and closing reports.
                   </p>
                 </div>
                 {canManage && (
                   <div className="flex items-center gap-2">
-                    <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer whitespace-nowrap">
-                      <ImagePlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <label className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap">
+                      <ImagePlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 hubnet-icon-swing" />
                       Upload Logo
                       <input
                         type="file"
@@ -468,9 +470,9 @@ export default function SettingsPage() {
                           setLogoUrl('');
                           setLogoPreviewError(false);
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-800 text-xs font-medium text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 whitespace-nowrap"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-rose-300 dark:border-rose-900/60 bg-white dark:bg-[#0A1120] text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 whitespace-nowrap"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5 hubnet-icon-swing" />
                         Remove
                       </button>
                     )}
@@ -490,14 +492,14 @@ export default function SettingsPage() {
                     ? 'Uploaded image ready (or paste an https:// image URL to replace)'
                     : 'Or paste a public https:// logo image URL...'
                 }
-                className="w-full px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0]"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Business Name *
               </label>
               <input
@@ -506,11 +508,11 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Registration / TIN
               </label>
               <input
@@ -518,31 +520,31 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={registrationNumber}
                 onChange={(e) => setRegistrationNumber(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Email</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Email</label>
               <input
                 type="email"
                 disabled={!canManage}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Phone</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Phone</label>
               <input
                 type="text"
                 disabled={!canManage}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Head Office Address
               </label>
               <input
@@ -550,36 +552,36 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Currency Code</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Currency Code</label>
               <input
                 type="text"
                 required
                 disabled={!canManage}
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl font-mono bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Symbol</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Symbol</label>
               <input
                 type="text"
                 required
                 disabled={!canManage}
                 value={currencySymbol}
                 onChange={(e) => setCurrencySymbol(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl font-mono bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Tax Rate (%)</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Tax Rate (%)</label>
               <input
                 type="number"
                 step="0.1"
@@ -588,28 +590,28 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={taxRatePct}
                 onChange={(e) => setTaxRatePct(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl font-mono tabular-nums bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Tax Label</label>
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Tax Label</label>
               <input
                 type="text"
                 disabled={!canManage}
                 value={taxLabel}
                 onChange={(e) => setTaxLabel(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
           </div>
 
-          <div className="rounded-lg border border-indigo-200/80 dark:border-indigo-900/60 bg-indigo-50/40 dark:bg-indigo-950/30 p-3 space-y-1.5">
+          <div className="rounded-xl border border-[#2546D0]/25 dark:border-blue-800/60 bg-[#DCE6FF]/45 dark:bg-blue-950/30 p-3.5 space-y-1.5">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <label className="block text-xs font-semibold text-[#0F172A] dark:text-white">
                   Tax Category (Storewide · Highest Priority)
                 </label>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                <p className="text-[11px] text-slate-600 dark:text-slate-300">
                   Affects all products across POS and receipts by default unless a product explicitly overrides it on the Add/Edit Product page.
                 </p>
               </div>
@@ -617,7 +619,7 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={defaultTaxCategory}
                 onChange={(e) => setDefaultTaxCategory(e.target.value as TaxCategory)}
-                className="sm:w-56 px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 shrink-0"
+                className="sm:w-56 px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 shrink-0 focus:outline-none focus:border-[#2546D0]"
               >
                 <option value="standard">Standard Tax ({taxRatePct || '0'}% {taxLabel || 'VAT'})</option>
                 <option value="exempt">Tax Exempt (0%)</option>
@@ -626,57 +628,57 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="space-y-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="space-y-2.5 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
             <label className="flex items-start gap-2.5 text-xs text-slate-800 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 disabled={!canManage}
                 checked={taxIncludedInPrice}
                 onChange={(e) => setTaxIncludedInPrice(e.target.checked)}
-                className="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600"
+                className="mt-0.5 rounded border-[#CBD8EA] dark:border-slate-600 text-[#2546D0] accent-[#2546D0]"
               />
               <span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100 block">
+                <span className="font-semibold text-[#0F172A] dark:text-slate-100 block">
                   Deduct tax from actual product price (Tax-Inclusive Pricing)
                 </span>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] text-slate-600 dark:text-slate-400">
                   When checked, {taxLabel || 'VAT'} ({taxRatePct || '0'}%) is extracted from the selling price instead of added at checkout.
                 </span>
               </span>
             </label>
 
-            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 p-3 space-y-2">
-              <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+            <div className="rounded-xl border border-[#DAE4F2] dark:border-slate-800 bg-[#F8FAFE] dark:bg-[#0A1120] p-3.5 space-y-2">
+              <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
                 Receipt &amp; Checkout Tax Display Format
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <label className="flex items-start gap-2 p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs cursor-pointer">
+                <label className="flex items-start gap-2 p-2.5 rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#111C34] text-xs cursor-pointer">
                   <input
                     type="radio"
                     name="org-tax-display-mode"
                     disabled={!canManage}
                     checked={taxDisplayMode === 'amount'}
                     onChange={() => setTaxDisplayMode('amount')}
-                    className="mt-0.5 text-indigo-600 accent-indigo-600 focus:ring-indigo-500"
+                    className="mt-0.5 text-[#2546D0] accent-[#2546D0] focus:ring-[#2546D0]"
                   />
                   <span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 block">Display Tax Amount</span>
+                    <span className="font-semibold text-[#0F172A] dark:text-slate-100 block">Display Tax Amount</span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                       e.g. {taxLabel || 'VAT'}: {currencySymbol || 'GH₵'}15.00
                     </span>
                   </span>
                 </label>
-                <label className="flex items-start gap-2 p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs cursor-pointer">
+                <label className="flex items-start gap-2 p-2.5 rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#111C34] text-xs cursor-pointer">
                   <input
                     type="radio"
                     name="org-tax-display-mode"
                     disabled={!canManage}
                     checked={taxDisplayMode === 'percentage'}
                     onChange={() => setTaxDisplayMode('percentage')}
-                    className="mt-0.5 text-indigo-600 accent-indigo-600 focus:ring-indigo-500"
+                    className="mt-0.5 text-[#2546D0] accent-[#2546D0] focus:ring-[#2546D0]"
                   />
                   <span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 block">
+                    <span className="font-semibold text-[#0F172A] dark:text-slate-100 block">
                       Display Tax Rate Percentage Only
                     </span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
@@ -693,20 +695,20 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 checked={allowNegativeInventory}
                 onChange={(e) => setAllowNegativeInventory(e.target.checked)}
-                className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600"
+                className="rounded border-[#CBD8EA] dark:border-slate-600 text-[#2546D0] accent-[#2546D0]"
               />
               <span>Allow Negative Inventory on POS Checkout (off by default to prevent overselling)</span>
             </label>
           </div>
 
           {canManage && (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+            <div className="pt-3 border-t border-[#DAE4F2] dark:border-slate-800 flex justify-end">
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs whitespace-nowrap transition-colors"
               >
-                <Save className="w-3.5 h-3.5" />
+                <Save className="w-3.5 h-3.5 hubnet-icon-swing" />
                 {saving ? 'Saving...' : 'Save Organization Settings'}
               </button>
             </div>
@@ -717,15 +719,15 @@ export default function SettingsPage() {
       {tab === 'pos' && (
         <form
           onSubmit={(e) => void handleSavePosSettings(e)}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 max-w-4xl space-y-3.5"
+          className="api-glass-card p-5 max-w-4xl space-y-4"
         >
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
             Receipt Templates, Payment Methods &amp; Approval Controls
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Receipt Header
               </label>
               <input
@@ -733,11 +735,11 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={receiptHeader}
                 onChange={(e) => setReceiptHeader(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Receipt Footer
               </label>
               <input
@@ -745,13 +747,13 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={receiptFooter}
                 onChange={(e) => setReceiptFooter(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
               Return &amp; Refund Policy
             </label>
             <textarea
@@ -759,17 +761,17 @@ export default function SettingsPage() {
               disabled={!canManage}
               value={returnPolicy}
               onChange={(e) => setReturnPolicy(e.target.value)}
-              className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+              className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
             />
           </div>
 
-          <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-2">
+          <div className="border-t border-[#DAE4F2] dark:border-slate-800 pt-3 space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200">
+                <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-100">
                   Records Shown on Order Receipt
                 </label>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">
                   Choose details included on printed thermal/A4 receipts and receipt PDFs.
                 </p>
               </div>
@@ -780,14 +782,14 @@ export default function SettingsPage() {
                     onClick={() =>
                       setReceiptVisibleFields(RECEIPT_FIELD_OPTIONS.map((o) => o.key))
                     }
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap"
+                    className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap"
                   >
                     Select All
                   </button>
                   <button
                     type="button"
                     onClick={() => setReceiptVisibleFields(DEFAULT_RECEIPT_VISIBLE_FIELDS)}
-                    className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap"
+                    className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap"
                   >
                     Reset Default
                   </button>
@@ -799,17 +801,17 @@ export default function SettingsPage() {
               {RECEIPT_FIELD_OPTIONS.map((opt) => (
                 <label
                   key={opt.key}
-                  className="flex items-start gap-2 p-2 border border-slate-200 dark:border-slate-800 rounded-lg text-xs cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
+                  className="flex items-start gap-2 p-2.5 border border-[#DAE4F2] dark:border-slate-800 bg-[#F8FAFE] dark:bg-[#0A1120]/60 rounded-xl text-xs cursor-pointer hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/60 transition-colors"
                 >
                   <input
                     type="checkbox"
                     disabled={!canManage}
                     checked={receiptVisibleFields.includes(opt.key)}
                     onChange={() => toggleReceiptField(opt.key)}
-                    className="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600 focus:ring-indigo-500"
+                    className="mt-0.5 rounded border-[#CBD8EA] dark:border-slate-600 text-[#2546D0] accent-[#2546D0] focus:ring-[#2546D0]"
                   />
                   <span className="min-w-0">
-                    <span className="block font-semibold text-slate-800 dark:text-slate-200 leading-tight">{opt.label}</span>
+                    <span className="block font-semibold text-[#0F172A] dark:text-slate-100 leading-tight">{opt.label}</span>
                     <span className="block text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">{opt.description}</span>
                   </span>
                 </label>
@@ -817,8 +819,8 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="border-t border-slate-200 dark:border-slate-800 pt-3">
-            <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+          <div className="border-t border-[#DAE4F2] dark:border-slate-800 pt-3">
+            <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-100 mb-1.5">
               Supported Payment Methods
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -832,14 +834,14 @@ export default function SettingsPage() {
               ).map(([key, label]) => (
                 <label
                   key={key}
-                  className="flex items-center gap-2 px-2.5 py-2 border border-slate-200 dark:border-slate-800 rounded-lg text-xs font-medium text-slate-800 dark:text-slate-200 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                  className="flex items-center gap-2 px-3 py-2 border border-[#DAE4F2] dark:border-slate-800 bg-[#F8FAFE] dark:bg-[#0A1120]/60 rounded-xl text-xs font-medium text-[#0F172A] dark:text-slate-200 cursor-pointer hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/60 transition-colors"
                 >
                   <input
                     type="checkbox"
                     disabled={!canManage}
                     checked={paymentMethods.includes(key)}
                     onChange={() => toggleMethod(key)}
-                    className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600"
+                    className="rounded border-[#CBD8EA] dark:border-slate-600 text-[#2546D0] accent-[#2546D0]"
                   />
                   <span>{label}</span>
                 </label>
@@ -852,7 +854,7 @@ export default function SettingsPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Max Cashier Discount (%)
               </label>
               <input
@@ -862,11 +864,11 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={maxCashierDiscountPct}
                 onChange={(e) => setMaxCashierDiscountPct(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl font-mono tabular-nums bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Expense Approval Limit ({organization?.currency})
               </label>
               <input
@@ -876,11 +878,11 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={expenseApprovalLimitStr}
                 onChange={(e) => setExpenseApprovalLimitStr(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl font-mono tabular-nums bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Refund Window (Days)
               </label>
               <input
@@ -890,22 +892,22 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={refundWindowDays}
                 onChange={(e) => setRefundWindowDays(e.target.value)}
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl font-mono tabular-nums bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
           </div>
 
-          <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-2.5">
-            <label className="flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 text-xs text-slate-800 dark:text-slate-200 cursor-pointer">
+          <div className="border-t border-[#DAE4F2] dark:border-slate-800 pt-3 space-y-2.5">
+            <label className="flex items-start gap-2.5 p-3 rounded-xl border border-[#DAE4F2] dark:border-slate-800 bg-[#F8FAFE] dark:bg-[#0A1120] text-xs text-slate-800 dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 disabled={!canManage}
                 checked={taxIncludedInPrice}
                 onChange={(e) => setTaxIncludedInPrice(e.target.checked)}
-                className="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600 focus:ring-indigo-500"
+                className="mt-0.5 rounded border-[#CBD8EA] dark:border-slate-600 text-[#2546D0] accent-[#2546D0] focus:ring-[#2546D0]"
               />
               <span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100 block">
+                <span className="font-semibold text-[#0F172A] dark:text-slate-100 block">
                   Deduct Tax From Actual Product Price (Tax-Inclusive Mode)
                 </span>
                 <span className="block text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
@@ -914,22 +916,22 @@ export default function SettingsPage() {
               </span>
             </label>
 
-            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 p-2.5 space-y-2">
-              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+            <div className="rounded-xl border border-[#DAE4F2] dark:border-slate-800 bg-[#F8FAFE] dark:bg-[#0A1120] p-3 space-y-2">
+              <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
                 Tax Display Mode on POS Checkout, Receipts &amp; Closing Reports
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <label className="flex items-start gap-2 p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs cursor-pointer">
+                <label className="flex items-start gap-2 p-2.5 rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#111C34] text-xs cursor-pointer">
                   <input
                     type="radio"
                     name="pos-tax-display-mode"
                     disabled={!canManage}
                     checked={taxDisplayMode === 'amount'}
                     onChange={() => setTaxDisplayMode('amount')}
-                    className="mt-0.5 text-indigo-600 accent-indigo-600 focus:ring-indigo-500"
+                    className="mt-0.5 text-[#2546D0] accent-[#2546D0] focus:ring-[#2546D0]"
                   />
                   <span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 block">
+                    <span className="font-semibold text-[#0F172A] dark:text-slate-100 block">
                       Show Tax Rate Amount
                     </span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
@@ -937,17 +939,17 @@ export default function SettingsPage() {
                     </span>
                   </span>
                 </label>
-                <label className="flex items-start gap-2 p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs cursor-pointer">
+                <label className="flex items-start gap-2 p-2.5 rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#111C34] text-xs cursor-pointer">
                   <input
                     type="radio"
                     name="pos-tax-display-mode"
                     disabled={!canManage}
                     checked={taxDisplayMode === 'percentage'}
                     onChange={() => setTaxDisplayMode('percentage')}
-                    className="mt-0.5 text-indigo-600 accent-indigo-600 focus:ring-indigo-500"
+                    className="mt-0.5 text-[#2546D0] accent-[#2546D0] focus:ring-[#2546D0]"
                   />
                   <span>
-                    <span className="font-semibold text-slate-900 dark:text-slate-100 block">
+                    <span className="font-semibold text-[#0F172A] dark:text-slate-100 block">
                       Show Tax Rate Percentage Only
                     </span>
                     <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
@@ -964,23 +966,23 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 checked={lowStockNotificationsEnabled}
                 onChange={(e) => setLowStockNotificationsEnabled(e.target.checked)}
-                className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600"
+                className="rounded border-[#CBD8EA] dark:border-slate-600 text-[#2546D0] accent-[#2546D0]"
               />
               <span>Emit Low-Stock Notifications Automatically on Checkout &amp; Adjustments</span>
             </label>
           </div>
 
-          <div className="border-t border-slate-200 dark:border-slate-800 pt-3 space-y-3">
+          <div className="border-t border-[#DAE4F2] dark:border-slate-800 pt-3 space-y-3">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 hubnet-icon-swing" />
+              <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
                 Supervisor PIN Override, Loyalty Rewards &amp; Automated Accounting
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Supervisor Override PIN{' '}
                   <span className="text-[11px] font-normal text-slate-500">
                     ({systemSettings?.supervisorOverridePinHash && !clearSupervisorPin ? 'Configured' : 'Not set'})
@@ -995,7 +997,7 @@ export default function SettingsPage() {
                     onChange={(e) => setSupervisorPinInput(e.target.value)}
                     placeholder={systemSettings?.supervisorOverridePinHash ? 'Enter new PIN to replace' : 'Set 4-8 digit PIN'}
                     maxLength={20}
-                    className="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
+                    className="w-full px-3.5 py-2 text-sm font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                   />
                   {canManage && systemSettings?.supervisorOverridePinHash && (
                     <button
@@ -1004,10 +1006,10 @@ export default function SettingsPage() {
                         setClearSupervisorPin((v) => !v);
                         setSupervisorPinInput('');
                       }}
-                      className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap ${
+                      className={`px-2.5 py-2 rounded-xl border text-xs font-semibold whitespace-nowrap ${
                         clearSupervisorPin
                           ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300'
-                          : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50'
+                          : 'border-[#CBD8EA] dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-[#E9EFF8]'
                       }`}
                     >
                       {clearSupervisorPin ? 'Undo' : 'Clear'}
@@ -1020,7 +1022,7 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Loyalty Earn Rate (% of Spend)
                   {!loyaltyPlanEnabled && (
                     <span className="ml-1.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
@@ -1036,7 +1038,7 @@ export default function SettingsPage() {
                   disabled={!canManage || !loyaltyPlanEnabled}
                   value={loyaltyEarnPctStr}
                   onChange={(e) => setLoyaltyEarnPctStr(e.target.value)}
-                  className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 disabled:opacity-60"
+                  className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl font-mono tabular-nums bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:opacity-60 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                   {loyaltyPlanEnabled
@@ -1046,7 +1048,7 @@ export default function SettingsPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                   Value per Loyalty Point ({currencySymbol})
                   {!loyaltyPlanEnabled && (
                     <span className="ml-1.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
@@ -1061,7 +1063,7 @@ export default function SettingsPage() {
                   disabled={!canManage || !loyaltyPlanEnabled}
                   value={loyaltyPointValueStr}
                   onChange={(e) => setLoyaltyPointValueStr(e.target.value)}
-                  className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg font-mono tabular-nums bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 disabled:opacity-60"
+                  className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl font-mono tabular-nums bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:opacity-60 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                   {loyaltyPlanEnabled
@@ -1072,7 +1074,7 @@ export default function SettingsPage() {
             </div>
 
             <label
-              className={`flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/50 text-xs text-slate-800 dark:text-slate-200 ${
+              className={`flex items-start gap-2.5 p-3 rounded-xl border border-[#DAE4F2] dark:border-slate-800 bg-[#F8FAFE] dark:bg-[#0A1120] text-xs text-slate-800 dark:text-slate-200 ${
                 canManage && accountingPlanEnabled ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'
               }`}
             >
@@ -1081,10 +1083,10 @@ export default function SettingsPage() {
                 disabled={!canManage || !accountingPlanEnabled}
                 checked={autoPostAccounting}
                 onChange={(e) => setAutoPostAccounting(e.target.checked)}
-                className="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600"
+                className="mt-0.5 rounded border-[#CBD8EA] dark:border-slate-600 text-[#2546D0] accent-[#2546D0]"
               />
               <span>
-                <span className="font-semibold text-slate-900 dark:text-slate-100 block">
+                <span className="font-semibold text-[#0F172A] dark:text-slate-100 block">
                   Auto-Sync Operational Journals in Accounting Workspace
                   {!accountingPlanEnabled && (
                     <span className="ml-1.5 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
@@ -1100,13 +1102,13 @@ export default function SettingsPage() {
           </div>
 
           {canManage && (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+            <div className="pt-3 border-t border-[#DAE4F2] dark:border-slate-800 flex justify-end">
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs whitespace-nowrap transition-colors"
               >
-                <Save className="w-3.5 h-3.5" />
+                <Save className="w-3.5 h-3.5 hubnet-icon-swing" />
                 {saving ? 'Saving...' : 'Save System Policies'}
               </button>
             </div>
@@ -1117,22 +1119,24 @@ export default function SettingsPage() {
       {tab === 'whatsapp' && (
         <form
           onSubmit={(e) => void handleSaveWhatsAppSettings(e)}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 max-w-3xl space-y-4"
+          className="api-glass-card p-5 max-w-3xl space-y-4"
         >
-          <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
-            <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <div className="flex items-center gap-2.5 border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+            <span className="api-medallion w-8 h-8 text-emerald-600 dark:text-emerald-400 shrink-0">
+              <MessageCircle className="w-4 h-4 hubnet-icon-swing" />
+            </span>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
               WhatsApp Digital Receipts, Quotes &amp; Storefront Orders
             </h3>
           </div>
 
-          <p className="text-xs text-slate-600 dark:text-slate-400">
+          <p className="text-xs text-slate-600 dark:text-slate-300">
             Configure your default international dialing code for local phone numbers (e.g., <span className="font-mono">233</span> converts <span className="font-mono">024...</span> to <span className="font-mono">+23324...</span>) and customize your digital WhatsApp receipt footer. When optional Meta Cloud API environment keys are configured on the server, messages send directly; otherwise, POINT OF SALE opens a one-click pre-filled <span className="font-mono">wa.me</span> chat link.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 Default Country Calling Code
               </label>
               <input
@@ -1142,11 +1146,11 @@ export default function SettingsPage() {
                 value={whatsappDefaultCountryCode}
                 onChange={(e) => setWhatsappDefaultCountryCode(e.target.value.replace(/\D/g, ''))}
                 placeholder="233"
-                className="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
+                className="w-full px-3.5 py-2 text-sm font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
                 WhatsApp Receipt Footer Signature
               </label>
               <input
@@ -1156,19 +1160,19 @@ export default function SettingsPage() {
                 value={whatsappReceiptFooter}
                 onChange={(e) => setWhatsappReceiptFooter(e.target.value)}
                 placeholder="Thank you for shopping with us! Present this message for warranty support."
-                className="w-full px-3 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
+                className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
               />
             </div>
           </div>
 
           {canManage && (
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+            <div className="pt-3 border-t border-[#DAE4F2] dark:border-slate-800 flex justify-end">
               <button
                 type="submit"
                 disabled={saving}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap transition-colors"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs whitespace-nowrap transition-colors"
               >
-                <Save className="w-3.5 h-3.5" />
+                <Save className="w-3.5 h-3.5 hubnet-icon-swing" />
                 {saving ? 'Saving...' : 'Save WhatsApp Settings'}
               </button>
             </div>
@@ -1179,19 +1183,21 @@ export default function SettingsPage() {
       {tab === 'barcode' && <BarcodePrintTab />}
 
       {tab === 'architecture' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 max-w-3xl space-y-3">
-          <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
-            <Server className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+        <div className="api-glass-card p-5 max-w-3xl space-y-3">
+          <div className="flex items-center gap-2.5 border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+            <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-400 shrink-0">
+              <Server className="w-4 h-4 hubnet-icon-swing" />
+            </span>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
               Multi-Stage Architecture &amp; Deployment Readiness
             </h3>
           </div>
-          <div className="divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
             {archStages.map((s) => (
               <div key={s.stage} className="py-2.5 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-2.5">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span className="text-xs font-medium text-slate-800 dark:text-slate-200">
+                  <span className="text-xs font-medium text-[#0F172A] dark:text-slate-200">
                     Stage {s.stage}: {s.name}
                   </span>
                 </div>

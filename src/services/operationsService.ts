@@ -1,4 +1,5 @@
 import {
+  arrayUnion,
   collection,
   deleteField,
   doc,
@@ -508,7 +509,10 @@ export async function updatePurchaseWorkflow(params: {
             quantityAvailable: newQty,
             reorderLevel: Number(prod?.minimumStock ?? 5),
             costPriceMinor: effectiveCostMinor,
-            sellingPriceMinor: Number(prod?.sellingPriceMinor ?? effectiveCostMinor),
+            sellingPriceMinor:
+              prod && prod.sellingPriceMinor !== undefined
+                ? Number(prod.sellingPriceMinor)
+                : effectiveCostMinor,
             updatedAt: serverTimestamp(),
           });
         }
@@ -783,10 +787,14 @@ export async function transitionStockTransfer(params: {
         const invRefs = items.map((it) =>
           doc(db, 'branchInventory', `${trf.sourceBranchId}_${it.productId}`)
         );
-        const [orgSnap, ...invSnaps] = await Promise.all([
+        const prodRefs = items.map((it) => doc(db, 'products', it.productId));
+        const [orgSnap, ...restSnaps] = await Promise.all([
           tx.get(orgRef),
           ...invRefs.map((r) => tx.get(r)),
+          ...prodRefs.map((r) => tx.get(r)),
         ]);
+        const invSnaps = restSnaps.slice(0, items.length);
+        const prodSnaps = restSnaps.slice(items.length);
         const allowNegative = Boolean(orgSnap.data()?.allowNegativeInventory);
 
         const resolvedSourceLoc =
@@ -804,18 +812,37 @@ export async function transitionStockTransfer(params: {
 
         for (let i = 0; i < items.length; i++) {
           const item = items[i];
+          const reqQty = Math.max(1, Math.round(Number(item.requestedQuantity || 0)));
           const invSnap = invSnaps[i];
+          const prod = prodSnaps[i].exists() ? prodSnaps[i].data() : null;
           const prevQty = invSnap.exists() ? Number(invSnap.data().quantityAvailable || 0) : 0;
-          const newQty = prevQty - item.requestedQuantity;
+          const newQty = prevQty - reqQty;
           if (!allowNegative && newQty < 0) {
             throw new Error(
-              `Insufficient source branch stock for ${item.productName} (available ${prevQty}, requested ${item.requestedQuantity}).`
+              `Insufficient source branch stock for ${item.productName} (available ${prevQty}, requested ${reqQty}).`
             );
           }
-          tx.update(invRefs[i], {
-            quantityAvailable: newQty,
-            updatedAt: serverTimestamp(),
-          });
+          if (invSnap.exists()) {
+            tx.update(invRefs[i], {
+              quantityAvailable: newQty,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            tx.set(
+              invRefs[i],
+              cleanOptional({
+                inventoryId: `${trf.sourceBranchId}_${item.productId}`,
+                organizationId: params.organizationId,
+                branchId: trf.sourceBranchId,
+                productId: item.productId,
+                quantityAvailable: newQty,
+                reorderLevel: Math.max(0, Math.round(Number(prod?.minimumStock ?? 5))),
+                costPriceMinor: Math.max(0, Math.round(Number(prod?.costPriceMinor ?? 0))),
+                sellingPriceMinor: Math.max(0, Math.round(Number(prod?.sellingPriceMinor ?? 0))),
+                updatedAt: serverTimestamp(),
+              })
+            );
+          }
           const movementId = makeId('mov');
           const reasonSuffix = resolvedSourceLoc ? ` from ${resolvedSourceLoc}` : '';
           tx.set(doc(db, 'stockMovements', movementId), {
@@ -824,7 +851,7 @@ export async function transitionStockTransfer(params: {
             branchId: trf.sourceBranchId,
             productId: item.productId,
             movementType: 'transfer_out',
-            quantity: -item.requestedQuantity,
+            quantity: -reqQty,
             previousQuantity: prevQty,
             newQuantity: newQty,
             referenceType: 'stockTransfer',
@@ -870,78 +897,123 @@ export async function transitionStockTransfer(params: {
           (typeof trf.destinationLocation === 'string' ? trf.destinationLocation : undefined);
 
         let allFullyReceived = true;
+        let totalProcessedNow = 0;
+
         for (let i = 0; i < items.length; i++) {
           const item = items[i];
+          const prevRec = Math.max(0, Math.round(Number(item.receivedQuantity || 0)));
+          const prevDmg = Math.max(0, Math.round(Number(item.damagedQuantity || 0)));
+          const remainingQty = Math.max(0, item.requestedQuantity - prevRec - prevDmg);
+
           const recEntry = params.receipts?.find((r) => r.itemId === item.itemId);
-          const recQty = recEntry ? recEntry.receivedQuantity : item.requestedQuantity;
-          const dmgQty = recEntry ? recEntry.damagedQuantity : 0;
+          const recQty = Math.max(
+            0,
+            Math.round(recEntry ? recEntry.receivedQuantity : remainingQty)
+          );
+          const dmgQty = Math.max(0, Math.round(recEntry ? recEntry.damagedQuantity : 0));
+
+          if (recQty + dmgQty > remainingQty) {
+            throw new Error(
+              `${item.productName}: receipt (${recQty}) + damaged (${dmgQty}) exceeds remaining dispatched quantity (${remainingQty}).`
+            );
+          }
+
+          totalProcessedNow += recQty + dmgQty;
+          const totalRec = prevRec + recQty;
+          const totalDmg = prevDmg + dmgQty;
+
           const putAwayBin =
             recEntry?.destinationLocation?.trim().slice(0, 80) ||
             item.destinationLocation?.trim().slice(0, 80) ||
             resolvedHeaderDestLoc?.slice(0, 80);
 
-          if (recQty + dmgQty < item.requestedQuantity) {
+          if (totalRec + totalDmg < item.requestedQuantity) {
             allFullyReceived = false;
           }
 
           const destSnap = destInvSnaps[i];
-          const prod = prodSnaps[i].exists() ? prodSnaps[i].data() : null;
-          const prevQty = destSnap.exists() ? Number(destSnap.data().quantityAvailable || 0) : 0;
-          const newQty = prevQty + recQty;
+          const prodSnap = prodSnaps[i];
+          const prod = prodSnap.exists() ? prodSnap.data() : null;
 
-          if (destSnap.exists()) {
+          if (recQty > 0) {
+            const prevQty = destSnap.exists() ? Number(destSnap.data().quantityAvailable || 0) : 0;
+            const newQty = prevQty + recQty;
+
+            if (destSnap.exists()) {
+              tx.update(
+                destInvRefs[i],
+                cleanOptional({
+                  quantityAvailable: newQty,
+                  storageLocation: putAwayBin || undefined,
+                  updatedAt: serverTimestamp(),
+                })
+              );
+            } else {
+              tx.set(
+                destInvRefs[i],
+                cleanOptional({
+                  inventoryId: `${trf.destinationBranchId}_${item.productId}`,
+                  organizationId: params.organizationId,
+                  branchId: trf.destinationBranchId,
+                  productId: item.productId,
+                  quantityAvailable: newQty,
+                  reorderLevel: Math.max(0, Math.round(Number(prod?.minimumStock ?? 5))),
+                  costPriceMinor: Math.max(0, Math.round(Number(prod?.costPriceMinor ?? 0))),
+                  sellingPriceMinor: Math.max(0, Math.round(Number(prod?.sellingPriceMinor ?? 0))),
+                  storageLocation: putAwayBin || undefined,
+                  updatedAt: serverTimestamp(),
+                })
+              );
+            }
+
+            // Ensure destination branch is included in product's availableBranchIds so stock appears in Inventory, POS, and Catalog
+            if (
+              prodSnap.exists() &&
+              Array.isArray(prod?.availableBranchIds) &&
+              !prod.availableBranchIds.includes(trf.destinationBranchId)
+            ) {
+              tx.update(prodRefs[i], {
+                availableBranchIds: arrayUnion(trf.destinationBranchId),
+                updatedAt: serverTimestamp(),
+              });
+            }
+
+            const movementId = makeId('mov');
+            const binNote = putAwayBin ? ` -> ${putAwayBin}` : '';
+            tx.set(doc(db, 'stockMovements', movementId), {
+              movementId,
+              organizationId: params.organizationId,
+              branchId: trf.destinationBranchId,
+              productId: item.productId,
+              movementType: 'transfer_in',
+              quantity: recQty,
+              previousQuantity: prevQty,
+              newQuantity: newQty,
+              referenceType: 'stockTransfer',
+              referenceId: params.transferId,
+              reason: `Received transfer ${trf.transferNumber}${binNote} (damaged/shortage: ${dmgQty})`.slice(
+                0,
+                300
+              ),
+              performedBy: currentUser.uid,
+              createdAt: serverTimestamp(),
+            });
+          }
+
+          if (recQty > 0 || dmgQty > 0 || (putAwayBin && putAwayBin !== item.destinationLocation)) {
             tx.update(
-              destInvRefs[i],
+              doc(db, 'stockTransfers', params.transferId, 'items', item.itemId),
               cleanOptional({
-                quantityAvailable: newQty,
-                storageLocation: putAwayBin || undefined,
-                updatedAt: serverTimestamp(),
-              })
-            );
-          } else {
-            tx.set(
-              destInvRefs[i],
-              cleanOptional({
-                inventoryId: `${trf.destinationBranchId}_${item.productId}`,
-                organizationId: params.organizationId,
-                branchId: trf.destinationBranchId,
-                productId: item.productId,
-                quantityAvailable: newQty,
-                reorderLevel: Number(prod?.minimumStock ?? 5),
-                costPriceMinor: Number(prod?.costPriceMinor ?? 0),
-                sellingPriceMinor: Number(prod?.sellingPriceMinor ?? 0),
-                storageLocation: putAwayBin || undefined,
-                updatedAt: serverTimestamp(),
+                receivedQuantity: totalRec,
+                damagedQuantity: totalDmg,
+                destinationLocation: putAwayBin || undefined,
               })
             );
           }
+        }
 
-          tx.update(
-            doc(db, 'stockTransfers', params.transferId, 'items', item.itemId),
-            cleanOptional({
-              receivedQuantity: recQty,
-              damagedQuantity: dmgQty,
-              destinationLocation: putAwayBin || undefined,
-            })
-          );
-
-          const movementId = makeId('mov');
-          const binNote = putAwayBin ? ` -> ${putAwayBin}` : '';
-          tx.set(doc(db, 'stockMovements', movementId), {
-            movementId,
-            organizationId: params.organizationId,
-            branchId: trf.destinationBranchId,
-            productId: item.productId,
-            movementType: 'transfer_in',
-            quantity: recQty,
-            previousQuantity: prevQty,
-            newQuantity: newQty,
-            referenceType: 'stockTransfer',
-            referenceId: params.transferId,
-            reason: `Received transfer ${trf.transferNumber}${binNote} (damaged/shortage: ${dmgQty})`.slice(0, 300),
-            performedBy: currentUser.uid,
-            createdAt: serverTimestamp(),
-          });
+        if (totalProcessedNow <= 0) {
+          throw new Error('Enter at least 1 received or damaged unit to confirm receipt.');
         }
 
         const deliveryStatusLabel = allFullyReceived ? 'Delivered' : 'Partially Delivered';

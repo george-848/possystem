@@ -112,6 +112,8 @@ export function LoginPage() {
         message = 'Allow popups in your browser for this site to continue with Google.';
       } else if (code === 'auth/unauthorized-domain') {
         message = 'This domain must be added to Authorized Domains in Firebase Authentication settings.';
+      } else if (code === 'auth/operation-not-allowed') {
+        message = 'Google Sign-In is not enabled yet in Firebase Console -> Authentication -> Sign-in method.';
       }
       notify(
         'error',
@@ -528,6 +530,7 @@ export function LoginPage() {
                     onClick={() => {
                       setAuthMode('signup');
                       setAuthIntent('register');
+                      writeAuthIntent('register');
                       setConfirmPassword('');
                       setShowConfirmPassword(false);
                     }}

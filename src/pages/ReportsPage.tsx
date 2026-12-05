@@ -1764,32 +1764,32 @@ export default function ReportsPage() {
         </div>
 
         {/* Compact 2-Row Balanced 12-Column Filter Fields */}
-        <div className="p-2.5 space-y-2">
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2">
+        <div className="p-3 space-y-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2.5">
             <div className="col-span-2 sm:col-span-4 lg:col-span-4">
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
                 Search
               </label>
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Receipt #, SKU, product, supplier, customer, audit..."
-                  className="w-full h-8 pl-8 pr-2.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
+                  className="w-full h-8.5 pl-8.5 pr-3 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                 />
               </div>
             </div>
 
             <div className="col-span-1 sm:col-span-2 lg:col-span-2">
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
                 Date Range
               </label>
               <select
                 value={datePreset}
                 onChange={(e) => setDatePreset(e.target.value as DatePreset)}
-                className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                className="w-full h-8.5 px-2.5 text-xs font-medium border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
               >
                 <option value="today">Today</option>
                 <option value="yesterday">Yesterday</option>
@@ -1802,13 +1802,13 @@ export default function ReportsPage() {
             </div>
 
             <div className="col-span-1 sm:col-span-2 lg:col-span-3">
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
                 Branch
               </label>
               <select
                 value={branchFilter}
                 onChange={(e) => setBranchFilter(e.target.value)}
-                className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                className="w-full h-8.5 px-2.5 text-xs font-medium border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
               >
                 <option value="all">All Authorized Branches</option>
                 {authorizedBranches.map((b) => (
@@ -1820,13 +1820,13 @@ export default function ReportsPage() {
             </div>
 
             <div className="col-span-2 sm:col-span-4 lg:col-span-3">
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
                 Category
               </label>
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                className="w-full h-8.5 px-2.5 text-xs font-medium border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
               >
                 <option value="all">All Categories</option>
                 {categories.map((c) => (
@@ -1838,42 +1838,42 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2.5">
             {datePreset === 'custom' && (
               <>
                 <div className="col-span-1 sm:col-span-2 lg:col-span-2">
-                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
                     From
                   </label>
                   <input
                     type="date"
                     value={customStart}
                     onChange={(e) => setCustomStart(e.target.value)}
-                    className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="w-full h-8.5 px-2.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl font-mono bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
                 <div className="col-span-1 sm:col-span-2 lg:col-span-2">
-                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
                     To
                   </label>
                   <input
                     type="date"
                     value={customEnd}
                     onChange={(e) => setCustomEnd(e.target.value)}
-                    className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="w-full h-8.5 px-2.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl font-mono bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
               </>
             )}
 
             <div className={datePreset === 'custom' ? 'col-span-1 sm:col-span-2 lg:col-span-2' : 'col-span-1 sm:col-span-2 lg:col-span-4'}>
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
                 Staff
               </label>
               <select
                 value={cashierFilter}
                 onChange={(e) => setCashierFilter(e.target.value)}
-                className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                className="w-full h-8.5 px-2.5 text-xs font-medium border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
               >
                 <option value="all">All Staff Members</option>
                 {users.map((u) => (
@@ -1885,13 +1885,13 @@ export default function ReportsPage() {
             </div>
 
             <div className={datePreset === 'custom' ? 'col-span-1 sm:col-span-2 lg:col-span-3' : 'col-span-1 sm:col-span-2 lg:col-span-4'}>
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
                 Payment Method
               </label>
               <select
                 value={paymentMethodFilter}
                 onChange={(e) => setPaymentMethodFilter(e.target.value as 'all' | PaymentMethod)}
-                className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                className="w-full h-8.5 px-2.5 text-xs font-medium border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
               >
                 <option value="all">All Payment Methods</option>
                 <option value="cash">Cash</option>
@@ -1903,13 +1903,13 @@ export default function ReportsPage() {
             </div>
 
             <div className={datePreset === 'custom' ? 'col-span-2 sm:col-span-4 lg:col-span-3' : 'col-span-2 sm:col-span-4 lg:col-span-4'}>
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-0.5">
+              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
                 Record / Stock Status
               </label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-                className="w-full h-8 px-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100"
+                className="w-full h-8.5 px-2.5 text-xs font-medium border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
               >
                 <option value="all">All Statuses</option>
                 <option value="healthy_completed">Completed / Healthy Stock / Approved</option>
@@ -1935,10 +1935,10 @@ export default function ReportsPage() {
           className="space-y-3"
         >
           {/* 5-Column Consolidated Corporate KPI Strip with Period Swings */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
-            <div className="p-3.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Net Sales Revenue</p>
-              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+          <div className="api-glass-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#DAE4F2] dark:divide-slate-800">
+            <div className="p-4 hover:bg-[#E9EFF8]/50 dark:hover:bg-slate-800/30 transition-colors">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Net Sales Revenue</p>
+              <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={financialSummary.netRevenueMinor}
                   formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -1951,12 +1951,12 @@ export default function ReportsPage() {
                   suffix=""
                 />
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                 {financialSummary.salesCount} receipts · {financialSummary.refundsCount} refund(s)
               </p>
             </div>
-            <div className="p-3.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Gross Profit</p>
+            <div className="p-4 hover:bg-[#E9EFF8]/50 dark:hover:bg-slate-800/30 transition-colors">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Gross Profit</p>
               <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={financialSummary.grossProfitMinor}
@@ -1970,16 +1970,16 @@ export default function ReportsPage() {
                   suffix=""
                 />
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                 {financialSummary.grossMarginPct}% margin ex-tax
               </p>
             </div>
-            <div className="p-3.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Net Operating Result</p>
+            <div className="p-4 hover:bg-[#E9EFF8]/50 dark:hover:bg-slate-800/30 transition-colors">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Net Operating Result</p>
               <p
                 className={`text-xl font-bold font-mono tabular-nums mt-1 ${
                   financialSummary.netOperatingResultMinor >= 0
-                    ? 'text-slate-900 dark:text-slate-100'
+                    ? 'text-[#0F172A] dark:text-white'
                     : 'text-rose-700 dark:text-rose-400'
                 }`}
               >
@@ -1995,27 +1995,27 @@ export default function ReportsPage() {
                   suffix=""
                 />
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                 {formatMoney(financialSummary.expensesMinor, currency)} expenses
               </p>
             </div>
-            <div className="p-3.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Inventory Asset Value</p>
-              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+            <div className="p-4 hover:bg-[#E9EFF8]/50 dark:hover:bg-slate-800/30 transition-colors">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Inventory Asset Value</p>
+              <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={inventoryValuation.costValueMinor}
                   formatter={(v) => formatMoney(Math.round(v), currency)}
                 />
               </p>
-              <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-[#2546D0] dark:text-blue-400 font-semibold mt-1 font-mono tabular-nums">
                 {inventoryValuation.avgMarkupPct}% avg markup
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                 Retail {formatMoney(inventoryValuation.retailValueMinor, currency)}
               </p>
             </div>
-            <div className="p-3.5 hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Operational Attention</p>
+            <div className="p-4 hover:bg-[#E9EFF8]/50 dark:hover:bg-slate-800/30 transition-colors">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Operational Attention</p>
               <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={
@@ -2026,17 +2026,17 @@ export default function ReportsPage() {
                   formatter={(v) => Math.round(v).toLocaleString()}
                 />
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
                 {inventoryValuation.lowStockCount} low stock · {transferStats.inTransit} transfers
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                 {procurementAnalytics.pendingCount} pending PO(s)
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3.5">
+            <div className="lg:col-span-2 api-glass-card corp-card-hover p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
                 <div>
                   <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
@@ -2199,15 +2199,15 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4 flex flex-col justify-between">
+            <div className="api-glass-card corp-card-hover p-4 flex flex-col justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   Cross-Application Module Pulse
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mb-3">
                   Click any row to inspect detailed analytics
                 </p>
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-xs">
                   {[
                     {
                       label: 'POS Sales & Tax',
@@ -2270,13 +2270,13 @@ export default function ReportsPage() {
 
           {/* Branch Revenue Comparison + Payment Mix */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3.5">
+            <div className="lg:col-span-2 api-glass-card corp-card-hover p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                     Branch Revenue, Gross Profit &amp; Margin % ({currencyCode})
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     Side-by-side profitability across authorized locations
                   </p>
                 </div>
@@ -2325,31 +2325,31 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+            <div className="api-glass-card corp-card-hover p-4">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                 Payment Tender Breakdown
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+              <p className="text-xs text-slate-600 dark:text-slate-300 mb-3">
                 {filteredSales.length} receipts matched
               </p>
               <div className="space-y-2.5">
                 {paymentMethodAnalytics.length === 0 ? (
-                  <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <p className="py-12 text-center text-xs text-slate-600 dark:text-slate-300">
                     No receipts match the current filters.
                   </p>
                 ) : (
                   paymentMethodAnalytics.map((pm, idx) => (
                     <div key={pm.method} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-medium text-slate-800 dark:text-slate-200">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
                           {pm.label} ·{' '}
-                          <span className="text-slate-500 dark:text-slate-400 font-mono">{pm.count}</span>
+                          <span className="text-slate-600 dark:text-slate-300 font-mono">{pm.count}</span>
                         </span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                        <span className="font-mono tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                           {formatMoney(pm.amountMinor, currency)} ({pm.sharePct}%)
                         </span>
                       </div>
-                      <div className="h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div className="h-2 bg-[#E9EFF8] dark:bg-slate-800 rounded-full overflow-hidden">
                         <motion.div
                           initial={{ scaleX: 0 }}
                           animate={{ scaleX: 1 }}
@@ -2381,10 +2381,10 @@ export default function ReportsPage() {
           transition={{ duration: 0.18, ease: CORP_EASE }}
           className="space-y-3"
         >
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Receipts</p>
-              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+          <div className="api-glass-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-[#DAE4F2] dark:divide-slate-800">
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Receipts</p>
+              <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={financialSummary.salesCount}
                   formatter={(v) => Math.round(v).toLocaleString()}
@@ -2397,13 +2397,13 @@ export default function ReportsPage() {
                   suffix=""
                 />
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                 {financialSummary.totalItemsSold} units sold
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Gross Revenue</p>
-              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Gross Revenue</p>
+              <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={financialSummary.grossRevenueMinor}
                   formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -2420,9 +2420,9 @@ export default function ReportsPage() {
                 Net {formatMoney(financialSummary.netRevenueMinor, currency)}
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Avg Order Value</p>
-              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Avg Order Value</p>
+              <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={financialSummary.aovMinor}
                   formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -2435,38 +2435,38 @@ export default function ReportsPage() {
                   suffix=""
                 />
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                 {financialSummary.avgItemsPerSale} items / receipt
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Discounts Granted</p>
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Discounts Granted</p>
               <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={financialSummary.discountsMinor}
                   formatter={(v) => formatMoney(Math.round(v), currency)}
                 />
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
                 {financialSummary.discountRatePct}% of subtotal
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                 {taxLabel} ({taxInclusive ? 'Incl.' : 'Excl.'})
               </p>
-              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+              <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={financialSummary.taxMinor}
                   formatter={(v) => formatMoney(Math.round(v), currency)}
                 />
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
                 {financialSummary.refundsCount} refund(s)
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Gross Profit</p>
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Gross Profit</p>
               <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={financialSummary.grossProfitMinor}
@@ -2480,24 +2480,26 @@ export default function ReportsPage() {
                   suffix=""
                 />
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                 {financialSummary.grossMarginPct}% margin
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3.5">
+            <div className="lg:col-span-2 api-glass-card corp-card-hover p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                     Peak Shopping Hours &amp; Revenue Density
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     Hourly receipt volume (bars) vs revenue ({currencyCode} line)
                   </p>
                 </div>
-                <BarChart3 className="w-4 h-4 text-sky-600 dark:text-sky-400" />
+                <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-400">
+                  <BarChart3 className="w-4 h-4 hubnet-icon-swing" />
+                </span>
               </div>
               <div className="h-56">
                 <ResponsiveContainer width="100%" height="100%">
@@ -2541,12 +2543,12 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4 flex flex-col justify-between">
+            <div className="api-glass-card corp-card-hover p-4 flex flex-col justify-between">
               <div>
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   Payment Method Mix
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mb-3">
                   Tender share across {filteredSales.length} receipts
                 </p>
                 <div className="h-44 relative">
@@ -2577,29 +2579,29 @@ export default function ReportsPage() {
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-sm font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
+                    <span className="text-sm font-bold text-[#0F172A] dark:text-white font-mono tabular-nums">
                       {filteredSales.length}
                     </span>
-                    <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+                    <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
                       receipts
                     </span>
                   </div>
                 </div>
               </div>
-              <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className="space-y-2 pt-2 border-t border-[#DAE4F2] dark:border-slate-800">
                 {paymentMethodAnalytics.length === 0 ? (
-                  <p className="text-xs text-slate-500 dark:text-slate-400 text-center py-2">No sales in range.</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 text-center py-2">No sales in range.</p>
                 ) : (
                   paymentMethodAnalytics.map((pm) => (
                     <div key={pm.method} className="flex items-center justify-between text-xs">
-                      <span className="inline-flex items-center gap-2 font-medium text-slate-700 dark:text-slate-300">
+                      <span className="inline-flex items-center gap-2 font-semibold text-slate-700 dark:text-slate-200">
                         <span
                           className="w-2.5 h-2.5 rounded-sm shrink-0"
                           style={{ backgroundColor: pm.hex }}
                         />
                         {pm.label} ({pm.count})
                       </span>
-                      <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                      <span className="font-mono tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                         {formatMoney(pm.amountMinor, currency)} ({pm.sharePct}%)
                       </span>
                     </div>
@@ -2611,24 +2613,24 @@ export default function ReportsPage() {
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             {/* Top Customers */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <div className="api-glass-card overflow-hidden">
+              <div className="api-glass-header-strip px-4 py-2.5 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   Top Customers ({filteredCustomers.length})
                 </h3>
-                <span className="text-xs text-slate-500 dark:text-slate-400">Lifetime branch spend</span>
+                <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">Lifetime branch spend</span>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto text-xs">
+              <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 max-h-64 overflow-y-auto text-xs">
                 {filteredCustomers.length === 0 ? (
-                  <p className="py-8 text-center text-slate-500 dark:text-slate-400">
+                  <p className="py-8 text-center text-slate-600 dark:text-slate-300">
                     No customer profiles match the current filters.
                   </p>
                 ) : (
                   filteredCustomers.slice(0, 12).map((c) => (
-                    <div key={c.customerId} className="px-5 py-2.5 flex items-center justify-between">
+                    <div key={c.customerId} className="px-5 py-2.5 flex items-center justify-between hover:bg-[#E9EFF8]/60 dark:hover:bg-slate-800/40 transition-colors">
                       <div>
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">{c.fullName}</p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                        <p className="font-semibold text-[#0F172A] dark:text-slate-100">{c.fullName}</p>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">
                           {c.transactionCount} visit(s){c.phone ? ` · ${c.phone}` : ''}
                         </p>
                       </div>
@@ -2642,28 +2644,28 @@ export default function ReportsPage() {
             </div>
 
             {/* Customer Refunds Ledger */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <div className="api-glass-card overflow-hidden">
+              <div className="api-glass-header-strip px-4 py-2.5 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   Refunds &amp; Returns ({filteredRefunds.length})
                 </h3>
                 <span className="text-xs font-mono tabular-nums text-rose-700 dark:text-rose-400 font-semibold">
                   {formatMoney(financialSummary.refundsMinor, currency)}
                 </span>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto text-xs">
+              <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 max-h-64 overflow-y-auto text-xs">
                 {filteredRefunds.length === 0 ? (
-                  <p className="py-8 text-center text-slate-500 dark:text-slate-400">
+                  <p className="py-8 text-center text-slate-600 dark:text-slate-300">
                     No refunds match the current filters.
                   </p>
                 ) : (
                   filteredRefunds.slice(0, 15).map((r) => (
-                    <div key={r.refundId} className="px-5 py-2.5 flex items-center justify-between gap-2">
+                    <div key={r.refundId} className="px-5 py-2.5 flex items-center justify-between gap-2 hover:bg-[#E9EFF8]/60 dark:hover:bg-slate-800/40 transition-colors">
                       <div className="min-w-0">
-                        <p className="font-mono font-semibold text-slate-900 dark:text-slate-100 truncate">
+                        <p className="font-mono font-semibold text-[#0F172A] dark:text-slate-100 truncate">
                           {r.refundNumber} · {r.transactionNumber || r.saleId}
                         </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
                           {r.reason} · {r.refundMethod.replace('_', ' ')} · {r.status}
                         </p>
                       </div>
@@ -2678,16 +2680,16 @@ export default function ReportsPage() {
           </div>
 
           {/* Audited Sales Ledger */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <div className="api-glass-card overflow-hidden">
+            <div className="api-glass-header-strip px-4 py-2.5 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                 Audited Sales Ledger ({filteredSales.length})
               </h3>
-              <span className="text-xs text-slate-500 dark:text-slate-400">Showing latest 60 receipts</span>
+              <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">Showing latest 60 receipts</span>
             </div>
             <div className="overflow-x-auto max-h-[380px]">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-600 dark:text-slate-400">
+                <thead className="sticky top-0 api-glass-header-strip font-semibold text-slate-700 dark:text-slate-200 z-10">
                   <tr>
                     <th className="py-2.5 px-4">Receipt #</th>
                     <th className="py-2.5 px-4">Branch</th>
@@ -2700,26 +2702,26 @@ export default function ReportsPage() {
                     <th className="py-2.5 px-4 text-right">Timestamp</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                   {filteredSales.slice(0, 60).map((s) => (
-                    <tr key={s.saleId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <td className="py-2.5 px-4 font-mono font-semibold text-slate-900 dark:text-slate-100">
+                    <tr key={s.saleId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                      <td className="py-2.5 px-4 font-mono font-semibold text-[#0F172A] dark:text-slate-100">
                         {s.transactionNumber}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
+                      <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
                         {branchMap.get(s.branchId) || s.branchId}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                      <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200">
                         {s.cashierName || 'Staff'} ·{' '}
-                        <span className="text-slate-500 dark:text-slate-400">{s.customerName || 'Walk-in'}</span>
+                        <span className="text-slate-600 dark:text-slate-300">{s.customerName || 'Walk-in'}</span>
                       </td>
-                      <td className="py-2.5 px-4 capitalize text-slate-600 dark:text-slate-400">
+                      <td className="py-2.5 px-4 capitalize text-slate-700 dark:text-slate-300">
                         {s.paymentMethod.replace('_', ' ')} ·{' '}
                         <span
                           className={
                             s.saleStatus === 'completed'
-                              ? 'text-emerald-700 dark:text-emerald-400 font-medium'
-                              : 'text-amber-700 dark:text-amber-400 font-medium'
+                              ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                              : 'text-amber-700 dark:text-amber-400 font-semibold'
                           }
                         >
                           {s.saleStatus.replace('_', ' ')}
@@ -2731,20 +2733,20 @@ export default function ReportsPage() {
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-amber-700 dark:text-amber-400">
                         {formatMoney(s.discountMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                         {formatMoney(s.taxMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-[#0F172A] dark:text-slate-100">
                         {formatMoney(s.totalMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono text-slate-500 dark:text-slate-400">
+                      <td className="py-2.5 px-4 text-right font-mono text-slate-600 dark:text-slate-300 tabular-nums">
                         {formatDateTime(s.createdAt)}
                       </td>
                     </tr>
                   ))}
                   {filteredSales.length === 0 && (
                     <tr>
-                      <td colSpan={9} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                      <td colSpan={9} className="py-8 text-center text-slate-600 dark:text-slate-300">
                         No completed sales match the current filters.
                       </td>
                     </tr>
@@ -2767,20 +2769,22 @@ export default function ReportsPage() {
           className="space-y-3"
         >
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3.5">
+            <div className="api-glass-card corp-card-hover p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                     Category Sales Velocity
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     Estimated category revenue share from POS stock movements
                   </p>
                 </div>
-                <TrendingUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <span className="api-medallion w-8 h-8 text-emerald-600 dark:text-emerald-400">
+                  <TrendingUp className="w-4 h-4 hubnet-icon-swing" />
+                </span>
               </div>
               {categorySalesBreakdown.length === 0 ? (
-                <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                <p className="py-12 text-center text-xs text-slate-600 dark:text-slate-300">
                   No product sale movements recorded in this date range.
                 </p>
               ) : (
@@ -2790,15 +2794,15 @@ export default function ReportsPage() {
                       <div className="flex items-center justify-between text-xs">
                         <span className="font-semibold text-slate-800 dark:text-slate-200">
                           {cat.name} ·{' '}
-                          <span className="font-normal text-slate-500 dark:text-slate-400 font-mono">
+                          <span className="font-normal text-slate-600 dark:text-slate-300 font-mono">
                             {cat.units} units
                           </span>
                         </span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                        <span className="font-mono tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                           {formatMoney(cat.revenueMinor, currency)} ({cat.sharePct}%)
                         </span>
                       </div>
-                      <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div className="h-2 bg-[#E9EFF8] dark:bg-slate-800 rounded-full overflow-hidden">
                         <motion.div
                           initial={{ scaleX: 0 }}
                           animate={{ scaleX: 1 }}
@@ -2817,36 +2821,36 @@ export default function ReportsPage() {
               )}
             </div>
 
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <div className="api-glass-card corp-card-hover p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                     Slow-Moving / Zero-Sale Stocked SKUs ({slowMovingInventory.length})
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
                     Stocked items with zero POS sales in the selected window
                   </p>
                 </div>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-64 overflow-y-auto text-xs">
+              <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 max-h-64 overflow-y-auto text-xs">
                 {slowMovingInventory.length === 0 ? (
-                  <p className="py-10 text-center text-slate-500 dark:text-slate-400">
+                  <p className="py-10 text-center text-slate-600 dark:text-slate-300">
                     Every filtered stocked SKU recorded sales in this window.
                   </p>
                 ) : (
                   slowMovingInventory.map((item) => (
                     <div key={item.inventoryId} className="py-2.5 flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">{item.name}</p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">
+                        <p className="font-semibold text-[#0F172A] dark:text-slate-100 truncate">{item.name}</p>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono truncate">
                           {item.sku} · {item.branchLabel} · {item.quantityAvailable} on hand
                         </p>
                       </div>
                       <div className="text-right font-mono tabular-nums shrink-0">
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">
+                        <p className="font-semibold text-[#0F172A] dark:text-slate-100">
                           {formatMoney(item.tiedCapitalMinor, currency)}
                         </p>
-                        <p className="text-[11px] text-slate-400 dark:text-slate-500">cost tied</p>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">cost tied</p>
                       </div>
                     </div>
                   ))
@@ -2855,16 +2859,16 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <div className="api-glass-card overflow-hidden">
+            <div className="api-glass-header-strip px-4 py-2.5 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                 Top-Selling Products ({productSalesVelocity.length} SKUs sold)
               </h3>
-              <span className="text-xs text-slate-500 dark:text-slate-400">Ranked by estimated product revenue</span>
+              <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">Ranked by estimated product revenue</span>
             </div>
             <div className="overflow-x-auto max-h-[420px]">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-600 dark:text-slate-400">
+                <thead className="sticky top-0 api-glass-header-strip font-semibold text-slate-700 dark:text-slate-200 z-10">
                   <tr>
                     <th className="py-2.5 px-4">Product</th>
                     <th className="py-2.5 px-4">Category</th>
@@ -2874,26 +2878,26 @@ export default function ReportsPage() {
                     <th className="py-2.5 px-4 text-right">Est. Margin</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                   {productSalesVelocity.slice(0, 40).map((p) => {
                     const marginPct =
                       p.estRevenueMinor > 0
                         ? Math.round((p.estProfitMinor / p.estRevenueMinor) * 1000) / 10
                         : 0;
                     return (
-                      <tr key={p.productId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <tr key={p.productId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                         <td className="py-2.5 px-4">
-                          <p className="font-medium text-slate-900 dark:text-slate-100">{p.name}</p>
-                          <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">{p.sku}</p>
+                          <p className="font-semibold text-[#0F172A] dark:text-slate-100">{p.name}</p>
+                          <p className="text-[11px] font-mono text-slate-600 dark:text-slate-300">{p.sku}</p>
                         </td>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">{p.categoryName}</td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                        <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">{p.categoryName}</td>
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                           {p.unitsSold}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                           {formatMoney(p.estRevenueMinor, currency)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
                           {formatMoney(p.estCogsMinor, currency)}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
@@ -2904,7 +2908,7 @@ export default function ReportsPage() {
                   })}
                   {productSalesVelocity.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                      <td colSpan={6} className="py-8 text-center text-slate-600 dark:text-slate-300">
                         No product sales movements found for the current filters.
                       </td>
                     </tr>
@@ -2926,75 +2930,77 @@ export default function ReportsPage() {
           transition={{ duration: 0.18, ease: CORP_EASE }}
           className="space-y-3"
         >
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Units On Hand</p>
-              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+          <div className="api-glass-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#DAE4F2] dark:divide-slate-800">
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Units On Hand</p>
+              <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={inventoryValuation.totalUnits}
                   formatter={(v) => Math.round(v).toLocaleString()}
                 />
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
                 {inventoryValuation.totalSkus} SKU record(s)
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Cost Valuation</p>
-              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Cost Valuation</p>
+              <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={inventoryValuation.costValueMinor}
                   formatter={(v) => formatMoney(Math.round(v), currency)}
                 />
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Capital tied in stock</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">Capital tied in stock</p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Retail Valuation</p>
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Retail Valuation</p>
               <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={inventoryValuation.retailValueMinor}
                   formatter={(v) => formatMoney(Math.round(v), currency)}
                 />
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Gross selling potential</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1">Gross selling potential</p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Projected Retail Margin</p>
-              <p className="text-xl font-bold text-indigo-700 dark:text-indigo-400 font-mono tabular-nums mt-1">
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Projected Retail Margin</p>
+              <p className="text-xl font-bold text-[#2546D0] dark:text-blue-400 font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={inventoryValuation.projectedProfitMinor}
                   formatter={(v) => formatMoney(Math.round(v), currency)}
                 />
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
                 {inventoryValuation.avgMarkupPct}% avg markup
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Low / Out Alerts</p>
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Low / Out Alerts</p>
               <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={inventoryValuation.lowStockCount}
                   formatter={(v) => Math.round(v).toLocaleString()}
                 />
               </p>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
                 {inventoryValuation.outOfStockCount} out · {inventoryValuation.healthyCount} healthy
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3.5">
+            <div className="api-glass-card corp-card-hover p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                     Stock Valuation by Category ({currencyCode})
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">Cost value vs retail selling value</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">Cost value vs retail selling value</p>
                 </div>
-                <Layers className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+                <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-400">
+                  <Layers className="w-4 h-4 hubnet-icon-swing" />
+                </span>
               </div>
               <div className="h-60">
                 <ResponsiveContainer width="100%" height="100%">
@@ -3020,28 +3026,28 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <div className="api-glass-card corp-card-hover p-4">
               <div className="flex items-center justify-between mb-3">
                 <div>
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                     Period Stock Movement Summary
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 font-mono">
                     {filteredMovements.length} event(s) in date range
                   </p>
                 </div>
               </div>
               {stockMovementSummary.length === 0 ? (
-                <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                <p className="py-12 text-center text-xs text-slate-600 dark:text-slate-300">
                   No stock movements recorded in the selected date range.
                 </p>
               ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-60 overflow-y-auto">
+                <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-xs max-h-60 overflow-y-auto">
                   {stockMovementSummary.map((row) => (
                     <div key={row.type} className="py-2.5 flex items-center justify-between">
                       <div>
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">{row.label}</p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">{row.events} event(s)</p>
+                        <p className="font-semibold text-[#0F172A] dark:text-slate-100">{row.label}</p>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">{row.events} event(s)</p>
                       </div>
                       <span
                         className={`font-mono tabular-nums font-bold ${
@@ -3060,21 +3066,21 @@ export default function ReportsPage() {
           </div>
 
           {/* Inter-Branch Stock Transfers Report */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+          <div className="api-glass-card overflow-hidden">
+            <div className="api-glass-header-strip px-4 py-2.5 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <ArrowRightLeft className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                <ArrowRightLeft className="w-4 h-4 text-[#0E8692] dark:text-teal-400 hubnet-icon-swing" />
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   Inter-Branch Stock Transfers ({filteredTransfers.length})
                 </h3>
               </div>
-              <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
                 {transferStats.received} received · {transferStats.inTransit} active/pending
               </span>
             </div>
             <div className="overflow-x-auto max-h-64">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-600 dark:text-slate-400">
+                <thead className="sticky top-0 api-glass-header-strip font-semibold text-slate-700 dark:text-slate-200 z-10">
                   <tr>
                     <th className="py-2.5 px-4">Transfer #</th>
                     <th className="py-2.5 px-4">Origin &amp; Zone</th>
@@ -3084,51 +3090,51 @@ export default function ReportsPage() {
                     <th className="py-2.5 px-4 text-right">Created</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                   {filteredTransfers.slice(0, 30).map((tr) => (
-                    <tr key={tr.transferId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                      <td className="py-2.5 px-4 font-mono font-semibold text-slate-900 dark:text-slate-100">
+                    <tr key={tr.transferId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                      <td className="py-2.5 px-4 font-mono font-semibold text-[#0F172A] dark:text-slate-100">
                         <p>{tr.transferNumber}</p>
                         {tr.notes && (
-                          <p className="text-[11px] font-sans font-normal text-slate-500 dark:text-slate-400 truncate max-w-[160px]">
+                          <p className="text-[11px] font-sans font-normal text-slate-600 dark:text-slate-300 truncate max-w-[160px]">
                             {tr.notes}
                           </p>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                      <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200">
                         <p>{branchMap.get(tr.sourceBranchId) || tr.sourceBranchId}</p>
                         {tr.sourceLocation && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Zone: {tr.sourceLocation}</p>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300">Zone: {tr.sourceLocation}</p>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                      <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200">
                         <p className="truncate max-w-[190px]">
                           {tr.currentTransitLocation || '—'}
                         </p>
                         {tr.dispatchCarrier && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">
                             {tr.dispatchCarrier}
                             {tr.estimatedArrival ? ` · ETA ${tr.estimatedArrival}` : ''}
                           </p>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                      <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200">
                         <p>{branchMap.get(tr.destinationBranchId) || tr.destinationBranchId}</p>
                         {tr.destinationLocation && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Bin: {tr.destinationLocation}</p>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300">Bin: {tr.destinationLocation}</p>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 capitalize font-medium text-slate-800 dark:text-slate-200">
+                      <td className="py-2.5 px-4 capitalize font-semibold text-slate-800 dark:text-slate-200">
                         {tr.status.replace('_', ' ')}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono text-slate-500 dark:text-slate-400">
+                      <td className="py-2.5 px-4 text-right font-mono text-slate-600 dark:text-slate-300 tabular-nums">
                         {formatDateTime(tr.createdAt)}
                       </td>
                     </tr>
                   ))}
                   {filteredTransfers.length === 0 && (
                     <tr>
-                      <td colSpan={6} className="py-6 text-center text-slate-500 dark:text-slate-400">
+                      <td colSpan={6} className="py-6 text-center text-slate-600 dark:text-slate-300">
                         No inter-branch transfers match the current filters.
                       </td>
                     </tr>
@@ -3138,18 +3144,18 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-            <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <div className="api-glass-card overflow-hidden">
+            <div className="api-glass-header-strip px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                 Branch Inventory Valuation &amp; Margin Ledger ({filteredInventory.length} SKUs)
               </h3>
-              <span className="text-xs text-slate-500 dark:text-slate-400">
+              <span className="text-xs text-slate-600 dark:text-slate-300">
                 Use the Record / Stock Status filter above to isolate low or out-of-stock SKUs
               </span>
             </div>
             <div className="overflow-x-auto max-h-[420px]">
               <table className="w-full text-left border-collapse">
-                <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                <thead className="sticky top-0 api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200 z-10">
                   <tr>
                     <th className="py-2.5 px-4">Product</th>
                     <th className="py-2.5 px-4">Branch</th>
@@ -3160,7 +3166,7 @@ export default function ReportsPage() {
                     <th className="py-2.5 px-4 text-right">Potential Profit</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-xs">
                   {filteredInventory.slice(0, 120).map((inv) => {
                     const prod = productMap.get(inv.productId);
                     const costVal = Math.max(0, inv.quantityAvailable) * inv.costPriceMinor;
@@ -3170,15 +3176,15 @@ export default function ReportsPage() {
                     const isLow = inv.quantityAvailable <= inv.reorderLevel;
 
                     return (
-                      <tr key={inv.inventoryId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <tr key={inv.inventoryId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                         <td className="py-2.5 px-4">
-                          <p className="font-medium text-slate-900 dark:text-slate-100">{prod?.name || inv.productId}</p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">{prod?.sku}</p>
+                          <p className="font-semibold text-[#0F172A] dark:text-slate-100">{prod?.name || inv.productId}</p>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">{prod?.sku}</p>
                         </td>
-                        <td className="py-2.5 px-4 text-slate-600 dark:text-slate-400">
+                        <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
                           <p>{branchMap.get(inv.branchId) || inv.branchId}</p>
                           {inv.storageLocation && (
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">Bin: {inv.storageLocation}</p>
+                            <p className="text-[11px] text-slate-600 dark:text-slate-300">Bin: {inv.storageLocation}</p>
                           )}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
@@ -3200,7 +3206,7 @@ export default function ReportsPage() {
                         <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                           {formatMoney(costVal, currency)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                           {formatMoney(retailVal, currency)}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">
@@ -3211,7 +3217,7 @@ export default function ReportsPage() {
                   })}
                   {filteredInventory.length === 0 && (
                     <tr>
-                      <td colSpan={7} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                      <td colSpan={7} className="py-8 text-center text-slate-600 dark:text-slate-300">
                         No inventory records match the current filters.
                       </td>
                     </tr>
@@ -3233,10 +3239,10 @@ export default function ReportsPage() {
           transition={{ duration: 0.18, ease: CORP_EASE }}
           className="space-y-3"
         >
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Net Sales Revenue</p>
-              <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-1">
+          <div className="api-glass-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#DAE4F2] dark:divide-slate-800">
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Net Sales Revenue</p>
+              <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
                 <AnimatedCounter
                   value={financialSummary.netRevenueMinor}
                   formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -3248,10 +3254,10 @@ export default function ReportsPage() {
                   previous={prevFinancialSummary.netRevenueMinor}
                 />
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">After customer refunds</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">After customer refunds</p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Gross Margin</p>
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Gross Margin</p>
               <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
                 {financialSummary.grossMarginPct}%
               </p>
@@ -3261,12 +3267,12 @@ export default function ReportsPage() {
                   previous={prevFinancialSummary.grossProfitMinor}
                 />
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                 {formatMoney(financialSummary.grossProfitMinor, currency)} profit ex-tax
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Expense Ratio</p>
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Expense Ratio</p>
               <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
                 {financialSummary.expenseRatioPct}%
               </p>
@@ -3277,12 +3283,12 @@ export default function ReportsPage() {
                   inverse
                 />
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                 {formatMoney(financialSummary.expensesMinor, currency)} spend
               </p>
             </div>
-            <div className="p-3.5">
-              <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Net Operating Result</p>
+            <div className="p-4">
+              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Net Operating Result</p>
               <p
                 className={`text-xl font-bold font-mono tabular-nums mt-1 ${
                   financialSummary.netOperatingResultMinor >= 0
@@ -3301,18 +3307,18 @@ export default function ReportsPage() {
                   previous={prevFinancialSummary.netOperatingResultMinor}
                 />
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono tabular-nums">
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
                 {financialSummary.netMarginPct}% net operating margin
               </p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-3.5">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display mb-1">
+            <div className="lg:col-span-2 api-glass-card corp-card-hover p-4">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display mb-1">
                 Revenue vs COGS &amp; Operating Expenses
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">Period profitability comparison</p>
+              <p className="text-xs text-slate-600 dark:text-slate-300 mb-4">Period profitability comparison</p>
               <div className="h-64">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={timelineSeries}>
@@ -3363,15 +3369,15 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-lg shadow-[0_1px_2px_rgba(15,23,42,0.04)] dark:shadow-none p-4">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 font-display mb-1">
+            <div className="api-glass-card corp-card-hover p-4">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display mb-1">
                 Expenses by Category
               </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mb-4 font-mono">
+              <p className="text-xs text-slate-600 dark:text-slate-300 mb-4 font-mono">
                 {filteredExpenses.length} voucher(s) matched
               </p>
               {expenseByCategory.length === 0 ? (
-                <p className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                <p className="py-12 text-center text-xs text-slate-600 dark:text-slate-300">
                   No expenses match the current filters.
                 </p>
               ) : (
@@ -3382,11 +3388,11 @@ export default function ReportsPage() {
                         <span className="font-semibold text-slate-800 dark:text-slate-200">
                           {ex.category} ({ex.count})
                         </span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                        <span className="font-mono tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                           {formatMoney(ex.amountMinor, currency)} ({ex.sharePct}%)
                         </span>
                       </div>
-                      <div className="h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                      <div className="h-2 bg-[#E9EFF8] dark:bg-slate-800 rounded-full overflow-hidden">
                         <motion.div
                           initial={{ scaleX: 0 }}
                           animate={{ scaleX: 1 }}
@@ -3407,23 +3413,23 @@ export default function ReportsPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 space-y-2.5">
-              <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
-                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            <div className="api-glass-card p-4 space-y-2.5">
+              <div className="border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   Income, Cost &amp; Net Operating Statement
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                   Separates Gross Revenue, Refunds, {taxLabel} (
                   {taxInclusive ? 'extracted from selling price' : 'added at checkout'}), COGS, and Expenses.
                 </p>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+              <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-xs">
                 {[
-                  ['Gross Sales Revenue', financialSummary.grossRevenueMinor, 'text-slate-900 dark:text-slate-100'],
+                  ['Gross Sales Revenue', financialSummary.grossRevenueMinor, 'text-[#0F172A] dark:text-slate-100'],
                   ['Less: Customer Refunds Processed', -financialSummary.refundsMinor, 'text-rose-700 dark:text-rose-400'],
-                  ['Net Sales Revenue', financialSummary.netRevenueMinor, 'text-slate-900 dark:text-slate-100 font-semibold'],
-                  [`Less: Tax Liability (${taxLabel})`, -financialSummary.taxMinor, 'text-slate-600 dark:text-slate-400'],
-                  ['Less: Cost of Goods Sold (COGS)', -financialSummary.cogsMinor, 'text-slate-600 dark:text-slate-400'],
+                  ['Net Sales Revenue', financialSummary.netRevenueMinor, 'text-[#0F172A] dark:text-slate-100 font-semibold'],
+                  [`Less: Tax Liability (${taxLabel})`, -financialSummary.taxMinor, 'text-slate-600 dark:text-slate-300'],
+                  ['Less: Cost of Goods Sold (COGS)', -financialSummary.cogsMinor, 'text-slate-600 dark:text-slate-300'],
                   [
                     'Gross Profit (Net Revenue − Tax − COGS)',
                     financialSummary.grossProfitMinor,
@@ -3433,11 +3439,11 @@ export default function ReportsPage() {
                   [
                     'Net Operating Result',
                     financialSummary.netOperatingResultMinor,
-                    'text-slate-900 dark:text-slate-100 font-bold text-sm',
+                    'text-[#0F172A] dark:text-white font-bold text-sm',
                   ],
                 ].map(([label, val, cls]) => (
                   <div key={String(label)} className="py-2.5 flex items-center justify-between">
-                    <span className="text-slate-700 dark:text-slate-300">{label}</span>
+                    <span className="text-slate-700 dark:text-slate-200">{label}</span>
                     <span className={`font-mono tabular-nums ${cls}`}>
                       {formatMoney(Number(val), currency)}
                     </span>
@@ -3446,16 +3452,16 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <div className="api-glass-card overflow-hidden">
+              <div className="api-glass-header-strip px-4 py-2.5 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   Cash Register Shift Reconciliation ({filteredCashSessions.length})
                 </h3>
-                <span className="text-xs text-slate-500 dark:text-slate-400">Expected vs actual close</span>
+                <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">Expected vs actual close</span>
               </div>
               <div className="overflow-x-auto max-h-80">
                 <table className="w-full text-left border-collapse text-xs">
-                  <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 font-semibold text-slate-600 dark:text-slate-400">
+                  <thead className="sticky top-0 api-glass-header-strip font-semibold text-slate-700 dark:text-slate-200 z-10">
                     <tr>
                       <th className="py-2 px-4">Cashier · Branch</th>
                       <th className="py-2 px-4">Status</th>
@@ -3464,18 +3470,18 @@ export default function ReportsPage() {
                       <th className="py-2 px-4 text-right">Variance</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                     {filteredCashSessions.slice(0, 25).map((cs) => {
                       const diff = cs.differenceMinor || 0;
                       return (
-                        <tr key={cs.sessionId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <tr key={cs.sessionId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                           <td className="py-2.5 px-4">
-                            <p className="font-medium text-slate-900 dark:text-slate-100">{cs.cashierName || cs.cashierId}</p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <p className="font-semibold text-[#0F172A] dark:text-slate-100">{cs.cashierName || cs.cashierId}</p>
+                            <p className="text-[11px] text-slate-600 dark:text-slate-300">
                               {branchMap.get(cs.branchId) || cs.branchId}
                             </p>
                           </td>
-                          <td className="py-2.5 px-4 capitalize text-slate-700 dark:text-slate-300">{cs.status}</td>
+                          <td className="py-2.5 px-4 capitalize text-slate-700 dark:text-slate-200">{cs.status}</td>
                           <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                             <div>{formatMoney(cs.expectedClosingBalanceMinor, currency)}</div>
                             {cs.cashWithdrawalsMinor > 0 && (
@@ -3505,7 +3511,7 @@ export default function ReportsPage() {
                     })}
                     {filteredCashSessions.length === 0 && (
                       <tr>
-                        <td colSpan={5} className="py-8 text-center text-slate-500 dark:text-slate-400">
+                        <td colSpan={5} className="py-8 text-center text-slate-600 dark:text-slate-300">
                           No cash shifts match the current filters.
                         </td>
                       </tr>
@@ -3529,19 +3535,19 @@ export default function ReportsPage() {
         >
         <FeatureGate feature="advanced_analytics">
           <div className="space-y-3">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <div className="api-glass-card overflow-hidden">
+              <div className="api-glass-header-strip px-4 py-2.5 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   Branch Performance Comparison
                 </h3>
-                <span className="text-xs text-slate-500 dark:text-slate-400 font-mono">
+                <span className="text-xs text-slate-600 dark:text-slate-300 font-mono">
                   {branchPerformance.length} authorized branch(es)
                 </span>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 font-semibold text-slate-600 dark:text-slate-400">
+                    <tr className="api-glass-header-strip font-semibold text-slate-700 dark:text-slate-200">
                       <th className="py-2.5 px-4">Branch</th>
                       <th className="py-2.5 px-4 text-right">Sales</th>
                       <th className="py-2.5 px-4 text-right">Avg Basket</th>
@@ -3552,10 +3558,10 @@ export default function ReportsPage() {
                       <th className="py-2.5 px-4 text-right">Net Operating</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                     {branchPerformance.map((bp) => (
-                      <tr key={bp.branchId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                        <td className="py-2.5 px-4 font-semibold text-slate-900 dark:text-slate-100">{bp.branchName}</td>
+                      <tr key={bp.branchId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                        <td className="py-2.5 px-4 font-semibold text-[#0F172A] dark:text-slate-100">{bp.branchName}</td>
                         <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">{bp.txCount}</td>
                         <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                           {formatMoney(bp.avgBasketMinor, currency)}
@@ -3572,7 +3578,7 @@ export default function ReportsPage() {
                         <td className="py-2.5 px-4 text-right font-mono tabular-nums text-rose-700 dark:text-rose-400">
                           {formatMoney(bp.expensesMinor, currency)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100">
+                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-[#0F172A] dark:text-slate-100">
                           {formatMoney(bp.netOperatingMinor, currency)}
                         </td>
                       </tr>
@@ -3583,13 +3589,13 @@ export default function ReportsPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5">
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100 mb-3">
+              <div className="api-glass-card corp-card-hover p-4">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display mb-3">
                   Cashier Productivity &amp; Shift Variance
                 </h3>
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-72 overflow-y-auto">
+                <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-xs max-h-72 overflow-y-auto">
                   {cashierPerformance.length === 0 ? (
-                    <p className="py-6 text-center text-slate-500 dark:text-slate-400">
+                    <p className="py-6 text-center text-slate-600 dark:text-slate-300">
                       No cashier sales or shift activity in range.
                     </p>
                   ) : (
@@ -3598,14 +3604,14 @@ export default function ReportsPage() {
                       return (
                         <div key={c.uid} className="py-2.5 flex items-center justify-between gap-2">
                           <div>
-                            <p className="font-semibold text-slate-900 dark:text-slate-100">{c.name}</p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                            <p className="font-semibold text-[#0F172A] dark:text-slate-100">{c.name}</p>
+                            <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono tabular-nums">
                               {c.count} txns · Avg {formatMoney(avgTicket, currency)} ·{' '}
                               {c.shiftsClosed} closed shift(s)
                             </p>
                           </div>
                           <div className="text-right font-mono tabular-nums">
-                            <p className="font-semibold text-slate-900 dark:text-slate-100">
+                            <p className="font-semibold text-[#0F172A] dark:text-slate-100">
                               {formatMoney(c.totalMinor, currency)}
                             </p>
                             {c.shiftsClosed > 0 && (
@@ -3628,47 +3634,47 @@ export default function ReportsPage() {
                 </div>
               </div>
 
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-4">
+              <div className="api-glass-card corp-card-hover p-4 space-y-4">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                     Procurement &amp; Supplier Spend
                   </h3>
-                  <span className="text-xs font-mono text-slate-500 dark:text-slate-400">
+                  <span className="text-xs font-mono text-slate-600 dark:text-slate-300">
                     {suppliers.length} suppliers
                   </span>
                 </div>
-                <div className="grid grid-cols-3 divide-x divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-lg text-xs">
+                <div className="grid grid-cols-3 divide-x divide-[#DAE4F2] dark:divide-slate-800 border border-[#CBD8EA] dark:border-slate-700 bg-[#F8FAFE] dark:bg-[#0A1120] rounded-xl text-xs">
                   <div className="p-3">
-                    <p className="text-slate-500 dark:text-slate-400">POs in Range</p>
-                    <p className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-0.5">
+                    <p className="text-slate-600 dark:text-slate-300">POs in Range</p>
+                    <p className="text-base font-bold font-mono tabular-nums text-[#0F172A] dark:text-white mt-0.5">
                       {procurementAnalytics.totalCount}
                     </p>
                   </div>
                   <div className="p-3">
-                    <p className="text-slate-500 dark:text-slate-400">Total Spend</p>
-                    <p className="text-base font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100 mt-0.5">
+                    <p className="text-slate-600 dark:text-slate-300">Total Spend</p>
+                    <p className="text-base font-bold font-mono tabular-nums text-[#0F172A] dark:text-white mt-0.5">
                       {formatMoney(procurementAnalytics.totalPoValueMinor, currency)}
                     </p>
                   </div>
                   <div className="p-3">
-                    <p className="text-slate-500 dark:text-slate-400">Pending POs</p>
+                    <p className="text-slate-600 dark:text-slate-300">Pending POs</p>
                     <p className="text-base font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
                       {procurementAnalytics.pendingCount}
                     </p>
                   </div>
                 </div>
-                <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-xs">
                   {procurementAnalytics.topSuppliers.length === 0 ? (
-                    <p className="py-4 text-center text-slate-500 dark:text-slate-400">
+                    <p className="py-4 text-center text-slate-600 dark:text-slate-300">
                       No purchase orders match the current filters.
                     </p>
                   ) : (
                     procurementAnalytics.topSuppliers.map((sup) => (
                       <div key={sup.name} className="py-2 flex items-center justify-between">
-                        <span className="font-medium text-slate-800 dark:text-slate-200">
+                        <span className="font-semibold text-slate-800 dark:text-slate-200">
                           {sup.name} ({sup.count} POs)
                         </span>
-                        <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                        <span className="font-mono tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                           {formatMoney(sup.totalMinor, currency)}
                         </span>
                       </div>
@@ -3678,32 +3684,34 @@ export default function ReportsPage() {
               </div>
             </div>
 
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
+            <div className="api-glass-card p-4">
               <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                  <span className="api-medallion w-7 h-7 text-emerald-600 dark:text-emerald-400">
+                    <ShieldCheck className="w-4 h-4 hubnet-icon-swing" />
+                  </span>
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                     Recent Security &amp; Operations Audit Trail ({filteredAuditLogs.length})
                   </h3>
                 </div>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs max-h-64 overflow-y-auto">
+              <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-xs max-h-64 overflow-y-auto">
                 {filteredAuditLogs.length === 0 ? (
-                  <p className="py-6 text-center text-slate-500 dark:text-slate-400">
+                  <p className="py-6 text-center text-slate-600 dark:text-slate-300">
                     No audit events match the current filters.
                   </p>
                 ) : (
                   filteredAuditLogs.slice(0, 20).map((log) => (
                     <div key={log.logId} className="py-2 space-y-0.5">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                        <span className="font-mono font-semibold text-[#0F172A] dark:text-slate-100">
                           {log.action} · {log.resourceType}
                         </span>
-                        <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500">
+                        <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                           {formatDateTime(log.createdAt)}
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
                         {log.details || `${log.resourceType}:${log.resourceId}`}
                       </p>
                     </div>
@@ -3728,30 +3736,30 @@ export default function ReportsPage() {
           <FeatureGate feature="custom_reports">
             <div className="space-y-3">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-                <div className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2.5">
+                <div className="lg:col-span-8 api-glass-card p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAE4F2] dark:border-slate-800 pb-2.5">
                     <div>
-                      <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                      <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                         Custom Report Builder
                       </h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                      <p className="text-xs text-slate-600 dark:text-slate-300">
                         Choose a live dataset, select columns, set sort order, and export to CSV or PDF.
                       </p>
                     </div>
-                    <span className="text-xs font-mono tabular-nums text-indigo-700 dark:text-indigo-400 font-semibold">
+                    <span className="text-xs font-mono tabular-nums text-[#2546D0] dark:text-blue-400 font-semibold">
                       {customBuiltReport.rows.length} row(s)
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                         Source Dataset
                       </label>
                       <select
                         value={customDataset}
                         onChange={(e) => handleCustomDatasetChange(e.target.value as CustomReportDataset)}
-                        className="w-full h-8 px-2.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                        className="w-full h-8.5 px-2.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                       >
                         {(Object.keys(CUSTOM_DATASET_SCHEMAS) as CustomReportDataset[]).map((key) => (
                           <option key={key} value={key}>
@@ -3761,13 +3769,13 @@ export default function ReportsPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                         Sort By Column
                       </label>
                       <select
                         value={customSortBy}
                         onChange={(e) => setCustomSortBy(e.target.value)}
-                        className="w-full h-8 px-2.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                        className="w-full h-8.5 px-2.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                       >
                         {CUSTOM_DATASET_SCHEMAS[customDataset].columns.map((col) => (
                           <option key={col.key} value={col.key}>
@@ -3777,13 +3785,13 @@ export default function ReportsPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
                         Direction
                       </label>
                       <select
                         value={customSortDir}
                         onChange={(e) => setCustomSortDir(e.target.value as 'asc' | 'desc')}
-                        className="w-full h-8 px-2.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                        className="w-full h-8.5 px-2.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                       >
                         <option value="desc">Descending (High → Low)</option>
                         <option value="asc">Ascending (Low → High)</option>
@@ -3792,7 +3800,7 @@ export default function ReportsPage() {
                   </div>
 
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                    <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
                       Visible Columns
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -3801,10 +3809,10 @@ export default function ReportsPage() {
                         return (
                           <label
                             key={col.key}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs cursor-pointer select-none transition-colors ${
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs cursor-pointer select-none transition-colors ${
                               checked
-                                ? 'bg-indigo-50 dark:bg-indigo-950/50 border-indigo-200 dark:border-indigo-800 text-indigo-800 dark:text-indigo-200 font-medium'
-                                : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
+                                ? 'bg-[#DCE6FF] dark:bg-blue-950/60 border-[#2546D0]/40 dark:border-blue-500/40 text-[#1C36AD] dark:text-blue-200 font-semibold'
+                                : 'bg-[#F8FAFE] dark:bg-[#0A1120] border-[#CBD8EA] dark:border-slate-700 text-slate-700 dark:text-slate-300'
                             }`}
                           >
                             <input
@@ -3819,7 +3827,7 @@ export default function ReportsPage() {
                                     : [...prev, col.key]
                                 );
                               }}
-                              className="accent-indigo-600"
+                              className="accent-[#2546D0]"
                             />
                             {col.label}
                           </label>
@@ -3828,35 +3836,35 @@ export default function ReportsPage() {
                     </div>
                   </div>
 
-                  <form onSubmit={(e) => void handleSaveCustomTemplate(e)} className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <form onSubmit={(e) => void handleSaveCustomTemplate(e)} className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#DAE4F2] dark:border-slate-800">
                     <input
                       type="text"
                       required
                       value={customTemplateName}
                       onChange={(e) => setCustomTemplateName(e.target.value)}
                       placeholder="Template name (e.g., Weekly High-Value Accra Sales)"
-                      className="flex-1 min-w-[220px] h-8 px-3 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      className="flex-1 min-w-[220px] h-8.5 px-3 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                     />
                     <button
                       type="submit"
                       disabled={savingTemplate}
-                      className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
                     >
-                      <Save className="w-3.5 h-3.5" />
+                      <Save className="w-3.5 h-3.5 hubnet-icon-swing" />
                       {savingTemplate ? 'Saving...' : 'Save Template'}
                     </button>
                   </form>
                 </div>
 
-                <div className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-2.5">
-                  <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-                    <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100 uppercase tracking-wide">
+                <div className="lg:col-span-4 api-glass-card p-4 space-y-2.5">
+                  <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-2">
+                    <h4 className="text-xs font-bold text-[#0F172A] dark:text-white uppercase tracking-wide">
                       Saved Report Templates ({customReports.length})
                     </h4>
                   </div>
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto text-xs">
+                  <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 max-h-56 overflow-y-auto text-xs">
                     {customReports.length === 0 ? (
-                      <p className="py-6 text-center text-slate-500 dark:text-slate-400">
+                      <p className="py-6 text-center text-slate-600 dark:text-slate-300">
                         No saved templates yet.
                       </p>
                     ) : (
@@ -3871,12 +3879,12 @@ export default function ReportsPage() {
                               setCustomSortDir(tpl.sortDirection);
                               notify('info', 'Template Loaded', `Applied "${tpl.name}".`);
                             }}
-                            className="text-left min-w-0 flex-1 hover:text-indigo-600 dark:hover:text-indigo-400"
+                            className="text-left min-w-0 flex-1 hover:text-[#2546D0] dark:hover:text-blue-400 transition-colors"
                           >
-                            <p className="font-semibold text-slate-900 dark:text-slate-100 truncate">
+                            <p className="font-semibold text-[#0F172A] dark:text-slate-100 truncate">
                               {tpl.name}
                             </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <p className="text-[11px] text-slate-600 dark:text-slate-300">
                               {CUSTOM_DATASET_SCHEMAS[tpl.dataset]?.label || tpl.dataset} · {tpl.selectedColumns.length} cols
                             </p>
                           </button>
@@ -3884,9 +3892,9 @@ export default function ReportsPage() {
                             type="button"
                             onClick={() => void deleteCustomReportTemplate(tpl.reportId)}
                             title="Delete template"
-                            className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400"
+                            className="p-1.5 rounded-xl text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5 hubnet-icon-swing" />
                           </button>
                         </div>
                       ))
@@ -3895,18 +3903,18 @@ export default function ReportsPage() {
                 </div>
               </div>
 
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-                <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                  <h4 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+              <div className="api-glass-card overflow-hidden">
+                <div className="api-glass-header-strip px-4 py-2.5 flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-[#0F172A] dark:text-white font-display">
                     {customBuiltReport.title}
                   </h4>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                  <span className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">
                     Showing top {Math.min(100, customBuiltReport.rows.length)} of {customBuiltReport.rows.length}
                   </span>
                 </div>
                 <div className="overflow-x-auto max-h-[420px]">
                   <table className="w-full text-left border-collapse text-xs">
-                    <thead className="sticky top-0 bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 font-semibold">
+                    <thead className="sticky top-0 api-glass-header-strip text-slate-700 dark:text-slate-200 font-semibold z-10">
                       <tr>
                         {customBuiltReport.columns.map((col) => (
                           <th
@@ -3918,9 +3926,9 @@ export default function ReportsPage() {
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                       {customBuiltReport.rows.slice(0, 100).map((row, idx) => (
-                        <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                        <tr key={idx} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                           {row.map((cell, cIdx) => {
                             const isNum = customBuiltReport.columns[cIdx]?.numeric;
                             return (
@@ -3942,7 +3950,7 @@ export default function ReportsPage() {
                         <tr>
                           <td
                             colSpan={customBuiltReport.columns.length}
-                            className="py-8 text-center text-slate-500 dark:text-slate-400"
+                            className="py-8 text-center text-slate-600 dark:text-slate-300"
                           >
                             No records match the current report filters.
                           </td>

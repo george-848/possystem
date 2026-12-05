@@ -47,7 +47,7 @@ const TRANSIT_CHECKPOINT_PRESETS = [
 ];
 
 export default function TransfersPage() {
-  const { organization, branches, authorizedBranches, activeBranchId, hasPermission } = useAuth();
+  const { organization, branches, authorizedBranches, activeBranchId, hasPermission, canAccessBranch } = useAuth();
   const { stockTransfers, products, branchInventory } = useData();
   const { notify } = useToast();
 
@@ -288,8 +288,12 @@ export default function TransfersPage() {
         { receivedQuantity: number; damagedQuantity: number; destinationLocation: string }
       > = {};
       for (const it of items) {
+        const remaining = Math.max(
+          0,
+          it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0)
+        );
         nextInputs[it.itemId] = {
-          receivedQuantity: it.requestedQuantity,
+          receivedQuantity: remaining,
           damagedQuantity: 0,
           destinationLocation: it.destinationLocation || defaultDestLoc,
         };
@@ -380,7 +384,12 @@ export default function TransfersPage() {
   const handleConfirmReceive = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!organization || !activeTransfer) return;
+    let totalNow = 0;
     for (const it of transferItems) {
+      const remaining = Math.max(
+        0,
+        it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0)
+      );
       const rec = receiptInputs[it.itemId] || {
         receivedQuantity: 0,
         damagedQuantity: 0,
@@ -390,14 +399,19 @@ export default function TransfersPage() {
         notify('error', 'Invalid Quantities', 'Quantities cannot be negative.');
         return;
       }
-      if (rec.receivedQuantity + rec.damagedQuantity > it.requestedQuantity) {
+      if (rec.receivedQuantity + rec.damagedQuantity > remaining) {
         notify(
           'error',
-          'Quantity Exceeds Dispatched',
-          `${it.productName}: received + damaged cannot exceed ${it.requestedQuantity}.`
+          'Quantity Exceeds Remaining',
+          `${it.productName}: received + damaged cannot exceed remaining quantity (${remaining}).`
         );
         return;
       }
+      totalNow += rec.receivedQuantity + rec.damagedQuantity;
+    }
+    if (totalNow <= 0) {
+      notify('error', 'No Quantities Entered', 'Enter at least 1 received or damaged unit to confirm receipt.');
+      return;
     }
 
     setSubmitting(true);
@@ -407,15 +421,21 @@ export default function TransfersPage() {
         organizationId: organization.organizationId,
         action: 'receive',
         destinationLocation: receiveDestLocation.trim() || undefined,
-        receipts: transferItems.map((it) => ({
-          itemId: it.itemId,
-          receivedQuantity: receiptInputs[it.itemId]?.receivedQuantity ?? it.requestedQuantity,
-          damagedQuantity: receiptInputs[it.itemId]?.damagedQuantity ?? 0,
-          destinationLocation:
-            receiptInputs[it.itemId]?.destinationLocation?.trim() ||
-            receiveDestLocation.trim() ||
-            undefined,
-        })),
+        receipts: transferItems.map((it) => {
+          const remaining = Math.max(
+            0,
+            it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0)
+          );
+          return {
+            itemId: it.itemId,
+            receivedQuantity: receiptInputs[it.itemId]?.receivedQuantity ?? remaining,
+            damagedQuantity: receiptInputs[it.itemId]?.damagedQuantity ?? 0,
+            destinationLocation:
+              receiptInputs[it.itemId]?.destinationLocation?.trim() ||
+              receiveDestLocation.trim() ||
+              undefined,
+          };
+        }),
       });
       notify(
         'success',
@@ -521,76 +541,81 @@ export default function TransfersPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
-            Inter-Branch Stock Transfers &amp; Locations
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Track pick-up zones, live transit checkpoints, carriers, and destination put-away bins across branches.
-          </p>
+        <div className="flex items-center gap-3">
+          <div className="api-medallion w-10 h-10 shrink-0">
+            <ArrowLeftRight className="w-5 h-5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
+              Inter-Branch Stock Transfers &amp; Locations
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+              Track pick-up zones, live transit checkpoints, carriers, and destination put-away bins across branches.
+            </p>
+          </div>
         </div>
         {canTransfer && (
           <button
             type="button"
             onClick={openCreateModal}
             disabled={branches.length < 2 || activeProducts.length === 0}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
             New Stock Transfer
           </button>
         )}
       </div>
 
       {branches.length < 2 && (
-        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/70 rounded-lg p-3 text-xs text-amber-800 dark:text-amber-300">
+        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/70 rounded-xl p-3.5 text-xs text-amber-800 dark:text-amber-300">
           Register at least two active branches in Administration &rarr; Branches to create inter-branch stock transfers.
         </div>
       )}
 
       {/* KPI Summary Band */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
-        <div className="p-3">
-          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Total Transfers</p>
-          <p className="text-lg font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-0.5">
+      <div className="api-glass-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 sm:divide-x divide-[#DAE4F2] dark:divide-slate-800">
+        <div className="p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Total Transfers</p>
+          <p className="text-lg font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-0.5">
             {transferStats.total}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">All recorded routes</p>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">All recorded routes</p>
         </div>
-        <div className="p-3">
-          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Pending / Staged</p>
+        <div className="p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Pending / Staged</p>
           <p className="text-lg font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-0.5">
             {transferStats.awaitingDispatch}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Draft, approval, or staged</p>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Draft, approval, or staged</p>
         </div>
-        <div className="p-3">
-          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">In Transit</p>
-          <p className="text-lg font-bold text-indigo-700 dark:text-indigo-400 font-mono tabular-nums mt-0.5">
+        <div className="p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">In Transit</p>
+          <p className="text-lg font-bold text-[#2546D0] dark:text-blue-400 font-mono tabular-nums mt-0.5">
             {transferStats.inTransit}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Active dispatches &amp; partial</p>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Active dispatches &amp; partial</p>
         </div>
-        <div className="p-3">
-          <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Completed Receipts</p>
+        <div className="p-3.5">
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">Completed Receipts</p>
           <p className="text-lg font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-0.5">
             {transferStats.completed}
           </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Verified into destination bin</p>
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">Verified into destination bin</p>
         </div>
       </div>
 
       {/* Location & Route Filter Toolbar */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-2">
+      <div className="api-glass-card p-3.5 space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2">
           <div className="lg:col-span-5 relative">
-            <Search className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search transfer #, branch, city, zone/bin, checkpoint, carrier..."
-              className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
+              className="w-full pl-8 pr-3 py-2 text-xs bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
             />
           </div>
 
@@ -601,7 +626,7 @@ export default function TransfersPage() {
                 setBranchFilter(e.target.value);
                 if (e.target.value === 'all') setDirectionFilter('all');
               }}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+              className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
             >
               <option value="all">All Branch Locations</option>
               {branches.map((b) => (
@@ -618,7 +643,7 @@ export default function TransfersPage() {
               value={directionFilter}
               disabled={branchFilter === 'all'}
               onChange={(e) => setDirectionFilter(e.target.value as TransferDirectionFilter)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 disabled:text-slate-400 dark:disabled:text-slate-500"
+              className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:opacity-50 focus:outline-none focus:border-[#2546D0]"
             >
               <option value="all">All Routes</option>
               <option value="outbound">Outbound From</option>
@@ -630,7 +655,7 @@ export default function TransfersPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+              className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
             >
               <option value="all">All Statuses</option>
               <option value="draft">Draft</option>
@@ -645,19 +670,19 @@ export default function TransfersPage() {
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
           <span>
-            Showing <strong className="font-mono text-slate-800 dark:text-slate-200">{filteredTransfers.length}</strong>{' '}
-            of <strong className="font-mono text-slate-800 dark:text-slate-200">{stockTransfers.length}</strong>{' '}
+            Showing <strong className="font-mono text-[#0F172A] dark:text-slate-200">{filteredTransfers.length}</strong>{' '}
+            of <strong className="font-mono text-[#0F172A] dark:text-slate-200">{stockTransfers.length}</strong>{' '}
             transfer route(s)
           </span>
           {hasActiveFilters && (
             <button
               type="button"
               onClick={resetFilters}
-              className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#2546D0] dark:text-blue-400 hover:underline whitespace-nowrap"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <RotateCcw className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 hubnet-icon-swing" />
               Reset Location Filters
             </button>
           )}
@@ -665,24 +690,24 @@ export default function TransfersPage() {
       </div>
 
       {/* Transfers Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+      <div className="api-glass-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                <th className="py-2.5 px-4">Transfer #</th>
-                <th className="py-2.5 px-4">Origin Location</th>
-                <th className="py-2.5 px-4">Transit &amp; Carrier</th>
-                <th className="py-2.5 px-4">Destination Location</th>
-                <th className="py-2.5 px-4">Status</th>
-                <th className="py-2.5 px-4 text-right">Actions</th>
+              <tr className="border-b border-[#DAE4F2] dark:border-slate-800 api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <th className="py-3 px-4">Transfer #</th>
+                <th className="py-3 px-4">Origin Location</th>
+                <th className="py-3 px-4">Transit &amp; Carrier</th>
+                <th className="py-3 px-4">Destination Location</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+            <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-sm">
               {filteredTransfers.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-slate-500 dark:text-slate-400">
-                    <ArrowLeftRight className="w-8 h-8 mx-auto text-sky-400 dark:text-sky-500 mb-2" />
+                    <ArrowLeftRight className="w-8 h-8 mx-auto text-[#0E8692] dark:text-teal-400 mb-2 hubnet-icon-swing-idle" />
                     No stock transfers match the selected location filters.
                   </td>
                 </tr>
@@ -690,9 +715,9 @@ export default function TransfersPage() {
                 filteredTransfers.map((trf) => {
                   const route = buildTransferRouteSummary(trf, branchesById);
                   return (
-                    <tr key={trf.transferId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 align-top">
-                      <td className="py-2.5 px-4">
-                        <p className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                    <tr key={trf.transferId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors align-top">
+                      <td className="py-3 px-4">
+                        <p className="font-mono font-semibold text-[#0F172A] dark:text-slate-100">
                           {trf.transferNumber}
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
@@ -705,8 +730,8 @@ export default function TransfersPage() {
                         )}
                       </td>
 
-                      <td className="py-2.5 px-4">
-                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      <td className="py-3 px-4">
+                        <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
                           {route.originBranchLabel}
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
@@ -719,7 +744,7 @@ export default function TransfersPage() {
 
                       <td className="py-3 px-4 max-w-[240px]">
                         <p className="text-xs font-medium text-slate-800 dark:text-slate-200 flex items-start gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0 mt-0.5" />
+                          <MapPin className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 shrink-0 mt-0.5 hubnet-icon-swing" />
                           <span>{route.transitCheckpoint}</span>
                         </p>
                         {(trf.dispatchCarrier || trf.estimatedArrival) && (
@@ -731,8 +756,8 @@ export default function TransfersPage() {
                         )}
                       </td>
 
-                      <td className="py-2.5 px-4">
-                        <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                      <td className="py-3 px-4">
+                        <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
                           {route.destinationBranchLabel}
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
@@ -743,7 +768,7 @@ export default function TransfersPage() {
                         </p>
                       </td>
 
-                      <td className="py-2.5 px-4">
+                      <td className="py-3 px-4">
                         <span className={`text-xs font-semibold capitalize ${statusTone(trf.status)}`}>
                           {trf.status.replace('_', ' ')}
                         </span>
@@ -754,25 +779,25 @@ export default function TransfersPage() {
                           <button
                             type="button"
                             onClick={() => void openInspectModal(trf, false)}
-                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            className="api-pill-btn p-1.5 text-slate-700 dark:text-slate-200"
                             title="Inspect transfer items & route"
                           >
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5 hubnet-icon-swing" />
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleOpenWaybill(trf)}
-                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                            className="api-pill-btn p-1.5 text-slate-700 dark:text-slate-200"
                             title="Print transfer waybill / manifest"
                           >
-                            <Printer className="w-3.5 h-3.5" />
+                            <Printer className="w-3.5 h-3.5 hubnet-icon-swing" />
                           </button>
                           {trf.status === 'draft' && canTransfer && (
                             <button
                               type="button"
                               disabled={submitting}
                               onClick={() => void handleTransition(trf, 'submit')}
-                              className="px-2.5 py-1 rounded-lg bg-slate-800 dark:bg-slate-700 text-white text-xs font-medium whitespace-nowrap"
+                              className="px-2.5 py-1 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold whitespace-nowrap"
                             >
                               Submit
                             </button>
@@ -783,30 +808,30 @@ export default function TransfersPage() {
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => void handleTransition(trf, 'approve')}
-                                className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                                className="p-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700"
                                 title="Approve"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <CheckCircle2 className="w-3.5 h-3.5 hubnet-icon-swing" />
                               </button>
                               <button
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => void handleTransition(trf, 'reject')}
-                                className="p-1.5 rounded-lg bg-rose-600 text-white hover:bg-rose-700"
+                                className="p-1.5 rounded-xl bg-rose-600 text-white hover:bg-rose-700"
                                 title="Reject"
                               >
-                                <XCircle className="w-3.5 h-3.5" />
+                                <XCircle className="w-3.5 h-3.5 hubnet-icon-swing" />
                               </button>
                             </>
                           )}
-                          {trf.status === 'approved' && canTransfer && (
+                          {trf.status === 'approved' && canTransfer && canAccessBranch(trf.sourceBranchId) && (
                             <button
                               type="button"
                               disabled={submitting}
                               onClick={() => openLocationModal(trf, 'dispatch')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold whitespace-nowrap"
                             >
-                              <Send className="w-3 h-3" />
+                              <Send className="w-3 h-3 hubnet-icon-swing" />
                               Dispatch
                             </button>
                           )}
@@ -817,20 +842,22 @@ export default function TransfersPage() {
                                   type="button"
                                   disabled={submitting}
                                   onClick={() => openLocationModal(trf, 'update_location')}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-800 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-xs font-medium whitespace-nowrap"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50 dark:bg-indigo-950/50 text-[#2546D0] dark:text-blue-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-xs font-medium whitespace-nowrap"
                                   title="Update live transit checkpoint & carrier"
                                 >
-                                  <Navigation className="w-3 h-3" />
+                                  <Navigation className="w-3 h-3 hubnet-icon-swing" />
                                   Track
                                 </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void openInspectModal(trf, true)}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
-                                >
-                                  <PackageCheck className="w-3.5 h-3.5" />
-                                  Receive
-                                </button>
+                                {canAccessBranch(trf.destinationBranchId) && (
+                                  <button
+                                    type="button"
+                                    onClick={() => void openInspectModal(trf, true)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
+                                  >
+                                    <PackageCheck className="w-3.5 h-3.5 hubnet-icon-swing" />
+                                    Receive
+                                  </button>
+                                )}
                               </>
                             )}
                         </div>
@@ -846,21 +873,26 @@ export default function TransfersPage() {
 
       {/* Create Transfer Modal */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 dark:bg-slate-950/75 p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-3xl w-full p-6 shadow-xl max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 mb-4">
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  Create Inter-Branch Stock Transfer
-                </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Specify origin pick-up zone, destination put-away bin, and dispatch logistics.
-                </p>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3.5 mb-4">
+              <div className="flex items-center gap-2.5">
+                <span className="api-medallion w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
+                  <ArrowLeftRight className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
+                    Create Inter-Branch Stock Transfer
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Specify origin pick-up zone, destination put-away bin, and dispatch logistics.
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="p-1 text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
+                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -868,8 +900,8 @@ export default function TransfersPage() {
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               {/* Origin Card */}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 bg-slate-50/60 dark:bg-slate-800/40 space-y-2.5">
-                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <div className="border border-[#DAE4F2] dark:border-slate-800 rounded-xl p-3.5 bg-[#F8FAFE] dark:bg-[#0A1120] space-y-2.5">
+                <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-200">
                   Origin (Source Location)
                 </p>
                 <div>
@@ -879,7 +911,7 @@ export default function TransfersPage() {
                   <select
                     value={sourceBranchId}
                     onChange={(e) => handleSourceBranchChange(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0D1629] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                   >
                     {authorizedBranches.map((b) => (
                       <option key={b.branchId} value={b.branchId}>
@@ -903,7 +935,7 @@ export default function TransfersPage() {
                     value={sourceLocation}
                     onChange={(e) => setSourceLocation(e.target.value)}
                     placeholder="e.g., Main Warehouse · Bay 2"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0D1629] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#2546D0]"
                   />
                   <datalist id="create-source-zones">
                     {sourceStorageZones.map((zone) => (
@@ -914,8 +946,8 @@ export default function TransfersPage() {
               </div>
 
               {/* Destination Card */}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 bg-slate-50/60 dark:bg-slate-800/40 space-y-2.5">
-                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <div className="border border-[#DAE4F2] dark:border-slate-800 rounded-xl p-3.5 bg-[#F8FAFE] dark:bg-[#0A1120] space-y-2.5">
+                <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-200">
                   Destination (Receiving Location)
                 </p>
                 <div>
@@ -925,7 +957,7 @@ export default function TransfersPage() {
                   <select
                     value={destinationBranchId}
                     onChange={(e) => handleDestinationBranchChange(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0D1629] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                   >
                     {branches
                       .filter((b) => b.branchId !== sourceBranchId && b.status === 'active')
@@ -952,7 +984,7 @@ export default function TransfersPage() {
                     value={destinationLocation}
                     onChange={(e) => setDestinationLocation(e.target.value)}
                     placeholder="e.g., Receiving Dock · Aisle B1"
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0D1629] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#2546D0]"
                   />
                   <datalist id="create-dest-zones">
                     {destinationStorageZones.map((zone) => (
@@ -974,7 +1006,7 @@ export default function TransfersPage() {
                   value={dispatchCarrier}
                   onChange={(e) => setDispatchCarrier(e.target.value)}
                   placeholder="e.g., Internal Van #2 · Kojo"
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
               <div>
@@ -987,7 +1019,7 @@ export default function TransfersPage() {
                   value={estimatedArrival}
                   onChange={(e) => setEstimatedArrival(e.target.value)}
                   placeholder="e.g., Today 16:30"
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
               <div>
@@ -998,14 +1030,14 @@ export default function TransfersPage() {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Replenishment reason or manifest ref"
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
             </div>
 
-            <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden mb-5">
-              <div className="bg-slate-50 dark:bg-slate-950/60 px-3 py-2 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">Transfer Items</span>
+            <div className="border border-[#DAE4F2] dark:border-slate-800 rounded-xl overflow-hidden mb-5">
+              <div className="api-glass-header-strip px-3.5 py-2.5 border-b border-[#DAE4F2] dark:border-slate-800 flex items-center justify-between">
+                <span className="text-xs font-semibold text-[#0F172A] dark:text-slate-200">Transfer Items</span>
                 <button
                   type="button"
                   onClick={() => {
@@ -1017,12 +1049,12 @@ export default function TransfersPage() {
                       ]);
                     }
                   }}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2546D0] dark:text-blue-400 hover:underline"
                 >
-                  <Plus className="w-3.5 h-3.5" /> Add Item
+                  <Plus className="w-3.5 h-3.5 hubnet-icon-swing" /> Add Item
                 </button>
               </div>
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 bg-white dark:bg-[#0D1629]">
                 {lines.map((line, idx) => {
                   const invRec = inventoryRecordMap.get(`${sourceBranchId}_${line.productId}`);
                   const avail = invRec?.quantityAvailable ?? 0;
@@ -1030,8 +1062,8 @@ export default function TransfersPage() {
                   return (
                     <div key={idx} className="p-3 grid grid-cols-12 gap-2 items-end">
                       <div className="col-span-7">
-                        <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">
-                          Product (Avail: <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">{avail}</span>
+                        <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
+                          Product (Avail: <span className="font-mono font-semibold text-[#0F172A] dark:text-slate-200">{avail}</span>
                           {currentBin ? ` · Bin: ${currentBin}` : ''})
                         </label>
                         <select
@@ -1047,7 +1079,7 @@ export default function TransfersPage() {
                               )
                             );
                           }}
-                          className="w-full px-2.5 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                          className="w-full px-2.5 py-1.5 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                         >
                           {activeProducts.map((p) => (
                             <option key={p.productId} value={p.productId}>
@@ -1057,7 +1089,7 @@ export default function TransfersPage() {
                         </select>
                       </div>
                       <div className="col-span-4">
-                        <label className="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Quantity</label>
+                        <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">Quantity</label>
                         <input
                           type="number"
                           min={1}
@@ -1074,14 +1106,14 @@ export default function TransfersPage() {
                               )
                             )
                           }
-                          className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg font-mono"
+                          className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl font-mono focus:outline-none focus:border-[#2546D0]"
                         />
                       </div>
                       <div className="col-span-1 flex justify-end">
                         <button
                           type="button"
                           onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
-                          className="p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                          className="p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1092,11 +1124,11 @@ export default function TransfersPage() {
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3">
+            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#DAE4F2] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="api-pill-btn px-4 py-2 text-xs font-semibold"
               >
                 Cancel
               </button>
@@ -1104,7 +1136,7 @@ export default function TransfersPage() {
                 type="button"
                 disabled={submitting}
                 onClick={() => void handleCreateTransfer(false)}
-                className="px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-600 text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-100"
               >
                 Save Draft
               </button>
@@ -1112,7 +1144,7 @@ export default function TransfersPage() {
                 type="button"
                 disabled={submitting}
                 onClick={() => void handleCreateTransfer(true)}
-                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors"
               >
                 Submit for Approval
               </button>
@@ -1123,21 +1155,23 @@ export default function TransfersPage() {
 
       {/* Dispatch / Live Transit Location Checkpoint Modal */}
       {locationModalTransfer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleSaveLocationOrDispatch(e)}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full p-6 shadow-xl space-y-4"
+            className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4"
           >
-            <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <Truck className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <div className="flex items-start justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="api-medallion w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
+                  <Truck className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                </span>
                 <div>
-                  <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                     {locationModalMode === 'dispatch'
                       ? `Confirm Dispatch Location — ${locationModalTransfer.transferNumber}`
                       : `Update Transit Location — ${locationModalTransfer.transferNumber}`}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
                     {branchNameMap.get(locationModalTransfer.sourceBranchId)} &rarr;{' '}
                     {branchNameMap.get(locationModalTransfer.destinationBranchId)}
                   </p>
@@ -1146,14 +1180,14 @@ export default function TransfersPage() {
               <button
                 type="button"
                 onClick={() => setLocationModalTransfer(null)}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {locationModalMode === 'dispatch' && (
-              <div className="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 rounded-lg px-3 py-2 text-xs text-indigo-900 dark:text-indigo-200">
+              <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 rounded-xl px-3.5 py-2.5 text-xs text-blue-950 dark:text-blue-200">
                 Dispatching deducts stock from{' '}
                 <strong>{branchNameMap.get(locationModalTransfer.sourceBranchId)}</strong> and marks the shipment as In Transit.
               </div>
@@ -1170,7 +1204,7 @@ export default function TransfersPage() {
                   value={locFormSource}
                   onChange={(e) => setLocFormSource(e.target.value)}
                   disabled={locationModalMode === 'update_location'}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 disabled:text-slate-500"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 disabled:bg-[#F8FAFE] dark:disabled:bg-slate-800/50 disabled:text-slate-500 focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
               <div>
@@ -1182,7 +1216,7 @@ export default function TransfersPage() {
                   maxLength={120}
                   value={locFormDest}
                   onChange={(e) => setLocFormDest(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
             </div>
@@ -1198,7 +1232,7 @@ export default function TransfersPage() {
                 value={locFormTransit}
                 onChange={(e) => setLocFormTransit(e.target.value)}
                 placeholder="e.g., Nkawkaw Transit Checkpoint · En Route to Kumasi"
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
               />
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {TRANSIT_CHECKPOINT_PRESETS.map((preset) => (
@@ -1206,7 +1240,7 @@ export default function TransfersPage() {
                     key={preset}
                     type="button"
                     onClick={() => setLocFormTransit(preset)}
-                    className="px-2 py-1 text-[11px] rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
+                    className="api-pill-btn px-2.5 py-1 text-[11px]"
                   >
                     {preset}
                   </button>
@@ -1225,7 +1259,7 @@ export default function TransfersPage() {
                   value={locFormCarrier}
                   onChange={(e) => setLocFormCarrier(e.target.value)}
                   placeholder="Driver / Van / Waybill Ref"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
               <div>
@@ -1238,7 +1272,7 @@ export default function TransfersPage() {
                   value={locFormEta}
                   onChange={(e) => setLocFormEta(e.target.value)}
                   placeholder="e.g., Today 17:00"
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
             </div>
@@ -1253,24 +1287,24 @@ export default function TransfersPage() {
                 value={locFormNotes}
                 onChange={(e) => setLocFormNotes(e.target.value)}
                 placeholder="Optional seal number or route remarks"
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
               />
             </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2">
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setLocationModalTransfer(null)}
-                className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="api-pill-btn px-4 py-2 text-xs font-semibold"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={submitting}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
               >
-                <Send className="w-3.5 h-3.5" />
+                <Send className="w-3.5 h-3.5 hubnet-icon-swing" />
                 {submitting
                   ? 'Saving...'
                   : locationModalMode === 'dispatch'
@@ -1284,14 +1318,14 @@ export default function TransfersPage() {
 
       {/* Inspect / Receive Modal */}
       {activeTransfer && activeRouteSummary && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-3xl w-full p-6 shadow-xl max-h-[92vh] overflow-y-auto">
-            <div className="flex items-start justify-between mb-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div className="flex items-start justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3.5 mb-4">
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 font-mono">
+                <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-mono">
                   {activeTransfer.transferNumber}
                 </h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   Created {formatDateTime(activeTransfer.createdAt)}
                 </p>
               </div>
@@ -1304,21 +1338,21 @@ export default function TransfersPage() {
                 <button
                   type="button"
                   onClick={() => void handleOpenWaybill(activeTransfer, transferItems)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="api-pill-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold"
                 >
-                  <Printer className="w-3.5 h-3.5" />
+                  <Printer className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                   Waybill
                 </button>
               </div>
             </div>
 
             {/* 3-Stage Location Route Banner */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-slate-50 dark:bg-slate-950/60 border border-slate-200 dark:border-slate-800 rounded-lg p-3.5 text-xs">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#DAE4F2] dark:border-slate-800 rounded-xl p-3.5 text-xs">
               <div>
-                <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                   1. Origin Pick-Up
                 </p>
-                <p className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                <p className="font-semibold text-[#0F172A] dark:text-slate-100 mt-0.5">
                   {activeRouteSummary.originBranchLabel}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1329,12 +1363,12 @@ export default function TransfersPage() {
                 </p>
               </div>
 
-              <div className="md:border-l md:border-r border-slate-200 dark:border-slate-800 md:px-3">
-                <p className="text-[11px] font-semibold text-indigo-700 dark:text-indigo-400 flex items-center gap-1">
+              <div className="md:border-l md:border-r border-[#DAE4F2] dark:border-slate-800 md:px-3">
+                <p className="text-[11px] font-semibold text-[#2546D0] dark:text-blue-400 flex items-center gap-1">
                   <ArrowRight className="w-3 h-3" />
                   2. Transit Checkpoint
                 </p>
-                <p className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                <p className="font-semibold text-[#0F172A] dark:text-slate-100 mt-0.5">
                   {activeRouteSummary.transitCheckpoint}
                 </p>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-mono">
@@ -1349,7 +1383,7 @@ export default function TransfersPage() {
                 <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                   3. Destination Put-Away
                 </p>
-                <p className="font-semibold text-slate-900 dark:text-slate-100 mt-0.5">
+                <p className="font-semibold text-[#0F172A] dark:text-slate-100 mt-0.5">
                   {activeRouteSummary.destinationBranchLabel}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1364,7 +1398,7 @@ export default function TransfersPage() {
 
             <form onSubmit={(e) => void handleConfirmReceive(e)}>
               {receiveMode && (
-                <div className="mb-4 p-3 rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/60 dark:bg-emerald-950/30">
+                <div className="mb-4 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30">
                   <label className="block text-xs font-semibold text-emerald-950 dark:text-emerald-300 mb-1">
                     Confirm Destination Put-Away Storage Zone / Bin (Applied to Destination Inventory)
                   </label>
@@ -1385,7 +1419,7 @@ export default function TransfersPage() {
                       });
                     }}
                     placeholder="e.g., Main Sales Floor or Backroom Shelf C2"
-                    className="w-full px-3 py-2 text-sm border border-emerald-200 dark:border-emerald-800 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                    className="w-full px-3 py-2 text-sm border border-emerald-300 dark:border-emerald-800 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
                   />
                   <datalist id="receive-dest-zones">
                     {getBranchStorageLocations(
@@ -1397,19 +1431,19 @@ export default function TransfersPage() {
                 </div>
               )}
 
-              <div className="overflow-x-auto mb-5">
+              <div className="overflow-x-auto border border-[#DAE4F2] dark:border-slate-800 rounded-xl mb-5">
                 <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
-                      <th className="py-2">Product</th>
-                      <th className="py-2">Origin Bin</th>
-                      <th className="py-2">Target Bin</th>
-                      <th className="py-2 text-right">Dispatched</th>
-                      <th className="py-2 text-right">Received Good</th>
-                      <th className="py-2 text-right">Damaged / Short</th>
+                  <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#DAE4F2] dark:border-slate-800 text-xs">
+                    <tr>
+                      <th className="py-2.5 px-3 font-semibold">Product</th>
+                      <th className="py-2.5 px-3 font-semibold">Origin Bin</th>
+                      <th className="py-2.5 px-3 font-semibold">Target Bin</th>
+                      <th className="py-2.5 px-3 font-semibold text-right">Dispatched</th>
+                      <th className="py-2.5 px-3 font-semibold text-right">Received Good</th>
+                      <th className="py-2.5 px-3 font-semibold text-right">Damaged / Short</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+                  <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-xs bg-white dark:bg-[#0D1629]">
                     {transferItems.map((it) => {
                       const input = receiptInputs[it.itemId] || {
                         receivedQuantity: it.receivedQuantity,
@@ -1418,14 +1452,14 @@ export default function TransfersPage() {
                           it.destinationLocation || activeRouteSummary.destinationZone,
                       };
                       return (
-                        <tr key={it.itemId}>
-                          <td className="py-2.5 font-medium text-slate-900 dark:text-slate-100">
+                        <tr key={it.itemId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                          <td className="py-2.5 px-3 font-medium text-[#0F172A] dark:text-slate-100">
                             {it.productName}
                           </td>
-                          <td className="py-2.5 text-slate-600 dark:text-slate-400">
+                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
                             {it.sourceLocation || activeRouteSummary.originZone}
                           </td>
-                          <td className="py-2.5 text-slate-600 dark:text-slate-400">
+                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
                             {receiveMode ? (
                               <input
                                 type="text"
@@ -1441,21 +1475,26 @@ export default function TransfersPage() {
                                     },
                                   }))
                                 }
-                                className="w-32 px-2 py-1 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                                className="w-32 px-2 py-1 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                               />
                             ) : (
                               it.destinationLocation || activeRouteSummary.destinationZone
                             )}
                           </td>
-                          <td className="py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
+                          <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
                             {it.requestedQuantity}
+                            {receiveMode && (it.receivedQuantity > 0 || it.damagedQuantity > 0) && (
+                              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                                rem: {Math.max(0, it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0))}
+                              </span>
+                            )}
                           </td>
-                          <td className="py-2.5 text-right font-mono text-slate-900 dark:text-slate-100">
+                          <td className="py-2.5 px-3 text-right font-mono text-[#0F172A] dark:text-slate-100">
                             {receiveMode ? (
                               <input
                                 type="number"
                                 min={0}
-                                max={it.requestedQuantity}
+                                max={Math.max(0, it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0))}
                                 value={input.receivedQuantity}
                                 onChange={(e) =>
                                   setReceiptInputs((prev) => ({
@@ -1466,18 +1505,18 @@ export default function TransfersPage() {
                                     },
                                   }))
                                 }
-                                className="w-20 px-2 py-1 text-right border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                                className="w-20 px-2 py-1 text-right border border-[#CBD8EA] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                               />
                             ) : (
                               it.receivedQuantity
                             )}
                           </td>
-                          <td className="py-2.5 text-right font-mono text-slate-900 dark:text-slate-100">
+                          <td className="py-2.5 px-3 text-right font-mono text-[#0F172A] dark:text-slate-100">
                             {receiveMode ? (
                               <input
                                 type="number"
                                 min={0}
-                                max={it.requestedQuantity}
+                                max={Math.max(0, it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0))}
                                 value={input.damagedQuantity}
                                 onChange={(e) =>
                                   setReceiptInputs((prev) => ({
@@ -1488,7 +1527,7 @@ export default function TransfersPage() {
                                     },
                                   }))
                                 }
-                                className="w-20 px-2 py-1 text-right border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                                className="w-20 px-2 py-1 text-right border border-[#CBD8EA] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                               />
                             ) : (
                               it.damagedQuantity
@@ -1501,11 +1540,11 @@ export default function TransfersPage() {
                 </table>
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#DAE4F2] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setActiveTransfer(null)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="api-pill-btn px-4 py-2 text-xs font-semibold"
                 >
                   Close
                 </button>
@@ -1516,7 +1555,7 @@ export default function TransfersPage() {
                       type="button"
                       disabled={submitting}
                       onClick={() => void handleTransition(activeTransfer, 'cancel')}
-                      className="px-4 py-2 rounded-lg border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-400 text-xs font-medium hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                      className="px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-400 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                     >
                       Cancel Transfer
                     </button>
@@ -1532,9 +1571,9 @@ export default function TransfersPage() {
                         setActiveTransfer(null);
                         openLocationModal(target, 'update_location');
                       }}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-800 dark:text-indigo-300 text-xs font-semibold hover:bg-indigo-100 dark:hover:bg-indigo-950/70"
+                      className="api-pill-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#2546D0] dark:text-blue-400"
                     >
-                      <Navigation className="w-3.5 h-3.5" />
+                      <Navigation className="w-3.5 h-3.5 hubnet-icon-swing" />
                       Update Transit Location
                     </button>
                   )}
@@ -1542,7 +1581,7 @@ export default function TransfersPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors"
                   >
                     {submitting ? 'Receiving...' : 'Confirm Receipt Into Destination Stock'}
                   </button>

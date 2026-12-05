@@ -1498,26 +1498,26 @@ export function InventoryPage() {
 
       {/* Stock Adjustment Modal */}
       {showAdjust && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleAdjustSubmit(e)}
             className="api-glass-card rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-400">
                   <Boxes className="w-4 h-4 hubnet-icon-swing" />
                 </span>
-                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   Adjust Branch Inventory
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAdjust(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-white/10 transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 hubnet-icon-swing" />
               </button>
             </div>
 
@@ -1648,7 +1648,7 @@ export function InventoryPage() {
       {/* Bulk Stock Adjustment Modal */}
       {showBulkAdjust && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4"
           onClick={() => !bulkSaving && setShowBulkAdjust(false)}
         >
           <form
@@ -1657,16 +1657,16 @@ export function InventoryPage() {
             className="api-glass-card rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
           >
             {/* Header */}
-            <div className="api-glass-header-strip flex items-center justify-between px-5 py-3.5">
+            <div className="api-glass-header-strip flex items-center justify-between px-5 py-3.5 border-b border-[#DAE4F2] dark:border-slate-800">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-400 shrink-0">
                   <Layers className="w-4 h-4 hubnet-icon-swing" />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white truncate">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display truncate">
                     Bulk Stock Adjustment — {activeBranch?.branchName} ({activeBranch?.branchCode})
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                     Adjust stock levels and reorder thresholds across multiple products in a single audit batch
                   </p>
                 </div>
@@ -1675,34 +1675,34 @@ export function InventoryPage() {
                 type="button"
                 disabled={bulkSaving}
                 onClick={() => setShowBulkAdjust(false)}
-                className="p-1.5 text-slate-400 hover:text-[#1E293B] dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-white/10"
+                className="p-1.5 text-slate-400 hover:text-[#0F172A] dark:hover:text-white rounded-xl hover:bg-[#E9EFF8] dark:hover:bg-white/10 transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 hubnet-icon-swing" />
               </button>
             </div>
 
             {/* Toolbar & Audit Reason */}
-            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-3">
+            <div className="px-5 py-3.5 border-b border-[#DAE4F2] dark:border-slate-800 bg-white/80 dark:bg-[#0D162B]/80 space-y-3">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
                 <div className="lg:col-span-5 flex flex-wrap items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => handleBulkLoadSubset('low')}
-                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-amber-200 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/70"
+                    className="px-2.5 py-1.5 text-xs font-semibold rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/70 transition-colors"
                   >
                     Add Low-Stock ({stockStats.lowCount})
                   </button>
                   <button
                     type="button"
                     onClick={() => handleBulkLoadSubset('filtered')}
-                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+                    className="api-pill-btn text-xs font-semibold text-[#0F172A] dark:text-slate-200"
                   >
                     Add Filtered ({currentBranchStock.length})
                   </button>
                   <button
                     type="button"
                     onClick={() => setBulkRows([])}
-                    className="px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
+                    className="api-pill-btn text-xs font-semibold text-slate-600 dark:text-slate-300"
                   >
                     Clear List
                   </button>
@@ -1991,7 +1991,7 @@ export function InventoryPage() {
       {/* Log Stock Batch & Expiry Modal */}
       {showBatchModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4"
           onClick={() => !savingBatch && setShowBatchModal(false)}
         >
           <form
@@ -1999,12 +1999,12 @@ export function InventoryPage() {
             onClick={(e) => e.stopPropagation()}
             className="api-glass-card rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="api-medallion w-8 h-8 text-amber-600 dark:text-amber-400">
-                  <CalendarClock className="w-4 h-4" />
+                  <CalendarClock className="w-4 h-4 hubnet-icon-swing" />
                 </span>
-                <h3 className="text-sm font-bold text-[#1E293B] dark:text-white">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   Log Product Batch &amp; Expiry
                 </h3>
               </div>
@@ -2012,9 +2012,9 @@ export function InventoryPage() {
                 type="button"
                 disabled={savingBatch}
                 onClick={() => setShowBatchModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-white/10 transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 hubnet-icon-swing" />
               </button>
             </div>
 
@@ -2170,25 +2170,25 @@ export function InventoryPage() {
       {/* Stocktake / Cycle Count Modal */}
       {showStocktakeModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4"
           onClick={() => !savingStocktake && setShowStocktakeModal(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             className="api-glass-card rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
           >
-            <div className="api-glass-header-strip flex items-center justify-between px-5 py-3.5">
+            <div className="api-glass-header-strip flex items-center justify-between px-5 py-3.5 border-b border-[#DAE4F2] dark:border-slate-800">
               <div className="flex items-center gap-2.5">
                 <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-400">
                   <ClipboardCheck className="w-4 h-4 hubnet-icon-swing" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-[#1E293B] dark:text-white">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                     {editingStocktake
                       ? `Stocktake ${editingStocktake.stocktakeNumber}`
                       : `New Cycle Count — ${activeBranch?.branchName}`}
                   </h3>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400">
                     Scan barcodes or type physical shelf counts. Variances post to inventory upon approval.
                   </p>
                 </div>
@@ -2197,9 +2197,9 @@ export function InventoryPage() {
                 type="button"
                 disabled={savingStocktake}
                 onClick={() => setShowStocktakeModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/10"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-white/10 transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 hubnet-icon-swing" />
               </button>
             </div>
 

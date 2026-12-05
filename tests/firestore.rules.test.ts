@@ -22,6 +22,18 @@ async function describeSecurityAssertions() {
   assert.ok(rulesText.includes("existing().status == 'open'"), 'Closed cash session lock missing');
   assert.ok(rulesText.includes('allowNegativeInventory == true'), 'Negative stock invariant missing');
   assert.ok(rulesText.includes('request.time'), 'Server timestamp enforcement missing');
+  assert.ok(
+    rulesText.includes('existsAfter(userPath(request.auth.uid))'),
+    'Atomic Google invitation claim existsAfter guard missing'
+  );
+  assert.ok(
+    rulesText.includes('incoming().availableBranchIds.hasAll(existing().availableBranchIds)'),
+    'Transfer destination branch availability append guard missing'
+  );
+  assert.ok(
+    rulesText.includes("hasPermission(existing().organizationId, 'products.edit')"),
+    'Catalog price sync permission on branchInventory missing'
+  );
 
   console.log('Security rules structural verification passed against security_spec.md');
 }

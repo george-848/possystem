@@ -326,23 +326,28 @@ export function ProductImportModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+      <div className="api-glass-card rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60">
-          <div>
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 font-display">
-              Import Products from Excel or CSV
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Upload `.xlsx` or `.csv` files, map columns, and validate SKUs before saving.
-            </p>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#DAE4F2] dark:border-slate-800 api-glass-header-strip">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="api-medallion w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
+              <FileSpreadsheet className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-display truncate">
+                Import Products from Excel or CSV
+              </h3>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 truncate">
+                Upload `.xlsx` or `.csv` files, map columns, and validate SKUs before saving.
+              </p>
+            </div>
           </div>
           <button
             type="button"
             disabled={importing}
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40"
+            className="api-pill-btn p-1.5 disabled:opacity-40"
             aria-label="Close import modal"
           >
             <X className="w-4 h-4" />
@@ -352,7 +357,7 @@ export function ProductImportModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Template Bar + File Picker */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#DAE4F2] dark:border-slate-800">
             <div className="text-xs text-slate-600 dark:text-slate-400">
               Need the required column layout? Download a sample template to get started.
             </div>
@@ -360,17 +365,17 @@ export function ProductImportModal({
               <button
                 type="button"
                 onClick={() => void downloadProductImportXlsxTemplate()}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+                className="api-pill-btn px-3 py-1.5 text-xs"
               >
-                <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                <Download className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 hubnet-icon-swing" />
                 Excel (.xlsx) Template
               </button>
               <button
                 type="button"
                 onClick={downloadProductImportCsvTemplate}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+                className="api-pill-btn px-3 py-1.5 text-xs"
               >
-                <Download className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                <Download className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                 CSV Template
               </button>
             </div>
@@ -390,17 +395,17 @@ export function ProductImportModal({
                 const file = e.dataTransfer.files?.[0];
                 if (file) void loadFile(file);
               }}
-              className={`border-2 border-dashed rounded-lg p-10 text-center transition-colors ${
+              className={`border-2 border-dashed rounded-2xl p-10 text-center transition-colors ${
                 dragging
-                  ? 'border-indigo-500 bg-indigo-50/40 dark:bg-indigo-950/30'
-                  : 'border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-950/40 hover:border-slate-300 dark:hover:border-slate-600'
+                  ? 'border-[#2546D0] bg-[#DCE6FF]/60 dark:bg-blue-950/35'
+                  : 'border-[#CBD8EA] dark:border-slate-700 bg-[#F4F7FC] dark:bg-[#0A1120] hover:border-[#2546D0]/60 dark:hover:border-blue-500/60'
               }`}
             >
-              <FileSpreadsheet className="w-10 h-10 text-emerald-600 dark:text-emerald-400 mx-auto mb-3" />
-              <p className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <FileSpreadsheet className="w-10 h-10 text-emerald-600 dark:text-emerald-400 mx-auto mb-3 hubnet-icon-swing-idle" />
+              <p className="text-sm font-semibold text-[#0F172A] dark:text-white">
                 Drop your Excel or CSV spreadsheet here
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                 Supports `.xlsx` and `.csv` files with header rows
               </p>
               <input
@@ -416,23 +421,23 @@ export function ProductImportModal({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700"
+                className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-sm transition-colors"
               >
-                <Upload className="w-3.5 h-3.5" />
+                <Upload className="w-3.5 h-3.5 hubnet-icon-swing" />
                 Choose Spreadsheet File
               </button>
             </div>
           ) : (
             <>
               {/* Loaded file bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl border border-[#DAE4F2] dark:border-slate-800 bg-[#F4F7FC] dark:bg-[#0A1120]">
                 <div className="flex items-center gap-3 min-w-0">
                   <FileSpreadsheet className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                    <p className="text-xs font-semibold text-[#0F172A] dark:text-white truncate">
                       {parsedData.fileName}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums">
                       {evaluatedRows.length} data rows · {headers.length} columns detected
                     </p>
                   </div>
@@ -445,7 +450,7 @@ export function ProductImportModal({
                       <select
                         value={selectedSheet}
                         onChange={(e) => handleSheetChange(e.target.value)}
-                        className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                        className="px-2.5 py-1.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                       >
                         {parsedData.sheetNames.map((s) => (
                           <option key={s} value={s}>
@@ -459,9 +464,9 @@ export function ProductImportModal({
                     type="button"
                     disabled={importing}
                     onClick={resetAll}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40"
+                    className="api-pill-btn px-3 py-1.5 text-xs disabled:opacity-40"
                   >
-                    <RefreshCw className="w-3.5 h-3.5" />
+                    <RefreshCw className="w-3.5 h-3.5 hubnet-icon-swing" />
                     Replace File
                   </button>
                 </div>
@@ -470,14 +475,14 @@ export function ProductImportModal({
               {/* Column Mapping & Import Options */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
                 {/* Field mapping */}
-                <div className="lg:col-span-2 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-                  <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                    <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200">Column Mapping</h4>
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="lg:col-span-2 border border-[#DAE4F2] dark:border-slate-800 rounded-2xl overflow-hidden bg-white dark:bg-[#0D172B]">
+                  <div className="px-4 py-2.5 api-glass-header-strip border-b border-[#DAE4F2] dark:border-slate-800 flex items-center justify-between">
+                    <h4 className="text-xs font-semibold text-[#0F172A] dark:text-white">Column Mapping</h4>
+                    <span className="text-[11px] text-slate-600 dark:text-slate-400">
                       Required: Product Name, SKU, Selling Price
                     </span>
                   </div>
-                  <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
+                  <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 max-h-72 overflow-y-auto">
                     {PRODUCT_IMPORT_FIELDS.map((field) => {
                       const mappedIdx = mapping[field.key];
                       const sampleVal =
@@ -488,7 +493,7 @@ export function ProductImportModal({
                           className="grid grid-cols-12 items-center gap-2 px-4 py-2 text-xs"
                         >
                           <div className="col-span-4">
-                            <span className="font-medium text-slate-800 dark:text-slate-200">{field.label}</span>
+                            <span className="font-medium text-[#0F172A] dark:text-slate-200">{field.label}</span>
                             {field.required && <span className="text-rose-600 dark:text-rose-400 ml-0.5">*</span>}
                           </div>
                           <div className="col-span-4">
@@ -498,10 +503,10 @@ export function ProductImportModal({
                               onChange={(e) =>
                                 handleFieldMappingChange(field.key, e.target.value)
                               }
-                              className={`w-full px-2 py-1 text-xs border rounded-md bg-white dark:bg-slate-800 ${
+                              className={`w-full px-2 py-1 text-xs border rounded-xl bg-white dark:bg-[#0A1120] focus:outline-none focus:border-[#2546D0] ${
                                 field.required && mappedIdx === undefined
                                   ? 'border-rose-300 dark:border-rose-700 text-rose-700 dark:text-rose-400'
-                                  : 'border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100'
+                                  : 'border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100'
                               }`}
                             >
                               <option value="">Ignore / Not mapped</option>
@@ -512,7 +517,7 @@ export function ProductImportModal({
                               ))}
                             </select>
                           </div>
-                          <div className="col-span-4 text-[11px] text-slate-500 dark:text-slate-400 truncate font-mono">
+                          <div className="col-span-4 text-[11px] text-slate-600 dark:text-slate-400 truncate font-mono">
                             {sampleVal}
                           </div>
                         </div>
@@ -522,8 +527,8 @@ export function ProductImportModal({
                 </div>
 
                 {/* Import Behavior Options */}
-                <div className="border border-slate-200 dark:border-slate-800 rounded-lg p-4 space-y-4">
-                  <h4 className="text-xs font-semibold text-slate-800 dark:text-slate-200 border-b border-slate-100 dark:border-slate-800 pb-2">
+                <div className="border border-[#DAE4F2] dark:border-slate-800 rounded-2xl p-4 space-y-4 bg-white dark:bg-[#0D172B]">
+                  <h4 className="text-xs font-semibold text-[#0F172A] dark:text-white border-b border-[#DAE4F2] dark:border-slate-800 pb-2">
                     Import Rules
                   </h4>
 
@@ -535,7 +540,7 @@ export function ProductImportModal({
                       value={duplicateMode}
                       disabled={importing}
                       onChange={(e) => setDuplicateMode(e.target.value as DuplicateSkuMode)}
-                      className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      className="w-full px-2.5 py-1.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                     >
                       <option value="skip_existing">Skip Existing Products</option>
                       {canEditProducts && (
@@ -551,12 +556,12 @@ export function ProductImportModal({
                       checked={createMissingCategories}
                       disabled={importing}
                       onChange={(e) => setCreateMissingCategories(e.target.checked)}
-                      className="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-indigo-600"
+                      className="mt-0.5 rounded border-[#CBD8EA] dark:border-slate-600 text-[#2546D0] accent-[#2546D0]"
                     />
                     <span>
                       Auto-create missing categories
                       {summaryCounts.newCategories.length > 0 && (
-                        <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="block text-[11px] text-slate-600 dark:text-slate-400">
                           {summaryCounts.newCategories.length} new:{' '}
                           {summaryCounts.newCategories.slice(0, 3).join(', ')}
                           {summaryCounts.newCategories.length > 3 ? '...' : ''}
@@ -572,7 +577,7 @@ export function ProductImportModal({
                         checked={applyOpeningStock && canAdjustStock}
                         disabled={importing || !canAdjustStock}
                         onChange={(e) => setApplyOpeningStock(e.target.checked)}
-                        className="mt-0.5 rounded border-slate-300 dark:border-slate-600 text-indigo-600"
+                        className="mt-0.5 rounded border-[#CBD8EA] dark:border-slate-600 text-[#2546D0] accent-[#2546D0]"
                       />
                       <span>
                         Set opening stock for new products
@@ -589,7 +594,7 @@ export function ProductImportModal({
                         value={openingBranchId}
                         disabled={importing}
                         onChange={(e) => setOpeningBranchId(e.target.value)}
-                        className="w-full px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                        className="w-full px-2.5 py-1.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                       >
                         {branches
                           .filter((b) => availableBranchIds.includes(b.branchId))
@@ -613,7 +618,7 @@ export function ProductImportModal({
                             type="button"
                             disabled={importing}
                             onClick={() => setAvailableBranchIds([activeBranchId])}
-                            className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+                            className="text-[#2546D0] dark:text-blue-400 hover:underline font-medium"
                           >
                             Active Only
                           </button>
@@ -647,6 +652,7 @@ export function ProductImportModal({
                                 );
                               }
                             }}
+                            className="accent-[#2546D0]"
                           />
                           <span className="truncate">
                             {b.branchCode} — {b.branchName}
@@ -673,7 +679,7 @@ export function ProductImportModal({
                     ·
                   </span>
                   <span>
-                    <strong className="text-indigo-700 dark:text-indigo-400">{summaryCounts.update}</strong> Updates
+                    <strong className="text-[#2546D0] dark:text-blue-400">{summaryCounts.update}</strong> Updates
                   </span>
                   <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                     ·
@@ -694,13 +700,13 @@ export function ProductImportModal({
                     <button
                       type="button"
                       onClick={handleDownloadIssueReport}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+                      className="api-pill-btn px-2.5 py-1.5 text-xs"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <Download className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                       Download Issues CSV
                     </button>
                   )}
-                  <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+                  <div className="flex items-center gap-1 p-1 bg-[#E6EDF8] dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 rounded-xl">
                     {(
                       [
                         ['all', `All (${summaryCounts.total})`],
@@ -712,10 +718,10 @@ export function ProductImportModal({
                         key={key}
                         type="button"
                         onClick={() => setPreviewFilter(key)}
-                        className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors ${
+                        className={`px-2.5 py-1 text-xs font-medium rounded-lg transition-colors ${
                           previewFilter === key
-                            ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-                            : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                            ? 'bg-white dark:bg-slate-800 text-[#2546D0] dark:text-white shadow-xs font-semibold'
+                            : 'text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-slate-200'
                         }`}
                       >
                         {label}
@@ -726,23 +732,23 @@ export function ProductImportModal({
               </div>
 
               {/* Preview Table */}
-              <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="border border-[#DAE4F2] dark:border-slate-800 rounded-2xl overflow-hidden bg-white dark:bg-[#0D172B]">
                 <div className="max-h-64 overflow-auto">
                   <table className="w-full text-xs">
-                    <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 sticky top-0">
+                    <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#DAE4F2] dark:border-slate-800 sticky top-0">
                       <tr>
-                        <th className="text-left px-3 py-2 font-medium w-14">Row</th>
-                        <th className="text-left px-3 py-2 font-medium">Action</th>
-                        <th className="text-left px-3 py-2 font-medium">Product Name</th>
-                        <th className="text-left px-3 py-2 font-medium">SKU</th>
-                        <th className="text-left px-3 py-2 font-medium">Category</th>
-                        <th className="text-right px-3 py-2 font-medium">Cost</th>
-                        <th className="text-right px-3 py-2 font-medium">Selling</th>
-                        <th className="text-right px-3 py-2 font-medium">Stock</th>
-                        <th className="text-left px-3 py-2 font-medium">Validation</th>
+                        <th className="text-left px-3 py-2 font-semibold w-14">Row</th>
+                        <th className="text-left px-3 py-2 font-semibold">Action</th>
+                        <th className="text-left px-3 py-2 font-semibold">Product Name</th>
+                        <th className="text-left px-3 py-2 font-semibold">SKU</th>
+                        <th className="text-left px-3 py-2 font-semibold">Category</th>
+                        <th className="text-right px-3 py-2 font-semibold">Cost</th>
+                        <th className="text-right px-3 py-2 font-semibold">Selling</th>
+                        <th className="text-right px-3 py-2 font-semibold">Stock</th>
+                        <th className="text-left px-3 py-2 font-semibold">Validation</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                       {filteredPreviewRows.slice(0, 200).map((r) => {
                         const actionText =
                           r.action === 'create'
@@ -756,7 +762,7 @@ export function ProductImportModal({
                           r.action === 'create'
                             ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
                             : r.action === 'update'
-                              ? 'text-indigo-700 dark:text-indigo-400 font-semibold'
+                              ? 'text-[#2546D0] dark:text-blue-400 font-semibold'
                               : r.action === 'skip'
                                 ? 'text-amber-700 dark:text-amber-400 font-medium'
                                 : 'text-rose-700 dark:text-rose-400 font-semibold';
@@ -771,12 +777,12 @@ export function ProductImportModal({
                             : '—';
 
                         return (
-                          <tr key={r.rowNumber} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                            <td className="px-3 py-2 font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                          <tr key={r.rowNumber} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                            <td className="px-3 py-2 font-mono tabular-nums text-slate-600 dark:text-slate-400">
                               {r.rowNumber}
                             </td>
                             <td className={`px-3 py-2 ${actionColor}`}>{actionText}</td>
-                            <td className="px-3 py-2 font-medium text-slate-900 dark:text-slate-100 max-w-[200px] truncate">
+                            <td className="px-3 py-2 font-medium text-[#0F172A] dark:text-white max-w-[200px] truncate">
                               {r.normalized?.name || fallbackName}
                             </td>
                             <td className="px-3 py-2 font-mono text-slate-700 dark:text-slate-300">
@@ -790,7 +796,7 @@ export function ProductImportModal({
                                 ? formatMoney(r.normalized.costPriceMinor, currencySymbol)
                                 : '—'}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums font-medium text-slate-900 dark:text-slate-100">
+                            <td className="px-3 py-2 text-right font-mono tabular-nums font-medium text-[#0F172A] dark:text-white">
                               {r.normalized
                                 ? formatMoney(r.normalized.sellingPriceMinor, currencySymbol)
                                 : '—'}
@@ -804,7 +810,7 @@ export function ProductImportModal({
                               ) : r.warnings.length > 0 ? (
                                 <span className="text-amber-700 dark:text-amber-400">{r.warnings.join(' ')}</span>
                               ) : (
-                                <span className="text-slate-400 dark:text-slate-500">Valid</span>
+                                <span className="text-slate-500 dark:text-slate-400">Valid</span>
                               )}
                             </td>
                           </tr>
@@ -812,7 +818,7 @@ export function ProductImportModal({
                       })}
                       {filteredPreviewRows.length === 0 && (
                         <tr>
-                          <td colSpan={9} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
+                          <td colSpan={9} className="px-4 py-8 text-center text-slate-600 dark:text-slate-400">
                             No rows match the selected filter.
                           </td>
                         </tr>
@@ -821,7 +827,7 @@ export function ProductImportModal({
                   </table>
                 </div>
                 {filteredPreviewRows.length > 200 && (
-                  <div className="px-3 py-2 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400">
+                  <div className="px-3 py-2 api-glass-header-strip border-t border-[#DAE4F2] dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400">
                     Showing first 200 of {filteredPreviewRows.length} rows in preview. All ready
                     rows will be imported.
                   </div>
@@ -830,16 +836,16 @@ export function ProductImportModal({
 
               {/* Progress / Completion Banner */}
               {importing && (
-                <div className="border border-slate-200 dark:border-slate-800 rounded-lg p-4 bg-slate-50 dark:bg-slate-950/60 space-y-2">
-                  <div className="flex items-center justify-between text-xs font-medium text-slate-800 dark:text-slate-200">
+                <div className="border border-[#DAE4F2] dark:border-slate-800 rounded-2xl p-4 bg-[#F4F7FC] dark:bg-[#0A1120] space-y-2">
+                  <div className="flex items-center justify-between text-xs font-medium text-[#0F172A] dark:text-slate-200">
                     <span>Importing products to catalog...</span>
                     <span className="font-mono tabular-nums">
                       {progress.done} / {progress.total}
                     </span>
                   </div>
-                  <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-[#DAE4F2] dark:bg-slate-700 rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-indigo-600 transition-all"
+                      className="h-full bg-[#2546D0] transition-all"
                       style={{
                         width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%`,
                       }}
@@ -850,17 +856,17 @@ export function ProductImportModal({
 
               {importResult && (
                 <div
-                  className={`border rounded-lg p-4 space-y-2 ${
+                  className={`border rounded-2xl p-4 space-y-2 ${
                     importResult.failedRows.length > 0
-                      ? 'border-amber-200 dark:border-amber-800 bg-amber-50/60 dark:bg-amber-950/35'
-                      : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/60 dark:bg-emerald-950/35'
+                      ? 'border-amber-200 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/35'
+                      : 'border-emerald-200 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/35'
                   }`}
                 >
-                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-[#0F172A] dark:text-white">
                     {importResult.failedRows.length > 0 ? (
-                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                      <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 hubnet-icon-swing-idle" />
                     ) : (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 hubnet-icon-swing-idle" />
                     )}
                     <span>Import Summary</span>
                   </div>
@@ -886,8 +892,8 @@ export function ProductImportModal({
         </div>
 
         {/* Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60">
-          <div className="text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-[#DAE4F2] dark:border-slate-800 api-glass-header-strip">
+          <div className="text-xs text-slate-600 dark:text-slate-400">
             {parsedData && summaryCounts.ready > 0
               ? `Ready to save ${summaryCounts.ready} product${summaryCounts.ready === 1 ? '' : 's'} to Firestore.`
               : 'Upload an Excel or CSV file with Name, SKU, and Selling Price columns.'}
@@ -897,7 +903,7 @@ export function ProductImportModal({
               type="button"
               disabled={importing}
               onClick={onClose}
-              className="px-4 py-2 text-xs border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-40"
+              className="api-pill-btn px-4 py-2 text-xs disabled:opacity-40"
             >
               {importResult ? 'Done' : 'Cancel'}
             </button>
@@ -906,7 +912,7 @@ export function ProductImportModal({
                 type="button"
                 disabled={importing || summaryCounts.ready === 0 || availableBranchIds.length === 0}
                 onClick={() => void handleStartImport()}
-                className="px-5 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50"
+                className="px-5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-sm transition-colors disabled:opacity-50"
               >
                 {importing
                   ? 'Importing...'

@@ -241,10 +241,10 @@ export default function CustomersPage() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
+          <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
             Customer Directory &amp; Credit Accounts
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             Manage retail &amp; wholesale pricing tiers, loyalty points, store credit wallets, and credit balances.
           </p>
         </div>
@@ -252,34 +252,34 @@ export default function CustomersPage() {
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 hubnet-icon-swing" />
             Register Customer
           </button>
         )}
       </div>
 
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3">
+      <div className="api-glass-card p-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-sky-600 dark:text-sky-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#2546D0] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search customers by name, phone number, or email..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+            className="w-full pl-9 pr-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className={selectedCustomer ? 'lg:col-span-7' : 'lg:col-span-12'}>
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+          <div className="api-glass-card overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                <thead className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <tr>
                     <th className="py-2.5 px-4">Customer</th>
                     <th className="py-2.5 px-4">Contact</th>
                     <th className="py-2.5 px-4 text-right">Points / Credit</th>
@@ -288,11 +288,11 @@ export default function CustomersPage() {
                     <th className="py-2.5 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
+                <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-sm">
                   {filteredCustomers.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-slate-500 dark:text-slate-400">
-                        <UserCheck className="w-7 h-7 mx-auto text-sky-500 dark:text-sky-400 mb-2" />
+                      <td colSpan={6} className="py-10 text-center text-slate-600 dark:text-slate-300">
+                        <UserCheck className="w-7 h-7 mx-auto text-[#2546D0] dark:text-blue-400 mb-2" />
                         No customers registered yet.
                       </td>
                     </tr>
@@ -308,20 +308,20 @@ export default function CustomersPage() {
                           onClick={() => setSelectedCustomerId(c.customerId)}
                           className={`cursor-pointer transition-colors ${
                             isSelected
-                              ? 'bg-indigo-50/60 dark:bg-indigo-950/35'
-                              : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/50'
+                              ? 'bg-[#DCE6FF]/60 dark:bg-blue-950/40'
+                              : 'hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50'
                           }`}
                         >
                           <td className="py-2.5 px-4">
-                            <p className="text-xs font-semibold text-slate-900 dark:text-slate-100">
+                            <p className="text-xs font-semibold text-[#0F172A] dark:text-white">
                               {c.fullName}
                             </p>
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <p className="text-[11px] text-slate-600 dark:text-slate-300">
                               {c.priceTier === 'wholesale' ? 'Wholesale' : 'Retail'} ·{' '}
                               {branchMap.get(c.branchId) || c.branchId}
                             </p>
                           </td>
-                          <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-400 space-y-0.5">
+                          <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-300 space-y-0.5">
                             {c.phone && (
                               <p className="font-mono flex items-center gap-1">
                                 <Phone className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />{' '}
@@ -330,14 +330,14 @@ export default function CustomersPage() {
                             )}
                             {c.email && (
                               <p className="flex items-center gap-1">
-                                <Mail className="w-3 h-3 text-indigo-500 dark:text-indigo-400" />{' '}
+                                <Mail className="w-3 h-3 text-[#2546D0] dark:text-blue-400" />{' '}
                                 {c.email}
                               </p>
                             )}
                             {!c.phone && !c.email && <span>—</span>}
                           </td>
                           <td className="py-2.5 px-4 text-right font-mono text-xs tabular-nums">
-                            <p className="text-slate-800 dark:text-slate-200">{points} pts</p>
+                            <p className="text-[#0F172A] dark:text-slate-200">{points} pts</p>
                             {storeCredit > 0 && (
                               <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
                                 SC: {formatMoney(storeCredit, currency)}
@@ -350,12 +350,12 @@ export default function CustomersPage() {
                                 {formatMoney(owed, currency)}
                               </span>
                             ) : (
-                              <span className="text-slate-400 dark:text-slate-500">—</span>
+                              <span className="text-slate-500 dark:text-slate-400">—</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono text-xs tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                          <td className="py-2.5 px-4 text-right font-mono text-xs tabular-nums font-semibold text-[#0F172A] dark:text-white">
                             <p>{formatMoney(c.totalPurchasesMinor, currency)}</p>
-                            <p className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
+                            <p className="text-[11px] font-normal text-slate-600 dark:text-slate-300">
                               {c.transactionCount} orders
                             </p>
                           </td>
@@ -367,10 +367,10 @@ export default function CustomersPage() {
                                   e.stopPropagation();
                                   openEditModal(c);
                                 }}
-                                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                                className="api-pill-btn p-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
                                 title="Edit customer"
                               >
-                                <Edit2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                                <Edit2 className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                               </button>
                             )}
                           </td>
@@ -387,18 +387,18 @@ export default function CustomersPage() {
         {/* Purchase History & Credit Panel */}
         {selectedCustomer && (
           <div className="lg:col-span-5">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sticky top-20 space-y-4">
-              <div className="flex items-start justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="api-glass-card p-4 sm:p-5 sticky top-20 space-y-4">
+              <div className="flex items-start justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
                 <div>
-                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                  <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
                     {selectedCustomer.fullName}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                     {selectedCustomer.priceTier === 'wholesale' ? 'Wholesale Tier' : 'Retail Tier'} ·{' '}
                     {selectedCustomer.phone || 'No phone'} · {selectedCustomer.email || 'No email'}
                   </p>
                   {selectedCustomer.address && (
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1">
+                    <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 flex items-center gap-1">
                       <MapPin className="w-3 h-3 text-rose-500 dark:text-rose-400" />{' '}
                       {selectedCustomer.address}
                     </p>
@@ -407,48 +407,48 @@ export default function CustomersPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedCustomerId(null)}
-                  className="text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100"
+                  className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                 >
                   Close
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg p-3">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Loyalty Points</p>
-                  <p className="text-sm font-bold text-indigo-700 dark:text-indigo-400 font-mono tabular-nums">
+              <div className="grid grid-cols-2 rounded-xl border border-[#DAE4F2] dark:border-slate-800 bg-[#F8FAFE] dark:bg-[#0A1120] divide-x divide-y divide-[#DAE4F2] dark:divide-slate-800 overflow-hidden">
+                <div className="p-3">
+                  <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Loyalty Points</p>
+                  <p className="text-sm font-bold text-[#2546D0] dark:text-blue-400 font-mono tabular-nums mt-0.5">
                     {selectedCustomer.loyaltyPoints || 0} pts
                   </p>
                 </div>
-                <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg p-3">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Store Credit Wallet</p>
-                  <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
+                <div className="p-3">
+                  <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Store Credit Wallet</p>
+                  <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-0.5">
                     {formatMoney(selectedCustomer.storeCreditMinor || 0, currency)}
                   </p>
                 </div>
-                <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg p-3">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="p-3">
+                  <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
                     Credit Balance Owed
                   </p>
                   <p
-                    className={`text-sm font-bold font-mono tabular-nums ${
+                    className={`text-sm font-bold font-mono tabular-nums mt-0.5 ${
                       (selectedCustomer.creditBalanceMinor || 0) > 0
                         ? 'text-rose-700 dark:text-rose-400'
-                        : 'text-slate-900 dark:text-slate-100'
+                        : 'text-[#0F172A] dark:text-white'
                     }`}
                   >
                     {formatMoney(selectedCustomer.creditBalanceMinor || 0, currency)}
                   </p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                  <p className="text-[10px] text-slate-600 dark:text-slate-300 font-mono tabular-nums">
                     Limit: {formatMoney(selectedCustomer.creditLimitMinor || 0, currency)}
                   </p>
                 </div>
-                <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-lg p-3">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Lifetime Spend</p>
-                  <p className="text-sm font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
+                <div className="p-3">
+                  <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Lifetime Spend</p>
+                  <p className="text-sm font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-0.5">
                     {formatMoney(selectedCustomer.totalPurchasesMinor, currency)}
                   </p>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                  <p className="text-[10px] text-slate-600 dark:text-slate-300 font-mono tabular-nums">
                     {selectedCustomer.transactionCount} orders
                   </p>
                 </div>
@@ -458,34 +458,34 @@ export default function CustomersPage() {
                 <button
                   type="button"
                   onClick={() => openCollectModal(selectedCustomer)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
+                  className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs whitespace-nowrap cursor-pointer transition-colors"
                 >
-                  <CreditCard className="w-3.5 h-3.5" />
+                  <CreditCard className="w-3.5 h-3.5 hubnet-icon-swing" />
                   Collect Credit Payment
                 </button>
               )}
 
               <div>
-                <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                <h4 className="text-xs font-bold text-[#0F172A] dark:text-white font-display mb-2">
                   Purchase History
                 </h4>
-                <div className="max-h-56 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="max-h-56 overflow-y-auto divide-y divide-[#DAE4F2] dark:divide-slate-800">
                   {customerHistory.length === 0 ? (
-                    <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-                      <ReceiptText className="w-5 h-5 mx-auto text-emerald-500 dark:text-emerald-400 mb-1" />
+                    <div className="py-6 text-center text-xs text-slate-600 dark:text-slate-300">
+                      <ReceiptText className="w-5 h-5 mx-auto text-[#2546D0] dark:text-blue-400 mb-1" />
                       No sales linked to this customer yet.
                     </div>
                   ) : (
                     customerHistory.map((sale) => (
                       <div key={sale.saleId} className="py-2 flex items-center justify-between gap-2">
                         <div>
-                          <p className="text-xs font-mono font-semibold text-slate-900 dark:text-slate-100">
+                          <p className="text-xs font-mono font-semibold text-[#0F172A] dark:text-white">
                             {sale.transactionNumber}
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300">
                             {formatDateTime(sale.createdAt)} · {sale.itemCount} items
                             {(sale.creditBalanceMinor || 0) > 0 && (
-                              <span className="text-rose-600 dark:text-rose-400 font-medium">
+                              <span className="text-rose-700 dark:text-rose-400 font-medium">
                                 {' '}
                                 · Credit: {formatMoney(sale.creditBalanceMinor || 0, currency)}
                               </span>
@@ -493,10 +493,10 @@ export default function CustomersPage() {
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="text-xs font-mono font-semibold text-slate-900 dark:text-slate-100">
+                          <p className="text-xs font-mono tabular-nums font-semibold text-[#0F172A] dark:text-white">
                             {formatMoney(sale.totalMinor, currency)}
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 capitalize">
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 capitalize">
                             {sale.paymentStatus}
                           </p>
                         </div>
@@ -507,22 +507,22 @@ export default function CustomersPage() {
               </div>
 
               {selectedCreditPayments.length > 0 && (
-                <div className="pt-2 border-t border-slate-200 dark:border-slate-800">
-                  <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-2">
+                <div className="pt-2 border-t border-[#DAE4F2] dark:border-slate-800">
+                  <h4 className="text-xs font-bold text-[#0F172A] dark:text-white font-display mb-2">
                     Credit Repayments
                   </h4>
-                  <div className="max-h-40 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800">
+                  <div className="max-h-40 overflow-y-auto divide-y divide-[#DAE4F2] dark:divide-slate-800">
                     {selectedCreditPayments.map((p) => (
                       <div
                         key={p.creditPaymentId}
                         className="py-2 flex items-center justify-between gap-2 text-xs"
                       >
                         <div>
-                          <p className="font-medium text-slate-800 dark:text-slate-200 capitalize">
+                          <p className="font-semibold text-[#0F172A] dark:text-slate-200 capitalize">
                             {p.paymentMethod.replace('_', ' ')}
                             {p.reference ? ` · ${p.reference}` : ''}
                           </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">
                             {formatDateTime(p.createdAt)}
                           </p>
                         </div>
@@ -541,14 +541,28 @@ export default function CustomersPage() {
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 shadow-xl">
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">
-              {editing ? 'Edit Customer' : 'Register Customer'}
-            </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3 mb-4">
+              <div className="flex items-center gap-2.5">
+                <span className="api-medallion w-8 h-8 shrink-0">
+                  <UserCheck className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                </span>
+                <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
+                  {editing ? 'Edit Customer' : 'Register Customer'}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 rounded-xl text-slate-500 hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
             <form onSubmit={(e) => void handleSave(e)} className="space-y-3.5">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Full Name *
                 </label>
                 <input
@@ -556,60 +570,60 @@ export default function CustomersPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Phone Number
                   </label>
                   <input
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Email
                   </label>
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Pricing Tier{' '}
                     {!wholesalePlanEnabled ? (
-                      <span className="text-[10px] font-normal text-slate-400">(Business+)</span>
+                      <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">(Business+)</span>
                     ) : !canEdit ? (
-                      <span className="text-[10px] font-normal text-slate-400">(Supervisor+)</span>
+                      <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">(Supervisor+)</span>
                     ) : null}
                   </label>
                   <select
                     disabled={!canAssignTier}
                     value={canAssignTier ? priceTier : editing?.priceTier || 'retail'}
                     onChange={(e) => setPriceTier(e.target.value as PriceTier)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0] disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
                   >
                     <option value="retail">Retail</option>
                     <option value="wholesale">Wholesale</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Credit Limit ({currency}){' '}
                     {!loyaltyCreditPlanEnabled ? (
-                      <span className="text-[10px] font-normal text-slate-400">(Pro+)</span>
+                      <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">(Pro+)</span>
                     ) : !canEdit ? (
-                      <span className="text-[10px] font-normal text-slate-400">(Supervisor+)</span>
+                      <span className="text-[10px] font-normal text-slate-500 dark:text-slate-400">(Supervisor+)</span>
                     ) : null}
                   </label>
                   <input
@@ -619,33 +633,33 @@ export default function CustomersPage() {
                     disabled={!canAssignCreditLimit}
                     value={creditLimitStr}
                     onChange={(e) => setCreditLimitStr(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
+                    className="w-full px-3 py-2 text-sm font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0] disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Address
                 </label>
                 <input
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
-              <div className="flex items-center justify-end gap-3 pt-2">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {submitting ? 'Saving...' : 'Save Customer'}
                 </button>
@@ -657,25 +671,30 @@ export default function CustomersPage() {
 
       {/* Collect Credit Payment Modal */}
       {paymentModalOpen && selectedCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleCollectCreditPayment(e)}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-5 shadow-xl space-y-4"
+            className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                Collect Credit Payment · {selectedCustomer.fullName}
-              </h3>
+            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="api-medallion w-8 h-8 shrink-0">
+                  <CreditCard className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                </span>
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
+                  Collect Credit Payment · {selectedCustomer.fullName}
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setPaymentModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="p-1.5 rounded-xl text-slate-500 hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
+            <div className="p-3 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#DAE4F2] dark:border-slate-800 flex items-center justify-between text-xs">
               <span className="text-slate-600 dark:text-slate-300">Current Balance Owed</span>
               <span className="font-mono font-bold text-rose-700 dark:text-rose-400 tabular-nums">
                 {formatMoney(selectedCustomer.creditBalanceMinor || 0, currency)}
@@ -684,7 +703,7 @@ export default function CustomersPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Amount ({currency}) *
                 </label>
                 <input
@@ -694,17 +713,17 @@ export default function CustomersPage() {
                   required
                   value={payAmountStr}
                   onChange={(e) => setPayAmountStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Payment Method
                 </label>
                 <select
                   value={payMethod}
                   onChange={(e) => setPayMethod(e.target.value as SinglePaymentMethod)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 >
                   <option value="cash">Cash (Open Shift Drawer)</option>
                   <option value="mobile_money">Mobile Money</option>
@@ -715,14 +734,14 @@ export default function CustomersPage() {
             </div>
 
             {payMethod === 'cash' && !activeCashSession && (
-              <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded p-2">
+              <p className="text-[11px] text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 rounded-xl p-2.5">
                 No open Cash Register shift found for your user at this branch. Open a shift first or choose Mobile Money / Bank Transfer.
               </p>
             )}
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Reference (Optional)
                 </label>
                 <input
@@ -730,11 +749,11 @@ export default function CustomersPage() {
                   value={payReference}
                   onChange={(e) => setPayReference(e.target.value)}
                   placeholder="MoMo / Bank ref"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Notes (Optional)
                 </label>
                 <input
@@ -742,23 +761,23 @@ export default function CustomersPage() {
                   value={payNotes}
                   onChange={(e) => setPayNotes(e.target.value)}
                   placeholder="Installment / settlement"
-                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setPaymentModalOpen(false)}
-                className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-200"
+                className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={payingCredit || (payMethod === 'cash' && !activeCashSession)}
-                className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
               >
                 {payingCredit ? 'Recording...' : 'Record Payment'}
               </button>

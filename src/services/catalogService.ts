@@ -1,10 +1,15 @@
 import {
+  collection,
   deleteField,
   doc,
+  getDocs,
+  query,
   runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
+  writeBatch,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { sanitizeOptionalImageUrl } from '../lib/url';
@@ -185,6 +190,50 @@ export async function createProduct(
   }
 }
 
+async function syncProductPricesToBranchInventory(params: {
+  organizationId: string;
+  productId: string;
+  costPriceMinor?: number;
+  sellingPriceMinor?: number;
+  reorderLevel?: number;
+}): Promise<void> {
+  const hasPriceOrReorderUpdate =
+    params.costPriceMinor !== undefined ||
+    params.sellingPriceMinor !== undefined ||
+    params.reorderLevel !== undefined;
+  if (!hasPriceOrReorderUpdate) return;
+
+  const invSnap = await getDocs(
+    query(
+      collection(db, 'branchInventory'),
+      where('organizationId', '==', params.organizationId),
+      where('productId', '==', params.productId)
+    )
+  );
+  if (invSnap.empty) return;
+
+  const patch: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  if (params.costPriceMinor !== undefined) {
+    patch.costPriceMinor = Math.max(0, Math.round(params.costPriceMinor));
+  }
+  if (params.sellingPriceMinor !== undefined) {
+    patch.sellingPriceMinor = Math.max(0, Math.round(params.sellingPriceMinor));
+  }
+  if (params.reorderLevel !== undefined) {
+    patch.reorderLevel = Math.max(0, Math.round(params.reorderLevel));
+  }
+
+  for (let i = 0; i < invSnap.docs.length; i += 400) {
+    const batch = writeBatch(db);
+    for (const invDoc of invSnap.docs.slice(i, i + 400)) {
+      batch.update(invDoc.ref, patch);
+    }
+    await batch.commit();
+  }
+}
+
 export async function updateProduct(
   productId: string,
   organizationId: string,
@@ -215,6 +264,21 @@ export async function updateProduct(
 ): Promise<void> {
   const path = `products/${productId}`;
   const sanitizedUpdates: Record<string, unknown> = { ...updates };
+  if ('categoryId' in updates) {
+    sanitizedUpdates.categoryId = updates.categoryId?.trim() || deleteField();
+  }
+  if ('barcode' in updates) {
+    sanitizedUpdates.barcode = updates.barcode?.trim() || deleteField();
+  }
+  if ('brand' in updates) {
+    sanitizedUpdates.brand = updates.brand?.trim() || deleteField();
+  }
+  if ('description' in updates) {
+    sanitizedUpdates.description = updates.description?.trim() || deleteField();
+  }
+  if ('wholesalePriceMinor' in updates && updates.wholesalePriceMinor === undefined) {
+    sanitizedUpdates.wholesalePriceMinor = deleteField();
+  }
   if (updates.imageUrl !== undefined) {
     const trimmed = updates.imageUrl.trim();
     const safeUrl = sanitizeOptionalImageUrl(trimmed);
@@ -238,6 +302,13 @@ export async function updateProduct(
     await updateDoc(doc(db, 'products', productId), {
       ...cleanOptional(sanitizedUpdates),
       updatedAt: serverTimestamp(),
+    });
+    await syncProductPricesToBranchInventory({
+      organizationId,
+      productId,
+      costPriceMinor: updates.costPriceMinor,
+      sellingPriceMinor: updates.sellingPriceMinor,
+      reorderLevel: updates.minimumStock,
     });
     await recordAuditLog({
       organizationId,
@@ -776,6 +847,13 @@ export async function importProductsBatch(params: {
               updatedAt: serverTimestamp(),
             })
           );
+          await syncProductPricesToBranchInventory({
+            organizationId: params.organizationId,
+            productId: row.existingProductId,
+            costPriceMinor: Math.max(0, Math.round(row.costPriceMinor)),
+            sellingPriceMinor: Math.max(0, Math.round(row.sellingPriceMinor)),
+            reorderLevel: Math.max(0, Math.round(row.minimumStock)),
+          });
           result.updatedCount += 1;
         } catch (updateErr) {
           handleFirestoreError(updateErr, OperationType.UPDATE, productPath);

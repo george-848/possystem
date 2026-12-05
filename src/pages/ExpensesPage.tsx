@@ -198,12 +198,12 @@ export default function ExpensesPage() {
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
+          <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
             Branch Expenses
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             Track operating costs, deduct till expenses from active Cash Register shifts, and enforce approval thresholds (Policy threshold:{' '}
-            <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+            <span className="font-mono font-semibold text-[#0F172A] dark:text-white">
               {formatMoney(approvalLimit, currency)}
             </span>
             ).
@@ -222,26 +222,26 @@ export default function ExpensesPage() {
               setSelectedCashSessionId('');
               setModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4 hubnet-icon-swing" />
             Record Expense
           </button>
         )}
       </div>
 
       {/* Summary Cards */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-slate-200 dark:divide-slate-800">
-        <div className="p-3.5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+      <div className="api-glass-card grid grid-cols-1 sm:grid-cols-2 divide-y sm:divide-y-0 sm:divide-x divide-[#DAE4F2] dark:divide-slate-800 overflow-hidden">
+        <div className="p-4">
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">
             Approved Operating Expenses
           </p>
-          <p className="text-xl font-bold text-slate-900 dark:text-slate-100 font-mono tabular-nums mt-0.5">
+          <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-0.5">
             {formatMoney(totals.approved, currency)}
           </p>
         </div>
-        <div className="p-3.5">
-          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Pending Approval</p>
+        <div className="p-4">
+          <p className="text-xs font-semibold text-slate-600 dark:text-slate-300">Pending Approval</p>
           <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-0.5">
             {formatMoney(totals.pending, currency)}
           </p>
@@ -249,21 +249,21 @@ export default function ExpensesPage() {
       </div>
 
       {/* Filters */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex flex-col md:flex-row gap-2.5">
+      <div className="api-glass-card p-3 flex flex-col md:flex-row gap-2.5">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-rose-500 dark:text-rose-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#2546D0] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search expense category or description..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+            className="w-full pl-9 pr-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
           />
         </div>
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+          className="px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
         >
           <option value="all">All Branches</option>
           {authorizedBranches.map((b) => (
@@ -275,7 +275,7 @@ export default function ExpensesPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+          className="px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
         >
           <option value="all">All Statuses</option>
           <option value="pending">Pending</option>
@@ -285,11 +285,11 @@ export default function ExpensesPage() {
       </div>
 
       {/* Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+      <div className="api-glass-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
+            <thead className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <tr>
                 <th className="py-2.5 px-4">Date</th>
                 <th className="py-2.5 px-4">Category &amp; Description</th>
                 <th className="py-2.5 px-4">Branch</th>
@@ -298,29 +298,29 @@ export default function ExpensesPage() {
                 {canApprove && <th className="py-2.5 px-4 text-right">Decision</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+            <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-xs">
               {filteredExpenses.length === 0 ? (
                 <tr>
-                  <td colSpan={canApprove ? 6 : 5} className="py-10 text-center text-slate-500 dark:text-slate-400">
-                    <CreditCard className="w-7 h-7 mx-auto text-rose-500 dark:text-rose-400 mb-2" />
+                  <td colSpan={canApprove ? 6 : 5} className="py-10 text-center text-slate-600 dark:text-slate-300">
+                    <CreditCard className="w-7 h-7 mx-auto text-[#2546D0] dark:text-blue-400 mb-2" />
                     No expenses recorded.
                   </td>
                 </tr>
               ) : (
                 filteredExpenses.map((exp) => (
-                  <tr key={exp.expenseId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                  <tr key={exp.expenseId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="py-2.5 px-4">
-                      <p className="font-mono text-slate-900 dark:text-slate-100">{exp.expenseDate}</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                      <p className="font-mono font-medium text-[#0F172A] dark:text-white">{exp.expenseDate}</p>
+                      <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono tabular-nums">
                         {formatDateTime(exp.createdAt)}
                       </p>
                     </td>
                     <td className="py-2.5 px-4">
-                      <p className="font-semibold text-slate-900 dark:text-slate-100">{exp.category}</p>
-                      <p className="text-xs text-slate-600 dark:text-slate-400">{exp.description}</p>
-                      <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                      <p className="font-semibold text-[#0F172A] dark:text-white">{exp.category}</p>
+                      <p className="text-xs text-slate-600 dark:text-slate-300">{exp.description}</p>
+                      <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
                         {exp.paymentSource && (
-                          <span className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300">
+                          <span className="inline-flex items-center gap-1 text-slate-700 dark:text-slate-200">
                             <Wallet className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                             {PAYMENT_SOURCE_LABELS[exp.paymentSource] || exp.paymentSource}
                             {exp.paymentSource === 'cash_drawer' && (
@@ -339,10 +339,10 @@ export default function ExpensesPage() {
                         {exp.attachmentNote && <span>Voucher: {exp.attachmentNote}</span>}
                       </div>
                     </td>
-                    <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-slate-300">
+                    <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-slate-200">
                       {branchMap.get(exp.branchId) || exp.branchId}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#0F172A] dark:text-white">
                       {formatMoney(exp.amountMinor, currency)}
                       {exp.amountMinor > approvalLimit && (
                         <span className="block text-[11px] font-sans text-amber-700 dark:text-amber-400">
@@ -364,30 +364,30 @@ export default function ExpensesPage() {
                       </span>
                     </td>
                     {canApprove && (
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-2.5 px-4 text-right">
                         {exp.approvalStatus === 'pending' ? (
                           <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
                               disabled={submitting}
                               onClick={() => void handleDecision(exp, 'approved')}
-                              className="p-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700"
+                              className="p-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700 transition-colors cursor-pointer"
                               title="Approve expense"
                             >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <CheckCircle2 className="w-3.5 h-3.5 hubnet-icon-swing" />
                             </button>
                             <button
                               type="button"
                               disabled={submitting}
                               onClick={() => void handleDecision(exp, 'rejected')}
-                              className="p-1.5 rounded-lg bg-rose-600 text-white hover:bg-rose-700"
+                              className="p-1.5 rounded-xl bg-rose-600 text-white hover:bg-rose-700 transition-colors cursor-pointer"
                               title="Reject expense"
                             >
-                              <XCircle className="w-3.5 h-3.5" />
+                              <XCircle className="w-3.5 h-3.5 hubnet-icon-swing" />
                             </button>
                           </div>
                         ) : (
-                          <span className="text-xs text-slate-400 dark:text-slate-500">Settled</span>
+                          <span className="text-xs text-slate-500 dark:text-slate-400">Settled</span>
                         )}
                       </td>
                     )}
@@ -401,20 +401,25 @@ export default function ExpensesPage() {
 
       {/* Create Expense Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-md w-full p-6 shadow-xl">
-            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">
-              Record Branch Expense
-            </h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+            <div className="flex items-center gap-2.5 border-b border-[#DAE4F2] dark:border-slate-800 pb-3 mb-4">
+              <span className="api-medallion w-8 h-8 shrink-0">
+                <Wallet className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+              </span>
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
+                Record Branch Expense
+              </h3>
+            </div>
             <form onSubmit={(e) => void handleSubmitExpense(e)} className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Branch *
                 </label>
                 <select
                   value={expBranchId}
                   onChange={(e) => setExpBranchId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 >
                   {authorizedBranches.map((b) => (
                     <option key={b.branchId} value={b.branchId}>
@@ -425,13 +430,13 @@ export default function ExpensesPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Category *
                   </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                   >
                     {EXPENSE_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -441,7 +446,7 @@ export default function ExpensesPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Date *
                   </label>
                   <input
@@ -449,12 +454,12 @@ export default function ExpensesPage() {
                     required
                     value={expenseDate}
                     onChange={(e) => setExpenseDate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Amount ({organization?.currency || 'GHS'}) *
                 </label>
                 <input
@@ -464,12 +469,12 @@ export default function ExpensesPage() {
                   required
                   value={amountStr}
                   onChange={(e) => setAmountStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 font-mono"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2546D0]"
                   placeholder="0.00"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Description *
                 </label>
                 <input
@@ -477,18 +482,18 @@ export default function ExpensesPage() {
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
                   placeholder="e.g. ECG prepaid meter top-up"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Paid From (Source) *
                 </label>
                 <select
                   value={paymentSource}
                   onChange={(e) => setPaymentSource(e.target.value as ExpensePaymentSource)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 >
                   <option value="cash_drawer">Store Cash Register (Deduct from Shift Till)</option>
                   <option value="petty_cash">Petty Cash / Safe</option>
@@ -501,13 +506,13 @@ export default function ExpensesPage() {
                 <div>
                   {openSessionsForSelectedBranch.length > 0 ? (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Open Cash Register Shift *
                       </label>
                       <select
                         value={effectiveCashSessionId}
                         onChange={(e) => setSelectedCashSessionId(e.target.value)}
-                        className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                        className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                       >
                         {openSessionsForSelectedBranch.map((s) => (
                           <option key={s.sessionId} value={s.sessionId}>
@@ -521,36 +526,36 @@ export default function ExpensesPage() {
                       </p>
                     </div>
                   ) : (
-                    <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200">
+                    <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200">
                       No cash register shift is currently open for this branch. Open a shift in Cash Register first, or select Petty Cash / Mobile Money / Bank Transfer.
                     </div>
                   )}
                 </div>
               )}
               <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Receipt / Voucher Reference
                 </label>
                 <input
                   type="text"
                   value={attachmentNote}
                   onChange={(e) => setAttachmentNote(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
                   placeholder="Optional receipt number"
                 />
               </div>
-              <div className="flex items-center justify-end gap-3 pt-2">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {submitting ? 'Submitting...' : 'Submit Expense'}
                 </button>

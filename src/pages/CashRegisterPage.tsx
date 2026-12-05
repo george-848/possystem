@@ -298,17 +298,17 @@ export function CashRegisterPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
+          <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
             Cash Register &amp; Cashier Shifts
           </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             Track opening floats, cash sales, refunds, drawer deposits/withdrawals, and shift sign-off
           </p>
         </div>
 
         {isOwnerOrSuperAdmin && openBranchSessions.length > 1 && (
           <div className="flex items-center gap-2">
-            <label className="text-xs font-medium text-slate-600 dark:text-slate-300">
+            <label className="text-xs font-semibold text-slate-700 dark:text-slate-200">
               Active Shift:
             </label>
             <select
@@ -317,7 +317,7 @@ export function CashRegisterPage() {
                 setSelectedOpenSessionId(e.target.value);
                 setEditingOpening(false);
               }}
-              className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="px-3 py-1.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
             >
               {openBranchSessions.map((s) => (
                 <option key={s.sessionId} value={s.sessionId}>
@@ -333,18 +333,20 @@ export function CashRegisterPage() {
       {/* Active / Reopened Shift Card */}
       {activeManagedSession ? (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-          <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 space-y-3.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Wallet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <div className="lg:col-span-2 api-glass-card p-4 sm:p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#DAE4F2] dark:border-slate-800">
+              <div className="flex items-center gap-2.5">
+                <span className="api-medallion w-8 h-8 shrink-0">
+                  <Wallet className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing-idle" />
+                </span>
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   {activeManagedSession.cashierId === userProfile?.uid
                     ? `Active Open Shift — ${activeManagedSession.cashierName || 'Cashier'}`
                     : `Managing Open Shift — ${activeManagedSession.cashierName || activeManagedSession.cashierId}`}
                 </h3>
                 {(activeManagedSession.reopenCount || 0) > 0 && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800 text-[11px] font-semibold text-amber-800 dark:text-amber-300">
-                    <RotateCcw className="w-3 h-3" />
+                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300">
+                    <RotateCcw className="w-3 h-3 hubnet-icon-swing" />
                     Reopened ({activeManagedSession.reopenCount}x)
                   </span>
                 )}
@@ -353,20 +355,20 @@ export function CashRegisterPage() {
                 <button
                   type="button"
                   onClick={() => setReportSession(activeManagedSession)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700"
+                  className="api-pill-btn px-3 py-1.5 text-[11px] font-semibold text-[#0F172A] dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Printer className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                  <Printer className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                   Shift Report
                 </button>
-                <span className="text-xs font-mono text-emerald-700 dark:text-emerald-400 font-semibold">
+                <span className="text-xs font-mono font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide">
                   OPEN
                 </span>
               </div>
             </div>
 
             {(activeManagedSession.reopenCount || 0) > 0 && (
-              <div className="p-2.5 rounded-lg bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
-                <ShieldCheck className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+              <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 flex items-start gap-2">
+                <ShieldCheck className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5 hubnet-icon-swing" />
                 <div>
                   <span className="font-semibold">Reopened for adjustment:</span>{' '}
                   {activeManagedSession.reopenReason
@@ -376,10 +378,10 @@ export function CashRegisterPage() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5 pt-0.5">
               <div>
                 <div className="flex items-center gap-1.5">
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Opening Balance</p>
+                  <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Opening Balance</p>
                   {isOwnerOrSuperAdmin && !editingOpening && (
                     <button
                       type="button"
@@ -389,10 +391,10 @@ export function CashRegisterPage() {
                         );
                         setEditingOpening(true);
                       }}
-                      className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-0.5"
+                      className="text-[11px] font-semibold text-[#2546D0] dark:text-blue-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                       title="Edit opening float"
                     >
-                      <Edit3 className="w-3 h-3" />
+                      <Edit3 className="w-3 h-3 hubnet-icon-swing" />
                       Edit
                     </button>
                   )}
@@ -409,57 +411,57 @@ export function CashRegisterPage() {
                       required
                       value={editOpeningStr}
                       onChange={(e) => setEditOpeningStr(e.target.value)}
-                      className="w-24 px-2 py-1 text-xs font-mono border border-indigo-300 dark:border-indigo-700 rounded bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      className="w-24 px-2.5 py-1 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                     />
                     <button
                       type="submit"
                       disabled={busy}
-                      className="px-2 py-1 text-[11px] font-semibold bg-indigo-600 text-white rounded hover:bg-indigo-700 disabled:opacity-50"
+                      className="px-2.5 py-1 text-[11px] font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl transition-colors disabled:opacity-50"
                     >
                       Save
                     </button>
                     <button
                       type="button"
                       onClick={() => setEditingOpening(false)}
-                      className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                      className="p-1 text-slate-500 hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white cursor-pointer"
                       aria-label="Cancel editing opening float"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
                   </form>
                 ) : (
-                  <p className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                  <p className="text-sm font-bold font-mono tabular-nums text-[#0F172A] dark:text-white mt-0.5">
                     {formatMoney(activeManagedSession.openingBalanceMinor, sym)}
                   </p>
                 )}
               </div>
               <div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Cash Sales</p>
-                <p className="text-sm font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Cash Sales</p>
+                <p className="text-sm font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5">
                   +{formatMoney(activeManagedSession.cashSalesMinor, sym)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Cash Refunds</p>
-                <p className="text-sm font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400">
+                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Cash Refunds</p>
+                <p className="text-sm font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400 mt-0.5">
                   -{formatMoney(activeManagedSession.cashRefundsMinor, sym)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Deposits</p>
-                <p className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Deposits</p>
+                <p className="text-sm font-bold font-mono tabular-nums text-[#0F172A] dark:text-white mt-0.5">
                   +{formatMoney(activeManagedSession.cashDepositsMinor, sym)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Withdrawals</p>
-                <p className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Withdrawals</p>
+                <p className="text-sm font-bold font-mono tabular-nums text-[#0F172A] dark:text-white mt-0.5">
                   -{formatMoney(activeManagedSession.cashWithdrawalsMinor, sym)}
                 </p>
               </div>
               <div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">Expected Closing</p>
-                <p className="text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Expected Closing</p>
+                <p className="text-sm font-bold font-mono tabular-nums text-[#2546D0] dark:text-blue-400 mt-0.5">
                   {formatMoney(activeManagedSession.expectedClosingBalanceMinor, sym)}
                 </p>
               </div>
@@ -468,7 +470,7 @@ export function CashRegisterPage() {
             {/* Deposit / Withdrawal / Cash Expense Form */}
             <form
               onSubmit={(e) => void handleCashMovement(e)}
-              className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2.5"
+              className="pt-3.5 border-t border-[#DAE4F2] dark:border-slate-800 space-y-2.5"
             >
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                 <select
@@ -478,7 +480,7 @@ export function CashRegisterPage() {
                     setMoveType(nextType);
                     if (nextType !== 'withdrawal') setRecordAsExpense(false);
                   }}
-                  className="sm:col-span-3 px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="sm:col-span-3 px-2.5 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 >
                   <option value="deposit">Cash Deposit (+)</option>
                   <option value="withdrawal">Cash Withdrawal (-)</option>
@@ -491,7 +493,7 @@ export function CashRegisterPage() {
                   value={moveAmtStr}
                   onChange={(e) => setMoveAmtStr(e.target.value)}
                   placeholder={`Amount (${sym})`}
-                  className="sm:col-span-3 px-2.5 py-1.5 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  className="sm:col-span-3 px-2.5 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                 />
                 <input
                   type="text"
@@ -503,12 +505,12 @@ export function CashRegisterPage() {
                       ? 'Expense description (e.g. ECG top-up) *'
                       : 'Reason / Voucher ref'
                   }
-                  className="sm:col-span-4 px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500"
+                  className="sm:col-span-4 px-2.5 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                 />
                 <button
                   type="submit"
                   disabled={busy}
-                  className="sm:col-span-2 px-3 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg whitespace-nowrap disabled:opacity-50 transition-colors"
+                  className="sm:col-span-2 px-3 py-2 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl whitespace-nowrap shrink-0 shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   Record
                 </button>
@@ -516,12 +518,12 @@ export function CashRegisterPage() {
 
               {moveType === 'withdrawal' && canCreateExpense && (
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
-                  <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none">
+                  <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-200 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={recordAsExpense}
                       onChange={(e) => setRecordAsExpense(e.target.checked)}
-                      className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 focus:ring-indigo-500"
+                      className="rounded border-[#CBD8EA] dark:border-slate-600 accent-[#2546D0]"
                     />
                     <span>Also record as Branch Expense (updates Expenses, Shift Report &amp; Net Profit)</span>
                   </label>
@@ -530,7 +532,7 @@ export function CashRegisterPage() {
                     <select
                       value={expenseCategory}
                       onChange={(e) => setExpenseCategory(e.target.value)}
-                      className="px-2.5 py-1 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      className="px-2.5 py-1.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                     >
                       {DRAWER_EXPENSE_CATEGORIES.map((cat) => (
                         <option key={cat} value={cat}>
@@ -544,12 +546,12 @@ export function CashRegisterPage() {
             </form>
 
             {activeShiftExpenses.length > 0 && (
-              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-1.5">
+              <div className="pt-3 border-t border-[#DAE4F2] dark:border-slate-800 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
                     Shift Expenses Recorded ({activeShiftExpenses.length})
                   </span>
-                  <span className="font-mono font-semibold text-rose-700 dark:text-rose-400">
+                  <span className="font-mono tabular-nums font-semibold text-rose-700 dark:text-rose-400">
                     -{formatMoney(activeShiftExpensesTotalMinor, sym)}
                   </span>
                 </div>
@@ -557,7 +559,7 @@ export function CashRegisterPage() {
                   {activeShiftExpenses.map((ex) => (
                     <div
                       key={ex.expenseId}
-                      className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400"
+                      className="flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300"
                     >
                       <span className="truncate">
                         {ex.category} — {ex.description}
@@ -566,7 +568,7 @@ export function CashRegisterPage() {
                           : ''}
                         {ex.approvalStatus === 'pending' ? ' (Pending)' : ''}
                       </span>
-                      <span className="font-mono tabular-nums font-medium text-slate-800 dark:text-slate-200 shrink-0">
+                      <span className="font-mono tabular-nums font-semibold text-[#0F172A] dark:text-slate-100 shrink-0">
                         {formatMoney(ex.amountMinor, sym)}
                       </span>
                     </div>
@@ -579,21 +581,23 @@ export function CashRegisterPage() {
           {(canClose || isOwnerOrSuperAdmin) && (
             <form
               onSubmit={(e) => void handleCloseShift(e)}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 space-y-3"
+              className="api-glass-card p-4 sm:p-5 space-y-3"
             >
-              <div className="flex items-center gap-2">
-                <Lock className="w-4 h-4 text-red-600 dark:text-red-500" />
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+              <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#DAE4F2] dark:border-slate-800">
+                <span className="api-medallion w-8 h-8 shrink-0">
+                  <Lock className="w-4 h-4 text-rose-600 dark:text-rose-400 hubnet-icon-swing" />
+                </span>
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   {(activeManagedSession.reopenCount || 0) > 0
                     ? 'Close Reopened Shift'
                     : 'Close Cash Shift'}
                 </h3>
               </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
                 Count physical cash in the drawer. After closing, you can print the End-of-Day report.
               </p>
               <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Actual Counted Balance ({sym}) *
                 </label>
                 <input
@@ -603,13 +607,13 @@ export function CashRegisterPage() {
                   required
                   value={closingCountStr}
                   onChange={(e) => setClosingCountStr(e.target.value)}
-                  className="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full py-2 px-4 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+                className="w-full py-2 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs whitespace-nowrap disabled:opacity-50 transition-colors cursor-pointer"
               >
                 {busy ? 'Closing...' : 'Submit Closing Count'}
               </button>
@@ -621,16 +625,18 @@ export function CashRegisterPage() {
       {!myOpenSession && canOpen && (
         <form
           onSubmit={(e) => void handleOpenShift(e)}
-          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4 sm:p-5 max-w-md space-y-3"
+          className="api-glass-card p-4 sm:p-5 max-w-md space-y-3"
         >
-          <div className="flex items-center gap-2">
-            <Plus className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+          <div className="flex items-center gap-2.5 pb-2 border-b border-[#DAE4F2] dark:border-slate-800">
+            <span className="api-medallion w-8 h-8 shrink-0">
+              <Plus className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+            </span>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
               Open New Cash Register Shift
             </h3>
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
               Opening Cash Float ({sym}) *
             </label>
             <input
@@ -640,13 +646,13 @@ export function CashRegisterPage() {
               required
               value={openingFloatStr}
               onChange={(e) => setOpeningFloatStr(e.target.value)}
-              className="w-full px-3 py-1.5 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+              className="w-full px-3 py-2 text-sm font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
             />
           </div>
           <button
             type="submit"
             disabled={busy}
-            className="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+            className="px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs whitespace-nowrap disabled:opacity-50 transition-colors cursor-pointer"
           >
             {busy ? 'Opening...' : 'Open Register Shift'}
           </button>
@@ -654,35 +660,35 @@ export function CashRegisterPage() {
       )}
 
       {/* Session History Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-        <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+      <div className="api-glass-card overflow-hidden">
+        <div className="api-glass-header-strip px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
             Branch Cash Session History
           </h3>
           {isOwnerOrSuperAdmin && (
-            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="text-[11px] text-slate-600 dark:text-slate-300">
               Super Admin / Account Owner can reopen closed registers to adjust or add missing entries.
             </span>
           )}
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="bg-slate-50 dark:bg-slate-950/60 text-xs text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+            <thead className="api-glass-header-strip text-xs text-slate-700 dark:text-slate-200">
               <tr>
-                <th className="text-left px-4 py-2.5 font-medium">Cashier</th>
-                <th className="text-left px-4 py-2.5 font-medium">Opened</th>
-                <th className="text-right px-4 py-2.5 font-medium">Opening</th>
-                <th className="text-right px-4 py-2.5 font-medium">Expected</th>
-                <th className="text-right px-4 py-2.5 font-medium">Actual</th>
-                <th className="text-right px-4 py-2.5 font-medium">Variance</th>
-                <th className="text-left px-4 py-2.5 font-medium">Status</th>
-                <th className="text-right px-4 py-2.5 font-medium">Actions</th>
+                <th className="text-left px-4 py-2.5 font-semibold">Cashier</th>
+                <th className="text-left px-4 py-2.5 font-semibold">Opened</th>
+                <th className="text-right px-4 py-2.5 font-semibold">Opening</th>
+                <th className="text-right px-4 py-2.5 font-semibold">Expected</th>
+                <th className="text-right px-4 py-2.5 font-semibold">Actual</th>
+                <th className="text-right px-4 py-2.5 font-semibold">Variance</th>
+                <th className="text-left px-4 py-2.5 font-semibold">Status</th>
+                <th className="text-right px-4 py-2.5 font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
               {branchSessions.map((cs) => (
-                <tr key={cs.sessionId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                  <td className="px-4 py-2.5 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <tr key={cs.sessionId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                  <td className="px-4 py-2.5 text-xs font-semibold text-[#0F172A] dark:text-white">
                     <div>{cs.cashierName || cs.cashierId}</div>
                     {(cs.reopenCount || 0) > 0 && (
                       <div className="text-[10px] font-normal text-amber-700 dark:text-amber-400">
@@ -691,16 +697,16 @@ export function CashRegisterPage() {
                       </div>
                     )}
                   </td>
-                  <td className="px-4 py-2.5 font-mono text-xs text-slate-500 dark:text-slate-400">
+                  <td className="px-4 py-2.5 font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
                     {formatDateTime(cs.openedAt)}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-700 dark:text-slate-300">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-700 dark:text-slate-200">
                     {formatMoney(cs.openingBalanceMinor, sym)}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-700 dark:text-slate-300">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-700 dark:text-slate-200">
                     {formatMoney(cs.expectedClosingBalanceMinor, sym)}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-700 dark:text-slate-300">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-700 dark:text-slate-200">
                     {cs.actualClosingBalanceMinor !== undefined
                       ? formatMoney(cs.actualClosingBalanceMinor, sym)
                       : '—'}
@@ -708,7 +714,7 @@ export function CashRegisterPage() {
                   <td
                     className={`px-4 py-2.5 text-right font-mono text-xs tabular-nums font-semibold ${
                       (cs.differenceMinor || 0) === 0
-                        ? 'text-slate-600 dark:text-slate-400'
+                        ? 'text-slate-600 dark:text-slate-300'
                         : 'text-rose-700 dark:text-rose-400'
                     }`}
                   >
@@ -716,7 +722,7 @@ export function CashRegisterPage() {
                       ? formatMoney(cs.differenceMinor, sym)
                       : '—'}
                   </td>
-                  <td className="px-4 py-2.5 text-xs capitalize font-medium text-slate-700 dark:text-slate-300">
+                  <td className="px-4 py-2.5 text-xs capitalize font-semibold text-slate-700 dark:text-slate-200">
                     {cs.status}
                   </td>
                   <td className="px-4 py-2.5 text-right">
@@ -725,9 +731,9 @@ export function CashRegisterPage() {
                         <button
                           type="button"
                           onClick={() => setReportSession(cs)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 whitespace-nowrap"
+                          className="api-pill-btn px-2.5 py-1 text-xs font-medium text-[#0F172A] dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
                         >
-                          <Printer className="w-3 h-3 text-indigo-600 dark:text-indigo-400" />
+                          <Printer className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                           Print EOD
                         </button>
                       )}
@@ -739,9 +745,9 @@ export function CashRegisterPage() {
                             setReopenTarget(cs);
                             setReopenReason('');
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-900/60 whitespace-nowrap disabled:opacity-50"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-900/60 whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
                         >
-                          <RotateCcw className="w-3 h-3" />
+                          <RotateCcw className="w-3 h-3 hubnet-icon-swing" />
                           Reopen
                         </button>
                       )}
@@ -757,13 +763,13 @@ export function CashRegisterPage() {
                               notify('success', 'Shift Approved', 'Cash session signed off.')
                             )
                           }
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700 whitespace-nowrap"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                         >
-                          <CheckCircle2 className="w-3 h-3" />
+                          <CheckCircle2 className="w-3.5 h-3.5 hubnet-icon-swing" />
                           Approve
                         </button>
                       ) : cs.status === 'approved' ? (
-                        <span className="text-xs text-slate-400 dark:text-slate-500">Approved</span>
+                        <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Approved</span>
                       ) : cs.status === 'open' && isOwnerOrSuperAdmin ? (
                         <button
                           type="button"
@@ -771,12 +777,12 @@ export function CashRegisterPage() {
                             setSelectedOpenSessionId(cs.sessionId);
                             setEditingOpening(false);
                           }}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-xs font-medium hover:bg-indigo-100 dark:hover:bg-indigo-900/50 whitespace-nowrap"
+                          className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-[#2546D0] dark:text-blue-400 whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           Manage
                         </button>
                       ) : cs.status === 'open' ? (
-                        <span className="text-xs text-slate-400 dark:text-slate-500">—</span>
+                        <span className="text-xs text-slate-500 dark:text-slate-400">—</span>
                       ) : null}
                     </div>
                   </td>
@@ -784,7 +790,7 @@ export function CashRegisterPage() {
               ))}
               {branchSessions.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <td colSpan={8} className="px-4 py-10 text-center text-xs text-slate-600 dark:text-slate-300">
                     No cash register sessions opened for this branch yet.
                   </td>
                 </tr>
@@ -796,15 +802,17 @@ export function CashRegisterPage() {
 
       {/* Reopen Closed Cash Register Modal (Super Admin / Account Owner only) */}
       {reopenTarget && isOwnerOrSuperAdmin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleConfirmReopen(e)}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg max-w-md w-full p-5 shadow-xl space-y-4"
+            className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <RotateCcw className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="api-medallion w-8 h-8 shrink-0">
+                  <RotateCcw className="w-4 h-4 text-amber-600 dark:text-amber-400 hubnet-icon-swing" />
+                </span>
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
                   Reopen Closed Cash Register
                 </h3>
               </div>
@@ -814,30 +822,30 @@ export function CashRegisterPage() {
                   setReopenTarget(null);
                   setReopenReason('');
                 }}
-                className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                className="p-1.5 rounded-xl text-slate-500 hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                 aria-label="Close reopen modal"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+            <div className="space-y-2.5 text-xs text-slate-600 dark:text-slate-300">
               <p>
                 Reopen{' '}
-                <strong className="text-slate-900 dark:text-slate-100">
+                <strong className="text-[#0F172A] dark:text-white">
                   {reopenTarget.cashierName || reopenTarget.cashierId}
                 </strong>
                 &apos;s closed cash shift so missing sales, refunds, cash deposits/withdrawals, or
                 opening float corrections can be recorded before closing again.
               </p>
-              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex justify-between font-mono">
+              <div className="p-3 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#DAE4F2] dark:border-slate-800 flex justify-between font-mono tabular-nums text-[#0F172A] dark:text-slate-100">
                 <span>Previous Expected:</span>
-                <span>{formatMoney(reopenTarget.expectedClosingBalanceMinor, sym)}</span>
+                <span className="font-semibold">{formatMoney(reopenTarget.expectedClosingBalanceMinor, sym)}</span>
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Reason for Reopening (optional)
               </label>
               <input
@@ -846,25 +854,25 @@ export function CashRegisterPage() {
                 value={reopenReason}
                 onChange={(e) => setReopenReason(e.target.value)}
                 placeholder="e.g. Missed cash deposit or correction before final close"
-                className="w-full px-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
               />
             </div>
 
-            <div className="flex justify-end gap-2 pt-1">
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#DAE4F2] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => {
                   setReopenTarget(null);
                   setReopenReason('');
                 }}
-                className="px-3.5 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={busy}
-                className="px-4 py-2 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-lg disabled:opacity-50"
+                className="px-4 py-2 text-xs font-semibold bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
               >
                 {busy ? 'Reopening...' : 'Reopen Register'}
               </button>

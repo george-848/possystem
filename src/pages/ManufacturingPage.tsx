@@ -162,68 +162,72 @@ export default function ManufacturingPage() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-            <Factory className="w-5 h-5 text-teal-600" />
-            Manufacturing & Production (BOM)
-          </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Define Bills of Materials, deduct raw materials transactionally, and log batch expiry on finished goods.
-          </p>
+        <div className="flex items-center gap-3">
+          <span className="api-medallion w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+            <Factory className="w-5 h-5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+          </span>
+          <div>
+            <h1 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
+              Manufacturing & Production (BOM)
+            </h1>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              Define Bills of Materials, deduct raw materials transactionally, and log batch expiry on finished goods.
+            </p>
+          </div>
         </div>
 
         {canManage && (
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={() => setBomModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors"
             >
-              <Plus className="w-3.5 h-3.5" /> Create BOM Recipe
+              <Plus className="w-3.5 h-3.5 hubnet-icon-swing" /> Create BOM Recipe
             </button>
             <button
               type="button"
               disabled={manufacturingBoms.length === 0}
               onClick={() => openRunModal()}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-40"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white shadow-sm transition-colors disabled:opacity-40"
             >
-              <Play className="w-3.5 h-3.5" /> Run Production
+              <Play className="w-3.5 h-3.5 hubnet-icon-swing" /> Run Production
             </button>
           </div>
         )}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <p className="text-[11px] font-semibold uppercase text-slate-500">Active BOM Recipes</p>
-          <p className="text-2xl font-bold font-mono tabular-nums mt-1">
+      <div className="api-glass-card overflow-hidden grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#DAE4F2] dark:divide-slate-800">
+        <div className="p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Active BOM Recipes</p>
+          <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
             {manufacturingBoms.length}
           </p>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <p className="text-[11px] font-semibold uppercase text-slate-500">Total Units Produced</p>
-          <p className="text-2xl font-bold font-mono tabular-nums mt-1 text-teal-600 dark:text-teal-400">
+        <div className="p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Total Units Produced</p>
+          <p className="text-xl font-bold font-mono tabular-nums mt-1 text-teal-700 dark:text-teal-400">
             {totalUnitsProduced.toLocaleString()}
           </p>
         </div>
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-          <p className="text-[11px] font-semibold uppercase text-slate-500">Cumulative Production Cost</p>
-          <p className="text-2xl font-bold font-mono tabular-nums mt-1 text-slate-900 dark:text-slate-100">
+        <div className="p-4">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Cumulative Production Cost</p>
+          <p className="text-xl font-bold font-mono tabular-nums mt-1 text-[#2546D0] dark:text-blue-400">
             {formatMoney(totalProductionCostMinor, sym)}
           </p>
         </div>
       </div>
 
-      <div className="flex gap-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-1 w-fit">
+      <div className="flex items-center gap-1 border-b border-[#DAE4F2] dark:border-slate-800 overflow-x-auto">
         <button
           type="button"
           onClick={() => setTab('boms')}
-          className={`px-3.5 py-1.5 rounded-md text-xs font-semibold ${
+          className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
             tab === 'boms'
-              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
-              : 'text-slate-600 dark:text-slate-400'
+              ? 'border-[#2546D0] text-[#2546D0] dark:border-blue-400 dark:text-blue-400'
+              : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
           }`}
         >
           BOM Recipes ({manufacturingBoms.length})
@@ -231,10 +235,10 @@ export default function ManufacturingPage() {
         <button
           type="button"
           onClick={() => setTab('runs')}
-          className={`px-3.5 py-1.5 rounded-md text-xs font-semibold ${
+          className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
             tab === 'runs'
-              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
-              : 'text-slate-600 dark:text-slate-400'
+              ? 'border-[#2546D0] text-[#2546D0] dark:border-blue-400 dark:text-blue-400'
+              : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
           }`}
         >
           Production Runs ({productionRuns.length})
@@ -244,32 +248,33 @@ export default function ManufacturingPage() {
       {tab === 'boms' && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {manufacturingBoms.length === 0 ? (
-            <div className="col-span-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-10 text-center text-xs text-slate-500">
+            <div className="col-span-full api-glass-card p-10 text-center text-xs text-slate-600 dark:text-slate-400">
+              <Factory className="w-8 h-8 mx-auto text-[#2546D0] dark:text-blue-400 mb-2 hubnet-icon-swing-idle" />
               No Bill of Materials recipes yet. Create a recipe linking raw materials to a finished product.
             </div>
           ) : (
             manufacturingBoms.map((bom) => (
               <div
                 key={bom.bomId}
-                className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3"
+                className="api-glass-card corp-card-hover p-4 space-y-3"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                    <h3 className="font-bold text-sm text-[#0F172A] dark:text-white">
                       {bom.outputProductName}
                     </h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Yield: <span className="font-mono font-semibold">{bom.batchYieldQuantity}</span> units / batch · Overhead:{' '}
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                      Yield: <span className="font-mono font-semibold text-[#0F172A] dark:text-slate-200">{bom.batchYieldQuantity}</span> units / batch · Overhead:{' '}
                       <span className="font-mono">{formatMoney(bom.overheadCostMinor, sym)}</span>
                     </p>
                   </div>
-                  <span className="text-xs font-mono font-bold tabular-nums bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 px-2 py-1 rounded">
+                  <span className="text-xs font-mono font-bold tabular-nums bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60 px-2.5 py-1 rounded-lg">
                     Est. {formatMoney(bom.estimatedUnitCostMinor, sym)}/unit
                   </span>
                 </div>
 
-                <div className="border-t border-slate-100 dark:border-slate-800 pt-2.5 space-y-1">
-                  <p className="text-[11px] font-semibold uppercase text-slate-400">
+                <div className="border-t border-[#DAE4F2] dark:border-slate-800 pt-2.5 space-y-1">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     Raw Materials per Batch
                   </p>
                   {bom.components.map((c) => (
@@ -286,13 +291,13 @@ export default function ManufacturingPage() {
                 </div>
 
                 {canManage && (
-                  <div className="pt-2 flex justify-end">
+                  <div className="pt-2 flex justify-end border-t border-[#DAE4F2] dark:border-slate-800">
                     <button
                       type="button"
                       onClick={() => openRunModal(bom.bomId)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-sm transition-colors"
                     >
-                      <Play className="w-3 h-3" /> Execute Batch
+                      <Play className="w-3 h-3 hubnet-icon-swing" /> Execute Batch
                     </button>
                   </div>
                 )}
@@ -303,10 +308,10 @@ export default function ManufacturingPage() {
       )}
 
       {tab === 'runs' && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="api-glass-card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 text-slate-500 uppercase">
+              <thead className="api-glass-header-strip border-b border-[#DAE4F2] dark:border-slate-800 text-slate-700 dark:text-slate-200 uppercase">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Run #</th>
                   <th className="px-4 py-3 font-semibold">Finished Product</th>
@@ -317,36 +322,36 @@ export default function ManufacturingPage() {
                   <th className="px-4 py-3 font-semibold">Batch / Expiry</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
                 {productionRuns.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
+                    <td colSpan={7} className="px-4 py-10 text-center text-slate-600 dark:text-slate-400">
                       No production runs executed yet.
                     </td>
                   </tr>
                 ) : (
                   productionRuns.map((run) => (
-                    <tr key={run.runId}>
+                    <tr key={run.runId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="px-4 py-3">
-                        <span className="font-mono font-semibold">{run.runNumber}</span>
-                        <p className="text-[11px] text-slate-400">
+                        <span className="font-mono font-semibold text-[#2546D0] dark:text-blue-400">{run.runNumber}</span>
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           {formatDateTime(run.createdAt)}
                         </p>
                       </td>
-                      <td className="px-4 py-3 font-medium">{run.outputProductName}</td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums font-bold">
+                      <td className="px-4 py-3 font-semibold text-[#0F172A] dark:text-white">{run.outputProductName}</td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
                         +{run.quantityProduced}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums">
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                         {formatMoney(run.materialCostMinor, sym)}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums">
+                      <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                         {formatMoney(run.overheadCostMinor, sym)}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums font-bold">
+                      <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-[#0F172A] dark:text-white">
                         {formatMoney(run.totalCostMinor, sym)}
                       </td>
-                      <td className="px-4 py-3 font-mono text-[11px]">
+                      <td className="px-4 py-3 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                         {run.batchNumber ? `${run.batchNumber} (${run.expiryDate})` : '—'}
                       </td>
                     </tr>
@@ -359,26 +364,31 @@ export default function ManufacturingPage() {
       )}
 
       {bomModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-xl p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-bold text-sm">Create Bill of Materials (BOM)</h2>
+        <div className="fixed inset-0 z-50 bg-[#040B1B]/72 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="api-glass-card rounded-2xl w-full max-w-xl p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+                  <Factory className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                </span>
+                <h2 className="font-bold text-sm text-[#0F172A] dark:text-white font-display">Create Bill of Materials (BOM)</h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setBomModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800 transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 hubnet-icon-swing" />
               </button>
             </div>
             <form onSubmit={handleCreateBom} className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium mb-1">Finished Output Product *</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Finished Output Product *</label>
                 <select
                   required
                   value={outputProductId}
                   onChange={(e) => setOutputProductId(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                  className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 >
                   <option value="">Select finished product...</option>
                   {products.map((p) => (
@@ -390,38 +400,38 @@ export default function ManufacturingPage() {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium mb-1">Batch Yield Qty *</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Batch Yield Qty *</label>
                   <input
                     type="number"
                     min="1"
                     required
                     value={batchYieldQty}
                     onChange={(e) => setBatchYieldQty(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                    className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">Overhead Cost / Batch ({sym})</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Overhead Cost / Batch ({sym})</label>
                   <input
                     type="number"
                     step="0.01"
                     min="0"
                     value={overheadCostStr}
                     onChange={(e) => setOverheadCostStr(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                    className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="font-semibold">Raw Material Components</label>
+                  <label className="font-semibold text-slate-700 dark:text-slate-300">Raw Material Components</label>
                   <button
                     type="button"
                     onClick={() =>
                       setBomRows((prev) => [...prev, { productId: '', quantityPerUnit: '1' }])
                     }
-                    className="text-teal-600 font-semibold hover:underline"
+                    className="text-[#2546D0] dark:text-blue-400 font-semibold hover:underline"
                   >
                     + Add Material
                   </button>
@@ -438,7 +448,7 @@ export default function ManufacturingPage() {
                           )
                         )
                       }
-                      className="col-span-8 px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                      className="col-span-8 px-2.5 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                     >
                       <option value="">Select raw material...</option>
                       {products
@@ -462,7 +472,7 @@ export default function ManufacturingPage() {
                           )
                         )
                       }
-                      className="col-span-3 px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                      className="col-span-3 px-2.5 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2546D0]"
                     />
                     {bomRows.length > 1 && (
                       <button
@@ -470,9 +480,9 @@ export default function ManufacturingPage() {
                         onClick={() =>
                           setBomRows((prev) => prev.filter((_, i) => i !== idx))
                         }
-                        className="col-span-1 text-rose-500 flex justify-center"
+                        className="col-span-1 text-rose-500 flex justify-center hover:text-rose-600"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-3.5 h-3.5 hubnet-icon-swing" />
                       </button>
                     )}
                   </div>
@@ -480,26 +490,26 @@ export default function ManufacturingPage() {
               </div>
 
               <div>
-                <label className="block font-medium mb-1">Notes</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Notes</label>
                 <input
                   value={bomNotes}
                   onChange={(e) => setBomNotes(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                  className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setBomModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold"
+                  className="api-pill-btn px-4 py-2 font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={savingBom}
-                  className="px-4 py-2 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-semibold disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm transition-colors disabled:opacity-50"
                 >
                   {savingBom ? 'Saving...' : 'Save BOM Recipe'}
                 </button>
@@ -510,26 +520,31 @@ export default function ManufacturingPage() {
       )}
 
       {runModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-md p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-bold text-sm">Execute Production Run</h2>
+        <div className="fixed inset-0 z-50 bg-[#040B1B]/72 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="api-glass-card rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+                  <Play className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                </span>
+                <h2 className="font-bold text-sm text-[#0F172A] dark:text-white font-display">Execute Production Run</h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setRunModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-600"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800 transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 hubnet-icon-swing" />
               </button>
             </div>
             <form onSubmit={handleRunProduction} className="space-y-3 text-xs">
               <div>
-                <label className="block font-medium mb-1">BOM Recipe *</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">BOM Recipe *</label>
                 <select
                   required
                   value={selectedBomId}
                   onChange={(e) => setSelectedBomId(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                  className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                 >
                   {manufacturingBoms.map((b) => (
                     <option key={b.bomId} value={b.bomId}>
@@ -539,51 +554,51 @@ export default function ManufacturingPage() {
                 </select>
               </div>
               <div>
-                <label className="block font-medium mb-1">Batches Multiplier *</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Batches Multiplier *</label>
                 <input
                   type="number"
                   min="1"
                   required
                   value={batchesCount}
                   onChange={(e) => setBatchesCount(e.target.value)}
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                  className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2546D0]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-medium mb-1">Lot / Batch # (optional)</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Lot / Batch # (optional)</label>
                   <input
                     value={batchNumber}
                     onChange={(e) => setBatchNumber(e.target.value)}
                     placeholder="LOT-2026-01"
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                    className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">Expiry Date (optional)</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Expiry Date (optional)</label>
                   <input
                     type="date"
                     value={expiryDate}
                     onChange={(e) => setExpiryDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                    className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                   />
                 </div>
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">
                 If both Batch # and Expiry Date are supplied, an active FEFO stock batch is automatically registered.
               </p>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setRunModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 font-semibold"
+                  className="api-pill-btn px-4 py-2 font-semibold"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={runningProd}
-                  className="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white font-semibold shadow-sm transition-colors disabled:opacity-50"
                 >
                   {runningProd ? 'Executing...' : 'Complete Production Run'}
                 </button>

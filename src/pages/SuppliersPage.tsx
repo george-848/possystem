@@ -135,42 +135,47 @@ export default function SuppliersPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100 font-display">
-            Suppliers Directory
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Manage wholesale vendors, tax references, and purchase payable balances.
-          </p>
+        <div className="flex items-start gap-3">
+          <span className="api-medallion w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
+            <Truck className="w-5 h-5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+          </span>
+          <div>
+            <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
+              Suppliers Directory
+            </h2>
+            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+              Manage wholesale vendors, tax references, and purchase payable balances.
+            </p>
+          </div>
         </div>
         {canManage && (
           <button
             type="button"
             onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
             Add Supplier
           </button>
         )}
       </div>
 
       {/* Filters */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex flex-col sm:flex-row gap-2.5">
+      <div className="api-glass-card p-3.5 flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 text-indigo-600 dark:text-indigo-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#2546D0] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search by vendor name, contact person, phone, or email..."
-            className="w-full pl-9 pr-3 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+            className="w-full pl-9 pr-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
           />
         </div>
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'all' | 'active' | 'inactive')}
-          className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+          className="px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
         >
           <option value="all">All Statuses</option>
           <option value="active">Active Only</option>
@@ -179,11 +184,11 @@ export default function SuppliersPage() {
       </div>
 
       {/* Directory Table */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+      <div className="api-glass-card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <tr className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#DAE4F2] dark:border-slate-800 text-xs font-semibold">
                 <th className="py-2.5 px-4">Supplier</th>
                 <th className="py-2.5 px-4">Contact</th>
                 <th className="py-2.5 px-4">Tax ID / Address</th>
@@ -194,11 +199,11 @@ export default function SuppliersPage() {
                 {canManage && <th className="py-2.5 px-4 text-right">Actions</th>}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-xs">
+            <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-xs">
               {filteredSuppliers.length === 0 ? (
                 <tr>
-                  <td colSpan={canManage ? 8 : 7} className="py-10 text-center text-slate-500 dark:text-slate-400">
-                    <Truck className="w-7 h-7 mx-auto text-indigo-500 dark:text-indigo-400 mb-2" />
+                  <td colSpan={canManage ? 8 : 7} className="py-10 text-center text-slate-600 dark:text-slate-400">
+                    <Truck className="w-7 h-7 mx-auto text-[#2546D0] dark:text-blue-400 mb-2 hubnet-icon-swing-idle" />
                     No suppliers match your current filter.
                   </td>
                 </tr>
@@ -211,16 +216,16 @@ export default function SuppliersPage() {
                   };
                   const balanceDue = Math.max(0, m.totalMinor - m.paidMinor);
                   return (
-                    <tr key={sup.supplierId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                    <tr key={sup.supplierId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="py-2.5 px-4">
-                        <p className="font-semibold text-slate-900 dark:text-slate-100">{sup.name}</p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                        <p className="font-semibold text-[#0F172A] dark:text-white">{sup.name}</p>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
                           Added {formatDateTime(sup.createdAt)}
                         </p>
                       </td>
                       <td className="py-2.5 px-4">
                         <p className="text-slate-800 dark:text-slate-200">{sup.contactPerson || '—'}</p>
-                        <div className="flex flex-col text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 space-y-0.5">
+                        <div className="flex flex-col text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 space-y-0.5">
                           {sup.phone && (
                             <span className="inline-flex items-center gap-1 font-mono">
                               <Phone className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> {sup.phone}
@@ -228,7 +233,7 @@ export default function SuppliersPage() {
                           )}
                           {sup.email && (
                             <span className="inline-flex items-center gap-1">
-                              <Mail className="w-3 h-3 text-indigo-500 dark:text-indigo-400" /> {sup.email}
+                              <Mail className="w-3 h-3 text-[#2546D0] dark:text-blue-400" /> {sup.email}
                             </span>
                           )}
                         </div>
@@ -240,7 +245,7 @@ export default function SuppliersPage() {
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
                         {m.orderCount}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100 font-medium">
+                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#0F172A] dark:text-white font-medium">
                         {formatMoney(m.totalMinor, currency)}
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums">
@@ -271,15 +276,15 @@ export default function SuppliersPage() {
                             <button
                               type="button"
                               onClick={() => openEditModal(sup)}
-                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              className="api-pill-btn p-1.5"
                               title="Edit supplier"
                             >
-                              <Edit2 className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                              <Edit2 className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
                             </button>
                             <button
                               type="button"
                               onClick={() => void toggleStatus(sup)}
-                              className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                              className="api-pill-btn px-2.5 py-1 text-xs"
                             >
                               {sup.status === 'active' ? 'Deactivate' : 'Activate'}
                             </button>
@@ -297,11 +302,13 @@ export default function SuppliersPage() {
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg max-w-lg w-full p-6 shadow-xl">
-            <div className="flex items-center gap-2.5 mb-4">
-              <Building className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
-              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+            <div className="flex items-center gap-2.5 border-b border-[#DAE4F2] dark:border-slate-800 pb-3 mb-4">
+              <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+                <Building className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+              </span>
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
                 {editing ? 'Edit Supplier Profile' : 'Register New Supplier'}
               </h3>
             </div>
@@ -315,7 +322,7 @@ export default function SuppliersPage() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
                   placeholder="e.g. Accra Wholesale Distributors Ltd."
                 />
               </div>
@@ -329,7 +336,7 @@ export default function SuppliersPage() {
                     type="text"
                     value={contactPerson}
                     onChange={(e) => setContactPerson(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
                     placeholder="Account Rep Name"
                   />
                 </div>
@@ -341,7 +348,7 @@ export default function SuppliersPage() {
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
                     placeholder="+233 ..."
                   />
                 </div>
@@ -356,7 +363,7 @@ export default function SuppliersPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
                     placeholder="orders@supplier.com"
                   />
                 </div>
@@ -368,7 +375,7 @@ export default function SuppliersPage() {
                     type="text"
                     value={taxId}
                     onChange={(e) => setTaxId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
                     placeholder="C00..."
                   />
                 </div>
@@ -382,7 +389,7 @@ export default function SuppliersPage() {
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
                   placeholder="Street, city, region"
                 />
               </div>
@@ -395,7 +402,7 @@ export default function SuppliersPage() {
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as 'active' | 'inactive')}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
                   >
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
@@ -403,18 +410,18 @@ export default function SuppliersPage() {
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-3 pt-2">
+              <div className="flex items-center justify-end gap-3 border-t border-[#DAE4F2] dark:border-slate-800 pt-3">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  className="api-pill-btn px-4 py-2 text-sm"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm transition-colors disabled:opacity-50"
                 >
                   {submitting ? 'Saving...' : editing ? 'Save Changes' : 'Create Supplier'}
                 </button>

@@ -1018,9 +1018,9 @@ service cloud.firestore {
             incoming().uid == request.auth.uid &&
             incoming().isOwner == false &&
             incoming().status == 'active' &&
-            exists(userPath(request.auth.uid)) &&
-            get(userPath(request.auth.uid)).data.organizationId == incoming().tenantId &&
-            get(userPath(request.auth.uid)).data.roleId == incoming().roleId
+            existsAfter(userPath(request.auth.uid)) &&
+            getAfter(userPath(request.auth.uid)).data.organizationId == incoming().tenantId &&
+            getAfter(userPath(request.auth.uid)).data.roleId == incoming().roleId
           )
         );
       allow update: if isValidCompositeId(membershipId) && isVerifiedOrProvisionedUser() && isValidTenantMembership(incoming()) &&
@@ -1032,7 +1032,7 @@ service cloud.firestore {
           isPlatformAdmin() ||
           (
             isTenantOperational(existing().tenantId) &&
-            hasPermission(existing().tenantId, 'users.manage') &&
+            (hasPermission(existing().tenantId, 'users.edit') || hasPermission(existing().tenantId, 'users.manage') || hasPermission(existing().tenantId, 'users.suspend')) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'roleId', 'branchIds', 'defaultBranchId', 'status', 'updatedAt'])
           )
         );
@@ -1427,7 +1427,7 @@ service cloud.firestore {
           (
             isVerifiedOrProvisionedUser() &&
             isTenantOperational(existing().organizationId) &&
-            hasPermission(existing().organizationId, 'users.manage') &&
+            (hasPermission(existing().organizationId, 'users.create') || hasPermission(existing().organizationId, 'users.edit') || hasPermission(existing().organizationId, 'users.manage')) &&
             incoming().diff(existing()).affectedKeys().hasOnly(['status', 'roleId', 'branchIds', 'defaultBranchId', 'updatedAt'])
           )
         );
@@ -1467,12 +1467,21 @@ service cloud.firestore {
         incoming().updatedAt == request.time;
       allow update: if isValidId(productId) && isVerifiedOrProvisionedUser() && isValidProduct(incoming()) &&
         isTenantOperational(existing().organizationId) &&
-        (hasPermission(existing().organizationId, 'products.edit') || hasPermission(existing().organizationId, 'products.delete')) &&
         incoming().productId == existing().productId &&
         incoming().organizationId == existing().organizationId &&
         incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'name', 'sku', 'barcode', 'description', 'brand', 'unit', 'packUnit', 'unitsPerPack', 'imageUrl', 'costPriceMinor', 'sellingPriceMinor', 'wholesalePriceMinor', 'taxCategory', 'taxCategoryOverride', 'minimumStock', 'availableBranchIds', 'status', 'updatedAt']);
+        incoming().updatedAt == request.time && (
+          (
+            (hasPermission(existing().organizationId, 'products.edit') || hasPermission(existing().organizationId, 'products.delete')) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'name', 'sku', 'barcode', 'description', 'brand', 'unit', 'packUnit', 'unitsPerPack', 'imageUrl', 'costPriceMinor', 'sellingPriceMinor', 'wholesalePriceMinor', 'taxCategory', 'taxCategoryOverride', 'minimumStock', 'availableBranchIds', 'status', 'updatedAt'])
+          ) ||
+          (
+            hasPermission(existing().organizationId, 'inventory.transfer') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['availableBranchIds', 'updatedAt']) &&
+            incoming().availableBranchIds is list &&
+            (!('availableBranchIds' in existing()) || incoming().availableBranchIds.hasAll(existing().availableBranchIds))
+          )
+        );
       allow delete: if false;
     }
 
@@ -1491,9 +1500,16 @@ service cloud.firestore {
         incoming().organizationId == existing().organizationId &&
         incoming().branchId == existing().branchId &&
         incoming().productId == existing().productId &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['quantityAvailable', 'reorderLevel', 'costPriceMinor', 'sellingPriceMinor', 'storageLocation', 'updatedAt']) &&
-        hasAnyBranchPermission(existing().organizationId, existing().branchId, ['inventory.adjust', 'sales.create', 'sales.approve', 'purchases.approve', 'inventory.transfer', 'manufacturing.manage', 'storefront.manage']);
+        incoming().updatedAt == request.time && (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['quantityAvailable', 'reorderLevel', 'costPriceMinor', 'sellingPriceMinor', 'storageLocation', 'updatedAt']) &&
+            hasAnyBranchPermission(existing().organizationId, existing().branchId, ['inventory.adjust', 'sales.create', 'sales.approve', 'purchases.approve', 'inventory.transfer', 'manufacturing.manage', 'storefront.manage'])
+          ) ||
+          (
+            hasPermission(existing().organizationId, 'products.edit') &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['costPriceMinor', 'sellingPriceMinor', 'reorderLevel', 'updatedAt'])
+          )
+        );
       allow delete: if false;
     }
 

@@ -112,6 +112,14 @@ export function ProductsPage() {
     return map;
   }, [branchInventory, stockBranchId]);
 
+  const branchInvInBranch = useMemo(() => {
+    const map = new Map<string, (typeof branchInventory)[number]>();
+    for (const i of branchInventory) {
+      if (i.branchId === stockBranchId) map.set(i.productId, i);
+    }
+    return map;
+  }, [branchInventory, stockBranchId]);
+
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
@@ -152,6 +160,9 @@ export function ProductsPage() {
   };
 
   const openEditModal = (p: Product) => {
+    const activeInv = branchInvInBranch.get(p.productId);
+    const effectiveCost = activeInv?.costPriceMinor ?? p.costPriceMinor;
+    const effectiveSell = activeInv?.sellingPriceMinor ?? p.sellingPriceMinor;
     setEditingProduct(p);
     setName(p.name);
     setSku(p.sku);
@@ -159,8 +170,8 @@ export function ProductsPage() {
     setCategoryId(p.categoryId || '');
     setBrand(p.brand || '');
     setUnit(p.unit || 'pcs');
-    setCostStr(fromMinorUnits(p.costPriceMinor).toFixed(2));
-    setSellStr(fromMinorUnits(p.sellingPriceMinor).toFixed(2));
+    setCostStr(fromMinorUnits(effectiveCost).toFixed(2));
+    setSellStr(fromMinorUnits(effectiveSell).toFixed(2));
     setWholesaleStr(
       p.wholesalePriceMinor !== undefined
         ? fromMinorUnits(p.wholesalePriceMinor).toFixed(2)
@@ -279,9 +290,13 @@ export function ProductsPage() {
       const minStk = Math.max(0, Number.parseInt(minimumStock || '0', 10));
 
       if (editingProduct) {
+        const activeInv = branchInvInBranch.get(editingProduct.productId);
         const priceChanged =
           costPriceMinor !== editingProduct.costPriceMinor ||
-          sellingPriceMinor !== editingProduct.sellingPriceMinor;
+          sellingPriceMinor !== editingProduct.sellingPriceMinor ||
+          (activeInv !== undefined &&
+            (costPriceMinor !== activeInv.costPriceMinor ||
+              sellingPriceMinor !== activeInv.sellingPriceMinor));
         await updateProduct(
           editingProduct.productId,
           organization.organizationId,
@@ -304,7 +319,7 @@ export function ProductsPage() {
           },
           priceChanged
         );
-        notify('success', 'Product Updated', `${name} saved.`);
+        notify('success', 'Product Updated', `${name} and branch inventory prices saved.`);
       } else {
         const targetInitialBranchId = availableBranchIds.includes(activeBranchId)
           ? activeBranchId
@@ -540,10 +555,20 @@ export function ProductsPage() {
                     {branchLabels}
                   </td>
                   <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-700 dark:text-slate-300">
-                    {formatMoney(p.costPriceMinor, sym)}
+                    {formatMoney(
+                      (branchFilter !== 'all'
+                        ? branchInvInBranch.get(p.productId)?.costPriceMinor
+                        : undefined) ?? p.costPriceMinor,
+                      sym
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-bold text-[#0F172A] dark:text-slate-100">
-                    {formatMoney(p.sellingPriceMinor, sym)}
+                    {formatMoney(
+                      (branchFilter !== 'all'
+                        ? branchInvInBranch.get(p.productId)?.sellingPriceMinor
+                        : undefined) ?? p.sellingPriceMinor,
+                      sym
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-semibold text-slate-800 dark:text-slate-200">
                     {stockInBranch.get(p.productId) ?? 0}
@@ -600,21 +625,21 @@ export function ProductsPage() {
 
       {/* Product Modal */}
       {showProductModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleSaveProduct(e)}
             className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-[#1E293B] dark:text-white">
+            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
                 {editingProduct ? 'Edit Product' : 'Register New Product'}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowProductModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-[#1E293B] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800 transition-colors"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4 hubnet-icon-swing" />
               </button>
             </div>
 
@@ -658,10 +683,10 @@ export function ProductsPage() {
                   <button
                     type="button"
                     onClick={() => setScannerContext('form')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-xs font-semibold shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#AFC4FF] dark:border-blue-800/70 bg-[#EEF3FA] dark:bg-blue-950/50 text-[#2546D0] dark:text-blue-300 hover:bg-[#DAE4F2] dark:hover:bg-blue-900/60 text-xs font-semibold shrink-0 transition-colors"
                     title="Scan barcode with device camera"
                   >
-                    <Camera className="w-4 h-4" />
+                    <Camera className="w-4 h-4 hubnet-icon-swing" />
                     Scan
                   </button>
                 </div>
@@ -884,6 +909,11 @@ export function ProductsPage() {
                   </p>
                 )}
               </div>
+              {editingProduct && (
+                <div className="sm:col-span-2 rounded-xl bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800/60 px-3 py-2 text-[11px] text-blue-950 dark:text-blue-200">
+                  Saving updates catalog prices, reorder threshold, and branch inventory cost/selling prices across all assigned branches (including prices set via Purchase Orders).
+                </div>
+              )}
             </div>
 
             <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -908,12 +938,12 @@ export function ProductsPage() {
 
       {/* Category Modal */}
       {showCatModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleCreateCategory(e)}
             className="api-glass-card rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl"
           >
-            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">New Product Category</h3>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">New Product Category</h3>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Name *</label>
               <input

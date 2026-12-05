@@ -21,6 +21,7 @@ import {
 import {
   collection,
   doc,
+  getDoc,
   getDocs,
   limit,
   onSnapshot,
@@ -199,16 +200,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const emailLower = (firebaseUser.email || '').toLowerCase();
         if (emailLower && firebaseUser.emailVerified) {
+          let matchedInvitation: Invitation | null = null;
           const invSnap = await getDocs(
             query(
               collection(db, 'invitations'),
               where('email', '==', emailLower),
               where('status', '==', 'pending')
             )
-          ).catch(() => null);
+          ).catch((err) => {
+            console.warn('Invitation query failed:', err);
+            return null;
+          });
           if (cancelled) return;
           if (invSnap && !invSnap.empty) {
-            setPendingInvitation(invSnap.docs[0].data() as Invitation);
+            matchedInvitation = invSnap.docs[0].data() as Invitation;
+          } else {
+            const inviteParam = new URLSearchParams(window.location.search).get('invite')?.trim();
+            if (inviteParam) {
+              const directInvSnap = await getDoc(doc(db, 'invitations', inviteParam)).catch(() => null);
+              if (cancelled) return;
+              if (directInvSnap?.exists()) {
+                const invData = directInvSnap.data() as Invitation;
+                if (invData.status === 'pending' && invData.email.toLowerCase() === emailLower) {
+                  matchedInvitation = invData;
+                }
+              }
+            }
+          }
+          if (matchedInvitation) {
+            setPendingInvitation(matchedInvitation);
             setHasExistingOrgOrMembership(false);
             setNeedsOrgSetup(false);
             setLoadingProfile(false);
@@ -428,6 +448,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (credential?.accessToken) {
       setGmailAccessToken(credential.accessToken);
     }
+    setFirebaseUser(auth.currentUser || result.user);
+    setAuthUserVersion((v) => v + 1);
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {

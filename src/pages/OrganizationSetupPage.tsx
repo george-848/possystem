@@ -47,7 +47,7 @@ export function OrganizationSetupPage() {
   const [branchName, setBranchName] = useState('Head Office Flagship Store');
   const [branchCity, setBranchCity] = useState('Accra');
   const [branchRegion, setBranchRegion] = useState('Greater Accra');
-  const [planId, setPlanId] = useState<'starter' | 'professional' | 'business' | 'enterprise'>('starter');
+  const [planId, setPlanId] = useState<'starter' | 'professional' | 'business' | 'enterprise'>('professional');
   const [seedStarterCategories, setSeedStarterCategories] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
