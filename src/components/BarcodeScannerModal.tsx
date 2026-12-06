@@ -369,16 +369,16 @@ export function BarcodeScannerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#040B1B]/75 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#14243A]/65 backdrop-blur-xs p-4">
       <div className="api-glass-card rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-[#DAE4F2] dark:border-slate-800 flex items-center justify-between api-glass-header-strip">
+        <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between api-glass-header-strip">
           <div className="flex items-center gap-2.5">
             <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
-              <Camera className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+              <Camera className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
+              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
                 {title || (mode === 'capture' ? 'Scan Product Barcode' : 'Camera Barcode Scanner')}
               </h3>
               <p className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
@@ -402,7 +402,7 @@ export function BarcodeScannerModal({
                 title={torchEnabled ? 'Turn off flashlight' : 'Turn on flashlight'}
                 aria-label="Toggle camera flashlight"
               >
-                <Flashlight className="w-4 h-4 hubnet-icon-swing" />
+                <Flashlight className="w-4 h-4" />
               </button>
             )}
             {onToggleSound && (
@@ -414,9 +414,9 @@ export function BarcodeScannerModal({
                 aria-label={soundEnabled ? 'Mute scanner beep' : 'Enable scanner beep'}
               >
                 {soundEnabled ? (
-                  <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 hubnet-icon-swing" />
+                  <Volume2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 ) : (
-                  <VolumeX className="w-4 h-4 hubnet-icon-swing" />
+                  <VolumeX className="w-4 h-4" />
                 )}
               </button>
             )}
@@ -433,7 +433,7 @@ export function BarcodeScannerModal({
 
         {/* Camera Viewport */}
         <div className="p-4 space-y-3">
-          <div className="relative aspect-[4/3] w-full rounded-2xl bg-[#040B1B] overflow-hidden flex items-center justify-center border border-[#DAE4F2] dark:border-slate-800">
+          <div className="relative aspect-[4/3] w-full rounded-2xl bg-[#14243A] overflow-hidden flex items-center justify-center border border-[#E2E8F0] dark:border-slate-800">
             <video
               ref={videoRef}
               className="w-full h-full object-cover"
@@ -452,7 +452,7 @@ export function BarcodeScannerModal({
             )}
 
             {initializing && !cameraError && (
-              <div className="absolute inset-0 bg-[#040B1B]/80 flex flex-col items-center justify-center text-white gap-2 px-4 text-center">
+              <div className="absolute inset-0 bg-[#14243A]/80 flex flex-col items-center justify-center text-white gap-2 px-4 text-center">
                 <RefreshCw className="w-5 h-5 animate-spin text-emerald-400" />
                 <span className="text-xs font-medium">
                   {permissionState === 'prompt'
@@ -463,8 +463,8 @@ export function BarcodeScannerModal({
             )}
 
             {cameraError && (
-              <div className="absolute inset-0 bg-[#0D172B] p-6 flex flex-col items-center justify-center text-center gap-3">
-                <AlertCircle className="w-7 h-7 text-amber-400 hubnet-icon-swing-idle" />
+              <div className="absolute inset-0 bg-[#14243A] p-6 flex flex-col items-center justify-center text-center gap-3">
+                <AlertCircle className="w-7 h-7 text-amber-400" />
                 <p className="text-xs text-slate-200 leading-relaxed max-w-sm">{cameraError}</p>
                 <div className="flex flex-wrap items-center justify-center gap-2">
                   <button
@@ -472,7 +472,7 @@ export function BarcodeScannerModal({
                     onClick={() => setRetryCounter((c) => c + 1)}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors"
                   >
-                    <RefreshCw className="w-3.5 h-3.5 hubnet-icon-swing" />
+                    <RefreshCw className="w-3.5 h-3.5" />
                     Retry Camera
                   </button>
                   <button
@@ -480,7 +480,7 @@ export function BarcodeScannerModal({
                     onClick={() => fileInputRef.current?.click()}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-medium transition-colors"
                   >
-                    <ImageUp className="w-3.5 h-3.5 hubnet-icon-swing" />
+                    <ImageUp className="w-3.5 h-3.5" />
                     Scan Image
                   </button>
                 </div>
@@ -496,7 +496,7 @@ export function BarcodeScannerModal({
                   type="checkbox"
                   checked={continuousMode}
                   onChange={(e) => setContinuousMode(e.target.checked)}
-                  className="rounded border-[#CBD8EA] dark:border-slate-600 text-[#2546D0] accent-[#2546D0]"
+                  className="rounded border-[#E2E8F0] dark:border-slate-600 text-[#2563EB] accent-[#2563EB]"
                 />
                 <span>Continuous multi-item scan</span>
               </label>
@@ -520,7 +520,7 @@ export function BarcodeScannerModal({
                 className="api-pill-btn px-2.5 py-1.5 text-xs"
                 title="Decode a barcode from an image file"
               >
-                <ImageUp className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                <ImageUp className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                 Scan Image
               </button>
 
@@ -529,7 +529,7 @@ export function BarcodeScannerModal({
                   value={requestedDeviceId || activeDeviceId}
                   onChange={(e) => setRequestedDeviceId(e.target.value)}
                   aria-label="Select camera device"
-                  className="px-2.5 py-1.5 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-xs text-[#0F172A] dark:text-slate-200 max-w-[180px] focus:outline-none focus:border-[#2546D0]"
+                  className="px-2.5 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-xs text-[#172033] dark:text-slate-200 max-w-[180px] focus:outline-none focus:border-[#2563EB]"
                 >
                   {devices.map((d, idx) => (
                     <option key={d.deviceId} value={d.deviceId}>
@@ -543,7 +543,7 @@ export function BarcodeScannerModal({
 
           {imageError && (
             <div className="rounded-xl px-3 py-2 border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 hubnet-icon-swing-idle" />
+              <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
               <span>{imageError}</span>
             </div>
           )}
@@ -572,7 +572,7 @@ export function BarcodeScannerModal({
           {/* Fallback manual SKU / EAN entry inside modal */}
           <form onSubmit={handleManualSubmit} className="flex items-center gap-2 pt-1">
             <div className="relative flex-1">
-              <ScanLine className="w-4 h-4 text-[#2546D0] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <ScanLine className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={manualFallback}
@@ -582,12 +582,12 @@ export function BarcodeScannerModal({
                     ? 'Or type / paste barcode number...'
                     : 'Type EAN, SKU, or 3*code...'
                 }
-                className="w-full pl-9 pr-3 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
+                className="w-full pl-9 pr-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <button
               type="submit"
-              className="px-3.5 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-sm transition-colors"
+              className="px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-sm transition-colors"
             >
               {mode === 'capture' ? 'Use Code' : 'Add'}
             </button>

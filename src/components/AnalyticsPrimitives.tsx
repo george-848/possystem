@@ -15,7 +15,7 @@ interface AnimatedCounterProps {
 export function AnimatedCounter({
   value,
   formatter = (v) => String(Math.round(v)),
-  durationMs = 480,
+  durationMs = 420,
   className = '',
 }: AnimatedCounterProps) {
   const [display, setDisplay] = useState(value);
@@ -99,23 +99,23 @@ export function SwingIndicator({
     if (pill) {
       return (
         <span
-          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold tabular-nums border ${
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold tabular-nums border ${
             onDark
-              ? 'bg-[#D1FAE5] border-[#6EE7B7] text-[#065F46]'
-              : 'bg-[#DCE6FF] border-[#B6CAFF] dark:bg-blue-950/75 dark:border-blue-700/60 text-[#1D3FD1] dark:text-blue-200'
+              ? 'bg-[#0D9488]/25 border-teal-400/35 text-teal-200'
+              : 'bg-blue-50 border-blue-200 dark:bg-blue-950/70 dark:border-blue-800 text-[#2563EB] dark:text-blue-300'
           } ${className}`}
         >
-          <span>+ Active</span>
+          <span>New</span>
         </span>
       );
     }
     return (
       <span
-        className={`inline-flex items-center gap-1 text-[11px] font-semibold text-[#2546D0] dark:text-blue-400 tabular-nums ${className}`}
+        className={`inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 tabular-nums ${className}`}
       >
-        <ArrowUpRight className="w-3 h-3 shrink-0 hubnet-icon-swing" />
+        <ArrowUpRight className="w-3 h-3 shrink-0" />
         <span>New activity</span>
-        {suffix && <span className="text-slate-600 dark:text-slate-400 font-normal">{suffix}</span>}
+        {suffix && <span className="text-[#64748B] dark:text-slate-400 font-normal">{suffix}</span>}
       </span>
     );
   }
@@ -127,45 +127,48 @@ export function SwingIndicator({
   if (pill) {
     const pillTone = isZero
       ? onDark
-        ? 'bg-white/20 border-white/25 text-white'
-        : 'bg-slate-200/80 border-slate-300 dark:bg-slate-800 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+        ? 'bg-white/15 border-white/20 text-slate-200'
+        : 'bg-slate-100 border-[#E2E8F0] dark:bg-slate-800 dark:border-slate-700 text-[#64748B] dark:text-slate-300'
       : isGood
-        ? 'bg-[#D1FAE5] border-[#86EFAC] text-[#065F46] dark:bg-emerald-950/80 dark:border-emerald-700/60 dark:text-emerald-200'
-        : 'bg-[#FFE4E6] border-[#FDA4AF] text-[#BE123C] dark:bg-rose-950/80 dark:border-rose-700/60 dark:text-rose-200';
+        ? onDark
+          ? 'bg-emerald-500/20 border-emerald-400/35 text-emerald-200'
+          : 'bg-emerald-50 border-emerald-200 text-[#16A34A] dark:bg-emerald-950/70 dark:border-emerald-800 dark:text-emerald-300'
+        : onDark
+          ? 'bg-red-500/20 border-red-400/35 text-red-200'
+          : 'bg-red-50 border-red-200 text-[#DC2626] dark:bg-red-950/70 dark:border-red-800 dark:text-red-300';
 
     return (
       <span
-        className={`inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full border text-[11px] font-bold tabular-nums shrink-0 ${pillTone} ${className}`}
+        className={`inline-flex items-center gap-0.5 px-2 py-0.5 rounded-md border text-[11px] font-semibold tabular-nums shrink-0 ${pillTone} ${className}`}
       >
-        <span>
-          {isZero ? '0.00%' : `${isUp ? '+ ' : '- '}${Math.abs(pct).toFixed(2)}%`}
-        </span>
+        {!isZero && (isUp ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />)}
+        <span>{isZero ? '0.0%' : `${isUp ? '+' : '-'}${Math.abs(pct).toFixed(1)}%`}</span>
       </span>
     );
   }
 
   const toneClass = isZero
-    ? 'text-slate-600 dark:text-slate-300'
+    ? 'text-[#64748B] dark:text-slate-400'
     : isGood
-      ? 'text-emerald-700 dark:text-emerald-400'
-      : 'text-rose-700 dark:text-rose-400';
+      ? 'text-[#16A34A] dark:text-emerald-400'
+      : 'text-[#DC2626] dark:text-red-400';
 
   return (
-    <span className={`inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums ${toneClass} ${className}`}>
+    <span
+      className={`inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums ${toneClass} ${className}`}
+    >
       {isZero ? (
         <Minus className="w-3 h-3 shrink-0" />
       ) : isUp ? (
-        <ArrowUpRight className="w-3 h-3 shrink-0 hubnet-icon-swing" />
+        <ArrowUpRight className="w-3 h-3 shrink-0" />
       ) : (
-        <ArrowDownRight className="w-3 h-3 shrink-0 hubnet-icon-swing" />
+        <ArrowDownRight className="w-3 h-3 shrink-0" />
       )}
       <span>
         {isUp && !isZero ? '+' : ''}
         {pct.toFixed(1)}%
       </span>
-      {suffix && (
-        <span className="text-slate-600 dark:text-slate-400 font-normal">{suffix}</span>
-      )}
+      {suffix && <span className="text-[#64748B] dark:text-slate-400 font-normal">{suffix}</span>}
     </span>
   );
 }
@@ -182,18 +185,20 @@ export function RadialArcGauge({
   percentage,
   color,
   trackColor,
-  size = 114,
-  strokeWidth = 11,
+  size = 110,
+  strokeWidth = 10,
 }: RadialArcGaugeProps) {
   const clamped = Math.max(0, Math.min(100, Math.round(percentage)));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
-  // 270-degree open bottom arc (75% of circle)
   const arcLength = circumference * 0.75;
   const filledLength = (clamped / 100) * arcLength;
 
   return (
-    <div className="relative inline-flex items-center justify-center shrink-0" style={{ width: size, height: size }}>
+    <div
+      className="relative inline-flex items-center justify-center shrink-0"
+      style={{ width: size, height: size }}
+    >
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="overflow-visible">
         <circle
           cx={size / 2}
@@ -201,7 +206,7 @@ export function RadialArcGauge({
           r={radius}
           fill="none"
           stroke={trackColor || 'currentColor'}
-          className={!trackColor ? 'text-slate-300 dark:text-slate-700/80' : undefined}
+          className={!trackColor ? 'text-[#E2E8F0] dark:text-slate-700/80' : undefined}
           strokeWidth={strokeWidth}
           strokeDasharray={`${arcLength} ${circumference}`}
           strokeLinecap="round"
@@ -218,7 +223,7 @@ export function RadialArcGauge({
             strokeLinecap="round"
             initial={{ strokeDasharray: `0 ${circumference}` }}
             animate={{ strokeDasharray: `${filledLength} ${circumference}` }}
-            transition={{ duration: 0.7, ease: CORP_EASE }}
+            transition={{ duration: 0.6, ease: CORP_EASE }}
             transform={`rotate(135 ${size / 2} ${size / 2})`}
           />
         ) : (
@@ -236,7 +241,7 @@ export function RadialArcGauge({
         )}
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-lg font-extrabold text-[#0F172A] dark:text-white font-mono tabular-nums">
+        <span className="text-lg font-bold text-[#172033] dark:text-white font-mono tabular-nums">
           {clamped}%
         </span>
       </div>
@@ -267,14 +272,14 @@ export function CorporateChartTooltip({
   label,
   currencySymbol = 'GH₵',
   percentKeys = ['marginPct', 'sharePct'],
-  countKeys = ['txCount', 'count', 'units', 'skuCount'],
+  countKeys = ['txCount', 'count', 'units', 'skuCount', 'salesCount'],
 }: CorporateTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-[#CBD8EA] dark:border-blue-400/25 bg-white dark:bg-[#111C34] shadow-[0_14px_30px_rgba(15,23,42,0.16)] dark:shadow-[0_16px_36px_rgba(0,0,0,0.5)] overflow-hidden text-xs min-w-[168px]">
+    <div className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] shadow-lg overflow-hidden text-xs min-w-[168px]">
       {label !== undefined && label !== '' && (
-        <p className="px-3 py-1.5 font-bold text-[#2546D0] dark:text-blue-300 bg-[#EEF3FA] dark:bg-slate-800/90 border-b border-[#DAE4F2] dark:border-slate-700/80 font-display text-[11.5px]">
+        <p className="px-3 py-1.5 font-semibold text-[#172033] dark:text-slate-100 bg-[#F8FAFC] dark:bg-slate-800/90 border-b border-[#E2E8F0] dark:border-slate-700 text-[11.5px]">
           {label}
         </p>
       )}
@@ -292,14 +297,14 @@ export function CorporateChartTooltip({
 
           return (
             <div key={`${keyStr}_${idx}`} className="flex items-center justify-between gap-4">
-              <span className="inline-flex items-center gap-1.5 text-slate-700 dark:text-slate-200 truncate max-w-[140px]">
+              <span className="inline-flex items-center gap-1.5 text-[#64748B] dark:text-slate-300 truncate max-w-[140px]">
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: entry.color || '#2546D0' }}
+                  style={{ backgroundColor: entry.color || '#2563EB' }}
                 />
                 <span className="truncate">{entry.name || keyStr}</span>
               </span>
-              <span className="font-mono tabular-nums font-semibold text-[#0F172A] dark:text-white shrink-0">
+              <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-white shrink-0">
                 {formatted}
               </span>
             </div>
@@ -329,7 +334,7 @@ export function AnimatedSegmentedControl<T extends string>({
   layoutId,
 }: AnimatedSegmentedControlProps<T>) {
   return (
-    <div className="inline-flex items-center gap-0.5 p-1 rounded-full bg-[#E6EDF8] dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700/80">
+    <div className="inline-flex items-center gap-0.5 p-1 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80">
       {options.map((opt) => {
         const active = value === opt.key;
         return (
@@ -337,17 +342,17 @@ export function AnimatedSegmentedControl<T extends string>({
             key={opt.key}
             type="button"
             onClick={() => onChange(opt.key)}
-            className={`relative px-3 py-1 text-[11px] font-semibold rounded-full transition-colors whitespace-nowrap shrink-0 ${
+            className={`relative px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
               active
-                ? 'text-[#1D3FD1] dark:text-white'
-                : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white'
+                ? 'text-[#172033] dark:text-white'
+                : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
             }`}
           >
             {active && (
               <motion.span
                 layoutId={layoutId}
                 transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                className="absolute inset-0 rounded-full bg-white dark:bg-[#1C2B4B] shadow-xs border border-[#C7D5E8] dark:border-blue-400/30"
+                className="absolute inset-0 rounded-md bg-white dark:bg-[#1E3352] shadow-xs border border-[#E2E8F0] dark:border-slate-600/50"
               />
             )}
             <span className="relative z-10">{opt.label}</span>
@@ -381,25 +386,25 @@ export function CorporateChartCard({
 }: ChartCardProps) {
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, delay, ease: CORP_EASE }}
-      className={`group api-glass-card overflow-hidden flex flex-col ${className}`}
+      transition={{ duration: 0.2, delay, ease: CORP_EASE }}
+      className={`group api-glass-card corp-card-hover overflow-hidden flex flex-col ${className}`}
     >
-      <div className="api-glass-header-strip px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div className="api-glass-header-strip px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           {icon}
           <div className="min-w-0">
             {kicker && (
-              <p className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-slate-600 dark:text-slate-300 leading-tight truncate">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#64748B] dark:text-slate-400 leading-tight truncate">
                 {kicker}
               </p>
             )}
-            <h3 className="text-[13.5px] font-bold text-[#0F172A] dark:text-white font-display truncate leading-snug">
+            <h3 className="text-[15px] font-semibold text-[#172033] dark:text-white truncate leading-snug">
               {title}
             </h3>
             {subtitle && (
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate leading-tight">
+              <p className="text-[12px] text-[#64748B] dark:text-slate-400 truncate leading-tight mt-0.5">
                 {subtitle}
               </p>
             )}

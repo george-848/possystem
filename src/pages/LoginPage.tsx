@@ -226,8 +226,7 @@ export function LoginPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen bg-[#040B1B] flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-hidden">
-        {/* Deep Blue-Black Ambient Backdrop */}
+      <div className="relative min-h-screen bg-[#14243A] flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-hidden">
         {!backdropFailed && (
           <img
             src={supermarketPosBackdrop}
@@ -235,34 +234,34 @@ export function LoginPage() {
             aria-hidden="true"
             referrerPolicy="no-referrer"
             onError={() => setBackdropFailed(true)}
-            className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-105 blur-[2px] opacity-25"
+            className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-25"
           />
         )}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,rgba(37,70,208,0.34),transparent_55%),radial-gradient(ellipse_at_bottom_right,rgba(14,134,146,0.22),transparent_55%),linear-gradient(180deg,rgba(4,11,27,0.72)_0%,rgba(2,7,18,0.88)_100%)]"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#14243A]/84 via-[#14243A]/72 to-[#0B1320]/88"
         />
 
         {/* Balanced Two-Column Enterprise Auth Frame */}
         <motion.div
-          initial={{ opacity: 0, y: 14 }}
+          initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, ease: CORP_EASE }}
-          className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-2xl overflow-hidden bg-white dark:bg-[#0D172B] border border-blue-400/25 shadow-[0_28px_80px_rgba(0,0,0,0.68)]"
+          transition={{ duration: 0.22, ease: CORP_EASE }}
+          className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-none overflow-hidden bg-white dark:bg-[#181B20] border border-[#1E3352] shadow-2xl"
         >
-          {/* Left Deep Blue-Black Retail Showcase (Desktop) */}
-          <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-9 bg-[#030C22] text-white overflow-hidden">
+          {/* Left Navy Retail Showcase (Desktop) */}
+          <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-9 bg-[#14243A] text-white overflow-hidden">
             {!backdropFailed ? (
               <img
                 src={supermarketPosBackdrop}
                 alt="Supermarket point-of-sale checkout counters, retail shelves, and wholesale warehouse aisles"
                 referrerPolicy="no-referrer"
                 onError={() => setBackdropFailed(true)}
-                className="absolute inset-0 w-full h-full object-cover object-center opacity-90 contrast-[1.06] saturate-[1.05]"
+                className="absolute inset-0 w-full h-full object-cover object-center opacity-70"
               />
             ) : (
               <svg
-                className="pointer-events-none absolute inset-0 w-full h-full opacity-20 text-blue-200"
+                className="pointer-events-none absolute inset-0 w-full h-full opacity-15 text-blue-200"
                 aria-hidden="true"
               >
                 <defs>
@@ -274,23 +273,18 @@ export function LoginPage() {
               </svg>
             )}
 
-            {/* Directional Blue-Black Scrim: keeps center retail POS scene vivid while ensuring crisp text contrast */}
             <div
               aria-hidden="true"
-              className="absolute inset-0 bg-[linear-gradient(180deg,rgba(3,11,30,0.72)_0%,rgba(6,28,74,0.28)_38%,rgba(4,16,46,0.76)_72%,rgba(2,8,23,0.96)_100%)]"
-            />
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-r from-[#041236]/55 via-transparent to-[#041236]/35"
+              className="absolute inset-0 bg-gradient-to-b from-[#14243A]/68 via-[#14243A]/32 to-[#14243A]/88"
             />
 
             {/* Top Brand Lockup */}
             <div className="relative z-10 flex items-center">
-              <div className="inline-flex items-center gap-3 group px-3.5 py-2 rounded-xl bg-[#030B1E]/65 backdrop-blur-md border border-white/15 shadow-lg">
-                <div className="w-9 h-9 rounded-lg bg-white text-[#2546D0] shadow-[0_6px_16px_rgba(0,0,0,0.28)] flex items-center justify-center shrink-0">
-                  <Building2 className="w-5 h-5 hubnet-icon-swing-idle" />
+              <div className="group inline-flex items-center gap-3 px-3.5 py-2 rounded-xl bg-[#1E3352]/85 border border-white/15">
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/30 flex items-center justify-center shrink-0">
+                  <Building2 className="w-4 h-4 enterprise-swing" />
                 </div>
-                <span className="text-sm font-extrabold font-display tracking-wide text-white whitespace-nowrap">
+                <span className="text-sm font-bold tracking-wide text-white whitespace-nowrap">
                   POINT OF SALE
                 </span>
               </div>
@@ -299,35 +293,35 @@ export function LoginPage() {
             {/* Bottom Editorial Narrative & Operational Pillars */}
             <div className="relative z-10 space-y-5 pt-16">
               <div className="space-y-3 max-w-lg">
-                <span className="inline-flex items-center px-3 py-1 rounded-lg bg-[#081A45]/80 backdrop-blur-xs border border-blue-300/25 text-[11px] font-semibold tracking-wide text-blue-100">
-                  Multi-Branch Retail Operations · Inventory &amp; Finance
+                <span className="inline-flex items-center px-3 py-1 rounded-md bg-[#1E3352] border border-white/15 text-[11px] font-semibold tracking-wide text-blue-200">
+                  Enterprise Multi-Branch Retail · Inventory &amp; Finance
                 </span>
-                <h2 className="text-3xl xl:text-[2.1rem] font-extrabold font-display leading-[1.15] tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]">
+                <h2 className="text-3xl xl:text-[2rem] font-bold leading-[1.18] tracking-tight text-white">
                   Precision retail control across every register and branch.
                 </h2>
-                <p className="text-sm text-blue-100/95 leading-relaxed max-w-md drop-shadow-[0_1px_6px_rgba(0,0,0,0.45)]">
+                <p className="text-sm text-slate-300 leading-relaxed max-w-md">
                   Run high-speed checkout, reconcile cash shifts with shift expenses, track
                   inter-branch stock transfers, and enforce supervisor approval limits from one
                   unified ledger.
                 </p>
               </div>
 
-              <div className="grid grid-cols-3 gap-5 pt-5 border-t border-white/20">
+              <div className="grid grid-cols-3 gap-5 pt-5 border-t border-white/15">
                 <div>
                   <p className="text-xs font-semibold text-white">Offline-Ready POS</p>
-                  <p className="text-[11px] text-blue-100/85 mt-0.5 leading-snug">
+                  <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
                     Barcode, wholesale tiers &amp; split tenders
                   </p>
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-white">Branch Stock Control</p>
-                  <p className="text-[11px] text-blue-100/85 mt-0.5 leading-snug">
+                  <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
                     Cycle counts, batches &amp; PO receiving
                   </p>
                 </div>
                 <div>
                   <p className="text-xs font-semibold text-white">Role Governance</p>
-                  <p className="text-[11px] text-blue-100/85 mt-0.5 leading-snug">
+                  <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
                     PIN overrides &amp; audit trail
                   </p>
                 </div>
@@ -336,27 +330,27 @@ export function LoginPage() {
           </div>
 
           {/* Right Crisp Authentication Panel */}
-          <div className="lg:col-span-6 xl:col-span-5 bg-white dark:bg-[#111C34] p-6 sm:p-8 flex flex-col justify-center">
+          <div className="lg:col-span-6 xl:col-span-5 bg-white dark:bg-[#111C2E] p-6 sm:p-8 flex flex-col justify-center">
             {/* Compact Brand Header for Mobile / Tablet */}
-            <div className="flex lg:hidden items-center gap-3 pb-4 mb-5 border-b border-[#DAE4F2] dark:border-slate-800">
-              <div className="w-10 h-10 rounded-xl bg-[#DCE6FF] dark:bg-blue-950/70 text-[#2546D0] dark:text-blue-400 flex items-center justify-center shrink-0">
-                <Building2 className="w-4 h-4 hubnet-icon-swing-idle" />
+            <div className="group flex lg:hidden items-center gap-3 pb-4 mb-5 border-b border-[#E2E8F0] dark:border-slate-800">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
+                <Building2 className="w-4 h-4 enterprise-swing" />
               </div>
               <div>
-                <p className="text-sm font-bold text-[#0F172A] dark:text-white font-display tracking-wide">
+                <p className="text-sm font-bold text-[#172033] dark:text-white tracking-wide">
                   POINT OF SALE
                 </p>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
+                <p className="text-xs text-[#64748B] dark:text-slate-400">
                   Multi-Branch Retail &amp; Inventory
                 </p>
               </div>
             </div>
 
             <div className="mb-5">
-              <h1 className="text-2xl font-extrabold text-[#0F172A] dark:text-white font-display tracking-tight">
+              <h1 className="text-[24px] font-bold text-[#172033] dark:text-white tracking-tight">
                 {panelTitle}
               </h1>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
+              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 leading-relaxed">
                 {panelSubtitle}
               </p>
             </div>
@@ -364,11 +358,11 @@ export function LoginPage() {
             {/* Pending Staff Invitation Claim */}
             {firebaseUser && pendingInvitation && (
               <div className="space-y-4">
-                <div className="p-4 rounded-xl bg-[#DCE6FF] dark:bg-blue-950/50 border border-[#9DB6FA] dark:border-blue-800/60">
-                  <p className="text-sm font-semibold text-[#1C36AD] dark:text-blue-200">
+                <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60">
+                  <p className="text-sm font-semibold text-[#2563EB] dark:text-blue-200">
                     Staff Invitation Found
                   </p>
-                  <p className="text-xs text-slate-800 dark:text-slate-200 mt-1 leading-relaxed">
+                  <p className="text-xs text-[#172033] dark:text-slate-200 mt-1 leading-relaxed">
                     You have been invited as <strong>{pendingInvitation.fullName}</strong> for{' '}
                     <span className="tabular-nums">{pendingInvitation.branchIds.length}</span>{' '}
                     branch(es). Activate your account to enter the POS workspace.
@@ -378,14 +372,14 @@ export function LoginPage() {
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleClaimInvitation()}
-                  className="w-full min-h-[42px] py-2.5 px-4 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shadow-[0_10px_24px_rgba(37,70,208,0.28)]"
+                  className="w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
                 >
                   {submitting ? 'Activating Account...' : 'Accept Invitation & Activate Account'}
                 </button>
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  className="w-full min-h-[42px] py-2.5 px-4 api-pill-btn text-sm font-medium text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
+                  className="w-full min-h-[42px] py-2.5 px-4 api-pill-btn text-sm font-medium text-[#172033] dark:text-slate-200 whitespace-nowrap"
                 >
                   Switch Account
                 </button>
@@ -395,13 +389,13 @@ export function LoginPage() {
             {/* Suspended Account Guard */}
             {firebaseUser && userProfile?.accountStatus === 'suspended' && (
               <div className="space-y-4">
-                <div className="p-4 rounded-xl bg-rose-100/80 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800/60 flex items-start gap-3">
-                  <ShieldAlert className="w-5 h-5 text-rose-700 dark:text-rose-400 shrink-0 mt-0.5 hubnet-icon-swing-idle" />
+                <div className="p-4 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex items-start gap-3">
+                  <ShieldAlert className="w-5 h-5 text-[#DC2626] dark:text-red-400 shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-rose-900 dark:text-rose-200">
+                    <p className="text-sm font-semibold text-red-900 dark:text-red-200">
                       Account Suspended
                     </p>
-                    <p className="text-xs text-rose-800 dark:text-rose-300 mt-1 leading-relaxed">
+                    <p className="text-xs text-red-800 dark:text-red-300 mt-1 leading-relaxed">
                       Your account ({userProfile.email}) has been suspended by an administrator.
                       Contact Head Office to restore access.
                     </p>
@@ -410,7 +404,7 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  className="w-full min-h-[42px] py-2.5 px-4 api-pill-btn text-sm font-medium text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
+                  className="w-full min-h-[42px] py-2.5 px-4 api-pill-btn text-sm font-medium text-[#172033] dark:text-slate-200 whitespace-nowrap"
                 >
                   Sign Out
                 </button>
@@ -425,14 +419,14 @@ export function LoginPage() {
                 <div className="space-y-4">
                   {authIntent === 'register' && !hasExistingRegistration ? (
                     <>
-                      <div className="p-4 rounded-xl bg-[#DCE6FF] dark:bg-blue-950/50 border border-[#9DB6FA] dark:border-blue-800/60 flex items-start gap-3">
-                        <CheckCircle2 className="w-5 h-5 text-[#2546D0] dark:text-blue-400 shrink-0 mt-0.5 hubnet-icon-swing-idle" />
+                      <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 flex items-start gap-3">
+                        <CheckCircle2 className="w-5 h-5 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
                         <div>
-                          <p className="text-sm font-semibold text-[#0F172A] dark:text-white">
+                          <p className="text-sm font-semibold text-[#172033] dark:text-white">
                             Account Ready
                           </p>
-                          <p className="text-xs text-slate-700 dark:text-slate-200 mt-1 leading-relaxed">
-                            <strong>{firebaseUser.email}</strong> is signed in. Proceed to configure
+                          <p className="text-xs text-[#64748B] dark:text-slate-200 mt-1 leading-relaxed">
+                            <strong className="text-[#172033] dark:text-white">{firebaseUser.email}</strong> is signed in. Proceed to configure
                             your business workspace and 14-day trial.
                           </p>
                         </div>
@@ -440,24 +434,24 @@ export function LoginPage() {
                       <button
                         type="button"
                         onClick={() => navigate('/setup')}
-                        className="w-full min-h-[42px] py-2.5 px-4 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shadow-[0_10px_24px_rgba(37,70,208,0.28)]"
+                        className="w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
                       >
                         <span>Continue to Business Registration</span>
-                        <ArrowRight className="w-4 h-4 hubnet-icon-swing" />
+                        <ArrowRight className="w-4 h-4" />
                       </button>
                     </>
                   ) : (
                     <>
-                      <div className="p-4 rounded-xl bg-amber-100/80 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/60 flex items-start gap-3">
-                        <ShieldAlert className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5 hubnet-icon-swing-idle" />
+                      <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-start gap-3">
+                        <ShieldAlert className="w-5 h-5 text-[#F59E0B] dark:text-amber-400 shrink-0 mt-0.5" />
                         <div>
-                          <p className="text-sm font-semibold text-[#0F172A] dark:text-amber-200">
+                          <p className="text-sm font-semibold text-[#172033] dark:text-amber-200">
                             {hasExistingRegistration
                               ? 'Workspace Profile Needs Sync'
                               : 'Account Not Registered Yet'}
                           </p>
-                          <p className="text-xs text-slate-700 dark:text-amber-300 mt-1 leading-relaxed">
-                            Signed in as <strong>{firebaseUser.email}</strong>.{' '}
+                          <p className="text-xs text-[#64748B] dark:text-amber-300 mt-1 leading-relaxed">
+                            Signed in as <strong className="text-[#172033] dark:text-white">{firebaseUser.email}</strong>.{' '}
                             {hasExistingRegistration
                               ? 'An organization record exists for this account, but your active branch user profile could not be loaded.'
                               : 'No business owner or invited staff account is registered with this account yet. You can register a new business workspace or sign out.'}
@@ -471,17 +465,17 @@ export function LoginPage() {
                           writeAuthIntent('register');
                           navigate('/setup');
                         }}
-                        className="w-full min-h-[42px] py-2.5 px-4 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap shadow-[0_10px_24px_rgba(37,70,208,0.28)]"
+                        className="w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
                       >
                         <span>Continue to Business Registration</span>
-                        <ArrowRight className="w-4 h-4 hubnet-icon-swing" />
+                        <ArrowRight className="w-4 h-4" />
                       </button>
                     </>
                   )}
                   <button
                     type="button"
                     onClick={() => void logout()}
-                    className="w-full min-h-[42px] py-2.5 px-4 api-pill-btn text-sm font-medium text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
+                    className="w-full min-h-[42px] py-2.5 px-4 api-pill-btn text-sm font-medium text-[#172033] dark:text-slate-200 whitespace-nowrap"
                   >
                     Sign Out &amp; Use Another Account
                   </button>
@@ -492,9 +486,9 @@ export function LoginPage() {
             {!firebaseUser && (
               <div className="space-y-4">
                 {hasInviteLink && (
-                  <div className="p-3.5 rounded-xl bg-[#DCE6FF] dark:bg-blue-950/50 border border-[#9DB6FA] dark:border-blue-800/60 flex items-start gap-2.5">
-                    <MailCheck className="w-4 h-4 text-[#2546D0] dark:text-blue-400 shrink-0 mt-0.5 hubnet-icon-swing-idle" />
-                    <p className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed">
+                  <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 flex items-start gap-2.5">
+                    <MailCheck className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
+                    <p className="text-xs text-[#172033] dark:text-slate-200 leading-relaxed">
                       Staff invitation link detected
                       {invitedEmailParam ? (
                         <>
@@ -507,7 +501,7 @@ export function LoginPage() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-1 p-1 bg-[#E6EDF8] dark:bg-[#0A1120] rounded-xl text-xs font-medium border border-[#CBD8EA] dark:border-slate-700/80">
+                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F5F7FB] dark:bg-[#0B1320] rounded-lg text-xs font-medium border border-[#E2E8F0] dark:border-slate-700/80">
                   <button
                     type="button"
                     onClick={() => {
@@ -517,10 +511,10 @@ export function LoginPage() {
                       setConfirmPassword('');
                       setShowConfirmPassword(false);
                     }}
-                    className={`py-2 px-3 rounded-lg transition-colors whitespace-nowrap ${
+                    className={`py-2 px-3 rounded-md transition-colors whitespace-nowrap ${
                       authMode === 'signin'
-                        ? 'bg-white dark:bg-slate-800 text-[#2546D0] dark:text-white shadow-xs font-semibold'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white'
+                        ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-white shadow-xs font-semibold'
+                        : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
                     }`}
                   >
                     Sign In
@@ -534,10 +528,10 @@ export function LoginPage() {
                       setConfirmPassword('');
                       setShowConfirmPassword(false);
                     }}
-                    className={`py-2 px-3 rounded-lg transition-colors whitespace-nowrap ${
+                    className={`py-2 px-3 rounded-md transition-colors whitespace-nowrap ${
                       authMode === 'signup'
-                        ? 'bg-white dark:bg-slate-800 text-[#2546D0] dark:text-white shadow-xs font-semibold'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white'
+                        ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-white shadow-xs font-semibold'
+                        : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
                     }`}
                   >
                     Register Business
@@ -548,7 +542,7 @@ export function LoginPage() {
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleGoogleLogin()}
-                  className="w-full min-h-[42px] py-2.5 px-4 api-pill-btn text-[#1E293B] dark:text-slate-200 text-sm font-semibold disabled:opacity-50 whitespace-nowrap"
+                  className="w-full min-h-[42px] py-2.5 px-4 api-pill-btn text-[#172033] dark:text-slate-200 text-sm font-semibold disabled:opacity-50 whitespace-nowrap"
                 >
                   <svg
                     version="1.1"
@@ -587,21 +581,21 @@ export function LoginPage() {
                 </button>
 
                 <div className="relative flex items-center py-0.5">
-                  <div className="flex-grow border-t border-[#CBD8EA] dark:border-slate-700/80" />
-                  <span className="shrink mx-3 text-xs font-medium text-slate-600 dark:text-slate-300">
+                  <div className="flex-grow border-t border-[#E2E8F0] dark:border-slate-700/80" />
+                  <span className="shrink mx-3 text-xs font-medium text-[#64748B] dark:text-slate-400">
                     {authMode === 'signup' ? 'Or register with email' : 'Or sign in with email'}
                   </span>
-                  <div className="flex-grow border-t border-[#CBD8EA] dark:border-slate-700/80" />
+                  <div className="flex-grow border-t border-[#E2E8F0] dark:border-slate-700/80" />
                 </div>
 
                 <form onSubmit={(e) => void handleEmailAuth(e)} className="space-y-3">
                   {authMode === 'signup' && (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                      <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
                         Owner Full Name
                       </label>
                       <div className="relative">
-                        <User className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <User className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
                           required
@@ -609,36 +603,36 @@ export function LoginPage() {
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Kwame Mensah"
-                          className="w-full min-h-[40px] pl-10 pr-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#2546D0]"
+                          className="w-full min-h-[40px] pl-10 pr-3.5 py-2 text-sm border border-[#CBD5E1] dark:border-slate-700 rounded-none bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
                         />
                       </div>
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
                       Work Email
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Mail className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="owner@company.com"
-                        className="w-full min-h-[40px] pl-10 pr-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#2546D0]"
+                        className="w-full min-h-[40px] pl-10 pr-3.5 py-2 text-sm border border-[#CBD5E1] dark:border-slate-700 rounded-none bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
                       />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
+                      <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200">
                         {authMode === 'signup' ? (
                           <>
                             Create Password{' '}
-                            <span className="font-normal text-slate-600 dark:text-slate-300">
+                            <span className="font-normal text-[#64748B] dark:text-slate-400">
                               (min. 8 characters)
                             </span>
                           </>
@@ -649,14 +643,14 @@ export function LoginPage() {
                       {authMode === 'signin' && (
                         <Link
                           to="/forgot-password"
-                          className="text-xs font-semibold text-[#2546D0] dark:text-blue-400 hover:underline whitespace-nowrap"
+                          className="text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline whitespace-nowrap"
                         >
                           Forgot password?
                         </Link>
                       )}
                     </div>
                     <div className="relative">
-                      <Lock className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Lock className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type={showPassword ? 'text' : 'password'}
                         required
@@ -665,13 +659,13 @@ export function LoginPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full min-h-[40px] pl-10 pr-10 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#2546D0]"
+                        className="w-full min-h-[40px] pl-10 pr-10 py-2 text-sm border border-[#CBD5E1] dark:border-slate-700 rounded-none bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white rounded-lg"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white rounded-md"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -680,11 +674,11 @@ export function LoginPage() {
 
                   {authMode === 'signup' && (
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                      <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
                         Confirm Password
                       </label>
                       <div className="relative">
-                        <Lock className="w-4 h-4 text-slate-500 dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Lock className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type={showConfirmPassword ? 'text' : 'password'}
                           required
@@ -694,12 +688,12 @@ export function LoginPage() {
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           aria-invalid={confirmPassword.length > 0 && password !== confirmPassword}
                           placeholder="Re-enter password"
-                          className={`w-full min-h-[40px] pl-10 pr-10 py-2 text-sm border rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-500 focus:outline-none ${
+                          className={`w-full min-h-[40px] pl-10 pr-10 py-2 text-sm border rounded-none bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:bg-white dark:focus:bg-[#181B20] ${
                             confirmPassword.length > 0 && password !== confirmPassword
-                              ? 'border-rose-500 dark:border-rose-500 focus:border-rose-600'
+                              ? 'border-[#DC2626] dark:border-red-500 focus:border-[#DC2626]'
                               : confirmPassword.length > 0 && password === confirmPassword
-                                ? 'border-emerald-600 dark:border-emerald-400 focus:border-emerald-600'
-                                : 'border-[#CBD8EA] dark:border-slate-700 focus:border-[#2546D0]'
+                                ? 'border-[#16A34A] dark:border-emerald-400 focus:border-[#16A34A]'
+                                : 'border-[#CBD5E1] dark:border-slate-700 focus:border-[#2563EB]'
                           }`}
                         />
                         <button
@@ -708,7 +702,7 @@ export function LoginPage() {
                           aria-label={
                             showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
                           }
-                          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white rounded-lg"
+                          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white rounded-md"
                         >
                           {showConfirmPassword ? (
                             <EyeOff className="w-4 h-4" />
@@ -721,8 +715,8 @@ export function LoginPage() {
                         <p
                           className={`mt-1.5 inline-flex items-center gap-1.5 text-xs font-medium ${
                             password === confirmPassword
-                              ? 'text-[#059669] dark:text-emerald-400'
-                              : 'text-rose-700 dark:text-rose-400'
+                              ? 'text-[#16A34A] dark:text-emerald-400'
+                              : 'text-[#DC2626] dark:text-red-400'
                           }`}
                         >
                           {password === confirmPassword ? (
@@ -744,7 +738,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full min-h-[42px] py-2.5 px-4 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-sm font-semibold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 whitespace-nowrap shadow-[0_10px_24px_rgba(37,70,208,0.28)]"
+                    className="w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 whitespace-nowrap"
                   >
                     <span>
                       {submitting
@@ -755,11 +749,11 @@ export function LoginPage() {
                           ? 'Create Owner Account'
                           : 'Sign In to Workspace'}
                     </span>
-                    {!submitting && <ArrowRight className="w-4 h-4 hubnet-icon-swing" />}
+                    {!submitting && <ArrowRight className="w-4 h-4" />}
                   </button>
                 </form>
 
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed pt-1">
+                <p className="text-[11px] text-[#64748B] dark:text-slate-400 leading-relaxed pt-1">
                   Invited staff sign in with their invited email to join an existing branch. New
                   retail owners can launch a separate workspace with a 14-day free trial.
                 </p>

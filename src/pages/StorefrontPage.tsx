@@ -9,6 +9,7 @@ import {
   RefreshCw,
   Save,
 } from 'lucide-react';
+import { PageHeader } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
@@ -146,60 +147,51 @@ export default function StorefrontPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <span className="api-medallion w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
-            <Globe className="w-5 h-5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-          </span>
-          <div>
-            <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
-              Online Storefront &amp; E-Commerce Orders
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Publish a live retail storefront synced with branch inventory and fulfill pickup or delivery orders with automatic stock deduction.
-            </p>
+      <PageHeader
+        title="Online Storefront & E-Commerce Orders"
+        subtitle="Publish a live retail storefront synced with branch inventory and fulfill pickup or delivery orders with automatic stock deduction."
+        breadcrumb="Commerce / Storefront"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handleCopyShopUrl()}
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-100 transition-colors"
+            >
+              {copiedUrl ? (
+                <Check className="w-3.5 h-3.5 text-[#16A34A] dark:text-emerald-400" />
+              ) : (
+                <Copy className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+              )}
+              {copiedUrl ? 'Copied Link' : 'Copy Shop URL'}
+            </button>
+            <Link
+              to={publicShopPath}
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              Open Public Shop
+            </Link>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={() => void handleCopyShopUrl()}
-            className="api-pill-btn px-3 py-1.5 text-xs"
-          >
-            {copiedUrl ? (
-              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 hubnet-icon-swing" />
-            ) : (
-              <Copy className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-            )}
-            {copiedUrl ? 'Copied Link' : 'Copy Shop URL'}
-          </button>
-          <Link
-            to={publicShopPath}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-sm transition-colors"
-          >
-            <ExternalLink className="w-3.5 h-3.5 hubnet-icon-swing" />
-            Open Public Shop
-          </Link>
-        </div>
-      </div>
+        }
+      />
 
       {/* Storefront Config Form */}
       <form
         onSubmit={(e) => void handleSaveAndSync(e)}
-        className="api-glass-card p-5 space-y-4"
+        className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-5 space-y-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div>
-            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
+            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
               Storefront Branding &amp; Catalog Sync
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400">
-              Published items synced: <strong className="font-mono text-[#0F172A] dark:text-white">{existingConfig?.publishedCatalog?.length ?? 0}</strong> · Share URL:{' '}
-              <code className="font-mono text-[#2546D0] dark:text-blue-400">{publicShopPath}</code>
+              Published items synced: <strong className="font-mono text-[#172033] dark:text-white">{existingConfig?.publishedCatalog?.length ?? 0}</strong> · Share URL:{' '}
+              <code className="font-mono text-[#2563EB] dark:text-blue-400">{publicShopPath}</code>
             </p>
           </div>
-          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 cursor-pointer">
+          <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#172033] dark:text-slate-200 cursor-pointer">
             <input
               type="checkbox"
               checked={isPublished}
@@ -218,7 +210,7 @@ export default function StorefrontPage() {
               required
               value={storeName}
               onChange={(e) => setStoreName(e.target.value)}
-              className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+              className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
           <div>
@@ -228,7 +220,7 @@ export default function StorefrontPage() {
               value={tagline}
               onChange={(e) => setTagline(e.target.value)}
               placeholder="Same-day dispatch across Accra"
-              className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
+              className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
           <div>
@@ -236,7 +228,7 @@ export default function StorefrontPage() {
             <select
               value={defaultBranchId}
               onChange={(e) => setDefaultBranchId(e.target.value)}
-              className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+              className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             >
               {authorizedBranches.map((b) => (
                 <option key={b.branchId} value={b.branchId}>
@@ -253,7 +245,7 @@ export default function StorefrontPage() {
               value={whatsappOrderPhone}
               onChange={(e) => setWhatsappOrderPhone(e.target.value)}
               placeholder="+233 24 000 0000"
-              className="w-full px-3 py-2 font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
+              className="w-full px-3 py-2 font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
           <div>
@@ -264,7 +256,7 @@ export default function StorefrontPage() {
               step="0.01"
               value={deliveryFeeStr}
               onChange={(e) => setDeliveryFeeStr(e.target.value)}
-              className="w-full px-3 py-2 font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+              className="w-full px-3 py-2 font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
           <div>
@@ -274,21 +266,21 @@ export default function StorefrontPage() {
                 type="color"
                 value={primaryColor}
                 onChange={(e) => setPrimaryColor(e.target.value)}
-                className="h-9 w-12 rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-transparent cursor-pointer"
+                className="h-9 w-12 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-transparent cursor-pointer"
               />
               <span className="font-mono text-slate-600 dark:text-slate-400">{primaryColor}</span>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#DAE4F2] dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
           <div className="flex flex-wrap items-center gap-4 text-xs text-slate-700 dark:text-slate-300">
             <label className="inline-flex items-center gap-2 cursor-pointer">
               <input
                 type="checkbox"
                 checked={pickupEnabled}
                 onChange={(e) => setPickupEnabled(e.target.checked)}
-                className="accent-[#2546D0]"
+                className="accent-[#2563EB]"
               />
               Allow Store Pickup
             </label>
@@ -297,7 +289,7 @@ export default function StorefrontPage() {
                 type="checkbox"
                 checked={deliveryEnabled}
                 onChange={(e) => setDeliveryEnabled(e.target.checked)}
-                className="accent-[#2546D0]"
+                className="accent-[#2563EB]"
               />
               Allow Delivery
             </label>
@@ -309,7 +301,7 @@ export default function StorefrontPage() {
               disabled={saving}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
             >
-              {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5 hubnet-icon-swing" />}
+              {saving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
               {saving ? 'Syncing Catalog...' : 'Publish & Sync Branch Catalog'}
             </button>
           )}
@@ -317,9 +309,9 @@ export default function StorefrontPage() {
       </form>
 
       {/* Online Orders Table */}
-      <div className="api-glass-card overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#DAE4F2] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-[#172033] dark:text-white">
             Online Storefront Orders ({storefrontOrders.length})
           </h3>
           <span className="text-xs text-slate-600 dark:text-slate-400">
@@ -328,7 +320,7 @@ export default function StorefrontPage() {
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#DAE4F2] dark:border-slate-800">
+            <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
               <tr>
                 <th className="text-left px-4 py-2.5 font-semibold">Order # · Date</th>
                 <th className="text-left px-4 py-2.5 font-semibold">Customer</th>
@@ -339,7 +331,7 @@ export default function StorefrontPage() {
                 <th className="text-right px-4 py-2.5 font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
+            <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
               {storefrontOrders.map((order) => {
                 const waDigits = sanitizeWhatsAppPhone(
                   order.customerPhone,
@@ -353,9 +345,9 @@ export default function StorefrontPage() {
                 const waHref = buildWhatsAppUrl(waDigits, waMsg);
 
                 return (
-                  <tr key={order.orderId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                  <tr key={order.orderId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="px-4 py-2.5">
-                      <p className="font-mono font-bold text-[#2546D0] dark:text-blue-400">
+                      <p className="font-mono font-bold text-[#2563EB] dark:text-blue-400">
                         {order.orderNumber}
                       </p>
                       <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
@@ -363,7 +355,7 @@ export default function StorefrontPage() {
                       </p>
                     </td>
                     <td className="px-4 py-2.5">
-                      <p className="font-semibold text-[#0F172A] dark:text-white">
+                      <p className="font-semibold text-[#172033] dark:text-white">
                         {order.customerName}
                       </p>
                       <p className="font-mono text-[11px] text-slate-600 dark:text-slate-400">{order.customerPhone}</p>
@@ -379,7 +371,7 @@ export default function StorefrontPage() {
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
                       {order.items.reduce((s, i) => s + i.quantity, 0)}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-[#0F172A] dark:text-white">
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-[#172033] dark:text-white">
                       {formatMoney(order.totalMinor, sym)}
                     </td>
                     <td className="px-4 py-2.5 capitalize font-semibold">
@@ -404,7 +396,7 @@ export default function StorefrontPage() {
                           title="Send WhatsApp update to customer"
                           className="p-1.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
                         >
-                          <MessageCircle className="w-3.5 h-3.5 hubnet-icon-swing" />
+                          <MessageCircle className="w-3.5 h-3.5" />
                         </a>
                         {canManage && order.status !== 'completed' && order.status !== 'cancelled' && (
                           <select
@@ -418,7 +410,7 @@ export default function StorefrontPage() {
                                 deductStockOnComplete: next === 'completed',
                               });
                             }}
-                            className="px-2.5 py-1 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                            className="px-2.5 py-1 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                           >
                             <option value="pending">Pending</option>
                             <option value="confirmed">Confirmed</option>
@@ -435,7 +427,7 @@ export default function StorefrontPage() {
               {storefrontOrders.length === 0 && (
                 <tr>
                   <td colSpan={7} className="px-4 py-10 text-center text-slate-600 dark:text-slate-400">
-                    <Globe className="w-7 h-7 mx-auto text-[#2546D0] dark:text-blue-400 mb-2 hubnet-icon-swing-idle" />
+                    <Globe className="w-7 h-7 mx-auto text-[#2563EB] dark:text-blue-400 mb-2" />
                     No storefront orders placed yet. Share your Public Shop URL above to start taking orders.
                   </td>
                 </tr>

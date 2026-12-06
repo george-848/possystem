@@ -29,17 +29,17 @@ export function FeatureGate({
     : undefined;
 
   return (
-    <div className="api-glass-card p-8 max-w-xl mx-auto mt-8">
-      <div className="w-12 h-12 rounded-xl bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400 flex items-center justify-center mb-4">
-        <Lock className="w-5 h-5 hubnet-icon-swing-idle" />
+    <div className="api-glass-card enterprise-modal-in group p-8 max-w-xl mx-auto mt-8">
+      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-sm shadow-rose-600/25 flex items-center justify-center mb-4">
+        <Lock className="w-5 h-5 enterprise-swing" />
       </div>
-      <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
+      <h2 className="text-lg font-bold text-[#172033] dark:text-white">
         {title || featureDef?.label || 'Feature Upgrade Required'}
       </h2>
       <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">
         {description || featureDef?.description}
       </p>
-      <div className="mt-4 p-3.5 rounded-xl bg-[#E9EFF8] dark:bg-slate-800/70 border border-[#CBD8EA] dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 space-y-1">
+      <div className="mt-4 p-3.5 rounded-xl bg-[#F5F7FB] dark:bg-slate-800/70 border border-[#E2E8F0] dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 space-y-1">
         <p>
           <strong>Current Plan:</strong> {entitlements.plan.name} (Status:{' '}
           <span className="capitalize">{entitlements.effectiveStatus.replace('_', ' ')}</span>)
@@ -54,14 +54,14 @@ export function FeatureGate({
       <div className="mt-5 flex flex-wrap gap-3">
         <Link
           to="/billing"
-          className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#2546D0] text-white text-sm font-semibold hover:bg-[#1C36AD] transition-colors shadow-xs"
+          className="inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-[#2563EB] text-white text-sm font-semibold hover:bg-[#1D4ED8] transition-colors shadow-xs"
         >
           Manage Plan & Upgrade
-          <ArrowUpRight className="w-4 h-4 hubnet-icon-swing" />
+          <ArrowUpRight className="w-4 h-4" />
         </Link>
         <Link
           to="/dashboard"
-          className="api-pill-btn px-5 py-2 text-sm font-medium text-[#0F172A] dark:text-white"
+          className="api-pill-btn px-5 py-2 text-sm font-medium text-[#172033] dark:text-white"
         >
           Back to Dashboard
         </Link>
@@ -87,10 +87,10 @@ export function QuotaStatusBar({
   return (
     <div className="api-glass-card px-4 py-3 flex flex-wrap items-center justify-between gap-4">
       <div className="flex items-center gap-3 min-w-0 flex-1">
-        {q.atLimit && <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 hubnet-icon-swing-idle" />}
+        {q.atLimit && <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />}
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-3 text-xs">
-            <span className="font-semibold text-[#0F172A] dark:text-white">
+            <span className="font-semibold text-[#172033] dark:text-white">
               {label} Quota ({entitlements.plan.name})
             </span>
             <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
@@ -102,14 +102,14 @@ export function QuotaStatusBar({
             </span>
           </div>
           {q.limit !== null && (
-            <div className="mt-1.5 h-1.5 w-full bg-[#DCE5F4] dark:bg-slate-800 rounded-full overflow-hidden">
+            <div className="mt-1.5 h-1.5 w-full bg-[#E2E8F0] dark:bg-slate-800 rounded-full overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all ${
                   q.exceeded
                     ? 'bg-rose-600'
                     : q.atLimit
                       ? 'bg-amber-500'
-                      : 'bg-[#2546D0] dark:bg-blue-500'
+                      : 'bg-[#2563EB] dark:bg-blue-500'
                 }`}
                 style={{ width: `${pct}%` }}
               />
@@ -121,10 +121,10 @@ export function QuotaStatusBar({
       {q.atLimit && (
         <Link
           to="/billing"
-          className="inline-flex items-center gap-1 px-4 py-1.5 rounded-xl bg-[#2546D0] text-white text-xs font-semibold hover:bg-[#1C36AD] shrink-0"
+          className="inline-flex items-center gap-1 px-4 py-1.5 rounded-xl bg-[#2563EB] text-white text-xs font-semibold hover:bg-[#1D4ED8] shrink-0"
         >
           Upgrade Plan
-          <ArrowUpRight className="w-3.5 h-3.5 hubnet-icon-swing" />
+          <ArrowUpRight className="w-3.5 h-3.5" />
         </Link>
       )}
     </div>

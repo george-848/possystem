@@ -1,5 +1,10 @@
 import React, { useMemo, useState } from 'react';
 import { Download, FileSpreadsheet, FileText, Search, X } from 'lucide-react';
+import {
+  EmptyState,
+  PageHeader,
+  TablePagination,
+} from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
@@ -17,6 +22,8 @@ export default function AuditLogsPage() {
   const [branchFilter, setBranchFilter] = useState('all');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
 
   const branchMap = useMemo(() => {
     const map = new Map<string, string>();
@@ -178,62 +185,58 @@ export default function AuditLogsPage() {
     );
   };
 
-  const visibleLogs = filteredLogs.slice(0, 200);
+  const paginatedLogs = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredLogs.slice(start, start + pageSize);
+  }, [filteredLogs, page]);
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="api-medallion w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
-            <FileSpreadsheet className="w-5 h-5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-          </span>
-          <div>
-            <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">Security &amp; Audit Trail</h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              Immutable chronological log of authentication events, checkout sales, stock movements, and RBAC changes.
-            </p>
+      <PageHeader
+        title="Security & Audit Trail"
+        subtitle="Immutable chronological log of authentication events, checkout sales, stock movements, and RBAC changes."
+        breadcrumb="Governance / Audit Trail"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              title={`Export ${filteredLogs.length} filtered audit event(s) as CSV`}
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap transition-colors"
+            >
+              <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+              Export CSV
+            </button>
+            <button
+              type="button"
+              onClick={handleExportPdf}
+              title={`Export ${filteredLogs.length} filtered audit event(s) as PDF`}
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+            >
+              <FileText className="w-3.5 h-3.5" />
+              Export PDF
+            </button>
           </div>
-        </div>
+        }
+      />
 
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleExportCsv}
-            title={`Export ${filteredLogs.length} filtered audit event(s) as CSV`}
-            className="api-pill-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-100 whitespace-nowrap"
-          >
-            <Download className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-            Export CSV
-          </button>
-          <button
-            type="button"
-            onClick={handleExportPdf}
-            title={`Export ${filteredLogs.length} filtered audit event(s) as PDF`}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors whitespace-nowrap"
-          >
-            <FileText className="w-3.5 h-3.5 hubnet-icon-swing" />
-            Export PDF
-          </button>
-        </div>
-      </div>
-
-      <div className="api-glass-card p-3.5 space-y-3">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-3.5 space-y-3">
         <div className="flex flex-col lg:flex-row gap-2.5">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#2546D0] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search action, user email, resource ID, or event details..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0]"
+              className="w-full pl-9 pr-3 py-1.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
           <select
             aria-label="Filter by resource type"
             value={resourceFilter}
             onChange={(e) => setResourceFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+            className="px-3 py-1.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
           >
             <option value="all">All Resource Types</option>
             {resourceTypes.map((rt) => (
@@ -246,7 +249,7 @@ export default function AuditLogsPage() {
             aria-label="Filter by branch"
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
-            className="px-3 py-1.5 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+            className="px-3 py-1.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
           >
             <option value="all">All Branches</option>
             {authorizedBranches.map((b) => (
@@ -257,7 +260,7 @@ export default function AuditLogsPage() {
           </select>
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-[#DAE4F2] dark:border-slate-800">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 pt-2.5 border-t border-[#E2E8F0] dark:border-slate-800">
           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
             <label className="inline-flex items-center gap-1.5">
               <span>From:</span>
@@ -265,7 +268,7 @@ export default function AuditLogsPage() {
                 type="date"
                 value={dateFrom}
                 onChange={(e) => setDateFrom(e.target.value)}
-                className="px-2.5 py-1 border border-[#CBD8EA] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0A1120] font-mono text-xs text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                className="px-2.5 py-1 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] font-mono text-xs text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </label>
             <label className="inline-flex items-center gap-1.5">
@@ -274,14 +277,14 @@ export default function AuditLogsPage() {
                 type="date"
                 value={dateTo}
                 onChange={(e) => setDateTo(e.target.value)}
-                className="px-2.5 py-1 border border-[#CBD8EA] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0A1120] font-mono text-xs text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                className="px-2.5 py-1 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] font-mono text-xs text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </label>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={clearFilters}
-                className="api-pill-btn inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
                 <X className="w-3 h-3 text-rose-500" />
                 Clear Filters
@@ -289,18 +292,16 @@ export default function AuditLogsPage() {
             )}
           </div>
 
-          <p className="text-xs text-slate-600 dark:text-slate-400 font-mono tabular-nums">
-            {filteredLogs.length > visibleLogs.length
-              ? `Showing ${visibleLogs.length} of ${filteredLogs.length} matching events (exports include all ${filteredLogs.length})`
-              : `${filteredLogs.length} matching event(s)`}
+          <p className="text-xs text-[#64748B] dark:text-slate-400 font-mono tabular-nums">
+            {filteredLogs.length} matching event(s)
           </p>
         </div>
       </div>
 
-      <div className="api-glass-card overflow-hidden">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200 border-b border-[#DAE4F2] dark:border-slate-800">
+            <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 text-xs font-semibold text-[#64748B] dark:text-slate-300 border-b border-[#E2E8F0] dark:border-slate-800">
               <tr>
                 <th className="py-2.5 px-4">Timestamp</th>
                 <th className="py-2.5 px-4">Actor</th>
@@ -310,35 +311,38 @@ export default function AuditLogsPage() {
                 <th className="py-2.5 px-4">Details</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-xs">
-              {visibleLogs.length === 0 ? (
+            <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-xs">
+              {paginatedLogs.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-500 dark:text-slate-400">
-                    <FileSpreadsheet className="w-7 h-7 mx-auto text-[#2546D0] dark:text-blue-400 mb-2 hubnet-icon-swing-idle" />
-                    No audit events match your filter.
+                  <td colSpan={6} className="py-8">
+                    <EmptyState
+                      icon={<FileSpreadsheet className="w-6 h-6 text-[#64748B]" />}
+                      title="No audit events match your filter"
+                      description="Adjust your search query, resource filter, or date window to view matching trail entries."
+                    />
                   </td>
                 </tr>
               ) : (
-                visibleLogs.map((log) => (
-                  <tr key={log.logId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
-                    <td className="py-2.5 px-4 text-xs font-mono text-slate-600 dark:text-slate-400 whitespace-nowrap tabular-nums">
+                paginatedLogs.map((log) => (
+                  <tr key={log.logId} className="hover:bg-[#F5F7FB]/80 dark:hover:bg-slate-800/50 transition-colors">
+                    <td className="py-2.5 px-4 text-xs font-mono text-[#64748B] dark:text-slate-400 whitespace-nowrap tabular-nums">
                       {formatDateTime(log.createdAt)}
                     </td>
                     <td className="py-2.5 px-4 text-xs">
-                      <p className="font-medium text-[#0F172A] dark:text-white">{log.userEmail || log.userId}</p>
-                      <p className="font-mono text-slate-500 dark:text-slate-500">{log.userId.slice(0, 12)}...</p>
+                      <p className="font-medium text-[#172033] dark:text-white">{log.userEmail || log.userId}</p>
+                      <p className="font-mono text-[#64748B] dark:text-slate-400">{log.userId.slice(0, 12)}...</p>
                     </td>
-                    <td className="py-2.5 px-4 font-mono text-xs font-semibold text-[#2546D0] dark:text-blue-400">
+                    <td className="py-2.5 px-4 font-mono text-xs font-semibold text-[#2563EB] dark:text-blue-400">
                       {log.action}
                     </td>
                     <td className="py-2.5 px-4 text-xs">
-                      <span className="font-semibold text-[#0F172A] dark:text-slate-200">{log.resourceType}</span>
-                      <span className="block font-mono text-slate-500 dark:text-slate-400">{log.resourceId}</span>
+                      <span className="font-semibold text-[#172033] dark:text-slate-200">{log.resourceType}</span>
+                      <span className="block font-mono text-[#64748B] dark:text-slate-400">{log.resourceId}</span>
                     </td>
-                    <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-400">
+                    <td className="py-2.5 px-4 text-xs text-[#64748B] dark:text-slate-400">
                       {getBranchLabel(log.branchId)}
                     </td>
-                    <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-slate-300 max-w-md">
+                    <td className="py-2.5 px-4 text-xs text-[#172033] dark:text-slate-300 max-w-md">
                       {log.details || '—'}
                     </td>
                   </tr>
@@ -347,6 +351,12 @@ export default function AuditLogsPage() {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={filteredLogs.length}
+          onPageChange={setPage}
+        />
       </div>
     </div>
   );

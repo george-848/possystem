@@ -503,7 +503,7 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
     <>
       {printPortal}
       <div
-        className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4"
+        className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4"
         onClick={onClose}
       >
         <div
@@ -511,13 +511,13 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#DAE4F2] dark:border-slate-800 api-glass-header-strip">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
-                <Printer className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                <Printer className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
               </span>
               <div className="min-w-0">
-                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display truncate">
+                <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
                   Print Options — {doc.title}
                 </h3>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
@@ -538,7 +538,7 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
           {/* Body: Options + Live Preview */}
           <div className="grid grid-cols-1 md:grid-cols-5 flex-1 min-h-0 overflow-hidden">
             {/* Left Settings Panel */}
-            <div className="md:col-span-2 p-5 border-b md:border-b-0 md:border-r border-[#DAE4F2] dark:border-slate-800 space-y-4 overflow-y-auto bg-white/80 dark:bg-[#0D172B]">
+            <div className="md:col-span-2 p-5 border-b md:border-b-0 md:border-r border-[#E2E8F0] dark:border-slate-800 space-y-4 overflow-y-auto bg-white/80 dark:bg-[#111C2E]">
               <div>
                 <label
                   htmlFor="print-paper-preset"
@@ -550,7 +550,7 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
                   id="print-paper-preset"
                   value={paperPreset}
                   onChange={(e) => setPaperPreset(e.target.value as PrintPaperPreset)}
-                  className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   {paperOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -577,16 +577,16 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
                     onChange={(e) =>
                       setCopies(Math.max(1, Math.min(10, Number(e.target.value) || 1)))
                     }
-                    className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#0A1120] rounded-xl font-mono text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                    className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] rounded-xl font-mono text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div className="flex items-end">
-                  <label className="w-full flex items-center gap-2 px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none hover:bg-[#E9EFF8]/60 dark:hover:bg-slate-800/60 transition-colors">
+                  <label className="w-full flex items-center gap-2 px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none hover:bg-[#F5F7FB]/60 dark:hover:bg-slate-800/60 transition-colors">
                     <input
                       type="checkbox"
                       checked={monochrome}
                       onChange={(e) => setMonochrome(e.target.checked)}
-                      className="rounded border-[#CBD8EA] dark:border-slate-600 text-[#2546D0] accent-[#2546D0]"
+                      className="rounded border-[#E2E8F0] dark:border-slate-600 text-[#2563EB] accent-[#2563EB]"
                     />
                     <span>B&amp;W Mode</span>
                   </label>
@@ -596,7 +596,7 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
               {(printBlocked || isEmbeddedIframe) && (
                 <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/35 p-3 space-y-2">
                   <div className="flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5 hubnet-icon-swing-idle" />
+                    <AlertCircle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                     <div className="text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
                       <p className="font-semibold">
                         {printBlocked
@@ -613,9 +613,9 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
                     href={window.location.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#0A1120] border border-amber-300 dark:border-amber-700 text-[11px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100/60 dark:hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#0B1320] border border-amber-300 dark:border-amber-700 text-[11px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100/60 dark:hover:bg-slate-800"
                   >
-                    <ExternalLink className="w-3 h-3 hubnet-icon-swing" />
+                    <ExternalLink className="w-3 h-3" />
                     Open App in Full Browser Tab
                   </a>
                 </div>
@@ -623,19 +623,19 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
             </div>
 
             {/* Right Live Preview Panel */}
-            <div className="md:col-span-3 bg-[#EEF3FA] dark:bg-[#070E1D] p-4 overflow-y-auto flex flex-col">
+            <div className="md:col-span-3 bg-[#F5F7FB] dark:bg-[#0B1320] p-4 overflow-y-auto flex flex-col">
               <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 mb-2">
                 <span className="font-medium">Print Preview ({activePaperOption.label})</span>
                 {copyCount > 1 && <span className="font-mono">{copyCount} copies</span>}
               </div>
-              <div className="flex-1 overflow-auto rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-white shadow-sm">
+              <div className="flex-1 overflow-auto rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white shadow-sm">
                 {renderSingleSheet()}
               </div>
             </div>
           </div>
 
           {/* Footer Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-[#DAE4F2] dark:border-slate-800 api-glass-header-strip">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip">
             <button
               type="button"
               onClick={onClose}
@@ -649,7 +649,7 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
               onClick={handleOpenPrinterDialog}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm transition-colors"
             >
-              <Printer className="w-3.5 h-3.5 hubnet-icon-swing" />
+              <Printer className="w-3.5 h-3.5" />
               Choose Printer &amp; Print
             </button>
           </div>

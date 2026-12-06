@@ -19,6 +19,7 @@ import type { BranchAlertSummary, BranchLowStockAlert } from '../lib/inventoryAl
 import { formatDateTime } from '../lib/money';
 import { markNotificationRead } from '../services/auditService';
 import type { AppNotification, StockBatch } from '../types/pos';
+import { StatusBadge } from './ui/EnterprisePrimitives';
 
 interface DashboardStockNotificationPanelProps {
   alerts: BranchLowStockAlert[];
@@ -168,26 +169,26 @@ export function DashboardStockNotificationPanel({
     [expiringBatches]
   );
 
-  // All stock levels above threshold
+  // All stock levels healthy
   if (alerts.length === 0 && unreadLowStockNotifs.length === 0 && flaggedExpiryBatches.length === 0) {
     if (compact) return null;
     return (
-      <div className="group api-glass-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 text-xs">
-          <span className="w-8 h-8 rounded-xl bg-emerald-100 border border-emerald-300 dark:bg-emerald-950/70 dark:border-emerald-700/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-4 h-4 hubnet-icon-swing" />
+      <div className="api-glass-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-3 text-xs">
+          <span className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/60 dark:border-emerald-800/60 text-[#16A34A] dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-4 h-4" />
           </span>
           <div>
-            <span className="font-semibold text-[#0F172A] dark:text-white">
-              Inventory Threshold Monitor Active
+            <span className="font-semibold text-[#172033] dark:text-white">
+              Inventory Alerts Clear
             </span>
-            <span className="text-slate-600 dark:text-slate-300 ml-2">
-              All products across {multiBranch ? 'all branches' : 'this branch'} are above their minimum thresholds.
+            <span className="text-[#64748B] dark:text-slate-400 ml-2">
+              All products across {multiBranch ? 'all branches' : 'this branch'} are above reorder thresholds.
             </span>
           </div>
         </div>
         {!lowStockNotificationsEnabled && (
-          <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+          <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
             Background alert logs paused in Settings
           </span>
         )}
@@ -197,16 +198,16 @@ export function DashboardStockNotificationPanel({
 
   if (alerts.length === 0 && unreadLowStockNotifs.length === 0 && flaggedExpiryBatches.length > 0) {
     return (
-      <div className="group api-glass-card !border-amber-300 dark:!border-amber-700/70 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 text-xs">
-          <span className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 dark:bg-amber-950/70 dark:border-amber-700/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-            <CalendarClock className="w-4 h-4 hubnet-icon-swing hubnet-icon-swing-idle" />
+      <div className="api-glass-card !border-amber-200 dark:!border-amber-800/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-3 text-xs">
+          <span className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 dark:bg-amber-950/60 dark:border-amber-800/60 text-[#F59E0B] dark:text-amber-400 flex items-center justify-center shrink-0">
+            <CalendarClock className="w-4 h-4" />
           </span>
           <div>
-            <span className="font-semibold text-[#0F172A] dark:text-white">
+            <span className="font-semibold text-[#172033] dark:text-white">
               Batch Pre-Expiry Alert
             </span>
-            <span className="text-slate-700 dark:text-slate-200 ml-2 tabular-nums">
+            <span className="text-[#64748B] dark:text-slate-300 ml-2 tabular-nums">
               {expiryStats.expiredCount > 0 ? `${expiryStats.expiredCount} expired · ` : ''}
               {expiryStats.expiringSoonCount} batch(es) expiring within 30 days ({expiryStats.atRiskUnits} units).
             </span>
@@ -215,9 +216,9 @@ export function DashboardStockNotificationPanel({
         <button
           type="button"
           onClick={() => navigate('/inventory')}
-          className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2546D0] dark:text-blue-300"
+          className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400"
         >
-          Inspect Batches <ArrowRight className="w-3 h-3 hubnet-icon-swing" />
+          Inspect Batches <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
     );
@@ -225,10 +226,10 @@ export function DashboardStockNotificationPanel({
 
   if (isDismissedForCurrentState) {
     return (
-      <div className="group api-glass-card !border-amber-300 dark:!border-amber-700/70 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 text-xs text-[#0F172A] dark:text-slate-100">
-          <span className="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 dark:bg-amber-950/70 dark:border-amber-700/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
-            <Bell className="w-4 h-4 hubnet-icon-swing hubnet-icon-swing-idle" />
+      <div className="api-glass-card !border-amber-200 dark:!border-amber-800/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-3 text-xs text-[#172033] dark:text-slate-100">
+          <span className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 dark:bg-amber-950/60 dark:border-amber-800/60 text-[#F59E0B] dark:text-amber-400 flex items-center justify-center shrink-0">
+            <Bell className="w-4 h-4" />
           </span>
           <span className="font-medium">
             {alerts.length} low-stock inventory alert(s) snoozed until stock quantities change.
@@ -237,7 +238,7 @@ export function DashboardStockNotificationPanel({
         <button
           type="button"
           onClick={handleRestoreDismissed}
-          className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2546D0] dark:text-blue-300"
+          className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400"
         >
           Show Alerts
         </button>
@@ -252,53 +253,37 @@ export function DashboardStockNotificationPanel({
     <motion.section
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2 }}
-      aria-label="Inventory threshold notifications"
-      className={`api-glass-card overflow-hidden ${
-        hasOutOfStock
-          ? '!border-rose-300 dark:!border-rose-800/80'
-          : '!border-amber-300 dark:!border-amber-800/80'
-      }`}
+      transition={{ duration: 0.18 }}
+      aria-label="Inventory alerts"
+      className="api-glass-card overflow-hidden"
     >
-      {/* Notification Header Banner */}
-      <div
-        className={`group px-4 py-2.5 border-b flex flex-wrap items-center justify-between gap-2 ${
-          hasOutOfStock
-            ? 'bg-rose-100/80 dark:bg-rose-950/45 border-rose-300 dark:border-rose-800/70'
-            : 'bg-amber-100/80 dark:bg-amber-950/45 border-amber-300 dark:border-amber-800/70'
-        }`}
-      >
-        <div className="flex items-center gap-2.5 min-w-0">
+      {/* Header Strip */}
+      <div className="api-glass-header-strip px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-3 min-w-0">
           <span
-            className={`w-8 h-8 rounded-xl bg-white dark:bg-slate-900/80 border flex items-center justify-center shrink-0 shadow-xs ${
+            className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
               hasOutOfStock
-                ? 'border-rose-300 text-rose-700 dark:border-rose-700 dark:text-rose-300'
-                : 'border-amber-300 text-amber-700 dark:border-amber-700 dark:text-amber-300'
+                ? 'bg-red-50 border-red-200 text-[#DC2626] dark:bg-red-950/60 dark:border-red-800/70 dark:text-red-400'
+                : 'bg-amber-50 border-amber-200 text-[#F59E0B] dark:bg-amber-950/60 dark:border-amber-800/70 dark:text-amber-400'
             }`}
           >
-            <BellRing className="w-4 h-4 hubnet-icon-swing hubnet-icon-swing-idle" />
+            <BellRing className="w-4 h-4 enterprise-swing-bell" />
           </span>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="text-[13.5px] font-bold text-[#0F172A] dark:text-white font-display">
-                Inventory Threshold Notifications
+              <h3 className="text-[14px] font-semibold text-[#172033] dark:text-white">
+                Inventory Alerts
               </h3>
-              <span
-                className={`text-xs font-mono font-semibold tabular-nums ${
-                  hasOutOfStock ? 'text-rose-600 dark:text-rose-400' : 'text-amber-700 dark:text-amber-300'
-                }`}
-              >
-                · {alerts.length} flagged
-              </span>
+              <StatusBadge tone={hasOutOfStock ? 'danger' : 'warning'}>
+                {alerts.length} flagged
+              </StatusBadge>
               {unreadLowStockNotifs.length > 0 && (
-                <span className="text-xs font-mono font-semibold text-slate-500 dark:text-slate-400 tabular-nums">
-                  · {unreadLowStockNotifs.length} unread
-                </span>
+                <StatusBadge tone="neutral">{unreadLowStockNotifs.length} unread</StatusBadge>
               )}
             </div>
-            <p className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums leading-snug">
+            <p className="text-[12px] text-[#64748B] dark:text-slate-400 tabular-nums mt-0.5">
               {counts.outOfStock > 0 && (
-                <span className="font-semibold text-rose-600 dark:text-rose-400">
+                <span className="font-semibold text-[#DC2626] dark:text-red-400">
                   {counts.outOfStock} out of stock
                 </span>
               )}
@@ -309,14 +294,9 @@ export function DashboardStockNotificationPanel({
                 </span>
               )}
               {counts.belowMin > 0 && counts.atMin > 0 && ' · '}
-              {counts.atMin > 0 && (
-                <span className="text-slate-700 dark:text-slate-300">{counts.atMin} at minimum threshold</span>
-              )}
+              {counts.atMin > 0 && <span>{counts.atMin} at minimum threshold</span>}
               {branchSummaries.length > 0 && multiBranch && (
-                <span className="text-slate-500 dark:text-slate-400">
-                  {' '}
-                  across {branchSummaries.length} branch(es)
-                </span>
+                <span> across {branchSummaries.length} branch(es)</span>
               )}
             </p>
           </div>
@@ -328,34 +308,34 @@ export function DashboardStockNotificationPanel({
               type="button"
               disabled={markingAll}
               onClick={() => void handleMarkAllLowStockRead()}
-              className="api-pill-btn px-3 py-1 text-xs font-medium text-[#1E293B] dark:text-slate-100 disabled:opacity-50"
+              className="api-pill-btn px-3 py-1.5 text-xs font-medium disabled:opacity-50"
             >
-              <Check className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 hubnet-icon-swing" />
-              {markingAll ? 'Acknowledging...' : 'Mark Events Read'}
+              <Check className="w-3.5 h-3.5 text-[#16A34A] dark:text-emerald-400" />
+              {markingAll ? 'Acknowledging...' : 'Mark Read'}
             </button>
           )}
           <button
             type="button"
             onClick={handleDismissUntilChange}
             title="Hide banner until stock levels change"
-            className="api-pill-btn px-3 py-1 text-xs font-medium text-slate-600 dark:text-slate-300"
+            className="api-pill-btn px-3 py-1.5 text-xs font-medium text-[#64748B] dark:text-slate-300"
           >
-            <EyeOff className="w-3.5 h-3.5 hubnet-icon-swing" />
+            <EyeOff className="w-3.5 h-3.5" />
             Snooze
           </button>
           <button
             type="button"
             onClick={() => setExpanded((v) => !v)}
-            className="api-pill-btn px-3 py-1 text-xs font-semibold text-[#1E293B] dark:text-white"
+            className="api-pill-btn px-3 py-1.5 text-xs font-semibold"
           >
             {expanded ? (
               <>
-                <ChevronUp className="w-3.5 h-3.5 hubnet-icon-swing" />
+                <ChevronUp className="w-3.5 h-3.5" />
                 Collapse
               </>
             ) : (
               <>
-                <ChevronDown className="w-3.5 h-3.5 hubnet-icon-swing" />
+                <ChevronDown className="w-3.5 h-3.5" />
                 View ({alerts.length})
               </>
             )}
@@ -364,11 +344,10 @@ export function DashboardStockNotificationPanel({
       </div>
 
       {expanded && (
-        <div className="divide-y divide-slate-200 dark:divide-slate-800">
-          {/* Per-Branch Filter Strip */}
+        <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
           {multiBranch && branchSummaries.length > 0 && (
-            <div className="px-4 py-2 bg-[#EEF3FA] dark:bg-slate-900/60 flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mr-1">
+            <div className="px-4 py-2 bg-[#F8FAFC] dark:bg-slate-900/50 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400 mr-1">
                 Branch:
               </span>
               <button
@@ -377,10 +356,10 @@ export function DashboardStockNotificationPanel({
                   setSelectedBranchFilter('all');
                   setShowAllRows(false);
                 }}
-                className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   effectiveBranchFilter === 'all'
-                    ? 'bg-[#2546D0] text-white shadow-xs'
-                    : 'bg-white dark:bg-slate-800 border border-[#CBD8EA] dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100'
+                    ? 'bg-[#2563EB] text-white'
+                    : 'bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#64748B] dark:text-slate-300 hover:text-[#172033]'
                 }`}
               >
                 All ({alerts.length})
@@ -393,10 +372,10 @@ export function DashboardStockNotificationPanel({
                     setSelectedBranchFilter(bs.branchId);
                     setShowAllRows(false);
                   }}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                     effectiveBranchFilter === bs.branchId
-                      ? 'bg-[#2546D0] text-white shadow-xs'
-                      : 'bg-white dark:bg-slate-800 border border-[#CBD8EA] dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100'
+                      ? 'bg-[#2563EB] text-white'
+                      : 'bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB]'
                   }`}
                 >
                   <span>
@@ -407,7 +386,7 @@ export function DashboardStockNotificationPanel({
                       effectiveBranchFilter === bs.branchId
                         ? 'text-blue-100'
                         : bs.outOfStockCount > 0
-                          ? 'text-rose-700 dark:text-rose-400 font-semibold'
+                          ? 'text-[#DC2626] dark:text-red-400 font-semibold'
                           : 'text-amber-700 dark:text-amber-300 font-semibold'
                     }`}
                   >
@@ -419,7 +398,7 @@ export function DashboardStockNotificationPanel({
           )}
 
           {/* Flagged Products List */}
-          <div className="divide-y divide-slate-200/80 dark:divide-slate-800">
+          <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
             {displayedAlerts.map((alert) => {
               const isOut = alert.severity === 'out_of_stock';
               const isCritical = alert.severity === 'critical';
@@ -427,66 +406,62 @@ export function DashboardStockNotificationPanel({
               return (
                 <div
                   key={alert.key}
-                  className={`px-4 py-2 flex flex-wrap items-center justify-between gap-2.5 ${
-                    isOut
-                      ? 'bg-rose-50/75 dark:bg-rose-950/25 hover:bg-rose-100/70 dark:hover:bg-rose-950/40'
-                      : 'hover:bg-[#EEF3FA] dark:hover:bg-slate-800/50'
-                  } transition-colors`}
+                  className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 hover:bg-[#F5F7FB] dark:hover:bg-slate-800/40 transition-colors"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
                     <span
                       className={`w-2 h-2 rounded-full shrink-0 ${
                         isOut
-                          ? 'bg-rose-600'
+                          ? 'bg-[#DC2626]'
                           : isCritical
-                            ? 'bg-amber-600'
-                            : 'bg-amber-500'
+                            ? 'bg-[#F59E0B]'
+                            : 'bg-amber-400'
                       }`}
                     />
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <p className="text-xs font-semibold text-[#0F172A] dark:text-white truncate">
+                        <p className="text-[13px] font-semibold text-[#172033] dark:text-white truncate">
                           {alert.productName}
                         </p>
-                        <span className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
+                        <span className="text-[11px] font-mono text-[#64748B] dark:text-slate-400">
                           · {alert.sku}
                         </span>
-                        <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
                           · {alert.branchName} ({alert.branchCode})
                         </span>
                       </div>
-                      <p className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
+                      <p className="text-[12px] text-[#64748B] dark:text-slate-400 tabular-nums">
                         {isOut
-                          ? `Out of stock (${alert.quantityAvailable} ${alert.unit}) · Defined minimum: ${alert.minimumThreshold} ${alert.unit}`
+                          ? `Out of stock (${alert.quantityAvailable} ${alert.unit}) · Min threshold: ${alert.minimumThreshold} ${alert.unit}`
                           : isCritical
-                            ? `${alert.deficit} ${alert.unit} below minimum threshold (${alert.quantityAvailable} on hand vs min ${alert.minimumThreshold})`
+                            ? `${alert.deficit} ${alert.unit} below minimum (${alert.quantityAvailable} on hand vs min ${alert.minimumThreshold})`
                             : `At minimum threshold (${alert.quantityAvailable} ${alert.unit} remaining)`}
                       </p>
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex items-center gap-3 shrink-0">
                     <div className="text-right font-mono tabular-nums">
                       <p
                         className={`text-xs font-bold ${
-                          isOut ? 'text-rose-700 dark:text-rose-400' : 'text-amber-700 dark:text-amber-300'
+                          isOut ? 'text-[#DC2626] dark:text-red-400' : 'text-amber-700 dark:text-amber-300'
                         }`}
                       >
                         {alert.quantityAvailable} / {alert.minimumThreshold} {alert.unit}
                       </p>
-                      <p className="text-[11px] font-sans font-medium text-slate-600 dark:text-slate-300">
+                      <StatusBadge tone={isOut ? 'danger' : 'warning'} className="mt-0.5">
                         {isOut ? 'Out of Stock' : isCritical ? 'Below Min' : 'At Min'}
-                      </p>
+                      </StatusBadge>
                     </div>
 
                     {canAdjustInventory && (
                       <button
                         type="button"
                         onClick={() => void handleGoToBranchInventory(alert.branchId)}
-                        className="api-pill-btn px-3 py-1 text-xs font-semibold text-[#2546D0] dark:text-blue-300 whitespace-nowrap"
+                        className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400 whitespace-nowrap"
                       >
                         Restock
-                        <ArrowRight className="w-3 h-3 hubnet-icon-swing" />
+                        <ArrowRight className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
@@ -495,18 +470,17 @@ export function DashboardStockNotificationPanel({
             })}
           </div>
 
-          {/* Footer Controls & Recent Push Events */}
           {(visibleAlerts.length > displayedAlerts.length ||
             showAllRows ||
             unreadLowStockNotifs.length > 0 ||
             canCreatePurchase) && (
-            <div className="px-4 py-2.5 bg-[#EEF3FA] dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-2 text-xs">
               <div className="flex flex-wrap items-center gap-3">
                 {visibleAlerts.length > (compact ? 4 : 6) && (
                   <button
                     type="button"
                     onClick={() => setShowAllRows((v) => !v)}
-                    className="font-semibold text-[#2546D0] dark:text-blue-400 hover:underline"
+                    className="font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"
                   >
                     {showAllRows
                       ? 'Show fewer alerts'
@@ -514,8 +488,8 @@ export function DashboardStockNotificationPanel({
                   </button>
                 )}
                 {unreadLowStockNotifs.length > 0 && (
-                  <span className="text-[11px] text-slate-600 dark:text-slate-300 inline-flex items-center gap-1">
-                    <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 hubnet-icon-swing" />
+                  <span className="text-[11px] text-[#64748B] dark:text-slate-400 inline-flex items-center gap-1">
+                    <AlertTriangle className="w-3.5 h-3.5 text-[#F59E0B]" />
                     Latest trigger: {unreadLowStockNotifs[0].title} ·{' '}
                     {formatDateTime(unreadLowStockNotifs[0].createdAt)}
                   </span>
@@ -527,27 +501,27 @@ export function DashboardStockNotificationPanel({
                   <button
                     type="button"
                     onClick={() => navigate('/purchases')}
-                    className="inline-flex items-center gap-1 font-semibold text-[#0F172A] dark:text-slate-100 hover:text-[#2546D0] dark:hover:text-blue-400"
+                    className="inline-flex items-center gap-1.5 font-semibold text-[#172033] dark:text-slate-200 hover:text-[#2563EB] dark:hover:text-blue-400"
                   >
-                    <ShoppingBag className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                    <ShoppingBag className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                     Create Purchase Order
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => navigate('/inventory')}
-                  className="inline-flex items-center gap-1 font-semibold text-[#2546D0] dark:text-blue-400 hover:underline"
+                  className="inline-flex items-center gap-1 font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"
                 >
-                  Open Inventory <ArrowRight className="w-3 h-3 hubnet-icon-swing" />
+                  Open Inventory <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
           )}
-          {/* Pre-Expiry Batch Alert Strip */}
+
           {flaggedExpiryBatches.length > 0 && (
-            <div className="px-4 py-2 bg-amber-100/80 dark:bg-amber-950/35 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-2 text-amber-950 dark:text-amber-200">
-                <CalendarClock className="w-3.5 h-3.5 text-amber-700 dark:text-amber-400 shrink-0 hubnet-icon-swing" />
+            <div className="px-4 py-2.5 bg-amber-50/70 dark:bg-amber-950/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+                <CalendarClock className="w-3.5 h-3.5 text-[#F59E0B] shrink-0" />
                 <span className="font-semibold">Batch Expiry Watch:</span>
                 <span className="tabular-nums">
                   {expiryStats.expiredCount > 0 ? `${expiryStats.expiredCount} expired · ` : ''}
@@ -558,9 +532,9 @@ export function DashboardStockNotificationPanel({
               <button
                 type="button"
                 onClick={() => navigate('/inventory')}
-                className="inline-flex items-center gap-1 font-semibold text-[#2546D0] dark:text-blue-400 hover:underline shrink-0"
+                className="inline-flex items-center gap-1 font-semibold text-[#2563EB] dark:text-blue-400 hover:underline shrink-0"
               >
-                Manage Batches <ArrowRight className="w-3 h-3 hubnet-icon-swing" />
+                Manage Batches <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           )}

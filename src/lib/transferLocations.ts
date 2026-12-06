@@ -1,4 +1,4 @@
-import type { Branch, Product, StockTransfer } from '../types/pos';
+import type { Branch, BranchInventory, Product, StockTransfer } from '../types/pos';
 import { isProductAvailableAtBranch } from './barcode';
 
 export const DEFAULT_BRANCH_STORAGE_LOCATIONS: string[] = [
@@ -177,27 +177,49 @@ export function normalizeProductNameKey(name: string): string {
   return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+function isExclusiveToBranch(product: Product, branchId: string): boolean {
+  return (
+    Array.isArray(product.availableBranchIds) &&
+    product.availableBranchIds.length === 1 &&
+    product.availableBranchIds[0] === branchId
+  );
+}
+
+function isExplicitlyAssignedToBranch(product: Product, branchId: string): boolean {
+  return Array.isArray(product.availableBranchIds) && product.availableBranchIds.includes(branchId);
+}
+
 /**
  * Checks whether a transferred product (by exact ID or normalized product name)
  * already exists in the receiving branch. If it exists there, returns the existing
  * product in the receiving branch so stock is added to it; otherwise flags it to
- * be added to the receiving branch with the transferred quantity.
+ * be created as a dedicated branch-marked product in the receiving branch.
  */
 export function resolveDestinationBranchProduct(params: {
   sourceProductId: string;
   sourceProductName: string;
   destinationBranchId: string;
   products: Product[];
+  branchInventory?: BranchInventory[];
 }): DestinationProductMatch {
   const activeProducts = params.products.filter((p) => p.status === 'active');
   const sourceProd = params.products.find((p) => p.productId === params.sourceProductId) || null;
   const targetNameKey = normalizeProductNameKey(sourceProd?.name || params.sourceProductName);
 
-  if (
-    sourceProd &&
-    sourceProd.status === 'active' &&
-    isProductAvailableAtBranch(sourceProd, params.destinationBranchId)
-  ) {
+  const destInvProductIds = params.branchInventory
+    ? new Set(
+        params.branchInventory
+          .filter((inv) => inv.branchId === params.destinationBranchId)
+          .map((inv) => inv.productId)
+      )
+    : null;
+
+  const isLegacyUnassignedAvailable = (p: Product): boolean =>
+    p.availableBranchIds === undefined &&
+    (!destInvProductIds || destInvProductIds.has(p.productId));
+
+  // 1. Prefer an active product marked exclusively for the receiving branch
+  if (sourceProd && sourceProd.status === 'active' && isExclusiveToBranch(sourceProd, params.destinationBranchId)) {
     return {
       targetProductId: sourceProd.productId,
       matchType: 'same_product',
@@ -206,11 +228,51 @@ export function resolveDestinationBranchProduct(params: {
   }
 
   if (targetNameKey) {
+    const exclusiveMatches = activeProducts.filter(
+      (p) =>
+        p.productId !== params.sourceProductId &&
+        isExclusiveToBranch(p, params.destinationBranchId) &&
+        normalizeProductNameKey(p.name) === targetNameKey
+    );
+
+    if (exclusiveMatches.length > 0) {
+      const sourceSku = sourceProd?.sku?.trim().toLowerCase();
+      const skuMatch = sourceSku
+        ? exclusiveMatches.find((p) => p.sku.trim().toLowerCase() === sourceSku)
+        : undefined;
+      const chosen = skuMatch || exclusiveMatches[0];
+      return {
+        targetProductId: chosen.productId,
+        matchType: 'matched_by_name',
+        matchedProduct: chosen,
+      };
+    }
+  }
+
+  // 2. Fall back to source product only if it is already explicitly assigned to destination
+  // (or legacy undefined with existing inventory there)
+  if (
+    sourceProd &&
+    sourceProd.status === 'active' &&
+    (isExplicitlyAssignedToBranch(sourceProd, params.destinationBranchId) ||
+      isLegacyUnassignedAvailable(sourceProd))
+  ) {
+    return {
+      targetProductId: sourceProd.productId,
+      matchType: 'same_product',
+      matchedProduct: sourceProd,
+    };
+  }
+
+  // 3. Fall back to any other active product assigned to destination branch matching by name
+  if (targetNameKey) {
     const nameMatches = activeProducts.filter(
       (p) =>
         p.productId !== params.sourceProductId &&
-        isProductAvailableAtBranch(p, params.destinationBranchId) &&
-        normalizeProductNameKey(p.name) === targetNameKey
+        normalizeProductNameKey(p.name) === targetNameKey &&
+        (isExplicitlyAssignedToBranch(p, params.destinationBranchId) ||
+          isLegacyUnassignedAvailable(p)) &&
+        isProductAvailableAtBranch(p, params.destinationBranchId)
     );
 
     if (nameMatches.length > 0) {

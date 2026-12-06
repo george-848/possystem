@@ -29,9 +29,9 @@ export function PWAInstallButton() {
       onClick={handleInstall}
       disabled={installing}
       title="Install offline-ready desktop or mobile POS app"
-      className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2546D0] dark:text-blue-300 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+      className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-300 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
     >
-      <Download className="w-3.5 h-3.5 hubnet-icon-swing" />
+      <Download className="w-3.5 h-3.5" />
       <span>{installing ? 'Installing...' : 'Install App'}</span>
     </button>
   );
@@ -67,7 +67,7 @@ export function OfflineSyncBanner({
       className={`mx-3 lg:mx-5 mt-3 rounded-xl border px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 shadow-xs ${
         !isOnline
           ? 'bg-amber-100/85 dark:bg-amber-950/65 border-amber-300 dark:border-amber-700/70 text-amber-950 dark:text-amber-100'
-          : 'bg-[#DCE6FF] dark:bg-blue-950/60 border-[#AFC4FF] dark:border-blue-700/60 text-[#1C36AD] dark:text-blue-100'
+          : 'bg-[#EFF6FF] dark:bg-blue-950/60 border-[#93C5FD] dark:border-blue-700/60 text-[#1D4ED8] dark:text-blue-100'
       }`}
     >
       <div className="flex items-center gap-2 font-medium">

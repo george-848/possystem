@@ -43,6 +43,12 @@ import {
   updateStocktakeSession,
   writeOffExpiredBatch,
 } from '../services/enterpriseService';
+import {
+  KpiCard,
+  PageHeader,
+  StatusBadge,
+  TablePagination,
+} from '../components/ui/EnterprisePrimitives';
 import type { StockMovementType, StocktakeItem, StocktakeSession } from '../types/pos';
 
 interface BulkAdjustRowState {
@@ -68,6 +74,9 @@ export function InventoryPage() {
   const [tab, setTab] = useState<'stock' | 'movements' | 'batches' | 'stocktakes'>('stock');
   const [search, setSearch] = useState('');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
+  const [stockPage, setStockPage] = useState(1);
+  const [movementsPage, setMovementsPage] = useState(1);
+  const pageSize = 25;
 
   // Stock Adjustment Modal
   const [showAdjust, setShowAdjust] = useState(false);
@@ -198,6 +207,24 @@ export function InventoryPage() {
     () => stockMovements.filter((m) => m.branchId === activeBranchId),
     [stockMovements, activeBranchId]
   );
+
+  const paginatedStock = useMemo(() => {
+    const start = (stockPage - 1) * pageSize;
+    return currentBranchStock.slice(start, start + pageSize);
+  }, [currentBranchStock, stockPage]);
+
+  const paginatedMovements = useMemo(() => {
+    const start = (movementsPage - 1) * pageSize;
+    return branchMovements.slice(start, start + pageSize);
+  }, [branchMovements, movementsPage]);
+
+  React.useEffect(() => {
+    setStockPage(1);
+  }, [search, onlyLowStock, activeBranchId]);
+
+  React.useEffect(() => {
+    setMovementsPage(1);
+  }, [activeBranchId]);
 
   const branchBatches = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -770,74 +797,66 @@ export function InventoryPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="api-medallion w-10 h-10 text-[#2546D0] dark:text-blue-400 shrink-0">
-            <Boxes className="w-5 h-5 hubnet-icon-swing-idle" />
-          </span>
-          <div>
-            <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
-              Branch Inventory — {activeBranch?.branchName} ({activeBranch?.branchCode})
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums mt-0.5">
-              Total Branch Valuation (Cost): {formatMoney(stockStats.valuationMinor, sym)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {canExport && (
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              title={`Export ${currentBranchStock.length} filtered inventory item(s) as CSV`}
-              className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
-            >
-              <Download className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-              Export
-            </button>
-          )}
-          {canAdjust && allBranchStockRows.length > 0 && (
-            <>
+      <PageHeader
+        breadcrumb="Inventory / Stock Control"
+        title={`Branch Inventory — ${activeBranch?.branchName || 'Active Branch'}`}
+        subtitle={`${activeBranch?.branchCode || 'Branch'} · Total Cost Valuation: ${formatMoney(stockStats.valuationMinor, sym)}`}
+        icon={<Boxes className="w-5 h-5" />}
+        actions={
+          <>
+            {canExport && (
               <button
                 type="button"
-                onClick={openBulkAdjustModal}
-                className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
+                onClick={handleExportCsv}
+                title={`Export ${currentBranchStock.length} filtered inventory item(s) as CSV`}
+                className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-white whitespace-nowrap"
               >
-                <Layers className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-                Bulk Adjust
+                <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                Export CSV
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const firstRow = allBranchStockRows[0];
-                  if (firstRow) {
-                    openAdjustFor(
-                      firstRow.product.productId,
-                      firstRow.reorder,
-                      firstRow.inventory?.storageLocation || ''
-                    );
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
-                Adjust Stock
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+            )}
+            {canAdjust && allBranchStockRows.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={openBulkAdjustModal}
+                  className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-white whitespace-nowrap"
+                >
+                  <Layers className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                  Bulk Adjust
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const firstRow = allBranchStockRows[0];
+                    if (firstRow) {
+                      openAdjustFor(
+                        firstRow.product.productId,
+                        firstRow.reorder,
+                        firstRow.inventory?.storageLocation || ''
+                      );
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  Adjust Stock
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
 
-      <div className="api-glass-card !rounded-2xl p-1.5 overflow-x-auto">
+      <div className="api-glass-card !rounded-xl p-1.5 overflow-x-auto">
         <nav className="flex items-center gap-1 min-w-max" aria-label="Inventory sections">
           <button
             type="button"
             onClick={() => setTab('stock')}
             className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
               tab === 'stock'
-                ? 'bg-[#2546D0] text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-white/5'
+                ? 'bg-[#2563EB] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
             }`}
           >
             Stock Levels
@@ -847,8 +866,8 @@ export function InventoryPage() {
             onClick={() => setTab('movements')}
             className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
               tab === 'movements'
-                ? 'bg-[#2546D0] text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-white/5'
+                ? 'bg-[#2563EB] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
             }`}
           >
             Movement Ledger ({branchMovements.length})
@@ -858,11 +877,11 @@ export function InventoryPage() {
             onClick={() => setTab('batches')}
             className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
               tab === 'batches'
-                ? 'bg-[#2546D0] text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-white/5'
+                ? 'bg-[#2563EB] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
             }`}
           >
-            <CalendarClock className="w-3.5 h-3.5 hubnet-icon-swing" />
+            <CalendarClock className="w-3.5 h-3.5" />
             Batches &amp; Expiry (FEFO) ({branchBatches.length})
           </button>
           <button
@@ -870,11 +889,11 @@ export function InventoryPage() {
             onClick={() => setTab('stocktakes')}
             className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
               tab === 'stocktakes'
-                ? 'bg-[#2546D0] text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-white/5'
+                ? 'bg-[#2563EB] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
             }`}
           >
-            <ClipboardCheck className="w-3.5 h-3.5 hubnet-icon-swing" />
+            <ClipboardCheck className="w-3.5 h-3.5" />
             Cycle Counts &amp; Stocktakes ({branchStocktakes.length})
             {!stocktakesPlanEnabled && (
               <span className="text-[10px] font-medium opacity-80">
@@ -887,72 +906,62 @@ export function InventoryPage() {
 
       {tab === 'stock' ? (
         <>
-          <div className="api-glass-card grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-[#DAE4F2] dark:divide-slate-800">
-            <div className="p-4">
-              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Active Monitored SKUs</p>
-              <p className="text-lg font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-0.5">
-                {stockStats.totalSkus}
-              </p>
-              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                {activeBranch?.branchCode || 'Branch'} catalog items
-              </p>
-            </div>
-
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <KpiCard
+              title="Active Monitored SKUs"
+              value={stockStats.totalSkus}
+              icon={<Boxes className="w-4 h-4" />}
+              iconTone="blue"
+              subtitle={`${activeBranch?.branchCode || 'Branch'} catalog items`}
+            />
             <button
               type="button"
               onClick={() => setOnlyLowStock((prev) => !prev)}
-              className="text-left p-4 hover:bg-[#2546D0]/[0.05] dark:hover:bg-blue-400/[0.08] transition-colors"
+              className="text-left focus:outline-none"
             >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Low Stock Alerts</p>
-                {stockStats.lowCount > 0 && (
-                  <AlertTriangle className="w-3.5 h-3.5 text-rose-700 dark:text-rose-400 shrink-0 hubnet-icon-swing-idle" />
-                )}
-              </div>
-              <p
-                className={`text-lg font-bold font-mono tabular-nums mt-0.5 ${
+              <KpiCard
+                title="Low Stock Alerts"
+                value={`${stockStats.lowCount} SKU(s)`}
+                icon={<AlertTriangle className="w-4 h-4" />}
+                iconTone={stockStats.lowCount > 0 ? 'warning' : 'success'}
+                badge={
+                  onlyLowStock ? (
+                    <StatusBadge tone="warning">Filtered</StatusBadge>
+                  ) : undefined
+                }
+                subtitle={
                   stockStats.lowCount > 0
-                    ? 'text-rose-700 dark:text-rose-400'
-                    : 'text-[#2546D0] dark:text-blue-400'
-                }`}
-              >
-                {stockStats.lowCount} SKU(s)
-              </p>
-              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5 tabular-nums">
-                {stockStats.lowCount > 0
-                  ? `${stockStats.outCount} out of stock · Click to ${onlyLowStock ? 'show all' : 'filter low stock'}`
-                  : 'All products are above reorder levels'}
-              </p>
+                    ? `${stockStats.outCount} out of stock · Click to ${onlyLowStock ? 'show all' : 'filter'}`
+                    : 'All products above reorder levels'
+                }
+              />
             </button>
-
-            <div className="p-4">
-              <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Total Cost Valuation</p>
-              <p className="text-lg font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-0.5">
-                {formatMoney(stockStats.valuationMinor, sym)}
-              </p>
-              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                Current on-hand inventory value
-              </p>
-            </div>
+            <KpiCard
+              title="Total Cost Valuation"
+              value={formatMoney(stockStats.valuationMinor, sym)}
+              icon={<Layers className="w-4 h-4" />}
+              iconTone="navy"
+              subtitle="Current on-hand inventory value"
+            />
           </div>
 
           <div className="api-glass-card p-3 flex flex-wrap items-center justify-between gap-2.5">
             <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search SKU, barcode, product name, or storage zone/bin..."
-                className="w-full pl-9 pr-4 py-2 text-xs bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-white placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
+                className="w-full pl-9 pr-4 py-2 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-white placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#172033]"
               />
             </div>
-            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#E9EFF8] dark:bg-slate-800/80 border border-[#CBD8EA] dark:border-slate-700 text-xs font-semibold text-[#0F172A] dark:text-slate-200 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F5F7FB] dark:bg-slate-800/80 border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold text-[#172033] dark:text-slate-200 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={onlyLowStock}
                 onChange={(e) => setOnlyLowStock(e.target.checked)}
-                className="rounded border-slate-400 dark:border-slate-600 accent-[#2546D0]"
+                className="rounded border-slate-400 dark:border-slate-600 accent-[#2563EB]"
               />
               Show Low-Stock Items Only ({stockStats.lowCount})
             </label>
@@ -973,8 +982,8 @@ export function InventoryPage() {
                     <th className="text-right px-4 py-2.5 font-semibold">Action</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {currentBranchStock.map((row) => {
+                <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                  {paginatedStock.map((row) => {
                     const deficit = Math.max(0, row.reorder - row.qty);
                     return (
                       <tr
@@ -1014,25 +1023,16 @@ export function InventoryPage() {
                         </td>
                         <td className="px-4 py-2.5 text-xs">
                           {row.isLow ? (
-                            <span
-                              className={`inline-flex items-center gap-1 font-semibold ${
-                                row.isOut
-                                  ? 'text-rose-700 dark:text-rose-400'
-                                  : 'text-amber-700 dark:text-amber-400'
-                              }`}
-                            >
-                              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                              <span>
-                                Low Stock
-                                {row.isOut
-                                  ? ' · Out of stock'
-                                  : deficit > 0
-                                    ? ` · ${deficit} below`
-                                    : ' · At reorder'}
-                              </span>
-                            </span>
+                            <StatusBadge tone={row.isOut ? 'danger' : 'warning'}>
+                              <AlertTriangle className="w-3 h-3 shrink-0" />
+                              {row.isOut
+                                ? 'Out of stock'
+                                : deficit > 0
+                                  ? `Low · ${deficit} below`
+                                  : 'At reorder'}
+                            </StatusBadge>
                           ) : (
-                            <span className="font-medium text-emerald-700 dark:text-emerald-400">In Stock</span>
+                            <StatusBadge tone="success">In Stock</StatusBadge>
                           )}
                         </td>
                         <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100">
@@ -1049,9 +1049,9 @@ export function InventoryPage() {
                                   row.inventory?.storageLocation || ''
                                 )
                               }
-                              className="api-pill-btn px-3 py-1 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
+                              className="api-pill-btn px-3 py-1 text-xs font-semibold text-[#172033] dark:text-white whitespace-nowrap"
                             >
-                              <ArrowDownUp className="w-3 h-3 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                              <ArrowDownUp className="w-3 h-3 text-[#2563EB] dark:text-blue-400" />
                               Adjust
                             </button>
                           ) : (
@@ -1071,6 +1071,12 @@ export function InventoryPage() {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={stockPage}
+              pageSize={pageSize}
+              totalItems={currentBranchStock.length}
+              onPageChange={setStockPage}
+            />
           </div>
         </>
       ) : tab === 'movements' ? (
@@ -1087,8 +1093,8 @@ export function InventoryPage() {
                   <th className="text-left px-4 py-2.5 font-medium">Reason</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {branchMovements.map((m) => (
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                {paginatedMovements.map((m) => (
                   <tr key={m.movementId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                     <td className="px-4 py-2.5 font-mono text-xs text-slate-500 dark:text-slate-400">
                       {formatDateTime(m.createdAt)}
@@ -1124,6 +1130,12 @@ export function InventoryPage() {
               </tbody>
             </table>
           </div>
+          <TablePagination
+            page={movementsPage}
+            pageSize={pageSize}
+            totalItems={branchMovements.length}
+            onPageChange={setMovementsPage}
+          />
         </div>
       ) : (
         <div className="space-y-3">
@@ -1134,7 +1146,7 @@ export function InventoryPage() {
                 className={`text-lg font-bold font-mono tabular-nums mt-0.5 ${
                   batchExpirySummary.expiredCount > 0
                     ? 'text-rose-700 dark:text-rose-400'
-                    : 'text-[#2546D0] dark:text-blue-400'
+                    : 'text-[#2563EB] dark:text-blue-400'
                 }`}
               >
                 {batchExpirySummary.expiredCount}
@@ -1150,14 +1162,14 @@ export function InventoryPage() {
             </div>
             <div className="p-4">
               <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">Watch Window (≤ 90d)</p>
-              <p className="text-lg font-bold text-[#2546D0] dark:text-blue-400 font-mono tabular-nums mt-0.5">
+              <p className="text-lg font-bold text-[#2563EB] dark:text-blue-400 font-mono tabular-nums mt-0.5">
                 {batchExpirySummary.watchCount}
               </p>
               <p className="text-[11px] text-slate-600 dark:text-slate-400">Monitor rotation</p>
             </div>
             <div className="p-4">
               <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">At-Risk Value (≤ 30d + Exp)</p>
-              <p className="text-lg font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-0.5">
+              <p className="text-lg font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-0.5">
                 {formatMoney(batchExpirySummary.atRiskCostMinor, sym)}
               </p>
               <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums">
@@ -1168,22 +1180,22 @@ export function InventoryPage() {
 
           <div className="api-glass-card p-3 flex flex-wrap items-center justify-between gap-2.5">
             <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search batch number, product, SKU, or supplier..."
-                className="w-full pl-9 pr-4 py-2 text-xs bg-white dark:bg-[#0F172A] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-white placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2546D0]"
+                className="w-full pl-9 pr-4 py-2 text-xs bg-white dark:bg-[#172033] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-white placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             {canAdjust && allBranchStockRows.length > 0 && (
               <button
                 type="button"
                 onClick={openLogBatchModal}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
               >
-                <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
+                <Plus className="w-3.5 h-3.5" />
                 Log Batch
               </button>
             )}
@@ -1295,7 +1307,7 @@ export function InventoryPage() {
           <div className="api-glass-card grid grid-cols-2 sm:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-slate-800">
             <div className="p-4">
               <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">In Progress</p>
-              <p className="text-lg font-bold text-[#2546D0] dark:text-blue-400 font-mono tabular-nums mt-0.5">
+              <p className="text-lg font-bold text-[#2563EB] dark:text-blue-400 font-mono tabular-nums mt-0.5">
                 {stocktakeSummary.openCount}
               </p>
               <p className="text-[11px] text-slate-600 dark:text-slate-400">Active count sheets</p>
@@ -1338,15 +1350,15 @@ export function InventoryPage() {
                 <button
                   type="button"
                   onClick={() => openNewStocktakeModal('empty')}
-                  className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#2546D0] dark:text-blue-400"
+                  className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400"
                 >
-                  <Barcode className="w-3.5 h-3.5 hubnet-icon-swing" />
+                  <Barcode className="w-3.5 h-3.5" />
                   Scan-As-You-Go Count
                 </button>
                 <button
                   type="button"
                   onClick={() => openNewStocktakeModal('low')}
-                  className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white"
+                  className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#172033] dark:text-white"
                 >
                   Low-Stock Audit
                 </button>
@@ -1354,9 +1366,9 @@ export function InventoryPage() {
                   type="button"
                   disabled={allBranchStockRows.length === 0}
                   onClick={() => openNewStocktakeModal('all')}
-                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
                 >
-                  <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
+                  <Plus className="w-3.5 h-3.5" />
                   Full Branch Count
                 </button>
               </div>
@@ -1498,26 +1510,26 @@ export function InventoryPage() {
 
       {/* Stock Adjustment Modal */}
       {showAdjust && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleAdjustSubmit(e)}
             className="api-glass-card rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-400">
-                  <Boxes className="w-4 h-4 hubnet-icon-swing" />
+                <span className="api-medallion w-8 h-8 text-[#2563EB] dark:text-blue-400">
+                  <Boxes className="w-4 h-4" />
                 </span>
-                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
+                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
                   Adjust Branch Inventory
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAdjust(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-white/10 transition-colors"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/10 transition-colors"
               >
-                <X className="w-4 h-4 hubnet-icon-swing" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -1637,7 +1649,7 @@ export function InventoryPage() {
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
+                className="px-5 py-2 text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
               >
                 {saving ? 'Recording...' : 'Record Movement'}
               </button>
@@ -1648,7 +1660,7 @@ export function InventoryPage() {
       {/* Bulk Stock Adjustment Modal */}
       {showBulkAdjust && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
           onClick={() => !bulkSaving && setShowBulkAdjust(false)}
         >
           <form
@@ -1657,13 +1669,13 @@ export function InventoryPage() {
             className="api-glass-card rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
           >
             {/* Header */}
-            <div className="api-glass-header-strip flex items-center justify-between px-5 py-3.5 border-b border-[#DAE4F2] dark:border-slate-800">
+            <div className="api-glass-header-strip flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-400 shrink-0">
-                  <Layers className="w-4 h-4 hubnet-icon-swing" />
+                <span className="api-medallion w-8 h-8 text-[#2563EB] dark:text-blue-400 shrink-0">
+                  <Layers className="w-4 h-4" />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display truncate">
+                  <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
                     Bulk Stock Adjustment — {activeBranch?.branchName} ({activeBranch?.branchCode})
                   </h3>
                   <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
@@ -1675,14 +1687,14 @@ export function InventoryPage() {
                 type="button"
                 disabled={bulkSaving}
                 onClick={() => setShowBulkAdjust(false)}
-                className="p-1.5 text-slate-400 hover:text-[#0F172A] dark:hover:text-white rounded-xl hover:bg-[#E9EFF8] dark:hover:bg-white/10 transition-colors"
+                className="p-1.5 text-slate-400 hover:text-[#172033] dark:hover:text-white rounded-xl hover:bg-[#F5F7FB] dark:hover:bg-white/10 transition-colors"
               >
-                <X className="w-4 h-4 hubnet-icon-swing" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Toolbar & Audit Reason */}
-            <div className="px-5 py-3.5 border-b border-[#DAE4F2] dark:border-slate-800 bg-white/80 dark:bg-[#0D162B]/80 space-y-3">
+            <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 bg-white/80 dark:bg-[#0D162B]/80 space-y-3">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
                 <div className="lg:col-span-5 flex flex-wrap items-center gap-1.5">
                   <button
@@ -1695,7 +1707,7 @@ export function InventoryPage() {
                   <button
                     type="button"
                     onClick={() => handleBulkLoadSubset('filtered')}
-                    className="api-pill-btn text-xs font-semibold text-[#0F172A] dark:text-slate-200"
+                    className="api-pill-btn text-xs font-semibold text-[#172033] dark:text-slate-200"
                   >
                     Add Filtered ({currentBranchStock.length})
                   </button>
@@ -1976,7 +1988,7 @@ export function InventoryPage() {
                 <button
                   type="submit"
                   disabled={bulkSaving || bulkRows.length === 0 || negativeViolationsCount > 0}
-                  className="px-5 py-2 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
+                  className="px-5 py-2 text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
                 >
                   {bulkSaving
                     ? 'Applying Bulk Adjustment...'
@@ -1991,7 +2003,7 @@ export function InventoryPage() {
       {/* Log Stock Batch & Expiry Modal */}
       {showBatchModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
           onClick={() => !savingBatch && setShowBatchModal(false)}
         >
           <form
@@ -1999,12 +2011,12 @@ export function InventoryPage() {
             onClick={(e) => e.stopPropagation()}
             className="api-glass-card rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="api-medallion w-8 h-8 text-amber-600 dark:text-amber-400">
-                  <CalendarClock className="w-4 h-4 hubnet-icon-swing" />
+                  <CalendarClock className="w-4 h-4" />
                 </span>
-                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
+                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
                   Log Product Batch &amp; Expiry
                 </h3>
               </div>
@@ -2012,9 +2024,9 @@ export function InventoryPage() {
                 type="button"
                 disabled={savingBatch}
                 onClick={() => setShowBatchModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-white/10 transition-colors"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/10 transition-colors"
               >
-                <X className="w-4 h-4 hubnet-icon-swing" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -2158,7 +2170,7 @@ export function InventoryPage() {
               <button
                 type="submit"
                 disabled={savingBatch}
-                className="px-5 py-2 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
+                className="px-5 py-2 text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
               >
                 {savingBatch ? 'Saving Batch...' : 'Save Batch'}
               </button>
@@ -2170,20 +2182,20 @@ export function InventoryPage() {
       {/* Stocktake / Cycle Count Modal */}
       {showStocktakeModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
           onClick={() => !savingStocktake && setShowStocktakeModal(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
             className="api-glass-card rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
           >
-            <div className="api-glass-header-strip flex items-center justify-between px-5 py-3.5 border-b border-[#DAE4F2] dark:border-slate-800">
+            <div className="api-glass-header-strip flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800">
               <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-8 h-8 text-[#2546D0] dark:text-blue-400">
-                  <ClipboardCheck className="w-4 h-4 hubnet-icon-swing" />
+                <span className="api-medallion w-8 h-8 text-[#2563EB] dark:text-blue-400">
+                  <ClipboardCheck className="w-4 h-4" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
+                  <h3 className="text-sm font-bold text-[#172033] dark:text-white">
                     {editingStocktake
                       ? `Stocktake ${editingStocktake.stocktakeNumber}`
                       : `New Cycle Count — ${activeBranch?.branchName}`}
@@ -2197,9 +2209,9 @@ export function InventoryPage() {
                 type="button"
                 disabled={savingStocktake}
                 onClick={() => setShowStocktakeModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-white/10 transition-colors"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/10 transition-colors"
               >
-                <X className="w-4 h-4 hubnet-icon-swing" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -2374,7 +2386,7 @@ export function InventoryPage() {
                       type="button"
                       disabled={savingStocktake || stocktakeItems.length === 0}
                       onClick={() => void handleSaveStocktake(false)}
-                      className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#2546D0] dark:text-blue-400 disabled:opacity-50"
+                      className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#2563EB] dark:text-blue-400 disabled:opacity-50"
                     >
                       Save Progress
                     </button>
@@ -2382,7 +2394,7 @@ export function InventoryPage() {
                       type="button"
                       disabled={savingStocktake || stocktakeItems.length === 0}
                       onClick={() => void handleSaveStocktake(true)}
-                      className="px-5 py-2 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
+                      className="px-5 py-2 text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
                     >
                       {savingStocktake ? 'Submitting...' : 'Submit for Approval'}
                     </button>

@@ -63,15 +63,15 @@ export function OrganizationSetupPage() {
 
   if (isBlockedExistingStaff) {
     return (
-      <div className="min-h-screen bg-[#E6EDF8] dark:bg-[#060C1A] flex items-center justify-center p-5">
-        <div className="api-glass-card rounded-2xl p-7 max-w-lg w-full text-center">
-          <span className="api-medallion w-12 h-12 text-rose-600 dark:text-rose-400 mx-auto mb-3">
-            <ShieldAlert className="w-6 h-6 hubnet-icon-swing-idle" />
+      <div className="min-h-screen bg-[#F5F7FB] dark:bg-[#0B1320] flex items-center justify-center p-5">
+        <div className="api-glass-card enterprise-modal-in rounded-xl p-7 max-w-lg w-full text-center group">
+          <span className="w-12 h-12 rounded-xl bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-sm shadow-rose-600/25 flex items-center justify-center mx-auto mb-3">
+            <ShieldAlert className="w-6 h-6 enterprise-swing" />
           </span>
-          <h2 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
+          <h2 className="text-base font-bold text-[#172033] dark:text-white">
             Business Owner Access Required
           </h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
+          <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1.5">
             Only Business Owners (Super Admins) or Platform Administrators can create a new business.
           </p>
           <div className="mt-5 flex items-center justify-center gap-2.5">
@@ -79,18 +79,18 @@ export function OrganizationSetupPage() {
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold transition-colors shadow-xs"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors"
               >
-                <ArrowLeft className="w-3.5 h-3.5 hubnet-icon-swing" />
+                <ArrowLeft className="w-3.5 h-3.5" />
                 Back to Workspace
               </button>
             )}
             <button
               type="button"
               onClick={() => void logout()}
-              className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
+              className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200"
             >
-              <LogOut className="w-3.5 h-3.5 hubnet-icon-swing" />
+              <LogOut className="w-3.5 h-3.5" />
               Sign Out
             </button>
           </div>
@@ -154,18 +154,18 @@ export function OrganizationSetupPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#E6EDF8] dark:bg-[#060C1A] py-8 px-4">
-      <div className="max-w-3xl mx-auto api-glass-card rounded-2xl p-5 sm:p-7">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#CBD8EA] dark:border-slate-800 pb-4 mb-5">
-          <div className="flex items-center gap-3">
-            <div className="api-medallion w-10 h-10 text-[#2546D0] dark:text-blue-400">
-              <Building2 className="w-5 h-5 hubnet-icon-swing" />
+    <div className="min-h-screen bg-[#F5F7FB] dark:bg-[#0B1320] py-8 px-4">
+      <div className="max-w-3xl mx-auto api-glass-card enterprise-modal-in rounded-xl p-6 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] dark:border-slate-800 pb-4 mb-6">
+          <div className="group flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
+              <Building2 className="w-5 h-5 enterprise-swing" />
             </div>
             <div>
-              <h1 className="text-xl font-extrabold text-[#0F172A] dark:text-white font-display">
+              <h1 className="text-xl font-bold text-[#172033] dark:text-white">
                 Register Retail Business Workspace
               </h1>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
+              <p className="text-xs text-[#64748B] dark:text-slate-400">
                 Signed in as{' '}
                 {firebaseUser?.displayName
                   ? `${firebaseUser.displayName} (${firebaseUser.email})`
@@ -179,18 +179,18 @@ export function OrganizationSetupPage() {
               <button
                 type="button"
                 onClick={() => navigate('/dashboard')}
-                className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
+                className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200"
               >
-                <ArrowLeft className="w-3.5 h-3.5 hubnet-icon-swing" />
+                <ArrowLeft className="w-3.5 h-3.5" />
                 Back to Workspace
               </button>
             )}
             <button
               type="button"
               onClick={() => void logout()}
-              className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
+              className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200"
             >
-              <LogOut className="w-3.5 h-3.5 hubnet-icon-swing" />
+              <LogOut className="w-3.5 h-3.5" />
               Sign Out
             </button>
           </div>
@@ -199,7 +199,7 @@ export function OrganizationSetupPage() {
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
           {/* Plan Selection */}
           <div>
-            <label className="block text-xs font-semibold text-[#0F172A] dark:text-white mb-2">
+            <label className="block text-xs font-semibold text-[#172033] dark:text-white mb-2">
               Select Starting 14-Day Free Trial Package *
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -213,41 +213,41 @@ export function OrganizationSetupPage() {
                     onClick={() =>
                       setPlanId(plan.planId as 'starter' | 'professional' | 'business' | 'enterprise')
                     }
-                    className={`text-left p-4 rounded-xl border transition-all ${
+                    className={`text-left p-4 rounded-lg border transition-all ${
                       selected
-                        ? 'border-[#2546D0] dark:border-blue-400 bg-[#DCE6FF] dark:bg-blue-950/50 shadow-[0_8px_20px_rgba(37,70,208,0.14)]'
-                        : 'border-[#CBD8EA] dark:border-slate-700/80 bg-white dark:bg-[#0F172A] hover:border-slate-400 dark:hover:border-slate-600'
+                        ? 'border-[#2563EB] dark:border-blue-400 bg-blue-50/70 dark:bg-blue-950/50 ring-1 ring-[#2563EB]'
+                        : 'border-[#E2E8F0] dark:border-slate-700/80 bg-white dark:bg-[#0B1320] hover:border-slate-300 dark:hover:border-slate-600'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-sm font-bold text-[#0F172A] dark:text-white">{plan.name}</span>
+                        <span className="text-sm font-bold text-[#172033] dark:text-white">{plan.name}</span>
                         {plan.planId === 'professional' && (
-                          <span className="text-[11px] font-semibold text-[#2546D0] dark:text-blue-300">
+                          <span className="text-[11px] font-semibold text-[#2563EB] dark:text-blue-300">
                             · Most Popular
                           </span>
                         )}
                       </div>
-                      <span className="text-xs font-mono tabular-nums font-semibold text-[#2546D0] dark:text-blue-300 shrink-0">
+                      <span className="text-xs font-mono tabular-nums font-semibold text-[#2563EB] dark:text-blue-300 shrink-0">
                         {formatMoney(plan.monthlyPriceMinor, 'GH₵')}/mo after trial
                       </span>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">{plan.tagline}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-2 font-mono tabular-nums">
+                    <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">{plan.tagline}</p>
+                    <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-2 font-mono tabular-nums">
                       {plan.limits.maxBranches ?? 'Unlimited'} location
                       {plan.limits.maxBranches === 1 ? '' : 's'} · Up to{' '}
                       {plan.limits.maxStaff ?? 'Unlimited'} users · Unlimited POS &amp; products
                     </p>
-                    <div className="mt-2.5 pt-2 border-t border-[#DAE4F2] dark:border-slate-800 space-y-1">
+                    <div className="mt-2.5 pt-2 border-t border-[#E2E8F0] dark:border-slate-800 space-y-1">
                       {featureSummary.includedFromPlanName && (
-                        <p className="text-[11px] font-semibold text-[#2546D0] dark:text-blue-300">
+                        <p className="text-[11px] font-semibold text-[#2563EB] dark:text-blue-300">
                           All in {featureSummary.includedFromPlanName}
                           {featureSummary.additionalFeatures.length > 0 ? ', plus:' : ''}
                         </p>
                       )}
                       {featureSummary.additionalFeatures.map((feat) => (
-                        <p key={feat.key} className="text-[11px] text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                          <CheckCircle2 className="w-3 h-3 text-[#059669] dark:text-[#34d399] shrink-0" />
+                        <p key={feat.key} className="text-[11px] text-[#172033] dark:text-slate-300 flex items-center gap-1.5">
+                          <CheckCircle2 className="w-3 h-3 text-[#16A34A] dark:text-emerald-400 shrink-0" />
                           <span>{feat.label}</span>
                         </p>
                       ))}
@@ -260,7 +260,7 @@ export function OrganizationSetupPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 Business / Organization Name *
               </label>
               <input
@@ -269,12 +269,12 @@ export function OrganizationSetupPage() {
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
                 placeholder="e.g., GoldCoast Retail Group Ltd"
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 Business Registration No.
               </label>
               <input
@@ -282,24 +282,24 @@ export function OrganizationSetupPage() {
                 value={registrationNumber}
                 onChange={(e) => setRegistrationNumber(e.target.value)}
                 placeholder="CS123456789"
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 Official Contact Email
               </label>
               <input
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 Phone Number
               </label>
               <input
@@ -307,12 +307,12 @@ export function OrganizationSetupPage() {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="+233 30 200 0000"
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 Country
               </label>
               <input
@@ -320,12 +320,12 @@ export function OrganizationSetupPage() {
                 required
                 value={country}
                 onChange={(e) => setCountry(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 Head Office Address
               </label>
               <input
@@ -333,14 +333,14 @@ export function OrganizationSetupPage() {
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Liberation Road, Airport Residential Area, Accra"
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
           </div>
 
-          <div className="border-t border-slate-200 dark:border-slate-800 pt-5 grid grid-cols-1 sm:grid-cols-4 gap-4">
+          <div className="border-t border-[#E2E8F0] dark:border-slate-800 pt-5 grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 Currency Code *
               </label>
               <input
@@ -348,11 +348,11 @@ export function OrganizationSetupPage() {
                 required
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value.toUpperCase())}
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 Symbol *
               </label>
               <input
@@ -360,11 +360,11 @@ export function OrganizationSetupPage() {
                 required
                 value={currencySymbol}
                 onChange={(e) => setCurrencySymbol(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 Default Tax (%) *
               </label>
               <input
@@ -375,11 +375,11 @@ export function OrganizationSetupPage() {
                 required
                 value={taxRatePct}
                 onChange={(e) => setTaxRatePct(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono tabular-nums focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono tabular-nums focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 Timezone *
               </label>
               <input
@@ -387,14 +387,14 @@ export function OrganizationSetupPage() {
                 required
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
               />
             </div>
           </div>
 
-          <div className="border-t border-slate-200 dark:border-slate-800 pt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="border-t border-[#E2E8F0] dark:border-slate-800 pt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 Primary Branch Name (BR-001) *
               </label>
               <input
@@ -402,39 +402,39 @@ export function OrganizationSetupPage() {
                 required
                 value={branchName}
                 onChange={(e) => setBranchName(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 City
               </label>
               <input
                 type="text"
                 value={branchCity}
                 onChange={(e) => setBranchCity(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+              <label className="block text-xs font-medium text-[#172033] dark:text-slate-300 mb-1">
                 Region
               </label>
               <input
                 type="text"
                 value={branchRegion}
                 onChange={(e) => setBranchRegion(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
           </div>
 
-          <label className="flex items-center gap-2.5 text-sm text-slate-700 dark:text-slate-300 cursor-pointer">
+          <label className="flex items-center gap-2.5 text-sm text-[#172033] dark:text-slate-300 cursor-pointer">
             <input
               type="checkbox"
               checked={seedStarterCategories}
               onChange={(e) => setSeedStarterCategories(e.target.checked)}
-              className="rounded border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-indigo-600 accent-indigo-600 focus:ring-indigo-500"
+              className="rounded border-[#E2E8F0] dark:border-slate-600 bg-white dark:bg-[#0B1320] text-[#2563EB] accent-[#2563EB] focus:ring-[#2563EB]"
             />
             Initialize standard retail product categories (Beverages, Groceries, Electronics, Personal Care, Household)
           </label>
@@ -443,9 +443,9 @@ export function OrganizationSetupPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-sm font-semibold transition-colors disabled:opacity-50 shadow-[0_10px_22px_rgba(37,70,208,0.28)]"
+              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors disabled:opacity-50"
             >
-              <CheckCircle2 className="w-4 h-4 hubnet-icon-swing" />
+              <CheckCircle2 className="w-4 h-4" />
               {submitting ? 'Creating Workspace...' : 'Create Tenant & Start 14-Day Trial'}
             </button>
           </div>

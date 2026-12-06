@@ -27,6 +27,12 @@ import {
   createProduct,
   updateProduct,
 } from '../services/catalogService';
+import {
+  KpiCard,
+  PageHeader,
+  StatusBadge,
+  TablePagination,
+} from '../components/ui/EnterprisePrimitives';
 import type { Product, TaxCategory } from '../types/pos';
 
 export function ProductsPage() {
@@ -43,6 +49,8 @@ export function ProductsPage() {
   const [statusFilter, setStatusFilter] = useState<'active' | 'archived' | 'all'>('active');
   const [catFilter, setCatFilter] = useState(categoryParam);
   const [branchFilter, setBranchFilter] = useState<string>(activeBranchId || 'all');
+  const [page, setPage] = useState(1);
+  const pageSize = 25;
 
   useEffect(() => {
     setCatFilter(categoryParam);
@@ -136,6 +144,39 @@ export function ProductsPage() {
     });
   }, [products, statusFilter, catFilter, branchFilter, search]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [search, statusFilter, catFilter, branchFilter]);
+
+  const paginatedProducts = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredProducts.slice(start, start + pageSize);
+  }, [filteredProducts, page]);
+
+  const catalogKpis = useMemo(() => {
+    let activeCount = 0;
+    let totalStockUnits = 0;
+    let inventoryCostMinor = 0;
+    let lowStockCount = 0;
+    for (const p of filteredProducts) {
+      if (p.status === 'active') activeCount += 1;
+      const qty = stockInBranch.get(p.productId) ?? 0;
+      const inv = branchInvInBranch.get(p.productId);
+      const cost = (branchFilter !== 'all' ? inv?.costPriceMinor : undefined) ?? p.costPriceMinor;
+      const reorder = inv?.reorderLevel ?? p.minimumStock;
+      totalStockUnits += Math.max(0, qty);
+      inventoryCostMinor += Math.max(0, qty) * cost;
+      if (p.status === 'active' && qty <= reorder) lowStockCount += 1;
+    }
+    return {
+      totalCount: filteredProducts.length,
+      activeCount,
+      totalStockUnits,
+      inventoryCostMinor,
+      lowStockCount,
+    };
+  }, [filteredProducts, stockInBranch, branchInvInBranch, branchFilter]);
+
   const openCreateModal = () => {
     setEditingProduct(null);
     setName('');
@@ -201,10 +242,13 @@ export function ProductsPage() {
         (p) =>
           p.productId !== editingProduct?.productId &&
           p.barcode &&
-          normalizeScannerInput(p.barcode).toLowerCase() === normalized
+          normalizeScannerInput(p.barcode).toLowerCase() === normalized &&
+          (availableBranchIds.length === 0 ||
+            !p.availableBranchIds ||
+            p.availableBranchIds.some((bid) => availableBranchIds.includes(bid)))
       ) || null
     );
-  }, [barcode, products, editingProduct?.productId]);
+  }, [barcode, products, editingProduct?.productId, availableBranchIds]);
 
   const handleCameraBarcodeDetected = (rawCode: string): boolean => {
     const cleanCode = normalizeScannerInput(rawCode);
@@ -216,7 +260,10 @@ export function ProductsPage() {
         (p) =>
           p.productId !== editingProduct?.productId &&
           p.barcode &&
-          normalizeScannerInput(p.barcode).toLowerCase() === cleanCode.toLowerCase()
+          normalizeScannerInput(p.barcode).toLowerCase() === cleanCode.toLowerCase() &&
+          (availableBranchIds.length === 0 ||
+            !p.availableBranchIds ||
+            p.availableBranchIds.some((bid) => availableBranchIds.includes(bid)))
       );
       if (conflict) {
         notify(
@@ -384,53 +431,82 @@ export function ProductsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-[#0F172A] dark:text-slate-100 font-display">
-            Central Product Catalog
-          </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-300">
-            Manage master SKUs, pricing, tax categories, and branch availability
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            to="/categories"
-            className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
-          >
-            <Tags className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-            All Categories ({categories.length})
-          </Link>
-          {canCreate && (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowCatModal(true)}
-                className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
-              >
-                <FolderPlus className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-                Add Category
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowImportModal(true)}
-                className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
-              >
-                <Upload className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-                Import Excel / CSV
-              </button>
-              <button
-                type="button"
-                disabled={!productQuotaAllowed}
-                onClick={openCreateModal}
-                className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
-                New Product
-              </button>
-            </>
-          )}
-        </div>
+      <PageHeader
+        breadcrumb="Inventory / Catalog"
+        title="Central Product Catalog"
+        subtitle="Manage master SKUs, pricing tiers, tax rules, barcodes, and multi-branch availability."
+        icon={<Package className="w-5 h-5" />}
+        actions={
+          <>
+            <Link
+              to="/categories"
+              className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
+            >
+              <Tags className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+              Categories ({categories.length})
+            </Link>
+            {canCreate && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowCatModal(true)}
+                  className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
+                >
+                  <FolderPlus className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                  Add Category
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowImportModal(true)}
+                  className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
+                >
+                  <Upload className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                  Import Excel / CSV
+                </button>
+                <button
+                  type="button"
+                  disabled={!productQuotaAllowed}
+                  onClick={openCreateModal}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  New Product
+                </button>
+              </>
+            )}
+          </>
+        }
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+        <KpiCard
+          title="Matching SKUs"
+          value={catalogKpis.totalCount}
+          icon={<Package className="w-4 h-4" />}
+          iconTone="blue"
+          subtitle={`${catalogKpis.activeCount} active in filter`}
+        />
+        <KpiCard
+          title="Units On Hand"
+          value={catalogKpis.totalStockUnits.toLocaleString()}
+          icon={<Tags className="w-4 h-4" />}
+          iconTone="teal"
+          subtitle={branchFilter === 'all' ? 'Active branch units' : (branchNameMap.get(branchFilter) || 'Branch units')}
+        />
+        <KpiCard
+          title="Stock Cost Value"
+          value={formatMoney(catalogKpis.inventoryCostMinor, sym)}
+          icon={<Package className="w-4 h-4" />}
+          iconTone="navy"
+          subtitle="Cost valuation of matching SKUs"
+        />
+        <KpiCard
+          title="Low Stock Alerts"
+          value={catalogKpis.lowStockCount}
+          icon={<Archive className="w-4 h-4" />}
+          iconTone={catalogKpis.lowStockCount > 0 ? 'warning' : 'success'}
+          subtitle={catalogKpis.lowStockCount > 0 ? 'At or below reorder threshold' : 'All filtered SKUs healthy'}
+        />
       </div>
 
       <QuotaStatusBar resource="products" label="Product Catalog SKUs" />
@@ -439,29 +515,29 @@ export function ProductsPage() {
       <div className="api-glass-card p-3 flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[220px] flex items-center gap-1.5">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[#2546D0] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search name, SKU, barcode, brand..."
-              className="w-full pl-10 pr-4 py-2 text-xs bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
+              className="w-full pl-10 pr-4 py-2 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#172033]"
             />
           </div>
           <button
             type="button"
             onClick={() => setScannerContext('lookup')}
-            className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
+            className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
             title="Scan a barcode by camera to find an existing product or start registering a new one"
           >
-            <Camera className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+            <Camera className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
             <span className="hidden sm:inline">Scan Barcode</span>
           </button>
         </div>
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="px-3.5 py-2 text-xs font-semibold border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+          className="px-3.5 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
         >
           <option value="all">All Branches</option>
           {branches.map((b) => (
@@ -473,7 +549,7 @@ export function ProductsPage() {
         <select
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value)}
-          className="px-3.5 py-2 text-xs font-semibold border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+          className="px-3.5 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
         >
           <option value="all">All Categories</option>
           {categories.map((c) => (
@@ -485,7 +561,7 @@ export function ProductsPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value as 'active' | 'archived' | 'all')}
-          className="px-3.5 py-2 text-xs font-semibold border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+          className="px-3.5 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
         >
           <option value="active">Active Only</option>
           <option value="archived">Archived</option>
@@ -510,18 +586,26 @@ export function ProductsPage() {
                 <th className="text-right px-4 py-3 font-semibold">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
-              {filteredProducts.map((p) => {
+            <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              {paginatedProducts.map((p) => {
                 const branchLabels = !p.availableBranchIds
-                  ? 'All Branches'
+                  ? branchFilter !== 'all'
+                    ? branchNameMap.get(branchFilter) || branchCodeMap.get(branchFilter) || branchFilter
+                    : 'All Branches'
                   : p.availableBranchIds.length === 0
                     ? 'Unassigned'
-                    : p.availableBranchIds.map((id) => branchCodeMap.get(id) || id).join(', ');
+                    : p.availableBranchIds.length === 1
+                      ? branchNameMap.get(p.availableBranchIds[0]) ||
+                        branchCodeMap.get(p.availableBranchIds[0]) ||
+                        p.availableBranchIds[0]
+                      : branchFilter !== 'all' && p.availableBranchIds.includes(branchFilter)
+                        ? branchNameMap.get(branchFilter) || branchCodeMap.get(branchFilter) || branchFilter
+                        : p.availableBranchIds.map((id) => branchCodeMap.get(id) || id).join(', ');
                 return (
-                <tr key={p.productId} className="group hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                <tr key={p.productId} className="group hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
                   <td className="px-4 py-2.5">
                     <div className="flex items-center gap-2.5">
-                      <div className="api-medallion w-9 h-9 shrink-0 overflow-hidden text-[#2546D0] dark:text-blue-400">
+                      <div className="api-medallion w-9 h-9 shrink-0 overflow-hidden text-[#2563EB] dark:text-blue-400">
                         {(() => {
                           const safeImg = sanitizeHttpUrl(p.imageUrl);
                           return safeImg ? (
@@ -532,12 +616,12 @@ export function ProductsPage() {
                               className="w-full h-full object-cover"
                             />
                           ) : (
-                            <Package className="w-4 h-4 hubnet-icon-swing" />
+                            <Package className="w-4 h-4" />
                           );
                         })()}
                       </div>
                       <div>
-                        <p className="text-xs font-bold text-[#0F172A] dark:text-slate-100">{p.name}</p>
+                        <p className="text-xs font-bold text-[#172033] dark:text-slate-100">{p.name}</p>
                         <p className="text-[11px] text-slate-600 dark:text-slate-300">
                           {p.brand || 'Generic'} · {p.unit || 'pcs'}
                         </p>
@@ -562,7 +646,7 @@ export function ProductsPage() {
                       sym
                     )}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-bold text-[#0F172A] dark:text-slate-100">
+                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-bold text-[#172033] dark:text-slate-100">
                     {formatMoney(
                       (branchFilter !== 'all'
                         ? branchInvInBranch.get(p.productId)?.sellingPriceMinor
@@ -574,15 +658,9 @@ export function ProductsPage() {
                     {stockInBranch.get(p.productId) ?? 0}
                   </td>
                   <td className="px-4 py-2.5 text-xs capitalize">
-                    <span
-                      className={
-                        p.status === 'active'
-                          ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
-                          : 'text-slate-600 dark:text-slate-400'
-                      }
-                    >
+                    <StatusBadge tone={p.status === 'active' ? 'success' : 'neutral'}>
                       {p.status}
-                    </span>
+                    </StatusBadge>
                   </td>
                   <td className="px-4 py-2.5 text-right">
                     <div className="inline-flex items-center gap-1.5">
@@ -621,25 +699,31 @@ export function ProductsPage() {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={page}
+          pageSize={pageSize}
+          totalItems={filteredProducts.length}
+          onPageChange={setPage}
+        />
       </div>
 
       {/* Product Modal */}
       {showProductModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleSaveProduct(e)}
             className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-[#172033] dark:text-white">
                 {editingProduct ? 'Edit Product' : 'Register New Product'}
               </h3>
               <button
                 type="button"
                 onClick={() => setShowProductModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800 transition-colors"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
               >
-                <X className="w-4 h-4 hubnet-icon-swing" />
+                <X className="w-4 h-4" />
               </button>
             </div>
 
@@ -683,10 +767,10 @@ export function ProductsPage() {
                   <button
                     type="button"
                     onClick={() => setScannerContext('form')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#AFC4FF] dark:border-blue-800/70 bg-[#EEF3FA] dark:bg-blue-950/50 text-[#2546D0] dark:text-blue-300 hover:bg-[#DAE4F2] dark:hover:bg-blue-900/60 text-xs font-semibold shrink-0 transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#AFC4FF] dark:border-blue-800/70 bg-[#EEF3FA] dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300 hover:bg-[#E2E8F0] dark:hover:bg-blue-900/60 text-xs font-semibold shrink-0 transition-colors"
                     title="Scan barcode with device camera"
                   >
-                    <Camera className="w-4 h-4 hubnet-icon-swing" />
+                    <Camera className="w-4 h-4" />
                     Scan
                   </button>
                 </div>
@@ -927,7 +1011,7 @@ export function ProductsPage() {
               <button
                 type="submit"
                 disabled={saving || availableBranchIds.length === 0}
-                className="px-5 py-2 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
+                className="px-5 py-2 text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
               >
                 {saving ? 'Saving...' : editingProduct ? 'Save Changes' : 'Create Product'}
               </button>
@@ -938,12 +1022,12 @@ export function ProductsPage() {
 
       {/* Category Modal */}
       {showCatModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleCreateCategory(e)}
             className="api-glass-card rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl"
           >
-            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">New Product Category</h3>
+            <h3 className="text-sm font-bold text-[#172033] dark:text-white">New Product Category</h3>
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Name *</label>
               <input
@@ -951,7 +1035,7 @@ export function ProductsPage() {
                 required
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0F172A] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
+                className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#172033] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>
@@ -960,20 +1044,20 @@ export function ProductsPage() {
                 type="text"
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0F172A] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
+                className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#172033] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowCatModal(false)}
-                className="api-pill-btn px-4 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
+                className="api-pill-btn px-4 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white rounded-xl shadow-xs transition-colors"
+                className="px-4 py-1.5 text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl shadow-xs transition-colors"
               >
                 Save Category
               </button>

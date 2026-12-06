@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CreditCard,
   Edit2,
@@ -9,8 +9,17 @@ import {
   ReceiptText,
   Search,
   UserCheck,
+  Users,
+  Wallet,
   X,
 } from 'lucide-react';
+import {
+  EmptyState,
+  KpiCard,
+  PageHeader,
+  StatusBadge,
+  TablePagination,
+} from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
@@ -40,6 +49,8 @@ export default function CustomersPage() {
   const currency = organization?.currencySymbol || 'GH₵';
 
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const pageSize = 20;
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Customer | null>(null);
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
@@ -93,6 +104,35 @@ export default function CustomersPage() {
       );
     });
   }, [customers, search]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search]);
+
+  const paginatedCustomers = useMemo(() => {
+    const start = (page - 1) * pageSize;
+    return filteredCustomers.slice(start, start + pageSize);
+  }, [filteredCustomers, page]);
+
+  const customerKpis = useMemo(() => {
+    let creditOwedMinor = 0;
+    let storeCreditMinor = 0;
+    let lifetimeSpendMinor = 0;
+    let wholesaleCount = 0;
+    for (const c of customers) {
+      creditOwedMinor += c.creditBalanceMinor || 0;
+      storeCreditMinor += c.storeCreditMinor || 0;
+      lifetimeSpendMinor += c.totalPurchasesMinor || 0;
+      if (c.priceTier === 'wholesale') wholesaleCount += 1;
+    }
+    return {
+      total: customers.length,
+      wholesaleCount,
+      creditOwedMinor,
+      storeCreditMinor,
+      lifetimeSpendMinor,
+    };
+  }, [customers]);
 
   const customerHistory = useMemo(() => {
     if (!selectedCustomer) return [];
@@ -239,36 +279,65 @@ export default function CustomersPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
-            Customer Directory &amp; Credit Accounts
-          </h2>
-          <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-            Manage retail &amp; wholesale pricing tiers, loyalty points, store credit wallets, and credit balances.
-          </p>
-        </div>
-        {canCreate && (
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer"
-          >
-            <Plus className="w-4 h-4 hubnet-icon-swing" />
-            Register Customer
-          </button>
-        )}
+      <PageHeader
+        title="Customer Directory & Credit Accounts"
+        subtitle="Manage retail & wholesale pricing tiers, loyalty points, store credit wallets, and credit balances."
+        breadcrumb="Relations / Customers"
+        icon={<Users className="w-5 h-5" />}
+        actions={
+          canCreate ? (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Register Customer
+            </button>
+          ) : undefined
+        }
+      />
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <KpiCard
+          title="Registered Customers"
+          value={customerKpis.total}
+          icon={<Users className="w-4 h-4" />}
+          iconTone="blue"
+          subtitle={`${customerKpis.wholesaleCount} wholesale accounts`}
+        />
+        <KpiCard
+          title="Credit Receivable Owed"
+          value={formatMoney(customerKpis.creditOwedMinor, currency)}
+          icon={<CreditCard className="w-4 h-4" />}
+          iconTone={customerKpis.creditOwedMinor > 0 ? 'warning' : 'success'}
+          subtitle="Outstanding credit balances"
+        />
+        <KpiCard
+          title="Store Credit Wallets"
+          value={formatMoney(customerKpis.storeCreditMinor, currency)}
+          icon={<Wallet className="w-4 h-4" />}
+          iconTone="teal"
+          subtitle="Active customer wallet balance"
+        />
+        <KpiCard
+          title="Lifetime Customer Spend"
+          value={formatMoney(customerKpis.lifetimeSpendMinor, currency)}
+          icon={<UserCheck className="w-4 h-4" />}
+          iconTone="navy"
+          subtitle="Cumulative tracked orders"
+        />
       </div>
 
       <div className="api-glass-card p-3">
         <div className="relative">
-          <Search className="w-4 h-4 text-[#2546D0] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search customers by name, phone number, or email..."
-            className="w-full pl-9 pr-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2546D0] focus:bg-white dark:focus:bg-[#0F172A]"
+            className="w-full pl-9 pr-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
           />
         </div>
       </div>
@@ -288,16 +357,19 @@ export default function CustomersPage() {
                     <th className="py-2.5 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800 text-sm">
+                <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-sm">
                   {filteredCustomers.length === 0 ? (
                     <tr>
-                      <td colSpan={6} className="py-10 text-center text-slate-600 dark:text-slate-300">
-                        <UserCheck className="w-7 h-7 mx-auto text-[#2546D0] dark:text-blue-400 mb-2" />
-                        No customers registered yet.
+                      <td colSpan={6} className="py-10 px-4">
+                        <EmptyState
+                          icon={<UserCheck className="w-5 h-5" />}
+                          title="No customers found"
+                          description="Register a customer profile or refine your directory search."
+                        />
                       </td>
                     </tr>
                   ) : (
-                    filteredCustomers.map((c) => {
+                    paginatedCustomers.map((c) => {
                       const isSelected = selectedCustomer?.customerId === c.customerId;
                       const owed = c.creditBalanceMinor || 0;
                       const storeCredit = c.storeCreditMinor || 0;
@@ -308,16 +380,21 @@ export default function CustomersPage() {
                           onClick={() => setSelectedCustomerId(c.customerId)}
                           className={`cursor-pointer transition-colors ${
                             isSelected
-                              ? 'bg-[#DCE6FF]/60 dark:bg-blue-950/40'
-                              : 'hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50'
+                              ? 'bg-[#2563EB]/8 dark:bg-blue-950/40'
+                              : 'hover:bg-[#F5F7FB]/80 dark:hover:bg-slate-800/50'
                           }`}
                         >
                           <td className="py-2.5 px-4">
-                            <p className="text-xs font-semibold text-[#0F172A] dark:text-white">
-                              {c.fullName}
-                            </p>
-                            <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                              {c.priceTier === 'wholesale' ? 'Wholesale' : 'Retail'} ·{' '}
+                            <div className="flex items-center gap-2">
+                              <p className="text-xs font-semibold text-[#172033] dark:text-white">
+                                {c.fullName}
+                              </p>
+                              {c.priceTier === 'wholesale' && (
+                                <StatusBadge tone="teal">Wholesale</StatusBadge>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
+                              {c.priceTier === 'wholesale' ? 'Wholesale Tier' : 'Retail Tier'} ·{' '}
                               {branchMap.get(c.branchId) || c.branchId}
                             </p>
                           </td>
@@ -330,14 +407,14 @@ export default function CustomersPage() {
                             )}
                             {c.email && (
                               <p className="flex items-center gap-1">
-                                <Mail className="w-3 h-3 text-[#2546D0] dark:text-blue-400" />{' '}
+                                <Mail className="w-3 h-3 text-[#2563EB] dark:text-blue-400" />{' '}
                                 {c.email}
                               </p>
                             )}
                             {!c.phone && !c.email && <span>—</span>}
                           </td>
                           <td className="py-2.5 px-4 text-right font-mono text-xs tabular-nums">
-                            <p className="text-[#0F172A] dark:text-slate-200">{points} pts</p>
+                            <p className="text-[#172033] dark:text-slate-200">{points} pts</p>
                             {storeCredit > 0 && (
                               <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
                                 SC: {formatMoney(storeCredit, currency)}
@@ -353,7 +430,7 @@ export default function CustomersPage() {
                               <span className="text-slate-500 dark:text-slate-400">—</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono text-xs tabular-nums font-semibold text-[#0F172A] dark:text-white">
+                          <td className="py-2.5 px-4 text-right font-mono text-xs tabular-nums font-semibold text-[#172033] dark:text-white">
                             <p>{formatMoney(c.totalPurchasesMinor, currency)}</p>
                             <p className="text-[11px] font-normal text-slate-600 dark:text-slate-300">
                               {c.transactionCount} orders
@@ -370,7 +447,7 @@ export default function CustomersPage() {
                                 className="api-pill-btn p-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
                                 title="Edit customer"
                               >
-                                <Edit2 className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                                <Edit2 className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                               </button>
                             )}
                           </td>
@@ -381,6 +458,12 @@ export default function CustomersPage() {
                 </tbody>
               </table>
             </div>
+            <TablePagination
+              page={page}
+              pageSize={pageSize}
+              totalItems={filteredCustomers.length}
+              onPageChange={setPage}
+            />
           </div>
         </div>
 
@@ -388,9 +471,9 @@ export default function CustomersPage() {
         {selectedCustomer && (
           <div className="lg:col-span-5">
             <div className="api-glass-card p-4 sm:p-5 sticky top-20 space-y-4">
-              <div className="flex items-start justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+              <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
                 <div>
-                  <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
+                  <h3 className="text-base font-bold text-[#172033] dark:text-white">
                     {selectedCustomer.fullName}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
@@ -413,10 +496,10 @@ export default function CustomersPage() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 rounded-xl border border-[#DAE4F2] dark:border-slate-800 bg-[#F8FAFE] dark:bg-[#0A1120] divide-x divide-y divide-[#DAE4F2] dark:divide-slate-800 overflow-hidden">
+              <div className="grid grid-cols-2 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] divide-x divide-y divide-[#E2E8F0] dark:divide-slate-800 overflow-hidden">
                 <div className="p-3">
                   <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Loyalty Points</p>
-                  <p className="text-sm font-bold text-[#2546D0] dark:text-blue-400 font-mono tabular-nums mt-0.5">
+                  <p className="text-sm font-bold text-[#2563EB] dark:text-blue-400 font-mono tabular-nums mt-0.5">
                     {selectedCustomer.loyaltyPoints || 0} pts
                   </p>
                 </div>
@@ -434,7 +517,7 @@ export default function CustomersPage() {
                     className={`text-sm font-bold font-mono tabular-nums mt-0.5 ${
                       (selectedCustomer.creditBalanceMinor || 0) > 0
                         ? 'text-rose-700 dark:text-rose-400'
-                        : 'text-[#0F172A] dark:text-white'
+                        : 'text-[#172033] dark:text-white'
                     }`}
                   >
                     {formatMoney(selectedCustomer.creditBalanceMinor || 0, currency)}
@@ -445,7 +528,7 @@ export default function CustomersPage() {
                 </div>
                 <div className="p-3">
                   <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Lifetime Spend</p>
-                  <p className="text-sm font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-0.5">
+                  <p className="text-sm font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-0.5">
                     {formatMoney(selectedCustomer.totalPurchasesMinor, currency)}
                   </p>
                   <p className="text-[10px] text-slate-600 dark:text-slate-300 font-mono tabular-nums">
@@ -460,26 +543,26 @@ export default function CustomersPage() {
                   onClick={() => openCollectModal(selectedCustomer)}
                   className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs whitespace-nowrap cursor-pointer transition-colors"
                 >
-                  <CreditCard className="w-3.5 h-3.5 hubnet-icon-swing" />
+                  <CreditCard className="w-3.5 h-3.5" />
                   Collect Credit Payment
                 </button>
               )}
 
               <div>
-                <h4 className="text-xs font-bold text-[#0F172A] dark:text-white font-display mb-2">
+                <h4 className="text-xs font-bold text-[#172033] dark:text-white mb-2">
                   Purchase History
                 </h4>
-                <div className="max-h-56 overflow-y-auto divide-y divide-[#DAE4F2] dark:divide-slate-800">
+                <div className="max-h-56 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800">
                   {customerHistory.length === 0 ? (
                     <div className="py-6 text-center text-xs text-slate-600 dark:text-slate-300">
-                      <ReceiptText className="w-5 h-5 mx-auto text-[#2546D0] dark:text-blue-400 mb-1" />
+                      <ReceiptText className="w-5 h-5 mx-auto text-[#2563EB] dark:text-blue-400 mb-1" />
                       No sales linked to this customer yet.
                     </div>
                   ) : (
                     customerHistory.map((sale) => (
                       <div key={sale.saleId} className="py-2 flex items-center justify-between gap-2">
                         <div>
-                          <p className="text-xs font-mono font-semibold text-[#0F172A] dark:text-white">
+                          <p className="text-xs font-mono font-semibold text-[#172033] dark:text-white">
                             {sale.transactionNumber}
                           </p>
                           <p className="text-[11px] text-slate-600 dark:text-slate-300">
@@ -493,7 +576,7 @@ export default function CustomersPage() {
                           </p>
                         </div>
                         <div className="text-right">
-                          <p className="text-xs font-mono tabular-nums font-semibold text-[#0F172A] dark:text-white">
+                          <p className="text-xs font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
                             {formatMoney(sale.totalMinor, currency)}
                           </p>
                           <p className="text-[11px] text-slate-600 dark:text-slate-300 capitalize">
@@ -507,18 +590,18 @@ export default function CustomersPage() {
               </div>
 
               {selectedCreditPayments.length > 0 && (
-                <div className="pt-2 border-t border-[#DAE4F2] dark:border-slate-800">
-                  <h4 className="text-xs font-bold text-[#0F172A] dark:text-white font-display mb-2">
+                <div className="pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+                  <h4 className="text-xs font-bold text-[#172033] dark:text-white mb-2">
                     Credit Repayments
                   </h4>
-                  <div className="max-h-40 overflow-y-auto divide-y divide-[#DAE4F2] dark:divide-slate-800">
+                  <div className="max-h-40 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800">
                     {selectedCreditPayments.map((p) => (
                       <div
                         key={p.creditPaymentId}
                         className="py-2 flex items-center justify-between gap-2 text-xs"
                       >
                         <div>
-                          <p className="font-semibold text-[#0F172A] dark:text-slate-200 capitalize">
+                          <p className="font-semibold text-[#172033] dark:text-slate-200 capitalize">
                             {p.paymentMethod.replace('_', ' ')}
                             {p.reference ? ` · ${p.reference}` : ''}
                           </p>
@@ -541,21 +624,21 @@ export default function CustomersPage() {
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
           <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3 mb-4">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <div className="flex items-center gap-2.5">
                 <span className="api-medallion w-8 h-8 shrink-0">
-                  <UserCheck className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                  <UserCheck className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
+                <h3 className="text-base font-bold text-[#172033] dark:text-white">
                   {editing ? 'Edit Customer' : 'Register Customer'}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-xl text-slate-500 hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 rounded-xl text-slate-500 hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -570,7 +653,7 @@ export default function CustomersPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -582,7 +665,7 @@ export default function CustomersPage() {
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
@@ -593,7 +676,7 @@ export default function CustomersPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </div>
@@ -611,7 +694,7 @@ export default function CustomersPage() {
                     disabled={!canAssignTier}
                     value={canAssignTier ? priceTier : editing?.priceTier || 'retail'}
                     onChange={(e) => setPriceTier(e.target.value as PriceTier)}
-                    className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0] disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
                   >
                     <option value="retail">Retail</option>
                     <option value="wholesale">Wholesale</option>
@@ -633,7 +716,7 @@ export default function CustomersPage() {
                     disabled={!canAssignCreditLimit}
                     value={creditLimitStr}
                     onChange={(e) => setCreditLimitStr(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0] disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
+                    className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
                   />
                 </div>
               </div>
@@ -645,10 +728,10 @@ export default function CustomersPage() {
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
@@ -659,7 +742,7 @@ export default function CustomersPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
                 >
                   {submitting ? 'Saving...' : 'Save Customer'}
                 </button>
@@ -671,30 +754,30 @@ export default function CustomersPage() {
 
       {/* Collect Credit Payment Modal */}
       {paymentModalOpen && selectedCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleCollectCreditPayment(e)}
             className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="api-medallion w-8 h-8 shrink-0">
-                  <CreditCard className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                  <CreditCard className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
+                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
                   Collect Credit Payment · {selectedCustomer.fullName}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setPaymentModalOpen(false)}
-                className="p-1.5 rounded-xl text-slate-500 hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 rounded-xl text-slate-500 hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#F8FAFE] dark:bg-[#0A1120] border border-[#DAE4F2] dark:border-slate-800 flex items-center justify-between text-xs">
+            <div className="p-3 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-xs">
               <span className="text-slate-600 dark:text-slate-300">Current Balance Owed</span>
               <span className="font-mono font-bold text-rose-700 dark:text-rose-400 tabular-nums">
                 {formatMoney(selectedCustomer.creditBalanceMinor || 0, currency)}
@@ -713,7 +796,7 @@ export default function CustomersPage() {
                   required
                   value={payAmountStr}
                   onChange={(e) => setPayAmountStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -723,7 +806,7 @@ export default function CustomersPage() {
                 <select
                   value={payMethod}
                   onChange={(e) => setPayMethod(e.target.value as SinglePaymentMethod)}
-                  className="w-full px-3 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="cash">Cash (Open Shift Drawer)</option>
                   <option value="mobile_money">Mobile Money</option>
@@ -749,7 +832,7 @@ export default function CustomersPage() {
                   value={payReference}
                   onChange={(e) => setPayReference(e.target.value)}
                   placeholder="MoMo / Bank ref"
-                  className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -761,12 +844,12 @@ export default function CustomersPage() {
                   value={payNotes}
                   onChange={(e) => setPayNotes(e.target.value)}
                   placeholder="Installment / settlement"
-                  className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
 
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setPaymentModalOpen(false)}
@@ -777,7 +860,7 @@ export default function CustomersPage() {
               <button
                 type="submit"
                 disabled={payingCredit || (payMethod === 'cash' && !activeCashSession)}
-                className="px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
               >
                 {payingCredit ? 'Recording...' : 'Record Payment'}
               </button>

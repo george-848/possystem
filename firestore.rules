@@ -1502,7 +1502,16 @@ service cloud.firestore {
       allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(productId) && isVerifiedOrProvisionedUser() && isValidProduct(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
-        hasPermission(incoming().organizationId, 'products.create') &&
+        (
+          hasPermission(incoming().organizationId, 'products.create') ||
+          (
+            'availableBranchIds' in incoming() &&
+            incoming().availableBranchIds is list &&
+            incoming().availableBranchIds.size() == 1 &&
+            incoming().availableBranchIds[0] is string &&
+            hasBranchPermission(incoming().organizationId, incoming().availableBranchIds[0], 'inventory.transfer')
+          )
+        ) &&
         incoming().productId == productId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;

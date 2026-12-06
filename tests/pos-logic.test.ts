@@ -952,6 +952,66 @@ async function runTests() {
   assert.equal(sameProdResult.matchType, 'same_product');
   assert.equal(sameProdResult.targetProductId, 'prd_shared_sprite');
 
+  // Legacy product without availableBranchIds and without destination inventory resolves as new_to_branch
+  // so destination gets its own branch-marked product instead of sharing across branches
+  const legacyProducts: Product[] = [
+    {
+      productId: 'prd_legacy_milk',
+      organizationId: 'org_1',
+      name: 'Ideal Milk 160g',
+      sku: 'MILK-160',
+      costPriceMinor: 800,
+      sellingPriceMinor: 1200,
+      taxCategory: 'exempt',
+      minimumStock: 5,
+      status: 'active',
+    },
+  ];
+  const legacyNewToBranch = resolveDestinationBranchProduct({
+    sourceProductId: 'prd_legacy_milk',
+    sourceProductName: 'Ideal Milk 160g',
+    destinationBranchId: 'br_2',
+    products: legacyProducts,
+    branchInventory: [
+      {
+        inventoryId: 'br_1_prd_legacy_milk',
+        organizationId: 'org_1',
+        branchId: 'br_1',
+        productId: 'prd_legacy_milk',
+        quantityAvailable: 20,
+        reorderLevel: 5,
+        costPriceMinor: 800,
+        sellingPriceMinor: 1200,
+      },
+    ],
+  });
+  assert.equal(legacyNewToBranch.matchType, 'new_to_branch');
+
+  // Prefers branch-exclusive product in destination branch over shared multi-branch source product
+  const sharedPlusExclusiveProducts: Product[] = [
+    ...transferProducts,
+    {
+      productId: 'prd_br2_sprite',
+      organizationId: 'org_1',
+      name: 'Sprite 500ml',
+      sku: 'SPR-1',
+      costPriceMinor: 500,
+      sellingPriceMinor: 800,
+      taxCategory: 'exempt',
+      minimumStock: 5,
+      availableBranchIds: ['br_2'],
+      status: 'active',
+    },
+  ];
+  const exclusivePriorityMatch = resolveDestinationBranchProduct({
+    sourceProductId: 'prd_shared_sprite',
+    sourceProductName: 'Sprite 500ml',
+    destinationBranchId: 'br_2',
+    products: sharedPlusExclusiveProducts,
+  });
+  assert.equal(exclusivePriorityMatch.matchType, 'matched_by_name');
+  assert.equal(exclusivePriorityMatch.targetProductId, 'prd_br2_sprite');
+
   console.log('ALL POS LOGIC & RBAC TESTS PASSED');
 }
 

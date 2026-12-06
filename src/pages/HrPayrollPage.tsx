@@ -10,6 +10,7 @@ import {
   UserPlus,
   X,
 } from 'lucide-react';
+import { KpiCard, PageHeader } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
@@ -229,24 +230,13 @@ export default function HrPayrollPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="api-medallion w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
-            <UserCog className="w-5 h-5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-          </span>
-          <div>
-            <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
-              HRM &amp; Ghana Statutory Payroll
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Staff records, leave approvals, monthly payroll runs with 5.5% / 13% SSNIT &amp; GRA PAYE deductions, and PDF payslips.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {canManageHr && (
-            <>
+      <PageHeader
+        title="HRM & Ghana Statutory Payroll"
+        subtitle="Staff records, leave approvals, monthly payroll runs with 5.5% / 13% SSNIT & GRA PAYE deductions, and PDF payslips."
+        breadcrumb="People / HR & Payroll"
+        actions={
+          canManageHr ? (
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 disabled={employees.length === 0}
@@ -254,9 +244,9 @@ export default function HrPayrollPage() {
                   setLvEmpId(employees[0]?.employeeId || '');
                   setShowLeaveModal(true);
                 }}
-                className="api-pill-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-100 disabled:opacity-50 transition-colors"
               >
-                <Calendar className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 hubnet-icon-swing" />
+                <Calendar className="w-3.5 h-3.5 text-[#F59E0B]" />
                 Log Leave
               </button>
               <button
@@ -265,48 +255,48 @@ export default function HrPayrollPage() {
                   setEmpCode(`EMP-${(employees.length + 1).toString().padStart(3, '0')}`);
                   setShowEmpModal(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors"
               >
-                <UserPlus className="w-3.5 h-3.5 hubnet-icon-swing" />
+                <UserPlus className="w-3.5 h-3.5" />
                 Add Employee
               </button>
-            </>
-          )}
-        </div>
-      </div>
+            </div>
+          ) : undefined
+        }
+      />
 
       {/* Summary Strip */}
-      <div className="api-glass-card overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#DAE4F2] dark:divide-slate-800">
-        <div className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Active Workforce</p>
-          <p className="text-lg font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
-            {activeEmployees.length} / {employees.length}
-          </p>
-        </div>
-        <div className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Monthly Base Payroll</p>
-          <p className="text-lg font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
-            {formatMoney(
-              activeEmployees.reduce((s, e) => s + e.basicSalaryMinor + e.allowancesMinor, 0),
-              sym
-            )}
-          </p>
-        </div>
-        <div className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Pending Leave</p>
-          <p className="text-lg font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
-            {leaveRequests.filter((l) => l.status === 'pending').length}
-          </p>
-        </div>
-        <div className="p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">Payroll Runs Logged</p>
-          <p className="text-lg font-bold text-[#2546D0] dark:text-blue-400 font-mono tabular-nums mt-1">
-            {payrollRuns.length}
-          </p>
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <KpiCard
+          title="Active Workforce"
+          value={`${activeEmployees.length} / ${employees.length}`}
+          icon={<UserCog className="w-4 h-4" />}
+          iconTone="blue"
+        />
+        <KpiCard
+          title="Monthly Base Payroll"
+          value={formatMoney(
+            activeEmployees.reduce((s, e) => s + e.basicSalaryMinor + e.allowancesMinor, 0),
+            sym
+          )}
+          icon={<FileText className="w-4 h-4" />}
+          iconTone="teal"
+        />
+        <KpiCard
+          title="Pending Leave"
+          value={String(leaveRequests.filter((l) => l.status === 'pending').length)}
+          icon={<Calendar className="w-4 h-4" />}
+          iconTone="warning"
+        />
+        <KpiCard
+          title="Payroll Runs Logged"
+          value={String(payrollRuns.length)}
+          icon={<Check className="w-4 h-4" />}
+          iconTone="success"
+        />
       </div>
 
-      <div className="border-b border-[#DAE4F2] dark:border-slate-800 overflow-x-auto">
+      <div className="border-b border-[#E2E8F0] dark:border-slate-800 overflow-x-auto">
         <nav className="flex items-center gap-1 min-w-max">
           {(
             [
@@ -321,8 +311,8 @@ export default function HrPayrollPage() {
               onClick={() => setTab(key)}
               className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                 tab === key
-                  ? 'border-[#2546D0] text-[#2546D0] dark:border-blue-400 dark:text-blue-400'
-                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
+                  ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400'
+                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
               }`}
             >
               {label}
@@ -333,10 +323,10 @@ export default function HrPayrollPage() {
 
       {/* TAB: EMPLOYEES */}
       {tab === 'employees' && (
-        <div className="api-glass-card overflow-hidden">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#DAE4F2] dark:border-slate-800">
+              <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
                 <tr>
                   <th className="text-left px-4 py-2.5 font-semibold">Staff Code · Name</th>
                   <th className="text-left px-4 py-2.5 font-semibold">Branch · Dept</th>
@@ -347,11 +337,11 @@ export default function HrPayrollPage() {
                   <th className="text-right px-4 py-2.5 font-semibold">Action</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                 {employees.map((emp) => (
-                  <tr key={emp.employeeId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                  <tr key={emp.employeeId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="px-4 py-2.5">
-                      <p className="font-semibold text-[#0F172A] dark:text-white">{emp.fullName}</p>
+                      <p className="font-semibold text-[#172033] dark:text-white">{emp.fullName}</p>
                       <p className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
                         {emp.staffCode} · {emp.jobTitle}
                       </p>
@@ -362,7 +352,7 @@ export default function HrPayrollPage() {
                     <td className="px-4 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                       {emp.ssnitNumber || 'No SSNIT'} · {emp.tinNumber || 'No TIN'}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#0F172A] dark:text-white">
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#172033] dark:text-white">
                       {formatMoney(emp.basicSalaryMinor, sym)}
                     </td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
@@ -392,7 +382,7 @@ export default function HrPayrollPage() {
                               e.target.value as Employee['status']
                             )
                           }
-                          className="px-2.5 py-1 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                          className="px-2.5 py-1 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                         >
                           <option value="active">Active</option>
                           <option value="on_leave">On Leave</option>
@@ -417,10 +407,10 @@ export default function HrPayrollPage() {
 
       {/* TAB: LEAVE */}
       {tab === 'leave' && (
-        <div className="api-glass-card overflow-hidden">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#DAE4F2] dark:border-slate-800">
+              <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
                 <tr>
                   <th className="text-left px-4 py-2.5 font-semibold">Employee</th>
                   <th className="text-left px-4 py-2.5 font-semibold">Leave Type</th>
@@ -430,10 +420,10 @@ export default function HrPayrollPage() {
                   <th className="text-right px-4 py-2.5 font-semibold">Decision</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                 {leaveRequests.map((lv) => (
-                  <tr key={lv.leaveId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
-                    <td className="px-4 py-2.5 font-semibold text-[#0F172A] dark:text-white">
+                  <tr key={lv.leaveId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
+                    <td className="px-4 py-2.5 font-semibold text-[#172033] dark:text-white">
                       {lv.employeeName}
                       {lv.reason && (
                         <p className="text-[11px] font-normal text-slate-600 dark:text-slate-400">{lv.reason}</p>
@@ -443,7 +433,7 @@ export default function HrPayrollPage() {
                     <td className="px-4 py-2.5 font-mono text-slate-600 dark:text-slate-400">
                       {lv.startDate} → {lv.endDate}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#0F172A] dark:text-white">{lv.daysCount}</td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#172033] dark:text-white">{lv.daysCount}</td>
                     <td className="px-4 py-2.5 capitalize font-semibold">
                       <span
                         className={
@@ -498,7 +488,7 @@ export default function HrPayrollPage() {
           {canManageHr && (
             <form
               onSubmit={(e) => void handleGeneratePayroll(e)}
-              className="api-glass-card p-4 flex flex-wrap items-end gap-3"
+              className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-4 flex flex-wrap items-end gap-3"
             >
               <div>
                 <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -509,7 +499,7 @@ export default function HrPayrollPage() {
                   required
                   value={periodLabel}
                   onChange={(e) => setPeriodLabel(e.target.value)}
-                  className="h-9 px-3 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="h-9 px-3 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -521,15 +511,15 @@ export default function HrPayrollPage() {
                   required
                   value={payDate}
                   onChange={(e) => setPayDate(e.target.value)}
-                  className="h-9 px-3 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="h-9 px-3 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <button
                 type="submit"
                 disabled={generatingPayroll || activeEmployees.length === 0}
-                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 h-9 px-4 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
               >
-                <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
+                <Plus className="w-3.5 h-3.5" />
                 {generatingPayroll
                   ? 'Computing SSNIT & PAYE...'
                   : `Generate Payroll (${activeEmployees.length} Active)`}
@@ -542,11 +532,11 @@ export default function HrPayrollPage() {
             return (
               <div
                 key={run.payrollRunId}
-                className="api-glass-card overflow-hidden"
+                className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden"
               >
-                <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#DAE4F2] dark:border-slate-800">
+                <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-slate-800">
                   <div>
-                    <p className="text-sm font-bold text-[#0F172A] dark:text-white">
+                    <p className="text-sm font-bold text-[#172033] dark:text-white">
                       Payroll Run {run.periodLabel}{' '}
                       <span className="text-xs font-normal text-slate-600 dark:text-slate-400">· Pay Date {run.payDate}</span>
                     </p>
@@ -563,9 +553,9 @@ export default function HrPayrollPage() {
                     <button
                       type="button"
                       onClick={() => handleExportStatutoryRemittance(run)}
-                      className="api-pill-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold"
                     >
-                      <Download className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                      <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                       GRA/SSNIT CSV
                     </button>
                     {canApprovePayroll && run.status === 'draft' && (
@@ -578,9 +568,9 @@ export default function HrPayrollPage() {
                             status: 'approved',
                           })
                         }
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#2546D0] text-white font-semibold hover:bg-[#1C36AD] shadow-sm transition-colors"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#2563EB] text-white font-semibold hover:bg-[#1D4ED8] shadow-sm transition-colors"
                       >
-                        <Check className="w-3.5 h-3.5 hubnet-icon-swing" /> Approve
+                        <Check className="w-3.5 h-3.5" /> Approve
                       </button>
                     )}
                     {canApprovePayroll && run.status === 'approved' && (
@@ -602,7 +592,7 @@ export default function HrPayrollPage() {
                     <button
                       type="button"
                       onClick={() => setExpandedRunId(expanded ? null : run.payrollRunId)}
-                      className="api-pill-btn px-3 py-1.5 text-xs font-semibold"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors px-3 py-1.5 text-xs font-semibold"
                     >
                       {expanded ? 'Hide Payslips' : `View Payslips (${run.lines.length})`}
                     </button>
@@ -612,7 +602,7 @@ export default function HrPayrollPage() {
                 {expanded && (
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs">
-                      <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#DAE4F2] dark:border-slate-800">
+                      <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
                         <tr>
                           <th className="text-left px-4 py-2 font-semibold">Employee</th>
                           <th className="text-right px-3 py-2 font-semibold">Gross</th>
@@ -623,14 +613,14 @@ export default function HrPayrollPage() {
                           <th className="text-right px-4 py-2 font-semibold">Payslip</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
+                      <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                         {run.lines.map((line) => (
-                          <tr key={line.employeeId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
-                            <td className="px-4 py-2 font-medium text-[#0F172A] dark:text-white">
+                          <tr key={line.employeeId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
+                            <td className="px-4 py-2 font-medium text-[#172033] dark:text-white">
                               {line.employeeName}{' '}
                               <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{line.staffCode}</span>
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums text-[#0F172A] dark:text-white">
+                            <td className="px-3 py-2 text-right font-mono tabular-nums text-[#172033] dark:text-white">
                               {formatMoney(line.grossPayMinor, sym)}
                             </td>
                             <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
@@ -649,9 +639,9 @@ export default function HrPayrollPage() {
                               <button
                                 type="button"
                                 onClick={() => handleDownloadPayslipPdf(run, line)}
-                                className="api-pill-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold"
                               >
-                                <FileText className="w-3 h-3 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                                <FileText className="w-3 h-3 text-[#2563EB] dark:text-blue-400" />
                                 PDF
                               </button>
                             </td>
@@ -670,27 +660,27 @@ export default function HrPayrollPage() {
       {/* Add Employee Modal */}
       {showEmpModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4"
           onClick={() => !savingEmp && setShowEmpModal(false)}
         >
           <form
             onSubmit={(e) => void handleCreateEmployee(e)}
             onClick={(e) => e.stopPropagation()}
-            className="api-glass-card rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl max-h-[92vh] overflow-y-auto"
+            className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-2xl max-h-[92vh] overflow-y-auto"
           >
-            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
-                  <UserPlus className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+                  <UserPlus className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">Enroll Staff Employee</h3>
+                <h3 className="text-sm font-bold text-[#172033] dark:text-white">Enroll Staff Employee</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowEmpModal(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800 transition-colors"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
               >
-                <X className="w-4 h-4 hubnet-icon-swing" />
+                <X className="w-4 h-4" />
               </button>
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -701,7 +691,7 @@ export default function HrPayrollPage() {
                   required
                   value={empCode}
                   onChange={(e) => setEmpCode(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -709,7 +699,7 @@ export default function HrPayrollPage() {
                 <select
                   value={empBranchId}
                   onChange={(e) => setEmpBranchId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   {authorizedBranches.map((b) => (
                     <option key={b.branchId} value={b.branchId}>
@@ -726,7 +716,7 @@ export default function HrPayrollPage() {
                 required
                 value={empName}
                 onChange={(e) => setEmpName(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -737,7 +727,7 @@ export default function HrPayrollPage() {
                   required
                   value={empDept}
                   onChange={(e) => setEmpDept(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -747,7 +737,7 @@ export default function HrPayrollPage() {
                   required
                   value={empTitle}
                   onChange={(e) => setEmpTitle(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -757,7 +747,7 @@ export default function HrPayrollPage() {
                 <select
                   value={empType}
                   onChange={(e) => setEmpType(e.target.value as Employee['employmentType'])}
-                  className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="full_time">Full-Time</option>
                   <option value="part_time">Part-Time</option>
@@ -771,7 +761,7 @@ export default function HrPayrollPage() {
                   required
                   value={empHireDate}
                   onChange={(e) => setEmpHireDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -785,7 +775,7 @@ export default function HrPayrollPage() {
                   required
                   value={empBasicStr}
                   onChange={(e) => setEmpBasicStr(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -796,7 +786,7 @@ export default function HrPayrollPage() {
                   step="0.01"
                   value={empAllowStr}
                   onChange={(e) => setEmpAllowStr(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -806,28 +796,28 @@ export default function HrPayrollPage() {
                 placeholder="SSNIT #"
                 value={empSsnit}
                 onChange={(e) => setEmpSsnit(e.target.value)}
-                className="px-2.5 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                className="px-2.5 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
               <input
                 type="text"
                 placeholder="GRA TIN"
                 value={empTin}
                 onChange={(e) => setEmpTin(e.target.value)}
-                className="px-2.5 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                className="px-2.5 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
               <input
                 type="text"
                 placeholder="MoMo Wallet"
                 value={empMomo}
                 onChange={(e) => setEmpMomo(e.target.value)}
-                className="px-2.5 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                className="px-2.5 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setShowEmpModal(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold"
               >
                 Cancel
               </button>
@@ -846,27 +836,27 @@ export default function HrPayrollPage() {
       {/* Log Leave Modal */}
       {showLeaveModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4"
           onClick={() => !savingLeave && setShowLeaveModal(false)}
         >
           <form
             onSubmit={(e) => void handleCreateLeave(e)}
             onClick={(e) => e.stopPropagation()}
-            className="api-glass-card rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl"
+            className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs rounded-2xl max-w-md w-full p-5 space-y-3 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
-                  <Calendar className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+                  <Calendar className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">Submit Staff Leave Request</h3>
+                <h3 className="text-sm font-bold text-[#172033] dark:text-white">Submit Staff Leave Request</h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowLeaveModal(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800 transition-colors"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
               >
-                <X className="w-4 h-4 hubnet-icon-swing" />
+                <X className="w-4 h-4" />
               </button>
             </div>
             <div>
@@ -874,7 +864,7 @@ export default function HrPayrollPage() {
               <select
                 value={lvEmpId}
                 onChange={(e) => setLvEmpId(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 {employees.map((emp) => (
                   <option key={emp.employeeId} value={emp.employeeId}>
@@ -889,7 +879,7 @@ export default function HrPayrollPage() {
                 <select
                   value={lvType}
                   onChange={(e) => setLvType(e.target.value as LeaveType)}
-                  className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="annual">Annual Leave</option>
                   <option value="sick">Sick Leave</option>
@@ -906,7 +896,7 @@ export default function HrPayrollPage() {
                   required
                   value={lvDays}
                   onChange={(e) => setLvDays(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -918,7 +908,7 @@ export default function HrPayrollPage() {
                   required
                   value={lvStart}
                   onChange={(e) => setLvStart(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -928,7 +918,7 @@ export default function HrPayrollPage() {
                   required
                   value={lvEnd}
                   onChange={(e) => setLvEnd(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -938,14 +928,14 @@ export default function HrPayrollPage() {
                 type="text"
                 value={lvReason}
                 onChange={(e) => setLvReason(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setShowLeaveModal(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold"
               >
                 Cancel
               </button>

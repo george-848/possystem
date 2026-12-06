@@ -114,11 +114,11 @@ export function ReceiptModal({
         setWaFallbackUrl(null);
       } else {
         setWaFallbackUrl(res.waMeUrl || directWaUrl);
-        notify('info', 'WhatsApp Ready', 'Click "Open WhatsApp Chat" below to send the receipt.');
+        notify('info', 'WhatsApp Ready', 'Click"Open WhatsApp Chat" below to send the receipt.');
       }
     } catch {
       setWaFallbackUrl(directWaUrl);
-      notify('info', 'WhatsApp Ready', 'Click "Open WhatsApp Chat" below to send the receipt.');
+      notify('info', 'WhatsApp Ready', 'Click"Open WhatsApp Chat" below to send the receipt.');
     } finally {
       setWaSending(false);
     }
@@ -137,24 +137,24 @@ export function ReceiptModal({
 
   return (
     <>
-      <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
-        <div className="api-glass-card rounded-2xl max-w-md w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-          <div className="no-print flex items-center justify-between px-4 py-3 border-b border-[#DAE4F2] dark:border-slate-800 api-glass-header-strip gap-2">
-            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display truncate">
+      <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4">
+        <div className="api-glass-card rounded-xl max-w-md w-full max-h-[92vh] flex flex-col shadow-xl overflow-hidden">
+          <div className="no-print flex items-center justify-between px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip gap-2">
+            <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
               Official Retail Receipt
             </h3>
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 onClick={() => setShowWhatsAppPanel((v) => !v)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-semibold whitespace-nowrap transition-colors ${
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-semibold whitespace-nowrap transition-colors ${
                   showWhatsAppPanel
-                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                    ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 text-[#16A34A] dark:text-emerald-300'
                     : 'api-pill-btn'
                 }`}
                 title="Send digital receipt via WhatsApp"
               >
-                <MessageCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 hubnet-icon-swing" />
+                <MessageCircle className="w-3.5 h-3.5 text-[#16A34A] dark:text-emerald-400" />
                 WhatsApp
               </button>
               <button
@@ -164,15 +164,15 @@ export function ReceiptModal({
                 }
                 className="api-pill-btn px-2.5 py-1.5 text-xs whitespace-nowrap"
               >
-                <Download className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                 PDF
               </button>
               <button
                 type="button"
                 onClick={() => setPrintOpen(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-semibold text-white transition-colors whitespace-nowrap"
               >
-                <Printer className="w-3.5 h-3.5 hubnet-icon-swing" />
+                <Printer className="w-3.5 h-3.5" />
                 Print
               </button>
               <button
@@ -200,7 +200,7 @@ export function ReceiptModal({
                     setWaFallbackUrl(null);
                   }}
                   placeholder="024 412 3456 or +233244123456"
-                  className="flex-1 px-2.5 py-1.5 text-xs font-mono border border-emerald-300 dark:border-emerald-800 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-emerald-600"
+                  className="flex-1 px-2.5 py-1.5 text-xs font-mono border border-emerald-300 dark:border-emerald-800 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-emerald-600"
                 />
                 <button
                   type="button"
@@ -208,16 +208,16 @@ export function ReceiptModal({
                   onClick={() => void handleDispatchWhatsApp()}
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors whitespace-nowrap disabled:opacity-50"
                 >
-                  <Send className="w-3 h-3 hubnet-icon-swing" />
+                  <Send className="w-3 h-3" />
                   {waSending ? 'Sending...' : 'Send'}
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleCopyMessage()}
                   title="Copy formatted receipt message"
-                  className="p-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-[#0A1120] text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50"
+                  className="p-1.5 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-white dark:bg-[#0B1320] text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50"
                 >
-                  {copiedMsg ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5 hubnet-icon-swing" />}
+                  {copiedMsg ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
               </div>
               {waFallbackUrl && (
@@ -231,7 +231,7 @@ export function ReceiptModal({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-700 text-white text-[11px] font-semibold hover:bg-emerald-800 whitespace-nowrap"
                   >
-                    <ExternalLink className="w-3 h-3 hubnet-icon-swing" />
+                    <ExternalLink className="w-3 h-3" />
                     Open WhatsApp Chat
                   </a>
                 </div>

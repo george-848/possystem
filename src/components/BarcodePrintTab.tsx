@@ -195,19 +195,19 @@ export function BarcodePrintTab() {
         {/* Left: Catalog Selection & Custom Code */}
         <div className="xl:col-span-5 space-y-4">
           <div className="api-glass-card p-5 space-y-4">
-            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="api-medallion w-8 h-8 rounded-lg flex items-center justify-center shrink-0">
-                  <Barcode className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                  <Barcode className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">1. Select Products for Labels</h3>
+                <h3 className="text-sm font-bold text-[#172033] dark:text-white">1. Select Products for Labels</h3>
               </div>
               <button
                 type="button"
                 onClick={handleAddVisible}
-                className="api-pill-btn text-xs font-semibold text-[#2546D0] dark:text-blue-300"
+                className="api-pill-btn text-xs font-semibold text-[#2563EB] dark:text-blue-300"
               >
-                <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
+                <Plus className="w-3.5 h-3.5" />
                 Add Visible
               </button>
             </div>
@@ -220,7 +220,7 @@ export function BarcodePrintTab() {
                 <select
                   value={codeSource}
                   onChange={(e) => setCodeSource(e.target.value as CodeSourceMode)}
-                  className="w-full px-2.5 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-2.5 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="prefer_barcode">Barcode (Fallback SKU)</option>
                   <option value="sku_only">SKU Only</option>
@@ -234,7 +234,7 @@ export function BarcodePrintTab() {
                 <select
                   value={symbology}
                   onChange={(e) => setSymbology(e.target.value as BarcodeSymbology)}
-                  className="w-full px-2.5 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-2.5 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="auto">Auto (EAN-13 / Code 128)</option>
                   <option value="code128">Code 128 (SKU / Any)</option>
@@ -244,17 +244,17 @@ export function BarcodePrintTab() {
             </div>
 
             <div className="relative group">
-              <Search className="w-4 h-4 text-slate-400 group-focus-within:text-[#2546D0] dark:group-focus-within:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2 transition-colors" />
+              <Search className="w-4 h-4 text-slate-400 group-focus-within:text-[#2563EB] dark:group-focus-within:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2 transition-colors" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search active products by name, SKU, or barcode..."
-                className="w-full pl-9 pr-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
+                className="w-full pl-9 pr-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
-            <div className="max-h-72 overflow-y-auto divide-y divide-[#DAE4F2] dark:divide-slate-800 border border-[#DAE4F2] dark:border-slate-800 rounded-xl bg-white/70 dark:bg-[#0A1120]/60">
+            <div className="max-h-72 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800 border border-[#E2E8F0] dark:border-slate-800 rounded-xl bg-white/70 dark:bg-[#0B1320]/60">
               {activeProducts.length === 0 ? (
                 <p className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                   No active products match your search.
@@ -267,10 +267,10 @@ export function BarcodePrintTab() {
                   return (
                     <div
                       key={p.productId}
-                      className="px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors"
+                      className="px-3 py-2.5 flex items-center justify-between gap-2 hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100 truncate">{p.name}</p>
+                        <p className="text-xs font-semibold text-[#172033] dark:text-slate-100 truncate">{p.name}</p>
                         <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate tabular-nums">
                           {resolvedCode || 'No code'} · {formatMoney(price, sym)}
                         </p>
@@ -279,9 +279,9 @@ export function BarcodePrintTab() {
                         type="button"
                         disabled={!resolvedCode}
                         onClick={() => addProductToQueue(p.productId)}
-                        className="api-pill-btn text-xs font-semibold text-[#0F172A] dark:text-slate-200 disabled:opacity-40 shrink-0"
+                        className="api-pill-btn text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-40 shrink-0"
                       >
-                        <Plus className="w-3 h-3 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                        <Plus className="w-3 h-3 text-[#2563EB] dark:text-blue-400" />
                         {queued ? `Queued (${queued.copies})` : 'Add'}
                       </button>
                     </div>
@@ -296,7 +296,7 @@ export function BarcodePrintTab() {
             onSubmit={handleAddCustomLabel}
             className="api-glass-card p-5 space-y-3"
           >
-            <h3 className="text-xs font-bold text-[#0F172A] dark:text-white font-display border-b border-[#DAE4F2] dark:border-slate-800 pb-2.5">
+            <h3 className="text-xs font-bold text-[#172033] dark:text-white border-b border-[#E2E8F0] dark:border-slate-800 pb-2.5">
               Custom Shelf / Ad-Hoc Barcode Label
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -309,7 +309,7 @@ export function BarcodePrintTab() {
                   value={customTitle}
                   onChange={(e) => setCustomTitle(e.target.value)}
                   placeholder="e.g., Bottled Water 500ml"
-                  className="w-full px-2.5 py-1.5 text-xs border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-2.5 py-1.5 text-xs border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -322,7 +322,7 @@ export function BarcodePrintTab() {
                   value={customCode}
                   onChange={(e) => setCustomCode(e.target.value)}
                   placeholder="e.g., 5449000000996 or SKU-01"
-                  className="w-full px-2.5 py-1.5 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -335,7 +335,7 @@ export function BarcodePrintTab() {
                   min="0"
                   value={customPriceStr}
                   onChange={(e) => setCustomPriceStr(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -348,16 +348,16 @@ export function BarcodePrintTab() {
                   max={100}
                   value={customCopies}
                   onChange={(e) => setCustomCopies(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
             <div className="flex justify-end pt-1">
               <button
                 type="submit"
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold shadow-sm transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-sm transition-colors"
               >
-                <Plus className="w-3.5 h-3.5 hubnet-icon-swing" />
+                <Plus className="w-3.5 h-3.5" />
                 Add Custom Label
               </button>
             </div>
@@ -367,9 +367,9 @@ export function BarcodePrintTab() {
         {/* Right: Label Layout, Queue & Live Preview */}
         <div className="xl:col-span-7 space-y-4">
           <div className="api-glass-card p-5 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div>
-                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white font-display">
+                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
                   2. Label Layout &amp; Print Queue ({totalLabelCount} label{totalLabelCount === 1 ? '' : 's'})
                 </h3>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400">
@@ -383,16 +383,16 @@ export function BarcodePrintTab() {
                     onClick={() => setQueue([])}
                     className="api-pill-btn text-xs font-semibold text-slate-700 dark:text-slate-200"
                   >
-                    <X className="w-3.5 h-3.5 hubnet-icon-swing" />
+                    <X className="w-3.5 h-3.5" />
                     Clear
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={handleDownloadPdf}
-                  className="api-pill-btn text-xs font-semibold text-[#0F172A] dark:text-slate-200"
+                  className="api-pill-btn text-xs font-semibold text-[#172033] dark:text-slate-200"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                  <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                   Save PDF
                 </button>
                 <button
@@ -400,7 +400,7 @@ export function BarcodePrintTab() {
                   onClick={handleOpenPrint}
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors"
                 >
-                  <Printer className="w-3.5 h-3.5 hubnet-icon-swing" />
+                  <Printer className="w-3.5 h-3.5" />
                   Print Labels
                 </button>
               </div>
@@ -414,7 +414,7 @@ export function BarcodePrintTab() {
                 <select
                   value={layout}
                   onChange={(e) => setLayout(e.target.value as BarcodeLabelLayout)}
-                  className="w-full px-3 py-2 text-xs border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="a4_3col">A4 Sheet — 3 Columns (24/page)</option>
                   <option value="a4_4col">A4 Sheet — 4 Columns (40/page)</option>
@@ -428,7 +428,7 @@ export function BarcodePrintTab() {
                     type="checkbox"
                     checked={showBusinessName}
                     onChange={(e) => setShowBusinessName(e.target.checked)}
-                    className="rounded border-[#CBD8EA] dark:border-slate-600 accent-[#2546D0]"
+                    className="rounded border-[#E2E8F0] dark:border-slate-600 accent-[#2563EB]"
                   />
                   <span>Store Name</span>
                 </label>
@@ -437,7 +437,7 @@ export function BarcodePrintTab() {
                     type="checkbox"
                     checked={showProductName}
                     onChange={(e) => setShowProductName(e.target.checked)}
-                    className="rounded border-[#CBD8EA] dark:border-slate-600 accent-[#2546D0]"
+                    className="rounded border-[#E2E8F0] dark:border-slate-600 accent-[#2563EB]"
                   />
                   <span>Product Name</span>
                 </label>
@@ -446,7 +446,7 @@ export function BarcodePrintTab() {
                     type="checkbox"
                     checked={showCodeText}
                     onChange={(e) => setShowCodeText(e.target.checked)}
-                    className="rounded border-[#CBD8EA] dark:border-slate-600 accent-[#2546D0]"
+                    className="rounded border-[#E2E8F0] dark:border-slate-600 accent-[#2563EB]"
                   />
                   <span>Code Text</span>
                 </label>
@@ -455,7 +455,7 @@ export function BarcodePrintTab() {
                     type="checkbox"
                     checked={showPrice}
                     onChange={(e) => setShowPrice(e.target.checked)}
-                    className="rounded border-[#CBD8EA] dark:border-slate-600 accent-[#2546D0]"
+                    className="rounded border-[#E2E8F0] dark:border-slate-600 accent-[#2563EB]"
                   />
                   <span>Price</span>
                 </label>
@@ -464,16 +464,16 @@ export function BarcodePrintTab() {
 
             {/* Queued Items List */}
             {queue.length > 0 && (
-              <div className="border border-[#DAE4F2] dark:border-slate-800 rounded-xl divide-y divide-[#DAE4F2] dark:divide-slate-800 max-h-48 overflow-y-auto bg-white/70 dark:bg-[#0A1120]/60">
+              <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl divide-y divide-[#E2E8F0] dark:divide-slate-800 max-h-48 overflow-y-auto bg-white/70 dark:bg-[#0B1320]/60">
                 {queue.map((item) => {
                   const encoded = encodeBarcodeValue(item.code, symbology);
                   return (
                     <div
                       key={item.id}
-                      className="px-3 py-2 flex items-center justify-between gap-3 text-xs hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors"
+                      className="px-3 py-2 flex items-center justify-between gap-3 text-xs hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold text-[#0F172A] dark:text-slate-100 truncate">{item.productName}</p>
+                        <p className="font-semibold text-[#172033] dark:text-slate-100 truncate">{item.productName}</p>
                         <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
                           {encoded.displayValue} · {encoded.format.replace('_', '-')}
                           {encoded.warning ? ` · ${encoded.warning}` : ''}
@@ -498,7 +498,7 @@ export function BarcodePrintTab() {
                                 )
                               );
                             }}
-                            className="w-14 px-2 py-1 text-right font-mono border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 rounded-lg focus:outline-none focus:border-[#2546D0]"
+                            className="w-14 px-2 py-1 text-right font-mono border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-lg focus:outline-none focus:border-[#2563EB]"
                           />
                         </label>
                         <button
@@ -509,7 +509,7 @@ export function BarcodePrintTab() {
                           className="p-1 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
                           aria-label={`Remove ${item.productName}`}
                         >
-                          <Trash2 className="w-3.5 h-3.5 hubnet-icon-swing" />
+                          <Trash2 className="w-3.5 h-3.5" />
                         </button>
                       </div>
                     </div>
@@ -519,11 +519,11 @@ export function BarcodePrintTab() {
             )}
 
             {/* Live Sticker Sheet Preview */}
-            <div className="border border-[#DAE4F2] dark:border-slate-800 rounded-2xl bg-[#EEF3FA] dark:bg-[#070E1D] p-3">
+            <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-2xl bg-[#F5F7FB] dark:bg-[#0B1320] p-3">
               <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-2">
                 Live Printable Label Preview
               </p>
-              <div className="rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-white max-h-[360px] overflow-y-auto shadow-xs">
+              <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white max-h-[360px] overflow-y-auto shadow-xs">
                 <BarcodeLabelsSheet
                   organization={organization}
                   items={queue}

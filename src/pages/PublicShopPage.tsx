@@ -15,6 +15,7 @@ import {
   Trash2,
   Truck,
 } from 'lucide-react';
+import { PageSkeleton } from '../components/PageSkeleton';
 import { db } from '../lib/firebase';
 import { formatMoney } from '../lib/money';
 import {
@@ -51,7 +52,7 @@ interface CartEntry {
 
 function safeHexColor(raw?: string): string {
   if (raw && /^#[0-9a-fA-F]{6}$/.test(raw)) return raw;
-  return '#2546D0';
+  return '#2563EB';
 }
 
 export default function PublicShopPage() {
@@ -321,9 +322,13 @@ export default function PublicShopPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#E6EDF8] dark:bg-[#060C1A] flex items-center justify-center p-6">
-        <div className="api-glass-card px-7 py-5 text-sm font-medium text-slate-700 dark:text-slate-300">
-          Loading online storefront catalog...
+      <div className="min-h-screen bg-[#F4F5F6] dark:bg-[#101214] p-4 sm:p-6">
+        <div className="max-w-7xl mx-auto">
+          <PageSkeleton
+            mode="content"
+            variant="pos"
+            label="Loading online storefront catalog..."
+          />
         </div>
       </div>
     );
@@ -331,12 +336,12 @@ export default function PublicShopPage() {
 
   if (!storefront || offlineNotice) {
     return (
-      <div className="min-h-screen bg-[#E6EDF8] dark:bg-[#060C1A] flex items-center justify-center p-6">
-        <div className="max-w-md w-full api-glass-card p-8 text-center">
-          <div className="api-medallion w-14 h-14 mx-auto mb-3 text-[#2546D0] dark:text-blue-400">
-            <Store className="w-6 h-6 hubnet-icon-swing-idle" />
+      <div className="min-h-screen bg-[#F4F5F6] dark:bg-[#101214] flex items-center justify-center p-6">
+        <div className="max-w-md w-full api-glass-card enterprise-modal-in p-8 text-center group">
+          <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center mx-auto mb-3">
+            <Store className="w-6 h-6 enterprise-swing" />
           </div>
-          <h1 className="text-lg font-bold text-[#0F172A] dark:text-white">
+          <h1 className="text-lg font-bold text-[#172033] dark:text-white">
             Storefront Unavailable
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
@@ -360,40 +365,40 @@ export default function PublicShopPage() {
     : '#';
 
   return (
-    <div className="min-h-screen bg-[#E6EDF8] dark:bg-[#060C1A] text-[#0F172A] dark:text-white pb-12">
+    <div className="min-h-screen bg-[#F4F5F6] dark:bg-[#101214] text-[#0F172A] dark:text-white pb-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 space-y-4">
         {/* Crisp Header */}
-        <header className="api-glass-header rounded-2xl px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="api-medallion w-9 h-9 text-[#2546D0] dark:text-blue-400 shrink-0">
-              <ShoppingBag className="w-4 h-4 hubnet-icon-swing" />
+        <header className="api-glass-header px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+          <div className="group flex items-center gap-3 min-w-0">
+            <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-teal-500 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
+              <ShoppingBag className="w-4 h-4 enterprise-swing" />
             </span>
-            <span className="font-bold text-sm tracking-tight text-[#0F172A] dark:text-white truncate">
+            <span className="font-bold text-sm tracking-tight text-[#172033] dark:text-white truncate">
               {storefront.storeName}
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs font-semibold">
             {storefront.pickupEnabled && (
-              <span className="api-pill-btn px-3.5 py-1.5 text-[#0F172A] dark:text-white">
-                <MapPin className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+              <span className="group api-pill-btn px-3.5 py-1.5 text-[#172033] dark:text-white">
+                <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 enterprise-swing" />
                 <span className="hidden sm:inline">Store Pickup</span>
               </span>
             )}
             {storefront.deliveryEnabled && (
-              <span className="api-pill-btn px-3.5 py-1.5 text-[#0F172A] dark:text-white">
-                <Truck className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+              <span className="group api-pill-btn px-3.5 py-1.5 text-[#172033] dark:text-white">
+                <Truck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 enterprise-swing" />
                 <span>Delivery ({formatMoney(storefront.deliveryFeeMinor, sym)})</span>
               </span>
             )}
           </div>
         </header>
 
-        {/* Deep Cobalt-to-Navy Hero Showcase Banner */}
+        {/* Enterprise Navy Hero Showcase Banner */}
         <section
           className="api-hero-card p-5 sm:p-7"
           style={
-            brandColor !== '#2546D0'
-              ? { background: `linear-gradient(140deg, ${brandColor} 0%, #041547 100%)` }
+            brandColor !== '#2563EB'
+              ? { background: `linear-gradient(140deg, ${brandColor} 0%, #14243A 100%)` }
               : undefined
           }
         >
@@ -428,19 +433,19 @@ export default function PublicShopPage() {
 
           <div className="api-glass-card p-3 flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#2546D0] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Search products by name or SKU..."
-                className="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2546D0]"
+                className="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="px-4 py-2 text-sm font-medium rounded-xl border border-[#CBD8EA] dark:border-slate-700 bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2546D0]"
+              className="px-4 py-2 text-sm font-medium rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
             >
               {categories.map((cat) => (
                 <option key={cat} value={cat}>
@@ -474,16 +479,16 @@ export default function PublicShopPage() {
                       >
                         {outOfStock ? 'Out of stock' : `${item.availableQty} in stock`}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#DCE6F5] dark:bg-slate-800 text-slate-800 dark:text-slate-300">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#E2E8F0] dark:bg-slate-800 text-slate-800 dark:text-slate-300">
                         {item.categoryName || 'Catalog'}
                       </span>
                     </div>
 
                     <div className="flex flex-col items-center">
-                      <div className="api-medallion w-14 h-14 mb-2.5 text-[#2546D0] dark:text-blue-400">
-                        <Package className="w-6 h-6 hubnet-icon-swing" />
+                      <div className="api-medallion w-14 h-14 mb-2.5 text-[#2563EB] dark:text-blue-400">
+                        <Package className="w-6 h-6" />
                       </div>
-                      <h2 className="font-bold text-[#0F172A] dark:text-white text-sm leading-snug">
+                      <h2 className="font-bold text-[#172033] dark:text-white text-sm leading-snug">
                         {item.name}
                       </h2>
                       {item.sku && (
@@ -491,7 +496,7 @@ export default function PublicShopPage() {
                           SKU: {item.sku}
                         </p>
                       )}
-                      <p className="text-base font-extrabold font-mono tabular-nums text-[#2546D0] dark:text-blue-400 mt-2">
+                      <p className="text-base font-extrabold font-mono tabular-nums text-[#2563EB] dark:text-blue-400 mt-2">
                         {formatMoney(item.sellingPriceMinor, sym)}
                       </p>
                     </div>
@@ -502,7 +507,7 @@ export default function PublicShopPage() {
                           <button
                             type="button"
                             onClick={() => updateCartQty(item, -1)}
-                            className="w-7 h-7 rounded-lg inline-flex items-center justify-center hover:bg-[#EEF2FF] dark:hover:bg-slate-800"
+                            className="w-7 h-7 rounded-lg inline-flex items-center justify-center hover:bg-[#EFF6FF] dark:hover:bg-slate-800"
                             aria-label="Decrease quantity"
                           >
                             <Minus className="w-3.5 h-3.5" />
@@ -514,7 +519,7 @@ export default function PublicShopPage() {
                             type="button"
                             onClick={() => updateCartQty(item, 1)}
                             disabled={inCart >= item.availableQty}
-                            className="w-7 h-7 rounded-lg inline-flex items-center justify-center hover:bg-[#EEF2FF] dark:hover:bg-slate-800 disabled:opacity-40"
+                            className="w-7 h-7 rounded-lg inline-flex items-center justify-center hover:bg-[#EFF6FF] dark:hover:bg-slate-800 disabled:opacity-40"
                             aria-label="Increase quantity"
                           >
                             <Plus className="w-3.5 h-3.5" />
@@ -525,7 +530,7 @@ export default function PublicShopPage() {
                           type="button"
                           disabled={outOfStock}
                           onClick={() => updateCartQty(item, 1)}
-                          className="api-pill-btn w-full py-2 px-4 text-xs font-semibold text-[#1E293B] dark:text-white disabled:opacity-40"
+                          className="api-pill-btn w-full py-2 px-4 text-xs font-semibold text-[#172033] dark:text-white disabled:opacity-40"
                         >
                           <span>Add to Bag</span>
                           <span>→</span>
@@ -579,9 +584,9 @@ export default function PublicShopPage() {
 
           <div className="api-glass-card p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="font-bold text-sm flex items-center gap-2 text-[#0F172A] dark:text-white">
-                <span className="api-medallion w-7 h-7 text-[#2546D0] dark:text-blue-400">
-                  <ShoppingCart className="w-3.5 h-3.5 hubnet-icon-swing" />
+              <h2 className="font-bold text-sm flex items-center gap-2 text-[#172033] dark:text-white">
+                <span className="api-medallion w-7 h-7 text-[#2563EB] dark:text-blue-400">
+                  <ShoppingCart className="w-3.5 h-3.5" />
                 </span>
                 Your Bag ({cartItems.reduce((s, c) => s + c.quantity, 0)})
               </h2>
@@ -591,25 +596,25 @@ export default function PublicShopPage() {
                   onClick={() => setCart({})}
                   className="text-xs font-semibold text-rose-600 hover:underline inline-flex items-center gap-1"
                 >
-                  <Trash2 className="w-3.5 h-3.5 hubnet-icon-swing" /> Clear
+                  <Trash2 className="w-3.5 h-3.5" /> Clear
                 </button>
               )}
             </div>
 
             {cartItems.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center border border-dashed border-[#CBD8EA] dark:border-slate-700 rounded-2xl">
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center border border-dashed border-[#E2E8F0] dark:border-slate-700 rounded-2xl">
                 Select products from the catalog to place an order.
               </p>
             ) : (
               <>
-                <div className="divide-y divide-[#DAE4F2] dark:divide-slate-800 max-h-60 overflow-y-auto">
+                <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 max-h-60 overflow-y-auto">
                   {cartItems.map(({ item, quantity }) => (
                     <div
                       key={item.productId}
                       className="py-2.5 flex items-center justify-between gap-2 text-xs"
                     >
                       <div className="min-w-0">
-                        <p className="font-semibold truncate text-[#0F172A] dark:text-white">{item.name}</p>
+                        <p className="font-semibold truncate text-[#172033] dark:text-white">{item.name}</p>
                         <p className="text-slate-600 dark:text-slate-400 font-mono tabular-nums">
                           {quantity} × {formatMoney(item.sellingPriceMinor, sym)}
                         </p>
@@ -621,7 +626,7 @@ export default function PublicShopPage() {
                   ))}
                 </div>
 
-                <div className="pt-3 border-t border-[#DAE4F2] dark:border-slate-800 space-y-1.5 text-xs">
+                <div className="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 space-y-1.5 text-xs">
                   <div className="flex justify-between text-slate-600 dark:text-slate-400">
                     <span>Subtotal</span>
                     <span className="font-mono tabular-nums">
@@ -636,9 +641,9 @@ export default function PublicShopPage() {
                       </span>
                     </div>
                   )}
-                  <div className="flex justify-between font-bold text-sm pt-1 border-t border-[#DAE4F2] dark:border-slate-800">
+                  <div className="flex justify-between font-bold text-sm pt-1 border-t border-[#E2E8F0] dark:border-slate-800">
                     <span>Total</span>
-                    <span className="font-mono tabular-nums text-[#2546D0] dark:text-blue-400">
+                    <span className="font-mono tabular-nums text-[#2563EB] dark:text-blue-400">
                       {formatMoney(totalMinor, sym)}
                     </span>
                   </div>
@@ -653,7 +658,7 @@ export default function PublicShopPage() {
                       value={customerName}
                       onChange={(e) => setCustomerName(e.target.value)}
                       placeholder="Ama Mensah"
-                      className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2546D0]"
+                      className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
                   <div>
@@ -666,7 +671,7 @@ export default function PublicShopPage() {
                       value={customerPhone}
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       placeholder="024 000 0000"
-                      className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2546D0]"
+                      className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
                   <div>
@@ -676,7 +681,7 @@ export default function PublicShopPage() {
                       value={customerEmail}
                       onChange={(e) => setCustomerEmail(e.target.value)}
                       placeholder="customer@example.com"
-                      className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2546D0]"
+                      className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
 
@@ -692,8 +697,8 @@ export default function PublicShopPage() {
                             onClick={() => setFulfillmentType('pickup')}
                             className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
                               fulfillmentType === 'pickup'
-                                ? 'border-[#2546D0] bg-[#DCE6FF] dark:bg-blue-950/50 text-[#2546D0] dark:text-blue-300'
-                                : 'border-[#CBD8EA] dark:border-slate-700'
+                                ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300'
+                                : 'border-[#E2E8F0] dark:border-slate-700'
                             }`}
                           >
                             Store Pickup
@@ -705,8 +710,8 @@ export default function PublicShopPage() {
                             onClick={() => setFulfillmentType('delivery')}
                             className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
                               fulfillmentType === 'delivery'
-                                ? 'border-[#2546D0] bg-[#DCE6FF] dark:bg-blue-950/50 text-[#2546D0] dark:text-blue-300'
-                                : 'border-[#CBD8EA] dark:border-slate-700'
+                                ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300'
+                                : 'border-[#E2E8F0] dark:border-slate-700'
                             }`}
                           >
                             Delivery
@@ -727,7 +732,7 @@ export default function PublicShopPage() {
                         value={deliveryAddress}
                         onChange={(e) => setDeliveryAddress(e.target.value)}
                         placeholder="Digital address / street / landmark..."
-                        className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2546D0]"
+                        className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                   )}
@@ -739,7 +744,7 @@ export default function PublicShopPage() {
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="Preferred pickup time or delivery instructions"
-                      className="w-full px-3.5 py-2 text-sm border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2546D0]"
+                      className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
 

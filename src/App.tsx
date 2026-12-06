@@ -10,6 +10,7 @@ import { ShieldAlert } from 'lucide-react';
 import { AppLayout } from './components/AppLayout';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FeatureGate } from './components/FeatureGate';
+import { PageSkeleton } from './components/PageSkeleton';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { DataProvider } from './contexts/DataContext';
 import { EntitlementProvider, useEntitlements } from './contexts/EntitlementContext';
@@ -55,7 +56,7 @@ function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
     return (
       <div className="api-glass-card p-8 max-w-lg mx-auto mt-10 text-center">
         <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-[#1E293B] dark:text-white">Platform Admin Access Required</h2>
+        <h2 className="text-base font-bold text-[#172033] dark:text-white">Platform Admin Access Required</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Only authorized platform administrators may access the SaaS control plane.
         </p>
@@ -78,7 +79,7 @@ function BusinessCreatorRoute({ children }: { children: React.ReactNode }) {
       <div className="min-h-screen flex items-center justify-center p-6">
         <div className="api-glass-card p-8 max-w-lg w-full text-center">
           <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
-          <h2 className="text-base font-bold text-[#1E293B] dark:text-white">
+          <h2 className="text-base font-bold text-[#172033] dark:text-white">
             Business Owner Access Required
           </h2>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
@@ -86,7 +87,7 @@ function BusinessCreatorRoute({ children }: { children: React.ReactNode }) {
           </p>
           <Link
             to="/dashboard"
-            className="inline-flex items-center justify-center mt-5 px-5 py-2.5 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white text-xs font-semibold transition-colors shadow-xs"
+            className="inline-flex items-center justify-center mt-5 px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors shadow-xs"
           >
             Return to Dashboard
           </Link>
@@ -109,7 +110,7 @@ function PermissionRoute({
     return (
       <div className="api-glass-card p-8 max-w-lg mx-auto mt-10 text-center">
         <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-[#1E293B] dark:text-white">Access Restricted</h2>
+        <h2 className="text-base font-bold text-[#172033] dark:text-white">Access Restricted</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Your role or permission overrides do not grant access to this module (
           <code className="font-mono text-xs">{permission}</code>).
@@ -139,14 +140,17 @@ function AppRoutes() {
   const { deploymentMode } = useEntitlements();
 
   if (!authReady || (firebaseUser && (loadingProfile || loadingRole))) {
-    return (
-      <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="api-glass-card px-6 py-5 text-sm font-medium text-[#0F172A] dark:text-white flex items-center gap-3">
-          <span className="w-2.5 h-2.5 rounded-full bg-[#2546D0] dark:bg-blue-400 animate-ping" />
-          <span>Verifying session and branch access policies...</span>
+    const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+    if (currentPath.startsWith('/shop/')) {
+      return (
+        <div className="min-h-screen bg-[#F4F5F6] dark:bg-[#101214] p-4 sm:p-6">
+          <div className="max-w-7xl mx-auto">
+            <PageSkeleton mode="content" variant="pos" label="Loading storefront..." />
+          </div>
         </div>
-      </div>
-    );
+      );
+    }
+    return <PageSkeleton label="Verifying session and loading workspace..." />;
   }
 
   // Unauthenticated routes

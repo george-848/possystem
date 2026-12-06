@@ -18,6 +18,7 @@ import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime } from '../lib/money';
 import { createCategory, updateCategory } from '../services/catalogService';
+import { KpiCard, PageHeader, StatusBadge } from '../components/ui/EnterprisePrimitives';
 import type { Category } from '../types/pos';
 
 const CATEGORY_SWATCH =
@@ -151,109 +152,71 @@ export default function CategoriesPage() {
 
   return (
     <div className="space-y-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="api-medallion w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
-            <Tags className="w-5 h-5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-          </span>
-          <div>
-            <h2 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
-              Product Categories
-            </h2>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Organize your product catalog for rapid POS terminal filtering and branch stock visibility.
-            </p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 shrink-0">
-          <Link
-            to="/products"
-            className="api-pill-btn inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-100 whitespace-nowrap"
-          >
-            <Package className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-            View Products
-          </Link>
-          {canCreate && (
-            <button
-              type="button"
-              onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 shadow-sm transition-colors whitespace-nowrap"
+      <PageHeader
+        breadcrumb="Inventory / Categories"
+        title="Product Categories"
+        subtitle="Organize your product catalog for fast POS terminal filtering and branch stock visibility."
+        icon={<Tags className="w-5 h-5" />}
+        actions={
+          <>
+            <Link
+              to="/products"
+              className="api-pill-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap"
             >
-              <FolderPlus className="w-3.5 h-3.5 hubnet-icon-swing" />
-              New Category
-            </button>
-          )}
-        </div>
-      </div>
+              <Package className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+              View Products
+            </Link>
+            {canCreate && (
+              <button
+                type="button"
+                onClick={openCreateModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-semibold hover:bg-[#1D4ED8] shadow-xs transition-colors whitespace-nowrap"
+              >
+                <FolderPlus className="w-3.5 h-3.5" />
+                New Category
+              </button>
+            )}
+          </>
+        }
+      />
 
-      {/* Summary Strip */}
-      <div className="api-glass-card overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-[#DAE4F2] dark:divide-slate-800">
-        <div className="p-4">
-          <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-            <span className="text-xs font-medium">Total Categories</span>
-            <span className="hubnet-metric-icon w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-center">
-              <Tags className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-            </span>
-          </div>
-          <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
-            {summary.total}
-          </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-            {summary.activeCount} active · {summary.archivedCount} archived
-          </p>
-        </div>
-
-        <div className="p-4">
-          <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-            <span className="text-xs font-medium">Categorized SKUs</span>
-            <span className="hubnet-metric-icon hubnet-metric-icon-delay-1 w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 flex items-center justify-center">
-              <Package className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400" />
-            </span>
-          </div>
-          <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
-            {summary.categorizedProducts}
-          </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-            {uncategorizedCount} uncategorized product(s)
-          </p>
-        </div>
-
-        <div className="p-4">
-          <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-            <span className="text-xs font-medium">Active in POS Tabs</span>
-            <span className="hubnet-metric-icon hubnet-metric-icon-delay-2 w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800/60 flex items-center justify-center">
-              <Boxes className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
-            </span>
-          </div>
-          <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
-            {summary.activeCount}
-          </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-            Visible in terminal filter bar
-          </p>
-        </div>
-
-        <div className="p-4">
-          <div className="flex items-center justify-between text-slate-600 dark:text-slate-400">
-            <span className="text-xs font-medium">Catalog Coverage</span>
-            <span className="hubnet-metric-icon hubnet-metric-icon-delay-3 w-7 h-7 rounded-lg bg-violet-50 dark:bg-violet-950/50 border border-violet-200 dark:border-violet-800/60 flex items-center justify-center">
-              <Tags className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-            </span>
-          </div>
-          <p className="text-xl font-bold text-[#0F172A] dark:text-white font-mono tabular-nums mt-1">
-            {products.length > 0
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <KpiCard
+          title="Total Categories"
+          value={summary.total}
+          icon={<Tags className="w-4 h-4" />}
+          iconTone="teal"
+          subtitle={`${summary.activeCount} active · ${summary.archivedCount} archived`}
+        />
+        <KpiCard
+          title="Categorized SKUs"
+          value={summary.categorizedProducts}
+          icon={<Package className="w-4 h-4" />}
+          iconTone="blue"
+          subtitle={`${uncategorizedCount} uncategorized product(s)`}
+        />
+        <KpiCard
+          title="Active in POS Tabs"
+          value={summary.activeCount}
+          icon={<Boxes className="w-4 h-4" />}
+          iconTone="info"
+          subtitle="Visible in terminal filter bar"
+        />
+        <KpiCard
+          title="Catalog Coverage"
+          value={
+            products.length > 0
               ? `${Math.round((summary.categorizedProducts / products.length) * 100)}%`
-              : '0%'}
-          </p>
-          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-            {products.length} total catalog items
-          </p>
-        </div>
+              : '0%'
+          }
+          icon={<Tags className="w-4 h-4" />}
+          iconTone="navy"
+          subtitle={`${products.length} total catalog items`}
+        />
       </div>
 
       {/* Search & Underline Filter Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DAE4F2] dark:border-slate-800 pb-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-slate-800 pb-2">
         <div className="flex items-center gap-1">
           {(['all', 'active', 'archived'] as const).map((tab) => (
             <button
@@ -262,8 +225,8 @@ export default function CategoriesPage() {
               onClick={() => setStatusFilter(tab)}
               className={`px-3.5 py-1.5 text-xs font-semibold border-b-2 -mb-2.5 transition-colors capitalize whitespace-nowrap shrink-0 ${
                 statusFilter === tab
-                  ? 'border-[#2546D0] text-[#2546D0] dark:border-blue-400 dark:text-blue-400'
-                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
+                  ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400'
+                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
               }`}
             >
               {tab === 'all' ? 'All Categories' : tab}
@@ -271,13 +234,13 @@ export default function CategoriesPage() {
           ))}
         </div>
         <div className="relative w-full sm:w-72">
-          <Search className="w-3.5 h-3.5 text-[#2546D0] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <Search className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search categories..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2546D0] dark:focus:border-blue-400"
+            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] dark:focus:border-blue-400"
           />
         </div>
       </div>
@@ -286,10 +249,10 @@ export default function CategoriesPage() {
       {filteredCategories.length === 0 ? (
         <div className="api-glass-card p-10 text-center space-y-3">
           <div className="api-medallion w-12 h-12 rounded-xl flex items-center justify-center mx-auto">
-            <Tags className="w-5 h-5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing-idle" />
+            <Tags className="w-5 h-5 text-[#2563EB] dark:text-blue-400" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-[#0F172A] dark:text-white">
+            <h3 className="text-sm font-semibold text-[#172033] dark:text-white">
               {categories.length === 0 ? 'No Product Categories Yet' : 'No Matching Categories'}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-md mx-auto">
@@ -304,7 +267,7 @@ export default function CategoriesPage() {
               onClick={openCreateModal}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 shadow-sm transition-colors"
             >
-              <FolderPlus className="w-3.5 h-3.5 hubnet-icon-swing" />
+              <FolderPlus className="w-3.5 h-3.5" />
               Create First Category
             </button>
           )}
@@ -332,21 +295,20 @@ export default function CategoriesPage() {
                         className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
                           c.status === 'active'
                             ? CATEGORY_SWATCH
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-[#DAE4F2] dark:border-slate-700'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-[#E2E8F0] dark:border-slate-700'
                         }`}
                       >
-                        <Tags className="w-4 h-4 hubnet-icon-swing" />
+                        <Tags className="w-4 h-4" />
                       </div>
                       <div className="min-w-0">
-                        <h3 className="text-sm font-bold text-[#0F172A] dark:text-white truncate">{c.name}</h3>
-                        <p
-                          className={`text-[11px] font-medium capitalize ${
-                            c.status === 'active'
-                              ? 'text-emerald-700 dark:text-emerald-400'
-                              : 'text-slate-400 dark:text-slate-500'
-                          }`}
-                        >
-                          {c.status} · Updated {formatDateTime(c.updatedAt)}
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">{c.name}</h3>
+                          <StatusBadge tone={c.status === 'active' ? 'success' : 'neutral'}>
+                            {c.status}
+                          </StatusBadge>
+                        </div>
+                        <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">
+                          Updated {formatDateTime(c.updatedAt)}
                         </p>
                       </div>
                     </div>
@@ -359,7 +321,7 @@ export default function CategoriesPage() {
                             className="api-pill-btn p-1.5 text-slate-600 dark:text-slate-300"
                             title="Edit category"
                           >
-                            <Edit3 className="w-3.5 h-3.5 hubnet-icon-swing" />
+                            <Edit3 className="w-3.5 h-3.5" />
                           </button>
                           <button
                             type="button"
@@ -368,9 +330,9 @@ export default function CategoriesPage() {
                             title={c.status === 'active' ? 'Archive category' : 'Restore category'}
                           >
                             {c.status === 'active' ? (
-                              <Archive className="w-3.5 h-3.5 hubnet-icon-swing" />
+                              <Archive className="w-3.5 h-3.5" />
                             ) : (
-                              <RotateCcw className="w-3.5 h-3.5 hubnet-icon-swing" />
+                              <RotateCcw className="w-3.5 h-3.5" />
                             )}
                           </button>
                         </>
@@ -383,19 +345,19 @@ export default function CategoriesPage() {
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-[#DAE4F2] dark:border-slate-800 flex items-center justify-between text-xs">
+                <div className="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-3 text-slate-600 dark:text-slate-400 tabular-nums">
                     <span>
-                      <strong className="font-mono text-[#0F172A] dark:text-white">{stats.activeProducts}</strong> active SKUs
+                      <strong className="font-mono text-[#172033] dark:text-white">{stats.activeProducts}</strong> active SKUs
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>
-                      <strong className="font-mono text-[#0F172A] dark:text-white">{stats.stockUnits}</strong> branch units
+                      <strong className="font-mono text-[#172033] dark:text-white">{stats.stockUnits}</strong> branch units
                     </span>
                   </div>
                   <Link
                     to={`/products?category=${encodeURIComponent(c.categoryId)}`}
-                    className="inline-flex items-center gap-1 font-semibold text-[#2546D0] dark:text-blue-400 hover:underline whitespace-nowrap"
+                    className="inline-flex items-center gap-1 font-semibold text-[#2563EB] dark:text-blue-400 hover:underline whitespace-nowrap"
                   >
                     Products
                     <ArrowRight className="w-3 h-3" />
@@ -409,24 +371,24 @@ export default function CategoriesPage() {
 
       {/* Create / Edit Category Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#040B1B]/72 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleSave(e)}
             className="api-glass-card rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl"
           >
-            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
-                  <Tags className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                  <Tags className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-display">
+                <h3 className="text-base font-bold text-[#172033] dark:text-white">
                   {editingCategory ? 'Edit Category' : 'New Product Category'}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800 transition-colors"
+                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -442,7 +404,7 @@ export default function CategoriesPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Beverages, Electronics, Snacks"
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2546D0] dark:focus:border-blue-400"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] dark:focus:border-blue-400"
               />
             </div>
             <div>
@@ -455,10 +417,10 @@ export default function CategoriesPage() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Optional note on products grouped in this category..."
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0A1120] border border-[#CBD8EA] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2546D0] dark:focus:border-blue-400"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] dark:focus:border-blue-400"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
+            <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}

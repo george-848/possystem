@@ -12,6 +12,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { PageHeader } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
@@ -136,82 +137,75 @@ export default function IntegrationsPage() {
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <span className="api-medallion w-10 h-10 rounded-xl flex items-center justify-center shrink-0">
-            <Webhook className="w-5 h-5 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
-          </span>
-          <div>
-            <h1 className="text-lg font-bold text-[#0F172A] dark:text-white font-display">
-              Webhooks, WhatsApp & ERP Integrations
-            </h1>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Subscribe external ERPs to HMAC-SHA256 signed events and review WhatsApp & Offline PWA readiness.
-            </p>
-          </div>
-        </div>
-        {canManage && (
-          <button
-            type="button"
-            onClick={() => setModalOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold bg-[#2546D0] hover:bg-[#1C36AD] text-white shadow-sm transition-colors shrink-0"
-          >
-            <Plus className="w-3.5 h-3.5 hubnet-icon-swing" /> Add Webhook Endpoint
-          </button>
-        )}
-      </div>
+    <div className="space-y-6">
+      <PageHeader
+        title="Webhooks, WhatsApp & ERP Integrations"
+        subtitle="Subscribe external ERPs to HMAC-SHA256 signed events and review WhatsApp & Offline PWA readiness."
+        breadcrumb="Administration / Integrations"
+        icon={<Webhook className="w-5 h-5" />}
+        actions={
+          canManage ? (
+            <button
+              type="button"
+              onClick={() => setModalOpen(true)}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-xs transition-colors shrink-0"
+            >
+              <Plus className="w-3.5 h-3.5" /> Add Webhook Endpoint
+            </button>
+          ) : undefined
+        }
+      />
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="api-glass-card corp-card-hover p-4 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#0F172A] dark:text-white flex items-center gap-2">
+            <span className="text-xs font-bold text-[#172033] dark:text-white flex items-center gap-2">
               <span className="api-medallion w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
-                <ShieldCheck className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                <ShieldCheck className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
               </span>
               Outbound HMAC Signing
             </span>
-            <span className="text-[11px] font-mono font-semibold bg-[#EEF3FF] dark:bg-blue-950/50 text-[#2546D0] dark:text-blue-300 px-2 py-0.5 rounded-lg border border-[#CBD8EA] dark:border-blue-800/60">
+            <span className="text-[11px] font-mono font-semibold bg-[#EFF6FF] dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300 px-2 py-0.5 rounded-lg border border-[#E2E8F0] dark:border-blue-800/60">
               SSRF Guarded
             </span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
             All webhook dispatches validate public hosts/IPs server-side and sign payloads with{' '}
-            <code className="font-mono text-[#0F172A] dark:text-slate-200">X-SellarPro-Signature</code>.
+            <code className="font-mono text-[#172033] dark:text-slate-200">X-SellarPro-Signature</code>.
           </p>
         </div>
 
         <div className="api-glass-card corp-card-hover p-4 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#0F172A] dark:text-white flex items-center gap-2">
+            <span className="text-xs font-bold text-[#172033] dark:text-white flex items-center gap-2">
               <span className="api-medallion w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
-                <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400 hubnet-icon-swing" />
+                <MessageCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               </span>
               WhatsApp Messaging
             </span>
-            <Link to="/settings" className="text-[11px] font-semibold text-[#2546D0] dark:text-blue-400 hover:underline">
+            <Link to="/settings" className="text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 hover:underline">
               Configure →
             </Link>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
             Default country code:{' '}
-            <span className="font-mono font-semibold text-[#0F172A] dark:text-slate-200">
+            <span className="font-mono font-semibold text-[#172033] dark:text-slate-200">
               +{systemSettings?.whatsappDefaultCountryCode || '233'}
             </span>
-            . Supports WhatsApp Cloud API relay and direct <code className="font-mono text-[#0F172A] dark:text-slate-200">wa.me</code>{' '}
+            . Supports WhatsApp Cloud API relay and direct <code className="font-mono text-[#172033] dark:text-slate-200">wa.me</code>{' '}
             digital receipts.
           </p>
         </div>
 
         <div className="api-glass-card corp-card-hover p-4 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-[#0F172A] dark:text-white flex items-center gap-2">
+            <span className="text-xs font-bold text-[#172033] dark:text-white flex items-center gap-2">
               <span className="api-medallion w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
-                <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400 hubnet-icon-swing" />
+                <WifiOff className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               </span>
               Offline PWA Sync Engine
             </span>
-            <Link to="/pos" className="text-[11px] font-semibold text-[#2546D0] dark:text-blue-400 hover:underline">
+            <Link to="/pos" className="text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 hover:underline">
               Open POS →
             </Link>
           </div>
@@ -222,12 +216,12 @@ export default function IntegrationsPage() {
       </div>
 
       <div className="api-glass-card overflow-hidden">
-        <div className="api-glass-header-strip px-4 py-3 border-b border-[#DAE4F2] dark:border-slate-800">
-          <h2 className="text-sm font-bold text-[#0F172A] dark:text-white">Configured Webhook Endpoints ({webhookEndpoints.length})</h2>
+        <div className="api-glass-header-strip px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800">
+          <h2 className="text-sm font-bold text-[#172033] dark:text-white">Configured Webhook Endpoints ({webhookEndpoints.length})</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="api-glass-header-strip border-b border-[#DAE4F2] dark:border-slate-800 text-slate-700 dark:text-slate-200 uppercase">
+            <thead className="api-glass-header-strip border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 uppercase">
               <tr>
                 <th className="px-4 py-3 font-semibold">Endpoint Name</th>
                 <th className="px-4 py-3 font-semibold">Target URL</th>
@@ -237,7 +231,7 @@ export default function IntegrationsPage() {
                 <th className="px-4 py-3 font-semibold text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
+            <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
               {webhookEndpoints.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-slate-600 dark:text-slate-400">
@@ -246,9 +240,9 @@ export default function IntegrationsPage() {
                 </tr>
               ) : (
                 webhookEndpoints.map((ep) => (
-                  <tr key={ep.endpointId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                  <tr key={ep.endpointId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="px-4 py-3">
-                      <p className="font-semibold text-[#0F172A] dark:text-white">{ep.name}</p>
+                      <p className="font-semibold text-[#172033] dark:text-white">{ep.name}</p>
                       <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">{ep.secretPreview}</p>
                     </td>
                     <td className="px-4 py-3 font-mono text-[11px] text-slate-700 dark:text-slate-300 max-w-xs truncate">
@@ -259,7 +253,7 @@ export default function IntegrationsPage() {
                         {ep.events.map((ev) => (
                           <span
                             key={ev}
-                            className="px-1.5 py-0.5 rounded-md bg-[#EEF3FA] dark:bg-slate-800 border border-[#DAE4F2] dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-300"
+                            className="px-1.5 py-0.5 rounded-md bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[10px] text-slate-700 dark:text-slate-300"
                           >
                             {ev}
                           </span>
@@ -277,7 +271,7 @@ export default function IntegrationsPage() {
                         className={`px-2.5 py-0.5 rounded-lg text-[11px] font-semibold transition-colors ${
                           ep.isActive
                             ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-[#CBD8EA] dark:border-slate-700'
+                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-[#E2E8F0] dark:border-slate-700'
                         }`}
                       >
                         {ep.isActive ? 'Active' : 'Paused'}
@@ -290,9 +284,9 @@ export default function IntegrationsPage() {
                             type="button"
                             disabled={testingId === ep.endpointId}
                             onClick={() => void handleTestWebhook(ep)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white font-semibold shadow-sm transition-colors disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold shadow-sm transition-colors disabled:opacity-50"
                           >
-                            <Play className="w-3 h-3 hubnet-icon-swing" />
+                            <Play className="w-3 h-3" />
                             {testingId === ep.endpointId ? 'Testing...' : 'Send Test'}
                           </button>
                           <button
@@ -301,7 +295,7 @@ export default function IntegrationsPage() {
                             className="p-1.5 rounded-xl border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                             aria-label="Delete endpoint"
                           >
-                            <Trash2 className="w-3.5 h-3.5 hubnet-icon-swing" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </button>
                         </div>
                       )}
@@ -315,12 +309,12 @@ export default function IntegrationsPage() {
       </div>
 
       <div className="api-glass-card overflow-hidden">
-        <div className="api-glass-header-strip px-4 py-3 border-b border-[#DAE4F2] dark:border-slate-800">
-          <h2 className="text-sm font-bold text-[#0F172A] dark:text-white">Recent Webhook Delivery Logs ({webhookDeliveries.length})</h2>
+        <div className="api-glass-header-strip px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800">
+          <h2 className="text-sm font-bold text-[#172033] dark:text-white">Recent Webhook Delivery Logs ({webhookDeliveries.length})</h2>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="api-glass-header-strip border-b border-[#DAE4F2] dark:border-slate-800 text-slate-700 dark:text-slate-200 uppercase">
+            <thead className="api-glass-header-strip border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 uppercase">
               <tr>
                 <th className="px-4 py-3 font-semibold">Timestamp</th>
                 <th className="px-4 py-3 font-semibold">Endpoint</th>
@@ -329,29 +323,29 @@ export default function IntegrationsPage() {
                 <th className="px-4 py-3 font-semibold">Response Preview</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#DAE4F2] dark:divide-slate-800">
+            <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
               {webhookDeliveries.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="px-4 py-8 text-center text-slate-600 dark:text-slate-400">
-                    No webhook delivery attempts recorded yet. Click "Send Test" on any endpoint above.
+                    No webhook delivery attempts recorded yet. Click"Send Test" on any endpoint above.
                   </td>
                 </tr>
               ) : (
                 webhookDeliveries.map((dlv) => (
-                  <tr key={dlv.deliveryId} className="hover:bg-[#E9EFF8]/70 dark:hover:bg-slate-800/50 transition-colors">
+                  <tr key={dlv.deliveryId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="px-4 py-3 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                       {formatDateTime(dlv.createdAt)}
                     </td>
-                    <td className="px-4 py-3 font-semibold text-[#0F172A] dark:text-white">{dlv.endpointName}</td>
+                    <td className="px-4 py-3 font-semibold text-[#172033] dark:text-white">{dlv.endpointName}</td>
                     <td className="px-4 py-3 font-mono text-slate-700 dark:text-slate-300">{dlv.event}</td>
                     <td className="px-4 py-3">
                       {dlv.status === 'success' ? (
                         <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300 font-semibold">
-                          <CheckCircle2 className="w-3.5 h-3.5 hubnet-icon-swing" /> HTTP {dlv.httpStatus || 200}
+                          <CheckCircle2 className="w-3.5 h-3.5" /> HTTP {dlv.httpStatus || 200}
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-semibold">
-                          <XCircle className="w-3.5 h-3.5 hubnet-icon-swing" /> HTTP {dlv.httpStatus ?? 0}
+                          <XCircle className="w-3.5 h-3.5" /> HTTP {dlv.httpStatus ?? 0}
                         </span>
                       )}
                     </td>
@@ -367,21 +361,21 @@ export default function IntegrationsPage() {
       </div>
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#040B1B]/72 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#0B1320]/72 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="api-glass-card rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#DAE4F2] dark:border-slate-800 pb-3">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
-                  <Webhook className="w-4 h-4 text-[#2546D0] dark:text-blue-400 hubnet-icon-swing" />
+                  <Webhook className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h2 className="font-bold text-sm text-[#0F172A] dark:text-white font-display">Register Webhook Endpoint</h2>
+                <h2 className="font-bold text-sm text-[#172033] dark:text-white">Register Webhook Endpoint</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#E9EFF8] dark:hover:bg-slate-800 transition-colors"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
               >
-                <X className="w-4 h-4 hubnet-icon-swing" />
+                <X className="w-4 h-4" />
               </button>
             </div>
             <form onSubmit={handleCreateEndpoint} className="space-y-3 text-xs">
@@ -392,7 +386,7 @@ export default function IntegrationsPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Odoo / Sage ERP Sync"
-                  className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -403,7 +397,7 @@ export default function IntegrationsPage() {
                   value={targetUrl}
                   onChange={(e) => setTargetUrl(e.target.value)}
                   placeholder="https://erp.example.com/webhooks/sellarpro"
-                  className="w-full px-3 py-2 border border-[#CBD8EA] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0A1120] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2546D0]"
+                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -412,15 +406,15 @@ export default function IntegrationsPage() {
                   {ALL_WEBHOOK_EVENTS.map((ev) => (
                     <label
                       key={ev.key}
-                      className="flex items-center gap-2 px-3 py-2 rounded-xl border border-[#CBD8EA] dark:border-slate-800 bg-[#F4F7FC] dark:bg-[#0A1120]/70 cursor-pointer"
+                      className="flex items-center gap-2 px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]/70 cursor-pointer"
                     >
                       <input
                         type="checkbox"
                         checked={selectedEvents.includes(ev.key)}
                         onChange={() => toggleEvent(ev.key)}
-                        className="accent-[#2546D0]"
+                        className="accent-[#2563EB]"
                       />
-                      <span className="font-medium text-[#0F172A] dark:text-slate-100">{ev.label}</span>
+                      <span className="font-medium text-[#172033] dark:text-slate-100">{ev.label}</span>
                       <code className="ml-auto text-[10px] font-mono text-slate-500 dark:text-slate-400">
                         {ev.key}
                       </code>
@@ -428,7 +422,7 @@ export default function IntegrationsPage() {
                   ))}
                 </div>
               </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#DAE4F2] dark:border-slate-800">
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
@@ -439,7 +433,7 @@ export default function IntegrationsPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="px-4 py-2 rounded-xl bg-[#2546D0] hover:bg-[#1C36AD] text-white font-semibold shadow-sm transition-colors disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold shadow-sm transition-colors disabled:opacity-50"
                 >
                   {saving ? 'Registering...' : 'Save Endpoint'}
                 </button>

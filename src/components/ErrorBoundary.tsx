@@ -34,8 +34,8 @@ export class ErrorBoundary extends React.Component<
         <div className="min-h-screen flex items-center justify-center p-6">
           <div className="api-glass-card max-w-lg w-full p-8">
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400 mb-3">
-              <AlertTriangle className="w-6 h-6 shrink-0 hubnet-icon-swing-idle" />
-              <h1 className="text-lg font-bold text-[#0F172A] dark:text-white">
+              <AlertTriangle className="w-6 h-6 shrink-0" />
+              <h1 className="text-lg font-bold text-[#172033] dark:text-white">
                 Application Error Encountered
               </h1>
             </div>
@@ -48,9 +48,9 @@ export class ErrorBoundary extends React.Component<
                 this.setState({ hasError: false, errorMessage: '' });
                 window.location.reload();
               }}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2546D0] text-white text-sm font-semibold hover:bg-[#1C36AD] transition-colors shadow-xs"
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2563EB] text-white text-sm font-semibold hover:bg-[#1D4ED8] transition-colors shadow-xs"
             >
-              <RotateCcw className="w-4 h-4 hubnet-icon-swing" />
+              <RotateCcw className="w-4 h-4" />
               Reload Application
             </button>
           </div>
