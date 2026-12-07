@@ -1,6 +1,10 @@
 import {
   collection,
+  deleteDoc,
+  deleteField,
   doc,
+  type DocumentReference,
+  getCountFromServer,
   getDoc,
   getDocs,
   limit,
@@ -20,6 +24,18 @@ import {
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { DEFAULT_ROLE_PRESETS } from '../lib/permissions';
 import { DEFAULT_RECEIPT_VISIBLE_FIELDS } from '../lib/receiptConfig';
+import {
+  type CleanOperationResult,
+  type DatabaseCleanMode,
+  type DatabaseStatsResult,
+  PARENT_SUBCOLLECTIONS,
+  TENANT_CATALOG_ORG_COLLECTIONS,
+  TENANT_IDENTITY_ORG_COLLECTIONS,
+  TENANT_OPERATIONAL_ORG_COLLECTIONS,
+  TENANT_SAAS_TENANTID_COLLECTIONS,
+  type TenantCleanScope,
+  type TenantInspectionResult,
+} from '../lib/tenantCollections';
 import type {
   BillingCycle,
   FeatureKey,
@@ -32,8 +48,10 @@ import type {
   SubscriptionStatus,
   SupportTicket,
   Tenant,
+  TenantMembership,
   TenantSubscription,
   UsageTracking,
+  UserProfile,
 } from '../types/pos';
 import {
   apiRequest,
@@ -778,3 +796,719 @@ export async function adminRunRenewalSweep(): Promise<{
     method: 'POST',
   });
 }
+
+export interface AdminTenantEditInput {
+  businessName?: string;
+  ownerEmail?: string;
+  contactPhone?: string;
+  country?: string;
+  currency?: string;
+  currencySymbol?: string;
+  timezone?: string;
+  defaultTaxRateBps?: number;
+  taxLabel?: string;
+  registrationNumber?: string;
+  address?: string;
+  allowNegativeInventory?: boolean;
+  status?: 'active' | 'suspended';
+  suspensionReason?: string;
+  deploymentMode?: 'shared' | 'dedicated';
+  customDomain?: string;
+  branding?: {
+    primaryColor?: string;
+    logoUrl?: string;
+    receiptTagline?: string;
+  };
+}
+
+async function commitClientDeletes(refs: DocumentReference[]): Promise<number> {
+  if (refs.length === 0) return 0;
+  let deleted = 0;
+  for (let i = 0; i < refs.length; i += 400) {
+    const chunk = refs.slice(i, i + 400);
+    const batch = writeBatch(db);
+    for (const ref of chunk) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+    deleted += chunk.length;
+  }
+  return deleted;
+}
+
+async function deleteClientCollectionDocs(params: {
+  collectionName: string;
+  filterField?: string;
+  filterValue?: string;
+  preserveTenantId?: string;
+  tenantScopeField?: string;
+}): Promise<number> {
+  const colRef = collection(db, params.collectionName);
+  const q =
+    params.filterField && params.filterValue
+      ? query(colRef, where(params.filterField, '==', params.filterValue))
+      : colRef;
+  const snap = await getDocs(q);
+
+  const targetDocs = snap.docs.filter((d) => {
+    if (!params.preserveTenantId) return true;
+    const data = d.data() as Record<string, unknown>;
+    const scopeVal = params.tenantScopeField ? data[params.tenantScopeField] : undefined;
+    return scopeVal !== params.preserveTenantId && d.id !== params.preserveTenantId;
+  });
+
+  if (targetDocs.length === 0) return 0;
+
+  let deleted = 0;
+  const subColName = PARENT_SUBCOLLECTIONS[params.collectionName];
+  if (subColName) {
+    const subRefs: DocumentReference[] = [];
+    for (const parentDoc of targetDocs) {
+      const subSnap = await getDocs(
+        collection(db, params.collectionName, parentDoc.id, subColName)
+      );
+      for (const sd of subSnap.docs) {
+        subRefs.push(sd.ref);
+      }
+    }
+    deleted += await commitClientDeletes(subRefs);
+  }
+
+  deleted += await commitClientDeletes(targetDocs.map((d) => d.ref));
+  return deleted;
+}
+
+async function writeClientPlatformAuditLog(params: {
+  targetTenantId?: string;
+  action: string;
+  resourceType: string;
+  resourceId: string;
+  details: string;
+}): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) return;
+  const logId = makeId('plog');
+  await setDoc(
+    doc(db, 'platformAuditLogs', logId),
+    cleanOptional({
+      logId,
+      actorUid: currentUser.uid,
+      actorEmail: currentUser.email || undefined,
+      targetTenantId: params.targetTenantId,
+      action: params.action.slice(0, 80),
+      resourceType: params.resourceType.slice(0, 80),
+      resourceId: params.resourceId.slice(0, 128),
+      details: params.details.slice(0, 1000),
+      createdAt: serverTimestamp(),
+    })
+  ).catch(() => {});
+}
+
+export async function adminInspectTenant(
+  tenantId: string
+): Promise<TenantInspectionResult> {
+  try {
+    return await apiRequest<TenantInspectionResult>(
+      `/api/platform/tenants/${encodeURIComponent(tenantId)}/inspection`
+    );
+  } catch (err) {
+    if (!isBackendFallbackError(err)) throw err;
+
+    const [tenantSnap, orgSnap] = await Promise.all([
+      getDoc(doc(db, 'tenants', tenantId)).catch(() => null),
+      getDoc(doc(db, 'organizations', tenantId)).catch(() => null),
+    ]);
+
+    const breakdown: Record<string, number> = {};
+    const countGroup = async (
+      cols: readonly string[],
+      field: string
+    ): Promise<number> => {
+      let sum = 0;
+      const results = await Promise.all(
+        cols.map(async (c) => {
+          const snap = await getCountFromServer(
+            query(collection(db, c), where(field, '==', tenantId))
+          ).catch(() => null);
+          return { col: c, count: snap ? snap.data().count : 0 };
+        })
+      );
+      for (const r of results) {
+        if (r.count > 0) breakdown[r.col] = r.count;
+        sum += r.count;
+      }
+      return sum;
+    };
+
+    const [operational, catalog, identity, saas, usersCountSnap] = await Promise.all([
+      countGroup(TENANT_OPERATIONAL_ORG_COLLECTIONS, 'organizationId'),
+      countGroup(TENANT_CATALOG_ORG_COLLECTIONS, 'organizationId'),
+      countGroup(TENANT_IDENTITY_ORG_COLLECTIONS, 'organizationId'),
+      countGroup(TENANT_SAAS_TENANTID_COLLECTIONS, 'tenantId'),
+      getCountFromServer(
+        query(collection(db, 'users'), where('organizationId', '==', tenantId))
+      ).catch(() => null),
+    ]);
+
+    const users = usersCountSnap ? usersCountSnap.data().count : 0;
+    if (users > 0) breakdown.users = users;
+
+    return {
+      tenant: tenantSnap && tenantSnap.exists() ? (tenantSnap.data() as Tenant) : null,
+      organization:
+        orgSnap && orgSnap.exists() ? (orgSnap.data() as Organization) : null,
+      counts: {
+        operational,
+        catalog,
+        identity,
+        saas,
+        users,
+        total: operational + catalog + identity + saas + users,
+        breakdown,
+      },
+    };
+  }
+}
+
+export async function adminUpdateTenantDetails(
+  tenantId: string,
+  input: AdminTenantEditInput
+): Promise<void> {
+  try {
+    await apiRequest(`/api/platform/tenants/${encodeURIComponent(tenantId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    });
+    return;
+  } catch (err) {
+    if (!isBackendFallbackError(err)) throw err;
+  }
+
+  const tenantRef = doc(db, 'tenants', tenantId);
+  const orgRef = doc(db, 'organizations', tenantId);
+  const [tenantSnap, orgSnap] = await Promise.all([getDoc(tenantRef), getDoc(orgRef)]);
+
+  if (!tenantSnap.exists() && !orgSnap.exists()) {
+    throw new Error('Tenant record not found.');
+  }
+
+  const batch = writeBatch(db);
+
+  if (tenantSnap.exists()) {
+    const existing = tenantSnap.data() as Tenant;
+    const tenantUpdate: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+    if (input.businessName !== undefined) {
+      tenantUpdate.businessName = input.businessName.trim().slice(0, 160);
+    }
+    if (input.ownerEmail !== undefined) {
+      tenantUpdate.ownerEmail = input.ownerEmail.trim().toLowerCase().slice(0, 160);
+    }
+    if (input.contactPhone !== undefined) {
+      const trimmed = input.contactPhone.trim().slice(0, 40);
+      tenantUpdate.contactPhone = trimmed ? trimmed : deleteField();
+    }
+    if (input.country !== undefined && input.country.trim().length >= 2) {
+      tenantUpdate.country = input.country.trim().slice(0, 80);
+    }
+    if (input.currency !== undefined && input.currency.trim().length >= 3) {
+      tenantUpdate.currency = input.currency.trim().toUpperCase().slice(0, 8);
+    }
+    if (input.currencySymbol !== undefined && input.currencySymbol.trim().length >= 1) {
+      tenantUpdate.currencySymbol = input.currencySymbol.trim().slice(0, 8);
+    }
+    if (input.status !== undefined) {
+      tenantUpdate.status = input.status;
+      tenantUpdate.suspensionReason =
+        input.status === 'suspended'
+          ? input.suspensionReason?.trim().slice(0, 300) ||
+            'Suspended by Platform Administrator.'
+          : deleteField();
+    } else if (input.suspensionReason !== undefined) {
+      const trimmed = input.suspensionReason.trim().slice(0, 300);
+      tenantUpdate.suspensionReason = trimmed ? trimmed : deleteField();
+    }
+    if (input.deploymentMode !== undefined) {
+      tenantUpdate.deploymentMode = input.deploymentMode;
+    }
+    if (input.customDomain !== undefined) {
+      const trimmed = input.customDomain.trim().slice(0, 160);
+      tenantUpdate.customDomain = trimmed ? trimmed : deleteField();
+    }
+    if (input.branding !== undefined) {
+      const nextBranding = cleanOptional({
+        ...(existing.branding || {}),
+        primaryColor: input.branding.primaryColor?.trim().slice(0, 32) || undefined,
+        logoUrl: input.branding.logoUrl?.trim().slice(0, 65536) || undefined,
+        receiptTagline: input.branding.receiptTagline?.trim().slice(0, 200) || undefined,
+      });
+      tenantUpdate.branding = nextBranding;
+    }
+    batch.update(tenantRef, tenantUpdate);
+  }
+
+  if (orgSnap.exists()) {
+    const orgUpdate: Record<string, unknown> = {
+      updatedAt: serverTimestamp(),
+    };
+    if (input.businessName !== undefined) {
+      orgUpdate.businessName = input.businessName.trim().slice(0, 160);
+    }
+    if (input.ownerEmail !== undefined) {
+      orgUpdate.email = input.ownerEmail.trim().toLowerCase().slice(0, 160);
+    }
+    if (input.contactPhone !== undefined) {
+      const trimmed = input.contactPhone.trim().slice(0, 40);
+      orgUpdate.phone = trimmed ? trimmed : deleteField();
+    }
+    if (input.registrationNumber !== undefined) {
+      const trimmed = input.registrationNumber.trim().slice(0, 80);
+      orgUpdate.registrationNumber = trimmed ? trimmed : deleteField();
+    }
+    if (input.address !== undefined) {
+      const trimmed = input.address.trim().slice(0, 300);
+      orgUpdate.address = trimmed ? trimmed : deleteField();
+    }
+    if (input.country !== undefined && input.country.trim().length >= 2) {
+      orgUpdate.country = input.country.trim().slice(0, 80);
+    }
+    if (input.currency !== undefined && input.currency.trim().length >= 3) {
+      orgUpdate.currency = input.currency.trim().toUpperCase().slice(0, 8);
+    }
+    if (input.currencySymbol !== undefined && input.currencySymbol.trim().length >= 1) {
+      orgUpdate.currencySymbol = input.currencySymbol.trim().slice(0, 8);
+    }
+    if (input.timezone !== undefined && input.timezone.trim().length >= 2) {
+      orgUpdate.timezone = input.timezone.trim().slice(0, 80);
+    }
+    if (input.defaultTaxRateBps !== undefined) {
+      orgUpdate.defaultTaxRateBps = Math.max(
+        0,
+        Math.min(5000, Math.round(input.defaultTaxRateBps))
+      );
+    }
+    if (input.taxLabel !== undefined) {
+      const trimmed = input.taxLabel.trim().slice(0, 40);
+      orgUpdate.taxLabel = trimmed ? trimmed : deleteField();
+    }
+    if (input.allowNegativeInventory !== undefined) {
+      orgUpdate.allowNegativeInventory = Boolean(input.allowNegativeInventory);
+    }
+    if (input.status !== undefined) {
+      orgUpdate.status = input.status;
+    }
+    batch.update(orgRef, orgUpdate);
+  }
+
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `tenants/${tenantId}`);
+  }
+
+  await writeClientPlatformAuditLog({
+    targetTenantId: tenantId,
+    action: 'platform.tenant_edited',
+    resourceType: 'tenant',
+    resourceId: tenantId,
+    details: `Updated tenant details (${Object.keys(input).join(', ')})`,
+  });
+}
+
+export async function adminCleanTenantData(params: {
+  tenantId: string;
+  scope: TenantCleanScope;
+  confirmText: string;
+}): Promise<CleanOperationResult> {
+  try {
+    return await apiRequest<CleanOperationResult>(
+      `/api/platform/tenants/${encodeURIComponent(params.tenantId)}/clean-data`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          scope: params.scope,
+          confirmText: params.confirmText,
+        }),
+      }
+    );
+  } catch (err) {
+    if (!isBackendFallbackError(err)) throw err;
+  }
+
+  const collections =
+    params.scope === 'all_data'
+      ? [...TENANT_OPERATIONAL_ORG_COLLECTIONS, ...TENANT_CATALOG_ORG_COLLECTIONS]
+      : [...TENANT_OPERATIONAL_ORG_COLLECTIONS];
+
+  let deletedDocs = 0;
+  let collectionsAffected = 0;
+
+  try {
+    for (const col of collections) {
+      const count = await deleteClientCollectionDocs({
+        collectionName: col,
+        filterField: 'organizationId',
+        filterValue: params.tenantId,
+      });
+      if (count > 0) collectionsAffected += 1;
+      deletedDocs += count;
+    }
+
+    if (params.scope === 'all_data') {
+      const usageRef = doc(db, 'usageTracking', params.tenantId);
+      const usageSnap = await getDoc(usageRef).catch(() => null);
+      if (usageSnap && usageSnap.exists()) {
+        await updateDoc(usageRef, {
+          productCount: 0,
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `tenants/${params.tenantId}/data`);
+  }
+
+  await writeClientPlatformAuditLog({
+    targetTenantId: params.tenantId,
+    action: 'platform.tenant_data_cleaned',
+    resourceType: 'tenant',
+    resourceId: params.tenantId,
+    details: `Cleaned tenant data (${params.scope}) — removed ${deletedDocs} document(s) across ${collectionsAffected} collection(s).`,
+  });
+
+  return { deletedDocs, collectionsAffected };
+}
+
+export async function adminDeleteTenant(
+  tenantId: string
+): Promise<CleanOperationResult> {
+  try {
+    return await apiRequest<CleanOperationResult>(
+      `/api/platform/tenants/${encodeURIComponent(tenantId)}`,
+      { method: 'DELETE' }
+    );
+  } catch (err) {
+    if (!isBackendFallbackError(err)) throw err;
+  }
+
+  let deletedDocs = 0;
+  let collectionsAffected = 0;
+  let reassignedUsers = 0;
+  let deletedUsers = 0;
+
+  try {
+    for (const col of [
+      ...TENANT_OPERATIONAL_ORG_COLLECTIONS,
+      ...TENANT_CATALOG_ORG_COLLECTIONS,
+      ...TENANT_IDENTITY_ORG_COLLECTIONS,
+    ]) {
+      const count = await deleteClientCollectionDocs({
+        collectionName: col,
+        filterField: 'organizationId',
+        filterValue: tenantId,
+      });
+      if (count > 0) collectionsAffected += 1;
+      deletedDocs += count;
+    }
+
+    for (const col of TENANT_SAAS_TENANTID_COLLECTIONS) {
+      const count = await deleteClientCollectionDocs({
+        collectionName: col,
+        filterField: 'tenantId',
+        filterValue: tenantId,
+      });
+      if (count > 0) collectionsAffected += 1;
+      deletedDocs += count;
+    }
+
+    const usersSnap = await getDocs(
+      query(collection(db, 'users'), where('organizationId', '==', tenantId))
+    );
+    for (const userDoc of usersSnap.docs) {
+      const userData = userDoc.data() as UserProfile;
+      const membershipsSnap = await getDocs(
+        query(collection(db, 'tenantMemberships'), where('uid', '==', userData.uid))
+      );
+      const fallbackMembership = membershipsSnap.docs
+        .map((m) => m.data() as TenantMembership)
+        .find((m) => m.tenantId !== tenantId && m.status === 'active');
+
+      if (fallbackMembership) {
+        await updateDoc(userDoc.ref, {
+          organizationId: fallbackMembership.tenantId,
+          roleId: fallbackMembership.roleId,
+          branchIds: fallbackMembership.branchIds,
+          defaultBranchId: fallbackMembership.defaultBranchId,
+          updatedAt: serverTimestamp(),
+        });
+        reassignedUsers += 1;
+      } else {
+        await deleteDoc(userDoc.ref);
+        deletedUsers += 1;
+        deletedDocs += 1;
+      }
+    }
+
+    for (const col of ['usageTracking', 'organizations', 'tenants']) {
+      const ref = doc(db, col, tenantId);
+      const snap = await getDoc(ref).catch(() => null);
+      if (snap && snap.exists()) {
+        await deleteDoc(ref);
+        deletedDocs += 1;
+        collectionsAffected += 1;
+      }
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `tenants/${tenantId}`);
+  }
+
+  await writeClientPlatformAuditLog({
+    targetTenantId: tenantId,
+    action: 'platform.tenant_deleted',
+    resourceType: 'tenant',
+    resourceId: tenantId,
+    details: `Permanently deleted tenant ${tenantId} (${deletedDocs} docs removed, ${reassignedUsers} users reassigned, ${deletedUsers} users removed).`,
+  });
+
+  return {
+    deletedDocs,
+    reassignedUsers,
+    deletedUsers,
+    collectionsAffected,
+  };
+}
+
+export async function adminFetchDatabaseStats(): Promise<DatabaseStatsResult> {
+  try {
+    const res = await apiRequest<{ stats: DatabaseStatsResult }>(
+      '/api/platform/database/stats'
+    );
+    return res.stats;
+  } catch (err) {
+    if (!isBackendFallbackError(err)) throw err;
+  }
+
+  const [
+    tenantsSnap,
+    orgsSnap,
+    usersSnap,
+    productsSnap,
+    salesSnap,
+    auditSnap,
+    platformAuditSnap,
+    subsSnap,
+  ] = await Promise.all([
+    getDocs(collection(db, 'tenants')).catch(() => null),
+    getCountFromServer(collection(db, 'organizations')).catch(() => null),
+    getCountFromServer(collection(db, 'users')).catch(() => null),
+    getDocs(collection(db, 'products')).catch(() => null),
+    getDocs(collection(db, 'sales')).catch(() => null),
+    getCountFromServer(collection(db, 'auditLogs')).catch(() => null),
+    getCountFromServer(collection(db, 'platformAuditLogs')).catch(() => null),
+    getDocs(collection(db, 'subscriptions')).catch(() => null),
+  ]);
+
+  const validOrgIds = new Set(tenantsSnap ? tenantsSnap.docs.map((d) => d.id) : []);
+  let orphanedDocs = 0;
+  for (const p of productsSnap?.docs || []) {
+    if (!validOrgIds.has(String(p.get('organizationId') || ''))) orphanedDocs += 1;
+  }
+  for (const s of salesSnap?.docs || []) {
+    if (!validOrgIds.has(String(s.get('organizationId') || ''))) orphanedDocs += 1;
+  }
+  for (const sub of subsSnap?.docs || []) {
+    if (!validOrgIds.has(String(sub.get('tenantId') || ''))) orphanedDocs += 1;
+  }
+
+  const tenants = tenantsSnap ? tenantsSnap.size : 0;
+  const organizations = orgsSnap ? orgsSnap.data().count : 0;
+  const users = usersSnap ? usersSnap.data().count : 0;
+  const products = productsSnap ? productsSnap.size : 0;
+  const sales = salesSnap ? salesSnap.size : 0;
+  const auditLogs = auditSnap ? auditSnap.data().count : 0;
+  const platformAuditLogs = platformAuditSnap ? platformAuditSnap.data().count : 0;
+  const subsCount = subsSnap ? subsSnap.size : 0;
+
+  return {
+    tenants,
+    organizations,
+    users,
+    products,
+    sales,
+    auditLogs,
+    platformAuditLogs,
+    orphanedDocs,
+    totalEstimatedDocs:
+      tenants +
+      organizations +
+      users +
+      products +
+      sales +
+      auditLogs +
+      platformAuditLogs +
+      subsCount,
+  };
+}
+
+export async function adminCleanDatabase(params: {
+  mode: DatabaseCleanMode;
+  preserveTenantId?: string;
+  confirmPhrase: string;
+}): Promise<CleanOperationResult> {
+  try {
+    return await apiRequest<CleanOperationResult>('/api/platform/database/clean', {
+      method: 'POST',
+      body: JSON.stringify(params),
+    });
+  } catch (err) {
+    if (!isBackendFallbackError(err)) throw err;
+  }
+
+  let deletedDocs = 0;
+  let collectionsAffected = 0;
+  const { mode, preserveTenantId } = params;
+
+  try {
+    if (mode === 'orphans_and_stale') {
+      const [tenantsSnap, orgsSnap] = await Promise.all([
+        getDocs(collection(db, 'tenants')),
+        getDocs(collection(db, 'organizations')),
+      ]);
+      const validIds = new Set<string>([
+        ...tenantsSnap.docs.map((d) => d.id),
+        ...orgsSnap.docs.map((d) => d.id),
+      ]);
+
+      for (const col of [
+        ...TENANT_OPERATIONAL_ORG_COLLECTIONS,
+        ...TENANT_CATALOG_ORG_COLLECTIONS,
+        ...TENANT_IDENTITY_ORG_COLLECTIONS,
+      ]) {
+        const snap = await getDocs(collection(db, col));
+        const orphanDocs = snap.docs.filter(
+          (d) => !validIds.has(String(d.get('organizationId') || ''))
+        );
+        if (orphanDocs.length > 0) {
+          const subColName = PARENT_SUBCOLLECTIONS[col];
+          if (subColName) {
+            for (const parentDoc of orphanDocs) {
+              const subSnap = await getDocs(
+                collection(db, col, parentDoc.id, subColName)
+              );
+              deletedDocs += await commitClientDeletes(
+                subSnap.docs.map((sd) => sd.ref)
+              );
+            }
+          }
+          deletedDocs += await commitClientDeletes(orphanDocs.map((d) => d.ref));
+          collectionsAffected += 1;
+        }
+      }
+
+      for (const col of TENANT_SAAS_TENANTID_COLLECTIONS) {
+        const snap = await getDocs(collection(db, col));
+        const orphanRefs = snap.docs
+          .filter((d) => !validIds.has(String(d.get('tenantId') || '')))
+          .map((d) => d.ref);
+        if (orphanRefs.length > 0) {
+          deletedDocs += await commitClientDeletes(orphanRefs);
+          collectionsAffected += 1;
+        }
+      }
+
+      for (const col of ['idempotencyKeys', 'notifications', 'webhookDeliveries']) {
+        const removed = await deleteClientCollectionDocs({ collectionName: col });
+        if (removed > 0) {
+          deletedDocs += removed;
+          collectionsAffected += 1;
+        }
+      }
+    } else if (mode === 'operational_all_tenants') {
+      for (const col of TENANT_OPERATIONAL_ORG_COLLECTIONS) {
+        const removed = await deleteClientCollectionDocs({
+          collectionName: col,
+          preserveTenantId,
+          tenantScopeField: 'organizationId',
+        });
+        if (removed > 0) {
+          deletedDocs += removed;
+          collectionsAffected += 1;
+        }
+      }
+    } else if (mode === 'full_wipe') {
+      for (const col of [
+        ...TENANT_OPERATIONAL_ORG_COLLECTIONS,
+        ...TENANT_CATALOG_ORG_COLLECTIONS,
+        ...TENANT_IDENTITY_ORG_COLLECTIONS,
+      ]) {
+        const removed = await deleteClientCollectionDocs({
+          collectionName: col,
+          preserveTenantId,
+          tenantScopeField: 'organizationId',
+        });
+        if (removed > 0) {
+          deletedDocs += removed;
+          collectionsAffected += 1;
+        }
+      }
+
+      for (const col of TENANT_SAAS_TENANTID_COLLECTIONS) {
+        const removed = await deleteClientCollectionDocs({
+          collectionName: col,
+          preserveTenantId,
+          tenantScopeField: 'tenantId',
+        });
+        if (removed > 0) {
+          deletedDocs += removed;
+          collectionsAffected += 1;
+        }
+      }
+
+      for (const col of [
+        'usageTracking',
+        'organizations',
+        'tenants',
+        'users',
+        'platformAuditLogs',
+      ]) {
+        const snap = await getDocs(collection(db, col));
+        const refs = snap.docs
+          .filter((d) => {
+            if (!preserveTenantId) return true;
+            const data = d.data() as Record<string, unknown>;
+            if (col === 'users') {
+              return data.organizationId !== preserveTenantId;
+            }
+            return (
+              d.id !== preserveTenantId &&
+              data.tenantId !== preserveTenantId &&
+              data.organizationId !== preserveTenantId
+            );
+          })
+          .map((d) => d.ref);
+        if (refs.length > 0) {
+          deletedDocs += await commitClientDeletes(refs);
+          collectionsAffected += 1;
+        }
+      }
+    }
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `database/${mode}`);
+  }
+
+  await writeClientPlatformAuditLog({
+    targetTenantId: preserveTenantId,
+    action: 'platform.database_cleaned',
+    resourceType: 'database',
+    resourceId: mode,
+    details: `Database clean (${mode}${preserveTenantId ? `, preserved ${preserveTenantId}` : ''}) removed ${deletedDocs} document(s) across ${collectionsAffected} collection(s).`,
+  });
+
+  return {
+    deletedDocs,
+    collectionsAffected,
+    ...(preserveTenantId ? { preservedTenantId: preserveTenantId } : {}),
+  };
+}
+

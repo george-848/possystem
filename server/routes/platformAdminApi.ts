@@ -32,13 +32,24 @@ import {
 } from '../services/entitlementServer.ts';
 import {
   AdminAssignPlanSchema,
+  AdminDatabaseCleanSchema,
   AdminOverrideCreateSchema,
   AdminPlanUpdateSchema,
+  AdminTenantCleanSchema,
   AdminTenantCreateSchema,
   AdminTenantStatusSchema,
+  AdminTenantUpdateSchema,
   AdminTicketUpdateSchema,
   PlanIdSchema,
 } from '../validation/schemas.ts';
+import {
+  PARENT_SUBCOLLECTIONS,
+  TENANT_CATALOG_ORG_COLLECTIONS,
+  TENANT_IDENTITY_ORG_COLLECTIONS,
+  TENANT_OPERATIONAL_ORG_COLLECTIONS,
+  TENANT_SAAS_TENANTID_COLLECTIONS,
+} from '../../src/lib/tenantCollections.ts';
+import type { Organization, TenantMembership, UserProfile } from '../../src/types/pos.ts';
 
 export const platformAdminRouter = Router();
 
@@ -943,3 +954,741 @@ platformAdminRouter.post(
     }
   }
 );
+
+async function commitAdminDeletes(
+  refs: FirebaseFirestore.DocumentReference[]
+): Promise<number> {
+  if (!adminDb || refs.length === 0) return 0;
+  let deleted = 0;
+  for (let i = 0; i < refs.length; i += 400) {
+    const chunk = refs.slice(i, i + 400);
+    const batch = adminDb.batch();
+    for (const ref of chunk) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+    deleted += chunk.length;
+  }
+  return deleted;
+}
+
+async function deleteAdminCollectionDocs(params: {
+  collectionName: string;
+  filterField?: string;
+  filterValue?: string;
+  preserveTenantId?: string;
+  tenantScopeField?: string;
+}): Promise<number> {
+  if (!adminDb) return 0;
+  const colRef = adminDb.collection(params.collectionName);
+  const snap =
+    params.filterField && params.filterValue
+      ? await colRef.where(params.filterField, '==', params.filterValue).get()
+      : await colRef.get();
+
+  const targetDocs = snap.docs.filter((d) => {
+    if (!params.preserveTenantId) return true;
+    const data = d.data() as Record<string, unknown>;
+    const scopeVal = params.tenantScopeField ? data[params.tenantScopeField] : undefined;
+    return scopeVal !== params.preserveTenantId && d.id !== params.preserveTenantId;
+  });
+
+  if (targetDocs.length === 0) return 0;
+
+  let deleted = 0;
+  const subColName = PARENT_SUBCOLLECTIONS[params.collectionName];
+  if (subColName) {
+    const subRefs: FirebaseFirestore.DocumentReference[] = [];
+    for (const parentDoc of targetDocs) {
+      const subSnap = await parentDoc.ref.collection(subColName).get();
+      for (const sd of subSnap.docs) {
+        subRefs.push(sd.ref);
+      }
+    }
+    deleted += await commitAdminDeletes(subRefs);
+  }
+
+  deleted += await commitAdminDeletes(targetDocs.map((d) => d.ref));
+  return deleted;
+}
+
+platformAdminRouter.get(
+  '/platform/tenants/:tenantId/inspection',
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: 'Database unavailable.',
+        code: 'admin_sdk_iam_required',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    const tenantIdParsed = PlanIdSchema.safeParse(String(req.params.tenantId || ''));
+    if (!tenantIdParsed.success) {
+      res.status(400).json({ error: 'Invalid tenant ID.', requestId: req.requestId });
+      return;
+    }
+    const tenantId = tenantIdParsed.data;
+
+    try {
+      const [tenantSnap, orgSnap] = await Promise.all([
+        adminDb.collection('tenants').doc(tenantId).get(),
+        adminDb.collection('organizations').doc(tenantId).get(),
+      ]);
+
+      const breakdown: Record<string, number> = {};
+      let operational = 0;
+      let catalog = 0;
+      let identity = 0;
+      let saas = 0;
+
+      const countGroup = async (
+        cols: readonly string[],
+        field: string
+      ): Promise<number> => {
+        let sum = 0;
+        const snaps = await Promise.all(
+          cols.map(async (c) => ({
+            col: c,
+            snap: await adminDb!.collection(c).where(field, '==', tenantId).count().get(),
+          }))
+        );
+        for (const item of snaps) {
+          const count = item.snap.data().count;
+          if (count > 0) breakdown[item.col] = count;
+          sum += count;
+        }
+        return sum;
+      };
+
+      const [opCount, catCount, idCount, saasCount, usersSnap] = await Promise.all([
+        countGroup(TENANT_OPERATIONAL_ORG_COLLECTIONS, 'organizationId'),
+        countGroup(TENANT_CATALOG_ORG_COLLECTIONS, 'organizationId'),
+        countGroup(TENANT_IDENTITY_ORG_COLLECTIONS, 'organizationId'),
+        countGroup(TENANT_SAAS_TENANTID_COLLECTIONS, 'tenantId'),
+        adminDb.collection('users').where('organizationId', '==', tenantId).count().get(),
+      ]);
+
+      operational = opCount;
+      catalog = catCount;
+      identity = idCount;
+      saas = saasCount;
+      const users = usersSnap.data().count;
+      if (users > 0) breakdown.users = users;
+
+      res.json({
+        tenant: tenantSnap.exists ? (tenantSnap.data() as Tenant) : null,
+        organization: orgSnap.exists ? (orgSnap.data() as Organization) : null,
+        counts: {
+          operational,
+          catalog,
+          identity,
+          saas,
+          users,
+          total: operational + catalog + identity + saas + users,
+          breakdown,
+        },
+        requestId: req.requestId,
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: 'Unable to inspect tenant records.',
+        code: isAdminFirestorePermissionError(err) ? 'admin_sdk_iam_required' : 'inspect_error',
+        requestId: req.requestId,
+      });
+    }
+  }
+);
+
+const handleTenantEdit = async (req: AuthenticatedRequest, res: Response) => {
+  const parsed = AdminTenantUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: 'Invalid tenant update payload.',
+      issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+      requestId: req.requestId,
+    });
+    return;
+  }
+
+  if (!adminDb || !req.platformAdmin) {
+    res.status(503).json({
+      error: 'Database unavailable.',
+      code: 'admin_sdk_iam_required',
+      requestId: req.requestId,
+    });
+    return;
+  }
+
+  const tenantIdParsed = PlanIdSchema.safeParse(String(req.params.tenantId || ''));
+  if (!tenantIdParsed.success) {
+    res.status(400).json({ error: 'Invalid tenant ID.', requestId: req.requestId });
+    return;
+  }
+  const tenantId = tenantIdParsed.data;
+  const input = parsed.data;
+
+  try {
+    const tenantRef = adminDb.collection('tenants').doc(tenantId);
+    const orgRef = adminDb.collection('organizations').doc(tenantId);
+    const [tenantSnap, orgSnap] = await Promise.all([tenantRef.get(), orgRef.get()]);
+
+    if (!tenantSnap.exists && !orgSnap.exists) {
+      res.status(404).json({ error: 'Tenant not found.', requestId: req.requestId });
+      return;
+    }
+
+    const batch = adminDb.batch();
+
+    if (tenantSnap.exists) {
+      const tenantUpdate: Record<string, unknown> = {
+        updatedAt: FieldValue.serverTimestamp(),
+      };
+      if (input.businessName !== undefined) tenantUpdate.businessName = input.businessName;
+      if (input.ownerEmail !== undefined) tenantUpdate.ownerEmail = input.ownerEmail.toLowerCase();
+      if (input.contactPhone !== undefined) {
+        tenantUpdate.contactPhone = input.contactPhone || FieldValue.delete();
+      }
+      if (input.country !== undefined) tenantUpdate.country = input.country;
+      if (input.currency !== undefined) tenantUpdate.currency = input.currency.toUpperCase();
+      if (input.currencySymbol !== undefined) tenantUpdate.currencySymbol = input.currencySymbol;
+      if (input.status !== undefined) {
+        tenantUpdate.status = input.status;
+        tenantUpdate.suspensionReason =
+          input.status === 'suspended'
+            ? input.suspensionReason || 'Suspended by Platform Administrator.'
+            : FieldValue.delete();
+      } else if (input.suspensionReason !== undefined) {
+        tenantUpdate.suspensionReason = input.suspensionReason || FieldValue.delete();
+      }
+      if (input.deploymentMode !== undefined) tenantUpdate.deploymentMode = input.deploymentMode;
+      if (input.customDomain !== undefined) {
+        tenantUpdate.customDomain = input.customDomain || FieldValue.delete();
+      }
+      if (input.branding !== undefined) {
+        const currentBranding = (tenantSnap.data() as Tenant).branding || {};
+        tenantUpdate.branding = {
+          ...currentBranding,
+          ...(input.branding.primaryColor !== undefined
+            ? { primaryColor: input.branding.primaryColor }
+            : {}),
+          ...(input.branding.logoUrl !== undefined ? { logoUrl: input.branding.logoUrl } : {}),
+          ...(input.branding.receiptTagline !== undefined
+            ? { receiptTagline: input.branding.receiptTagline }
+            : {}),
+        };
+      }
+      batch.update(tenantRef, tenantUpdate);
+    }
+
+    if (orgSnap.exists) {
+      const orgUpdate: Record<string, unknown> = {
+        updatedAt: FieldValue.serverTimestamp(),
+      };
+      if (input.businessName !== undefined) orgUpdate.businessName = input.businessName;
+      if (input.ownerEmail !== undefined) orgUpdate.email = input.ownerEmail.toLowerCase();
+      if (input.contactPhone !== undefined) {
+        orgUpdate.phone = input.contactPhone || FieldValue.delete();
+      }
+      if (input.registrationNumber !== undefined) {
+        orgUpdate.registrationNumber = input.registrationNumber || FieldValue.delete();
+      }
+      if (input.address !== undefined) {
+        orgUpdate.address = input.address || FieldValue.delete();
+      }
+      if (input.country !== undefined) orgUpdate.country = input.country;
+      if (input.currency !== undefined) orgUpdate.currency = input.currency.toUpperCase();
+      if (input.currencySymbol !== undefined) orgUpdate.currencySymbol = input.currencySymbol;
+      if (input.timezone !== undefined) orgUpdate.timezone = input.timezone;
+      if (input.defaultTaxRateBps !== undefined) {
+        orgUpdate.defaultTaxRateBps = input.defaultTaxRateBps;
+      }
+      if (input.taxLabel !== undefined) {
+        orgUpdate.taxLabel = input.taxLabel || FieldValue.delete();
+      }
+      if (input.allowNegativeInventory !== undefined) {
+        orgUpdate.allowNegativeInventory = input.allowNegativeInventory;
+      }
+      if (input.status !== undefined) orgUpdate.status = input.status;
+      batch.update(orgRef, orgUpdate);
+    }
+
+    await batch.commit();
+
+    await writePlatformAuditLog({
+      actorUid: req.platformAdmin.uid,
+      actorEmail: req.platformAdmin.email,
+      targetTenantId: tenantId,
+      action: 'platform.tenant_edited',
+      resourceType: 'tenant',
+      resourceId: tenantId,
+      details: `Updated tenant details (${Object.keys(input).join(', ')})`,
+    });
+
+    res.json({ updated: true, tenantId, requestId: req.requestId });
+  } catch (err) {
+    res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+      error: 'Unable to update tenant details.',
+      code: isAdminFirestorePermissionError(err) ? 'admin_sdk_iam_required' : 'tenant_edit_error',
+      requestId: req.requestId,
+    });
+  }
+};
+
+platformAdminRouter.patch('/platform/tenants/:tenantId', handleTenantEdit);
+platformAdminRouter.post('/platform/tenants/:tenantId/edit', handleTenantEdit);
+
+platformAdminRouter.post(
+  '/platform/tenants/:tenantId/clean-data',
+  async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = AdminTenantCleanSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Invalid tenant clean payload.',
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: 'Database unavailable.',
+        code: 'admin_sdk_iam_required',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    const tenantIdParsed = PlanIdSchema.safeParse(String(req.params.tenantId || ''));
+    if (!tenantIdParsed.success) {
+      res.status(400).json({ error: 'Invalid tenant ID.', requestId: req.requestId });
+      return;
+    }
+    const tenantId = tenantIdParsed.data;
+    const { scope } = parsed.data;
+
+    try {
+      const collections =
+        scope === 'all_data'
+          ? [...TENANT_OPERATIONAL_ORG_COLLECTIONS, ...TENANT_CATALOG_ORG_COLLECTIONS]
+          : [...TENANT_OPERATIONAL_ORG_COLLECTIONS];
+
+      let deletedDocs = 0;
+      let collectionsAffected = 0;
+      for (const col of collections) {
+        const count = await deleteAdminCollectionDocs({
+          collectionName: col,
+          filterField: 'organizationId',
+          filterValue: tenantId,
+        });
+        if (count > 0) collectionsAffected += 1;
+        deletedDocs += count;
+      }
+
+      if (scope === 'all_data') {
+        const usageRef = adminDb.collection('usageTracking').doc(tenantId);
+        const usageSnap = await usageRef.get();
+        if (usageSnap.exists) {
+          await usageRef.update({
+            productCount: 0,
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+        }
+      }
+
+      await writePlatformAuditLog({
+        actorUid: req.platformAdmin.uid,
+        actorEmail: req.platformAdmin.email,
+        targetTenantId: tenantId,
+        action: 'platform.tenant_data_cleaned',
+        resourceType: 'tenant',
+        resourceId: tenantId,
+        details: `Cleaned tenant data (${scope}) — removed ${deletedDocs} document(s) across ${collectionsAffected} collection(s).`,
+      });
+
+      res.json({
+        deletedDocs,
+        collectionsAffected,
+        requestId: req.requestId,
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: 'Unable to clean tenant data.',
+        code: isAdminFirestorePermissionError(err) ? 'admin_sdk_iam_required' : 'tenant_clean_error',
+        requestId: req.requestId,
+      });
+    }
+  }
+);
+
+const handleDeleteTenant = async (req: AuthenticatedRequest, res: Response) => {
+  if (!adminDb || !req.platformAdmin) {
+    res.status(503).json({
+      error: 'Database unavailable.',
+      code: 'admin_sdk_iam_required',
+      requestId: req.requestId,
+    });
+    return;
+  }
+
+  const tenantIdParsed = PlanIdSchema.safeParse(String(req.params.tenantId || ''));
+  if (!tenantIdParsed.success) {
+    res.status(400).json({ error: 'Invalid tenant ID.', requestId: req.requestId });
+    return;
+  }
+  const tenantId = tenantIdParsed.data;
+
+  try {
+    let deletedDocs = 0;
+    let collectionsAffected = 0;
+    let reassignedUsers = 0;
+    let deletedUsers = 0;
+
+    // 1. Delete operational, catalog, identity, and SaaS collections scoped to tenant
+    for (const col of [
+      ...TENANT_OPERATIONAL_ORG_COLLECTIONS,
+      ...TENANT_CATALOG_ORG_COLLECTIONS,
+      ...TENANT_IDENTITY_ORG_COLLECTIONS,
+    ]) {
+      const count = await deleteAdminCollectionDocs({
+        collectionName: col,
+        filterField: 'organizationId',
+        filterValue: tenantId,
+      });
+      if (count > 0) collectionsAffected += 1;
+      deletedDocs += count;
+    }
+
+    for (const col of TENANT_SAAS_TENANTID_COLLECTIONS) {
+      const count = await deleteAdminCollectionDocs({
+        collectionName: col,
+        filterField: 'tenantId',
+        filterValue: tenantId,
+      });
+      if (count > 0) collectionsAffected += 1;
+      deletedDocs += count;
+    }
+
+    // 2. Reassign or remove user profiles whose active organizationId was this tenant
+    const usersSnap = await adminDb
+      .collection('users')
+      .where('organizationId', '==', tenantId)
+      .get();
+
+    for (const userDoc of usersSnap.docs) {
+      const userData = userDoc.data() as UserProfile;
+      const otherMembershipsSnap = await adminDb
+        .collection('tenantMemberships')
+        .where('uid', '==', userData.uid)
+        .get();
+      const fallbackMembership = otherMembershipsSnap.docs
+        .map((m) => m.data() as TenantMembership)
+        .find((m) => m.tenantId !== tenantId && m.status === 'active');
+
+      if (fallbackMembership) {
+        await userDoc.ref.update({
+          organizationId: fallbackMembership.tenantId,
+          roleId: fallbackMembership.roleId,
+          branchIds: fallbackMembership.branchIds,
+          defaultBranchId: fallbackMembership.defaultBranchId,
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        reassignedUsers += 1;
+      } else {
+        await userDoc.ref.delete();
+        deletedUsers += 1;
+        deletedDocs += 1;
+      }
+    }
+
+    // 3. Delete root docs: usageTracking, organizations, tenants
+    const rootRefs = [
+      adminDb.collection('usageTracking').doc(tenantId),
+      adminDb.collection('organizations').doc(tenantId),
+      adminDb.collection('tenants').doc(tenantId),
+    ];
+    for (const r of rootRefs) {
+      const snap = await r.get();
+      if (snap.exists) {
+        await r.delete();
+        deletedDocs += 1;
+        collectionsAffected += 1;
+      }
+    }
+
+    await writePlatformAuditLog({
+      actorUid: req.platformAdmin.uid,
+      actorEmail: req.platformAdmin.email,
+      targetTenantId: tenantId,
+      action: 'platform.tenant_deleted',
+      resourceType: 'tenant',
+      resourceId: tenantId,
+      details: `Permanently deleted tenant ${tenantId} (${deletedDocs} docs removed, ${reassignedUsers} users reassigned, ${deletedUsers} users removed).`,
+    });
+
+    res.json({
+      deletedDocs,
+      reassignedUsers,
+      deletedUsers,
+      collectionsAffected,
+      requestId: req.requestId,
+    });
+  } catch (err) {
+    res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+      error: 'Unable to delete tenant.',
+      code: isAdminFirestorePermissionError(err) ? 'admin_sdk_iam_required' : 'tenant_delete_error',
+      requestId: req.requestId,
+    });
+  }
+};
+
+platformAdminRouter.delete('/platform/tenants/:tenantId', handleDeleteTenant);
+platformAdminRouter.post('/platform/tenants/:tenantId/delete', handleDeleteTenant);
+
+platformAdminRouter.get(
+  '/platform/database/stats',
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: 'Database unavailable.',
+        code: 'admin_sdk_iam_required',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    try {
+      const [
+        tenantsSnap,
+        orgsSnap,
+        usersSnap,
+        productsSnap,
+        salesSnap,
+        auditSnap,
+        platformAuditSnap,
+        subsSnap,
+      ] = await Promise.all([
+        adminDb.collection('tenants').get(),
+        adminDb.collection('organizations').count().get(),
+        adminDb.collection('users').count().get(),
+        adminDb.collection('products').get(),
+        adminDb.collection('sales').get(),
+        adminDb.collection('auditLogs').count().get(),
+        adminDb.collection('platformAuditLogs').count().get(),
+        adminDb.collection('subscriptions').get(),
+      ]);
+
+      const validOrgIds = new Set(tenantsSnap.docs.map((d) => d.id));
+      let orphanedDocs = 0;
+      for (const p of productsSnap.docs) {
+        if (!validOrgIds.has(String(p.get('organizationId') || ''))) orphanedDocs += 1;
+      }
+      for (const s of salesSnap.docs) {
+        if (!validOrgIds.has(String(s.get('organizationId') || ''))) orphanedDocs += 1;
+      }
+      for (const sub of subsSnap.docs) {
+        if (!validOrgIds.has(String(sub.get('tenantId') || ''))) orphanedDocs += 1;
+      }
+
+      const counts = {
+        tenants: tenantsSnap.size,
+        organizations: orgsSnap.data().count,
+        users: usersSnap.data().count,
+        products: productsSnap.size,
+        sales: salesSnap.size,
+        auditLogs: auditSnap.data().count,
+        platformAuditLogs: platformAuditSnap.data().count,
+        orphanedDocs,
+        totalEstimatedDocs:
+          tenantsSnap.size +
+          orgsSnap.data().count +
+          usersSnap.data().count +
+          productsSnap.size +
+          salesSnap.size +
+          auditSnap.data().count +
+          platformAuditSnap.data().count +
+          subsSnap.size,
+      };
+
+      res.json({ stats: counts, requestId: req.requestId });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: 'Unable to load database stats.',
+        code: isAdminFirestorePermissionError(err) ? 'admin_sdk_iam_required' : 'db_stats_error',
+        requestId: req.requestId,
+      });
+    }
+  }
+);
+
+platformAdminRouter.post(
+  '/platform/database/clean',
+  async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = AdminDatabaseCleanSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Invalid database cleanup payload.',
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: 'Database unavailable.',
+        code: 'admin_sdk_iam_required',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    const { mode, preserveTenantId } = parsed.data;
+
+    try {
+      let deletedDocs = 0;
+      let collectionsAffected = 0;
+
+      if (mode === 'orphans_and_stale') {
+        const [tenantsSnap, orgsSnap] = await Promise.all([
+          adminDb.collection('tenants').get(),
+          adminDb.collection('organizations').get(),
+        ]);
+        const validIds = new Set<string>([
+          ...tenantsSnap.docs.map((d) => d.id),
+          ...orgsSnap.docs.map((d) => d.id),
+        ]);
+
+        for (const col of [
+          ...TENANT_OPERATIONAL_ORG_COLLECTIONS,
+          ...TENANT_CATALOG_ORG_COLLECTIONS,
+          ...TENANT_IDENTITY_ORG_COLLECTIONS,
+        ]) {
+          const snap = await adminDb.collection(col).get();
+          const orphanRefs = snap.docs
+            .filter((d) => !validIds.has(String(d.get('organizationId') || '')))
+            .map((d) => d.ref);
+          if (orphanRefs.length > 0) {
+            const subColName = PARENT_SUBCOLLECTIONS[col];
+            if (subColName) {
+              for (const ref of orphanRefs) {
+                const subSnap = await ref.collection(subColName).get();
+                deletedDocs += await commitAdminDeletes(subSnap.docs.map((sd) => sd.ref));
+              }
+            }
+            deletedDocs += await commitAdminDeletes(orphanRefs);
+            collectionsAffected += 1;
+          }
+        }
+
+        for (const col of TENANT_SAAS_TENANTID_COLLECTIONS) {
+          const snap = await adminDb.collection(col).get();
+          const orphanRefs = snap.docs
+            .filter((d) => !validIds.has(String(d.get('tenantId') || '')))
+            .map((d) => d.ref);
+          if (orphanRefs.length > 0) {
+            deletedDocs += await commitAdminDeletes(orphanRefs);
+            collectionsAffected += 1;
+          }
+        }
+
+        for (const col of ['idempotencyKeys', 'notifications', 'webhookDeliveries']) {
+          const removed = await deleteAdminCollectionDocs({ collectionName: col });
+          if (removed > 0) {
+            deletedDocs += removed;
+            collectionsAffected += 1;
+          }
+        }
+      } else if (mode === 'operational_all_tenants') {
+        for (const col of TENANT_OPERATIONAL_ORG_COLLECTIONS) {
+          const removed = await deleteAdminCollectionDocs({
+            collectionName: col,
+            preserveTenantId,
+            tenantScopeField: 'organizationId',
+          });
+          if (removed > 0) {
+            deletedDocs += removed;
+            collectionsAffected += 1;
+          }
+        }
+      } else if (mode === 'full_wipe') {
+        const allOrgScoped = [
+          ...TENANT_OPERATIONAL_ORG_COLLECTIONS,
+          ...TENANT_CATALOG_ORG_COLLECTIONS,
+          ...TENANT_IDENTITY_ORG_COLLECTIONS,
+        ];
+        for (const col of allOrgScoped) {
+          const removed = await deleteAdminCollectionDocs({
+            collectionName: col,
+            preserveTenantId,
+            tenantScopeField: 'organizationId',
+          });
+          if (removed > 0) {
+            deletedDocs += removed;
+            collectionsAffected += 1;
+          }
+        }
+
+        for (const col of TENANT_SAAS_TENANTID_COLLECTIONS) {
+          const removed = await deleteAdminCollectionDocs({
+            collectionName: col,
+            preserveTenantId,
+            tenantScopeField: 'tenantId',
+          });
+          if (removed > 0) {
+            deletedDocs += removed;
+            collectionsAffected += 1;
+          }
+        }
+
+        for (const col of ['usageTracking', 'organizations', 'tenants', 'users', 'platformAuditLogs']) {
+          const snap = await adminDb.collection(col).get();
+          const refs = snap.docs
+            .filter((d) => {
+              if (!preserveTenantId) return true;
+              const data = d.data() as Record<string, unknown>;
+              if (col === 'users') {
+                return data.organizationId !== preserveTenantId;
+              }
+              return (
+                d.id !== preserveTenantId &&
+                data.tenantId !== preserveTenantId &&
+                data.organizationId !== preserveTenantId
+              );
+            })
+            .map((d) => d.ref);
+          if (refs.length > 0) {
+            deletedDocs += await commitAdminDeletes(refs);
+            collectionsAffected += 1;
+          }
+        }
+      }
+
+      await writePlatformAuditLog({
+        actorUid: req.platformAdmin.uid,
+        actorEmail: req.platformAdmin.email,
+        targetTenantId: preserveTenantId,
+        action: 'platform.database_cleaned',
+        resourceType: 'database',
+        resourceId: mode,
+        details: `Database clean (${mode}${preserveTenantId ? `, preserved ${preserveTenantId}` : ''}) removed ${deletedDocs} document(s) across ${collectionsAffected} collection(s).`,
+      });
+
+      res.json({
+        deletedDocs,
+        collectionsAffected,
+        ...(preserveTenantId ? { preservedTenantId: preserveTenantId } : {}),
+        requestId: req.requestId,
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: 'Unable to clean platform database.',
+        code: isAdminFirestorePermissionError(err) ? 'admin_sdk_iam_required' : 'db_clean_error',
+        requestId: req.requestId,
+      });
+    }
+  }
+);
+

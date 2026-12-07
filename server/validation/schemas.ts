@@ -256,6 +256,43 @@ export const AdminTicketUpdateSchema = z.object({
   adminNotes: z.string().trim().max(2000).optional(),
 });
 
+export const AdminTenantUpdateSchema = z.object({
+  businessName: z.string().trim().min(2).max(160).optional(),
+  ownerEmail: z.string().trim().email().max(160).optional(),
+  contactPhone: z.string().trim().max(40).optional(),
+  country: z.string().trim().min(2).max(80).optional(),
+  currency: z.string().trim().min(3).max(8).optional(),
+  currencySymbol: z.string().trim().min(1).max(8).optional(),
+  timezone: z.string().trim().min(2).max(80).optional(),
+  defaultTaxRateBps: z.number().int().min(0).max(5000).optional(),
+  taxLabel: z.string().trim().max(40).optional(),
+  registrationNumber: z.string().trim().max(80).optional(),
+  address: z.string().trim().max(300).optional(),
+  allowNegativeInventory: z.boolean().optional(),
+  status: z.enum(['active', 'suspended']).optional(),
+  suspensionReason: z.string().trim().max(300).optional(),
+  deploymentMode: z.enum(['shared', 'dedicated']).optional(),
+  customDomain: z.string().trim().max(160).optional(),
+  branding: z
+    .object({
+      primaryColor: z.string().trim().max(32).optional(),
+      logoUrl: z.string().trim().max(65536).optional(),
+      receiptTagline: z.string().trim().max(200).optional(),
+    })
+    .optional(),
+});
+
+export const AdminTenantCleanSchema = z.object({
+  scope: z.enum(['operational', 'all_data']),
+  confirmText: z.string().trim().min(1).max(160).optional(),
+});
+
+export const AdminDatabaseCleanSchema = z.object({
+  mode: z.enum(['orphans_and_stale', 'operational_all_tenants', 'full_wipe']),
+  preserveTenantId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  confirmPhrase: z.string().trim().min(1).max(80).optional(),
+});
+
 export const WhatsAppDispatchSchema = z.object({
   organizationId: z.string().min(2).max(128).regex(ID_REGEX),
   recipientPhone: z.string().trim().min(7).max(30),

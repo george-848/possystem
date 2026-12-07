@@ -6,18 +6,22 @@ import {
   CheckCircle2,
   CreditCard,
   Crown,
+  Database,
   History,
   KeyRound,
   LifeBuoy,
   Loader2,
+  Pencil,
   Plus,
   RefreshCw,
   ShieldAlert,
   Sliders,
+  Trash2,
   X,
 } from 'lucide-react';
 import { KpiCard, PageHeader } from '../components/ui/EnterprisePrimitives';
 import { PageSkeleton } from '../components/PageSkeleton';
+import PlatformMaintenancePanel from '../components/PlatformMaintenancePanel';
 import { useAuth } from '../contexts/AuthContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
@@ -60,7 +64,8 @@ type AdminTab =
   | 'overrides'
   | 'payments'
   | 'tickets'
-  | 'audit';
+  | 'audit'
+  | 'maintenance';
 
 function formatLimitInput(value: number | null | undefined): string {
   return value === null || value === undefined ? '' : String(value);
@@ -83,6 +88,10 @@ export default function PlatformAdminPage() {
   const [overview, setOverview] = useState<PlatformOverviewPayload | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [runningSweep, setRunningSweep] = useState(false);
+  const [maintenanceTenantId, setMaintenanceTenantId] = useState('');
+  const [maintenanceFocus, setMaintenanceFocus] = useState<
+    'edit' | 'danger' | 'database' | null
+  >(null);
 
   // Register Tenant Modal
   const [showCreateTenant, setShowCreateTenant] = useState(false);
@@ -162,6 +171,13 @@ export default function PlatformAdminPage() {
         setOverrideForm((prev) =>
           prev.tenantId ? prev : { ...prev, tenantId: safeTenants[0].tenantId }
         );
+        setMaintenanceTenantId((prev) =>
+          prev && safeTenants.some((t) => t.tenantId === prev)
+            ? prev
+            : safeTenants[0].tenantId
+        );
+      } else {
+        setMaintenanceTenantId('');
       }
       const draftMap: Record<
         string,
@@ -562,6 +578,7 @@ export default function PlatformAdminPage() {
             { id: 'payments', label: 'Payments & Expiries', icon: CreditCard },
             { id: 'tickets', label: 'Support Tickets', icon: LifeBuoy },
             { id: 'audit', label: 'Platform Audit Logs', icon: History },
+            { id: 'maintenance', label: 'Tenant & DB Maintenance', icon: Database },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -570,7 +587,10 @@ export default function PlatformAdminPage() {
             <button
               key={item.id}
               type="button"
-              onClick={() => setTab(item.id)}
+              onClick={() => {
+                setTab(item.id);
+                if (item.id === 'maintenance') setMaintenanceFocus(null);
+              }}
               className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                 active
                   ? 'border-[#2563EB] dark:border-blue-400 text-[#2563EB] dark:text-blue-400'
@@ -677,7 +697,19 @@ export default function PlatformAdminPage() {
                           {usage?.branchCount ?? 0} / {usage?.terminalCount ?? 0} /{' '}
                           {usage?.staffCount ?? 0} / {usage?.productCount ?? 0}
                         </td>
-                        <td className="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                        <td className="px-4 py-3 text-right space-x-1.5 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMaintenanceTenantId(tenant.tenantId);
+                              setMaintenanceFocus('edit');
+                              setTab('maintenance');
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-indigo-700 dark:text-indigo-300 transition-colors"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            Edit
+                          </button>
                           <button
                             type="button"
                             onClick={() => openManageSub(tenant)}
@@ -695,6 +727,18 @@ export default function PlatformAdminPage() {
                             }`}
                           >
                             {tenant.status === 'suspended' ? 'Activate' : 'Suspend'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setMaintenanceTenantId(tenant.tenantId);
+                              setMaintenanceFocus('danger');
+                              setTab('maintenance');
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-rose-300 dark:border-rose-800/60 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                            Clean / Delete
                           </button>
                         </td>
                       </tr>
@@ -1413,6 +1457,20 @@ export default function PlatformAdminPage() {
             </table>
           </div>
         </div>
+      )}
+
+      {/* TAB 7: TENANT & DB MAINTENANCE */}
+      {overview && tab === 'maintenance' && (
+        <PlatformMaintenancePanel
+          tenants={overview.tenants || []}
+          selectedTenantId={maintenanceTenantId}
+          onSelectTenantId={(id) => {
+            setMaintenanceTenantId(id);
+            setMaintenanceFocus(null);
+          }}
+          focusSection={maintenanceFocus}
+          onAfterMutation={loadOverview}
+        />
       )}
 
       {/* REGISTER TENANT MODAL */}
