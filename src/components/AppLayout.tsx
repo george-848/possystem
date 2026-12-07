@@ -455,7 +455,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     >
       {/* Navy Brand Header */}
       <div
-        className={`py-4 border-b border-[#1E3352] shrink-0 space-y-3 ${
+        className={`py-4 border-b border-white/10 shrink-0 space-y-3 bg-gradient-to-b from-white/[0.04] to-transparent ${
           collapsed ? 'px-2.5' : 'px-4'
         }`}
       >
@@ -465,7 +465,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Close navigation menu"
-              className="p-1.5 -ml-1 rounded-lg text-slate-300 hover:bg-[#1E3352] hover:text-white transition-colors shrink-0"
+              className="p-1.5 -ml-1 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white border border-transparent hover:border-white/15 transition-colors shrink-0"
             >
               <ArrowLeft className="w-4 h-4" />
             </button>
@@ -473,7 +473,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {safeOrgLogo && !logoError ? (
             <div
               title={organization?.businessName || 'Enterprise POS'}
-              className="w-9 h-9 rounded-lg border border-[#1E3352] bg-white overflow-hidden shrink-0"
+              className="w-9 h-9 rounded-xl border border-white/20 bg-white shadow-sm shadow-black/25 overflow-hidden shrink-0"
             >
               <img
                 src={safeOrgLogo}
@@ -486,9 +486,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           ) : (
             <div
               title={organization?.businessName || 'Enterprise POS'}
-              className="w-9 h-9 rounded-lg bg-[#2563EB] flex items-center justify-center text-white shrink-0"
+              className="group w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] via-[#1D4ED8] to-[#0D9488] border border-blue-300/35 shadow-md shadow-blue-950/60 flex items-center justify-center text-white shrink-0"
             >
-              <Building2 className="w-4 h-4" />
+              <Building2 className="w-4 h-4 enterprise-swing" />
             </div>
           )}
           {!collapsed && (
@@ -496,7 +496,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <p className="text-[14px] font-bold text-white truncate leading-tight">
                 {organization?.businessName || 'Retail POS'}
               </p>
-              <p className="text-[11px] font-medium text-slate-400 truncate mt-0.5">
+              <p className="text-[11px] font-medium text-sky-200/75 truncate mt-0.5">
                 {userRole?.name || 'Operations'}
                 {entitlements && ` · ${entitlements.plan.name}`}
               </p>
@@ -512,10 +512,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 disabled={switchingTenant}
                 value={organization?.organizationId || ''}
                 onChange={(e) => void handleTenantSwitch(e.target.value)}
-                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-medium bg-[#1E3352] border border-white/10 rounded-lg text-slate-100 truncate focus:outline-none focus:border-[#3B82F6]"
+                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-medium bg-[#162844]/90 border border-blue-400/25 hover:border-blue-400/45 rounded-lg text-slate-100 truncate focus:outline-none focus:border-blue-400"
               >
                 {memberships.map((m) => (
-                  <option key={m.membershipId} value={m.tenantId} className="bg-[#14243A] text-white">
+                  <option key={m.membershipId} value={m.tenantId} className="bg-[#0D1B2E] text-white">
                     {m.tenantId === organization?.organizationId
                       ? organization.businessName
                       : m.tenantId}
@@ -531,9 +531,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   navigate('/setup');
                 }}
                 title="Register another retail business"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-[#1E3352] border border-white/10 hover:bg-[#2563EB] rounded-lg shrink-0 whitespace-nowrap transition-colors"
+                className="group inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-gradient-to-r from-[#1D4ED8]/85 to-[#0F766E]/85 hover:from-[#2563EB] hover:to-[#0D9488] border border-blue-300/30 rounded-lg shadow-sm shrink-0 whitespace-nowrap transition-all"
               >
-                <PlusCircle className="w-3 h-3" />
+                <PlusCircle className="w-3 h-3 text-sky-200 enterprise-swing" />
                 {memberships.length <= 1 ? 'New Business' : 'Add'}
               </button>
             )}
@@ -548,13 +548,20 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           return (
             <div key={sectionName}>
               {!collapsed && (
-                <p
-                  className={`px-3 mb-1.5 text-[10px] font-semibold uppercase tracking-[0.09em] ${categoryTheme.sidebarSectionClass}`}
-                >
-                  {sectionName}
-                </p>
+                <div className="px-2.5 mb-1.5 flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${categoryTheme.sidebarSectionDotClass}`}
+                  />
+                  <p
+                    className={`text-[10px] font-bold uppercase tracking-[0.1em] shrink-0 ${categoryTheme.sidebarSectionClass}`}
+                  >
+                    {sectionName}
+                  </p>
+                  <span aria-hidden="true" className="h-px flex-1 bg-white/[0.07]" />
+                </div>
               )}
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 {items.map((item) => {
                   const Icon = item.icon;
                   const reqFeature = ROUTE_FEATURE_REQUIREMENTS[item.to];
@@ -566,12 +573,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       title={collapsed ? `${item.label}${isLocked ? ' (Locked)' : ''}` : undefined}
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
-                        `group relative flex items-center rounded-lg text-[13px] transition-colors whitespace-nowrap ${
+                        `group relative flex items-center rounded-xl text-[13px] transition-all whitespace-nowrap ${
                           collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5'
                         } ${
                           isActive
                             ? 'text-white font-semibold'
-                            : 'font-medium text-slate-300 hover:bg-[#1E3352]/80 hover:text-white'
+                            : 'font-medium text-slate-300/90 hover:bg-white/[0.07] hover:text-white'
                         }`
                       }
                     >
@@ -581,28 +588,26 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                             <motion.span
                               layoutId={isMobileDrawer ? 'navMobileActive' : 'navDesktopActive'}
                               transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                              className="absolute inset-0 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] shadow-sm shadow-blue-950/50 border border-blue-400/25"
+                              className={`absolute inset-0 rounded-xl ${categoryTheme.sidebarActiveBarClass}`}
                             />
                           )}
                           <span
-                            className={`relative z-10 w-6 h-6 rounded-md flex items-center justify-center shrink-0 transition-colors ${
-                              isActive
-                                ? 'bg-white/15 text-white border border-white/15'
-                                : categoryTheme.sidebarChipClass
-                            }`}
+                            className={`relative z-10 w-[26px] h-[26px] rounded-lg flex items-center justify-center shrink-0 transition-all ${
+                              categoryTheme.sidebarChipClass
+                            } ${isActive ? 'ring-2 ring-white/45 scale-[1.04] brightness-110' : 'opacity-95 group-hover:opacity-100'}`}
                           >
                             <Icon
-                              className={`w-3.5 h-3.5 enterprise-swing ${
-                                isActive ? 'text-white' : categoryTheme.sidebarIconClass
-                              }`}
+                              className={`w-3.5 h-3.5 enterprise-swing ${categoryTheme.sidebarIconClass}`}
                             />
                           </span>
                           {!collapsed && <span className="relative z-10 truncate flex-1">{item.label}</span>}
                           {isLocked &&
                             (collapsed ? (
-                              <Lock className="w-2.5 h-2.5 text-amber-400 absolute top-1 right-1 z-10" />
+                              <Lock className="w-2.5 h-2.5 text-amber-300 absolute top-1 right-1 z-10" />
                             ) : (
-                              <Lock className="w-3.5 h-3.5 text-amber-400 shrink-0 relative z-10" />
+                              <span className="relative z-10 inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-500/15 border border-amber-400/30 shrink-0">
+                                <Lock className="w-3 h-3 text-amber-300" />
+                              </span>
                             ))}
                         </>
                       )}
@@ -616,12 +621,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
         {/* Honest Offline Queue Indicator (only shown when offline or queued items exist) */}
         {!collapsed && (!isOnline || queuedOfflineCount > 0) && (
-          <div className="rounded-lg border border-amber-400/30 bg-[#1E3352] p-3 text-xs space-y-1.5">
+          <div className="rounded-xl border border-amber-400/35 bg-gradient-to-br from-amber-500/15 to-[#162844]/90 p-3 text-xs space-y-1.5 shadow-sm">
             <div className="flex items-center gap-2 font-semibold text-amber-300">
               <WifiOff className="w-3.5 h-3.5 shrink-0" />
               <span>{!isOnline ? 'Offline Mode Active' : 'Pending Offline Sync'}</span>
             </div>
-            <p className="text-[11px] text-slate-300 tabular-nums">
+            <p className="text-[11px] text-slate-200/85 tabular-nums">
               {syncingOfflineQueue
                 ? 'Syncing queued receipts...'
                 : `${queuedOfflineCount} queued checkout(s) awaiting sync`}
@@ -632,20 +637,20 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Bottom Profile & Logout Footer */}
       <div
-        className={`py-3 border-t border-[#1E3352] space-y-2 shrink-0 ${
+        className={`py-3 border-t border-white/10 space-y-2 shrink-0 bg-gradient-to-t from-black/20 to-transparent ${
           collapsed ? 'px-2' : 'px-3'
         }`}
       >
         {!collapsed && (
-          <div className="px-2 py-1.5 rounded-lg bg-[#1E3352]/70 flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#2563EB] text-white text-xs font-bold flex items-center justify-center shrink-0">
+          <div className="px-2.5 py-2 rounded-xl bg-gradient-to-r from-[#162844]/90 to-[#112038]/90 border border-white/10 flex items-center gap-2.5 shadow-inner">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#2563EB] to-[#0D9488] border border-blue-300/35 shadow-sm text-white text-xs font-bold flex items-center justify-center shrink-0">
               {userInitials}
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-white truncate">
                 {userProfile?.fullName || 'User'}
               </p>
-              <p className="text-[11px] text-slate-400 truncate">
+              <p className="text-[11px] text-sky-200/75 truncate">
                 {userRole?.name || userProfile?.email}
               </p>
             </div>
@@ -655,11 +660,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={() => void logout()}
           title={collapsed ? 'Sign Out' : undefined}
-          className={`w-full flex items-center rounded-lg text-[13px] font-medium text-slate-300 hover:bg-red-500/15 hover:text-red-300 transition-colors ${
-            collapsed ? 'justify-center py-2 px-0' : 'gap-2.5 px-3 py-2'
+          className={`group w-full flex items-center rounded-xl text-[13px] font-medium text-slate-300 hover:bg-rose-500/15 hover:text-rose-200 border border-transparent hover:border-rose-400/25 transition-all ${
+            collapsed ? 'justify-center py-2 px-0' : 'gap-2.5 px-2.5 py-1.5'
           }`}
         >
-          <LogOut className="w-4 h-4 text-red-400 shrink-0" />
+          <span className="w-[26px] h-[26px] rounded-lg bg-gradient-to-br from-rose-500/25 to-red-600/25 border border-rose-400/30 text-rose-300 group-hover:from-[#DC2626] group-hover:to-[#BE123C] group-hover:text-white group-hover:border-rose-300/40 flex items-center justify-center shrink-0 transition-all">
+            <LogOut className="w-3.5 h-3.5 enterprise-swing" />
+          </span>
           {!collapsed && <span>Sign Out</span>}
         </button>
       </div>
@@ -716,14 +723,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={toggleSidebarCollapse}
-                className="hidden lg:inline-flex p-2 rounded-lg text-[#64748B] dark:text-slate-300 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 hover:text-[#172033] dark:hover:text-white transition-colors"
+                className="hidden lg:inline-flex p-2 rounded-lg text-[#2563EB] dark:text-blue-400 hover:bg-blue-50/80 dark:hover:bg-slate-800 hover:text-[#1D4ED8] dark:hover:text-blue-300 transition-colors"
                 aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
                 title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
               >
                 {sidebarCollapsed ? (
-                  <PanelLeftOpen className="w-4 h-4" />
+                  <PanelLeftOpen className="w-4 h-4 enterprise-swing" />
                 ) : (
-                  <PanelLeftClose className="w-4 h-4" />
+                  <PanelLeftClose className="w-4 h-4 enterprise-swing" />
                 )}
               </button>
 
@@ -752,8 +759,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             {/* Right: Search, Branch Selector, Notifications, Help, Theme, User Profile */}
             <div className="flex items-center gap-2 shrink-0">
               {/* Global Search */}
-              <div className="relative hidden md:block w-48 lg:w-64">
-                <Search className="w-3.5 h-3.5 text-[#64748B] dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div className="relative hidden md:block w-48 lg:w-64 group">
+                <Search className="w-3.5 h-3.5 text-[#2563EB]/80 dark:text-blue-400/80 group-focus-within:text-[#2563EB] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
                 <input
                   type="text"
                   value={searchTerm}
@@ -820,7 +827,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               {hasPermission('sales.create') && !location.pathname.startsWith('/pos') && (
                 <NavLink
                   to="/pos"
-                  className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold whitespace-nowrap transition-colors shadow-xs"
+                  className="hidden xl:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold whitespace-nowrap transition-all shadow-sm shadow-blue-600/25"
                 >
                   <ShoppingCart className="w-3.5 h-3.5 enterprise-swing" />
                   <span>Open POS</span>
@@ -868,7 +875,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     className={`w-4 h-4 enterprise-swing ${
                       unreadCount > 0
                         ? 'text-amber-500 dark:text-amber-400 enterprise-swing-bell'
-                        : 'text-slate-500 dark:text-slate-300'
+                        : 'text-amber-600/85 dark:text-amber-400/80'
                     }`}
                   />
                   {unreadCount > 0 && (

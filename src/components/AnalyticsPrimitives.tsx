@@ -179,6 +179,7 @@ interface RadialArcGaugeProps {
   trackColor?: string;
   size?: number;
   strokeWidth?: number;
+  onDark?: boolean;
 }
 
 export function RadialArcGauge({
@@ -187,6 +188,7 @@ export function RadialArcGauge({
   trackColor,
   size = 110,
   strokeWidth = 10,
+  onDark = false,
 }: RadialArcGaugeProps) {
   const clamped = Math.max(0, Math.min(100, Math.round(percentage)));
   const radius = (size - strokeWidth) / 2;
@@ -241,7 +243,11 @@ export function RadialArcGauge({
         )}
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
-        <span className="text-lg font-bold text-[#172033] dark:text-white font-mono tabular-nums">
+        <span
+          className={`${size < 96 ? 'text-sm' : 'text-lg'} font-bold font-mono tabular-nums ${
+            onDark ? 'text-white' : 'text-[#0F172A] dark:text-white'
+          }`}
+        >
           {clamped}%
         </span>
       </div>
@@ -277,13 +283,14 @@ export function CorporateChartTooltip({
   if (!active || !payload || payload.length === 0) return null;
 
   return (
-    <div className="rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] shadow-lg overflow-hidden text-xs min-w-[168px]">
+    <div className="rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md shadow-xl overflow-hidden text-xs min-w-[184px]">
       {label !== undefined && label !== '' && (
-        <p className="px-3 py-1.5 font-semibold text-[#172033] dark:text-slate-100 bg-[#F8FAFC] dark:bg-slate-800/90 border-b border-[#E2E8F0] dark:border-slate-700 text-[11.5px]">
-          {label}
-        </p>
+        <div className="px-3 py-1.5 font-semibold text-white bg-gradient-to-r from-[#14243A] to-[#1E3352] border-b border-blue-500/25 text-[11.5px] flex items-center justify-between gap-2">
+          <span>{label}</span>
+          <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8]" />
+        </div>
       )}
-      <div className="px-3 py-2 space-y-1">
+      <div className="px-3 py-2.5 space-y-1.5">
         {payload.map((entry, idx) => {
           const rawVal = Number(entry.value ?? 0);
           const keyStr = String(entry.dataKey || '');
@@ -297,14 +304,14 @@ export function CorporateChartTooltip({
 
           return (
             <div key={`${keyStr}_${idx}`} className="flex items-center justify-between gap-4">
-              <span className="inline-flex items-center gap-1.5 text-[#64748B] dark:text-slate-300 truncate max-w-[140px]">
+              <span className="inline-flex items-center gap-2 text-[#475569] dark:text-slate-300 truncate max-w-[145px]">
                 <span
-                  className="w-2 h-2 rounded-full shrink-0"
+                  className="w-2.5 h-2.5 rounded-sm shrink-0 shadow-2xs"
                   style={{ backgroundColor: entry.color || '#2563EB' }}
                 />
-                <span className="truncate">{entry.name || keyStr}</span>
+                <span className="truncate font-medium">{entry.name || keyStr}</span>
               </span>
-              <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-white shrink-0">
+              <span className="font-mono tabular-nums font-bold text-[#0F172A] dark:text-white shrink-0">
                 {formatted}
               </span>
             </div>
@@ -334,7 +341,7 @@ export function AnimatedSegmentedControl<T extends string>({
   layoutId,
 }: AnimatedSegmentedControlProps<T>) {
   return (
-    <div className="inline-flex items-center gap-0.5 p-1 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80">
+    <div className="inline-flex items-center gap-0.5 p-1 rounded-lg bg-[#EDF2F8] dark:bg-[#0B1320] border border-[#CBD5E1] dark:border-slate-700/80 shadow-2xs">
       {options.map((opt) => {
         const active = value === opt.key;
         return (
@@ -344,15 +351,15 @@ export function AnimatedSegmentedControl<T extends string>({
             onClick={() => onChange(opt.key)}
             className={`relative px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
               active
-                ? 'text-[#172033] dark:text-white'
-                : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
+                ? 'text-white'
+                : 'text-[#475569] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
             }`}
           >
             {active && (
               <motion.span
                 layoutId={layoutId}
                 transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                className="absolute inset-0 rounded-md bg-white dark:bg-[#1E3352] shadow-xs border border-[#E2E8F0] dark:border-slate-600/50"
+                className="absolute inset-0 rounded-md bg-gradient-to-r from-[#14243A] to-[#2563EB] shadow-xs"
               />
             )}
             <span className="relative z-10">{opt.label}</span>
@@ -369,6 +376,7 @@ interface ChartCardProps {
   kicker?: string;
   icon?: React.ReactNode;
   rightSlot?: React.ReactNode;
+  footer?: React.ReactNode;
   children: React.ReactNode;
   delay?: number;
   className?: string;
@@ -380,6 +388,7 @@ export function CorporateChartCard({
   kicker,
   icon,
   rightSlot,
+  footer,
   children,
   delay = 0,
   className = '',
@@ -389,18 +398,18 @@ export function CorporateChartCard({
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, delay, ease: CORP_EASE }}
-      className={`group api-glass-card corp-card-hover overflow-hidden flex flex-col ${className}`}
+      className={`group api-glass-card corp-card-hover overflow-hidden flex flex-col h-full ${className}`}
     >
       <div className="api-glass-header-strip px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           {icon}
           <div className="min-w-0">
             {kicker && (
-              <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#64748B] dark:text-slate-400 leading-tight truncate">
+              <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#2563EB] dark:text-blue-400 leading-tight truncate">
                 {kicker}
               </p>
             )}
-            <h3 className="text-[15px] font-semibold text-[#172033] dark:text-white truncate leading-snug">
+            <h3 className="text-[15px] font-bold text-[#0F172A] dark:text-white truncate leading-snug">
               {title}
             </h3>
             {subtitle && (
@@ -412,7 +421,12 @@ export function CorporateChartCard({
         </div>
         {rightSlot && <div className="flex items-center gap-2 shrink-0">{rightSlot}</div>}
       </div>
-      {children}
+      <div className="flex-1 flex flex-col min-h-0">{children}</div>
+      {footer && (
+        <div className="px-4 py-2.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#131924] text-xs">
+          {footer}
+        </div>
+      )}
     </motion.div>
   );
 }

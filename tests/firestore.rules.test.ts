@@ -42,6 +42,11 @@ async function describeSecurityAssertions() {
     rulesText.includes("user.branchIds is list") && rulesText.includes("role.permissions is list"),
     'List type guards in RBAC helpers missing'
   );
+  assert.ok(
+    rulesText.includes("existing().status == 'received'") &&
+      rulesText.includes("incoming().diff(existing()).affectedKeys().hasOnly(['paidMinor', 'updatedAt'])"),
+    'Supplier payment update guard for received purchase orders missing'
+  );
 
   console.log('Security rules structural verification passed against security_spec.md');
 }

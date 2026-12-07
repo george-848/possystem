@@ -368,7 +368,7 @@ export default function PublicShopPage() {
     <div className="min-h-screen bg-[#F4F5F6] dark:bg-[#101214] text-[#0F172A] dark:text-white pb-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 space-y-4">
         {/* Crisp Header */}
-        <header className="api-glass-header px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+        <header className="api-glass-header rounded-2xl px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
           <div className="group flex items-center gap-3 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-teal-500 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
               <ShoppingBag className="w-4 h-4 enterprise-swing" />

@@ -75,6 +75,7 @@ export function ProductImportModal({
     activeBranchId ? [activeBranchId] : branches[0] ? [branches[0].branchId] : []
   );
   const [previewFilter, setPreviewFilter] = useState<PreviewFilter>('all');
+  const [selectedPreviewRow, setSelectedPreviewRow] = useState<number | null>(null);
   const [dragging, setDragging] = useState(false);
 
   const [importing, setImporting] = useState(false);
@@ -776,8 +777,21 @@ export function ProductImportModal({
                             ? r.raw[headers[mapping.sku] || `Column ${mapping.sku + 1}`] || '—'
                             : '—';
 
+                        const isRowActive =
+                          selectedPreviewRow === r.rowNumber || r.errors.length > 0;
                         return (
-                          <tr key={r.rowNumber} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
+                          <tr
+                            key={r.rowNumber}
+                            data-active={isRowActive ? 'true' : undefined}
+                            data-active-tone={
+                              selectedPreviewRow !== r.rowNumber && r.errors.length > 0
+                                ? 'danger'
+                                : undefined
+                            }
+                            aria-selected={selectedPreviewRow === r.rowNumber}
+                            onClick={() => setSelectedPreviewRow(r.rowNumber)}
+                            className="cursor-pointer transition-colors"
+                          >
                             <td className="px-3 py-2 font-mono tabular-nums text-slate-600 dark:text-slate-400">
                               {r.rowNumber}
                             </td>

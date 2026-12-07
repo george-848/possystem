@@ -53,7 +53,7 @@ function SkeletonBlock({
         ? 'bg-[#F0F2F4] dark:bg-[#1E222A] skeleton-shimmer'
         : 'bg-[#E5E7EB]/85 dark:bg-[#262B35] skeleton-shimmer';
 
-  return <div aria-hidden="true" className={`rounded-none ${toneClass} ${className}`} />;
+  return <div aria-hidden="true" className={`rounded-lg ${toneClass} ${className}`} />;
 }
 
 const SIDEBAR_GROUPS = [
@@ -73,14 +73,14 @@ function SidebarSkeleton({ collapsed }: { collapsed: boolean }) {
     >
       {/* Brand Header */}
       <div
-        className={`py-4 border-b border-[#1E3352] space-y-3 shrink-0 ${
+        className={`py-4 border-b border-white/10 space-y-3 shrink-0 ${
           collapsed ? 'px-2.5' : 'px-4'
         }`}
       >
         <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-2.5'}`}>
           <SkeletonBlock
             tone="navy"
-            className="w-9 h-9 rounded-lg shrink-0 border border-white/10"
+            className="w-9 h-9 rounded-xl shrink-0 border border-white/15"
           />
           {!collapsed && (
             <div className="flex-1 min-w-0 space-y-1.5">
@@ -96,18 +96,19 @@ function SidebarSkeleton({ collapsed }: { collapsed: boolean }) {
         {SIDEBAR_GROUPS.map((group, groupIdx) => (
           <div key={groupIdx} className="space-y-1.5">
             {!collapsed && (
-              <div className="px-2.5 mb-2">
+              <div className="px-2.5 mb-2 flex items-center gap-2">
+                <SkeletonBlock tone="navy" className="h-1.5 w-1.5 rounded-full opacity-75" />
                 <SkeletonBlock tone="navy" className="h-2.5 w-20 rounded-sm opacity-60" />
               </div>
             )}
             {Array.from({ length: group.items }).map((_, itemIdx) => (
               <div
                 key={itemIdx}
-                className={`flex items-center rounded-lg ${
+                className={`flex items-center rounded-xl ${
                   collapsed ? 'justify-center py-2' : 'gap-2.5 px-2.5 py-1.5'
-                } ${groupIdx === 0 && itemIdx === 0 ? 'bg-[#2563EB]/25 border border-blue-400/20' : ''}`}
+                } ${groupIdx === 0 && itemIdx === 0 ? 'bg-gradient-to-r from-[#2563EB]/30 to-white/[0.04] border border-blue-400/35' : ''}`}
               >
-                <SkeletonBlock tone="navy" className="w-6 h-6 rounded-md shrink-0" />
+                <SkeletonBlock tone="navy" className="w-[26px] h-[26px] rounded-lg shrink-0" />
                 {!collapsed && (
                   <SkeletonBlock
                     tone="navy"
@@ -124,12 +125,12 @@ function SidebarSkeleton({ collapsed }: { collapsed: boolean }) {
 
       {/* Bottom Profile & Sign Out */}
       <div
-        className={`py-3 border-t border-[#1E3352] space-y-2 shrink-0 ${
+        className={`py-3 border-t border-white/10 space-y-2 shrink-0 ${
           collapsed ? 'px-2' : 'px-3'
         }`}
       >
         {!collapsed && (
-          <div className="px-2 py-1.5 rounded-lg bg-[#1E3352]/65 flex items-center gap-2.5">
+          <div className="px-2.5 py-2 rounded-xl bg-[#162844]/85 border border-white/10 flex items-center gap-2.5">
             <SkeletonBlock tone="navy" className="w-8 h-8 rounded-lg shrink-0" />
             <div className="flex-1 space-y-1.5">
               <SkeletonBlock tone="navy" className="h-3 w-24 rounded-md" />
@@ -139,10 +140,10 @@ function SidebarSkeleton({ collapsed }: { collapsed: boolean }) {
         )}
         <div
           className={`flex items-center ${
-            collapsed ? 'justify-center py-2' : 'gap-2.5 px-3 py-2'
+            collapsed ? 'justify-center py-2' : 'gap-2.5 px-2.5 py-1.5'
           }`}
         >
-          <SkeletonBlock tone="navy" className="w-4 h-4 rounded-sm shrink-0" />
+          <SkeletonBlock tone="navy" className="w-[26px] h-[26px] rounded-lg shrink-0" />
           {!collapsed && <SkeletonBlock tone="navy" className="h-3 w-16 rounded-md" />}
         </div>
       </div>
@@ -248,11 +249,11 @@ function DashboardContentSkeleton() {
             <SkeletonBlock tone="soft" className="h-7 w-32 rounded-lg" />
           </div>
           <div className="p-5 space-y-4">
-            <div className="h-56 rounded-none bg-[#F7F8F9] dark:bg-[#14161A] border border-[#E5E7EB] dark:border-slate-800 p-4 flex items-end justify-between gap-3">
+            <div className="h-56 rounded-xl bg-[#F7F8F9] dark:bg-[#14161A] border border-[#E5E7EB] dark:border-slate-800 p-4 flex items-end justify-between gap-3">
               {[42, 68, 54, 82, 64, 91, 74, 88].map((pct, idx) => (
                 <div key={idx} className="flex-1 flex flex-col items-center gap-2 h-full justify-end">
                   <div className="w-full" style={{ height: `${pct}%` }}>
-                    <SkeletonBlock className="w-full h-full rounded-none" />
+                    <SkeletonBlock className="w-full h-full rounded-t-md" />
                   </div>
                   <SkeletonBlock tone="soft" className="h-2 w-8 rounded-sm" />
                 </div>

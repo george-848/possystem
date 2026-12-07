@@ -25,6 +25,7 @@ export function SalesPage() {
   const [branchFilter, setBranchFilter] = useState('active');
   const [page, setPage] = useState(1);
   const pageSize = 25;
+  const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
   const [selectedSale, setSelectedSale] = useState<Sale | null>(null);
   const [selectedItems, setSelectedItems] = useState<SaleItem[]>([]);
   const [printTarget, setPrintTarget] = useState<{ sale: Sale; items: SaleItem[] } | null>(null);
@@ -193,8 +194,19 @@ export function SalesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
-              {paginatedSales.map((s) => (
-                <tr key={s.saleId} className="hover:bg-[#F5F7FB]/80 dark:hover:bg-slate-800/50 transition-colors">
+              {paginatedSales.map((s) => {
+                const isRowActive =
+                  selectedSale?.saleId === s.saleId ||
+                  printTarget?.sale.saleId === s.saleId ||
+                  selectedSaleId === s.saleId;
+                return (
+                <tr
+                  key={s.saleId}
+                  data-active={isRowActive ? 'true' : undefined}
+                  aria-selected={isRowActive}
+                  onClick={() => setSelectedSaleId(s.saleId)}
+                  className="cursor-pointer transition-colors"
+                >
                   <td className="px-4 py-2.5 font-mono text-xs font-bold text-[#172033] dark:text-white">
                     {s.transactionNumber}
                   </td>
@@ -234,23 +246,24 @@ export function SalesPage() {
                       <button
                         type="button"
                         onClick={() => void handleOpenReceipt(s)}
-                        className="api-pill-btn px-3 py-1 text-xs font-semibold text-[#172033] dark:text-slate-200 cursor-pointer"
+                        className="api-pill-btn px-3 py-1 text-xs font-semibold text-[#0F172A] dark:text-slate-200 cursor-pointer"
                       >
-                        <ReceiptText className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                        <ReceiptText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                         View
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleDirectPrintReceipt(s)}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-xs font-semibold text-white shadow-xs transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-all cursor-pointer"
                       >
-                        <Printer className="w-3.5 h-3.5" />
+                        <Printer className="w-3.5 h-3.5 enterprise-swing" />
                         Print
                       </button>
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
               {filteredSales.length === 0 && (
                 <tr>
                   <td colSpan={9} className="px-4 py-10">

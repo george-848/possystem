@@ -318,7 +318,7 @@ export default function CategoriesPage() {
                           <button
                             type="button"
                             onClick={() => openEditModal(c)}
-                            className="api-pill-btn p-1.5 text-slate-600 dark:text-slate-300"
+                            className="api-pill-btn p-1.5 text-[#2563EB] dark:text-blue-400 cursor-pointer"
                             title="Edit category"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -326,7 +326,11 @@ export default function CategoriesPage() {
                           <button
                             type="button"
                             onClick={() => void handleToggleStatus(c)}
-                            className="api-pill-btn p-1.5 text-slate-600 dark:text-slate-300"
+                            className={`api-pill-btn p-1.5 cursor-pointer ${
+                              c.status === 'active'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-[#0D9488] dark:text-teal-400'
+                            }`}
                             title={c.status === 'active' ? 'Archive category' : 'Restore category'}
                           >
                             {c.status === 'active' ? (
@@ -357,10 +361,10 @@ export default function CategoriesPage() {
                   </div>
                   <Link
                     to={`/products?category=${encodeURIComponent(c.categoryId)}`}
-                    className="inline-flex items-center gap-1 font-semibold text-[#2563EB] dark:text-blue-400 hover:underline whitespace-nowrap"
+                    className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 whitespace-nowrap"
                   >
                     Products
-                    <ArrowRight className="w-3 h-3" />
+                    <ArrowRight className="w-3 h-3 text-[#2563EB] dark:text-blue-400" />
                   </Link>
                 </div>
               </motion.div>

@@ -289,9 +289,9 @@ export default function CustomersPage() {
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] text-white text-xs font-semibold shadow-sm whitespace-nowrap shrink-0 transition-all cursor-pointer"
             >
-              <Plus className="w-4 h-4" />
+              <Plus className="w-4 h-4 enterprise-swing" />
               Register Customer
             </button>
           ) : undefined
@@ -377,12 +377,10 @@ export default function CustomersPage() {
                       return (
                         <tr
                           key={c.customerId}
+                          data-active={isSelected ? 'true' : undefined}
+                          aria-selected={isSelected}
                           onClick={() => setSelectedCustomerId(c.customerId)}
-                          className={`cursor-pointer transition-colors ${
-                            isSelected
-                              ? 'bg-[#2563EB]/8 dark:bg-blue-950/40'
-                              : 'hover:bg-[#F5F7FB]/80 dark:hover:bg-slate-800/50'
-                          }`}
+                          className="cursor-pointer transition-colors"
                         >
                           <td className="py-2.5 px-4">
                             <div className="flex items-center gap-2">

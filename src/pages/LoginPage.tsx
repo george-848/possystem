@@ -247,7 +247,7 @@ export function LoginPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22, ease: CORP_EASE }}
-          className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-none overflow-hidden bg-white dark:bg-[#181B20] border border-[#1E3352] shadow-2xl"
+          className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-2xl overflow-hidden bg-white dark:bg-[#181B20] border border-[#1E3352] shadow-2xl"
         >
           {/* Left Navy Retail Showcase (Desktop) */}
           <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-9 bg-[#14243A] text-white overflow-hidden">
@@ -603,7 +603,7 @@ export function LoginPage() {
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Kwame Mensah"
-                          className="w-full min-h-[40px] pl-10 pr-3.5 py-2 text-sm border border-[#CBD5E1] dark:border-slate-700 rounded-none bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
+                          className="w-full min-h-[40px] pl-10 pr-3.5 py-2 text-sm border border-[#CBD5E1] dark:border-slate-700 rounded-lg bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
                         />
                       </div>
                     </div>
@@ -621,7 +621,7 @@ export function LoginPage() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="owner@company.com"
-                        className="w-full min-h-[40px] pl-10 pr-3.5 py-2 text-sm border border-[#CBD5E1] dark:border-slate-700 rounded-none bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
+                        className="w-full min-h-[40px] pl-10 pr-3.5 py-2 text-sm border border-[#CBD5E1] dark:border-slate-700 rounded-lg bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
                       />
                     </div>
                   </div>
@@ -659,7 +659,7 @@ export function LoginPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full min-h-[40px] pl-10 pr-10 py-2 text-sm border border-[#CBD5E1] dark:border-slate-700 rounded-none bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
+                        className="w-full min-h-[40px] pl-10 pr-10 py-2 text-sm border border-[#CBD5E1] dark:border-slate-700 rounded-lg bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
                       />
                       <button
                         type="button"
@@ -688,7 +688,7 @@ export function LoginPage() {
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           aria-invalid={confirmPassword.length > 0 && password !== confirmPassword}
                           placeholder="Re-enter password"
-                          className={`w-full min-h-[40px] pl-10 pr-10 py-2 text-sm border rounded-none bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:bg-white dark:focus:bg-[#181B20] ${
+                          className={`w-full min-h-[40px] pl-10 pr-10 py-2 text-sm border rounded-lg bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:bg-white dark:focus:bg-[#181B20] ${
                             confirmPassword.length > 0 && password !== confirmPassword
                               ? 'border-[#DC2626] dark:border-red-500 focus:border-[#DC2626]'
                               : confirmPassword.length > 0 && password === confirmPassword

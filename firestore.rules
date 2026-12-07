@@ -1691,15 +1691,30 @@ service cloud.firestore {
         incoming().branchId == existing().branchId &&
         incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time &&
-        existing().status != 'received' &&
         existing().status != 'rejected' &&
         (
-          (hasBranchPermission(existing().organizationId, existing().branchId, 'purchases.approve') &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedBy', 'receivedBy', 'paidMinor', 'landedCostMinor', 'invoiceNumber', 'updatedAt'])) ||
-          (hasBranchPermission(existing().organizationId, existing().branchId, 'purchases.create') &&
-           existing().status in ['draft', 'pending_approval'] &&
-           incoming().status in ['draft', 'pending_approval'] &&
-           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'invoiceNumber', 'paidMinor', 'updatedAt']))
+          (
+            (hasBranchPermission(existing().organizationId, existing().branchId, 'purchases.approve') || isOrgOwner(existing().organizationId)) &&
+            (
+              (
+                existing().status != 'received' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'approvedBy', 'receivedBy', 'paidMinor', 'landedCostMinor', 'invoiceNumber', 'updatedAt'])
+              ) ||
+              (
+                existing().status == 'received' &&
+                incoming().status == 'received' &&
+                incoming().paidMinor >= existing().paidMinor &&
+                incoming().paidMinor <= existing().totalMinor &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['paidMinor', 'updatedAt'])
+              )
+            )
+          ) ||
+          (
+            hasBranchPermission(existing().organizationId, existing().branchId, 'purchases.create') &&
+            existing().status in ['draft', 'pending_approval'] &&
+            incoming().status in ['draft', 'pending_approval'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'invoiceNumber', 'paidMinor', 'updatedAt'])
+          )
         );
       allow delete: if false;
 

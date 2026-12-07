@@ -1682,9 +1682,9 @@ export default function ReportsPage() {
               <button
                 type="button"
                 onClick={() => setPrintOpen(true)}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap shrink-0 transition-colors"
+                className="api-pill-btn h-9 px-3.5 text-xs font-semibold text-[#0F172A] dark:text-slate-100 whitespace-nowrap shrink-0"
               >
-                <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" /> Print
+                <Printer className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" /> Print
               </button>
               {canExport && (
                 <>
@@ -1692,16 +1692,16 @@ export default function ReportsPage() {
                     type="button"
                     disabled={exporting}
                     onClick={() => void handleExportCsv()}
-                    className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap shrink-0 transition-colors disabled:opacity-50"
+                    className="api-pill-btn h-9 px-3.5 text-xs font-semibold text-[#0F172A] dark:text-slate-100 whitespace-nowrap shrink-0 disabled:opacity-50"
                   >
-                    <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" /> Export CSV
+                    <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" /> Export CSV
                   </button>
                   <button
                     type="button"
                     onClick={handleExportPdf}
-                    className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors shadow-xs"
+                    className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-all shadow-sm shadow-blue-600/25"
                   >
-                    <FileText className="w-3.5 h-3.5" /> Export PDF
+                    <FileText className="w-3.5 h-3.5 enterprise-swing" /> Export PDF
                   </button>
                 </>
               )}
@@ -1711,7 +1711,7 @@ export default function ReportsPage() {
       </div>
 
       {/* Unified Tabs & Cross-Application Filter Control Panel */}
-      <div className="no-print bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
+      <div className="no-print api-glass-card overflow-hidden">
         {/* Integrated Underline Tab Bar + Active Window Readout */}
         <div className="bg-[#F5F7FB]/80 dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 px-3">
           <div className="overflow-x-auto flex-1 min-w-0">

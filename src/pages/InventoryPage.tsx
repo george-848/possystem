@@ -79,6 +79,7 @@ export function InventoryPage() {
   const pageSize = 25;
 
   // Stock Adjustment Modal
+  const [selectedStockProductId, setSelectedStockProductId] = useState<string | null>(null);
   const [showAdjust, setShowAdjust] = useState(false);
   const [adjProductId, setAdjProductId] = useState('');
   const [adjType, setAdjType] = useState<StockMovementType>('adjustment_add');
@@ -101,10 +102,12 @@ export function InventoryPage() {
   const [batchAlsoReceive, setBatchAlsoReceive] = useState(true);
   const [savingBatch, setSavingBatch] = useState(false);
   const [writingOffBatchId, setWritingOffBatchId] = useState<string | null>(null);
+  const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
 
   // Bulk Stock Adjustment Modal
   const [showBulkAdjust, setShowBulkAdjust] = useState(false);
   const [bulkRows, setBulkRows] = useState<BulkAdjustRowState[]>([]);
+  const [activeBulkProductId, setActiveBulkProductId] = useState<string | null>(null);
   const [bulkGlobalMode, setBulkGlobalMode] = useState<StockMovementType>('adjustment_add');
   const [bulkReason, setBulkReason] = useState('');
   const [bulkAddProductId, setBulkAddProductId] = useState('');
@@ -115,6 +118,7 @@ export function InventoryPage() {
   const [showStocktakeModal, setShowStocktakeModal] = useState(false);
   const [editingStocktake, setEditingStocktake] = useState<StocktakeSession | null>(null);
   const [stocktakeItems, setStocktakeItems] = useState<StocktakeItem[]>([]);
+  const [activeStocktakeProductId, setActiveStocktakeProductId] = useState<string | null>(null);
   const [stocktakeNotes, setStocktakeNotes] = useState('');
   const [stocktakeScanCode, setStocktakeScanCode] = useState('');
   const [showStocktakeScanner, setShowStocktakeScanner] = useState(false);
@@ -203,10 +207,21 @@ export function InventoryPage() {
     };
   }, [allBranchStockRows]);
 
-  const branchMovements = useMemo(
-    () => stockMovements.filter((m) => m.branchId === activeBranchId),
-    [stockMovements, activeBranchId]
-  );
+  const branchMovements = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return stockMovements.filter((m) => {
+      if (m.branchId !== activeBranchId) return false;
+      if (!q) return true;
+      const prod = productMap.get(m.productId);
+      return (
+        Boolean(prod?.name.toLowerCase().includes(q)) ||
+        Boolean(prod?.sku.toLowerCase().includes(q)) ||
+        (prod?.barcode ? prod.barcode.toLowerCase().includes(q) : false) ||
+        m.movementType.toLowerCase().includes(q) ||
+        (m.reason ? m.reason.toLowerCase().includes(q) : false)
+      );
+    });
+  }, [stockMovements, activeBranchId, search, productMap]);
 
   const paginatedStock = useMemo(() => {
     const start = (stockPage - 1) * pageSize;
@@ -224,7 +239,7 @@ export function InventoryPage() {
 
   React.useEffect(() => {
     setMovementsPage(1);
-  }, [activeBranchId]);
+  }, [search, activeBranchId]);
 
   const branchBatches = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -249,10 +264,22 @@ export function InventoryPage() {
     [stockBatches, activeBranchId]
   );
 
-  const branchStocktakes = useMemo(
-    () => stocktakes.filter((s) => s.branchId === activeBranchId),
-    [stocktakes, activeBranchId]
-  );
+  const branchStocktakes = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return stocktakes.filter((s) => {
+      if (s.branchId !== activeBranchId) return false;
+      if (!q) return true;
+      return (
+        s.stocktakeNumber.toLowerCase().includes(q) ||
+        (s.notes ? s.notes.toLowerCase().includes(q) : false) ||
+        s.items.some(
+          (it) =>
+            it.productName.toLowerCase().includes(q) ||
+            it.sku.toLowerCase().includes(q)
+        )
+      );
+    });
+  }, [stocktakes, activeBranchId, search]);
 
   const stocktakeSummary = useMemo(() => {
     let openCount = 0;
@@ -298,12 +325,14 @@ export function InventoryPage() {
         countedQty: scope === 'empty' ? 0 : row.qty,
       }))
     );
+    setActiveStocktakeProductId(source[0]?.product.productId || null);
     setShowStocktakeModal(true);
   };
 
   const openEditStocktakeModal = (stk: StocktakeSession) => {
     setEditingStocktake(stk);
     setStocktakeItems(stk.items.map((it) => ({ ...it })));
+    setActiveStocktakeProductId(stk.items[0]?.productId || null);
     setStocktakeNotes(stk.notes || '');
     setStocktakeScanCode('');
     setShowStocktakeModal(true);
@@ -358,6 +387,7 @@ export function InventoryPage() {
         ...prev,
       ];
     });
+    setActiveStocktakeProductId(matchedRow.product.productId);
     notify('success', 'Counted +1', `${matchedRow.product.name} (${matchedRow.product.sku})`);
     return true;
   };
@@ -509,6 +539,7 @@ export function InventoryPage() {
   };
 
   const openAdjustFor = (productId: string, reorderLevel: number, storageLocation = '') => {
+    setSelectedStockProductId(productId);
     setAdjProductId(productId);
     setAdjType('adjustment_add');
     setAdjQty('1');
@@ -637,7 +668,9 @@ export function InventoryPage() {
       currentBranchStock.length > 0 ? currentBranchStock : allBranchStockRows;
     const defaultMode: StockMovementType = 'adjustment_add';
     setBulkGlobalMode(defaultMode);
-    setBulkRows(initialSource.slice(0, 25).map((r) => toBulkRowState(r, defaultMode)));
+    const seededRows = initialSource.slice(0, 25).map((r) => toBulkRowState(r, defaultMode));
+    setBulkRows(seededRows);
+    setActiveBulkProductId(seededRows[0]?.productId || null);
     setBulkAddProductId(allBranchStockRows[0]?.product.productId || '');
     setBulkReason('');
     setBulkSearch('');
@@ -682,6 +715,7 @@ export function InventoryPage() {
     const match = allBranchStockRows.find((r) => r.product.productId === targetId);
     if (!match || bulkSelectedIds.has(match.product.productId)) return;
     setBulkRows((prev) => [...prev, toBulkRowState(match, bulkGlobalMode)]);
+    setActiveBulkProductId(match.product.productId);
   };
 
   const handleBulkLoadSubset = (subset: 'low' | 'filtered') => {
@@ -809,9 +843,9 @@ export function InventoryPage() {
                 type="button"
                 onClick={handleExportCsv}
                 title={`Export ${currentBranchStock.length} filtered inventory item(s) as CSV`}
-                className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-white whitespace-nowrap"
+                className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
               >
-                <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
                 Export CSV
               </button>
             )}
@@ -820,9 +854,9 @@ export function InventoryPage() {
                 <button
                   type="button"
                   onClick={openBulkAdjustModal}
-                  className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-white whitespace-nowrap"
+                  className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
                 >
-                  <Layers className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                  <Layers className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                   Bulk Adjust
                 </button>
                 <button
@@ -837,9 +871,9 @@ export function InventoryPage() {
                       );
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/25 transition-all whitespace-nowrap"
                 >
-                  <Plus className="w-3.5 h-3.5" />
+                  <Plus className="w-3.5 h-3.5 enterprise-swing" />
                   Adjust Stock
                 </button>
               </>
@@ -847,6 +881,42 @@ export function InventoryPage() {
           </>
         }
       />
+
+      {/* Global Real-Time Search Bar */}
+      <div className="api-glass-card p-3 flex flex-wrap items-center gap-2.5">
+        <div className="relative flex-1 min-w-[240px]">
+          <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search inventory by product name or SKU (also matches barcode, zone, batch)..."
+            aria-label="Global inventory search by product name or SKU"
+            className="w-full pl-10 pr-9 py-2 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-white placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#172033]"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={() => setSearch('')}
+              aria-label="Clear inventory search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+        <div className="flex items-center gap-2 text-xs font-mono tabular-nums text-[#64748B] dark:text-slate-400 px-1">
+          <span>
+            {tab === 'stock'
+              ? `${currentBranchStock.length} / ${allBranchStockRows.length} SKUs`
+              : tab === 'movements'
+                ? `${branchMovements.length} movements`
+                : tab === 'batches'
+                  ? `${branchBatches.length} batches`
+                  : `${branchStocktakes.length} stocktakes`}
+          </span>
+        </div>
+      </div>
 
       <div className="api-glass-card !rounded-xl p-1.5 overflow-x-auto">
         <nav className="flex items-center gap-1 min-w-max" aria-label="Inventory sections">
@@ -946,16 +1016,10 @@ export function InventoryPage() {
           </div>
 
           <div className="api-glass-card p-3 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search SKU, barcode, product name, or storage zone/bin..."
-                className="w-full pl-9 pr-4 py-2 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-white placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#172033]"
-              />
-            </div>
+            <p className="text-xs text-[#64748B] dark:text-slate-400">
+              Showing <strong className="font-mono tabular-nums text-[#172033] dark:text-white">{currentBranchStock.length}</strong> of{' '}
+              <strong className="font-mono tabular-nums text-[#172033] dark:text-white">{allBranchStockRows.length}</strong> branch SKUs
+            </p>
             <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F5F7FB] dark:bg-slate-800/80 border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold text-[#172033] dark:text-slate-200 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -985,16 +1049,22 @@ export function InventoryPage() {
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                   {paginatedStock.map((row) => {
                     const deficit = Math.max(0, row.reorder - row.qty);
+                    const isStockActive =
+                      (showAdjust && adjProductId === row.product.productId) ||
+                      selectedStockProductId === row.product.productId;
                     return (
                       <tr
                         key={row.product.productId}
-                        className={
-                          row.isOut
-                            ? 'bg-rose-50/50 dark:bg-rose-950/30 hover:bg-rose-50/80 dark:hover:bg-rose-950/50 transition-colors'
-                            : row.isLow
-                              ? 'bg-amber-50/45 dark:bg-amber-950/25 hover:bg-amber-50/75 dark:hover:bg-amber-950/40 transition-colors'
-                              : 'hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors'
-                        }
+                        data-active={isStockActive ? 'true' : undefined}
+                        aria-selected={isStockActive}
+                        onClick={() => setSelectedStockProductId(row.product.productId)}
+                        className={`cursor-pointer transition-colors ${
+                          !isStockActive && row.isOut
+                            ? 'bg-rose-50/50 dark:bg-rose-950/30'
+                            : !isStockActive && row.isLow
+                              ? 'bg-amber-50/45 dark:bg-amber-950/25'
+                              : ''
+                        }`}
                       >
                         <td className="px-4 py-2.5 text-xs font-semibold text-slate-900 dark:text-slate-100">
                           {row.product.name}
@@ -1049,9 +1119,9 @@ export function InventoryPage() {
                                   row.inventory?.storageLocation || ''
                                 )
                               }
-                              className="api-pill-btn px-3 py-1 text-xs font-semibold text-[#172033] dark:text-white whitespace-nowrap"
+                              className="api-pill-btn px-3 py-1 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
                             >
-                              <ArrowDownUp className="w-3 h-3 text-[#2563EB] dark:text-blue-400" />
+                              <ArrowDownUp className="w-3 h-3 text-[#0D9488] dark:text-teal-400" />
                               Adjust
                             </button>
                           ) : (
@@ -1179,23 +1249,16 @@ export function InventoryPage() {
           </div>
 
           <div className="api-glass-card p-3 flex flex-wrap items-center justify-between gap-2.5">
-            <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search batch number, product, SKU, or supplier..."
-                className="w-full pl-9 pr-4 py-2 text-xs bg-white dark:bg-[#172033] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-white placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
+            <p className="text-xs text-[#64748B] dark:text-slate-400">
+              Showing <strong className="font-mono tabular-nums text-[#172033] dark:text-white">{branchBatches.length}</strong> expiry-tracked lot(s) sorted FEFO
+            </p>
             {canAdjust && allBranchStockRows.length > 0 && (
               <button
                 type="button"
                 onClick={openLogBatchModal}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm transition-all whitespace-nowrap cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5" />
+                <Plus className="w-3.5 h-3.5 enterprise-swing" />
                 Log Batch
               </button>
             )}
@@ -1231,8 +1294,16 @@ export function InventoryPage() {
                               ? 'text-indigo-700 dark:text-indigo-400 font-medium'
                               : 'text-emerald-700 dark:text-emerald-400 font-medium';
 
+                    const isBatchActive =
+                      writingOffBatchId === batch.batchId || activeBatchId === batch.batchId;
                     return (
-                      <tr key={batch.batchId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <tr
+                        key={batch.batchId}
+                        data-active={isBatchActive ? 'true' : undefined}
+                        aria-selected={isBatchActive}
+                        onClick={() => setActiveBatchId(batch.batchId)}
+                        className="cursor-pointer transition-colors"
+                      >
                         <td className="px-4 py-2.5">
                           <p className="font-semibold text-slate-900 dark:text-slate-100">
                             {batch.productName}
@@ -1392,8 +1463,16 @@ export function InventoryPage() {
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {branchStocktakes.map((stk) => {
                     const isFinal = stk.status === 'approved' || stk.status === 'rejected';
+                    const isStkActive =
+                      editingStocktake?.stocktakeId === stk.stocktakeId ||
+                      decidingStocktakeId === stk.stocktakeId;
                     return (
-                      <tr key={stk.stocktakeId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <tr
+                        key={stk.stocktakeId}
+                        data-active={isStkActive ? 'true' : undefined}
+                        aria-selected={isStkActive}
+                        className="transition-colors"
+                      >
                         <td className="px-4 py-2.5">
                           <p className="font-mono font-semibold text-slate-900 dark:text-slate-100">
                             {stk.stocktakeNumber}
@@ -1825,15 +1904,18 @@ export function InventoryPage() {
                     const nextQty = computeBulkNextQty(row);
                     const isInvalidNeg = !allowNegativeStock && nextQty < 0;
                     const delta = nextQty - row.currentQty;
+                    const isRowSelected = activeBulkProductId === row.productId;
+                    const isRowActive = isRowSelected || isInvalidNeg;
 
                     return (
                       <tr
                         key={row.productId}
-                        className={
-                          isInvalidNeg
-                            ? 'bg-rose-50/70 dark:bg-rose-950/30'
-                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
-                        }
+                        data-active={isRowActive ? 'true' : undefined}
+                        data-active-tone={isInvalidNeg ? 'danger' : undefined}
+                        aria-selected={isRowSelected}
+                        onClick={() => setActiveBulkProductId(row.productId)}
+                        onFocusCapture={() => setActiveBulkProductId(row.productId)}
+                        className="cursor-pointer transition-colors"
                       >
                         <td className="px-4 py-2.5">
                           <p className="font-semibold text-slate-900 dark:text-slate-100">
@@ -2280,8 +2362,16 @@ export function InventoryPage() {
                       editingStocktake?.status === 'rejected';
                     const varianceQty = it.countedQty - it.expectedQty;
                     const varianceVal = varianceQty * it.unitCostMinor;
+                    const isCountRowActive = activeStocktakeProductId === it.productId;
                     return (
-                      <tr key={it.productId} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <tr
+                        key={it.productId}
+                        data-active={isCountRowActive ? 'true' : undefined}
+                        aria-selected={isCountRowActive}
+                        onClick={() => setActiveStocktakeProductId(it.productId)}
+                        onFocusCapture={() => setActiveStocktakeProductId(it.productId)}
+                        className="cursor-pointer transition-colors"
+                      >
                         <td className="px-4 py-2">
                           <p className="font-semibold text-slate-900 dark:text-slate-100">{it.productName}</p>
                           <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">

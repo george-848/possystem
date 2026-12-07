@@ -202,25 +202,25 @@ export default function AuditLogsPage() {
               type="button"
               onClick={handleExportCsv}
               title={`Export ${filteredLogs.length} filtered audit event(s) as CSV`}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap transition-colors"
+              className="api-pill-btn h-9 px-3.5 text-xs font-semibold text-[#0F172A] dark:text-slate-100 whitespace-nowrap"
             >
-              <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+              <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
               Export CSV
             </button>
             <button
               type="button"
               onClick={handleExportPdf}
               title={`Export ${filteredLogs.length} filtered audit event(s) as PDF`}
-              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/25 transition-all whitespace-nowrap"
             >
-              <FileText className="w-3.5 h-3.5" />
+              <FileText className="w-3.5 h-3.5 enterprise-swing" />
               Export PDF
             </button>
           </div>
         }
       />
 
-      <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-3.5 space-y-3">
+      <div className="api-glass-card p-3.5 space-y-3">
         <div className="flex flex-col lg:flex-row gap-2.5">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />

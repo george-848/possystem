@@ -445,6 +445,9 @@ export async function updatePurchaseWorkflow(params: {
         updates.approvedBy = currentUser.uid;
       }
       if (params.action === 'record_payment' && params.paidMinor !== undefined) {
+        if (!Number.isFinite(params.paidMinor)) {
+          throw new Error('Invalid supplier payment amount.');
+        }
         updates.paidMinor = Math.max(0, Math.round(params.paidMinor));
       }
       await updateDoc(doc(db, 'purchases', params.purchaseId), updates);

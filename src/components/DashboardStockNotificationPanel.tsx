@@ -175,11 +175,11 @@ export function DashboardStockNotificationPanel({
     return (
       <div className="api-glass-card px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3 text-xs">
-          <span className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200 dark:bg-emerald-950/60 dark:border-emerald-800/60 text-[#16A34A] dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <CheckCircle2 className="w-4 h-4" />
+          <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white shadow-sm shadow-emerald-600/20 flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-4 h-4 enterprise-swing" />
           </span>
           <div>
-            <span className="font-semibold text-[#172033] dark:text-white">
+            <span className="font-semibold text-[#0F172A] dark:text-white">
               Inventory Alerts Clear
             </span>
             <span className="text-[#64748B] dark:text-slate-400 ml-2">
@@ -198,13 +198,13 @@ export function DashboardStockNotificationPanel({
 
   if (alerts.length === 0 && unreadLowStockNotifs.length === 0 && flaggedExpiryBatches.length > 0) {
     return (
-      <div className="api-glass-card !border-amber-200 dark:!border-amber-800/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="api-glass-card !border-amber-300 dark:!border-amber-800/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3 text-xs">
-          <span className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 dark:bg-amber-950/60 dark:border-amber-800/60 text-[#F59E0B] dark:text-amber-400 flex items-center justify-center shrink-0">
-            <CalendarClock className="w-4 h-4" />
+          <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-white shadow-sm shadow-amber-500/20 flex items-center justify-center shrink-0">
+            <CalendarClock className="w-4 h-4 enterprise-swing" />
           </span>
           <div>
-            <span className="font-semibold text-[#172033] dark:text-white">
+            <span className="font-semibold text-[#0F172A] dark:text-white">
               Batch Pre-Expiry Alert
             </span>
             <span className="text-[#64748B] dark:text-slate-300 ml-2 tabular-nums">
@@ -216,9 +216,9 @@ export function DashboardStockNotificationPanel({
         <button
           type="button"
           onClick={() => navigate('/inventory')}
-          className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400"
+          className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white"
         >
-          Inspect Batches <ArrowRight className="w-3.5 h-3.5" />
+          Inspect Batches <ArrowRight className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
         </button>
       </div>
     );
@@ -226,10 +226,10 @@ export function DashboardStockNotificationPanel({
 
   if (isDismissedForCurrentState) {
     return (
-      <div className="api-glass-card !border-amber-200 dark:!border-amber-800/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-3 text-xs text-[#172033] dark:text-slate-100">
-          <span className="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 dark:bg-amber-950/60 dark:border-amber-800/60 text-[#F59E0B] dark:text-amber-400 flex items-center justify-center shrink-0">
-            <Bell className="w-4 h-4" />
+      <div className="api-glass-card !border-amber-300 dark:!border-amber-800/70 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-3 text-xs text-[#0F172A] dark:text-slate-100">
+          <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-white shadow-sm shadow-amber-500/20 flex items-center justify-center shrink-0">
+            <Bell className="w-4 h-4 enterprise-swing" />
           </span>
           <span className="font-medium">
             {alerts.length} low-stock inventory alert(s) snoozed until stock quantities change.
@@ -238,8 +238,9 @@ export function DashboardStockNotificationPanel({
         <button
           type="button"
           onClick={handleRestoreDismissed}
-          className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400"
+          className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white"
         >
+          <Bell className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
           Show Alerts
         </button>
       </div>
@@ -261,10 +262,10 @@ export function DashboardStockNotificationPanel({
       <div className="api-glass-header-strip px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-3 min-w-0">
           <span
-            className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
+            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 shadow-sm ${
               hasOutOfStock
-                ? 'bg-red-50 border-red-200 text-[#DC2626] dark:bg-red-950/60 dark:border-red-800/70 dark:text-red-400'
-                : 'bg-amber-50 border-amber-200 text-[#F59E0B] dark:bg-amber-950/60 dark:border-amber-800/70 dark:text-amber-400'
+                ? 'bg-gradient-to-br from-[#DC2626] to-[#B91C1C] text-white shadow-red-600/25'
+                : 'bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-white shadow-amber-500/25'
             }`}
           >
             <BellRing className="w-4 h-4 enterprise-swing-bell" />
@@ -318,9 +319,9 @@ export function DashboardStockNotificationPanel({
             type="button"
             onClick={handleDismissUntilChange}
             title="Hide banner until stock levels change"
-            className="api-pill-btn px-3 py-1.5 text-xs font-medium text-[#64748B] dark:text-slate-300"
+            className="api-pill-btn px-3 py-1.5 text-xs font-medium text-[#475569] dark:text-slate-300"
           >
-            <EyeOff className="w-3.5 h-3.5" />
+            <EyeOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
             Snooze
           </button>
           <button
@@ -330,12 +331,12 @@ export function DashboardStockNotificationPanel({
           >
             {expanded ? (
               <>
-                <ChevronUp className="w-3.5 h-3.5" />
+                <ChevronUp className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                 Collapse
               </>
             ) : (
               <>
-                <ChevronDown className="w-3.5 h-3.5" />
+                <ChevronDown className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                 View ({alerts.length})
               </>
             )}
@@ -458,10 +459,10 @@ export function DashboardStockNotificationPanel({
                       <button
                         type="button"
                         onClick={() => void handleGoToBranchInventory(alert.branchId)}
-                        className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400 whitespace-nowrap"
+                        className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
                       >
                         Restock
-                        <ArrowRight className="w-3.5 h-3.5" />
+                        <ArrowRight className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
                       </button>
                     )}
                   </div>

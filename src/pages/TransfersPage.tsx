@@ -84,8 +84,10 @@ export default function TransfersPage() {
   const [submitting, setSubmitting] = useState(false);
 
   // Inspect / Receive modal state
+  const [selectedTransferId, setSelectedTransferId] = useState<string | null>(null);
   const [activeTransfer, setActiveTransfer] = useState<StockTransfer | null>(null);
   const [transferItems, setTransferItems] = useState<TransferItem[]>([]);
+  const [activeTransferItemId, setActiveTransferItemId] = useState<string | null>(null);
   const [receiveMode, setReceiveMode] = useState(false);
   const [receiveDestLocation, setReceiveDestLocation] = useState('');
   const [receiptInputs, setReceiptInputs] = useState<
@@ -293,6 +295,7 @@ export default function TransfersPage() {
 
   const openInspectModal = async (trf: StockTransfer, startReceive = false) => {
     if (!organization) return;
+    setSelectedTransferId(trf.transferId);
     setActiveTransfer(trf);
     setReceiveMode(startReceive);
     const dstZones = getBranchStorageLocations(branchesById.get(trf.destinationBranchId));
@@ -301,6 +304,7 @@ export default function TransfersPage() {
     try {
       const items = await fetchTransferItems(trf.transferId, organization.organizationId);
       setTransferItems(items);
+      setActiveTransferItemId(items[0]?.itemId || null);
       const nextInputs: Record<
         string,
         { receivedQuantity: number; damagedQuantity: number; destinationLocation: string }
@@ -326,6 +330,7 @@ export default function TransfersPage() {
     trf: StockTransfer,
     mode: 'dispatch' | 'update_location'
   ) => {
+    setSelectedTransferId(trf.transferId);
     const srcZones = getBranchStorageLocations(branchesById.get(trf.sourceBranchId));
     const dstZones = getBranchStorageLocations(branchesById.get(trf.destinationBranchId));
     setLocationModalTransfer(trf);
@@ -474,6 +479,7 @@ export default function TransfersPage() {
 
   const handleOpenWaybill = async (trf: StockTransfer, loadedItems?: TransferItem[]) => {
     if (!organization) return;
+    setSelectedTransferId(trf.transferId);
     try {
       const items =
         loadedItems || (await fetchTransferItems(trf.transferId, organization.organizationId));
@@ -726,8 +732,18 @@ export default function TransfersPage() {
               ) : (
                 paginatedTransfers.map((trf) => {
                   const route = buildTransferRouteSummary(trf, branchesById);
+                  const isRowActive =
+                    activeTransfer?.transferId === trf.transferId ||
+                    locationModalTransfer?.transferId === trf.transferId ||
+                    selectedTransferId === trf.transferId;
                   return (
-                    <tr key={trf.transferId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors align-top">
+                    <tr
+                      key={trf.transferId}
+                      data-active={isRowActive ? 'true' : undefined}
+                      aria-selected={isRowActive}
+                      onClick={() => setSelectedTransferId(trf.transferId)}
+                      className="cursor-pointer transition-colors align-top"
+                    >
                       <td className="py-3 px-4">
                         <p className="font-mono font-semibold text-[#172033] dark:text-slate-100">
                           {trf.transferNumber}
@@ -791,25 +807,25 @@ export default function TransfersPage() {
                           <button
                             type="button"
                             onClick={() => void openInspectModal(trf, false)}
-                            className="api-pill-btn p-1.5 text-slate-700 dark:text-slate-200"
+                            className="api-pill-btn p-1.5"
                             title="Inspect transfer items & route"
                           >
-                            <Eye className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleOpenWaybill(trf)}
-                            className="api-pill-btn p-1.5 text-slate-700 dark:text-slate-200"
+                            className="api-pill-btn p-1.5"
                             title="Print transfer waybill / manifest"
                           >
-                            <Printer className="w-3.5 h-3.5" />
+                            <Printer className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                           </button>
                           {trf.status === 'draft' && canTransfer && (
                             <button
                               type="button"
                               disabled={submitting}
                               onClick={() => void handleTransition(trf, 'submit')}
-                              className="px-2.5 py-1 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold whitespace-nowrap"
+                              className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 whitespace-nowrap"
                             >
                               Submit
                             </button>
@@ -820,19 +836,19 @@ export default function TransfersPage() {
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => void handleTransition(trf, 'approve')}
-                                className="p-1.5 rounded-xl bg-emerald-600 text-white hover:bg-emerald-700"
+                                className="p-1.5 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white hover:from-emerald-700 hover:to-teal-700 shadow-sm shadow-emerald-600/20"
                                 title="Approve"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <CheckCircle2 className="w-3.5 h-3.5 enterprise-swing" />
                               </button>
                               <button
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => void handleTransition(trf, 'reject')}
-                                className="p-1.5 rounded-xl bg-rose-600 text-white hover:bg-rose-700"
+                                className="p-1.5 rounded-xl bg-gradient-to-br from-rose-600 to-red-600 text-white hover:from-rose-700 hover:to-red-700 shadow-sm shadow-rose-600/20"
                                 title="Reject"
                               >
-                                <XCircle className="w-3.5 h-3.5" />
+                                <XCircle className="w-3.5 h-3.5 enterprise-swing" />
                               </button>
                             </>
                           )}
@@ -841,9 +857,9 @@ export default function TransfersPage() {
                               type="button"
                               disabled={submitting}
                               onClick={() => openLocationModal(trf, 'dispatch')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 whitespace-nowrap"
                             >
-                              <Send className="w-3 h-3" />
+                              <Send className="w-3 h-3 enterprise-swing" />
                               Dispatch
                             </button>
                           )}
@@ -854,19 +870,19 @@ export default function TransfersPage() {
                                   type="button"
                                   disabled={submitting}
                                   onClick={() => openLocationModal(trf, 'update_location')}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-indigo-200 dark:border-indigo-800/70 bg-indigo-50 dark:bg-indigo-950/50 text-[#2563EB] dark:text-blue-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-xs font-medium whitespace-nowrap"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-sky-200 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-xs font-semibold whitespace-nowrap"
                                   title="Update live transit checkpoint & carrier"
                                 >
-                                  <Navigation className="w-3 h-3" />
+                                  <Navigation className="w-3 h-3 text-sky-600 dark:text-sky-400 enterprise-swing" />
                                   Track
                                 </button>
                                 {canAccessBranch(trf.destinationBranchId) && (
                                   <button
                                     type="button"
                                     onClick={() => void openInspectModal(trf, true)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 whitespace-nowrap"
                                   >
-                                    <PackageCheck className="w-3.5 h-3.5" />
+                                    <PackageCheck className="w-3.5 h-3.5 enterprise-swing" />
                                     Receive
                                   </button>
                                 )}
@@ -1515,8 +1531,17 @@ export default function TransfersPage() {
                       const destBranchCode =
                         branchesById.get(activeTransfer.destinationBranchId)?.branchCode ||
                         activeTransfer.destinationBranchId;
+                      const isItemActive = activeTransferItemId === it.itemId;
                       return (
-                        <tr key={it.itemId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
+                        <tr
+                          key={it.itemId}
+                          data-active={isItemActive ? 'true' : undefined}
+                          data-active-tone={isItemActive && receiveMode ? 'teal' : undefined}
+                          aria-selected={isItemActive}
+                          onClick={() => setActiveTransferItemId(it.itemId)}
+                          onFocusCapture={() => setActiveTransferItemId(it.itemId)}
+                          className="cursor-pointer transition-colors"
+                        >
                           <td className="py-2.5 px-3 font-medium text-[#172033] dark:text-slate-100">
                             <div>{it.productName}</div>
                             <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">

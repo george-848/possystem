@@ -71,6 +71,7 @@ export default function PurchasesPage() {
   const [quickSupplierPhone, setQuickSupplierPhone] = useState('');
   const [savingSupplier, setSavingSupplier] = useState(false);
 
+  const [selectedPurchaseId, setSelectedPurchaseId] = useState<string | null>(null);
   const [detailPo, setDetailPo] = useState<Purchase | null>(null);
   const [detailItems, setDetailItems] = useState<PurchaseItem[]>([]);
   const [loadingItems, setLoadingItems] = useState(false);
@@ -334,7 +335,8 @@ export default function PurchasesPage() {
       notify('error', 'Invalid Amount', 'Enter a positive payment amount.');
       return;
     }
-    const nextPaid = Math.min(paymentModalPo.totalMinor, paymentModalPo.paidMinor + addedMinor);
+    const currentPaid = Math.max(0, Math.round(Number(paymentModalPo.paidMinor || 0)));
+    const nextPaid = Math.min(paymentModalPo.totalMinor, currentPaid + addedMinor);
     setSubmitting(true);
     try {
       await updatePurchaseWorkflow({
@@ -494,8 +496,18 @@ export default function PurchasesPage() {
               ) : (
                 paginatedPurchases.map((po) => {
                   const balance = Math.max(0, po.totalMinor - po.paidMinor);
+                  const isRowActive =
+                    detailPo?.purchaseId === po.purchaseId ||
+                    paymentModalPo?.purchaseId === po.purchaseId ||
+                    selectedPurchaseId === po.purchaseId;
                   return (
-                    <tr key={po.purchaseId} className="hover:bg-[#F5F7FB]/80 dark:hover:bg-slate-800/50 transition-colors">
+                    <tr
+                      key={po.purchaseId}
+                      data-active={isRowActive ? 'true' : undefined}
+                      aria-selected={isRowActive}
+                      onClick={() => setSelectedPurchaseId(po.purchaseId)}
+                      className="cursor-pointer transition-colors"
+                    >
                       <td className="py-2.5 px-4">
                         <p className="font-mono font-semibold text-[#172033] dark:text-white">
                           {po.purchaseNumber}
@@ -542,17 +554,17 @@ export default function PurchasesPage() {
                           <button
                             type="button"
                             onClick={() => void openPoDetail(po)}
-                            className="api-pill-btn p-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
+                            className="api-pill-btn p-1.5 cursor-pointer"
                             title="Inspect PO"
                           >
-                            <Eye className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                            <Eye className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                           </button>
                           {po.status === 'draft' && canCreate && (
                             <button
                               type="button"
                               disabled={submitting}
                               onClick={() => void handleWorkflow(po, 'submit')}
-                              className="px-2.5 py-1 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                              className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 whitespace-nowrap shrink-0 transition-all cursor-pointer"
                             >
                               Submit
                             </button>
@@ -563,19 +575,19 @@ export default function PurchasesPage() {
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => void handleWorkflow(po, 'approve')}
-                                className="p-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer"
+                                className="p-1.5 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-sm shadow-emerald-600/20 transition-all cursor-pointer"
                                 title="Approve PO"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <CheckCircle2 className="w-3.5 h-3.5 enterprise-swing" />
                               </button>
                               <button
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => void handleWorkflow(po, 'reject')}
-                                className="p-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-colors cursor-pointer"
+                                className="p-1.5 rounded-xl bg-gradient-to-br from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white shadow-sm shadow-rose-600/20 transition-all cursor-pointer"
                                 title="Reject PO"
                               >
-                                <XCircle className="w-3.5 h-3.5" />
+                                <XCircle className="w-3.5 h-3.5 enterprise-swing" />
                               </button>
                             </>
                           )}
@@ -584,9 +596,9 @@ export default function PurchasesPage() {
                               type="button"
                               disabled={submitting}
                               onClick={() => void handleWorkflow(po, 'receive')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 whitespace-nowrap shrink-0 transition-all cursor-pointer"
                             >
-                              <PackageCheck className="w-3.5 h-3.5" />
+                              <PackageCheck className="w-3.5 h-3.5 enterprise-swing" />
                               Receive Goods
                             </button>
                           )}
@@ -599,7 +611,7 @@ export default function PurchasesPage() {
                                   setPaymentModalPo(po);
                                   setPaymentAmountStr((balance / 100).toFixed(2));
                                 }}
-                                className="api-pill-btn p-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                className="api-pill-btn p-1.5 cursor-pointer"
                                 title="Record supplier payment"
                               >
                                 <Wallet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
