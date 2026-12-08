@@ -95,6 +95,22 @@ export async function updateOrganization(
   }
 }
 
+const ALLOWED_RECEIPT_FIELDS = new Set([
+  'logo',
+  'branchInfo',
+  'receiptHeader',
+  'date',
+  'cashier',
+  'customer',
+  'itemSku',
+  'itemBreakdown',
+  'discount',
+  'tax',
+  'paymentMethod',
+  'returnPolicy',
+  'receiptFooter',
+]);
+
 export async function updateSystemSettings(
   settingId: string,
   organizationId: string,
@@ -102,28 +118,77 @@ export async function updateSystemSettings(
 ): Promise<void> {
   const path = `systemSettings/${settingId}`;
   const payload: Record<string, unknown> = { ...updates };
+  if (updates.receiptHeader !== undefined) {
+    payload.receiptHeader = updates.receiptHeader.trim().slice(0, 300);
+  }
+  if (updates.receiptFooter !== undefined) {
+    payload.receiptFooter = updates.receiptFooter.trim().slice(0, 300);
+  }
+  if (updates.returnPolicy !== undefined) {
+    const cleanPolicy = updates.returnPolicy.trim().slice(0, 400);
+    payload.returnPolicy = cleanPolicy || deleteField();
+  }
+  if (updates.receiptVisibleFields !== undefined) {
+    payload.receiptVisibleFields = updates.receiptVisibleFields
+      .filter((f) => ALLOWED_RECEIPT_FIELDS.has(f))
+      .slice(0, 20);
+  }
+  if (updates.supportedPaymentMethods !== undefined) {
+    const cleanMethods = updates.supportedPaymentMethods
+      .filter((m) => typeof m === 'string' && m.trim().length > 0)
+      .slice(0, 10);
+    payload.supportedPaymentMethods = cleanMethods.length > 0 ? cleanMethods : ['cash'];
+  }
+  if (updates.maxCashierDiscountPct !== undefined) {
+    payload.maxCashierDiscountPct = Math.min(
+      100,
+      Math.max(0, Math.round(Number(updates.maxCashierDiscountPct) || 0))
+    );
+  }
+  if (updates.expenseApprovalLimitMinor !== undefined) {
+    payload.expenseApprovalLimitMinor = Math.max(
+      0,
+      Math.round(Number(updates.expenseApprovalLimitMinor) || 0)
+    );
+  }
+  if (updates.refundWindowDays !== undefined) {
+    payload.refundWindowDays = Math.min(
+      365,
+      Math.max(0, Math.round(Number(updates.refundWindowDays) || 0))
+    );
+  }
+  if (updates.lowStockNotificationsEnabled !== undefined) {
+    payload.lowStockNotificationsEnabled = Boolean(updates.lowStockNotificationsEnabled);
+  }
+  if (updates.taxIncludedInPrice !== undefined) {
+    payload.taxIncludedInPrice = Boolean(updates.taxIncludedInPrice);
+  }
+  if (updates.taxDisplayMode !== undefined) {
+    payload.taxDisplayMode =
+      updates.taxDisplayMode === 'percentage' ? 'percentage' : 'amount';
+  }
   if (updates.whatsappDefaultCountryCode !== undefined) {
-    const cleanCc = updates.whatsappDefaultCountryCode.replace(/\D/g, '').slice(0, 4);
+    const cleanCc = updates.whatsappDefaultCountryCode.replace(/\D/g, '').slice(0, 8);
     payload.whatsappDefaultCountryCode = cleanCc || deleteField();
   }
   if (updates.whatsappReceiptFooter !== undefined) {
     const cleanWaFooter = updates.whatsappReceiptFooter.trim().slice(0, 240);
     payload.whatsappReceiptFooter = cleanWaFooter || deleteField();
   }
-  if (updates.returnPolicy !== undefined && !updates.returnPolicy.trim()) {
-    payload.returnPolicy = deleteField();
-  }
   if (updates.supervisorOverridePinHash !== undefined) {
-    const cleanHash = updates.supervisorOverridePinHash.trim();
+    const cleanHash = updates.supervisorOverridePinHash.trim().slice(0, 128);
     payload.supervisorOverridePinHash = cleanHash || deleteField();
   }
   if (updates.loyaltyEarnRateBps !== undefined) {
-    payload.loyaltyEarnRateBps = Math.min(10000, Math.max(0, Math.round(updates.loyaltyEarnRateBps)));
+    payload.loyaltyEarnRateBps = Math.min(
+      10000,
+      Math.max(0, Math.round(Number(updates.loyaltyEarnRateBps) || 0))
+    );
   }
   if (updates.loyaltyPointValueMinor !== undefined) {
     payload.loyaltyPointValueMinor = Math.min(
       100000,
-      Math.max(0, Math.round(updates.loyaltyPointValueMinor))
+      Math.max(0, Math.round(Number(updates.loyaltyPointValueMinor) || 0))
     );
   }
   if (updates.autoPostAccounting !== undefined) {

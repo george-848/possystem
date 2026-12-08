@@ -34,10 +34,13 @@ interface ArchStage {
 
 export default function SettingsPage() {
   const { organization, systemSettings, hasPermission } = useAuth();
-  const { hasFeature } = useEntitlements();
+  const { hasFeature, entitlements, entitlementsLoading } = useEntitlements();
   const { notify } = useToast();
 
-  const canManage = hasPermission('settings.manage');
+  const isReadOnlySubscription = Boolean(
+    !entitlementsLoading && entitlements && !entitlements.isOperational
+  );
+  const canManage = hasPermission('settings.manage') && !isReadOnlySubscription;
   const loyaltyPlanEnabled = hasFeature('loyalty_credit');
   const accountingPlanEnabled = hasFeature('accounting_hr_assets');
 
@@ -225,14 +228,14 @@ export default function SettingsPage() {
           (systemSettings.taxDisplayMode || 'amount') !== taxDisplayMode)
       ) {
         await updateSystemSettings(systemSettings.settingId, organization.organizationId, {
-          receiptHeader: receiptHeader.trim() || `${businessName.trim() || organization.businessName} Receipt`,
-          receiptFooter: receiptFooter.trim() || 'Thank you for your business.',
-          returnPolicy: returnPolicy.trim() || undefined,
+          receiptHeader: (receiptHeader.trim() || `${businessName.trim() || organization.businessName} Receipt`).slice(0, 300),
+          receiptFooter: (receiptFooter.trim() || 'Thank you for your business.').slice(0, 300),
+          returnPolicy: returnPolicy.trim().slice(0, 400) || undefined,
           receiptVisibleFields,
           supportedPaymentMethods: paymentMethods,
-          maxCashierDiscountPct: Math.max(0, Math.min(100, Number(maxCashierDiscountPct) || 0)),
-          expenseApprovalLimitMinor: Math.max(0, toMinorUnits(expenseApprovalLimitStr)),
-          refundWindowDays: Math.max(0, Math.min(365, Number(refundWindowDays) || 7)),
+          maxCashierDiscountPct: Math.max(0, Math.min(100, Math.round(Number(maxCashierDiscountPct) || 0))),
+          expenseApprovalLimitMinor: Math.max(0, Math.round(toMinorUnits(expenseApprovalLimitStr))),
+          refundWindowDays: Math.max(0, Math.min(365, Math.round(Number(refundWindowDays) || 7))),
           lowStockNotificationsEnabled,
           taxIncludedInPrice,
           taxDisplayMode,
@@ -295,14 +298,14 @@ export default function SettingsPage() {
         : Boolean(systemSettings.autoPostAccounting);
 
       await updateSystemSettings(systemSettings.settingId, organization.organizationId, {
-        receiptHeader: receiptHeader.trim() || `${organization.businessName} Receipt`,
-        receiptFooter: receiptFooter.trim() || 'Thank you for your business.',
-        returnPolicy: returnPolicy.trim() || '',
+        receiptHeader: (receiptHeader.trim() || `${organization.businessName} Receipt`).slice(0, 300),
+        receiptFooter: (receiptFooter.trim() || 'Thank you for your business.').slice(0, 300),
+        returnPolicy: returnPolicy.trim().slice(0, 400) || '',
         receiptVisibleFields,
         supportedPaymentMethods: paymentMethods,
-        maxCashierDiscountPct: Math.max(0, Math.min(100, Number(maxCashierDiscountPct) || 0)),
-        expenseApprovalLimitMinor: Math.max(0, toMinorUnits(expenseApprovalLimitStr)),
-        refundWindowDays: Math.max(0, Math.min(365, Number(refundWindowDays) || 7)),
+        maxCashierDiscountPct: Math.max(0, Math.min(100, Math.round(Number(maxCashierDiscountPct) || 0))),
+        expenseApprovalLimitMinor: Math.max(0, Math.round(toMinorUnits(expenseApprovalLimitStr))),
+        refundWindowDays: Math.max(0, Math.min(365, Math.round(Number(refundWindowDays) || 7))),
         lowStockNotificationsEnabled,
         taxIncludedInPrice,
         taxDisplayMode,
@@ -353,6 +356,12 @@ export default function SettingsPage() {
         subtitle="Manage organization profile, tax & currency rules, receipt policies, and deployment readiness."
         breadcrumb="Administration / Settings"
       />
+
+      {isReadOnlySubscription && (
+        <div className="rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 px-4 py-3 text-xs text-amber-900 dark:text-amber-200">
+          Settings are currently read-only because this workspace subscription is inactive or suspended. Renew or reactivate your plan in Plan &amp; Billing to save changes.
+        </div>
+      )}
 
       <div className="border-b border-[#E2E8F0] dark:border-slate-800 overflow-x-auto">
         <nav className="flex items-center gap-1 min-w-max" aria-label="Settings sections">

@@ -993,9 +993,8 @@ service cloud.firestore {
     // 4. SaaS Platform & Billing Collections
 
     match /tenants/{tenantId} {
-      allow get: if isValidId(tenantId) && isSignedIn() && (isPlatformAdmin() || isTenantMember(tenantId) || isOrgOwner(tenantId));
+      allow get: if isValidId(tenantId) && isSignedIn() && (isTenantMember(tenantId) || isOrgOwner(tenantId));
       allow list: if isSignedIn() && (
-        isPlatformAdmin() ||
         existing().ownerUid == request.auth.uid ||
         (hasUserProfile() && existing().tenantId == currentUser().organizationId)
       );
@@ -1029,12 +1028,10 @@ service cloud.firestore {
 
     match /tenantMemberships/{membershipId} {
       allow get: if isValidCompositeId(membershipId) && isSignedIn() && (
-        isPlatformAdmin() ||
         existing().uid == request.auth.uid ||
         hasPermission(existing().tenantId, 'users.view')
       );
       allow list: if isSignedIn() && (
-        isPlatformAdmin() ||
         existing().uid == request.auth.uid ||
         (hasUserProfile() && existing().tenantId == currentUser().organizationId && hasPermission(existing().tenantId, 'users.view'))
       );
@@ -1082,8 +1079,8 @@ service cloud.firestore {
     }
 
     match /terminals/{terminalId} {
-      allow get: if isValidId(terminalId) && isVerifiedOrProvisionedUser() && (isPlatformAdmin() || isOrgOwner(existing().organizationId) || hasBranchAccess(existing().organizationId, existing().branchId));
-      allow list: if isVerifiedOrProvisionedUser() && (isPlatformAdmin() || (hasUserProfile() && existing().organizationId == currentUser().organizationId));
+      allow get: if isValidId(terminalId) && isVerifiedOrProvisionedUser() && (isOrgOwner(existing().organizationId) || hasBranchAccess(existing().organizationId, existing().branchId));
+      allow list: if isVerifiedOrProvisionedUser() && (hasUserProfile() && existing().organizationId == currentUser().organizationId);
       allow create: if isValidId(terminalId) && isSignedIn() && isValidTerminal(incoming()) &&
         exists(branchPath(incoming().branchId)) &&
         (
@@ -1128,13 +1125,11 @@ service cloud.firestore {
 
     match /subscriptions/{subscriptionId} {
       allow get: if isValidId(subscriptionId) && isVerifiedOrProvisionedUser() && (
-        isPlatformAdmin() ||
         isTenantMember(existing().tenantId) ||
         isOrgOwner(existing().tenantId)
       );
       allow list: if isVerifiedOrProvisionedUser() && (
-        isPlatformAdmin() ||
-        (hasUserProfile() && existing().tenantId == currentUser().organizationId)
+        hasUserProfile() && existing().tenantId == currentUser().organizationId
       );
       allow create: if isValidId(subscriptionId) && isSignedIn() && isValidSubscription(incoming()) &&
         incoming().subscriptionId == subscriptionId &&
@@ -1158,13 +1153,11 @@ service cloud.firestore {
 
     match /subscriptionPayments/{paymentId} {
       allow get: if isValidId(paymentId) && isVerifiedOrProvisionedUser() && (
-        isPlatformAdmin() ||
         hasPermission(existing().tenantId, 'settings.manage') ||
         hasPermission(existing().tenantId, 'reports.view')
       );
       allow list: if isVerifiedOrProvisionedUser() && (
-        isPlatformAdmin() ||
-        (hasUserProfile() && existing().tenantId == currentUser().organizationId)
+        hasUserProfile() && existing().tenantId == currentUser().organizationId
       );
       // Authoritative payment records are written strictly by verified backend webhooks / Admin SDK.
       allow create, update, delete: if false;
@@ -1172,13 +1165,11 @@ service cloud.firestore {
 
     match /usageTracking/{tenantId} {
       allow get: if isValidId(tenantId) && isVerifiedOrProvisionedUser() && (
-        isPlatformAdmin() ||
         isTenantMember(tenantId) ||
         isOrgOwner(tenantId)
       );
       allow list: if isVerifiedOrProvisionedUser() && (
-        isPlatformAdmin() ||
-        (hasUserProfile() && existing().tenantId == currentUser().organizationId)
+        hasUserProfile() && existing().tenantId == currentUser().organizationId
       );
       allow create, update: if isValidId(tenantId) && isSignedIn() && isValidUsageTracking(incoming()) &&
         incoming().tenantId == tenantId &&
@@ -1192,12 +1183,10 @@ service cloud.firestore {
 
     match /featureOverrides/{overrideId} {
       allow get: if isValidId(overrideId) && isVerifiedOrProvisionedUser() && (
-        isPlatformAdmin() ||
         isTenantMember(existing().tenantId)
       );
       allow list: if isVerifiedOrProvisionedUser() && (
-        isPlatformAdmin() ||
-        (hasUserProfile() && existing().tenantId == currentUser().organizationId)
+        hasUserProfile() && existing().tenantId == currentUser().organizationId
       );
       allow create, update: if isValidId(overrideId) && isPlatformAdmin() && isValidFeatureOverride(incoming()) &&
         incoming().overrideId == overrideId &&
@@ -1226,12 +1215,10 @@ service cloud.firestore {
 
     match /supportTickets/{ticketId} {
       allow get: if isValidId(ticketId) && isVerifiedOrProvisionedUser() && (
-        isPlatformAdmin() ||
         isTenantMember(existing().tenantId)
       );
       allow list: if isVerifiedOrProvisionedUser() && (
-        isPlatformAdmin() ||
-        (hasUserProfile() && existing().tenantId == currentUser().organizationId)
+        hasUserProfile() && existing().tenantId == currentUser().organizationId
       );
       allow create: if isValidId(ticketId) && isVerifiedOrProvisionedUser() && isValidSupportTicket(incoming()) &&
         (isPlatformAdmin() || isTenantMember(incoming().tenantId)) &&
@@ -1252,12 +1239,10 @@ service cloud.firestore {
 
     match /organizations/{organizationId} {
       allow get: if isValidId(organizationId) && isSignedIn() && (
-        isPlatformAdmin() ||
         isTenantMember(organizationId) ||
         isOrgOwner(organizationId)
       );
       allow list: if isSignedIn() && (
-        isPlatformAdmin() ||
         existing().ownerUid == request.auth.uid ||
         (hasUserProfile() && existing().organizationId == currentUser().organizationId)
       );
@@ -1271,7 +1256,7 @@ service cloud.firestore {
       allow update: if isValidId(organizationId) && isVerifiedOrProvisionedUser() && isValidOrganization(incoming()) &&
         (
           isPlatformAdmin() ||
-          (isTenantOperational(organizationId) && hasPermission(organizationId, 'settings.manage'))
+          (isTenantOperational(organizationId) && (isOwnerAccount(organizationId) || hasPermission(organizationId, 'settings.manage')))
         ) &&
         incoming().organizationId == existing().organizationId &&
         incoming().ownerUid == existing().ownerUid &&
@@ -1324,13 +1309,11 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isValidId(userId) && isSignedIn() && (
         request.auth.uid == userId ||
-        isPlatformAdmin() ||
         isOwnerAccount(existing().organizationId) ||
         hasPermission(existing().organizationId, 'users.view')
       );
       allow list: if isVerifiedOrProvisionedUser() && (
         existing().uid == request.auth.uid ||
-        isPlatformAdmin() ||
         (hasUserProfile() && existing().organizationId == currentUser().organizationId && (isOwnerAccount(existing().organizationId) || hasPermission(existing().organizationId, 'users.view')))
       );
       allow create: if isSignedIn() && isValidUser(incoming()) &&
@@ -1953,12 +1936,15 @@ service cloud.firestore {
       allow list: if isVerifiedOrProvisionedUser() &&
         hasUserProfile() && existing().organizationId == currentUser().organizationId;
       allow create, update: if isValidId(settingId) && isSignedIn() && isValidSystemSettings(incoming()) &&
+        (resource == null
+          ? incoming().settingId == settingId
+          : (incoming().settingId == existing().settingId && incoming().organizationId == existing().organizationId)
+        ) &&
         (
           isPlatformAdmin() ||
           isBootstrapOrgOwner(incoming().organizationId) ||
-          (isTenantOperational(incoming().organizationId) && hasPermission(incoming().organizationId, 'settings.manage'))
+          (isTenantOperational(incoming().organizationId) && (isOwnerAccount(incoming().organizationId) || hasPermission(incoming().organizationId, 'settings.manage')))
         ) &&
-        incoming().settingId == settingId &&
         incoming().updatedAt == request.time;
       allow delete: if false;
     }
