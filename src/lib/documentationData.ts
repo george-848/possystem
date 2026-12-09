@@ -29,6 +29,13 @@ export interface SnapshotRegion {
   rows?: string[];
 }
 
+export interface SnapshotCalloutPin {
+  stepNumber: number;
+  /** Percentage coordinate (0-100) on the 16:9 app snapshot image */
+  x: number;
+  y: number;
+}
+
 export interface DocChapter {
   id: SnapshotScreenId;
   chapterNumber: string;
@@ -40,6 +47,9 @@ export interface DocChapter {
   ledgerImpact: string;
   steps: DocStep[];
   proTips: string[];
+  snapshotImageUrl: string;
+  snapshotAlt: string;
+  snapshotCallouts: SnapshotCalloutPin[];
   snapshotHeaderTitle: string;
   snapshotHeaderAction: string;
   snapshotRegions: SnapshotRegion[];
@@ -108,6 +118,15 @@ export const DOC_CHAPTERS: DocChapter[] = [
     proTips: [
       'Scanning a pack-specific barcode automatically adds that exact packaging unit (e.g. 6-Pack or 24-Carton).',
       'If internet drops, POS queues checkouts offline and automatically syncs when back online.',
+    ],
+    snapshotImageUrl: '/src/assets/images/snapshot_pos_terminal_1796833557896.jpg',
+    snapshotAlt: 'SkymaxPOS Point of Sale terminal showing barcode scan bar, multi-unit product cards, active cart, and Charge / Pay button',
+    snapshotCallouts: [
+      { stepNumber: 1, x: 24, y: 4 },
+      { stepNumber: 2, x: 30, y: 12 },
+      { stepNumber: 3, x: 21, y: 35 },
+      { stepNumber: 4, x: 82, y: 34 },
+      { stepNumber: 5, x: 86, y: 92 },
     ],
     snapshotHeaderTitle: 'POS Terminal — Main Branch',
     snapshotHeaderAction: 'Active Shift: Open',
@@ -224,6 +243,15 @@ export const DOC_CHAPTERS: DocChapter[] = [
     proTips: [
       'Conversion factors belong to each product individually (1 Carton of Water = 24 BTL; 1 Bag of Sugar = 50 KG).',
       'Catalog validation enforces unique item names case-insensitively across manual forms, duplicates, and Excel/CSV imports.',
+    ],
+    snapshotImageUrl: '/src/assets/images/snapshot_products_uom_1796833559159.jpg',
+    snapshotAlt: 'SkymaxPOS Products & Catalog modal showing classification flags, unique SKU/Base Unit, and packaging conversion table',
+    snapshotCallouts: [
+      { stepNumber: 1, x: 92, y: 6 },
+      { stepNumber: 2, x: 38, y: 29 },
+      { stepNumber: 3, x: 39, y: 40 },
+      { stepNumber: 4, x: 46, y: 60 },
+      { stepNumber: 5, x: 63, y: 82 },
     ],
     snapshotHeaderTitle: 'Register New Catalog / Inventory Item',
     snapshotHeaderAction: 'Manage UOMs (19)',
@@ -344,6 +372,15 @@ export const DOC_CHAPTERS: DocChapter[] = [
       'Receiving 10 Cartons (24 BTL/CTN) automatically adds 240 Bottles to branch inventory.',
       'Use Bulk Adjust in Branch Inventory to enter opening balances for dozens of SKUs at once.',
     ],
+    snapshotImageUrl: '/src/assets/images/snapshot_stock_intake_1796833558817.jpg',
+    snapshotAlt: 'SkymaxPOS Stock Intake and Purchase Order screen showing KPI strip, distributor PO table, landed freight cost box, and Confirm Goods Receipt',
+    snapshotCallouts: [
+      { stepNumber: 1, x: 25, y: 19 },
+      { stepNumber: 2, x: 54, y: 63 },
+      { stepNumber: 3, x: 30, y: 36 },
+      { stepNumber: 4, x: 65, y: 74 },
+      { stepNumber: 5, x: 89, y: 92 },
+    ],
     snapshotHeaderTitle: 'Stock Intake — Branch Inventory & Purchase Orders',
     snapshotHeaderAction: 'New Purchase Order',
     snapshotRegions: [
@@ -458,6 +495,15 @@ export const DOC_CHAPTERS: DocChapter[] = [
     proTips: [
       'Repacking automatically factors in optional packaging materials consumed (e.g. 50 pouches) and repacking labor cost.',
       'You can export the full Stock Ledger at any time to CSV with user, timestamp, and before/after balances.',
+    ],
+    snapshotImageUrl: '/src/assets/images/snapshot_inventory_engine_1796833560026.jpg',
+    snapshotAlt: 'SkymaxPOS Branch Inventory Operations screen showing 6 tabs, Consumables Issuance, Carton Break Conversion, and Audit Ledger',
+    snapshotCallouts: [
+      { stepNumber: 1, x: 20, y: 11 },
+      { stepNumber: 2, x: 35, y: 36 },
+      { stepNumber: 3, x: 75, y: 36 },
+      { stepNumber: 4, x: 56, y: 11 },
+      { stepNumber: 5, x: 42, y: 70 },
     ],
     snapshotHeaderTitle: 'Branch Inventory — 6-Tab Operations Suite',
     snapshotHeaderAction: 'Export Ledger CSV',
@@ -580,6 +626,15 @@ export const DOC_CHAPTERS: DocChapter[] = [
       'Partial receipts are supported — remaining units stay open until fully received or closed.',
       'Print transfer waybills from the inspection modal using the Print Waybill button.',
     ],
+    snapshotImageUrl: '/src/assets/images/snapshot_stock_transfers_1796833561353.jpg',
+    snapshotAlt: 'SkymaxPOS Inter-Branch Stock Transfers screen showing status stepper, route header, line items, and Confirm Receipt button',
+    snapshotCallouts: [
+      { stepNumber: 1, x: 74, y: 18 },
+      { stepNumber: 2, x: 42, y: 50 },
+      { stepNumber: 3, x: 32, y: 20 },
+      { stepNumber: 4, x: 44, y: 20 },
+      { stepNumber: 5, x: 79, y: 94 },
+    ],
     snapshotHeaderTitle: 'Inter-Branch Stock Transfers — Accra -> Kumasi',
     snapshotHeaderAction: 'New Transfer Request',
     snapshotRegions: [
@@ -696,6 +751,15 @@ export const DOC_CHAPTERS: DocChapter[] = [
       'Sale Deduction Recipes let restaurants or bakeries sell made-to-order items at POS while automatically deducting ingredients.',
       'Only items with BOM / Recipe Component enabled appear in component dropdowns.',
     ],
+    snapshotImageUrl: '/src/assets/images/snapshot_manufacturing_bom_1796833561415.jpg',
+    snapshotAlt: 'SkymaxPOS Manufacturing and Bill of Materials screen showing recipe builder, component cost table, availability check, and Complete Production Run',
+    snapshotCallouts: [
+      { stepNumber: 1, x: 32, y: 23 },
+      { stepNumber: 2, x: 32, y: 15 },
+      { stepNumber: 3, x: 44, y: 50 },
+      { stepNumber: 4, x: 86, y: 24 },
+      { stepNumber: 5, x: 90, y: 95 },
+    ],
     snapshotHeaderTitle: 'Manufacturing & Bill of Materials (BOM)',
     snapshotHeaderAction: 'Create BOM / Recipe',
     snapshotRegions: [
@@ -804,6 +868,14 @@ export const DOC_CHAPTERS: DocChapter[] = [
     proTips: [
       'Always use Damaged condition for opened or spoiled returns so your sellable POS count stays accurate.',
     ],
+    snapshotImageUrl: '/snapshots/snapshot_returns_refunds.svg',
+    snapshotAlt: 'SkymaxPOS Returns & Refunds screen showing receipt lookup, restock vs damaged condition selection, refund settlement, and approval',
+    snapshotCallouts: [
+      { stepNumber: 1, x: 36, y: 18 },
+      { stepNumber: 2, x: 48, y: 42 },
+      { stepNumber: 3, x: 84, y: 44 },
+      { stepNumber: 4, x: 84, y: 78 },
+    ],
     snapshotHeaderTitle: 'Sales Returns & Refund Authorization',
     snapshotHeaderAction: 'New Return / Refund',
     snapshotRegions: [
@@ -904,6 +976,15 @@ export const DOC_CHAPTERS: DocChapter[] = [
     ],
     proTips: [
       'Financial P&L automatically compares Sales Revenue minus COGS (Cost of Goods Sold) minus Operating Expenses.',
+    ],
+    snapshotImageUrl: '/snapshots/snapshot_reports_audit.svg',
+    snapshotAlt: 'SkymaxPOS Reports & Analytics screen showing branch/date filters, 7 report tabs, KPI cards, revenue chart, custom report builder, and audit trail',
+    snapshotCallouts: [
+      { stepNumber: 1, x: 42, y: 14 },
+      { stepNumber: 2, x: 42, y: 22 },
+      { stepNumber: 3, x: 82, y: 54 },
+      { stepNumber: 4, x: 91, y: 4 },
+      { stepNumber: 5, x: 44, y: 86 },
     ],
     snapshotHeaderTitle: 'Reports & Analytics — 7-Tab Intelligence Suite',
     snapshotHeaderAction: 'Export CSV / Print PDF',

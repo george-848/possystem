@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720" font-family="Inter, Segoe UI, Arial, sans-serif">
+  <defs>
+    <linearGradient id="repBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F5F7FB"/>
+      <stop offset="100%" stop-color="#EEF2F8"/>
+    </linearGradient>
+    <filter id="repShadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="720" fill="url(#repBg)"/>
+
+  <!-- Sidebar -->
+  <rect width="196" height="720" fill="#0F172A"/>
+  <rect x="20" y="22" width="30" height="30" rx="8" fill="#2563EB"/>
+  <path d="M29 37 L35 31 L41 37 L35 43 Z" fill="#FFFFFF"/>
+  <text x="60" y="42" fill="#FFFFFF" font-size="16" font-weight="700">SkymaxPOS</text>
+
+  <g font-size="12.5" font-weight="500" fill="#94A3B8">
+    <text x="24" y="96">Dashboard</text>
+    <text x="24" y="132">POS Terminal</text>
+    <text x="24" y="168">Products &amp; Catalog</text>
+    <text x="24" y="204">Branch Inventory</text>
+    <rect x="12" y="222" width="172" height="36" rx="8" fill="#1E293B"/>
+    <text x="24" y="245" fill="#FFFFFF" font-weight="600">Reports &amp; Analytics</text>
+    <text x="24" y="282">Audit Logs</text>
+    <text x="24" y="676">Settings</text>
+  </g>
+
+  <!-- Header -->
+  <rect x="196" y="0" width="1084" height="62" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="224" y="37" fill="#0F172A" font-size="20" font-weight="700">Reports &amp; Analytics</text>
+  <rect x="936" y="16" width="136" height="32" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="1004" y="36" text-anchor="middle" fill="#0F172A" font-size="12" font-weight="600">Export CSV</text>
+  <rect x="1084" y="16" width="166" height="32" rx="8" fill="#2563EB"/>
+  <text x="1167" y="36" text-anchor="middle" fill="#FFFFFF" font-size="12" font-weight="600">Print / Download PDF</text>
+
+  <!-- Filter Bar -->
+  <rect x="224" y="78" width="1026" height="50" rx="8" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <g font-size="12" fill="#334155" font-weight="600">
+    <rect x="238" y="88" width="180" height="30" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="250" y="108">Branch: All Branches</text>
+    <rect x="430" y="88" width="170" height="30" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="442" y="108">Period: This Month</text>
+    <rect x="612" y="88" width="160" height="30" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="624" y="108">Status: Completed</text>
+    <rect x="784" y="88" width="450" height="30" rx="6" fill="#F8FAFC" stroke="#CBD5E1"/>
+    <text x="798" y="108" fill="#94A3B8" font-weight="400">Search SKU, receipt #, customer, audit event...</text>
+  </g>
+
+  <!-- 7 Navigation Tabs -->
+  <rect x="224" y="140" width="1026" height="40" rx="8" fill="#0F172A"/>
+  <rect x="232" y="146" width="128" height="28" rx="6" fill="#2563EB"/>
+  <g font-size="11.5" font-weight="600" fill="#CBD5E1">
+    <text x="296" y="164" text-anchor="middle" fill="#FFFFFF">Overview</text>
+    <text x="415" y="164" text-anchor="middle">Sales &amp; Tax</text>
+    <text x="530" y="164" text-anchor="middle">Products</text>
+    <text x="670" y="164" text-anchor="middle">Inventory &amp; Transfers</text>
+    <text x="820" y="164" text-anchor="middle">Financial P&amp;L</text>
+    <text x="948" y="164" text-anchor="middle">Operations</text>
+    <text x="1110" y="164" text-anchor="middle" fill="#93C5FD">Custom Builder</text>
+  </g>
+
+  <!-- 4 KPI Cards -->
+  <g filter="url(#repShadow)">
+    <rect x="224" y="196" width="244" height="90" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <text x="242" y="220" fill="#64748B" font-size="11.5" font-weight="600">NET SALES REVENUE</text>
+    <text x="242" y="256" fill="#0F172A" font-size="24" font-weight="800">GH₵ 48,920.00</text>
+    <text x="242" y="274" fill="#16A34A" font-size="11" font-weight="600">+14.2% vs prior period</text>
+
+    <rect x="484" y="196" width="244" height="90" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <text x="502" y="220" fill="#64748B" font-size="11.5" font-weight="600">GROSS PROFIT &amp; MARGIN</text>
+    <text x="502" y="256" fill="#0F172A" font-size="24" font-weight="800">GH₵ 17,520.00</text>
+    <text x="502" y="274" fill="#2563EB" font-size="11" font-weight="600">35.8% Gross Margin (After COGS)</text>
+
+    <rect x="744" y="196" width="244" height="90" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <text x="762" y="220" fill="#64748B" font-size="11.5" font-weight="600">INVENTORY VALUATION (WAC)</text>
+    <text x="762" y="256" fill="#0F172A" font-size="24" font-weight="800">GH₵ 112,350.00</text>
+    <text x="762" y="274" fill="#0D9488" font-size="11" font-weight="600">4 Low Stock Alerts Across Branches</text>
+
+    <rect x="1004" y="196" width="246" height="90" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+    <text x="1022" y="220" fill="#64748B" font-size="11.5" font-weight="600">OPERATING EXPENSES</text>
+    <text x="1022" y="256" fill="#0F172A" font-size="24" font-weight="800">GH₵ 4,280.00</text>
+    <text x="1022" y="274" fill="#64748B" font-size="11">Net Profit: GH₵ 13,240.00</text>
+  </g>
+
+  <!-- Left Chart Card -->
+  <rect x="224" y="304" width="620" height="256" rx="10" fill="#FFFFFF" stroke="#CBD5E1" filter="url(#repShadow)"/>
+  <text x="246" y="332" fill="#0F172A" font-size="14" font-weight="700">Branch Revenue vs COGS Trend</text>
+  <!-- Grid lines -->
+  <g stroke="#E2E8F0" stroke-width="1">
+    <line x1="256" y1="366" x2="814" y2="366"/>
+    <line x1="256" y1="414" x2="814" y2="414"/>
+    <line x1="256" y1="462" x2="814" y2="462"/>
+    <line x1="256" y1="510" x2="814" y2="510"/>
+  </g>
+  <!-- Bars -->
+  <g>
+    <rect x="284" y="420" width="28" height="90" rx="3" fill="#2563EB"/>
+    <rect x="316" y="452" width="28" height="58" rx="3" fill="#93C5FD"/>
+    <rect x="378" y="395" width="28" height="115" rx="3" fill="#2563EB"/>
+    <rect x="410" y="438" width="28" height="72" rx="3" fill="#93C5FD"/>
+    <rect x="472" y="378" width="28" height="132" rx="3" fill="#2563EB"/>
+    <rect x="504" y="424" width="28" height="86" rx="3" fill="#93C5FD"/>
+    <rect x="566" y="408" width="28" height="102" rx="3" fill="#2563EB"/>
+    <rect x="598" y="446" width="28" height="64" rx="3" fill="#93C5FD"/>
+    <rect x="660" y="366" width="28" height="144" rx="3" fill="#2563EB"/>
+    <rect x="692" y="418" width="28" height="92" rx="3" fill="#93C5FD"/>
+    <rect x="754" y="352" width="28" height="158" rx="3" fill="#2563EB"/>
+    <rect x="786" y="408" width="28" height="102" rx="3" fill="#93C5FD"/>
+  </g>
+  <g font-size="11" fill="#64748B" text-anchor="middle">
+    <text x="314" y="532">Mon</text>
+    <text x="408" y="532">Tue</text>
+    <text x="502" y="532">Wed</text>
+    <text x="596" y="532">Thu</text>
+    <text x="690" y="532">Fri</text>
+    <text x="784" y="532">Sat</text>
+  </g>
+
+  <!-- Right Card: Custom Report Builder & Templates -->
+  <rect x="862" y="304" width="388" height="256" rx="10" fill="#FFFFFF" stroke="#CBD5E1" filter="url(#repShadow)"/>
+  <text x="884" y="332" fill="#0F172A" font-size="14" font-weight="700">Custom Report Builder</text>
+  <text x="884" y="358" fill="#475569" font-size="11.5" font-weight="600">Dataset: Inventory Valuation &amp; Sales</text>
+  <rect x="884" y="372" width="344" height="32" rx="6" fill="#EFF6FF" stroke="#93C5FD"/>
+  <text x="898" y="392" fill="#1E3A8A" font-size="11.5" font-weight="600">Columns: [x] SKU  [x] Qty  [x] Cost  [x] Margin</text>
+  <rect x="884" y="416" width="344" height="34" rx="6" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="898" y="437" fill="#334155" font-size="11.5">Saved Template: Monthly Branch Audit Pack</text>
+  <rect x="884" y="462" width="344" height="34" rx="6" fill="#F8FAFC" stroke="#E2E8F0"/>
+  <text x="898" y="483" fill="#334155" font-size="11.5">Saved Template: Top 50 Margin SKUs</text>
+  <rect x="884" y="508" width="344" height="36" rx="8" fill="#0D9488"/>
+  <text x="1056" y="530" text-anchor="middle" fill="#FFFFFF" font-size="12.5" font-weight="700">Run Custom Report &amp; Save</text>
+
+  <!-- Bottom Immutable Audit Trail Strip -->
+  <rect x="224" y="578" width="1026" height="118" rx="10" fill="#FFFFFF" stroke="#CBD5E1"/>
+  <text x="246" y="606" fill="#0F172A" font-size="13.5" font-weight="700">Immutable Audit Logs (Administration -&gt; Audit Logs)</text>
+  <text x="246" y="632" fill="#334155" font-size="11.5" font-family="monospace">10:42 AM  |  admin@skymaxpos.app  |  product.price_change   |  Coca-Cola 350ml CTN updated 58.00 -&gt; 60.00</text>
+  <text x="246" y="655" fill="#334155" font-size="11.5" font-family="monospace">10:15 AM  |  mgr@skymaxpos.app    |  transfer.receive       |  TRF-092 confirmed 120 BTL at Kumasi Whse</text>
+  <text x="246" y="678" fill="#334155" font-size="11.5" font-family="monospace">09:30 AM  |  cashier@skymaxpos.app|  cash_session.open      |  Shift opened with float GH₵ 500.00</text>
+</svg>

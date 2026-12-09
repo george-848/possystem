@@ -6,11 +6,91 @@ import {
   QUICK_SHORTCUTS,
   type DocChapter,
   type SnapshotRegion,
+  type SnapshotScreenId,
 } from './documentationData';
 
 export interface DocumentationExportOptions {
   organizationName?: string;
   fileNameBase?: string;
+  /** Optional map of chapter ID -> base64 data URI (image/jpeg or image/png) */
+  snapshotImages?: Partial<Record<SnapshotScreenId, string>>;
+}
+
+function arrayBufferToBase64(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  const chunkSize = 0x8000;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function rasterizeSvgTextToPngDataUri(svgText: string): Promise<string | undefined> {
+  if (typeof document === 'undefined' || typeof Image === 'undefined') return undefined;
+  const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Failed to load SVG snapshot image'));
+      el.src = objectUrl;
+    });
+    const canvas = document.createElement('canvas');
+    canvas.width = 1280;
+    canvas.height = 720;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/png');
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export async function loadSnapshotDataUrisForBrowser(): Promise<
+  Partial<Record<SnapshotScreenId, string>>
+> {
+  if (typeof window === 'undefined' || typeof fetch === 'undefined') {
+    return {};
+  }
+  const entries = await Promise.all(
+    DOC_CHAPTERS.map(async (chapter): Promise<[SnapshotScreenId, string] | null> => {
+      try {
+        const res = await fetch(chapter.snapshotImageUrl);
+        if (!res.ok) return null;
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        if (
+          chapter.snapshotImageUrl.toLowerCase().endsWith('.svg') ||
+          contentType.includes('svg')
+        ) {
+          const svgText = await res.text();
+          const pngUri = await rasterizeSvgTextToPngDataUri(svgText);
+          return pngUri ? [chapter.id, pngUri] : null;
+        }
+        const buf = await res.arrayBuffer();
+        const mime =
+          contentType.includes('png') || chapter.snapshotImageUrl.toLowerCase().endsWith('.png')
+            ? 'image/png'
+            : 'image/jpeg';
+        const dataUri = `data:${mime};base64,${arrayBufferToBase64(buf)}`;
+        return [chapter.id, dataUri];
+      } catch {
+        return null;
+      }
+    })
+  );
+
+  const map: Partial<Record<SnapshotScreenId, string>> = {};
+  for (const item of entries) {
+    if (item) {
+      map[item[0]] = item[1];
+    }
+  }
+  return map;
 }
 
 function getToneColors(tone: SnapshotRegion['tone']): {
@@ -227,7 +307,7 @@ export function buildDocumentationPptx(options?: DocumentationExportOptions): Pp
   // SLIDES 2..9: CHAPTER WALKTHROUGH + ANNOTATED SNAPSHOT
   // -------------------------------------------------------------------------
   DOC_CHAPTERS.forEach((chapter, idx) => {
-    renderChapterSlide(pptx, chapter, idx + 2, totalSlides, orgName);
+    renderChapterSlide(pptx, chapter, idx + 2, totalSlides, orgName, options?.snapshotImages);
   });
 
   // -------------------------------------------------------------------------
@@ -443,7 +523,8 @@ function renderChapterSlide(
   chapter: DocChapter,
   slideNumber: number,
   totalSlides: number,
-  orgName: string
+  orgName: string,
+  snapshotImages?: Partial<Record<SnapshotScreenId, string>>
 ): void {
   const slide = pptx.addSlide();
   slide.background = { color: 'F8FAFC' };
@@ -640,81 +721,50 @@ function renderChapterSlide(
     valign: 'middle',
   });
 
-  // Inner Canvas for regions (y starts below header bar)
+  // Inner Canvas for real UI snapshot image (or structured wireframe fallback)
   const canvasX = winX + 0.08;
   const canvasY = winY + 0.46;
   const canvasW = winW - 0.16;
   const canvasH = winH - 0.54;
 
-  for (const reg of chapter.snapshotRegions) {
-    const rx = canvasX + (reg.x / 100) * canvasW;
-    // Normalize y because spec uses ~12%..96% to leave room for header
-    const normY = Math.max(0, (reg.y - 10) / 90);
-    const normH = (reg.h / 90);
-    const ry = canvasY + normY * canvasH;
-    const rw = (reg.w / 100) * canvasW;
-    const rh = normH * canvasH;
-    const tc = getToneColors(reg.tone);
+  const imgData = snapshotImages?.[chapter.id];
+  if (imgData) {
+    const imgW = canvasW;
+    const imgH = (imgW * 9) / 16; // 16:9 (~3.99")
+    const imgX = canvasX;
+    const imgY = canvasY + 0.04;
 
-    slide.addShape('roundRect', {
-      x: rx,
-      y: ry,
-      w: rw,
-      h: rh,
-      rectRadius: 0.05,
-      fill: { color: tc.fill },
-      line: { color: tc.border, width: 0.85 },
+    slide.addShape('rect', {
+      x: imgX,
+      y: imgY,
+      w: imgW,
+      h: imgH,
+      fill: { color: '0F172A' },
+      line: { color: 'CBD5E1', width: 0.75 },
+    });
+    slide.addImage({
+      data: imgData,
+      x: imgX,
+      y: imgY,
+      w: imgW,
+      h: imgH,
     });
 
-    const textPadLeft = reg.calloutNumber ? 0.26 : 0.12;
-    slide.addText(reg.title, {
-      x: rx + textPadLeft,
-      y: ry + 0.05,
-      w: Math.max(0.5, rw - textPadLeft - 0.1),
-      h: 0.26,
-      fontFace: 'Segoe UI',
-      fontSize: 8.8,
-      bold: true,
-      color: tc.titleColor,
-      valign: 'top',
-    });
-
-    if (reg.subtitle) {
-      slide.addText(reg.subtitle, {
-        x: rx + 0.12,
-        y: ry + 0.3,
-        w: Math.max(0.5, rw - 0.22),
-        h: Math.max(0.22, rh - 0.35),
-        fontFace: 'Segoe UI',
-        fontSize: 7.8,
-        color: tc.bodyColor,
-        valign: 'top',
-      });
-    } else if (reg.rows && reg.rows.length > 0) {
-      slide.addText(reg.rows.join('\n'), {
-        x: rx + 0.12,
-        y: ry + 0.3,
-        w: Math.max(0.5, rw - 0.22),
-        h: Math.max(0.25, rh - 0.35),
-        fontFace: 'Consolas',
-        fontSize: 7.5,
-        color: tc.bodyColor,
-        valign: 'top',
-      });
-    }
-
-    if (reg.calloutNumber !== undefined) {
+    // Numbered red callout pins overlaid on the screenshot
+    for (const pin of chapter.snapshotCallouts) {
+      const cx = imgX + (pin.x / 100) * imgW;
+      const cy = imgY + (pin.y / 100) * imgH;
       slide.addShape('ellipse', {
-        x: rx - 0.07,
-        y: ry - 0.07,
+        x: cx - 0.14,
+        y: cy - 0.14,
         w: 0.28,
         h: 0.28,
         fill: { color: 'DC2626' },
-        line: { color: 'FFFFFF', width: 1.2 },
+        line: { color: 'FFFFFF', width: 1.4 },
       });
-      slide.addText(String(reg.calloutNumber), {
-        x: rx - 0.07,
-        y: ry - 0.07,
+      slide.addText(String(pin.stepNumber), {
+        x: cx - 0.14,
+        y: cy - 0.14,
         w: 0.28,
         h: 0.28,
         fontFace: 'Segoe UI',
@@ -724,6 +774,140 @@ function renderChapterSlide(
         align: 'center',
         valign: 'middle',
       });
+    }
+
+    // Callout Legend Strip underneath screenshot inside snapshot window
+    const legendY = imgY + imgH + 0.08;
+    const legendH = Math.max(0.45, winY + winH - legendY - 0.08);
+    slide.addShape('roundRect', {
+      x: imgX,
+      y: legendY,
+      w: imgW,
+      h: legendH,
+      rectRadius: 0.05,
+      fill: { color: 'F8FAFC' },
+      line: { color: 'E2E8F0', width: 0.75 },
+    });
+
+    const cols = 2;
+    const colW = (imgW - 0.24) / cols;
+    chapter.steps.forEach((step, sIdx) => {
+      const col = sIdx < 3 ? 0 : 1;
+      const row = sIdx < 3 ? sIdx : sIdx - 3;
+      const lx = imgX + 0.12 + col * (colW + 0.06);
+      const ly = legendY + 0.08 + row * 0.26;
+      slide.addShape('ellipse', {
+        x: lx,
+        y: ly + 0.02,
+        w: 0.2,
+        h: 0.2,
+        fill: { color: 'DC2626' },
+        line: { color: 'DC2626', width: 0 },
+      });
+      slide.addText(String(step.stepNumber), {
+        x: lx,
+        y: ly + 0.02,
+        w: 0.2,
+        h: 0.2,
+        fontFace: 'Segoe UI',
+        fontSize: 7.5,
+        bold: true,
+        color: 'FFFFFF',
+        align: 'center',
+        valign: 'middle',
+      });
+      slide.addText(step.title, {
+        x: lx + 0.25,
+        y: ly,
+        w: colW - 0.28,
+        h: 0.24,
+        fontFace: 'Segoe UI',
+        fontSize: 8.2,
+        bold: true,
+        color: '0F172A',
+        valign: 'middle',
+      });
+    });
+  } else {
+    for (const reg of chapter.snapshotRegions) {
+      const rx = canvasX + (reg.x / 100) * canvasW;
+      // Normalize y because spec uses ~12%..96% to leave room for header
+      const normY = Math.max(0, (reg.y - 10) / 90);
+      const normH = reg.h / 90;
+      const ry = canvasY + normY * canvasH;
+      const rw = (reg.w / 100) * canvasW;
+      const rh = normH * canvasH;
+      const tc = getToneColors(reg.tone);
+
+      slide.addShape('roundRect', {
+        x: rx,
+        y: ry,
+        w: rw,
+        h: rh,
+        rectRadius: 0.05,
+        fill: { color: tc.fill },
+        line: { color: tc.border, width: 0.85 },
+      });
+
+      const textPadLeft = reg.calloutNumber ? 0.26 : 0.12;
+      slide.addText(reg.title, {
+        x: rx + textPadLeft,
+        y: ry + 0.05,
+        w: Math.max(0.5, rw - textPadLeft - 0.1),
+        h: 0.26,
+        fontFace: 'Segoe UI',
+        fontSize: 8.8,
+        bold: true,
+        color: tc.titleColor,
+        valign: 'top',
+      });
+
+      if (reg.subtitle) {
+        slide.addText(reg.subtitle, {
+          x: rx + 0.12,
+          y: ry + 0.3,
+          w: Math.max(0.5, rw - 0.22),
+          h: Math.max(0.22, rh - 0.35),
+          fontFace: 'Segoe UI',
+          fontSize: 7.8,
+          color: tc.bodyColor,
+          valign: 'top',
+        });
+      } else if (reg.rows && reg.rows.length > 0) {
+        slide.addText(reg.rows.join('\n'), {
+          x: rx + 0.12,
+          y: ry + 0.3,
+          w: Math.max(0.5, rw - 0.22),
+          h: Math.max(0.25, rh - 0.35),
+          fontFace: 'Consolas',
+          fontSize: 7.5,
+          color: tc.bodyColor,
+          valign: 'top',
+        });
+      }
+
+      if (reg.calloutNumber !== undefined) {
+        slide.addShape('ellipse', {
+          x: rx - 0.07,
+          y: ry - 0.07,
+          w: 0.28,
+          h: 0.28,
+          fill: { color: 'DC2626' },
+          line: { color: 'FFFFFF', width: 1.2 },
+        });
+        slide.addText(String(reg.calloutNumber), {
+          x: rx - 0.07,
+          y: ry - 0.07,
+          w: 0.28,
+          h: 0.28,
+          fontFace: 'Segoe UI',
+          fontSize: 8.5,
+          bold: true,
+          color: 'FFFFFF',
+          align: 'center',
+          valign: 'middle',
+        });
+      }
     }
   }
 
@@ -763,7 +947,10 @@ function renderChapterSlide(
 export async function downloadDocumentationPptx(
   options?: DocumentationExportOptions
 ): Promise<string> {
-  const pptx = buildDocumentationPptx(options);
+  const snapshotImages =
+    options?.snapshotImages ??
+    (typeof window !== 'undefined' ? await loadSnapshotDataUrisForBrowser() : undefined);
+  const pptx = buildDocumentationPptx({ ...options, snapshotImages });
   const safeBase =
     (options?.fileNameBase || 'SkymaxPOS_Operations_Documentation')
       .replace(/[^a-zA-Z0-9_-]+/g, '_')
@@ -879,7 +1066,16 @@ export function buildDocumentationPdf(options?: DocumentationExportOptions): jsP
   // -------------------------------------------------------------------------
   DOC_CHAPTERS.forEach((chapter, idx) => {
     doc.addPage();
-    renderChapterPdfPage(doc, chapter, idx + 2, totalPages, orgName, pageW, pageH);
+    renderChapterPdfPage(
+      doc,
+      chapter,
+      idx + 2,
+      totalPages,
+      orgName,
+      pageW,
+      pageH,
+      options?.snapshotImages
+    );
   });
 
   // -------------------------------------------------------------------------
@@ -1054,7 +1250,8 @@ function renderChapterPdfPage(
   totalPages: number,
   orgName: string,
   pageW: number,
-  pageH: number
+  pageH: number,
+  snapshotImages?: Partial<Record<SnapshotScreenId, string>>
 ): void {
   doc.setFillColor(248, 250, 252);
   doc.rect(0, 0, pageW, pageH, 'F');
@@ -1154,63 +1351,129 @@ function renderChapterPdfPage(
     align: 'center',
   });
 
-  // Regions
+  // Regions or embedded UI screenshot
   const canvasX = winX + 6;
   const canvasY = winY + 34;
   const canvasW = winW - 12;
   const canvasH = winH - 40;
 
-  for (const reg of chapter.snapshotRegions) {
-    const rx = canvasX + (reg.x / 100) * canvasW;
-    const normY = Math.max(0, (reg.y - 10) / 90);
-    const normH = reg.h / 90;
-    const ry = canvasY + normY * canvasH;
-    const rw = (reg.w / 100) * canvasW;
-    const rh = normH * canvasH;
+  const imgData = snapshotImages?.[chapter.id];
+  if (imgData) {
+    const imgW = canvasW - 4;
+    const imgH = (imgW * 9) / 16; // 16:9 (~246pt)
+    const imgX = canvasX + 2;
+    const imgY = canvasY + 2;
+    const format = imgData.startsWith('data:image/png') ? 'PNG' : 'JPEG';
 
-    const tc = getToneColors(reg.tone);
-    const [fr, fg, fb] = hexToRgb(tc.fill);
-    const [br, bg, bb] = hexToRgb(tc.border);
-    const [tr, tg, tb] = hexToRgb(tc.titleColor);
-    const [cr, cg, cb] = hexToRgb(tc.bodyColor);
+    doc.setFillColor(15, 23, 42);
+    doc.setDrawColor(203, 213, 225);
+    doc.rect(imgX - 1, imgY - 1, imgW + 2, imgH + 2, 'FD');
+    doc.addImage(imgData, format, imgX, imgY, imgW, imgH);
 
-    doc.setFillColor(fr, fg, fb);
-    doc.setDrawColor(br, bg, bb);
-    doc.roundedRect(rx, ry, rw, rh, 4, 4, 'FD');
-
-    const padL = reg.calloutNumber ? 18 : 8;
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(8.2);
-    doc.setTextColor(tr, tg, tb);
-    const tLines = doc.splitTextToSize(reg.title, Math.max(40, rw - padL - 8));
-    doc.text(tLines.slice(0, 2), rx + padL, ry + 13);
-
-    const bodyStartY = ry + 14 + Math.min(2, tLines.length) * 10;
-    if (reg.subtitle) {
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(7.3);
-      doc.setTextColor(cr, cg, cb);
-      const sLines = doc.splitTextToSize(reg.subtitle, Math.max(40, rw - 16));
-      doc.text(sLines.slice(0, 3), rx + 8, bodyStartY);
-    } else if (reg.rows && reg.rows.length > 0) {
-      doc.setFont('courier', 'normal');
-      doc.setFontSize(6.9);
-      doc.setTextColor(cr, cg, cb);
-      const maxRows = Math.max(1, Math.floor((ry + rh - bodyStartY - 4) / 11));
-      reg.rows.slice(0, maxRows).forEach((line, lIdx) => {
-        const fitted = doc.splitTextToSize(line, Math.max(40, rw - 14));
-        doc.text(fitted[0] || '', rx + 8, bodyStartY + lIdx * 11);
-      });
-    }
-
-    if (reg.calloutNumber !== undefined) {
+    // Draw red callout pins overlaid on the screenshot
+    for (const pin of chapter.snapshotCallouts) {
+      const cx = imgX + (pin.x / 100) * imgW;
+      const cy = imgY + (pin.y / 100) * imgH;
       doc.setFillColor(220, 38, 38);
       doc.setDrawColor(255, 255, 255);
-      doc.circle(rx + 2, ry + 2, 9, 'FD');
+      doc.setLineWidth(1.2);
+      doc.circle(cx, cy, 8.5, 'FD');
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(8);
       doc.setTextColor(255, 255, 255);
-      doc.text(String(reg.calloutNumber), rx + 2, ry + 5, { align: 'center' });
+      doc.text(String(pin.stepNumber), cx, cy + 2.8, { align: 'center' });
+    }
+    doc.setLineWidth(0.5);
+
+    // Annotated Controls Legend beneath screenshot
+    const legendY = imgY + imgH + 10;
+    const legendH = Math.max(60, winY + winH - legendY - 8);
+    doc.setFillColor(248, 250, 252);
+    doc.setDrawColor(226, 232, 240);
+    doc.roundedRect(imgX, legendY, imgW, legendH, 4, 4, 'FD');
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.8);
+    doc.setTextColor(30, 58, 138);
+    doc.text('ANNOTATED SCREEN CONTROLS', imgX + 10, legendY + 14);
+
+    const colWidth = (imgW - 24) / 2;
+    chapter.steps.forEach((step, sIdx) => {
+      const col = sIdx < 3 ? 0 : 1;
+      const row = sIdx < 3 ? sIdx : sIdx - 3;
+      const lx = imgX + 10 + col * (colWidth + 6);
+      const ly = legendY + 28 + row * 34;
+
+      doc.setFillColor(220, 38, 38);
+      doc.circle(lx + 7, ly + 4, 7, 'F');
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.5);
+      doc.setTextColor(255, 255, 255);
+      doc.text(String(step.stepNumber), lx + 7, ly + 6.5, { align: 'center' });
+
+      doc.setFontSize(8);
+      doc.setTextColor(15, 23, 42);
+      doc.text(step.title, lx + 18, ly + 6);
+
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(6.8);
+      doc.setTextColor(71, 85, 105);
+      const descLines = doc.splitTextToSize(step.instruction, colWidth - 20);
+      doc.text(descLines.slice(0, 2), lx + 18, ly + 15);
+    });
+  } else {
+    for (const reg of chapter.snapshotRegions) {
+      const rx = canvasX + (reg.x / 100) * canvasW;
+      const normY = Math.max(0, (reg.y - 10) / 90);
+      const normH = reg.h / 90;
+      const ry = canvasY + normY * canvasH;
+      const rw = (reg.w / 100) * canvasW;
+      const rh = normH * canvasH;
+
+      const tc = getToneColors(reg.tone);
+      const [fr, fg, fb] = hexToRgb(tc.fill);
+      const [br, bg, bb] = hexToRgb(tc.border);
+      const [tr, tg, tb] = hexToRgb(tc.titleColor);
+      const [cr, cg, cb] = hexToRgb(tc.bodyColor);
+
+      doc.setFillColor(fr, fg, fb);
+      doc.setDrawColor(br, bg, bb);
+      doc.roundedRect(rx, ry, rw, rh, 4, 4, 'FD');
+
+      const padL = reg.calloutNumber ? 18 : 8;
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.2);
+      doc.setTextColor(tr, tg, tb);
+      const tLines = doc.splitTextToSize(reg.title, Math.max(40, rw - padL - 8));
+      doc.text(tLines.slice(0, 2), rx + padL, ry + 13);
+
+      const bodyStartY = ry + 14 + Math.min(2, tLines.length) * 10;
+      if (reg.subtitle) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.3);
+        doc.setTextColor(cr, cg, cb);
+        const sLines = doc.splitTextToSize(reg.subtitle, Math.max(40, rw - 16));
+        doc.text(sLines.slice(0, 3), rx + 8, bodyStartY);
+      } else if (reg.rows && reg.rows.length > 0) {
+        doc.setFont('courier', 'normal');
+        doc.setFontSize(6.9);
+        doc.setTextColor(cr, cg, cb);
+        const maxRows = Math.max(1, Math.floor((ry + rh - bodyStartY - 4) / 11));
+        reg.rows.slice(0, maxRows).forEach((line, lIdx) => {
+          const fitted = doc.splitTextToSize(line, Math.max(40, rw - 14));
+          doc.text(fitted[0] || '', rx + 8, bodyStartY + lIdx * 11);
+        });
+      }
+
+      if (reg.calloutNumber !== undefined) {
+        doc.setFillColor(220, 38, 38);
+        doc.setDrawColor(255, 255, 255);
+        doc.circle(rx + 2, ry + 2, 9, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.setTextColor(255, 255, 255);
+        doc.text(String(reg.calloutNumber), rx + 2, ry + 5, { align: 'center' });
+      }
     }
   }
 
@@ -1238,8 +1501,13 @@ function renderChapterPdfPage(
   );
 }
 
-export function downloadDocumentationPdf(options?: DocumentationExportOptions): string {
-  const doc = buildDocumentationPdf(options);
+export async function downloadDocumentationPdf(
+  options?: DocumentationExportOptions
+): Promise<string> {
+  const snapshotImages =
+    options?.snapshotImages ??
+    (typeof window !== 'undefined' ? await loadSnapshotDataUrisForBrowser() : undefined);
+  const doc = buildDocumentationPdf({ ...options, snapshotImages });
   const safeBase =
     (options?.fileNameBase || 'SkymaxPOS_Operations_Documentation')
       .replace(/[^a-zA-Z0-9_-]+/g, '_')

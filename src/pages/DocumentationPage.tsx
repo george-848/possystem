@@ -1,15 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BookOpen,
   ChevronLeft,
   ChevronRight,
   Download,
+  Eye,
+  EyeOff,
   FileDown,
+  Image as ImageIcon,
   Keyboard,
   Layers,
+  LayoutGrid,
   Lightbulb,
+  Maximize2,
   Presentation,
   ShieldCheck,
+  X,
 } from 'lucide-react';
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
@@ -81,6 +87,9 @@ export function DocumentationPage() {
   const { notify } = useToast();
   const [activeTabIndex, setActiveTabIndex] = useState(0); // 0..7 = chapters, 8 = Quick Reference
   const [hoveredCallout, setHoveredCallout] = useState<number | null>(null);
+  const [snapshotViewMode, setSnapshotViewMode] = useState<'image' | 'wireframe'>('image');
+  const [showPins, setShowPins] = useState(true);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [exportingPptx, setExportingPptx] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
 
@@ -88,6 +97,17 @@ export function DocumentationPage() {
   const activeChapter: DocChapter | null = isQuickRef
     ? null
     : DOC_CHAPTERS[activeTabIndex] || DOC_CHAPTERS[0];
+
+  useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLightboxOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxOpen]);
 
   const handleDownloadPptx = async () => {
     setExportingPptx(true);
@@ -112,10 +132,10 @@ export function DocumentationPage() {
     }
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     setExportingPdf(true);
     try {
-      const fileName = downloadDocumentationPdf({
+      const fileName = await downloadDocumentationPdf({
         organizationName: organization?.businessName,
         fileNameBase: `${organization?.businessName || 'SkymaxPOS'}_Operations_Guide`,
       });
@@ -307,113 +327,268 @@ export function DocumentationPage() {
           {/* Right Column: Annotated UI Snapshot */}
           <div className="xl:col-span-7 space-y-4">
             <div className="rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#0D1524] overflow-hidden shadow-sm">
-              {/* Mock App Top Window Bar */}
-              <div className="bg-[#0F172A] px-4 py-2.5 flex items-center justify-between gap-3">
+              {/* App Top Window Bar */}
+              <div className="bg-[#0F172A] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <span className="text-xs font-semibold text-white truncate">
                     UI Snapshot: {activeChapter.snapshotHeaderTitle}
                   </span>
                 </div>
-                <span className="px-2.5 py-1 rounded-md bg-[#2563EB] text-white text-[11px] font-semibold whitespace-nowrap shrink-0">
-                  {activeChapter.snapshotHeaderAction}
-                </span>
-              </div>
-
-              {/* Desktop Positioned Canvas (md+) */}
-              <div className="hidden md:block relative w-full h-[460px] bg-slate-50 dark:bg-[#09101C] p-3">
-                {activeChapter.snapshotRegions.map((reg) => {
-                  const normTop = Math.max(0, ((reg.y - 10) / 90) * 100);
-                  const normHeight = (reg.h / 90) * 100;
-                  const isHighlighted =
-                    reg.calloutNumber !== undefined && hoveredCallout === reg.calloutNumber;
-
-                  return (
-                    <div
-                      key={reg.id}
-                      onMouseEnter={() =>
-                        reg.calloutNumber !== undefined && setHoveredCallout(reg.calloutNumber)
-                      }
-                      onMouseLeave={() => setHoveredCallout(null)}
-                      style={{
-                        left: `${reg.x}%`,
-                        top: `${normTop}%`,
-                        width: `${reg.w}%`,
-                        height: `${normHeight}%`,
-                      }}
-                      className={`absolute rounded-lg border p-2.5 transition-all overflow-hidden ${
-                        REGION_TONE_CLASSES[reg.tone]
-                      } ${isHighlighted ? 'ring-2 ring-red-500 ring-offset-1 dark:ring-offset-slate-900 z-10' : ''}`}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="inline-flex rounded-lg bg-slate-800 p-0.5 border border-slate-700">
+                    <button
+                      type="button"
+                      onClick={() => setSnapshotViewMode('image')}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                        snapshotViewMode === 'image'
+                          ? 'bg-[#2563EB] text-white'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
                     >
-                      {reg.calloutNumber !== undefined && (
-                        <span
-                          aria-label={`Callout ${reg.calloutNumber}`}
-                          className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-[#DC2626] text-white text-[11px] font-bold flex items-center justify-center shadow-xs"
-                        >
-                          {reg.calloutNumber}
-                        </span>
-                      )}
-                      <div className={reg.calloutNumber !== undefined ? 'pl-6' : ''}>
-                        <p className="text-[11px] font-bold leading-snug">{reg.title}</p>
-                        {reg.subtitle && (
-                          <p
-                            className={`text-[10px] mt-1 leading-snug ${REGION_SUBTEXT_CLASSES[reg.tone]}`}
-                          >
-                            {reg.subtitle}
-                          </p>
-                        )}
-                      </div>
-                      {reg.rows && reg.rows.length > 0 && (
-                        <div
-                          className={`mt-1.5 space-y-0.5 font-mono text-[10px] leading-snug ${
-                            reg.calloutNumber !== undefined ? 'pl-6' : ''
-                          } ${REGION_SUBTEXT_CLASSES[reg.tone]}`}
-                        >
-                          {reg.rows.map((line, i) => (
-                            <div key={i} className="truncate">
-                              {line}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                      <ImageIcon className="w-3 h-3" />
+                      Screen Image
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSnapshotViewMode('wireframe')}
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition-colors ${
+                        snapshotViewMode === 'wireframe'
+                          ? 'bg-[#2563EB] text-white'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      <LayoutGrid className="w-3 h-3" />
+                      Layout Map
+                    </button>
+                  </div>
+
+                  {snapshotViewMode === 'image' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setShowPins((prev) => !prev)}
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                          showPins
+                            ? 'bg-red-600/90 border-red-500 text-white'
+                            : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
+                        }`}
+                        title={showPins ? 'Hide numbered callout pins' : 'Show numbered callout pins'}
+                      >
+                        {showPins ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                        Pins
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setLightboxOpen(true)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-semibold transition-colors"
+                        title="Open full-screen snapshot zoom"
+                      >
+                        <Maximize2 className="w-3 h-3" />
+                        Zoom
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
 
-              {/* Mobile Stacked Regions (< md) */}
-              <div className="md:hidden p-3 space-y-2.5 bg-slate-50 dark:bg-[#09101C]">
-                {activeChapter.snapshotRegions.map((reg) => (
-                  <div
-                    key={reg.id}
-                    className={`rounded-lg border p-3 ${REGION_TONE_CLASSES[reg.tone]}`}
-                  >
-                    <div className="flex items-start gap-2">
-                      {reg.calloutNumber !== undefined && (
-                        <span className="w-5 h-5 rounded-full bg-[#DC2626] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
-                          {reg.calloutNumber}
-                        </span>
-                      )}
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold leading-snug">{reg.title}</p>
-                        {reg.subtitle && (
-                          <p className={`text-[11px] mt-1 ${REGION_SUBTEXT_CLASSES[reg.tone]}`}>
-                            {reg.subtitle}
-                          </p>
-                        )}
-                        {reg.rows && reg.rows.length > 0 && (
+              {snapshotViewMode === 'image' ? (
+                <div>
+                  {/* 16:9 Screen Snapshot with Interactive Callout Pins */}
+                  <div className="relative aspect-video w-full bg-slate-950 overflow-hidden">
+                    <img
+                      src={activeChapter.snapshotImageUrl}
+                      alt={activeChapter.snapshotAlt}
+                      referrerPolicy="no-referrer"
+                      onClick={() => setLightboxOpen(true)}
+                      className="w-full h-full object-cover cursor-zoom-in block select-none"
+                    />
+                    {showPins &&
+                      activeChapter.snapshotCallouts.map((pin) => {
+                        const matchedStep = activeChapter.steps.find(
+                          (s) => s.stepNumber === pin.stepNumber
+                        );
+                        const isHighlighted = hoveredCallout === pin.stepNumber;
+                        const flipLeft = pin.x > 62;
+                        const flipDown = pin.y < 18;
+
+                        return (
                           <div
-                            className={`mt-1.5 space-y-1 font-mono text-[11px] ${REGION_SUBTEXT_CLASSES[reg.tone]}`}
+                            key={pin.stepNumber}
+                            style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
+                            onMouseEnter={() => setHoveredCallout(pin.stepNumber)}
+                            onMouseLeave={() => setHoveredCallout(null)}
+                            className={`absolute -translate-x-1/2 -translate-y-1/2 ${
+                              isHighlighted ? 'z-20' : 'z-10'
+                            }`}
                           >
-                            {reg.rows.map((line, i) => (
-                              <div key={i}>{line}</div>
-                            ))}
+                            <button
+                              type="button"
+                              onFocus={() => setHoveredCallout(pin.stepNumber)}
+                              onBlur={() => setHoveredCallout(null)}
+                              onClick={() => setLightboxOpen(true)}
+                              aria-label={`Step ${pin.stepNumber}: ${matchedStep?.title || ''}`}
+                              className={`w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-[#DC2626] text-white text-xs font-bold flex items-center justify-center border-2 border-white shadow-md transition-transform ${
+                                isHighlighted
+                                  ? 'scale-125 ring-4 ring-red-500/40'
+                                  : 'hover:scale-110'
+                              }`}
+                            >
+                              {pin.stepNumber}
+                            </button>
+
+                            {isHighlighted && matchedStep && (
+                              <div
+                                className={`pointer-events-none absolute whitespace-nowrap rounded-lg bg-[#0F172A]/95 text-white px-2.5 py-1.5 text-[11px] font-semibold shadow-lg border border-slate-700 ${
+                                  flipDown ? 'top-full mt-2' : 'bottom-full mb-2'
+                                } ${flipLeft ? 'right-0' : 'left-0'}`}
+                              >
+                                <span className="text-red-400 mr-1">
+                                  Step {matchedStep.stepNumber}:
+                                </span>
+                                {matchedStep.title}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
+                        );
+                      })}
+                  </div>
+
+                  {/* Interactive Legend & Zoom Caption Strip */}
+                  <div className="bg-slate-50 dark:bg-[#0A111E] border-t border-slate-200 dark:border-slate-800 px-3.5 py-2.5 space-y-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                      <span>
+                        Click snapshot to zoom full-screen • Hover any step (1–{activeChapter.steps.length}) to highlight its control
+                      </span>
+                      <span className="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-300 font-semibold border border-blue-200 dark:border-blue-800/70">
+                        {activeChapter.snapshotHeaderAction}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeChapter.steps.map((step) => {
+                        const active = hoveredCallout === step.stepNumber;
+                        return (
+                          <button
+                            key={step.stepNumber}
+                            type="button"
+                            onMouseEnter={() => setHoveredCallout(step.stepNumber)}
+                            onMouseLeave={() => setHoveredCallout(null)}
+                            onClick={() => setLightboxOpen(true)}
+                            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-[11px] font-medium border transition-colors ${
+                              active
+                                ? 'bg-red-50 border-red-300 text-red-900 dark:bg-red-950/50 dark:border-red-700 dark:text-red-200'
+                                : 'bg-white dark:bg-[#111C2D] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                            }`}
+                          >
+                            <span className="w-4 h-4 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                              {step.stepNumber}
+                            </span>
+                            <span className="truncate max-w-[170px]">{step.title}</span>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                ))}
-              </div>
+                </div>
+              ) : (
+                <>
+                  {/* Desktop Positioned Wireframe Canvas (md+) */}
+                  <div className="hidden md:block relative w-full h-[460px] bg-slate-50 dark:bg-[#09101C] p-3">
+                    {activeChapter.snapshotRegions.map((reg) => {
+                      const normTop = Math.max(0, ((reg.y - 10) / 90) * 100);
+                      const normHeight = (reg.h / 90) * 100;
+                      const isHighlighted =
+                        reg.calloutNumber !== undefined && hoveredCallout === reg.calloutNumber;
+
+                      return (
+                        <div
+                          key={reg.id}
+                          onMouseEnter={() =>
+                            reg.calloutNumber !== undefined && setHoveredCallout(reg.calloutNumber)
+                          }
+                          onMouseLeave={() => setHoveredCallout(null)}
+                          style={{
+                            left: `${reg.x}%`,
+                            top: `${normTop}%`,
+                            width: `${reg.w}%`,
+                            height: `${normHeight}%`,
+                          }}
+                          className={`absolute rounded-lg border p-2.5 transition-all overflow-hidden ${
+                            REGION_TONE_CLASSES[reg.tone]
+                          } ${isHighlighted ? 'ring-2 ring-red-500 ring-offset-1 dark:ring-offset-slate-900 z-10' : ''}`}
+                        >
+                          {reg.calloutNumber !== undefined && (
+                            <span
+                              aria-label={`Callout ${reg.calloutNumber}`}
+                              className="absolute top-1.5 left-1.5 w-5 h-5 rounded-full bg-[#DC2626] text-white text-[11px] font-bold flex items-center justify-center shadow-xs"
+                            >
+                              {reg.calloutNumber}
+                            </span>
+                          )}
+                          <div className={reg.calloutNumber !== undefined ? 'pl-6' : ''}>
+                            <p className="text-[11px] font-bold leading-snug">{reg.title}</p>
+                            {reg.subtitle && (
+                              <p
+                                className={`text-[10px] mt-1 leading-snug ${REGION_SUBTEXT_CLASSES[reg.tone]}`}
+                              >
+                                {reg.subtitle}
+                              </p>
+                            )}
+                          </div>
+                          {reg.rows && reg.rows.length > 0 && (
+                            <div
+                              className={`mt-1.5 space-y-0.5 font-mono text-[10px] leading-snug ${
+                                reg.calloutNumber !== undefined ? 'pl-6' : ''
+                              } ${REGION_SUBTEXT_CLASSES[reg.tone]}`}
+                            >
+                              {reg.rows.map((line, i) => (
+                                <div key={i} className="truncate">
+                                  {line}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Mobile Stacked Wireframe Regions (< md) */}
+                  <div className="md:hidden p-3 space-y-2.5 bg-slate-50 dark:bg-[#09101C]">
+                    {activeChapter.snapshotRegions.map((reg) => (
+                      <div
+                        key={reg.id}
+                        className={`rounded-lg border p-3 ${REGION_TONE_CLASSES[reg.tone]}`}
+                      >
+                        <div className="flex items-start gap-2">
+                          {reg.calloutNumber !== undefined && (
+                            <span className="w-5 h-5 rounded-full bg-[#DC2626] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                              {reg.calloutNumber}
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold leading-snug">{reg.title}</p>
+                            {reg.subtitle && (
+                              <p className={`text-[11px] mt-1 ${REGION_SUBTEXT_CLASSES[reg.tone]}`}>
+                                {reg.subtitle}
+                              </p>
+                            )}
+                            {reg.rows && reg.rows.length > 0 && (
+                              <div
+                                className={`mt-1.5 space-y-1 font-mono text-[11px] ${REGION_SUBTEXT_CLASSES[reg.tone]}`}
+                              >
+                                {reg.rows.map((line, i) => (
+                                  <div key={i}>{line}</div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </div>
 
             {/* Operational Pro Tips */}
@@ -598,6 +773,137 @@ export function DocumentationPage() {
                 <ChevronLeft className="w-4 h-4" />
                 Back to Chapter 08
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Fullscreen Snapshot Lightbox Modal */}
+      {lightboxOpen && activeChapter && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${activeChapter.chapterNumber}. ${activeChapter.title} UI Snapshot`}
+          onClick={() => setLightboxOpen(false)}
+          className="fixed inset-0 z-[75] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-6xl rounded-2xl border border-slate-700 bg-[#0F172A] shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+          >
+            {/* Lightbox Header */}
+            <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-semibold text-blue-400">
+                  Chapter {activeChapter.chapterNumber} • {activeChapter.modulePath}
+                </p>
+                <h3 className="text-sm sm:text-base font-bold text-white truncate">
+                  {activeChapter.snapshotHeaderTitle}
+                </h3>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowPins((prev) => !prev)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                    showPins
+                      ? 'bg-red-600 border-red-500 text-white'
+                      : 'bg-slate-800 border-slate-700 text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {showPins ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                  {showPins ? 'Pins On' : 'Pins Off'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLightboxOpen(false)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                  Close
+                </button>
+              </div>
+            </div>
+
+            {/* Lightbox Stage */}
+            <div className="p-3 sm:p-4 overflow-y-auto space-y-3">
+              <div className="relative aspect-video w-full max-h-[62vh] mx-auto bg-slate-950 rounded-xl overflow-hidden border border-slate-800">
+                <img
+                  src={activeChapter.snapshotImageUrl}
+                  alt={activeChapter.snapshotAlt}
+                  referrerPolicy="no-referrer"
+                  className="w-full h-full object-contain block select-none"
+                />
+                {showPins &&
+                  activeChapter.snapshotCallouts.map((pin) => {
+                    const matchedStep = activeChapter.steps.find(
+                      (s) => s.stepNumber === pin.stepNumber
+                    );
+                    const isHighlighted = hoveredCallout === pin.stepNumber;
+                    const flipLeft = pin.x > 65;
+                    const flipDown = pin.y < 18;
+
+                    return (
+                      <div
+                        key={pin.stepNumber}
+                        style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
+                        onMouseEnter={() => setHoveredCallout(pin.stepNumber)}
+                        onMouseLeave={() => setHoveredCallout(null)}
+                        className={`absolute -translate-x-1/2 -translate-y-1/2 ${
+                          isHighlighted ? 'z-20' : 'z-10'
+                        }`}
+                      >
+                        <span
+                          className={`w-7 h-7 rounded-full bg-[#DC2626] text-white text-xs font-bold flex items-center justify-center border-2 border-white shadow-lg transition-transform ${
+                            isHighlighted ? 'scale-125 ring-4 ring-red-500/40' : ''
+                          }`}
+                        >
+                          {pin.stepNumber}
+                        </span>
+                        {isHighlighted && matchedStep && (
+                          <div
+                            className={`pointer-events-none absolute whitespace-nowrap rounded-lg bg-[#0F172A]/95 text-white px-3 py-1.5 text-xs font-semibold shadow-xl border border-slate-700 ${
+                              flipDown ? 'top-full mt-2' : 'bottom-full mb-2'
+                            } ${flipLeft ? 'right-0' : 'left-0'}`}
+                          >
+                            <span className="text-red-400 mr-1">
+                              Step {matchedStep.stepNumber}:
+                            </span>
+                            {matchedStep.title}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+              </div>
+
+              {/* Bottom Step Legend Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                {activeChapter.steps.map((step) => {
+                  const active = hoveredCallout === step.stepNumber;
+                  return (
+                    <div
+                      key={step.stepNumber}
+                      onMouseEnter={() => setHoveredCallout(step.stepNumber)}
+                      onMouseLeave={() => setHoveredCallout(null)}
+                      className={`rounded-lg border p-2.5 transition-colors cursor-default ${
+                        active
+                          ? 'bg-slate-800 border-red-500 text-white'
+                          : 'bg-slate-900/90 border-slate-800 text-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2">
+                        <span className="w-5 h-5 rounded-full bg-[#DC2626] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                          {step.stepNumber}
+                        </span>
+                        <p className="text-xs font-bold text-white truncate">{step.title}</p>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1 line-clamp-2 leading-snug">
+                        {step.instruction}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>
