@@ -15,6 +15,7 @@ import { normalizeScannerInput } from '../lib/barcode';
 import {
   computeBundleCostMarginAndAvailability,
   DEFAULT_STANDARD_UOMS,
+  findDuplicateProductByName,
   getProductCapabilityDefaults,
   ITEM_CLASSIFICATION_LABELS,
   normalizeProduct,
@@ -317,6 +318,11 @@ export function ProductFormModal({
     setAllowDecimalQty(d.allowDecimalQty);
   };
 
+  const duplicateNameProduct = useMemo(
+    () => findDuplicateProductByName(products, name, editingProduct?.productId),
+    [products, name, editingProduct?.productId]
+  );
+
   const duplicateBarcodeProduct = useMemo(() => {
     const normalized = normalizeScannerInput(barcode).toLowerCase();
     if (!normalized) return null;
@@ -456,6 +462,20 @@ export function ProductFormModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!name.trim()) {
+      setTab('general');
+      notify('error', 'Name Required', 'Product name is required.');
+      return;
+    }
+    if (duplicateNameProduct) {
+      setTab('general');
+      notify(
+        'error',
+        'Name Already Exists',
+        `Name already exists: "${duplicateNameProduct.name}" (${duplicateNameProduct.sku}) is already in the catalog.`
+      );
+      return;
+    }
     if (availableBranchIds.length === 0) {
       notify('error', 'Select Branch', 'Select at least one branch where this item is assigned.');
       return;
@@ -783,8 +803,17 @@ export function ProductFormModal({
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-[#2563EB]"
+                    className={`w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none ${
+                      duplicateNameProduct
+                        ? 'border-red-500 focus:border-red-500'
+                        : 'border-slate-200 dark:border-slate-700 focus:border-[#2563EB]'
+                    }`}
                   />
+                  {duplicateNameProduct && (
+                    <p className="mt-1 text-[11px] font-medium text-red-600 dark:text-red-400">
+                      Name already exists: "{duplicateNameProduct.name}" ({duplicateNameProduct.sku}) is already in the catalog.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">

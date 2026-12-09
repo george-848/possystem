@@ -6,14 +6,17 @@ import {
   computeBundleCostMarginAndAvailability,
   computeWeightedAverageCostMinor,
   convertToBaseQty,
+  findDuplicateProductByName,
   getProductCapabilityDefaults,
   getPurchaseUnitsForProduct,
   getSellableUnitsForProduct,
   normalizeProduct,
+  normalizeProductNameKey,
   resolveBarcodeOrSkuWithUnit,
   resolveUnitConfigForProduct,
   roundStockQty,
 } from '../src/lib/inventoryEngineMath.ts';
+import { evaluateImportRows } from '../src/lib/productImport.ts';
 import { deleteField, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { cleanOptional } from '../src/lib/objectUtils.ts';
 import { isProductAvailableAtBranch } from '../src/lib/barcode.ts';
@@ -518,7 +521,59 @@ function runInventoryEngineTests() {
   assert.equal(sanitizedProductUpdate.customLimits.maxBranches, null);
   assert.equal(sanitizedProductUpdate.customLimits.maxTerminals, 5);
   assert.equal('fairUseProductCap' in sanitizedProductUpdate.customLimits, false);
+
+  // =========================================================================
+  // TEST 12: Unique Product Name Validation (Catalog & Import)
+  // =========================================================================
+  assert.equal(normalizeProductNameKey('  Coca-Cola   350ml '), 'coca-cola 350ml');
+  const dupMatch = findDuplicateProductByName([cocaCola, chickenProd], '  coca-cola   350ML ');
+  assert.equal(dupMatch?.productId, 'prod_coke');
+  // Editing the same product should not flag its own name as a duplicate
+  assert.equal(
+    findDuplicateProductByName([cocaCola, chickenProd], 'Coca-Cola 350ml', 'prod_coke'),
+    null
+  );
+  // Creating a unique name passes
+  assert.equal(findDuplicateProductByName([cocaCola, chickenProd], 'Fanta Orange 350ml'), null);
+
+  const importEval = evaluateImportRows({
+    rows: [
+      ['Product Name', 'SKU', 'Selling Price'],
+      ['  coca-cola   350ml ', 'NEW-COKE-SKU', '3.00'],
+      ['Sprite Lemon 350ml', 'SPR-350', '3.00'],
+      ['sprite lemon 350ml', 'SPR-350-DUP', '3.00'],
+      ['Coca-Cola 350ml', 'COKE-350', '3.20'],
+    ],
+    mapping: { name: 0, sku: 1, sellingPrice: 2 },
+    existingProducts: [cocaCola],
+    existingCategories: [],
+    duplicateMode: 'update_existing',
+    canUpdateExisting: true,
+  });
+
+  // Row 2: New SKU but existing catalog name -> error ("Name already exists")
+  assert.equal(importEval[0].action, 'error');
+  assert.equal(importEval[0].errors.some((e) => e.toLowerCase().includes('name already exists')), true);
+  // Row 3: Unique name & SKU -> create
+  assert.equal(importEval[1].action, 'create');
+  // Row 4: Duplicate name inside import file -> error
+  assert.equal(importEval[2].action, 'error');
+  assert.equal(importEval[2].errors.some((e) => e.toLowerCase().includes('duplicate product name')), true);
+  // Row 5: Updating existing SKU COKE-350 keeps its own name -> allowed when not duplicated earlier
+  // Note: row 2 used 'coca-cola 350ml' in seenNamesInFile, so test update independently without row 2
+  const cleanUpdateEval = evaluateImportRows({
+    rows: [
+      ['Product Name', 'SKU', 'Selling Price'],
+      ['Coca-Cola 350ml', 'COKE-350', '3.20'],
+    ],
+    mapping: { name: 0, sku: 1, sellingPrice: 2 },
+    existingProducts: [cocaCola],
+    existingCategories: [],
+    duplicateMode: 'update_existing',
+    canUpdateExisting: true,
+  });
+  assert.equal(cleanUpdateEval[0].action, 'update');
 }
 
 runInventoryEngineTests();
-console.log('All inventory engine unit tests passed (Tests 1-11).');
+console.log('All inventory engine unit tests passed (Tests 1-12).');

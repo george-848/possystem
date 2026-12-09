@@ -13,6 +13,7 @@ import type {
 } from '../types/pos';
 import {
   getProductCapabilityDefaults,
+  normalizeProductNameKey,
   normalizeUomCode,
   roundStockQty,
 } from './inventoryEngineMath';
@@ -418,8 +419,13 @@ export function evaluateImportRows(params: {
   const dataRows = params.rows.slice(1);
 
   const existingBySku = new Map<string, Product>();
+  const existingByName = new Map<string, Product>();
   for (const product of params.existingProducts) {
     existingBySku.set(product.sku.trim().toUpperCase(), product);
+    const nKey = normalizeProductNameKey(product.name);
+    if (nKey && !existingByName.has(nKey)) {
+      existingByName.set(nKey, product);
+    }
   }
 
   const categoryByName = new Map<string, Category>();
@@ -428,6 +434,7 @@ export function evaluateImportRows(params: {
   }
 
   const seenSkusInFile = new Set<string>();
+  const seenNamesInFile = new Set<string>();
   const results: EvaluatedImportRow[] = [];
 
   dataRows.forEach((cells, index) => {
@@ -489,8 +496,13 @@ export function evaluateImportRows(params: {
     const imageUrl = getCell('imageUrl');
     const statusStr = getCell('status');
 
+    const nameKey = normalizeProductNameKey(name);
     if (!name) errors.push('Product Name is required.');
     else if (name.length > 180) errors.push('Product Name exceeds 180 characters.');
+    else if (seenNamesInFile.has(nameKey)) {
+      errors.push(`Duplicate Product Name "${name}" inside import file.`);
+    }
+    if (nameKey) seenNamesInFile.add(nameKey);
 
     if (!sku) errors.push('SKU is required.');
     else if (sku.length > 64) errors.push('SKU exceeds 64 characters.');
@@ -649,6 +661,22 @@ export function evaluateImportRows(params: {
       } else {
         action = 'error';
         errors.push(`SKU "${sku}" already exists in catalog.`);
+      }
+    }
+
+    const existingSameNameProduct = nameKey ? existingByName.get(nameKey) : undefined;
+    if (existingSameNameProduct && action !== 'skip') {
+      if (action === 'create') {
+        errors.push(
+          `Name already exists: "${existingSameNameProduct.name}" (${existingSameNameProduct.sku}) is already in catalog.`
+        );
+      } else if (
+        action === 'update' &&
+        existingSameNameProduct.productId !== existingProduct?.productId
+      ) {
+        errors.push(
+          `Name already exists: "${existingSameNameProduct.name}" belongs to another product (${existingSameNameProduct.sku}).`
+        );
       }
     }
 

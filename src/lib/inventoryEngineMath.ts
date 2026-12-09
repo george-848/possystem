@@ -643,3 +643,21 @@ export function computeBundleCostMarginAndAvailability(params: {
     shortfalls,
   };
 }
+
+export function normalizeProductNameKey(name: string): string {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+export function findDuplicateProductByName<T extends { productId: string; name: string }>(
+  products: T[],
+  candidateName: string,
+  excludeProductId?: string
+): T | null {
+  const key = normalizeProductNameKey(candidateName);
+  if (!key) return null;
+  return (
+    products.find(
+      (p) => p.productId !== excludeProductId && normalizeProductNameKey(p.name) === key
+    ) || null
+  );
+}

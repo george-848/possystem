@@ -15,6 +15,7 @@ import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { sanitizeOptionalImageUrl } from '../lib/url';
 import {
   getProductCapabilityDefaults,
+  normalizeProductNameKey,
   normalizeUomCode,
   roundStockQty,
 } from '../lib/inventoryEngineMath';
@@ -133,9 +134,27 @@ export async function createProduct(
 ): Promise<string> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
+  const trimmedName = input.name?.trim() || '';
+  if (!trimmedName) {
+    throw new Error('Product name is required.');
+  }
   if (input.availableBranchIds && input.availableBranchIds.length === 0) {
     throw new Error('Select at least one branch where this product is available.');
   }
+
+  const targetNameKey = normalizeProductNameKey(trimmedName);
+  const existingSnap = await getDocs(
+    query(collection(db, 'products'), where('organizationId', '==', organizationId))
+  );
+  const duplicateDoc = existingSnap.docs.find((d) => {
+    const data = d.data() as Partial<Product>;
+    return typeof data.name === 'string' && normalizeProductNameKey(data.name) === targetNameKey;
+  });
+  if (duplicateDoc) {
+    const existingName = String(duplicateDoc.data().name || trimmedName).trim();
+    throw new Error(`Name already exists: "${existingName}" is already in the catalog.`);
+  }
+
   await enforceServerEntitlement({
     organizationId,
     quotaResource: 'products',
@@ -379,6 +398,26 @@ export async function updateProduct(
 ): Promise<void> {
   const path = `products/${productId}`;
   const sanitizedUpdates: Record<string, unknown> = { ...updates };
+  if ('name' in updates && updates.name !== undefined) {
+    const trimmedName = updates.name.trim();
+    if (!trimmedName) {
+      throw new Error('Product name is required.');
+    }
+    const targetNameKey = normalizeProductNameKey(trimmedName);
+    const existingSnap = await getDocs(
+      query(collection(db, 'products'), where('organizationId', '==', organizationId))
+    );
+    const duplicateDoc = existingSnap.docs.find((d) => {
+      if (d.id === productId) return false;
+      const data = d.data() as Partial<Product>;
+      return typeof data.name === 'string' && normalizeProductNameKey(data.name) === targetNameKey;
+    });
+    if (duplicateDoc) {
+      const existingName = String(duplicateDoc.data().name || trimmedName).trim();
+      throw new Error(`Name already exists: "${existingName}" is already in the catalog.`);
+    }
+    sanitizedUpdates.name = trimmedName;
+  }
   if ('categoryId' in updates) {
     sanitizedUpdates.categoryId = updates.categoryId?.trim() || deleteField();
   }
@@ -494,10 +533,25 @@ export async function duplicateProduct(
   source: Product,
   organizationId: string
 ): Promise<string> {
+  const existingSnap = await getDocs(
+    query(collection(db, 'products'), where('organizationId', '==', organizationId))
+  );
+  const existingNameKeys = new Set(
+    existingSnap.docs
+      .map((d) => (typeof d.data().name === 'string' ? normalizeProductNameKey(d.data().name) : ''))
+      .filter(Boolean)
+  );
+  const baseTitle = source.name.trim().slice(0, 165);
+  let candidateName = `${baseTitle} (Copy)`;
+  let counter = 2;
+  while (existingNameKeys.has(normalizeProductNameKey(candidateName))) {
+    candidateName = `${baseTitle.slice(0, 160)} (Copy ${counter})`;
+    counter += 1;
+  }
   const randomSuffix = Math.random().toString(36).slice(2, 6).toUpperCase();
   return createProduct(organizationId, {
     categoryId: source.categoryId,
-    name: `${source.name} (Copy)`,
+    name: candidateName,
     sku: `${source.sku}-COPY-${randomSuffix}`,
     description: source.description,
     brand: source.brand,
@@ -1023,11 +1077,50 @@ export async function importProductsBatch(params: {
   };
 
   const createdCategoryIds = new Map<string, string>();
+  const existingSnap = await getDocs(
+    query(collection(db, 'products'), where('organizationId', '==', params.organizationId))
+  );
+  const existingNameKeysById = new Map<string, string>();
+  for (const d of existingSnap.docs) {
+    const rawName = d.data().name;
+    if (typeof rawName === 'string' && rawName.trim()) {
+      existingNameKeysById.set(d.id, normalizeProductNameKey(rawName));
+    }
+  }
   const total = params.rows.length;
 
   for (let idx = 0; idx < total; idx++) {
     const row = params.rows[idx];
     try {
+      const targetNameKey = normalizeProductNameKey(row.name || '');
+      if (!targetNameKey) {
+        result.failedRows.push({
+          rowNumber: row.rowNumber,
+          sku: row.sku,
+          name: row.name,
+          error: 'Product name is required.',
+        });
+        params.onProgress?.(idx + 1, total);
+        continue;
+      }
+      let duplicateNameFound = false;
+      for (const [pid, nKey] of existingNameKeysById.entries()) {
+        if (nKey === targetNameKey && (row.action !== 'update' || pid !== row.existingProductId)) {
+          duplicateNameFound = true;
+          break;
+        }
+      }
+      if (duplicateNameFound) {
+        result.failedRows.push({
+          rowNumber: row.rowNumber,
+          sku: row.sku,
+          name: row.name,
+          error: `Name already exists: "${row.name.trim()}" is already in the catalog.`,
+        });
+        params.onProgress?.(idx + 1, total);
+        continue;
+      }
+
       let resolvedCategoryId = row.categoryId;
       if (!resolvedCategoryId && row.categoryName && params.createMissingCategories) {
         const catKey = row.categoryName.trim().toLowerCase();
@@ -1124,6 +1217,7 @@ export async function importProductsBatch(params: {
             reorderLevel: safeMinimumStock,
           });
           result.updatedCount += 1;
+          existingNameKeysById.set(row.existingProductId, targetNameKey);
         } catch (updateErr) {
           handleFirestoreError(updateErr, OperationType.UPDATE, productPath);
         }
@@ -1168,6 +1262,7 @@ export async function importProductsBatch(params: {
             })
           );
           result.createdCount += 1;
+          existingNameKeysById.set(productId, targetNameKey);
         } catch (createErr) {
           handleFirestoreError(createErr, OperationType.CREATE, productPath);
         }
