@@ -13,7 +13,20 @@ import {
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { sanitizeOptionalImageUrl } from '../lib/url';
-import type { Category, Product, StockMovementType } from '../types/pos';
+import {
+  getProductCapabilityDefaults,
+  normalizeUomCode,
+  roundStockQty,
+} from '../lib/inventoryEngineMath';
+import type {
+  BundleComponent,
+  BundleDeductionMode,
+  Category,
+  ItemClassification,
+  Product,
+  ProductUnitConfig,
+  StockMovementType,
+} from '../types/pos';
 import { cleanOptional, createNotification, makeId, recordAuditLog } from './auditService';
 import { enforceServerEntitlement } from './saasService';
 
@@ -83,9 +96,25 @@ export interface ProductInput {
   barcode?: string;
   description?: string;
   brand?: string;
+  itemType?: ItemClassification;
+  canSell?: boolean;
+  trackInventory?: boolean;
+  canPurchase?: boolean;
+  isBomComponent?: boolean;
+  isInternalUse?: boolean;
+  allowBranchTransfer?: boolean;
+  trackExpiryBatch?: boolean;
+  allowDecimalQty?: boolean;
+  baseUnit?: string;
   unit?: string;
   packUnit?: string;
   unitsPerPack?: number;
+  units?: ProductUnitConfig[];
+  branchSellingPrices?: Record<string, number>;
+  isBundle?: boolean;
+  bundleItems?: BundleComponent[];
+  bundleDeductionMode?: BundleDeductionMode;
+  bundleDiscountPct?: number;
   imageUrl?: string;
   costPriceMinor: number;
   sellingPriceMinor: number;
@@ -120,6 +149,16 @@ export async function createProduct(
     throw new Error('Product image URL must be a valid http:// or https:// URL.');
   }
 
+  const itemType: ItemClassification = input.itemType || 'sellable';
+  const defaults = getProductCapabilityDefaults(itemType);
+  const baseUnit = normalizeUomCode(input.baseUnit || input.unit, 'PCS');
+  const trackInventory =
+    itemType === 'service'
+      ? Boolean(input.trackInventory ?? false)
+      : input.trackInventory !== undefined
+        ? Boolean(input.trackInventory)
+        : defaults.trackInventory;
+
   try {
     await setDoc(
       doc(db, 'products', productId),
@@ -132,11 +171,48 @@ export async function createProduct(
         barcode: input.barcode?.trim(),
         description: input.description?.trim(),
         brand: input.brand?.trim(),
-        unit: input.unit?.trim() || 'pcs',
+        itemType,
+        canSell: input.canSell !== undefined ? Boolean(input.canSell) : defaults.canSell,
+        trackInventory,
+        canPurchase:
+          input.canPurchase !== undefined ? Boolean(input.canPurchase) : defaults.canPurchase,
+        isBomComponent:
+          input.isBomComponent !== undefined ? Boolean(input.isBomComponent) : defaults.isBomComponent,
+        isInternalUse:
+          input.isInternalUse !== undefined ? Boolean(input.isInternalUse) : defaults.isInternalUse,
+        allowBranchTransfer:
+          input.allowBranchTransfer !== undefined
+            ? Boolean(input.allowBranchTransfer)
+            : defaults.allowBranchTransfer,
+        trackExpiryBatch:
+          input.trackExpiryBatch !== undefined
+            ? Boolean(input.trackExpiryBatch)
+            : defaults.trackExpiryBatch,
+        allowDecimalQty:
+          input.allowDecimalQty !== undefined
+            ? Boolean(input.allowDecimalQty)
+            : defaults.allowDecimalQty,
+        baseUnit,
+        unit: input.unit?.trim() || baseUnit,
         packUnit: input.packUnit?.trim() || undefined,
         unitsPerPack:
           input.unitsPerPack && input.unitsPerPack >= 1
             ? Math.min(10000, Math.round(input.unitsPerPack))
+            : undefined,
+        units: input.units && input.units.length > 0 ? input.units.slice(0, 20) : undefined,
+        branchSellingPrices:
+          input.branchSellingPrices && Object.keys(input.branchSellingPrices).length > 0
+            ? input.branchSellingPrices
+            : undefined,
+        isBundle: input.isBundle ? true : undefined,
+        bundleItems:
+          input.isBundle && input.bundleItems && input.bundleItems.length > 0
+            ? input.bundleItems.slice(0, 30)
+            : undefined,
+        bundleDeductionMode: input.isBundle ? input.bundleDeductionMode || 'components_on_sale' : undefined,
+        bundleDiscountPct:
+          input.isBundle && input.bundleDiscountPct !== undefined
+            ? Math.max(0, Math.min(100, Number(input.bundleDiscountPct)))
             : undefined,
         imageUrl: safeImageUrl,
         costPriceMinor: Math.max(0, Math.round(input.costPriceMinor)),
@@ -147,7 +223,7 @@ export async function createProduct(
             : undefined,
         taxCategory: input.taxCategory,
         taxCategoryOverride: input.taxCategoryOverride,
-        minimumStock: Math.max(0, Math.round(input.minimumStock)),
+        minimumStock: Math.max(0, roundStockQty(input.minimumStock)),
         availableBranchIds: input.availableBranchIds,
         status: 'active',
         createdAt: serverTimestamp(),
@@ -156,6 +232,7 @@ export async function createProduct(
     );
 
     const canInitAtBranch =
+      trackInventory &&
       Boolean(input.initialBranchId) &&
       (!input.availableBranchIds ||
         input.availableBranchIds.includes(input.initialBranchId as string));
@@ -166,9 +243,9 @@ export async function createProduct(
         branchId: input.initialBranchId,
         productId,
         productName: input.name.trim(),
-        movementType: 'adjustment_add',
-        quantityDelta: Math.max(0, Math.round(input.initialQuantity || 0)),
-        reorderLevel: Math.max(0, Math.round(input.minimumStock)),
+        movementType: 'opening_stock',
+        quantityDelta: Math.max(0, roundStockQty(input.initialQuantity || 0)),
+        reorderLevel: Math.max(0, roundStockQty(input.minimumStock)),
         costPriceMinor: Math.max(0, Math.round(input.costPriceMinor)),
         sellingPriceMinor: Math.max(0, Math.round(input.sellingPriceMinor)),
         reason: 'Initial opening stock upon product creation',
@@ -181,7 +258,7 @@ export async function createProduct(
       action: 'product.create',
       resourceType: 'product',
       resourceId: productId,
-      details: `Created product ${input.name} (SKU: ${input.sku})`,
+      details: `Created ${itemType} ${input.name} (SKU: ${input.sku})`,
     });
 
     return productId;
@@ -246,9 +323,25 @@ export async function updateProduct(
       | 'barcode'
       | 'description'
       | 'brand'
+      | 'itemType'
+      | 'canSell'
+      | 'trackInventory'
+      | 'canPurchase'
+      | 'isBomComponent'
+      | 'isInternalUse'
+      | 'allowBranchTransfer'
+      | 'trackExpiryBatch'
+      | 'allowDecimalQty'
+      | 'baseUnit'
       | 'unit'
       | 'packUnit'
       | 'unitsPerPack'
+      | 'units'
+      | 'branchSellingPrices'
+      | 'isBundle'
+      | 'bundleItems'
+      | 'bundleDeductionMode'
+      | 'bundleDiscountPct'
       | 'imageUrl'
       | 'costPriceMinor'
       | 'sellingPriceMinor'
@@ -297,6 +390,25 @@ export async function updateProduct(
         ? Math.min(10000, Math.round(updates.unitsPerPack))
         : deleteField();
   }
+  if ('baseUnit' in updates && updates.baseUnit) {
+    sanitizedUpdates.baseUnit = normalizeUomCode(updates.baseUnit);
+  }
+  if ('units' in updates) {
+    sanitizedUpdates.units =
+      updates.units && updates.units.length > 0 ? updates.units.slice(0, 20) : deleteField();
+  }
+  if ('branchSellingPrices' in updates) {
+    sanitizedUpdates.branchSellingPrices =
+      updates.branchSellingPrices && Object.keys(updates.branchSellingPrices).length > 0
+        ? updates.branchSellingPrices
+        : deleteField();
+  }
+  if ('bundleItems' in updates) {
+    sanitizedUpdates.bundleItems =
+      updates.bundleItems && updates.bundleItems.length > 0
+        ? updates.bundleItems.slice(0, 30)
+        : deleteField();
+  }
 
   try {
     await updateDoc(doc(db, 'products', productId), {
@@ -322,6 +434,55 @@ export async function updateProduct(
   }
 }
 
+export async function duplicateProduct(
+  source: Product,
+  organizationId: string
+): Promise<string> {
+  const randomSuffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return createProduct(organizationId, {
+    categoryId: source.categoryId,
+    name: `${source.name} (Copy)`,
+    sku: `${source.sku}-COPY-${randomSuffix}`,
+    description: source.description,
+    brand: source.brand,
+    itemType: source.itemType,
+    canSell: source.canSell,
+    trackInventory: source.trackInventory,
+    canPurchase: source.canPurchase,
+    isBomComponent: source.isBomComponent,
+    isInternalUse: source.isInternalUse,
+    allowBranchTransfer: source.allowBranchTransfer,
+    trackExpiryBatch: source.trackExpiryBatch,
+    allowDecimalQty: source.allowDecimalQty,
+    baseUnit: source.baseUnit || source.unit,
+    unit: source.unit,
+    packUnit: source.packUnit,
+    unitsPerPack: source.unitsPerPack,
+    units: source.units?.map((u) => ({ ...u, barcode: undefined })),
+    branchSellingPrices: source.branchSellingPrices,
+    isBundle: source.isBundle,
+    bundleItems: source.bundleItems,
+    bundleDeductionMode: source.bundleDeductionMode,
+    bundleDiscountPct: source.bundleDiscountPct,
+    imageUrl: source.imageUrl,
+    costPriceMinor: source.costPriceMinor,
+    sellingPriceMinor: source.sellingPriceMinor,
+    wholesalePriceMinor: source.wholesalePriceMinor,
+    taxCategory: source.taxCategory,
+    taxCategoryOverride: source.taxCategoryOverride,
+    minimumStock: source.minimumStock,
+    availableBranchIds: source.availableBranchIds,
+  });
+}
+
+export async function safeArchiveProduct(params: {
+  productId: string;
+  organizationId: string;
+  hasMovementHistory?: boolean;
+}): Promise<void> {
+  await updateProduct(params.productId, params.organizationId, { status: 'archived' });
+}
+
 export async function adjustBranchInventory(params: {
   organizationId: string;
   branchId: string;
@@ -330,6 +491,9 @@ export async function adjustBranchInventory(params: {
   movementType: StockMovementType;
   quantityDelta: number;
   setExactQuantity?: number;
+  enteredQuantity?: number;
+  enteredUnit?: string;
+  conversionFactor?: number;
   reorderLevel?: number;
   costPriceMinor?: number;
   sellingPriceMinor?: number;
@@ -364,11 +528,11 @@ export async function adjustBranchInventory(params: {
       const allowNegative = Boolean(orgSnap.data().allowNegativeInventory);
       const prodData = prodSnap.exists() ? (prodSnap.data() as Product) : null;
 
-      prevQty = invSnap.exists() ? Number(invSnap.data().quantityAvailable || 0) : 0;
+      prevQty = invSnap.exists() ? roundStockQty(Number(invSnap.data().quantityAvailable || 0)) : 0;
       const newQty =
         params.setExactQuantity !== undefined
-          ? Math.round(params.setExactQuantity)
-          : prevQty + Math.round(params.quantityDelta);
+          ? roundStockQty(params.setExactQuantity)
+          : roundStockQty(prevQty + roundStockQty(params.quantityDelta));
 
       if (!allowNegative && newQty < 0) {
         throw new Error(
@@ -426,7 +590,7 @@ export async function adjustBranchInventory(params: {
         );
       }
 
-      const deltaQty = newQty - prevQty;
+      const deltaQty = roundStockQty(newQty - prevQty);
       tx.set(
         movRef,
         cleanOptional({
@@ -438,9 +602,21 @@ export async function adjustBranchInventory(params: {
           quantity: deltaQty,
           previousQuantity: prevQty,
           newQuantity: newQty,
+          enteredQuantity:
+            params.enteredQuantity !== undefined
+              ? roundStockQty(params.enteredQuantity)
+              : undefined,
+          enteredUnit: params.enteredUnit?.slice(0, 24),
+          baseUnit: prodData?.baseUnit || prodData?.unit || 'PCS',
+          conversionFactor:
+            params.conversionFactor !== undefined
+              ? roundStockQty(params.conversionFactor)
+              : undefined,
+          unitCostMinor: Math.max(0, Math.round(costPriceMinor)),
           referenceType: 'manual_adjustment',
           referenceId: inventoryId,
           reason: params.reason?.trim() || 'Inventory adjustment',
+          status: 'posted',
           performedBy: currentUser.uid,
           createdAt: serverTimestamp(),
         })
@@ -542,11 +718,13 @@ export async function bulkAdjustBranchInventory(params: {
           const invSnap = invSnaps[idx];
           const prodSnap = prodSnaps[idx];
           const prodData = prodSnap.exists() ? (prodSnap.data() as Product) : null;
-          const prevQty = invSnap.exists() ? Number(invSnap.data().quantityAvailable || 0) : 0;
+          const prevQty = invSnap.exists()
+            ? roundStockQty(Number(invSnap.data().quantityAvailable || 0))
+            : 0;
           const newQty =
             item.setExactQuantity !== undefined
-              ? Math.round(item.setExactQuantity)
-              : prevQty + Math.round(item.quantityDelta);
+              ? roundStockQty(item.setExactQuantity)
+              : roundStockQty(prevQty + roundStockQty(item.quantityDelta));
 
           if (!allowNegative && newQty < 0) {
             throw new Error(
@@ -739,7 +917,12 @@ export interface BulkImportRowInput {
   barcode?: string;
   description?: string;
   brand?: string;
+  itemType?: ItemClassification;
+  canSell?: boolean;
+  trackInventory?: boolean;
+  baseUnit?: string;
   unit?: string;
+  units?: ProductUnitConfig[];
   imageUrl?: string;
   costPriceMinor: number;
   sellingPriceMinor: number;
@@ -819,6 +1002,13 @@ export async function importProductsBatch(params: {
         }
       }
 
+      const itemType: ItemClassification = row.itemType || 'sellable';
+      const defaults = getProductCapabilityDefaults(itemType);
+      const baseUnit = normalizeUomCode(row.baseUnit || row.unit, 'PCS');
+      const resolvedTrackInv =
+        row.trackInventory !== undefined ? row.trackInventory : defaults.trackInventory;
+      const resolvedCanSell = row.canSell !== undefined ? row.canSell : defaults.canSell;
+
       if (row.action === 'update' && row.existingProductId) {
         const productPath = `products/${row.existingProductId}`;
         try {
@@ -831,7 +1021,12 @@ export async function importProductsBatch(params: {
               barcode: row.barcode?.trim(),
               description: row.description?.trim(),
               brand: row.brand?.trim(),
-              unit: row.unit?.trim() || 'pcs',
+              itemType,
+              canSell: resolvedCanSell,
+              trackInventory: resolvedTrackInv,
+              baseUnit,
+              unit: row.unit?.trim() || baseUnit,
+              units: row.units && row.units.length > 0 ? row.units : undefined,
               imageUrl: sanitizeOptionalImageUrl(row.imageUrl),
               costPriceMinor: Math.max(0, Math.round(row.costPriceMinor)),
               sellingPriceMinor: Math.max(0, Math.round(row.sellingPriceMinor)),
@@ -841,7 +1036,7 @@ export async function importProductsBatch(params: {
                   : undefined,
               taxCategory: row.taxCategory,
               taxCategoryOverride: row.taxCategoryOverride,
-              minimumStock: Math.max(0, Math.round(row.minimumStock)),
+              minimumStock: Math.max(0, roundStockQty(row.minimumStock)),
               availableBranchIds: params.availableBranchIds,
               status: row.status,
               updatedAt: serverTimestamp(),
@@ -852,7 +1047,7 @@ export async function importProductsBatch(params: {
             productId: row.existingProductId,
             costPriceMinor: Math.max(0, Math.round(row.costPriceMinor)),
             sellingPriceMinor: Math.max(0, Math.round(row.sellingPriceMinor)),
-            reorderLevel: Math.max(0, Math.round(row.minimumStock)),
+            reorderLevel: Math.max(0, roundStockQty(row.minimumStock)),
           });
           result.updatedCount += 1;
         } catch (updateErr) {
@@ -873,7 +1068,18 @@ export async function importProductsBatch(params: {
               barcode: row.barcode?.trim(),
               description: row.description?.trim(),
               brand: row.brand?.trim(),
-              unit: row.unit?.trim() || 'pcs',
+              itemType,
+              canSell: resolvedCanSell,
+              trackInventory: resolvedTrackInv,
+              canPurchase: defaults.canPurchase,
+              isBomComponent: defaults.isBomComponent,
+              isInternalUse: defaults.isInternalUse,
+              allowBranchTransfer: defaults.allowBranchTransfer,
+              trackExpiryBatch: defaults.trackExpiryBatch,
+              allowDecimalQty: defaults.allowDecimalQty,
+              baseUnit,
+              unit: row.unit?.trim() || baseUnit,
+              units: row.units && row.units.length > 0 ? row.units : undefined,
               imageUrl: sanitizeOptionalImageUrl(row.imageUrl),
               costPriceMinor: Math.max(0, Math.round(row.costPriceMinor)),
               sellingPriceMinor: Math.max(0, Math.round(row.sellingPriceMinor)),
@@ -883,7 +1089,7 @@ export async function importProductsBatch(params: {
                   : undefined,
               taxCategory: row.taxCategory,
               taxCategoryOverride: row.taxCategoryOverride,
-              minimumStock: Math.max(0, Math.round(row.minimumStock)),
+              minimumStock: Math.max(0, roundStockQty(row.minimumStock)),
               availableBranchIds: params.availableBranchIds,
               status: row.status,
               createdAt: serverTimestamp(),
@@ -896,6 +1102,7 @@ export async function importProductsBatch(params: {
         }
 
         if (
+          resolvedTrackInv &&
           params.allowOpeningStock &&
           params.initialBranchId &&
           params.availableBranchIds.includes(params.initialBranchId) &&
@@ -906,9 +1113,9 @@ export async function importProductsBatch(params: {
             branchId: params.initialBranchId,
             productId,
             productName: row.name.trim(),
-            movementType: 'adjustment_add',
-            quantityDelta: Math.max(0, Math.round(row.initialStock)),
-            reorderLevel: Math.max(0, Math.round(row.minimumStock)),
+            movementType: 'opening_stock',
+            quantityDelta: Math.max(0, roundStockQty(row.initialStock)),
+            reorderLevel: Math.max(0, roundStockQty(row.minimumStock)),
             costPriceMinor: Math.max(0, Math.round(row.costPriceMinor)),
             sellingPriceMinor: Math.max(0, Math.round(row.sellingPriceMinor)),
             reason: `Imported opening stock from ${params.fileName}`,

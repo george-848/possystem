@@ -20,8 +20,17 @@ import {
   resolveProductTaxCategory,
 } from '../lib/money';
 import { resolveReceiptFields } from '../lib/receiptConfig';
+import {
+  computeBomComponentBaseQty,
+  convertToBaseQty,
+  normalizeProduct,
+  resolveUnitConfigForProduct,
+  roundCurrencyMinor,
+  roundStockQty,
+} from '../lib/inventoryEngineMath';
 import type {
   Branch,
+  ManufacturingBom,
   Organization,
   PaymentMethod,
   PriceTier,
@@ -35,11 +44,15 @@ import type {
   TenderMethod,
 } from '../types/pos';
 import { apiRequest, cleanOptional, createNotification, makeId, recordAuditLog } from './auditService';
+import { applyStockLedgerMutationsInTx, type LedgerMutationInput } from './inventoryEngine';
 
 export interface PosCartItemInput {
   productId: string;
   productName: string;
   sku: string;
+  unitCode?: string;
+  unitName?: string;
+  conversionFactor?: number;
   quantity: number;
   discountMinor: number;
   taxCategory: TaxCategory;
@@ -68,6 +81,7 @@ export interface CreateSaleInput {
   items: PosCartItemInput[];
   payments: PosPaymentSplit[];
   idempotencyKey: string;
+  saleBoms?: ManufacturingBom[];
 }
 
 export interface CreateSaleResult {
@@ -107,15 +121,46 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
   let lowStockNotificationsEnabled = true;
   const lowStockAlertsTriggered: Array<{ productName: string; newQty: number; threshold: number }> = [];
 
+  // Load active sale_deduction BOMs so recipe deductions happen atomically during checkout
+  let activeSaleBoms = (input.saleBoms || []).filter(
+    (b) => b.status === 'active' && b.workflowType === 'sale_deduction'
+  );
+  if (!input.saleBoms) {
+    try {
+      const bomSnap = await getDocs(
+        query(
+          collection(db, 'manufacturingBoms'),
+          where('organizationId', '==', input.organizationId),
+          where('status', '==', 'active')
+        )
+      );
+      activeSaleBoms = bomSnap.docs
+        .map((d) => d.data() as ManufacturingBom)
+        .filter((b) => b.workflowType === 'sale_deduction');
+    } catch {
+      // Proceed with empty BOM list if org has no BOM collection permissions or records
+    }
+  }
+  const saleBomByOutputProductId = new Map<string, ManufacturingBom>();
+  for (const bom of activeSaleBoms) {
+    const existing = saleBomByOutputProductId.get(bom.outputProductId);
+    if (!existing || bom.isDefault || (bom.version || 1) > (existing.version || 1)) {
+      saleBomByOutputProductId.set(bom.outputProductId, bom);
+    }
+  }
+
   try {
     const resultData = await runTransaction(db, async (tx): Promise<CreateSaleResult> => {
       const idempRef = doc(db, 'idempotencyKeys', input.idempotencyKey);
       const orgRef = doc(db, 'organizations', input.organizationId);
       const settingRef = input.settingId ? doc(db, 'systemSettings', input.settingId) : null;
-      const invRefs = input.items.map((item) =>
-        doc(db, 'branchInventory', `${input.branchId}_${item.productId}`)
-      );
-      const prodRefs = input.items.map((item) => doc(db, 'products', item.productId));
+      const primaryProductIds = Array.from(new Set(input.items.map((i) => i.productId)));
+      const bomComponentProductIds = primaryProductIds.flatMap((pid) => {
+        const bom = saleBomByOutputProductId.get(pid);
+        return bom ? bom.components.map((c) => c.productId) : [];
+      });
+      const initialProductIds = Array.from(new Set([...primaryProductIds, ...bomComponentProductIds]));
+
       const sessionRef = input.cashSessionId
         ? doc(db, 'cashSessions', input.cashSessionId)
         : null;
@@ -131,8 +176,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           sessionRef ? tx.get(sessionRef) : Promise.resolve(null),
           customerRef ? tx.get(customerRef) : Promise.resolve(null),
           tx.get(summaryRef),
-          ...invRefs.map((r) => tx.get(r)),
-          ...prodRefs.map((r) => tx.get(r)),
+          ...initialProductIds.map((pid) => tx.get(doc(db, 'branchInventory', `${input.branchId}_${pid}`))),
+          ...initialProductIds.map((pid) => tx.get(doc(db, 'products', pid))),
         ]);
 
       if (idempSnap.exists()) {
@@ -162,47 +207,191 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       resolvedTaxRateBps = defaultTaxRateBps;
       resolvedTaxIncludedInPrice = taxIncludedInPrice;
 
-      const invSnaps = restSnaps.slice(0, input.items.length);
-      const prodSnaps = restSnaps.slice(input.items.length);
+      const invSnapByKey = new Map(
+        initialProductIds.map((pid, idx) => [`${input.branchId}_${pid}`, restSnaps[idx]])
+      );
+      const prodSnapById = new Map(
+        initialProductIds.map((pid, idx) => [pid, restSnaps[initialProductIds.length + idx]])
+      );
+
+      // If any primary product is a bundle, also read any missing bundle component product/inventory docs BEFORE writes
+      const missingBundleComponentIds = new Set<string>();
+      for (const pid of primaryProductIds) {
+        const pSnap = prodSnapById.get(pid);
+        if (pSnap?.exists()) {
+          const pData = pSnap.data() as Product;
+          if (pData.isBundle && Array.isArray(pData.bundleItems)) {
+            for (const b of pData.bundleItems) {
+              if (!prodSnapById.has(b.productId)) {
+                missingBundleComponentIds.add(b.productId);
+              }
+            }
+          }
+        }
+      }
+      if (missingBundleComponentIds.size > 0) {
+        const extraIds = Array.from(missingBundleComponentIds);
+        const extraSnaps = await Promise.all([
+          ...extraIds.map((pid) => tx.get(doc(db, 'branchInventory', `${input.branchId}_${pid}`))),
+          ...extraIds.map((pid) => tx.get(doc(db, 'products', pid))),
+        ]);
+        extraIds.forEach((pid, idx) => {
+          invSnapByKey.set(`${input.branchId}_${pid}`, extraSnaps[idx]);
+          prodSnapById.set(pid, extraSnaps[extraIds.length + idx]);
+        });
+      }
 
       const priceTier: PriceTier = input.priceTier === 'wholesale' ? 'wholesale' : 'retail';
 
-      // Build authoritative line items using DB-stored prices (never trusting frontend prices)
-      const calcInputs = input.items.map((item, idx) => {
-        const invSnap = invSnaps[idx];
-        const prodSnap = prodSnaps[idx];
-        if (!prodSnap.exists()) {
+      // Build authoritative line items using DB-stored prices & unit conversion factors
+      const preCheckBalances = new Map<string, number>();
+      const getCurrentInv = (pid: string) => {
+        if (preCheckBalances.has(pid)) return preCheckBalances.get(pid)!;
+        const snap = invSnapByKey.get(`${input.branchId}_${pid}`);
+        return snap && snap.exists() ? roundStockQty(Number(snap.data()?.quantityAvailable || 0)) : 0;
+      };
+
+      const calcInputs = input.items.map((item) => {
+        const prodSnap = prodSnapById.get(item.productId);
+        if (!prodSnap || !prodSnap.exists()) {
           throw new Error(`Product "${item.productName}" no longer exists.`);
         }
         const prod = prodSnap.data() as Product;
         if (prod.status === 'archived') {
           throw new Error(`Product "${prod.name}" is archived and cannot be sold.`);
         }
-        if (!invSnap.exists()) {
+        const normProd = normalizeProduct(prod);
+        if (!normProd.canSell) {
           throw new Error(
-            `No inventory record for "${prod.name}" at this branch. Add stock first.`
-          );
-        }
-        const inv = invSnap.data();
-        const available = Number(inv.quantityAvailable || 0);
-        if (!allowNegative && available < item.quantity) {
-          throw new Error(
-            `Insufficient stock for "${prod.name}". Available: ${available}, requested: ${item.quantity}.`
+            `"${prod.name}" is classified as ${normProd.itemType.replace('_', ' ')} and cannot be sold at POS.`
           );
         }
 
-        const retailPriceMinor = Number(inv.sellingPriceMinor ?? prod.sellingPriceMinor);
-        const wholesaleCandidate = Number(prod.wholesalePriceMinor || 0);
+        const invSnap = invSnapByKey.get(`${input.branchId}_${item.productId}`);
+        const inv = invSnap && invSnap.exists() ? invSnap.data() : null;
+        const unitConfig = resolveUnitConfigForProduct(
+          prod,
+          item.unitCode,
+          input.branchId,
+          inv ? (inv as never) : null
+        );
+        if (unitConfig.minSellQty && item.quantity < unitConfig.minSellQty) {
+          throw new Error(
+            `Minimum selling quantity for "${prod.name}" (${unitConfig.unitCode}) is ${unitConfig.minSellQty}.`
+          );
+        }
+
+        const baseQuantity = convertToBaseQty(
+          item.quantity,
+          unitConfig.conversionFactor,
+          normProd.allowDecimalQty
+        );
+
+        const saleBom = saleBomByOutputProductId.get(prod.productId);
+        const isBundleComponents =
+          Boolean(prod.isBundle && prod.bundleItems && prod.bundleItems.length > 0) &&
+          prod.bundleDeductionMode !== 'assembled_stock';
+
+        let effectiveUnitCostBaseMinor = Number(inv?.costPriceMinor ?? prod.costPriceMinor ?? 0);
+
+        if (saleBom) {
+          let bomBatchCost = 0;
+          for (const comp of saleBom.components) {
+            const compNeeded = roundStockQty(
+              computeBomComponentBaseQty(comp, 1) * baseQuantity / Math.max(0.0001, saleBom.batchYieldQuantity || 1)
+            );
+            const cProdSnap = prodSnapById.get(comp.productId);
+            const cInvSnap = invSnapByKey.get(`${input.branchId}_${comp.productId}`);
+            const cProd = cProdSnap?.exists() ? (cProdSnap.data() as Product) : null;
+            const cNorm = cProd ? normalizeProduct(cProd) : null;
+            const cUnitCost = Number(
+              cInvSnap?.data()?.costPriceMinor ?? cProd?.costPriceMinor ?? comp.unitCostMinor ?? 0
+            );
+            bomBatchCost += Math.round((compNeeded / Math.max(0.0001, baseQuantity)) * cUnitCost);
+
+            if (!cNorm || cNorm.trackInventory) {
+              const cur = getCurrentInv(comp.productId);
+              const next = roundStockQty(cur - compNeeded);
+              if (!comp.isOptional && !allowNegative && next < 0) {
+                throw new Error(
+                  `Insufficient recipe component "${comp.productName}" for "${prod.name}". Need ${compNeeded}, available: ${cur}.`
+                );
+              }
+              if (cur >= compNeeded || !comp.isOptional) {
+                preCheckBalances.set(comp.productId, next);
+              }
+            }
+          }
+          if (effectiveUnitCostBaseMinor === 0 && bomBatchCost > 0) {
+            effectiveUnitCostBaseMinor = bomBatchCost;
+          }
+        } else if (isBundleComponents && prod.bundleItems) {
+          let bundleCostMinor = 0;
+          for (const bItem of prod.bundleItems) {
+            const compNeeded = roundStockQty(
+              item.quantity * bItem.quantity * (bItem.conversionFactor || 1)
+            );
+            const bProdSnap = prodSnapById.get(bItem.productId);
+            const bInvSnap = invSnapByKey.get(`${input.branchId}_${bItem.productId}`);
+            const bProd = bProdSnap?.exists() ? (bProdSnap.data() as Product) : null;
+            const bNorm = bProd ? normalizeProduct(bProd) : null;
+            const bUnitCost = Number(
+              bInvSnap?.data()?.costPriceMinor ?? bProd?.costPriceMinor ?? bItem.unitCostMinor ?? 0
+            );
+            bundleCostMinor += Math.round((compNeeded / Math.max(0.0001, baseQuantity)) * bUnitCost);
+
+            if (!bNorm || bNorm.trackInventory) {
+              const cur = getCurrentInv(bItem.productId);
+              const next = roundStockQty(cur - compNeeded);
+              if (!allowNegative && next < 0) {
+                throw new Error(
+                  `Insufficient bundle component "${bItem.productName}" for "${prod.name}". Need ${compNeeded}, available: ${cur}.`
+                );
+              }
+              preCheckBalances.set(bItem.productId, next);
+            }
+          }
+          if (bundleCostMinor > 0) {
+            effectiveUnitCostBaseMinor = bundleCostMinor;
+          }
+        } else if (normProd.trackInventory) {
+          if (!invSnap || !invSnap.exists()) {
+            throw new Error(
+              `No inventory record for "${prod.name}" at this branch. Add stock first.`
+            );
+          }
+          const cur = getCurrentInv(prod.productId);
+          const next = roundStockQty(cur - baseQuantity);
+          if (!allowNegative && next < 0) {
+            throw new Error(
+              `Insufficient stock for "${prod.name}". Available: ${cur} ${normProd.baseUnit}, requested: ${baseQuantity} ${normProd.baseUnit}.`
+            );
+          }
+          preCheckBalances.set(prod.productId, next);
+        }
+
+        const retailUnitPriceMinor = unitConfig.sellingPriceMinor;
+        const wholesaleUnitCandidate = Number(unitConfig.wholesalePriceMinor || 0);
+        const wholesaleProductCandidate =
+          unitConfig.conversionFactor === 1 ? Number(prod.wholesalePriceMinor || 0) : 0;
         const unitPriceMinor =
-          priceTier === 'wholesale' && wholesaleCandidate > 0
-            ? wholesaleCandidate
-            : retailPriceMinor;
-        const costPriceMinor = Number(inv.costPriceMinor ?? prod.costPriceMinor);
+          priceTier === 'wholesale' && (wholesaleUnitCandidate > 0 || wholesaleProductCandidate > 0)
+            ? wholesaleUnitCandidate > 0
+              ? wholesaleUnitCandidate
+              : wholesaleProductCandidate
+            : retailUnitPriceMinor;
+
+        const costPriceMinor = Math.round(effectiveUnitCostBaseMinor * unitConfig.conversionFactor);
+
         return {
           item,
           prod,
+          normProd,
           inv,
-          available,
+          unitConfig,
+          baseQuantity,
+          saleBom,
+          isBundleComponents,
           unitPriceMinor,
           costPriceMinor,
           taxCategory: resolveProductTaxCategory(prod, defaultTaxCategory),
@@ -347,7 +536,10 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           cashSessionId: input.cashSessionId,
           customerId: input.customerId,
           customerName: input.customerName,
-          itemCount: input.items.reduce((s, i) => s + i.quantity, 0),
+          itemCount: Math.max(
+            1,
+            Math.round(input.items.reduce((s, i) => s + i.quantity, 0))
+          ),
           subtotalMinor: orderTotals.subtotalMinor,
           discountMinor: orderTotals.discountMinor,
           taxMinor: orderTotals.taxMinor,
@@ -371,6 +563,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       );
 
       const builtItems: SaleItem[] = [];
+      const ledgerMutations: LedgerMutationInput[] = [];
+
       for (let i = 0; i < calcInputs.length; i++) {
         const entry = calcInputs[i];
         const lineCalc = calculateLineAmounts(
@@ -393,7 +587,11 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           productId: entry.prod.productId,
           productName: entry.prod.name,
           sku: entry.prod.sku,
-          quantity: entry.item.quantity,
+          unitCode: entry.unitConfig.unitCode,
+          unitName: entry.unitConfig.unitName,
+          conversionFactor: entry.unitConfig.conversionFactor,
+          baseQuantity: entry.baseQuantity,
+          quantity: roundStockQty(entry.item.quantity),
           returnedQuantity: 0,
           unitPriceMinor: entry.unitPriceMinor,
           costPriceMinor: entry.costPriceMinor,
@@ -405,42 +603,93 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
 
         tx.set(doc(db, 'sales', saleId, 'items', itemId), cleanOptional({ ...saleItem }));
 
-        const newQty = entry.available - entry.item.quantity;
-        const reorderThreshold = Math.max(
-          0,
-          Number(entry.inv.reorderLevel ?? entry.prod.minimumStock ?? 0)
-        );
-        if (
-          lowStockNotificationsEnabled &&
-          (newQty < reorderThreshold || (reorderThreshold > 0 && newQty <= reorderThreshold) || newQty <= 0)
-        ) {
-          lowStockAlertsTriggered.push({
+        if (entry.saleBom) {
+          const yieldQty = Math.max(0.0001, entry.saleBom.batchYieldQuantity || 1);
+          for (const comp of entry.saleBom.components) {
+            const compQty = roundStockQty(
+              (computeBomComponentBaseQty(comp, 1) * entry.baseQuantity) / yieldQty
+            );
+            const compInvSnap = invSnapByKey.get(`${input.branchId}_${comp.productId}`);
+            const compAvail = compInvSnap?.exists()
+              ? Number(compInvSnap.data()?.quantityAvailable || 0)
+              : 0;
+            if (comp.isOptional && compAvail < compQty) continue;
+            ledgerMutations.push({
+              branchId: input.branchId,
+              productId: comp.productId,
+              productName: comp.productName,
+              movementType: 'bom_consumption',
+              baseDelta: -compQty,
+              enteredQuantity: roundStockQty(
+                (comp.quantityPerUnit * entry.baseQuantity) / yieldQty
+              ),
+              enteredUnit: comp.unitCode || 'PCS',
+              conversionFactor: comp.conversionFactor || 1,
+              referenceType: 'sale',
+              referenceId: saleId,
+              referenceNumber: txnNum,
+              reason: `POS Recipe (${entry.prod.name}) · Sale ${txnNum}`,
+            });
+          }
+        } else if (entry.isBundleComponents && entry.prod.bundleItems) {
+          for (const bItem of entry.prod.bundleItems) {
+            const compQty = roundStockQty(
+              entry.item.quantity * bItem.quantity * (bItem.conversionFactor || 1)
+            );
+            ledgerMutations.push({
+              branchId: input.branchId,
+              productId: bItem.productId,
+              productName: bItem.productName,
+              movementType: 'bundle_consumption',
+              baseDelta: -compQty,
+              enteredQuantity: roundStockQty(entry.item.quantity * bItem.quantity),
+              enteredUnit: bItem.unitCode,
+              conversionFactor: bItem.conversionFactor || 1,
+              referenceType: 'sale',
+              referenceId: saleId,
+              referenceNumber: txnNum,
+              reason: `Bundle "${entry.prod.name}" · Sale ${txnNum}`,
+            });
+          }
+        } else if (entry.normProd.trackInventory) {
+          ledgerMutations.push({
+            branchId: input.branchId,
+            productId: entry.prod.productId,
             productName: entry.prod.name,
-            newQty,
-            threshold: reorderThreshold,
+            movementType: 'sale',
+            baseDelta: -entry.baseQuantity,
+            enteredQuantity: roundStockQty(entry.item.quantity),
+            enteredUnit: entry.unitConfig.unitCode,
+            baseUnit: entry.normProd.baseUnit,
+            conversionFactor: entry.unitConfig.conversionFactor,
+            unitCostMinor: Math.round(entry.costPriceMinor / entry.unitConfig.conversionFactor),
+            referenceType: 'sale',
+            referenceId: saleId,
+            referenceNumber: txnNum,
+            reason: `POS Sale ${txnNum} (${entry.item.quantity} ${entry.unitConfig.unitCode})`,
           });
         }
-        tx.update(invRefs[i], {
-          quantityAvailable: newQty,
-          updatedAt: serverTimestamp(),
-        });
+      }
 
-        const movementId = makeId('mov');
-        tx.set(doc(db, 'stockMovements', movementId), {
-          movementId,
+      if (ledgerMutations.length > 0) {
+        const ledgerResult = applyStockLedgerMutationsInTx({
+          tx,
           organizationId: input.organizationId,
-          branchId: input.branchId,
-          productId: entry.prod.productId,
-          movementType: 'sale',
-          quantity: -entry.item.quantity,
-          previousQuantity: entry.available,
-          newQuantity: newQty,
-          referenceType: 'sale',
-          referenceId: saleId,
-          reason: `POS Sale ${txnNum}`,
           performedBy: currentUser.uid,
-          createdAt: serverTimestamp(),
+          allowNegativeInventory: allowNegative,
+          invSnapByKey,
+          prodSnapById,
+          mutations: ledgerMutations,
         });
+        if (lowStockNotificationsEnabled) {
+          for (const alert of ledgerResult.lowStockAlerts) {
+            lowStockAlertsTriggered.push({
+              productName: alert.productName,
+              newQty: alert.newQty,
+              threshold: alert.threshold,
+            });
+          }
+        }
       }
 
       // Payments breakdown (net cash after change for cash component)
@@ -628,14 +877,16 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
   } catch (error) {
     if (
       error instanceof Error &&
-      (error.message.includes('Insufficient stock') ||
+      (error.message.includes('Insufficient') ||
         error.message.includes('Duplicate transaction') ||
         error.message.includes('No inventory record') ||
         error.message.includes('Payment tendered') ||
         error.message.includes('cash register session') ||
         error.message.includes('loyalty points') ||
         error.message.includes('store credit') ||
-        error.message.includes('credit limit'))
+        error.message.includes('credit limit') ||
+        error.message.includes('non-sellable') ||
+        error.message.includes('Minimum selling quantity'))
     ) {
       throw error;
     }
@@ -838,17 +1089,19 @@ export async function processRefundDecision(params: {
         const invSnap = invSnaps[i];
         if (!siSnap.exists()) throw new Error(`Sale line item missing for ${ri.productName}`);
         const si = siSnap.data() as SaleItem;
-        const remaining = si.quantity - (si.returnedQuantity || 0);
+        const remaining = roundStockQty(si.quantity - (si.returnedQuantity || 0));
         if (ri.quantity > remaining) {
           throw new Error(`Return quantity exceeds remaining returnable quantity for ${ri.productName}.`);
         }
 
         tx.update(saleItemRefs[i], {
-          returnedQuantity: (si.returnedQuantity || 0) + ri.quantity,
+          returnedQuantity: roundStockQty((si.returnedQuantity || 0) + ri.quantity),
         });
 
-        const prevQty = invSnap.exists() ? Number(invSnap.data().quantityAvailable || 0) : 0;
-        const newQty = ri.condition === 'restock' ? prevQty + ri.quantity : prevQty;
+        const convFactor = si.conversionFactor && si.conversionFactor > 0 ? si.conversionFactor : 1;
+        const baseRestoreQty = roundStockQty(ri.quantity * convFactor);
+        const prevQty = invSnap.exists() ? roundStockQty(Number(invSnap.data().quantityAvailable || 0)) : 0;
+        const newQty = ri.condition === 'restock' ? roundStockQty(prevQty + baseRestoreQty) : prevQty;
 
         if (ri.condition === 'restock' && invSnap.exists()) {
           tx.update(invRefs[i], {
@@ -858,21 +1111,29 @@ export async function processRefundDecision(params: {
         }
 
         const movementId = makeId('mov');
-        tx.set(doc(db, 'stockMovements', movementId), {
-          movementId,
-          organizationId: params.organizationId,
-          branchId: params.branchId,
-          productId: ri.productId,
-          movementType: ri.condition === 'restock' ? 'refund_restock' : 'refund_damaged',
-          quantity: ri.condition === 'restock' ? ri.quantity : 0,
-          previousQuantity: prevQty,
-          newQuantity: newQty,
-          referenceType: 'refund',
-          referenceId: params.refundId,
-          reason: `Refund ${refundData.refundNumber} (${ri.condition})`,
-          performedBy: currentUser.uid,
-          createdAt: serverTimestamp(),
-        });
+        tx.set(
+          doc(db, 'stockMovements', movementId),
+          cleanOptional({
+            movementId,
+            organizationId: params.organizationId,
+            branchId: params.branchId,
+            productId: ri.productId,
+            movementType: ri.condition === 'restock' ? 'refund_restock' : 'refund_damaged',
+            quantity: ri.condition === 'restock' ? baseRestoreQty : 0,
+            previousQuantity: prevQty,
+            newQuantity: newQty,
+            enteredQuantity: roundStockQty(ri.quantity),
+            enteredUnit: si.unitCode,
+            conversionFactor: convFactor,
+            referenceType: 'refund',
+            referenceId: params.refundId,
+            referenceNumber: refundData.refundNumber,
+            reason: `Refund ${refundData.refundNumber} (${ri.condition})`,
+            status: 'posted',
+            performedBy: currentUser.uid,
+            createdAt: serverTimestamp(),
+          })
+        );
       }
 
       const saleTotal = Number(saleSnap.data().totalMinor || 0);

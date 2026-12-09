@@ -3,10 +3,12 @@ import { Link, useSearchParams } from 'react-router-dom';
 import {
   Archive,
   Camera,
+  Copy,
   Edit3,
   FolderPlus,
   Package,
   Plus,
+  Ruler,
   Search,
   Tags,
   Upload,
@@ -14,17 +16,24 @@ import {
 } from 'lucide-react';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { QuotaStatusBar } from '../components/FeatureGate';
+import { ManageUomsModal } from '../components/ManageUomsModal';
+import { ProductFormModal } from '../components/ProductFormModal';
 import { ProductImportModal } from '../components/ProductImportModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAssignedToBranch, normalizeScannerInput } from '../lib/barcode';
-import { formatMoney, fromMinorUnits, TAX_CATEGORY_LABELS, toMinorUnits } from '../lib/money';
+import {
+  ITEM_CLASSIFICATION_LABELS,
+  normalizeProduct,
+} from '../lib/inventoryEngineMath';
+import { formatMoney } from '../lib/money';
 import { sanitizeHttpUrl } from '../lib/url';
 import {
   createCategory,
-  createProduct,
+  duplicateProduct,
+  safeArchiveProduct,
   updateProduct,
 } from '../services/catalogService';
 import {
@@ -33,11 +42,24 @@ import {
   StatusBadge,
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
-import type { Product, TaxCategory } from '../types/pos';
+import type { ItemClassification, Product } from '../types/pos';
+
+type ClassificationFilterTab = 'all' | ItemClassification | 'bundle';
+
+const CLASSIFICATION_TABS: Array<{ key: ClassificationFilterTab; label: string }> = [
+  { key: 'all', label: 'All Items' },
+  { key: 'sellable', label: 'Sellable' },
+  { key: 'raw_material', label: 'Raw Materials' },
+  { key: 'consumable', label: 'Consumables' },
+  { key: 'packaging', label: 'Packaging' },
+  { key: 'component', label: 'Components' },
+  { key: 'service', label: 'Services' },
+  { key: 'bundle', label: 'Bundles & Kits' },
+];
 
 export function ProductsPage() {
   const { organization, branches, activeBranchId, hasPermission } = useAuth();
-  const { products, categories, branchInventory } = useData();
+  const { products, categories, branchInventory, unitsOfMeasure, stockMovements } = useData();
   const { checkQuota, hasFeature } = useEntitlements();
   const { notify } = useToast();
   const productQuotaAllowed = checkQuota('products', 1).allowed;
@@ -47,6 +69,7 @@ export function ProductsPage() {
   const queryParam = searchParams.get('q') || '';
 
   const [search, setSearch] = useState(queryParam);
+  const [classFilter, setClassFilter] = useState<ClassificationFilterTab>('all');
   const [statusFilter, setStatusFilter] = useState<'active' | 'archived' | 'all'>('active');
   const [catFilter, setCatFilter] = useState(categoryParam);
   const [branchFilter, setBranchFilter] = useState<string>(activeBranchId || 'all');
@@ -69,31 +92,13 @@ export function ProductsPage() {
 
   const [showProductModal, setShowProductModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
-  const [scannerContext, setScannerContext] = useState<'form' | 'lookup' | null>(null);
+  const [showUomModal, setShowUomModal] = useState(false);
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [showCatModal, setShowCatModal] = useState(false);
   const [catName, setCatName] = useState('');
   const [catDesc, setCatDesc] = useState('');
-
-  // Form states
-  const [name, setName] = useState('');
-  const [sku, setSku] = useState('');
-  const [barcode, setBarcode] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [brand, setBrand] = useState('');
-  const [unit, setUnit] = useState('pcs');
-  const [costStr, setCostStr] = useState('');
-  const [sellStr, setSellStr] = useState('');
-  const [wholesaleStr, setWholesaleStr] = useState('');
-  const [taxCategory, setTaxCategory] = useState<TaxCategory>('exempt');
-  const [taxCategoryOverride, setTaxCategoryOverride] = useState(false);
-  const [minimumStock, setMinimumStock] = useState('5');
-  const [initialQty, setInitialQty] = useState('0');
-  const [imageUrl, setImageUrl] = useState('');
-  const [description, setDescription] = useState('');
-  const [availableBranchIds, setAvailableBranchIds] = useState<string[]>([]);
-  const [saving, setSaving] = useState(false);
 
   const sym = organization?.currencySymbol || 'GH₵';
   const canCreate = hasPermission('products.create');
@@ -137,22 +142,29 @@ export function ProductsPage() {
   const filteredProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
+      const norm = normalizeProduct(p);
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
       if (catFilter !== 'all' && p.categoryId !== catFilter) return false;
       if (branchFilter !== 'all' && !isProductAssignedToBranch(p, branchFilter)) return false;
+      if (classFilter === 'bundle') {
+        if (!p.isBundle) return false;
+      } else if (classFilter !== 'all' && norm.itemType !== classFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
         (p.barcode && p.barcode.toLowerCase().includes(q)) ||
-        (p.brand && p.brand.toLowerCase().includes(q))
+        (p.brand && p.brand.toLowerCase().includes(q)) ||
+        norm.units.some((u) => u.barcode && u.barcode.toLowerCase().includes(q))
       );
     });
-  }, [products, statusFilter, catFilter, branchFilter, search]);
+  }, [products, statusFilter, catFilter, branchFilter, classFilter, search]);
 
   useEffect(() => {
     setPage(1);
-  }, [search, statusFilter, catFilter, branchFilter]);
+  }, [search, statusFilter, catFilter, branchFilter, classFilter]);
 
   const paginatedProducts = useMemo(() => {
     const start = (page - 1) * pageSize;
@@ -165,7 +177,9 @@ export function ProductsPage() {
     let inventoryCostMinor = 0;
     let lowStockCount = 0;
     for (const p of filteredProducts) {
+      const norm = normalizeProduct(p);
       if (p.status === 'active') activeCount += 1;
+      if (!norm.trackInventory) continue;
       const qty = stockInBranch.get(p.productId) ?? 0;
       const inv = branchInvInBranch.get(p.productId);
       const cost = (branchFilter !== 'all' ? inv?.costPriceMinor : undefined) ?? p.costPriceMinor;
@@ -185,237 +199,60 @@ export function ProductsPage() {
 
   const openCreateModal = () => {
     setEditingProduct(null);
-    setName('');
-    setSku('');
-    setBarcode('');
-    setCategoryId(categories[0]?.categoryId || '');
-    setBrand('');
-    setUnit('pcs');
-    setCostStr('');
-    setSellStr('');
-    setWholesaleStr('');
-    setTaxCategory('exempt');
-    setTaxCategoryOverride(false);
-    setMinimumStock('5');
-    setInitialQty('0');
-    setImageUrl('');
-    setDescription('');
-    const defaultBranchId =
-      (branchFilter !== 'all' ? branchFilter : activeBranchId) || branches[0]?.branchId || '';
-    setAvailableBranchIds(defaultBranchId ? [defaultBranchId] : []);
     setShowProductModal(true);
   };
 
   const openEditModal = (p: Product) => {
-    const activeInv = branchInvInBranch.get(p.productId);
-    const effectiveCost = activeInv?.costPriceMinor ?? p.costPriceMinor;
-    const effectiveSell = activeInv?.sellingPriceMinor ?? p.sellingPriceMinor;
     setEditingProduct(p);
-    setName(p.name);
-    setSku(p.sku);
-    setBarcode(p.barcode || '');
-    setCategoryId(p.categoryId || '');
-    setBrand(p.brand || '');
-    setUnit(p.unit || 'pcs');
-    setCostStr(fromMinorUnits(effectiveCost).toFixed(2));
-    setSellStr(fromMinorUnits(effectiveSell).toFixed(2));
-    setWholesaleStr(
-      p.wholesalePriceMinor !== undefined
-        ? fromMinorUnits(p.wholesalePriceMinor).toFixed(2)
-        : ''
-    );
-    const hasExplicitOverride =
-      p.taxCategoryOverride === true ||
-      (p.taxCategoryOverride === undefined && p.taxCategory !== 'standard');
-    setTaxCategoryOverride(hasExplicitOverride);
-    setTaxCategory(
-      hasExplicitOverride
-        ? p.taxCategory
-        : (organization?.defaultTaxCategory || p.taxCategory || 'exempt')
-    );
-    setMinimumStock(String(p.minimumStock));
-    setImageUrl(p.imageUrl || '');
-    setDescription(p.description || '');
-    setAvailableBranchIds(p.availableBranchIds || branches.map((b) => b.branchId));
     setShowProductModal(true);
   };
 
-  const duplicateBarcodeProduct = useMemo(() => {
-    const normalized = normalizeScannerInput(barcode).toLowerCase();
-    if (!normalized) return null;
-    return (
-      products.find(
-        (p) =>
-          p.productId !== editingProduct?.productId &&
-          p.barcode &&
-          normalizeScannerInput(p.barcode).toLowerCase() === normalized &&
-          (availableBranchIds.length === 0 ||
-            !p.availableBranchIds ||
-            p.availableBranchIds.some((bid) => availableBranchIds.includes(bid)))
-      ) || null
-    );
-  }, [barcode, products, editingProduct?.productId, availableBranchIds]);
+  const handleDuplicate = async (p: Product) => {
+    if (!organization) return;
+    try {
+      await duplicateProduct(p, organization.organizationId);
+      notify('success', 'Item Duplicated', `Created copy of "${p.name}".`);
+    } catch (err) {
+      notify('error', 'Duplicate Failed', err instanceof Error ? err.message : 'Unable to duplicate item.');
+    }
+  };
 
   const handleCameraBarcodeDetected = (rawCode: string): boolean => {
     const cleanCode = normalizeScannerInput(rawCode);
     if (!cleanCode) return false;
 
-    if (scannerContext === 'form') {
-      setBarcode(cleanCode);
-      const conflict = products.find(
-        (p) =>
-          p.productId !== editingProduct?.productId &&
-          p.barcode &&
-          normalizeScannerInput(p.barcode).toLowerCase() === cleanCode.toLowerCase() &&
-          (availableBranchIds.length === 0 ||
-            !p.availableBranchIds ||
-            p.availableBranchIds.some((bid) => availableBranchIds.includes(bid)))
-      );
-      if (conflict) {
-        notify(
-          'info',
-          'Barcode Already Exists',
-          `Scanned ${cleanCode}, which is currently assigned to "${conflict.name}".`
-        );
-      } else {
-        notify('success', 'Barcode Captured', `Barcode set to ${cleanCode}.`);
-      }
-      return true;
-    }
-
-    // Catalog lookup mode: open existing product if matched, otherwise pre-fill New Product modal
     const existing = products.find(
       (p) =>
         (p.barcode && normalizeScannerInput(p.barcode).toLowerCase() === cleanCode.toLowerCase()) ||
-        normalizeScannerInput(p.sku).toLowerCase() === cleanCode.toLowerCase()
+        normalizeScannerInput(p.sku).toLowerCase() === cleanCode.toLowerCase() ||
+        p.units?.some((u) => u.barcode && normalizeScannerInput(u.barcode).toLowerCase() === cleanCode.toLowerCase())
     );
     if (existing) {
       setSearch(cleanCode);
-      notify(
-        'info',
-        'Product Already in Catalog',
-        `Matched "${existing.name}" (${existing.sku}).`
-      );
-      return true;
-    }
-
-    if (canCreate && productQuotaAllowed) {
-      openCreateModal();
-      setBarcode(cleanCode);
-      notify(
-        'success',
-        'New Barcode Ready',
-        `No existing product matched ${cleanCode}. Fill in name and prices to save.`
-      );
+      notify('info', 'Item Found', `Matched "${existing.name}" (${existing.sku}).`);
       return true;
     }
 
     setSearch(cleanCode);
-    notify('info', 'No Match Found', `No catalog product matched barcode ${cleanCode}.`);
+    notify('info', 'No Match Found', `No catalog item matched barcode ${cleanCode}.`);
     return true;
-  };
-
-  const handleSaveProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!organization) return;
-    if (availableBranchIds.length === 0) {
-      notify('error', 'Select Branch', 'Select at least one branch where this product should appear.');
-      return;
-    }
-    const trimmedImageUrl = imageUrl.trim();
-    const safeImageUrl = trimmedImageUrl
-      ? (sanitizeHttpUrl(trimmedImageUrl) ?? undefined)
-      : undefined;
-    if (trimmedImageUrl && !safeImageUrl) {
-      notify('error', 'Invalid Image URL', 'Product image URL must start with http:// or https://.');
-      return;
-    }
-
-    setSaving(true);
-    try {
-      const costPriceMinor = toMinorUnits(costStr);
-      const sellingPriceMinor = toMinorUnits(sellStr);
-      const wholesalePriceMinor = wholesalePlanEnabled
-        ? wholesaleStr
-          ? toMinorUnits(wholesaleStr)
-          : undefined
-        : editingProduct?.wholesalePriceMinor;
-      const minStk = Math.max(0, Number.parseInt(minimumStock || '0', 10));
-
-      if (editingProduct) {
-        const activeInv = branchInvInBranch.get(editingProduct.productId);
-        const priceChanged =
-          costPriceMinor !== editingProduct.costPriceMinor ||
-          sellingPriceMinor !== editingProduct.sellingPriceMinor ||
-          (activeInv !== undefined &&
-            (costPriceMinor !== activeInv.costPriceMinor ||
-              sellingPriceMinor !== activeInv.sellingPriceMinor));
-        await updateProduct(
-          editingProduct.productId,
-          organization.organizationId,
-          {
-            categoryId: categoryId || undefined,
-            name: name.trim(),
-            sku: sku.trim().toUpperCase(),
-            barcode: barcode.trim() || undefined,
-            brand: brand.trim() || undefined,
-            unit: unit.trim() || 'pcs',
-            imageUrl: safeImageUrl,
-            description: description.trim() || undefined,
-            costPriceMinor,
-            sellingPriceMinor,
-            wholesalePriceMinor,
-            taxCategory,
-            taxCategoryOverride,
-            minimumStock: minStk,
-            availableBranchIds,
-          },
-          priceChanged
-        );
-        notify('success', 'Product Updated', `${name} and branch inventory prices saved.`);
-      } else {
-        const targetInitialBranchId = availableBranchIds.includes(activeBranchId)
-          ? activeBranchId
-          : availableBranchIds[0];
-
-        await createProduct(organization.organizationId, {
-          categoryId: categoryId || undefined,
-          name,
-          sku,
-          barcode,
-          brand,
-          unit,
-          imageUrl: safeImageUrl,
-          description,
-          costPriceMinor,
-          sellingPriceMinor,
-          wholesalePriceMinor,
-          taxCategory,
-          taxCategoryOverride,
-          minimumStock: minStk,
-          availableBranchIds,
-          initialBranchId: targetInitialBranchId,
-          initialQuantity: Math.max(0, Number.parseInt(initialQty || '0', 10)),
-        });
-        notify('success', 'Product Created', `${name} added to catalog.`);
-      }
-      if (branchFilter !== 'all' && !availableBranchIds.includes(branchFilter)) {
-        setBranchFilter(availableBranchIds[0]);
-      }
-      setShowProductModal(false);
-    } catch (err) {
-      notify('error', 'Save Failed', err instanceof Error ? err.message : 'Unable to save product.');
-    } finally {
-      setSaving(false);
-    }
   };
 
   const handleArchiveToggle = async (p: Product) => {
     if (!organization) return;
     const nextStatus = p.status === 'active' ? 'archived' : 'active';
     try {
-      await updateProduct(p.productId, organization.organizationId, { status: nextStatus });
-      notify('info', 'Product Status Updated', `${p.name} marked ${nextStatus}.`);
+      if (nextStatus === 'archived') {
+        const hasHistory = stockMovements.some((m) => m.productId === p.productId);
+        await safeArchiveProduct({
+          productId: p.productId,
+          organizationId: organization.organizationId,
+          hasMovementHistory: hasHistory,
+        });
+      } else {
+        await updateProduct(p.productId, organization.organizationId, { status: 'active' });
+      }
+      notify('info', 'Item Status Updated', `${p.name} marked ${nextStatus}.`);
     } catch (err) {
       notify('error', 'Error', err instanceof Error ? err.message : 'Action failed');
     }
@@ -451,6 +288,14 @@ export function ProductsPage() {
               <Tags className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               Categories ({categories.length})
             </Link>
+            <button
+              type="button"
+              onClick={() => setShowUomModal(true)}
+              className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
+            >
+              <Ruler className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+              Manage UOMs ({unitsOfMeasure.length})
+            </button>
             {canCreate && (
               <>
                 <button
@@ -476,13 +321,31 @@ export function ProductsPage() {
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/25 transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5 enterprise-swing" />
-                  New Product
+                  New Item
                 </button>
               </>
             )}
           </>
         }
       />
+
+      {/* Classification Tabs */}
+      <div className="api-glass-card p-2 flex items-center gap-1 overflow-x-auto">
+        {CLASSIFICATION_TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setClassFilter(t.key)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+              classFilter === t.key
+                ? 'bg-[#2563EB] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 hover:text-[#172033] dark:hover:text-white'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
       {/* Global Real-Time Search Bar */}
       <div className="api-glass-card p-3 flex flex-wrap items-center gap-2.5">
@@ -492,7 +355,7 @@ export function ProductsPage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search products in real-time by product name or SKU (also matches barcode & brand)..."
+            placeholder="Search items in real-time by name, SKU, unit barcode, or brand..."
             aria-label="Global product search by product name or SKU"
             className="w-full pl-10 pr-9 py-2 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#172033]"
           />
@@ -508,13 +371,13 @@ export function ProductsPage() {
           )}
         </div>
         <span className="text-xs font-mono tabular-nums text-[#64748B] dark:text-slate-400 px-1">
-          {filteredProducts.length} / {products.length} products
+          {filteredProducts.length} / {products.length} items
         </span>
         <button
           type="button"
-          onClick={() => setScannerContext('lookup')}
+          onClick={() => setScannerOpen(true)}
           className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap cursor-pointer"
-          title="Scan a barcode by camera to find an existing product or start registering a new one"
+          title="Scan a barcode by camera to find an existing item"
         >
           <Camera className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
           <span className="hidden sm:inline">Scan Barcode</span>
@@ -658,7 +521,17 @@ export function ProductsPage() {
                       <div>
                         <p className="text-xs font-bold text-[#172033] dark:text-slate-100">{p.name}</p>
                         <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                          {p.brand || 'Generic'} · {p.unit || 'pcs'}
+                          {(() => {
+                            const norm = normalizeProduct(p);
+                            return (
+                              <>
+                                {ITEM_CLASSIFICATION_LABELS[norm.itemType]} · {norm.baseUnit}
+                                {norm.units.length > 1 ? ` (${norm.units.length} units)` : ''}
+                                {p.isBundle ? ' · Bundle' : ''}
+                                {!norm.canSell ? ' · Non-POS' : ''}
+                              </>
+                            );
+                          })()}
                         </p>
                       </div>
                     </div>
@@ -682,15 +555,19 @@ export function ProductsPage() {
                     )}
                   </td>
                   <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-bold text-[#172033] dark:text-slate-100">
-                    {formatMoney(
-                      (branchFilter !== 'all'
-                        ? branchInvInBranch.get(p.productId)?.sellingPriceMinor
-                        : undefined) ?? p.sellingPriceMinor,
-                      sym
-                    )}
+                    {normalizeProduct(p).canSell
+                      ? formatMoney(
+                          (branchFilter !== 'all'
+                            ? branchInvInBranch.get(p.productId)?.sellingPriceMinor
+                            : undefined) ?? p.sellingPriceMinor,
+                          sym
+                        )
+                      : '—'}
                   </td>
                   <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-semibold text-slate-800 dark:text-slate-200">
-                    {stockInBranch.get(p.productId) ?? 0}
+                    {normalizeProduct(p).trackInventory
+                      ? `${stockInBranch.get(p.productId) ?? 0} ${normalizeProduct(p).baseUnit}`
+                      : 'Service'}
                   </td>
                   <td className="px-4 py-2.5 text-xs capitalize">
                     <StatusBadge tone={p.status === 'active' ? 'success' : 'neutral'}>
@@ -702,19 +579,38 @@ export function ProductsPage() {
                       {canEdit && (
                         <button
                           type="button"
-                          onClick={() => openEditModal(p)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openEditModal(p);
+                          }}
                           className="api-pill-btn p-1.5 cursor-pointer"
-                          title="Edit Product"
+                          title="Edit Item"
                         >
                           <Edit3 className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                        </button>
+                      )}
+                      {canCreate && productQuotaAllowed && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleDuplicate(p);
+                          }}
+                          className="api-pill-btn p-1.5 cursor-pointer"
+                          title="Duplicate Item"
+                        >
+                          <Copy className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
                         </button>
                       )}
                       {canArchive && (
                         <button
                           type="button"
-                          onClick={() => void handleArchiveToggle(p)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void handleArchiveToggle(p);
+                          }}
                           className="api-pill-btn p-1.5 cursor-pointer"
-                          title={p.status === 'active' ? 'Archive Product' : 'Restore Product'}
+                          title={p.status === 'active' ? 'Archive Item' : 'Restore Item'}
                         >
                           <Archive className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                         </button>
@@ -727,7 +623,7 @@ export function ProductsPage() {
               {filteredProducts.length === 0 && (
                 <tr>
                   <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                    No products found for this branch filter.
+                    No catalog items match your current filter.
                   </td>
                 </tr>
               )}
@@ -742,317 +638,42 @@ export function ProductsPage() {
         />
       </div>
 
-      {/* Product Modal */}
-      {showProductModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <form
-            onSubmit={(e) => void handleSaveProduct(e)}
-            className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-4 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-[#172033] dark:text-white">
-                {editingProduct ? 'Edit Product' : 'Register New Product'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowProductModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      {/* Upgraded Multi-Section Product Modal */}
+      {organization && (
+        <ProductFormModal
+          open={showProductModal}
+          onClose={() => setShowProductModal(false)}
+          organization={organization}
+          branches={branches}
+          activeBranchId={activeBranchId}
+          branchFilter={branchFilter}
+          categories={categories}
+          products={products}
+          branchInventory={branchInventory}
+          unitsOfMeasure={unitsOfMeasure}
+          editingProduct={editingProduct}
+          wholesalePlanEnabled={wholesalePlanEnabled}
+          onSaved={(savedBranches) => {
+            if (
+              branchFilter !== 'all' &&
+              savedBranches.length > 0 &&
+              !savedBranches.includes(branchFilter)
+            ) {
+              setBranchFilter(savedBranches[0]);
+            }
+          }}
+        />
+      )}
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Product Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">SKU *</label>
-                <input
-                  type="text"
-                  required
-                  value={sku}
-                  onChange={(e) => setSku(e.target.value.toUpperCase())}
-                  placeholder="SKU-001"
-                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Barcode</label>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={barcode}
-                    onChange={(e) => setBarcode(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') e.preventDefault();
-                    }}
-                    placeholder="Scan or type EAN / UPC"
-                    className="flex-1 min-w-0 px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setScannerContext('form')}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#AFC4FF] dark:border-blue-800/70 bg-[#EEF3FA] dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300 hover:bg-[#E2E8F0] dark:hover:bg-blue-900/60 text-xs font-semibold shrink-0 transition-colors"
-                    title="Scan barcode with device camera"
-                  >
-                    <Camera className="w-4 h-4" />
-                    Scan
-                  </button>
-                </div>
-                {duplicateBarcodeProduct && (
-                  <p className="mt-1 text-[11px] text-amber-700 dark:text-amber-400">
-                    Warning: already assigned to {duplicateBarcodeProduct.name} ({duplicateBarcodeProduct.sku}).
-                  </p>
-                )}
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Category</label>
-                <select
-                  value={categoryId}
-                  onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                >
-                  <option value="">Uncategorized</option>
-                  {categories
-                    .filter((c) => c.status === 'active')
-                    .map((c) => (
-                      <option key={c.categoryId} value={c.categoryId}>
-                        {c.name}
-                      </option>
-                    ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Brand</label>
-                <input
-                  type="text"
-                  value={brand}
-                  onChange={(e) => setBrand(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Cost Price ({sym}) *
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  required
-                  value={costStr}
-                  onChange={(e) => setCostStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Selling Price ({sym}) *
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  required
-                  value={sellStr}
-                  onChange={(e) => setSellStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Wholesale Price ({sym}){' '}
-                  {!wholesalePlanEnabled && (
-                    <span className="text-[10px] font-normal text-slate-400 dark:text-slate-500">
-                      (Business+)
-                    </span>
-                  )}
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  disabled={!wholesalePlanEnabled}
-                  value={wholesaleStr}
-                  onChange={(e) => setWholesaleStr(e.target.value)}
-                  placeholder={!wholesalePlanEnabled ? 'Business plan or higher' : undefined}
-                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400 disabled:bg-slate-50 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Tax Category{' '}
-                  <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400">
-                    ({taxCategoryOverride
-                      ? 'Product Override'
-                      : `System: ${TAX_CATEGORY_LABELS[organization?.defaultTaxCategory || 'standard']}`})
-                  </span>
-                </label>
-                <select
-                  value={taxCategory}
-                  onChange={(e) => {
-                    setTaxCategory(e.target.value as TaxCategory);
-                    setTaxCategoryOverride(true);
-                  }}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
-                >
-                  <option value="exempt">Tax Exempt</option>
-                  <option value="standard">Standard Tax</option>
-                  <option value="zero">Zero-Rated</option>
-                </select>
-                <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-400 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={taxCategoryOverride}
-                    onChange={(e) => setTaxCategoryOverride(e.target.checked)}
-                    className="rounded border-slate-300 dark:border-slate-600 text-indigo-600 accent-indigo-600"
-                  />
-                  <span>
-                    {taxCategoryOverride
-                      ? 'Explicitly overriding System Settings for this product'
-                      : `Follows System Settings (${TAX_CATEGORY_LABELS[organization?.defaultTaxCategory || 'standard']})`}
-                  </span>
-                </label>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Unit</label>
-                <input
-                  type="text"
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value)}
-                  placeholder="pcs, box, kg"
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Minimum Reorder Level
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  value={minimumStock}
-                  onChange={(e) => setMinimumStock(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-                />
-              </div>
-              {!editingProduct && (
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Initial Stock (
-                    {branchNameMap.get(
-                      availableBranchIds.includes(activeBranchId)
-                        ? activeBranchId
-                        : availableBranchIds[0] || ''
-                    ) || 'Selected Branch'}
-                    )
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={initialQty}
-                    onChange={(e) => setInitialQty(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-                  />
-                </div>
-              )}
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  Product Image URL (Optional)
-                </label>
-                <input
-                  type="url"
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-indigo-600 dark:focus:border-indigo-400"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Branch Availability *
-                  </label>
-                  <div className="flex items-center gap-2 text-[11px]">
-                    {activeBranchId && (
-                      <button
-                        type="button"
-                        onClick={() => setAvailableBranchIds([activeBranchId])}
-                        className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
-                      >
-                        Active Branch Only
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setAvailableBranchIds(branches.map((b) => b.branchId))}
-                      className="text-slate-600 dark:text-slate-400 hover:underline"
-                    >
-                      All Branches
-                    </button>
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-3">
-                  {branches.map((b) => (
-                    <label key={b.branchId} className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
-                      <input
-                        type="checkbox"
-                        className="accent-indigo-600"
-                        checked={availableBranchIds.includes(b.branchId)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setAvailableBranchIds((prev) => [...prev, b.branchId]);
-                          } else {
-                            setAvailableBranchIds((prev) =>
-                              prev.filter((id) => id !== b.branchId)
-                            );
-                          }
-                        }}
-                      />
-                      {b.branchCode} — {b.branchName}
-                    </label>
-                  ))}
-                </div>
-                {availableBranchIds.length === 0 && (
-                  <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1">
-                    Select at least one branch where this product should appear.
-                  </p>
-                )}
-              </div>
-              {editingProduct && (
-                <div className="sm:col-span-2 rounded-xl bg-blue-50/80 dark:bg-blue-950/35 border border-blue-200 dark:border-blue-800/60 px-3 py-2 text-[11px] text-blue-950 dark:text-blue-200">
-                  Saving updates catalog prices, reorder threshold, and branch inventory cost/selling prices across all assigned branches (including prices set via Purchase Orders).
-                </div>
-              )}
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setShowProductModal(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#1E293B] dark:text-slate-200"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving || availableBranchIds.length === 0}
-                className="px-5 py-2 text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
-              >
-                {saving ? 'Saving...' : editingProduct ? 'Save Changes' : 'Create Product'}
-              </button>
-            </div>
-          </form>
-        </div>
+      {/* Manage UOMs Modal */}
+      {organization && (
+        <ManageUomsModal
+          open={showUomModal}
+          onClose={() => setShowUomModal(false)}
+          organizationId={organization.organizationId}
+          unitsOfMeasure={unitsOfMeasure}
+          canManage={canCreate || canEdit}
+        />
       )}
 
       {/* Category Modal */}
@@ -1126,21 +747,13 @@ export function ProductsPage() {
       )}
 
       <BarcodeScannerModal
-        open={scannerContext !== null}
-        onClose={() => setScannerContext(null)}
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
         onDetected={handleCameraBarcodeDetected}
         mode="capture"
         singleScan
-        title={
-          scannerContext === 'form'
-            ? 'Scan Product Barcode'
-            : 'Scan Barcode to Find or Add Product'
-        }
-        subtitle={
-          scannerContext === 'form'
-            ? 'Point camera at the item barcode to fill the Barcode field automatically'
-            : 'Scan an item to locate it in catalog or pre-fill a new product'
-        }
+        title="Scan Barcode to Find Item"
+        subtitle="Scan a base or unit barcode to locate it in the catalog"
       />
     </div>
   );

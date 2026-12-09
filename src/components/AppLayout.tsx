@@ -1058,7 +1058,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </header>
 
-          <div className="relative z-10">
+          <div className="relative">
             <OfflineSyncBanner syncing={syncingOfflineQueue} />
 
             {!entitlementsLoading &&
@@ -1094,7 +1094,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               )}
           </div>
 
-          <main className="relative z-10 flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
+          <main className="relative flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
             {loadingData ? (
               <PageSkeleton
                 mode="content"
@@ -1112,9 +1112,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             ) : (
               <motion.div
                 key={location.pathname}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
               >
                 {children}
               </motion.div>
@@ -1125,7 +1125,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Help & Keyboard Shortcuts Modal */}
         <AnimatePresence>
           {helpOpen && (
-            <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-[3px] p-4">
+            <div className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-[#14243A]/60 backdrop-blur-[3px] p-4 overflow-y-auto">
               <div className="api-glass-card enterprise-modal-in max-w-md w-full overflow-hidden shadow-2xl">
               <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between">
                 <div className="flex items-center gap-2">

@@ -11,7 +11,7 @@ export function WorkspaceBackdrop() {
   return (
     <div
       aria-hidden="true"
-      className="no-print pointer-events-none absolute inset-0 overflow-hidden z-0 select-none"
+      className="no-print pointer-events-none absolute inset-0 overflow-hidden select-none"
     >
       {/* Ultra-faint ambient retail & POS scene */}
       {!imageFailed && (

@@ -3,6 +3,7 @@ import {
   AlertCircle,
   AlertTriangle,
   ArrowDownUp,
+  ArrowRightLeft,
   Barcode,
   Boxes,
   CalendarClock,
@@ -11,14 +12,19 @@ import {
   ClipboardCheck,
   Download,
   Layers,
+  PackageCheck,
   Plus,
   Search,
+  ShoppingBag,
   Trash2,
+  Truck,
   X,
   XCircle,
 } from 'lucide-react';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
+import { ConsumablesIssuanceTab } from '../components/ConsumablesIssuanceTab';
 import { FeatureGate } from '../components/FeatureGate';
+import { StockConversionsTab } from '../components/StockConversionsTab';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
@@ -30,6 +36,12 @@ import {
   sortBatchesFEFO,
   summarizeExpiringBatches,
 } from '../lib/batchExpiry';
+import {
+  convertToBaseQty,
+  ITEM_CLASSIFICATION_LABELS,
+  normalizeProduct,
+  roundStockQty,
+} from '../lib/inventoryEngineMath';
 import { formatDateTime, formatMoney, getDateKey, toMinorUnits } from '../lib/money';
 import { getBranchStorageLocations } from '../lib/transferLocations';
 import {
@@ -49,7 +61,7 @@ import {
   StatusBadge,
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
-import type { StockMovementType, StocktakeItem, StocktakeSession } from '../types/pos';
+import type { ItemClassification, StockMovementType, StocktakeItem, StocktakeSession } from '../types/pos';
 
 interface BulkAdjustRowState {
   productId: string;
@@ -67,12 +79,25 @@ interface BulkAdjustRowState {
 
 export function InventoryPage() {
   const { organization, activeBranchId, activeBranch, hasPermission } = useAuth();
-  const { products, categories, branchInventory, stockMovements, stockBatches, stocktakes } = useData();
+  const {
+    products,
+    categories,
+    branchInventory,
+    stockMovements,
+    stockConsumptions,
+    stockConversions,
+    stockBatches,
+    stocktakes,
+    stockTransfers,
+  } = useData();
   const { hasFeature } = useEntitlements();
   const { notify } = useToast();
 
-  const [tab, setTab] = useState<'stock' | 'movements' | 'batches' | 'stocktakes'>('stock');
+  const [tab, setTab] = useState<
+    'stock' | 'consumables' | 'conversions' | 'movements' | 'batches' | 'stocktakes'
+  >('stock');
   const [search, setSearch] = useState('');
+  const [classificationFilter, setClassificationFilter] = useState<'all' | ItemClassification>('all');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
   const [stockPage, setStockPage] = useState(1);
   const [movementsPage, setMovementsPage] = useState(1);
@@ -82,6 +107,7 @@ export function InventoryPage() {
   const [selectedStockProductId, setSelectedStockProductId] = useState<string | null>(null);
   const [showAdjust, setShowAdjust] = useState(false);
   const [adjProductId, setAdjProductId] = useState('');
+  const [adjUnitCode, setAdjUnitCode] = useState('PCS');
   const [adjType, setAdjType] = useState<StockMovementType>('adjustment_add');
   const [adjQty, setAdjQty] = useState('1');
   const [adjReorder, setAdjReorder] = useState('5');
@@ -128,6 +154,8 @@ export function InventoryPage() {
   const sym = organization?.currencySymbol || 'GH₵';
   const currencyCode = organization?.currency || sym;
   const canAdjust = hasPermission('inventory.adjust');
+  const canIssueConsumables = hasPermission('inventory.issue') || canAdjust;
+  const canConvertStock = hasPermission('inventory.convert') || canAdjust;
   const canPerformStocktake = hasPermission('inventory.stocktake') || hasPermission('inventory.adjust');
   const canApproveStocktake = hasPermission('inventory.approve');
   const canExport = hasPermission('inventory.export') || hasPermission('reports.export');
@@ -153,19 +181,23 @@ export function InventoryPage() {
     return products
       .filter((p) => isProductAvailableAtBranch(p, activeBranchId))
       .map((p) => {
+        const norm = normalizeProduct(p);
         const inv = invMap.get(p.productId);
-        const qty = inv?.quantityAvailable ?? 0;
+        const qty = norm.trackInventory ? (inv?.quantityAvailable ?? 0) : 0;
         const reorder = inv?.reorderLevel ?? p.minimumStock;
         return {
           product: p,
+          norm,
           inventory: inv,
           qty,
           reorder,
-          isLow: qty <= reorder,
-          isOut: qty <= 0,
+          isLow: norm.trackInventory ? qty <= reorder : false,
+          isOut: norm.trackInventory ? qty <= 0 : false,
           costMinor: inv?.costPriceMinor ?? p.costPriceMinor,
           sellMinor: inv?.sellingPriceMinor ?? p.sellingPriceMinor,
-          valuationMinor: Math.max(0, qty) * (inv?.costPriceMinor ?? p.costPriceMinor),
+          valuationMinor: norm.trackInventory
+            ? Math.max(0, qty) * (inv?.costPriceMinor ?? p.costPriceMinor)
+            : 0,
         };
       });
   }, [products, branchInventory, activeBranchId]);
@@ -178,6 +210,7 @@ export function InventoryPage() {
   const currentBranchStock = useMemo(() => {
     const q = search.trim().toLowerCase();
     return allBranchStockRows.filter((row) => {
+      if (classificationFilter !== 'all' && row.norm.itemType !== classificationFilter) return false;
       if (onlyLowStock && !row.isLow) return false;
       if (!q) return true;
       return (
@@ -188,19 +221,38 @@ export function InventoryPage() {
           row.inventory.storageLocation.toLowerCase().includes(q))
       );
     });
-  }, [allBranchStockRows, search, onlyLowStock]);
+  }, [allBranchStockRows, classificationFilter, search, onlyLowStock]);
+
+  const pendingTransfersCount = useMemo(
+    () =>
+      stockTransfers.filter(
+        (t) =>
+          (t.sourceBranchId === activeBranchId || t.destinationBranchId === activeBranchId) &&
+          (t.status === 'in_transit' ||
+            t.status === 'dispatched' ||
+            t.status === 'approved' ||
+            t.status === 'pending_approval')
+      ).length,
+    [stockTransfers, activeBranchId]
+  );
 
   const stockStats = useMemo(() => {
     let lowCount = 0;
     let outCount = 0;
+    let sellableCount = 0;
+    let nonSellableCount = 0;
     let valuationMinor = 0;
     for (const row of allBranchStockRows) {
+      if (row.norm.canSell) sellableCount += 1;
+      else nonSellableCount += 1;
       if (row.isLow) lowCount += 1;
       if (row.isOut) outCount += 1;
       valuationMinor += row.valuationMinor;
     }
     return {
       totalSkus: allBranchStockRows.length,
+      sellableCount,
+      nonSellableCount,
       lowCount,
       outCount,
       valuationMinor,
@@ -235,7 +287,7 @@ export function InventoryPage() {
 
   React.useEffect(() => {
     setStockPage(1);
-  }, [search, onlyLowStock, activeBranchId]);
+  }, [search, classificationFilter, onlyLowStock, activeBranchId]);
 
   React.useEffect(() => {
     setMovementsPage(1);
@@ -539,8 +591,11 @@ export function InventoryPage() {
   };
 
   const openAdjustFor = (productId: string, reorderLevel: number, storageLocation = '') => {
+    const prod = productMap.get(productId);
+    const norm = prod ? normalizeProduct(prod) : null;
     setSelectedStockProductId(productId);
     setAdjProductId(productId);
+    setAdjUnitCode(norm?.baseUnit || 'PCS');
     setAdjType('adjustment_add');
     setAdjQty('1');
     setAdjReorder(String(reorderLevel));
@@ -615,13 +670,24 @@ export function InventoryPage() {
     const prod = productMap.get(adjProductId);
     if (!prod) return;
 
-    const numericQty = Math.max(0, Number.parseInt(adjQty || '0', 10));
+    const norm = normalizeProduct(prod);
+    const unitCfg =
+      norm.units.find((u) => u.unitCode === adjUnitCode) ||
+      norm.units.find((u) => u.conversionFactor === 1) ||
+      norm.units[0];
+    const parsedQty = Math.max(0, Number.parseFloat(adjQty || '0') || 0);
+    const enteredQty = norm.allowDecimalQty ? roundStockQty(parsedQty, 4) : Math.round(parsedQty);
+    const baseQty =
+      enteredQty > 0
+        ? convertToBaseQty(enteredQty, unitCfg.conversionFactor, norm.allowDecimalQty)
+        : 0;
+
     const delta =
       adjType === 'adjustment_add'
-        ? numericQty
+        ? baseQty
         : adjType === 'stock_count'
           ? 0
-          : -numericQty;
+          : -baseQty;
 
     setSaving(true);
     try {
@@ -632,8 +698,11 @@ export function InventoryPage() {
         productName: prod.name,
         movementType: adjType,
         quantityDelta: delta,
-        setExactQuantity: adjType === 'stock_count' ? numericQty : undefined,
-        reorderLevel: Math.max(0, Number.parseInt(adjReorder || '5', 10)),
+        setExactQuantity: adjType === 'stock_count' ? baseQty : undefined,
+        enteredQuantity: enteredQty,
+        enteredUnit: unitCfg.unitCode,
+        conversionFactor: unitCfg.conversionFactor,
+        reorderLevel: Math.max(0, roundStockQty(Number.parseFloat(adjReorder || '5') || 0, 4)),
         storageLocation: adjStorageLocation,
         reason: adjReason,
       });
@@ -909,11 +978,15 @@ export function InventoryPage() {
           <span>
             {tab === 'stock'
               ? `${currentBranchStock.length} / ${allBranchStockRows.length} SKUs`
-              : tab === 'movements'
-                ? `${branchMovements.length} movements`
-                : tab === 'batches'
-                  ? `${branchBatches.length} batches`
-                  : `${branchStocktakes.length} stocktakes`}
+              : tab === 'consumables'
+                ? `${stockConsumptions.filter((c) => c.branchId === activeBranchId).length} issuances`
+                : tab === 'conversions'
+                  ? `${stockConversions.filter((c) => c.branchId === activeBranchId).length} conversions`
+                  : tab === 'movements'
+                    ? `${branchMovements.length} movements`
+                    : tab === 'batches'
+                      ? `${branchBatches.length} batches`
+                      : `${branchStocktakes.length} stocktakes`}
           </span>
         </div>
       </div>
@@ -933,6 +1006,32 @@ export function InventoryPage() {
           </button>
           <button
             type="button"
+            onClick={() => setTab('consumables')}
+            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+              tab === 'consumables'
+                ? 'bg-[#2563EB] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
+            }`}
+          >
+            <PackageCheck className="w-3.5 h-3.5" />
+            Non-Sellable &amp; Consumables (
+            {stockConsumptions.filter((c) => c.branchId === activeBranchId).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('conversions')}
+            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+              tab === 'conversions'
+                ? 'bg-[#2563EB] text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
+            }`}
+          >
+            <ArrowRightLeft className="w-3.5 h-3.5" />
+            Conversions &amp; Repacking (
+            {stockConversions.filter((c) => c.branchId === activeBranchId).length})
+          </button>
+          <button
+            type="button"
             onClick={() => setTab('movements')}
             className={`px-4 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
               tab === 'movements'
@@ -940,7 +1039,7 @@ export function InventoryPage() {
                 : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
             }`}
           >
-            Movement Ledger ({branchMovements.length})
+            Stock Ledger ({branchMovements.length})
           </button>
           <button
             type="button"
@@ -976,13 +1075,40 @@ export function InventoryPage() {
 
       {tab === 'stock' ? (
         <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3.5">
             <KpiCard
-              title="Active Monitored SKUs"
+              title="Total SKUs"
               value={stockStats.totalSkus}
               icon={<Boxes className="w-4 h-4" />}
               iconTone="blue"
               subtitle={`${activeBranch?.branchCode || 'Branch'} catalog items`}
+            />
+            <KpiCard
+              title="Sellable SKUs"
+              value={stockStats.sellableCount}
+              icon={<ShoppingBag className="w-4 h-4" />}
+              iconTone="navy"
+              subtitle="POS-enabled products"
+            />
+            <button
+              type="button"
+              onClick={() => setTab('consumables')}
+              className="text-left focus:outline-none"
+            >
+              <KpiCard
+                title="Non-Sellable / Supplies"
+                value={stockStats.nonSellableCount}
+                icon={<PackageCheck className="w-4 h-4" />}
+                iconTone="teal"
+                subtitle="Raw, consumables & packaging"
+              />
+            </button>
+            <KpiCard
+              title="Branch Valuation"
+              value={formatMoney(stockStats.valuationMinor, sym)}
+              icon={<Layers className="w-4 h-4" />}
+              iconTone="success"
+              subtitle="On-hand inventory cost value"
             />
             <button
               type="button"
@@ -1001,25 +1127,73 @@ export function InventoryPage() {
                 }
                 subtitle={
                   stockStats.lowCount > 0
-                    ? `${stockStats.outCount} out of stock · Click to ${onlyLowStock ? 'show all' : 'filter'}`
-                    : 'All products above reorder levels'
+                    ? `Click to ${onlyLowStock ? 'show all' : 'filter'}`
+                    : 'All items above reorder level'
                 }
               />
             </button>
             <KpiCard
-              title="Total Cost Valuation"
-              value={formatMoney(stockStats.valuationMinor, sym)}
-              icon={<Layers className="w-4 h-4" />}
-              iconTone="navy"
-              subtitle="Current on-hand inventory value"
+              title="Out of Stock"
+              value={stockStats.outCount}
+              icon={<XCircle className="w-4 h-4" />}
+              iconTone={stockStats.outCount > 0 ? 'danger' : 'success'}
+              subtitle="Tracked items at 0 qty"
+            />
+            <button
+              type="button"
+              onClick={() => setTab('batches')}
+              className="text-left focus:outline-none"
+            >
+              <KpiCard
+                title="Expiring ≤ 30d / Expired"
+                value={batchExpirySummary.expiringSoonCount + batchExpirySummary.expiredCount}
+                icon={<CalendarClock className="w-4 h-4" />}
+                iconTone={
+                  batchExpirySummary.expiredCount > 0
+                    ? 'danger'
+                    : batchExpirySummary.expiringSoonCount > 0
+                      ? 'warning'
+                      : 'success'
+                }
+                subtitle={`${batchExpirySummary.expiredCount} expired · FEFO batches`}
+              />
+            </button>
+            <KpiCard
+              title="Pending Transfers"
+              value={pendingTransfersCount}
+              icon={<Truck className="w-4 h-4" />}
+              iconTone={pendingTransfersCount > 0 ? 'warning' : 'blue'}
+              subtitle="Requested, approved & in-transit"
             />
           </div>
 
           <div className="api-glass-card p-3 flex flex-wrap items-center justify-between gap-2.5">
-            <p className="text-xs text-[#64748B] dark:text-slate-400">
-              Showing <strong className="font-mono tabular-nums text-[#172033] dark:text-white">{currentBranchStock.length}</strong> of{' '}
-              <strong className="font-mono tabular-nums text-[#172033] dark:text-white">{allBranchStockRows.length}</strong> branch SKUs
-            </p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'All Types' },
+                  { id: 'sellable', label: 'Sellable' },
+                  { id: 'raw_material', label: 'Raw Material' },
+                  { id: 'consumable', label: 'Consumable' },
+                  { id: 'packaging', label: 'Packaging' },
+                  { id: 'component', label: 'Component' },
+                  { id: 'service', label: 'Service' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setClassificationFilter(opt.id)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
+                    classificationFilter === opt.id
+                      ? 'bg-[#2563EB] text-white'
+                      : 'bg-[#F5F7FB] dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
             <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F5F7FB] dark:bg-slate-800/80 border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold text-[#172033] dark:text-slate-200 cursor-pointer select-none">
               <input
                 type="checkbox"
@@ -1036,7 +1210,7 @@ export function InventoryPage() {
               <table className="w-full text-sm">
                 <thead className="api-glass-header-strip text-xs text-slate-700 dark:text-slate-200">
                   <tr>
-                    <th className="text-left px-4 py-2.5 font-semibold">Product</th>
+                    <th className="text-left px-4 py-2.5 font-semibold">Product · Classification</th>
                     <th className="text-left px-4 py-2.5 font-semibold">SKU</th>
                     <th className="text-left px-4 py-2.5 font-semibold">Zone / Bin</th>
                     <th className="text-right px-4 py-2.5 font-semibold">Available</th>
@@ -1066,8 +1240,14 @@ export function InventoryPage() {
                               : ''
                         }`}
                       >
-                        <td className="px-4 py-2.5 text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          {row.product.name}
+                        <td className="px-4 py-2.5 text-xs">
+                          <p className="font-semibold text-slate-900 dark:text-slate-100">
+                            {row.product.name}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {ITEM_CLASSIFICATION_LABELS[row.norm.itemType]}
+                            {row.norm.units.length > 1 ? ` · ${row.norm.units.length} units` : ''}
+                          </p>
                         </td>
                         <td className="px-4 py-2.5 font-mono text-xs text-slate-500 dark:text-slate-400">
                           {row.product.sku}
@@ -1079,20 +1259,24 @@ export function InventoryPage() {
                         </td>
                         <td
                           className={`px-4 py-2.5 text-right font-mono text-xs font-bold tabular-nums ${
-                            row.isOut
-                              ? 'text-rose-700 dark:text-rose-400'
-                              : row.isLow
-                                ? 'text-amber-800 dark:text-amber-400'
-                                : 'text-emerald-700 dark:text-emerald-400'
+                            !row.norm.trackInventory
+                              ? 'text-indigo-600 dark:text-indigo-400'
+                              : row.isOut
+                                ? 'text-rose-700 dark:text-rose-400'
+                                : row.isLow
+                                  ? 'text-amber-800 dark:text-amber-400'
+                                  : 'text-emerald-700 dark:text-emerald-400'
                           }`}
                         >
-                          {row.qty} {row.product.unit || 'pcs'}
+                          {row.norm.trackInventory ? `${row.qty} ${row.norm.baseUnit}` : 'Untracked'}
                         </td>
                         <td className="px-4 py-2.5 text-right font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                          {row.reorder}
+                          {row.norm.trackInventory ? row.reorder : '—'}
                         </td>
                         <td className="px-4 py-2.5 text-xs">
-                          {row.isLow ? (
+                          {!row.norm.trackInventory ? (
+                            <StatusBadge tone="neutral">Service</StatusBadge>
+                          ) : row.isLow ? (
                             <StatusBadge tone={row.isOut ? 'danger' : 'warning'}>
                               <AlertTriangle className="w-3 h-3 shrink-0" />
                               {row.isOut
@@ -1109,7 +1293,7 @@ export function InventoryPage() {
                           {formatMoney(row.valuationMinor, sym)}
                         </td>
                         <td className="px-4 py-2.5 text-right">
-                          {canAdjust ? (
+                          {canAdjust && row.norm.trackInventory ? (
                             <button
                               type="button"
                               onClick={() =>
@@ -1125,7 +1309,9 @@ export function InventoryPage() {
                               Adjust
                             </button>
                           ) : (
-                            <span className="text-xs text-slate-400 dark:text-slate-500">Read-only</span>
+                            <span className="text-xs text-slate-400 dark:text-slate-500">
+                              {row.norm.trackInventory ? 'Read-only' : '—'}
+                            </span>
                           )}
                         </td>
                       </tr>
@@ -1149,6 +1335,30 @@ export function InventoryPage() {
             />
           </div>
         </>
+      ) : tab === 'consumables' ? (
+        <ConsumablesIssuanceTab
+          organizationId={organization?.organizationId || ''}
+          branchId={activeBranchId}
+          branchName={activeBranch?.branchName || 'Active Branch'}
+          products={products}
+          branchInventory={branchInventory}
+          stockConsumptions={stockConsumptions}
+          search={search}
+          canIssue={canIssueConsumables}
+          canApprove={canApproveStocktake}
+        />
+      ) : tab === 'conversions' ? (
+        <StockConversionsTab
+          organizationId={organization?.organizationId || ''}
+          branchId={activeBranchId}
+          currencySymbol={sym}
+          products={products}
+          branchInventory={branchInventory}
+          stockConversions={stockConversions}
+          search={search}
+          canConvert={canConvertStock}
+          canApprove={canApproveStocktake}
+        />
       ) : tab === 'movements' ? (
         <div className="api-glass-card overflow-hidden">
           <div className="overflow-x-auto">
@@ -1158,41 +1368,67 @@ export function InventoryPage() {
                   <th className="text-left px-4 py-2.5 font-medium">Timestamp</th>
                   <th className="text-left px-4 py-2.5 font-medium">Product</th>
                   <th className="text-left px-4 py-2.5 font-medium">Type</th>
-                  <th className="text-right px-4 py-2.5 font-medium">Delta</th>
+                  <th className="text-right px-4 py-2.5 font-medium">Entered Qty</th>
+                  <th className="text-right px-4 py-2.5 font-medium">Base Delta</th>
                   <th className="text-right px-4 py-2.5 font-medium">Prev → New</th>
+                  <th className="text-left px-4 py-2.5 font-medium">Ref #</th>
                   <th className="text-left px-4 py-2.5 font-medium">Reason</th>
+                  <th className="text-left px-4 py-2.5 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
-                {paginatedMovements.map((m) => (
-                  <tr key={m.movementId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                    <td className="px-4 py-2.5 font-mono text-xs text-slate-500 dark:text-slate-400">
-                      {formatDateTime(m.createdAt)}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs font-medium text-slate-900 dark:text-slate-100">
-                      {productMap.get(m.productId)?.name || m.productId}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs capitalize text-slate-600 dark:text-slate-400">
-                      {m.movementType.replace('_', ' ')}
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-right font-mono text-xs font-semibold tabular-nums ${
-                        m.quantity >= 0
-                          ? 'text-emerald-700 dark:text-emerald-400'
-                          : 'text-rose-700 dark:text-rose-400'
-                      }`}
-                    >
-                      {m.quantity >= 0 ? `+${m.quantity}` : m.quantity}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-600 dark:text-slate-400">
-                      {m.previousQuantity} → {m.newQuantity}
-                    </td>
-                    <td className="px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400">{m.reason || '—'}</td>
-                  </tr>
-                ))}
+                {paginatedMovements.map((m) => {
+                  const prod = productMap.get(m.productId);
+                  const baseUnit = m.baseUnit || prod?.baseUnit || prod?.unit || 'PCS';
+                  return (
+                    <tr key={m.movementId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                      <td className="px-4 py-2.5 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                        {formatDateTime(m.createdAt)}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs font-medium text-slate-900 dark:text-slate-100">
+                        {prod?.name || m.productId}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs capitalize text-slate-600 dark:text-slate-400">
+                        {m.movementType.replace(/_/g, ' ')}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        {m.enteredQuantity !== undefined && m.enteredUnit
+                          ? `${m.enteredQuantity} ${m.enteredUnit}${
+                              m.conversionFactor && m.conversionFactor > 1
+                                ? ` (×${m.conversionFactor})`
+                                : ''
+                            }`
+                          : '—'}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
+                          m.quantity >= 0
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-rose-700 dark:text-rose-400'
+                        }`}
+                      >
+                        {m.quantity >= 0 ? `+${m.quantity}` : m.quantity} {baseUnit}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                        {m.previousQuantity} → {m.newQuantity}
+                      </td>
+                      <td className="px-4 py-2.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                        {m.referenceNumber || m.referenceType || '—'}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400 max-w-xs truncate">
+                        {m.reason || '—'}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs">
+                        <StatusBadge tone={m.status === 'reversed' ? 'warning' : 'success'}>
+                          {m.status || 'posted'}
+                        </StatusBadge>
+                      </td>
+                    </tr>
+                  );
+                })}
                 {branchMovements.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                    <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
                       No stock movements recorded for this branch yet.
                     </td>
                   </tr>
@@ -1588,11 +1824,22 @@ export function InventoryPage() {
       )}
 
       {/* Stock Adjustment Modal */}
-      {showAdjust && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+      {showAdjust && (() => {
+        const adjProd = productMap.get(adjProductId);
+        const adjNorm = adjProd ? normalizeProduct(adjProd) : null;
+        const adjUnits = adjNorm?.units || [];
+        const activeUnitCfg =
+          adjUnits.find((u) => u.unitCode === adjUnitCode) || adjUnits[0];
+        const qtyNum = Math.max(0, Number.parseFloat(adjQty || '0') || 0);
+        const basePreview =
+          adjNorm && activeUnitCfg && qtyNum > 0
+            ? roundStockQty(qtyNum * activeUnitCfg.conversionFactor, 4)
+            : 0;
+        return (
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleAdjustSubmit(e)}
-            className="api-glass-card rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl"
+            className="api-glass-card rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
@@ -1623,17 +1870,20 @@ export function InventoryPage() {
                   setAdjProductId(nextId);
                   const match = allBranchStockRows.find((r) => r.product.productId === nextId);
                   if (match) {
+                    setAdjUnitCode(match.norm.baseUnit);
                     setAdjReorder(String(match.reorder));
                     setAdjStorageLocation(match.inventory?.storageLocation || '');
                   }
                 }}
                 className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
               >
-                {allBranchStockRows.map((row) => (
-                  <option key={row.product.productId} value={row.product.productId}>
-                    {row.product.name} ({row.product.sku})
-                  </option>
-                ))}
+                {allBranchStockRows
+                  .filter((row) => row.norm.trackInventory)
+                  .map((row) => (
+                    <option key={row.product.productId} value={row.product.productId}>
+                      {row.product.name} ({row.product.sku})
+                    </option>
+                  ))}
               </select>
             </div>
 
@@ -1654,14 +1904,31 @@ export function InventoryPage() {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-2.5">
               <div>
                 <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                  {adjType === 'stock_count' ? 'Counted Quantity' : 'Quantity'}
+                  Unit
+                </label>
+                <select
+                  value={activeUnitCfg?.unitCode || adjUnitCode}
+                  onChange={(e) => setAdjUnitCode(e.target.value)}
+                  className="w-full px-2.5 py-2 text-xs font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                >
+                  {adjUnits.map((u) => (
+                    <option key={u.unitCode} value={u.unitCode}>
+                      {u.unitCode} (×{u.conversionFactor})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  {adjType === 'stock_count' ? 'Counted' : 'Quantity'}
                 </label>
                 <input
                   type="number"
                   min="0"
+                  step={adjNorm?.allowDecimalQty ? '0.01' : '1'}
                   required
                   value={adjQty}
                   onChange={(e) => setAdjQty(e.target.value)}
@@ -1675,6 +1942,7 @@ export function InventoryPage() {
                 <input
                   type="number"
                   min="0"
+                  step={adjNorm?.allowDecimalQty ? '0.01' : '1'}
                   required
                   value={adjReorder}
                   onChange={(e) => setAdjReorder(e.target.value)}
@@ -1682,6 +1950,11 @@ export function InventoryPage() {
                 />
               </div>
             </div>
+            {adjNorm && (
+              <p className="text-[11px] font-mono text-[#0D9488] dark:text-teal-400">
+                Base ledger delta: {basePreview} {adjNorm.baseUnit}
+              </p>
+            )}
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -1735,17 +2008,18 @@ export function InventoryPage() {
             </div>
           </form>
         </div>
-      )}
+        );
+      })()}
       {/* Bulk Stock Adjustment Modal */}
       {showBulkAdjust && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
           onClick={() => !bulkSaving && setShowBulkAdjust(false)}
         >
           <form
             onSubmit={(e) => void handleBulkSubmit(e)}
             onClick={(e) => e.stopPropagation()}
-            className="api-glass-card rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
+            className="api-glass-card rounded-2xl max-w-5xl w-full max-h-[92vh] my-auto flex flex-col shadow-2xl overflow-hidden"
           >
             {/* Header */}
             <div className="api-glass-header-strip flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800">
@@ -2085,13 +2359,13 @@ export function InventoryPage() {
       {/* Log Stock Batch & Expiry Modal */}
       {showBatchModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
           onClick={() => !savingBatch && setShowBatchModal(false)}
         >
           <form
             onSubmit={(e) => void handleLogBatchSubmit(e)}
             onClick={(e) => e.stopPropagation()}
-            className="api-glass-card rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-2xl"
+            className="api-glass-card rounded-2xl max-w-md w-full p-5 space-y-3.5 shadow-2xl max-h-[90vh] overflow-y-auto my-auto"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
@@ -2264,12 +2538,12 @@ export function InventoryPage() {
       {/* Stocktake / Cycle Count Modal */}
       {showStocktakeModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
           onClick={() => !savingStocktake && setShowStocktakeModal(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="api-glass-card rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
+            className="api-glass-card rounded-2xl max-w-5xl w-full max-h-[92vh] my-auto flex flex-col shadow-2xl overflow-hidden"
           >
             <div className="api-glass-header-strip flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800">
               <div className="flex items-center gap-2.5">

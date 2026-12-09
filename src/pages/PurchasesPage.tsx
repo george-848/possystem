@@ -9,6 +9,7 @@ import {
   PackageCheck,
   Plus,
   Printer,
+  RotateCcw,
   Search,
   Trash2,
   Wallet,
@@ -26,22 +27,55 @@ import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
+import {
+  convertToBaseQty,
+  getPurchaseUnitsForProduct,
+  normalizeProduct,
+  roundStockQty,
+} from '../lib/inventoryEngineMath';
 import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
+import { recordPurchaseReturn } from '../services/inventoryEngine';
 import {
   createPurchaseOrder,
   createSupplier,
   fetchPurchaseItems,
   updatePurchaseWorkflow,
 } from '../services/operationsService';
-import type { Purchase, PurchaseItem } from '../types/pos';
+import type { Product, Purchase, PurchaseItem } from '../types/pos';
 
 interface DraftLine {
   productId: string;
   productName: string;
+  unitCode: string;
+  unitName: string;
+  conversionFactor: number;
+  baseUnit: string;
+  allowDecimalQty: boolean;
   quantity: number;
   unitCostStr: string;
   discountStr: string;
   taxStr: string;
+}
+
+function buildDraftLineFromProduct(prod: Product): DraftLine {
+  const norm = normalizeProduct(prod);
+  const purchaseUnits = getPurchaseUnitsForProduct(prod);
+  const chosen = purchaseUnits[0] || norm.units[0];
+  const factor = chosen?.conversionFactor && chosen.conversionFactor > 0 ? chosen.conversionFactor : 1;
+  const costMinor = Math.round((prod.costPriceMinor || 0) * factor);
+  return {
+    productId: prod.productId,
+    productName: prod.name,
+    unitCode: chosen?.unitCode || norm.baseUnit,
+    unitName: chosen?.unitName || norm.baseUnit,
+    conversionFactor: factor,
+    baseUnit: norm.baseUnit,
+    allowDecimalQty: norm.allowDecimalQty,
+    quantity: norm.allowDecimalQty ? 1 : 10,
+    unitCostStr: (costMinor / 100).toFixed(2),
+    discountStr: '0.00',
+    taxStr: '0.00',
+  };
 }
 
 export default function PurchasesPage() {
@@ -78,12 +112,25 @@ export default function PurchasesPage() {
   const [paymentModalPo, setPaymentModalPo] = useState<Purchase | null>(null);
   const [paymentAmountStr, setPaymentAmountStr] = useState('');
   const [printPoOpen, setPrintPoOpen] = useState(false);
+  const [returnTarget, setReturnTarget] = useState<{
+    po: Purchase;
+    item: PurchaseItem;
+  } | null>(null);
+  const [returnUnitCode, setReturnUnitCode] = useState('');
+  const [returnQtyStr, setReturnQtyStr] = useState('1');
+  const [returnReason, setReturnReason] = useState('Damaged or supplier return');
 
   const branchMap = useMemo(() => {
     const map = new Map<string, string>();
     for (const b of authorizedBranches) map.set(b.branchId, `${b.branchCode} · ${b.branchName}`);
     return map;
   }, [authorizedBranches]);
+
+  const productById = useMemo(() => {
+    const map = new Map<string, Product>();
+    for (const p of products) map.set(p.productId, p);
+    return map;
+  }, [products]);
 
   const activeSuppliers = useMemo(
     () => suppliers.filter((s) => s.status === 'active'),
@@ -92,7 +139,9 @@ export default function PurchasesPage() {
 
   const activeProducts = useMemo(() => {
     const targetBranch = poBranchId || activeBranchId;
-    return products.filter((p) => isProductAvailableAtBranch(p, targetBranch));
+    return products.filter(
+      (p) => isProductAvailableAtBranch(p, targetBranch) && normalizeProduct(p).canPurchase
+    );
   }, [products, poBranchId, activeBranchId]);
 
   const filteredPurchases = useMemo(() => {
@@ -150,22 +199,11 @@ export default function PurchasesPage() {
     setShowQuickSupplier(activeSuppliers.length === 0 && canManageSuppliers);
     setQuickSupplierName('');
     setQuickSupplierPhone('');
-    const branchProds = products.filter((p) => isProductAvailableAtBranch(p, targetBranch));
-    const firstProd = branchProds[0];
-    setLines(
-      firstProd
-        ? [
-            {
-              productId: firstProd.productId,
-              productName: firstProd.name,
-              quantity: 10,
-              unitCostStr: (firstProd.costPriceMinor / 100).toFixed(2),
-              discountStr: '0.00',
-              taxStr: '0.00',
-            },
-          ]
-        : []
+    const branchProds = products.filter(
+      (p) => isProductAvailableAtBranch(p, targetBranch) && normalizeProduct(p).canPurchase
     );
+    const firstProd = branchProds[0];
+    setLines(firstProd ? [buildDraftLineFromProduct(firstProd)] : []);
     setCreateOpen(true);
   };
 
@@ -196,34 +234,34 @@ export default function PurchasesPage() {
 
   const addDraftLine = () => {
     if (activeProducts.length === 0) return;
-    const prod = activeProducts[0];
-    setLines((prev) => [
-      ...prev,
-      {
-        productId: prod.productId,
-        productName: prod.name,
-        quantity: 1,
-        unitCostStr: (prod.costPriceMinor / 100).toFixed(2),
-        discountStr: '0.00',
-        taxStr: '0.00',
-      },
-    ]);
+    setLines((prev) => [...prev, buildDraftLineFromProduct(activeProducts[0])]);
   };
 
   const updateLineProduct = (idx: number, prodId: string) => {
     const prod = activeProducts.find((p) => p.productId === prodId);
     if (!prod) return;
+    setLines((prev) => prev.map((l, i) => (i === idx ? buildDraftLineFromProduct(prod) : l)));
+  };
+
+  const updateLineUnit = (idx: number, unitCode: string) => {
     setLines((prev) =>
-      prev.map((l, i) =>
-        i === idx
-          ? {
-              ...l,
-              productId: prod.productId,
-              productName: prod.name,
-              unitCostStr: (prod.costPriceMinor / 100).toFixed(2),
-            }
-          : l
-      )
+      prev.map((l, i) => {
+        if (i !== idx) return l;
+        const prod = productById.get(l.productId);
+        if (!prod) return l;
+        const units = getPurchaseUnitsForProduct(prod);
+        const target = units.find((u) => u.unitCode === unitCode) || normalizeProduct(prod).units[0];
+        if (!target) return l;
+        const factor = target.conversionFactor > 0 ? target.conversionFactor : 1;
+        const costMinor = Math.round((prod.costPriceMinor || 0) * factor);
+        return {
+          ...l,
+          unitCode: target.unitCode,
+          unitName: target.unitName,
+          conversionFactor: factor,
+          unitCostStr: (costMinor / 100).toFixed(2),
+        };
+      })
     );
   };
 
@@ -232,7 +270,7 @@ export default function PurchasesPage() {
     let discount = 0;
     let tax = 0;
     for (const l of lines) {
-      subtotal += Math.max(1, l.quantity) * Math.max(0, toMinorUnits(l.unitCostStr));
+      subtotal += Math.round(Math.max(0, l.quantity) * Math.max(0, toMinorUnits(l.unitCostStr)));
       discount += Math.max(0, toMinorUnits(l.discountStr));
       tax += Math.max(0, toMinorUnits(l.taxStr));
     }
@@ -259,6 +297,12 @@ export default function PurchasesPage() {
       notify('error', 'Empty Order', 'Add at least one line item.');
       return;
     }
+    for (const l of lines) {
+      if (!Number.isFinite(l.quantity) || l.quantity <= 0) {
+        notify('error', 'Invalid Quantity', `Enter a quantity greater than zero for ${l.productName}.`);
+        return;
+      }
+    }
 
     setSubmitting(true);
     try {
@@ -272,7 +316,10 @@ export default function PurchasesPage() {
         items: lines.map((l) => ({
           productId: l.productId,
           productName: l.productName,
-          quantity: Math.max(1, Math.round(l.quantity)),
+          unitCode: l.unitCode,
+          unitName: l.unitName,
+          conversionFactor: l.conversionFactor,
+          quantity: roundStockQty(l.quantity),
           unitCostMinor: Math.max(0, toMinorUnits(l.unitCostStr)),
           discountMinor: Math.max(0, toMinorUnits(l.discountStr)),
           taxMinor: Math.max(0, toMinorUnits(l.taxStr)),
@@ -354,6 +401,69 @@ export default function PurchasesPage() {
       setPaymentModalPo(null);
     } catch (err) {
       notify('error', 'Payment Failed', err instanceof Error ? err.message : 'Failed to save payment.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openPurchaseReturnModal = (po: Purchase, item: PurchaseItem) => {
+    const prod = productById.get(item.productId);
+    const norm = prod ? normalizeProduct(prod) : null;
+    const defaultUnit = item.unitCode || norm?.baseUnit || 'PCS';
+    setReturnTarget({ po, item });
+    setReturnUnitCode(defaultUnit);
+    setReturnQtyStr('1');
+    setReturnReason('Damaged or supplier return');
+  };
+
+  const handleSubmitPurchaseReturn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!organization || !returnTarget) return;
+    const qty = Number(returnQtyStr);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      notify('error', 'Invalid Return Qty', 'Enter a positive return quantity.');
+      return;
+    }
+    const cleanReason = returnReason.trim();
+    if (cleanReason.length < 3) {
+      notify('error', 'Reason Required', 'Provide a reason for the purchase return.');
+      return;
+    }
+    const prod = productById.get(returnTarget.item.productId);
+    const units = prod ? getPurchaseUnitsForProduct(prod) : [];
+    const matchedUnit =
+      units.find((u) => u.unitCode === returnUnitCode) ||
+      (prod ? normalizeProduct(prod).units.find((u) => u.unitCode === returnUnitCode) : undefined);
+    const factor =
+      matchedUnit?.conversionFactor ||
+      (returnUnitCode === returnTarget.item.unitCode ? returnTarget.item.conversionFactor || 1 : 1);
+
+    setSubmitting(true);
+    try {
+      await recordPurchaseReturn({
+        organizationId: organization.organizationId,
+        branchId: returnTarget.po.branchId,
+        purchaseId: returnTarget.po.purchaseId,
+        purchaseNumber: returnTarget.po.purchaseNumber,
+        productId: returnTarget.item.productId,
+        productName: returnTarget.item.productName,
+        unitCode: returnUnitCode || returnTarget.item.unitCode || 'PCS',
+        conversionFactor: factor,
+        returnQuantity: roundStockQty(qty),
+        reason: cleanReason,
+      });
+      notify(
+        'success',
+        'Purchase Return Posted',
+        `Returned ${qty} ${returnUnitCode || 'PCS'} of ${returnTarget.item.productName} and deducted branch stock.`
+      );
+      setReturnTarget(null);
+    } catch (err) {
+      notify(
+        'error',
+        'Purchase Return Failed',
+        err instanceof Error ? err.message : 'Unable to post purchase return.'
+      );
     } finally {
       setSubmitting(false);
     }
@@ -636,8 +746,8 @@ export default function PurchasesPage() {
 
       {/* Create PO Modal */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
             <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <span className="api-medallion w-8 h-8 shrink-0">
                 <ClipboardList className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
@@ -657,7 +767,7 @@ export default function PurchasesPage() {
                     setPoBranchId(nextBranch);
                     const allowedIds = new Set(
                       products
-                        .filter((p) => isProductAvailableAtBranch(p, nextBranch))
+                        .filter((p) => isProductAvailableAtBranch(p, nextBranch) && normalizeProduct(p).canPurchase)
                         .map((p) => p.productId)
                     );
                     setLines((prev) => prev.filter((l) => allowedIds.has(l.productId)));
@@ -773,107 +883,158 @@ export default function PurchasesPage() {
               </div>
               {activeProducts.length === 0 ? (
                 <div className="p-5 text-center text-xs text-slate-600 dark:text-slate-300">
-                  No active products in catalog yet.{' '}
+                  No purchasable items in catalog yet.{' '}
                   <Link to="/products" className="font-semibold text-[#2563EB] dark:text-blue-400 underline">
-                    Add a product first
+                    Add a purchasable item first
                   </Link>{' '}
                   to populate purchase order lines.
                 </div>
               ) : (
                 <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
-                  {lines.map((line, idx) => (
-                    <div key={idx} className="p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                      <div className="sm:col-span-4">
-                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Product</label>
-                        <select
-                          value={line.productId}
-                          onChange={(e) => updateLineProduct(idx, e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                        >
-                          {activeProducts.map((p) => (
-                            <option key={p.productId} value={p.productId}>
-                              {p.name} ({p.sku})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Qty</label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={line.quantity}
-                          onChange={(e) =>
-                            setLines((prev) =>
-                              prev.map((l, i) =>
-                                i === idx ? { ...l, quantity: Number(e.target.value) || 1 } : l
+                  {lines.map((line, idx) => {
+                    const lineProd = productById.get(line.productId);
+                    const purchaseUnits = lineProd ? getPurchaseUnitsForProduct(lineProd) : [];
+                    const unitOptions =
+                      purchaseUnits.length > 0
+                        ? purchaseUnits
+                        : lineProd
+                          ? normalizeProduct(lineProd).units
+                          : [];
+                    const baseTotal =
+                      line.quantity > 0
+                        ? convertToBaseQty(line.quantity, line.conversionFactor, line.allowDecimalQty)
+                        : 0;
+                    return (
+                      <div key={idx} className="p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                        <div className="sm:col-span-3">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                            Item
+                          </label>
+                          <select
+                            value={line.productId}
+                            onChange={(e) => updateLineProduct(idx, e.target.value)}
+                            className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                          >
+                            {activeProducts.map((p) => (
+                              <option key={p.productId} value={p.productId}>
+                                {p.name} ({p.sku})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                            Purchase Unit
+                          </label>
+                          <select
+                            value={line.unitCode}
+                            onChange={(e) => updateLineUnit(idx, e.target.value)}
+                            className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                          >
+                            {unitOptions.map((u) => (
+                              <option key={u.unitCode} value={u.unitCode}>
+                                {u.unitCode} (×{u.conversionFactor})
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                            Qty ({line.unitCode})
+                          </label>
+                          <input
+                            type="number"
+                            min={line.allowDecimalQty ? '0.01' : '1'}
+                            step={line.allowDecimalQty ? '0.01' : '1'}
+                            value={line.quantity || ''}
+                            onChange={(e) => {
+                              const parsed = Number.parseFloat(e.target.value);
+                              setLines((prev) =>
+                                prev.map((l, i) =>
+                                  i === idx
+                                    ? {
+                                        ...l,
+                                        quantity: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
+                                      }
+                                    : l
+                                )
+                              );
+                            }}
+                            className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                            Cost / {line.unitCode}
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={line.unitCostStr}
+                            onChange={(e) =>
+                              setLines((prev) =>
+                                prev.map((l, i) =>
+                                  i === idx ? { ...l, unitCostStr: e.target.value } : l
+                                )
                               )
-                            )
-                          }
-                          className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                        />
-                      </div>
-                      <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Unit Cost</label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={line.unitCostStr}
-                          onChange={(e) =>
-                            setLines((prev) =>
-                              prev.map((l, i) =>
-                                i === idx ? { ...l, unitCostStr: e.target.value } : l
+                            }
+                            className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                          />
+                        </div>
+                        <div className="sm:col-span-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                            Disc.
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={line.discountStr}
+                            onChange={(e) =>
+                              setLines((prev) =>
+                                prev.map((l, i) =>
+                                  i === idx ? { ...l, discountStr: e.target.value } : l
+                                )
                               )
-                            )
-                          }
-                          className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                        />
-                      </div>
-                      <div className="sm:col-span-1">
-                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Disc.</label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={line.discountStr}
-                          onChange={(e) =>
-                            setLines((prev) =>
-                              prev.map((l, i) =>
-                                i === idx ? { ...l, discountStr: e.target.value } : l
+                            }
+                            className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                          />
+                        </div>
+                        <div className="sm:col-span-1">
+                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
+                            Tax
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={line.taxStr}
+                            onChange={(e) =>
+                              setLines((prev) =>
+                                prev.map((l, i) => (i === idx ? { ...l, taxStr: e.target.value } : l))
                               )
-                            )
-                          }
-                          className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                        />
+                            }
+                            className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                          />
+                        </div>
+                        <div className="sm:col-span-1 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
+                            className="p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl cursor-pointer"
+                            aria-label="Remove line"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                        <div className="sm:col-span-12 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                          Base receipt: <strong className="text-[#172033] dark:text-slate-200">{baseTotal} {line.baseUnit}</strong>
+                          {line.conversionFactor !== 1 && ` (${line.quantity} ${line.unitCode} × ${line.conversionFactor})`}
+                        </div>
                       </div>
-                      <div className="sm:col-span-2">
-                        <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">Tax</label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={line.taxStr}
-                          onChange={(e) =>
-                            setLines((prev) =>
-                              prev.map((l, i) => (i === idx ? { ...l, taxStr: e.target.value } : l))
-                            )
-                          }
-                          className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                        />
-                      </div>
-                      <div className="sm:col-span-1 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
-                          className="p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl cursor-pointer"
-                          aria-label="Remove line"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -920,8 +1081,8 @@ export default function PurchasesPage() {
 
       {/* PO Detail Modal */}
       {detailPo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-2xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
             <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <div>
                 <h3 className="text-base font-bold text-[#172033] dark:text-white font-mono">
@@ -943,24 +1104,51 @@ export default function PurchasesPage() {
                 <thead>
                   <tr className="border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
                     <th className="py-2">Product</th>
-                    <th className="py-2 text-right">Qty</th>
+                    <th className="py-2 text-right">Qty / Unit</th>
                     <th className="py-2 text-right">Unit Cost</th>
                     <th className="py-2 text-right">Line Total</th>
+                    {detailPo.status === 'received' && canCreate && (
+                      <th className="py-2 text-right">Return</th>
+                    )}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-sm">
-                  {detailItems.map((it) => (
-                    <tr key={it.itemId}>
-                      <td className="py-2 font-medium text-[#172033] dark:text-white">{it.productName}</td>
-                      <td className="py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">{it.quantity}</td>
-                      <td className="py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
-                        {formatMoney(it.unitCostMinor, currency)}
-                      </td>
-                      <td className="py-2 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
-                        {formatMoney(it.lineTotalMinor, currency)}
-                      </td>
-                    </tr>
-                  ))}
+                  {detailItems.map((it) => {
+                    const factor = it.conversionFactor && it.conversionFactor > 0 ? it.conversionFactor : 1;
+                    const baseTotal = it.baseQuantity ?? roundStockQty(it.quantity * factor);
+                    return (
+                      <tr key={it.itemId}>
+                        <td className="py-2 font-medium text-[#172033] dark:text-white">{it.productName}</td>
+                        <td className="py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                          {it.quantity} {it.unitCode || ''}
+                          {factor !== 1 && (
+                            <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                              ({baseTotal} base)
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                          {formatMoney(it.unitCostMinor, currency)}
+                        </td>
+                        <td className="py-2 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
+                          {formatMoney(it.lineTotalMinor, currency)}
+                        </td>
+                        {detailPo.status === 'received' && canCreate && (
+                          <td className="py-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() => openPurchaseReturnModal(detailPo, it)}
+                              className="api-pill-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 cursor-pointer"
+                              title="Return items to supplier"
+                            >
+                              <RotateCcw className="w-3 h-3" />
+                              Return
+                            </button>
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             )}
@@ -1006,6 +1194,105 @@ export default function PurchasesPage() {
         </div>
       )}
 
+      {/* Purchase Return Modal */}
+      {returnTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
+            <h3 className="text-base font-bold text-[#172033] dark:text-white mb-1">
+              Return Stock to Supplier
+            </h3>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mb-4">
+              {returnTarget.po.purchaseNumber} · <strong>{returnTarget.item.productName}</strong>
+            </p>
+            <form onSubmit={(e) => void handleSubmitPurchaseReturn(e)} className="space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    Return Unit
+                  </label>
+                  <select
+                    value={returnUnitCode}
+                    onChange={(e) => setReturnUnitCode(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  >
+                    {(() => {
+                      const prod = productById.get(returnTarget.item.productId);
+                      const list = prod ? normalizeProduct(prod).units : [];
+                      if (list.length === 0) {
+                        const code = returnTarget.item.unitCode || 'PCS';
+                        return <option value={code}>{code}</option>;
+                      }
+                      return list.map((u) => (
+                        <option key={u.unitCode} value={u.unitCode}>
+                          {u.unitCode} (×{u.conversionFactor})
+                        </option>
+                      ));
+                    })()}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    Return Quantity *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    value={returnQtyStr}
+                    onChange={(e) => setReturnQtyStr(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+              </div>
+              {(() => {
+                const prod = productById.get(returnTarget.item.productId);
+                const norm = prod ? normalizeProduct(prod) : null;
+                const matched = norm?.units.find((u) => u.unitCode === returnUnitCode);
+                const factor = matched?.conversionFactor || returnTarget.item.conversionFactor || 1;
+                const qtyNum = Number(returnQtyStr);
+                if (!Number.isFinite(qtyNum) || qtyNum <= 0) return null;
+                const baseDeduct = convertToBaseQty(qtyNum, factor, true);
+                return (
+                  <p className="text-[11px] font-mono text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl px-3 py-2">
+                    Deducts {baseDeduct} {norm?.baseUnit || 'base units'} from branch stock.
+                  </p>
+                );
+              })()}
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Reason *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={returnReason}
+                  onChange={(e) => setReturnReason(e.target.value)}
+                  placeholder="Damaged on arrival, wrong batch, expired..."
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setReturnTarget(null)}
+                  className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                >
+                  {submitting ? 'Posting...' : 'Confirm Return'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <PrintOptionsModal
         open={printPoOpen && Boolean(detailPo)}
         onClose={() => setPrintPoOpen(false)}
@@ -1028,10 +1315,10 @@ export default function PurchasesPage() {
                 ],
                 tableData: {
                   filename: `po_${detailPo.purchaseNumber}`,
-                  headers: ['Product', 'Qty', 'Unit Cost', 'Discount', 'Tax', 'Line Total'],
+                  headers: ['Product', 'Qty / Unit', 'Unit Cost', 'Discount', 'Tax', 'Line Total'],
                   rows: detailItems.map((it) => [
                     it.productName,
-                    it.quantity,
+                    `${it.quantity} ${it.unitCode || ''}`.trim(),
                     formatMoney(it.unitCostMinor, currency),
                     formatMoney(it.discountMinor, currency),
                     formatMoney(it.taxMinor, currency),
@@ -1046,8 +1333,8 @@ export default function PurchasesPage() {
 
       {/* Supplier Payment Modal */}
       {paymentModalPo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
             <h3 className="text-base font-bold text-[#172033] dark:text-white mb-1">Record Supplier Payment</h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 mb-4">
               {paymentModalPo.purchaseNumber} · Balance due:{' '}

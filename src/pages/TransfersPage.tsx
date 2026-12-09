@@ -22,6 +22,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
+import {
+  convertToBaseQty,
+  normalizeProduct,
+  roundStockQty,
+} from '../lib/inventoryEngineMath';
 import { formatDateTime } from '../lib/money';
 import {
   buildTransferRouteSummary,
@@ -42,7 +47,33 @@ import {
   StatusBadge,
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
-import type { Branch, BranchInventory, StockTransfer, TransferItem } from '../types/pos';
+import type { Branch, BranchInventory, Product, StockTransfer, TransferItem } from '../types/pos';
+
+interface DraftTransferLine {
+  productId: string;
+  productName: string;
+  unitCode: string;
+  unitName: string;
+  conversionFactor: number;
+  baseUnit: string;
+  allowDecimalQty: boolean;
+  requestedQuantity: number;
+}
+
+function buildDraftTransferLine(prod: Product, defaultQty?: number): DraftTransferLine {
+  const norm = normalizeProduct(prod);
+  const unit = norm.units.find((u) => u.isActive) || norm.units[0];
+  return {
+    productId: prod.productId,
+    productName: prod.name,
+    unitCode: unit?.unitCode || norm.baseUnit,
+    unitName: unit?.unitName || norm.baseUnit,
+    conversionFactor: unit?.conversionFactor || 1,
+    baseUnit: norm.baseUnit,
+    allowDecimalQty: norm.allowDecimalQty,
+    requestedQuantity: defaultQty ?? (norm.allowDecimalQty ? 1 : 5),
+  };
+}
 
 const TRANSIT_CHECKPOINT_PRESETS = [
   'Picked & Packed at Origin',
@@ -78,9 +109,7 @@ export default function TransfersPage() {
   const [dispatchCarrier, setDispatchCarrier] = useState('');
   const [estimatedArrival, setEstimatedArrival] = useState('');
   const [notes, setNotes] = useState('');
-  const [lines, setLines] = useState<
-    Array<{ productId: string; productName: string; requestedQuantity: number }>
-  >([]);
+  const [lines, setLines] = useState<DraftTransferLine[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   // Inspect / Receive modal state
@@ -133,6 +162,12 @@ export default function TransfersPage() {
     return map;
   }, [branchInventory]);
 
+  const productById = useMemo(() => {
+    const map = new Map<string, Product>();
+    for (const p of products) map.set(p.productId, p);
+    return map;
+  }, [products]);
+
   const sourceBranchObj = branchesById.get(sourceBranchId);
   const destinationBranchObj = branchesById.get(destinationBranchId);
   const sourceStorageZones = useMemo(
@@ -146,7 +181,9 @@ export default function TransfersPage() {
 
   const activeProducts = useMemo(() => {
     const srcBranch = sourceBranchId || activeBranchId;
-    return products.filter((p) => isProductAvailableAtBranch(p, srcBranch));
+    return products.filter(
+      (p) => isProductAvailableAtBranch(p, srcBranch) && normalizeProduct(p).allowBranchTransfer
+    );
   }, [products, sourceBranchId, activeBranchId]);
 
   const filteredTransfers = useMemo(
@@ -176,7 +213,11 @@ export default function TransfersPage() {
     for (const tr of stockTransfers) {
       if (['draft', 'pending_approval', 'approved'].includes(tr.status)) {
         awaitingDispatch += 1;
-      } else if (tr.status === 'dispatched' || tr.status === 'partially_received') {
+      } else if (
+        tr.status === 'dispatched' ||
+        tr.status === 'in_transit' ||
+        tr.status === 'partially_received'
+      ) {
         inTransit += 1;
       } else if (tr.status === 'received') {
         completed += 1;
@@ -218,8 +259,10 @@ export default function TransfersPage() {
     setDispatchCarrier('');
     setEstimatedArrival('');
     setNotes('');
-    const p = products.find((prod) => isProductAvailableAtBranch(prod, src));
-    setLines(p ? [{ productId: p.productId, productName: p.name, requestedQuantity: 5 }] : []);
+    const p = products.find(
+      (prod) => isProductAvailableAtBranch(prod, src) && normalizeProduct(prod).allowBranchTransfer
+    );
+    setLines(p ? [buildDraftTransferLine(p)] : []);
     setCreateOpen(true);
   };
 
@@ -251,6 +294,12 @@ export default function TransfersPage() {
       notify('error', 'Empty Transfer', 'Add at least one item to transfer.');
       return;
     }
+    for (const line of lines) {
+      if (!Number.isFinite(line.requestedQuantity) || line.requestedQuantity <= 0) {
+        notify('error', 'Invalid Quantity', `Enter a positive quantity for ${line.productName}.`);
+        return;
+      }
+    }
     setSubmitting(true);
     try {
       await createStockTransfer({
@@ -270,7 +319,10 @@ export default function TransfersPage() {
           return {
             productId: line.productId,
             productName: line.productName,
-            requestedQuantity: line.requestedQuantity,
+            unitCode: line.unitCode,
+            unitName: line.unitName,
+            conversionFactor: line.conversionFactor,
+            requestedQuantity: roundStockQty(line.requestedQuantity),
             sourceLocation: invBin || sourceLocation.trim() || undefined,
             destinationLocation: destinationLocation.trim() || undefined,
           };
@@ -411,7 +463,7 @@ export default function TransfersPage() {
     for (const it of transferItems) {
       const remaining = Math.max(
         0,
-        it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0)
+        roundStockQty(it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0))
       );
       const rec = receiptInputs[it.itemId] || {
         receivedQuantity: 0,
@@ -422,7 +474,7 @@ export default function TransfersPage() {
         notify('error', 'Invalid Quantities', 'Quantities cannot be negative.');
         return;
       }
-      if (rec.receivedQuantity + rec.damagedQuantity > remaining) {
+      if (roundStockQty(rec.receivedQuantity + rec.damagedQuantity) > roundStockQty(remaining + 0.0001)) {
         notify(
           'error',
           'Quantity Exceeds Remaining',
@@ -433,7 +485,7 @@ export default function TransfersPage() {
       totalNow += rec.receivedQuantity + rec.damagedQuantity;
     }
     if (totalNow <= 0) {
-      notify('error', 'No Quantities Entered', 'Enter at least 1 received or damaged unit to confirm receipt.');
+      notify('error', 'No Quantities Entered', 'Enter a positive received or damaged quantity to confirm receipt.');
       return;
     }
 
@@ -522,9 +574,9 @@ export default function TransfersPage() {
             it.productName,
             it.sourceLocation || route.originZone,
             it.destinationLocation || route.destinationZone,
-            it.requestedQuantity,
-            it.receivedQuantity,
-            it.damagedQuantity,
+            `${it.requestedQuantity} ${it.unitCode || ''}`.trim(),
+            `${it.receivedQuantity} ${it.unitCode || ''}`.trim(),
+            `${it.damagedQuantity} ${it.unitCode || ''}`.trim(),
           ]),
           footerNote: `Origin Address: ${route.originAddress} | Destination Address: ${route.destinationAddress}${trf.notes ? ` | Notes: ${trf.notes}` : ''}`,
         },
@@ -546,6 +598,7 @@ export default function TransfersPage() {
       case 'received':
         return 'success';
       case 'dispatched':
+      case 'in_transit':
       case 'approved':
         return 'blue';
       case 'pending_approval':
@@ -680,6 +733,7 @@ export default function TransfersPage() {
               <option value="pending_approval">Pending Approval</option>
               <option value="approved">Approved</option>
               <option value="dispatched">Dispatched (In Transit)</option>
+              <option value="in_transit">In Transit</option>
               <option value="partially_received">Partially Received</option>
               <option value="received">Received</option>
               <option value="rejected">Rejected</option>
@@ -863,7 +917,9 @@ export default function TransfersPage() {
                               Dispatch
                             </button>
                           )}
-                          {(trf.status === 'dispatched' || trf.status === 'partially_received') &&
+                          {(trf.status === 'dispatched' ||
+                            trf.status === 'in_transit' ||
+                            trf.status === 'partially_received') &&
                             canTransfer && (
                               <>
                                 <button
@@ -907,8 +963,8 @@ export default function TransfersPage() {
 
       {/* Create Transfer Modal */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3.5 mb-4">
               <div className="flex items-center gap-2.5">
                 <span className="api-medallion w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
@@ -1077,10 +1133,7 @@ export default function TransfersPage() {
                   onClick={() => {
                     const p = activeProducts[0];
                     if (p) {
-                      setLines((prev) => [
-                        ...prev,
-                        { productId: p.productId, productName: p.name, requestedQuantity: 1 },
-                      ]);
+                      setLines((prev) => [...prev, buildDraftTransferLine(p, 1)]);
                     }
                   }}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"
@@ -1093,6 +1146,16 @@ export default function TransfersPage() {
                   const invRec = inventoryRecordMap.get(`${sourceBranchId}_${line.productId}`);
                   const avail = invRec?.quantityAvailable ?? 0;
                   const currentBin = invRec?.storageLocation;
+                  const lineProd = productById.get(line.productId);
+                  const lineUnits = lineProd ? normalizeProduct(lineProd).units.filter((u) => u.isActive) : [];
+                  const baseTransferQty =
+                    line.requestedQuantity > 0
+                      ? convertToBaseQty(
+                          line.requestedQuantity,
+                          line.conversionFactor,
+                          line.allowDecimalQty
+                        )
+                      : 0;
                   const destMatch = destinationBranchId
                     ? resolveDestinationBranchProduct({
                         sourceProductId: line.productId,
@@ -1111,10 +1174,13 @@ export default function TransfersPage() {
                   const destBranchLabel =
                     branchNameMap.get(destinationBranchId) || destBranchCode;
                   return (
-                    <div key={idx} className="p-3 grid grid-cols-12 gap-2 items-end">
-                      <div className="col-span-7">
+                    <div key={idx} className="p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                      <div className="sm:col-span-5">
                         <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
-                          Product (Avail: <span className="font-mono font-semibold text-[#172033] dark:text-slate-200">{avail}</span>
+                          Item (Avail:{' '}
+                          <span className="font-mono font-semibold text-[#172033] dark:text-slate-200">
+                            {avail} {line.baseUnit}
+                          </span>
                           {currentBin ? ` · Bin: ${currentBin}` : ''})
                         </label>
                         <select
@@ -1123,11 +1189,7 @@ export default function TransfersPage() {
                             const prod = activeProducts.find((p) => p.productId === e.target.value);
                             if (!prod) return;
                             setLines((prev) =>
-                              prev.map((l, i) =>
-                                i === idx
-                                  ? { ...l, productId: prod.productId, productName: prod.name }
-                                  : l
-                              )
+                              prev.map((l, i) => (i === idx ? buildDraftTransferLine(prod, 1) : l))
                             );
                           }}
                           className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
@@ -1139,28 +1201,65 @@ export default function TransfersPage() {
                           ))}
                         </select>
                       </div>
-                      <div className="col-span-4">
-                        <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">Quantity</label>
-                        <input
-                          type="number"
-                          min={1}
-                          value={line.requestedQuantity}
-                          onChange={(e) =>
+                      <div className="sm:col-span-3">
+                        <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
+                          Transfer Unit
+                        </label>
+                        <select
+                          value={line.unitCode}
+                          onChange={(e) => {
+                            const selected = lineUnits.find((u) => u.unitCode === e.target.value);
+                            if (!selected) return;
                             setLines((prev) =>
                               prev.map((l, i) =>
                                 i === idx
                                   ? {
                                       ...l,
-                                      requestedQuantity: Math.max(1, Number(e.target.value) || 1),
+                                      unitCode: selected.unitCode,
+                                      unitName: selected.unitName,
+                                      conversionFactor: selected.conversionFactor,
                                     }
                                   : l
                               )
-                            )
-                          }
+                            );
+                          }}
+                          className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                        >
+                          {lineUnits.map((u) => (
+                            <option key={u.unitCode} value={u.unitCode}>
+                              {u.unitCode} (×{u.conversionFactor})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="sm:col-span-3">
+                        <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
+                          Qty ({line.unitCode})
+                        </label>
+                        <input
+                          type="number"
+                          min={line.allowDecimalQty ? '0.01' : '1'}
+                          step={line.allowDecimalQty ? '0.01' : '1'}
+                          value={line.requestedQuantity || ''}
+                          onChange={(e) => {
+                            const parsed = Number.parseFloat(e.target.value);
+                            setLines((prev) =>
+                              prev.map((l, i) =>
+                                i === idx
+                                  ? {
+                                      ...l,
+                                      requestedQuantity: Number.isFinite(parsed)
+                                        ? Math.max(0, parsed)
+                                        : 0,
+                                    }
+                                  : l
+                              )
+                            );
+                          }}
                           className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl font-mono focus:outline-none focus:border-[#2563EB]"
                         />
                       </div>
-                      <div className="col-span-1 flex justify-end">
+                      <div className="sm:col-span-1 flex justify-end">
                         <button
                           type="button"
                           onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
@@ -1169,23 +1268,30 @@ export default function TransfersPage() {
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
-                      {destMatch && (
-                        <p className="col-span-12 text-[11px] text-slate-600 dark:text-slate-400">
-                          {destMatch.matchType === 'new_to_branch' ? (
-                            <>
-                              Not yet in <strong className="font-mono">{destBranchLabel}</strong> — will register product for{' '}
-                              <strong className="font-mono">{destBranchCode}</strong> with{' '}
-                              <strong className="font-mono">+{line.requestedQuantity}</strong> on receipt
-                            </>
-                          ) : (
-                            <>
-                              Exists in <strong className="font-mono">{destBranchLabel}</strong> (stock:{' '}
-                              <strong className="font-mono">{destQty}</strong>) — will add{' '}
-                              <strong className="font-mono">+{line.requestedQuantity}</strong> on receipt
-                            </>
-                          )}
-                        </p>
-                      )}
+                      <p className="sm:col-span-12 text-[11px] text-slate-600 dark:text-slate-400">
+                        Base transfer: <strong className="font-mono">{baseTransferQty} {line.baseUnit}</strong>
+                        {baseTransferQty > avail && (
+                          <span className="ml-2 text-rose-600 dark:text-rose-400 font-semibold">
+                            (exceeds available {avail} {line.baseUnit})
+                          </span>
+                        )}
+                        {destMatch && (
+                          <>
+                            {' · '}
+                            {destMatch.matchType === 'new_to_branch' ? (
+                              <>
+                                Not yet in <strong className="font-mono">{destBranchLabel}</strong> — will register product for{' '}
+                                <strong className="font-mono">{destBranchCode}</strong> (+{baseTransferQty} {line.baseUnit})
+                              </>
+                            ) : (
+                              <>
+                                Exists in <strong className="font-mono">{destBranchLabel}</strong> (stock:{' '}
+                                <strong className="font-mono">{destQty}</strong>) — adds +{baseTransferQty} {line.baseUnit}
+                              </>
+                            )}
+                          </>
+                        )}
+                      </p>
                     </div>
                   );
                 })}
@@ -1223,10 +1329,10 @@ export default function TransfersPage() {
 
       {/* Dispatch / Live Transit Location Checkpoint Modal */}
       {locationModalTransfer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleSaveLocationOrDispatch(e)}
-            className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4"
+            className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
           >
             <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
@@ -1386,8 +1492,8 @@ export default function TransfersPage() {
 
       {/* Inspect / Receive Modal */}
       {activeTransfer && activeRouteSummary && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
             <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3.5 mb-4">
               <div>
                 <h3 className="text-base font-bold text-[#172033] dark:text-white font-mono">
@@ -1578,10 +1684,15 @@ export default function TransfersPage() {
                             )}
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
-                            {it.requestedQuantity}
+                            {it.requestedQuantity} {it.unitCode || ''}
+                            {(it.conversionFactor || 1) !== 1 && (
+                              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                                ({roundStockQty(it.requestedQuantity * (it.conversionFactor || 1))} base)
+                              </span>
+                            )}
                             {receiveMode && (it.receivedQuantity > 0 || it.damagedQuantity > 0) && (
                               <span className="block text-[10px] text-slate-500 dark:text-slate-400">
-                                rem: {Math.max(0, it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0))}
+                                rem: {Math.max(0, roundStockQty(it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0)))}
                               </span>
                             )}
                           </td>
@@ -1590,21 +1701,23 @@ export default function TransfersPage() {
                               <input
                                 type="number"
                                 min={0}
+                                step="0.01"
                                 max={Math.max(0, it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0))}
                                 value={input.receivedQuantity}
-                                onChange={(e) =>
+                                onChange={(e) => {
+                                  const parsed = Number.parseFloat(e.target.value);
                                   setReceiptInputs((prev) => ({
                                     ...prev,
                                     [it.itemId]: {
                                       ...input,
-                                      receivedQuantity: Math.max(0, Number(e.target.value) || 0),
+                                      receivedQuantity: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
                                     },
-                                  }))
-                                }
+                                  }));
+                                }}
                                 className="w-20 px-2 py-1 text-right border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                               />
                             ) : (
-                              it.receivedQuantity
+                              `${it.receivedQuantity} ${it.unitCode || ''}`.trim()
                             )}
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono text-[#172033] dark:text-slate-100">
@@ -1612,21 +1725,23 @@ export default function TransfersPage() {
                               <input
                                 type="number"
                                 min={0}
+                                step="0.01"
                                 max={Math.max(0, it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0))}
                                 value={input.damagedQuantity}
-                                onChange={(e) =>
+                                onChange={(e) => {
+                                  const parsed = Number.parseFloat(e.target.value);
                                   setReceiptInputs((prev) => ({
                                     ...prev,
                                     [it.itemId]: {
                                       ...input,
-                                      damagedQuantity: Math.max(0, Number(e.target.value) || 0),
+                                      damagedQuantity: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
                                     },
-                                  }))
-                                }
+                                  }));
+                                }}
                                 className="w-20 px-2 py-1 text-right border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                               />
                             ) : (
-                              it.damagedQuantity
+                              `${it.damagedQuantity} ${it.unitCode || ''}`.trim()
                             )}
                           </td>
                         </tr>
@@ -1657,6 +1772,7 @@ export default function TransfersPage() {
                     </button>
                   )}
                 {(activeTransfer.status === 'dispatched' ||
+                  activeTransfer.status === 'in_transit' ||
                   activeTransfer.status === 'partially_received') &&
                   !receiveMode &&
                   canTransfer && (

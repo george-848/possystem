@@ -21,6 +21,7 @@ export type TransferStatus =
   | 'pending_approval'
   | 'approved'
   | 'dispatched'
+  | 'in_transit'
   | 'partially_received'
   | 'received'
   | 'rejected'
@@ -36,7 +37,9 @@ export type ExpensePaymentSource =
   | 'card';
 export type StockMovementType =
   | 'sale'
+  | 'sale_return'
   | 'purchase_receipt'
+  | 'purchase_return'
   | 'adjustment_add'
   | 'adjustment_reduce'
   | 'stock_count'
@@ -45,7 +48,78 @@ export type StockMovementType =
   | 'transfer_out'
   | 'transfer_in'
   | 'refund_restock'
-  | 'refund_damaged';
+  | 'refund_damaged'
+  | 'opening_stock'
+  | 'internal_issuance'
+  | 'internal_consumption'
+  | 'bom_consumption'
+  | 'bundle_consumption'
+  | 'conversion_out'
+  | 'conversion_in'
+  | 'production_consumption'
+  | 'production_output'
+  | 'wastage';
+
+export type ItemClassification =
+  | 'sellable'
+  | 'raw_material'
+  | 'consumable'
+  | 'packaging'
+  | 'component'
+  | 'service';
+
+export interface ProductCapabilityFlags {
+  canSell: boolean;
+  trackInventory: boolean;
+  canPurchase: boolean;
+  isBomComponent: boolean;
+  isInternalUse: boolean;
+  allowBranchTransfer: boolean;
+  trackExpiryBatch: boolean;
+  allowDecimalQty: boolean;
+}
+
+export type UomCategory = 'count' | 'weight' | 'volume' | 'length' | 'packaging';
+
+export interface UnitOfMeasure {
+  uomId: string;
+  organizationId: string;
+  code: string;
+  name: string;
+  category: UomCategory;
+  allowDecimal: boolean;
+  isSystem?: boolean;
+  status: 'active' | 'inactive';
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface ProductUnitConfig {
+  unitCode: string;
+  unitName: string;
+  conversionFactor: number; // Number of base units in 1 of this unit
+  sellingPriceMinor: number;
+  wholesalePriceMinor?: number;
+  minSellQty?: number;
+  barcode?: string;
+  allowSelling: boolean;
+  allowPurchasing: boolean;
+  isDefaultSelling: boolean;
+  isDefaultPurchase: boolean;
+  isActive: boolean;
+}
+
+export type BundleDeductionMode = 'components_on_sale' | 'assembled_stock';
+
+export interface BundleComponent {
+  productId: string;
+  productName: string;
+  sku?: string;
+  unitCode: string;
+  conversionFactor: number;
+  quantity: number;
+  unitCostMinor: number;
+}
 
 export interface Organization {
   organizationId: string;
@@ -162,9 +236,25 @@ export interface Product {
   barcode?: string;
   description?: string;
   brand?: string;
+  itemType?: ItemClassification;
+  canSell?: boolean;
+  trackInventory?: boolean;
+  canPurchase?: boolean;
+  isBomComponent?: boolean;
+  isInternalUse?: boolean;
+  allowBranchTransfer?: boolean;
+  trackExpiryBatch?: boolean;
+  allowDecimalQty?: boolean;
+  baseUnit?: string;
   unit?: string;
   packUnit?: string;
   unitsPerPack?: number;
+  units?: ProductUnitConfig[];
+  branchSellingPrices?: Record<string, number>;
+  isBundle?: boolean;
+  bundleItems?: BundleComponent[];
+  bundleDeductionMode?: BundleDeductionMode;
+  bundleDiscountPct?: number;
   imageUrl?: string;
   costPriceMinor: number;
   sellingPriceMinor: number;
@@ -200,9 +290,17 @@ export interface StockMovement {
   quantity: number;
   previousQuantity: number;
   newQuantity: number;
+  enteredQuantity?: number;
+  enteredUnit?: string;
+  baseUnit?: string;
+  conversionFactor?: number;
+  unitCostMinor?: number;
   referenceType?: string;
   referenceId?: string;
+  referenceNumber?: string;
   reason?: string;
+  status?: 'posted' | 'reversed';
+  reversalOfMovementId?: string;
   performedBy: string;
   createdAt?: unknown;
 }
@@ -248,6 +346,10 @@ export interface SaleItem {
   productId: string;
   productName: string;
   sku?: string;
+  unitCode?: string;
+  unitName?: string;
+  conversionFactor?: number;
+  baseQuantity?: number;
   quantity: number;
   returnedQuantity: number;
   unitPriceMinor: number;
@@ -331,6 +433,10 @@ export interface PurchaseItem {
   branchId: string;
   productId: string;
   productName: string;
+  unitCode?: string;
+  unitName?: string;
+  conversionFactor?: number;
+  baseQuantity?: number;
   quantity: number;
   unitCostMinor: number;
   discountMinor: number;
@@ -365,6 +471,9 @@ export interface TransferItem {
   organizationId: string;
   productId: string;
   productName: string;
+  unitCode?: string;
+  unitName?: string;
+  conversionFactor?: number;
   sourceLocation?: string;
   destinationLocation?: string;
   requestedQuantity: number;
@@ -1113,9 +1222,14 @@ export interface BomComponent {
   productId: string;
   productName: string;
   sku?: string;
+  unitCode?: string;
+  conversionFactor?: number;
   quantityPerUnit: number;
   unitCostMinor: number;
+  isOptional?: boolean;
 }
+
+export type BomWorkflowType = 'sale_deduction' | 'production_bom';
 
 export interface ManufacturingBom {
   bomId: string;
@@ -1123,6 +1237,11 @@ export interface ManufacturingBom {
   outputProductId: string;
   outputProductName: string;
   outputSku?: string;
+  outputUnitCode?: string;
+  workflowType?: BomWorkflowType;
+  version?: number;
+  effectiveDate?: string;
+  isDefault?: boolean;
   batchYieldQuantity: number;
   overheadCostMinor: number;
   components: BomComponent[];
@@ -1134,7 +1253,14 @@ export interface ManufacturingBom {
   updatedAt?: unknown;
 }
 
-export type ProductionRunStatus = 'planned' | 'in_progress' | 'completed' | 'cancelled';
+export type ProductionRunStatus =
+  | 'draft'
+  | 'pending_approval'
+  | 'approved'
+  | 'planned'
+  | 'in_progress'
+  | 'completed'
+  | 'cancelled';
 
 export interface ProductionRun {
   runId: string;
@@ -1144,14 +1270,85 @@ export interface ProductionRun {
   bomId: string;
   outputProductId: string;
   outputProductName: string;
+  plannedQuantity?: number;
   quantityProduced: number;
+  wastageQuantity?: number;
+  unitCode?: string;
   materialCostMinor: number;
   overheadCostMinor: number;
   totalCostMinor: number;
   batchNumber?: string;
   expiryDate?: string;
+  notes?: string;
+  approvedBy?: string;
   status: ProductionRunStatus;
   performedBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type StockConsumptionOperationType =
+  | 'opening_stock'
+  | 'internal_issuance'
+  | 'internal_consumption'
+  | 'damaged'
+  | 'expired'
+  | 'stock_return';
+
+export type StockConsumptionStatus = 'pending_approval' | 'approved' | 'rejected' | 'completed';
+
+export interface StockConsumption {
+  consumptionId: string;
+  referenceNumber: string;
+  organizationId: string;
+  branchId: string;
+  operationType: StockConsumptionOperationType;
+  productId: string;
+  productName: string;
+  sku?: string;
+  unitCode: string;
+  conversionFactor: number;
+  enteredQuantity: number;
+  baseQuantity: number;
+  department?: string;
+  destination?: string;
+  reason: string;
+  status: StockConsumptionStatus;
+  issuedBy: string;
+  approvedBy?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type StockConversionType = 'carton_break' | 'repack' | 'transformation';
+export type StockConversionStatus = 'draft' | 'pending_approval' | 'completed' | 'cancelled';
+
+export interface StockConversionLineItem {
+  productId: string;
+  productName: string;
+  sku?: string;
+  unitCode: string;
+  conversionFactor: number;
+  enteredQuantity: number;
+  baseQuantity: number;
+  unitCostMinor: number;
+}
+
+export interface StockConversion {
+  conversionId: string;
+  referenceNumber: string;
+  organizationId: string;
+  branchId: string;
+  conversionType: StockConversionType;
+  status: StockConversionStatus;
+  sourceItems: StockConversionLineItem[];
+  targetItems: StockConversionLineItem[];
+  packagingItems?: StockConversionLineItem[];
+  wastageQuantity?: number;
+  conversionCostMinor: number;
+  notes?: string;
+  performedBy: string;
+  approvedBy?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }

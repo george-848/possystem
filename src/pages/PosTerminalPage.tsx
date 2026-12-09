@@ -51,7 +51,6 @@ import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import {
   DEFAULT_SCANNER_CONFIG,
-  findProductByScanCode,
   isProductAvailableAtBranch,
   loadScannerConfig,
   parseScanInput,
@@ -59,6 +58,16 @@ import {
   saveScannerConfig,
   type ScannerInputConfig,
 } from '../lib/barcode';
+import {
+  computeBomCostAndAvailability,
+  computeBundleCostMarginAndAvailability,
+  getSellableUnitsForProduct,
+  ITEM_CLASSIFICATION_LABELS,
+  normalizeProduct,
+  resolveBarcodeOrSkuWithUnit,
+  resolveUnitConfigForProduct,
+  roundStockQty,
+} from '../lib/inventoryEngineMath';
 import {
   calculateLineAmounts,
   calculateOrderTotals,
@@ -81,15 +90,30 @@ import { isSuperAdminOrAccountOwner } from '../lib/permissions';
 import { makeId } from '../services/auditService';
 import { createCustomer } from '../services/operationsService';
 import { fetchSaleItems, processPosSale, type PosPaymentSplit } from '../services/posService';
-import type { BranchInventory, PriceTier, Product, Sale, SaleItem, SinglePaymentMethod } from '../types/pos';
+import type {
+  BranchInventory,
+  ManufacturingBom,
+  PriceTier,
+  Product,
+  ProductUnitConfig,
+  Sale,
+  SaleItem,
+  SinglePaymentMethod,
+} from '../types/pos';
 
 interface CartLine {
+  lineKey: string;
   product: Product;
+  unitCode: string;
+  unitName: string;
+  conversionFactor: number;
+  minSellQty: number;
   quantity: number;
   unitPriceMinor: number;
   costPriceMinor: number;
   discountMinor: number;
   availableStock: number;
+  trackStock: boolean;
 }
 
 export function PosTerminalPage() {
@@ -102,7 +126,8 @@ export function PosTerminalPage() {
     systemSettings,
     hasPermission,
   } = useAuth();
-  const { products, categories, branchInventory, customers, cashSessions, sales } = useData();
+  const { products, categories, branchInventory, customers, cashSessions, sales, manufacturingBoms } =
+    useData();
   const { terminals, entitlements, entitlementsLoading, memberships, hasFeature } = useEntitlements();
   const { notify } = useToast();
 
@@ -270,13 +295,19 @@ export function PosTerminalPage() {
     (
       product: Product,
       inv: BranchInventory | undefined,
-      tier: PriceTier
+      tier: PriceTier,
+      unitConfig?: ProductUnitConfig
     ): number => {
-      const retail = inv?.sellingPriceMinor ?? product.sellingPriceMinor;
-      const wholesale = product.wholesalePriceMinor ?? 0;
+      const resolved =
+        unitConfig || resolveUnitConfigForProduct(product, undefined, activeBranchId, inv || null);
+      const retail = resolved.sellingPriceMinor;
+      const unitWholesale = Number(resolved.wholesalePriceMinor || 0);
+      const baseProductWholesale =
+        resolved.conversionFactor === 1 ? Number(product.wholesalePriceMinor || 0) : 0;
+      const wholesale = unitWholesale > 0 ? unitWholesale : baseProductWholesale;
       return tier === 'wholesale' && wholesale > 0 ? wholesale : retail;
     },
-    []
+    [activeBranchId]
   );
 
   const applyPriceTierToCart = useCallback(
@@ -287,7 +318,13 @@ export function PosTerminalPage() {
           const inv = effectiveBranchInventory.find(
             (i) => i.branchId === activeBranchId && i.productId === line.product.productId
           );
-          const nextPrice = getUnitPriceForTier(line.product, inv, nextTier);
+          const unitCfg = resolveUnitConfigForProduct(
+            line.product,
+            line.unitCode,
+            activeBranchId,
+            inv || null
+          );
+          const nextPrice = getUnitPriceForTier(line.product, inv, nextTier, unitCfg);
           return nextPrice === line.unitPriceMinor
             ? line
             : { ...line, unitPriceMinor: nextPrice };
@@ -369,7 +406,8 @@ export function PosTerminalPage() {
       for (const qSale of getOfflineSalesQueue(orgId)) {
         if (qSale.branchId !== activeBranchId) continue;
         for (const line of qSale.lines) {
-          map.set(line.productId, (map.get(line.productId) || 0) + line.quantity);
+          const factor = line.conversionFactor && line.conversionFactor > 0 ? line.conversionFactor : 1;
+          map.set(line.productId, roundStockQty((map.get(line.productId) || 0) + line.quantity * factor, 4));
         }
       }
       setOfflineQueuedQtyMap(map);
@@ -414,96 +452,226 @@ export function PosTerminalPage() {
         const queuedQty = offlineQueuedQtyMap.get(inv.productId) || 0;
         map.set(inv.productId, {
           ...inv,
-          quantityAvailable: Math.max(0, inv.quantityAvailable - queuedQty),
+          quantityAvailable: roundStockQty(Math.max(0, inv.quantityAvailable - queuedQty), 4),
         });
       }
     }
     return map;
   }, [effectiveBranchInventory, activeBranchId, offlineQueuedQtyMap]);
 
+  const adjustedBranchInventoryList = useMemo(
+    () => Array.from(inventoryByProduct.values()),
+    [inventoryByProduct]
+  );
+
+  const saleBomByProductId = useMemo(() => {
+    const map = new Map<string, ManufacturingBom>();
+    for (const bom of manufacturingBoms) {
+      if (bom.status !== 'active' || bom.workflowType !== 'sale_deduction') continue;
+      const existing = map.get(bom.outputProductId);
+      if (!existing || bom.isDefault || (bom.version || 1) > (existing.version || 1)) {
+        map.set(bom.outputProductId, bom);
+      }
+    }
+    return map;
+  }, [manufacturingBoms]);
+
+  const getProductAvailability = useCallback(
+    (product: Product) => {
+      const norm = normalizeProduct(product);
+      const inv = inventoryByProduct.get(product.productId);
+      const saleBom = saleBomByProductId.get(product.productId);
+
+      if (saleBom) {
+        const stats = computeBomCostAndAvailability({
+          bom: saleBom,
+          products: effectiveProducts,
+          branchInventory: adjustedBranchInventoryList,
+          branchId: activeBranchId,
+        });
+        return {
+          hasRecord: true,
+          trackStock: true,
+          availableBaseQty: stats.maxUnitsAvailable,
+          reorderLevel: inv?.reorderLevel ?? product.minimumStock ?? 0,
+          unitCostBaseMinor: inv?.costPriceMinor ?? product.costPriceMinor ?? stats.estimatedUnitCostMinor,
+          sourceType: 'bom' as const,
+          detailLabel: stats.missingIngredients.length > 0 ? 'Missing BOM component' : undefined,
+        };
+      }
+
+      if (
+        product.isBundle &&
+        product.bundleItems &&
+        product.bundleItems.length > 0 &&
+        product.bundleDeductionMode !== 'assembled_stock'
+      ) {
+        const stats = computeBundleCostMarginAndAvailability({
+          bundleProduct: product,
+          products: effectiveProducts,
+          branchInventory: adjustedBranchInventoryList,
+          branchId: activeBranchId,
+        });
+        return {
+          hasRecord: true,
+          trackStock: true,
+          availableBaseQty: stats.maxBundlesAvailable,
+          reorderLevel: inv?.reorderLevel ?? product.minimumStock ?? 0,
+          unitCostBaseMinor: stats.totalComponentCostMinor || inv?.costPriceMinor || product.costPriceMinor || 0,
+          sourceType: 'bundle' as const,
+          detailLabel: stats.shortfalls.length > 0 ? 'Missing kit item' : undefined,
+        };
+      }
+
+      if (!norm.trackInventory) {
+        return {
+          hasRecord: true,
+          trackStock: false,
+          availableBaseQty: Number.POSITIVE_INFINITY,
+          reorderLevel: 0,
+          unitCostBaseMinor: inv?.costPriceMinor ?? product.costPriceMinor ?? 0,
+          sourceType: 'service' as const,
+          detailLabel: undefined,
+        };
+      }
+
+      return {
+        hasRecord: Boolean(inv),
+        trackStock: true,
+        availableBaseQty: inv?.quantityAvailable ?? 0,
+        reorderLevel: inv?.reorderLevel ?? product.minimumStock ?? 0,
+        unitCostBaseMinor: inv?.costPriceMinor ?? product.costPriceMinor ?? 0,
+        sourceType: 'standard' as const,
+        detailLabel: undefined,
+      };
+    },
+    [inventoryByProduct, saleBomByProductId, effectiveProducts, adjustedBranchInventoryList, activeBranchId]
+  );
+
   const branchProducts = useMemo(() => {
     const q = search.trim().toLowerCase();
     return effectiveProducts.filter((p) => {
       if (!isProductAvailableAtBranch(p, activeBranchId)) return false;
+      if (!normalizeProduct(p).canSell) return false;
       if (selectedCategory !== 'all' && p.categoryId !== selectedCategory) return false;
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
-        (p.barcode && p.barcode.toLowerCase().includes(q))
+        (p.barcode && p.barcode.toLowerCase().includes(q)) ||
+        (p.units || []).some((u) => u.isActive !== false && u.barcode && u.barcode.toLowerCase().includes(q))
       );
     });
   }, [effectiveProducts, activeBranchId, selectedCategory, search]);
 
-  const scanLookupMap = useMemo(() => {
-    const map = new Map<string, Product>();
-    // Populate SKUs first so exact barcodes always take precedence if they overlap
-    for (const p of effectiveProducts) {
-      if (!isProductAvailableAtBranch(p, activeBranchId)) continue;
-      const skuKey = p.sku.trim().toLowerCase();
-      if (skuKey) map.set(skuKey, p);
-    }
-    for (const p of effectiveProducts) {
-      if (!isProductAvailableAtBranch(p, activeBranchId)) continue;
-      if (p.barcode) {
-        const bcKey = p.barcode.trim().toLowerCase();
-        if (bcKey) map.set(bcKey, p);
-      }
-    }
-    return map;
-  }, [effectiveProducts, activeBranchId]);
-
-  const highlightCartProduct = useCallback((productId: string) => {
-    setHighlightedProductId(productId);
+  const highlightCartProduct = useCallback((lineKey: string) => {
+    setHighlightedProductId(lineKey);
     window.setTimeout(() => {
-      setHighlightedProductId((prev) => (prev === productId ? null : prev));
+      setHighlightedProductId((prev) => (prev === lineKey ? null : prev));
     }, 1400);
   }, []);
 
   const addProductToCart = useCallback(
-    (product: Product, quantityToAdd = 1): { ok: boolean; reason?: string } => {
+    (
+      product: Product,
+      quantityToAdd = 1,
+      explicitUnit?: ProductUnitConfig | null
+    ): { ok: boolean; reason?: string; unitCode?: string; unitPriceMinor?: number } => {
+      const norm = normalizeProduct(product);
+      if (!norm.canSell) {
+        const reason = `${product.name} is classified as ${ITEM_CLASSIFICATION_LABELS[norm.itemType]} and cannot be sold on POS.`;
+        notify('error', 'Non-Sellable Item', reason);
+        return { ok: false, reason };
+      }
+
       const inv = inventoryByProduct.get(product.productId);
-      if (!inv) {
+      const avail = getProductAvailability(product);
+      if (avail.trackStock && !avail.hasRecord) {
         const reason = `${product.name} has not been stocked at ${activeBranch?.branchName || 'this branch'}.`;
         notify('error', 'No Branch Stock Record', reason);
         return { ok: false, reason };
       }
 
+      const unitCfg = resolveUnitConfigForProduct(
+        product,
+        explicitUnit?.unitCode,
+        activeBranchId,
+        inv || null
+      );
+      if (!unitCfg.allowSelling || !unitCfg.isActive) {
+        const reason = `Unit ${unitCfg.unitCode} is disabled for POS selling.`;
+        notify('error', 'Selling Unit Disabled', reason);
+        return { ok: false, reason };
+      }
+
+      const lineKey = `${product.productId}::${unitCfg.unitCode}`;
       const currentCart = cartRef.current;
-      const existing = currentCart.find((c) => c.product.productId === product.productId);
-      const nextQty = (existing?.quantity || 0) + quantityToAdd;
-      if (!allowNegative && nextQty > inv.quantityAvailable) {
-        const reason = `Only ${inv.quantityAvailable} unit(s) of ${product.name} available at this branch.`;
+      const existing = currentCart.find((c) => c.lineKey === lineKey);
+      const minQty = unitCfg.minSellQty && unitCfg.minSellQty > 0 ? unitCfg.minSellQty : 1;
+      const addQty = existing ? quantityToAdd : Math.max(quantityToAdd, minQty);
+      const nextLineQty = roundStockQty((existing?.quantity || 0) + addQty, norm.allowDecimalQty ? 4 : 0);
+
+      const otherLinesBaseQty = currentCart
+        .filter((c) => c.product.productId === product.productId && c.lineKey !== lineKey)
+        .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
+      const nextTotalBaseQty = roundStockQty(otherLinesBaseQty + nextLineQty * unitCfg.conversionFactor, 4);
+
+      if (avail.trackStock && !allowNegative && nextTotalBaseQty > avail.availableBaseQty) {
+        const reason = `Only ${avail.availableBaseQty} ${norm.baseUnit} of ${product.name} available at this branch (requested ${nextTotalBaseQty} ${norm.baseUnit}).`;
         notify('error', 'Insufficient Stock', reason);
         return { ok: false, reason };
       }
 
-      const unitPriceMinor = getUnitPriceForTier(product, inv, priceTier);
+      const unitPriceMinor = getUnitPriceForTier(product, inv, priceTier, unitCfg);
+      const costPriceMinor = Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
       const nextCart = existing
         ? currentCart.map((c) =>
-            c.product.productId === product.productId
-              ? { ...c, quantity: nextQty, unitPriceMinor, availableStock: inv.quantityAvailable }
+            c.lineKey === lineKey
+              ? {
+                  ...c,
+                  quantity: nextLineQty,
+                  unitPriceMinor,
+                  costPriceMinor,
+                  availableStock: avail.availableBaseQty,
+                  trackStock: avail.trackStock,
+                }
               : c
           )
         : [
             ...currentCart,
             {
+              lineKey,
               product,
-              quantity: quantityToAdd,
+              unitCode: unitCfg.unitCode,
+              unitName: unitCfg.unitName,
+              conversionFactor: unitCfg.conversionFactor,
+              minSellQty: minQty,
+              quantity: addQty,
               unitPriceMinor,
-              costPriceMinor: inv.costPriceMinor ?? product.costPriceMinor,
+              costPriceMinor,
               discountMinor: 0,
-              availableStock: inv.quantityAvailable,
+              availableStock: avail.availableBaseQty,
+              trackStock: avail.trackStock,
             },
           ];
 
       cartRef.current = nextCart;
       setCart(nextCart);
 
-      highlightCartProduct(product.productId);
-      return { ok: true };
+      highlightCartProduct(lineKey);
+      return { ok: true, unitCode: unitCfg.unitCode, unitPriceMinor };
     },
-    [inventoryByProduct, activeBranch, allowNegative, notify, highlightCartProduct, getUnitPriceForTier, priceTier]
+    [
+      inventoryByProduct,
+      getProductAvailability,
+      activeBranch,
+      activeBranchId,
+      allowNegative,
+      notify,
+      highlightCartProduct,
+      getUnitPriceForTier,
+      priceTier,
+    ]
   );
 
   const processScannedCode = useCallback(
@@ -511,14 +679,13 @@ export function PosTerminalPage() {
       const { code, quantity } = parseScanInput(rawInput, scannerConfig);
       if (!code) return false;
 
-      const normalized = code.toLowerCase();
-      const matched =
-        scanLookupMap.get(normalized) ||
-        findProductByScanCode(effectiveProducts, activeBranchId, code);
+      const scanMatch = resolveBarcodeOrSkuWithUnit(effectiveProducts, activeBranchId, code, {
+        sellableOnly: true,
+      });
 
-      if (!matched) {
+      if (!scanMatch) {
         if (soundEnabled) playScannerTone('error');
-        const message = `No active branch product matches "${code}".`;
+        const message = `No active sellable branch product matches "${code}".`;
         setLastScan({
           status: 'error',
           code,
@@ -529,7 +696,8 @@ export function PosTerminalPage() {
         return false;
       }
 
-      const result = addProductToCart(matched, quantity);
+      const matched = scanMatch.product;
+      const result = addProductToCart(matched, quantity, scanMatch.matchedUnit);
       if (!result.ok) {
         if (soundEnabled) playScannerTone('error');
         setLastScan({
@@ -542,27 +710,23 @@ export function PosTerminalPage() {
       }
 
       if (soundEnabled) playScannerTone('success');
-      const inv = inventoryByProduct.get(matched.productId);
-      const unitPrice = getUnitPriceForTier(matched, inv, priceTier);
+      const unitCode = result.unitCode || scanMatch.matchedUnit?.unitCode || matched.baseUnit || matched.unit || 'PCS';
+      const unitPrice = result.unitPriceMinor ?? matched.sellingPriceMinor;
       setLastScan({
         status: 'success',
-        code: matched.barcode || matched.sku,
-        message: `Added ${matched.name} ×${quantity} (${formatMoney(unitPrice * quantity, sym)})`,
+        code: scanMatch.matchedUnit?.barcode || matched.barcode || matched.sku,
+        message: `Added ${matched.name} (${quantity} ${unitCode} · ${formatMoney(Math.round(unitPrice * quantity), sym)})`,
         timestamp: Date.now(),
       });
       return true;
     },
     [
       scannerConfig,
-      scanLookupMap,
       effectiveProducts,
       activeBranchId,
       soundEnabled,
       addProductToCart,
       notify,
-      inventoryByProduct,
-      getUnitPriceForTier,
-      priceTier,
       sym,
     ]
   );
@@ -763,44 +927,127 @@ export function PosTerminalPage() {
     }
   };
 
-  const updateCartQty = (productId: string, delta: number) => {
-    setCart((prev) =>
-      prev
-        .map((c) => {
-          if (c.product.productId !== productId) return c;
-          const next = c.quantity + delta;
-          if (next <= 0) return null;
-          if (!allowNegative && next > c.availableStock) {
-            notify('error', 'Stock Limit Reached', `Only ${c.availableStock} available.`);
-            return c;
-          }
-          return { ...c, quantity: next };
-        })
-        .filter((x): x is CartLine => x !== null)
-    );
+  const updateCartQty = (lineKey: string, delta: number) => {
+    setCart((prev) => {
+      const target = prev.find((c) => c.lineKey === lineKey);
+      if (!target) return prev;
+      const norm = normalizeProduct(target.product);
+      const next = roundStockQty(target.quantity + delta, norm.allowDecimalQty ? 4 : 0);
+      if (next <= 0) {
+        return prev.filter((c) => c.lineKey !== lineKey);
+      }
+      if (next < target.minSellQty) {
+        notify('info', 'Minimum Quantity', `Minimum selling quantity for ${target.unitCode} is ${target.minSellQty}.`);
+        return prev;
+      }
+      const otherBase = prev
+        .filter((c) => c.product.productId === target.product.productId && c.lineKey !== lineKey)
+        .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
+      const totalBaseNeeded = roundStockQty(otherBase + next * target.conversionFactor, 4);
+      if (target.trackStock && !allowNegative && totalBaseNeeded > target.availableStock) {
+        notify(
+          'error',
+          'Stock Limit Reached',
+          `Only ${target.availableStock} ${norm.baseUnit} available.`
+        );
+        return prev;
+      }
+      return prev.map((c) => (c.lineKey === lineKey ? { ...c, quantity: next } : c));
+    });
   };
 
-  const setCartLineQty = (productId: string, rawQtyStr: string) => {
-    const parsed = Number.parseInt(rawQtyStr, 10);
+  const setCartLineQty = (lineKey: string, rawQtyStr: string) => {
+    const parsed = Number.parseFloat(rawQtyStr);
     if (!Number.isFinite(parsed) || parsed <= 0) return;
     setCart((prev) =>
       prev.map((c) => {
-        if (c.product.productId !== productId) return c;
-        if (!allowNegative && parsed > c.availableStock) {
-          notify('error', 'Stock Limit Reached', `Only ${c.availableStock} available.`);
-          return { ...c, quantity: Math.max(1, c.availableStock) };
+        if (c.lineKey !== lineKey) return c;
+        const norm = normalizeProduct(c.product);
+        const safeQty = norm.allowDecimalQty ? roundStockQty(parsed, 4) : Math.max(1, Math.round(parsed));
+        if (safeQty < c.minSellQty) return c;
+        const otherBase = prev
+          .filter((x) => x.product.productId === c.product.productId && x.lineKey !== lineKey)
+          .reduce((s, x) => s + x.quantity * x.conversionFactor, 0);
+        const totalBaseNeeded = roundStockQty(otherBase + safeQty * c.conversionFactor, 4);
+        if (c.trackStock && !allowNegative && totalBaseNeeded > c.availableStock) {
+          const maxLineQty = Math.max(
+            0,
+            roundStockQty((c.availableStock - otherBase) / c.conversionFactor, norm.allowDecimalQty ? 4 : 0)
+          );
+          notify('error', 'Stock Limit Reached', `Only ${c.availableStock} ${norm.baseUnit} available.`);
+          return { ...c, quantity: norm.allowDecimalQty ? maxLineQty : Math.max(1, Math.floor(maxLineQty)) };
         }
-        return { ...c, quantity: parsed };
+        return { ...c, quantity: safeQty };
       })
     );
   };
 
-  const updateLineDiscount = (productId: string, discountStr: string) => {
+  const changeCartLineUnit = (lineKey: string, nextUnitCode: string) => {
+    setCart((prev) => {
+      const target = prev.find((c) => c.lineKey === lineKey);
+      if (!target) return prev;
+      const norm = normalizeProduct(target.product);
+      const inv = inventoryByProduct.get(target.product.productId);
+      const avail = getProductAvailability(target.product);
+      const unitCfg = resolveUnitConfigForProduct(
+        target.product,
+        nextUnitCode,
+        activeBranchId,
+        inv || null
+      );
+      const nextLineKey = `${target.product.productId}::${unitCfg.unitCode}`;
+      const minQty = unitCfg.minSellQty && unitCfg.minSellQty > 0 ? unitCfg.minSellQty : 1;
+      const nextQty = Math.max(target.quantity, minQty);
+
+      const otherBase = prev
+        .filter((c) => c.product.productId === target.product.productId && c.lineKey !== lineKey && c.lineKey !== nextLineKey)
+        .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
+      const existingTarget = nextLineKey !== lineKey ? prev.find((c) => c.lineKey === nextLineKey) : undefined;
+      const mergedQty = roundStockQty((existingTarget?.quantity || 0) + nextQty, norm.allowDecimalQty ? 4 : 0);
+      const totalBaseNeeded = roundStockQty(otherBase + mergedQty * unitCfg.conversionFactor, 4);
+
+      if (avail.trackStock && !allowNegative && totalBaseNeeded > avail.availableBaseQty) {
+        notify(
+          'error',
+          'Insufficient Stock for Unit',
+          `Switching to ${unitCfg.unitCode} (${unitCfg.conversionFactor} ${norm.baseUnit}) requires ${totalBaseNeeded} ${norm.baseUnit}, but only ${avail.availableBaseQty} ${norm.baseUnit} is available.`
+        );
+        return prev;
+      }
+
+      const nextPrice = getUnitPriceForTier(target.product, inv, priceTier, unitCfg);
+      const nextCost = Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
+
+      const updated: CartLine = {
+        ...target,
+        lineKey: nextLineKey,
+        unitCode: unitCfg.unitCode,
+        unitName: unitCfg.unitName,
+        conversionFactor: unitCfg.conversionFactor,
+        minSellQty: minQty,
+        quantity: mergedQty,
+        unitPriceMinor: nextPrice,
+        costPriceMinor: nextCost,
+        discountMinor: existingTarget ? target.discountMinor + existingTarget.discountMinor : target.discountMinor,
+        availableStock: avail.availableBaseQty,
+        trackStock: avail.trackStock,
+      };
+
+      if (existingTarget) {
+        return prev
+          .filter((c) => c.lineKey !== lineKey)
+          .map((c) => (c.lineKey === nextLineKey ? updated : c));
+      }
+      return prev.map((c) => (c.lineKey === lineKey ? updated : c));
+    });
+  };
+
+  const updateLineDiscount = (lineKey: string, discountStr: string) => {
     if (!canApplyDiscounts) return;
     const rawMinor = Math.max(0, toMinorUnits(discountStr));
     setCart((prev) =>
       prev.map((c) => {
-        if (c.product.productId !== productId) return c;
+        if (c.lineKey !== lineKey) return c;
         const maxAllowed = Math.round((c.unitPriceMinor * c.quantity * maxDiscountPct) / 100);
         return { ...c, discountMinor: Math.min(rawMinor, maxAllowed) };
       })
@@ -970,6 +1217,9 @@ export function PosTerminalPage() {
         productId: c.product.productId,
         sku: c.product.sku,
         productName: c.product.name,
+        unitCode: c.unitCode,
+        unitName: c.unitName,
+        conversionFactor: c.conversionFactor,
         quantity: c.quantity,
         unitPriceMinor: c.unitPriceMinor,
         discountMinor: c.discountMinor,
@@ -995,26 +1245,40 @@ export function PosTerminalPage() {
     for (const heldItem of order.items) {
       const prod = productMap.get(heldItem.productId);
       const inv = inventoryByProduct.get(heldItem.productId);
-      if (!prod || !inv || !isProductAvailableAtBranch(prod, activeBranchId)) {
+      if (!prod || !isProductAvailableAtBranch(prod, activeBranchId) || !normalizeProduct(prod).canSell) {
+        warnings.push(`${heldItem.productName} is no longer available at this branch`);
+        continue;
+      }
+      const avail = getProductAvailability(prod);
+      if (avail.trackStock && !avail.hasRecord) {
         warnings.push(`${heldItem.productName} is no longer stocked at this branch`);
         continue;
       }
 
-      const existingIdx = nextLines.findIndex((l) => l.product.productId === prod.productId);
+      const unitCfg = resolveUnitConfigForProduct(prod, heldItem.unitCode, activeBranchId, inv || null);
+      const lineKey = `${prod.productId}::${unitCfg.unitCode}`;
+      const existingIdx = nextLines.findIndex((l) => l.lineKey === lineKey);
       const existingQty = existingIdx >= 0 ? nextLines[existingIdx].quantity : 0;
       let targetQty = existingQty + heldItem.quantity;
 
-      if (!allowNegative && targetQty > inv.quantityAvailable) {
-        targetQty = inv.quantityAvailable;
+      const otherBase = nextLines
+        .filter((l) => l.product.productId === prod.productId && l.lineKey !== lineKey)
+        .reduce((s, l) => s + l.quantity * l.conversionFactor, 0);
+      const maxAllowedUnitQty = avail.trackStock
+        ? Math.max(0, roundStockQty((avail.availableBaseQty - otherBase) / unitCfg.conversionFactor, 4))
+        : Number.POSITIVE_INFINITY;
+
+      if (avail.trackStock && !allowNegative && targetQty > maxAllowedUnitQty) {
+        targetQty = maxAllowedUnitQty;
         if (targetQty <= existingQty) {
-          warnings.push(`${prod.name} has insufficient stock (${inv.quantityAvailable} left)`);
+          warnings.push(`${prod.name} has insufficient stock (${avail.availableBaseQty} left)`);
           continue;
         }
-        warnings.push(`${prod.name} adjusted to ${targetQty} available`);
+        warnings.push(`${prod.name} adjusted to ${targetQty} ${unitCfg.unitCode} available`);
       }
 
-      const unitPriceMinor = getUnitPriceForTier(prod, inv, priceTier);
-      const costPriceMinor = inv.costPriceMinor ?? prod.costPriceMinor;
+      const unitPriceMinor = getUnitPriceForTier(prod, inv, priceTier, unitCfg);
+      const costPriceMinor = Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
       const maxLineDisc = Math.round((unitPriceMinor * targetQty * maxDiscountPct) / 100);
       const mergedDisc =
         existingIdx >= 0
@@ -1022,12 +1286,18 @@ export function PosTerminalPage() {
           : Math.min(heldItem.discountMinor, maxLineDisc);
 
       const lineObj: CartLine = {
+        lineKey,
         product: prod,
+        unitCode: unitCfg.unitCode,
+        unitName: unitCfg.unitName,
+        conversionFactor: unitCfg.conversionFactor,
+        minSellQty: unitCfg.minSellQty || 1,
         quantity: targetQty,
         unitPriceMinor,
         costPriceMinor,
         discountMinor: mergedDisc,
-        availableStock: inv.quantityAvailable,
+        availableStock: avail.availableBaseQty,
+        trackStock: avail.trackStock,
       };
 
       if (existingIdx >= 0) {
@@ -1165,6 +1435,9 @@ export function PosTerminalPage() {
           productId: c.product.productId,
           productName: c.product.name,
           sku: c.product.sku,
+          unitCode: c.unitCode,
+          unitName: c.unitName,
+          conversionFactor: c.conversionFactor,
           quantity: c.quantity,
           unitPriceMinor: c.unitPriceMinor,
           costPriceMinor: c.costPriceMinor,
@@ -1204,6 +1477,10 @@ export function PosTerminalPage() {
           productId: c.product.productId,
           productName: c.product.name,
           sku: c.product.sku,
+          unitCode: c.unitCode,
+          unitName: c.unitName,
+          conversionFactor: c.conversionFactor,
+          baseQuantity: roundStockQty(c.quantity * c.conversionFactor, 4),
           quantity: c.quantity,
           returnedQuantity: 0,
           unitPriceMinor: c.unitPriceMinor,
@@ -1290,10 +1567,14 @@ export function PosTerminalPage() {
         allowCreditSale: allowCreditSale && Boolean(cust),
         overrideApprovedBy: resolvedOverrideApprovedBy || undefined,
         orderDiscountMinor,
+        saleBoms: manufacturingBoms,
         items: cart.map((c) => ({
           productId: c.product.productId,
           productName: c.product.name,
           sku: c.product.sku,
+          unitCode: c.unitCode,
+          unitName: c.unitName,
+          conversionFactor: c.conversionFactor,
           quantity: c.quantity,
           discountMinor: c.discountMinor,
           taxCategory: resolveProductTaxCategory(c.product, defaultTaxCategory),
@@ -1407,7 +1688,10 @@ export function PosTerminalPage() {
     }
   };
 
-  const totalCartItems = cart.reduce((s, c) => s + c.quantity, 0);
+  const totalCartItems = roundStockQty(
+    cart.reduce((s, c) => s + c.quantity, 0),
+    4
+  );
 
   return (
     <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 gap-4 items-start">
@@ -1712,19 +1996,28 @@ export function PosTerminalPage() {
           <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
             {branchProducts.map((p) => {
               const inv = inventoryByProduct.get(p.productId);
-              const qty = inv?.quantityAvailable ?? 0;
-              const price = getUnitPriceForTier(p, inv, priceTier);
+              const norm = normalizeProduct(p);
+              const avail = getProductAvailability(p);
+              const defaultUnit = resolveUnitConfigForProduct(p, undefined, activeBranchId, inv || null);
+              const price = getUnitPriceForTier(p, inv, priceTier, defaultUnit);
               const isWholesale =
-                priceTier === 'wholesale' && Boolean(p.wholesalePriceMinor && p.wholesalePriceMinor > 0);
-              const outOfStock = !inv || (!allowNegative && qty <= 0);
-              const isLow = inv && qty <= (inv.reorderLevel ?? p.minimumStock);
+                priceTier === 'wholesale' &&
+                Boolean(
+                  (defaultUnit.wholesalePriceMinor && defaultUnit.wholesalePriceMinor > 0) ||
+                    (defaultUnit.conversionFactor === 1 && p.wholesalePriceMinor && p.wholesalePriceMinor > 0)
+                );
+              const outOfStock =
+                avail.trackStock && (!avail.hasRecord || (!allowNegative && avail.availableBaseQty <= 0));
+              const isLow =
+                avail.trackStock && avail.hasRecord && avail.availableBaseQty <= avail.reorderLevel;
               const safeImg = sanitizeHttpUrl(p.imageUrl);
+              const sellableUnitsCount = getSellableUnitsForProduct(p, activeBranchId, inv || null).length;
               return (
                 <button
                   key={p.productId}
                   type="button"
                   disabled={outOfStock}
-                  onClick={() => addProductToCart(p)}
+                  onClick={() => addProductToCart(p, 1, defaultUnit)}
                   className="group text-left api-glass-card corp-card-hover p-3 hover:!border-[#2563EB] dark:hover:!border-blue-400 flex flex-col justify-between gap-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <div className="w-full h-24 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 overflow-hidden flex items-center justify-center shrink-0 relative">
@@ -1740,14 +2033,20 @@ export function PosTerminalPage() {
                     )}
                     <span
                       className={`absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold border ${
-                        outOfStock
-                          ? 'bg-red-50 text-[#DC2626] border-red-200 dark:bg-red-950/90 dark:text-red-300 dark:border-red-800'
-                          : isLow
-                            ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/90 dark:text-amber-300 dark:border-amber-800'
-                            : 'bg-white/95 text-[#16A34A] border-[#E2E8F0] dark:bg-slate-900/90 dark:text-emerald-400 dark:border-slate-700'
+                        !avail.trackStock
+                          ? 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/90 dark:text-indigo-300 dark:border-indigo-800'
+                          : outOfStock
+                            ? 'bg-red-50 text-[#DC2626] border-red-200 dark:bg-red-950/90 dark:text-red-300 dark:border-red-800'
+                            : isLow
+                              ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/90 dark:text-amber-300 dark:border-amber-800'
+                              : 'bg-white/95 text-[#16A34A] border-[#E2E8F0] dark:bg-slate-900/90 dark:text-emerald-400 dark:border-slate-700'
                       }`}
                     >
-                      {inv ? `${qty} ${p.unit || 'pcs'}` : '0'}
+                      {!avail.trackStock
+                        ? 'Service'
+                        : avail.hasRecord
+                          ? `${avail.availableBaseQty} ${norm.baseUnit}`
+                          : '0'}
                     </span>
                   </div>
                   <div className="min-w-0 flex-1">
@@ -1756,11 +2055,16 @@ export function PosTerminalPage() {
                     </p>
                     <p className="text-[11px] font-mono text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
                       {p.sku}
+                      {sellableUnitsCount > 1 ? ` · ${sellableUnitsCount} units` : ''}
+                      {p.isBundle ? ' · Kit' : avail.sourceType === 'bom' ? ' · Recipe' : ''}
                     </p>
                   </div>
                   <div className="pt-2 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-1.5">
                     <span className="text-[13px] font-bold font-mono tabular-nums text-[#2563EB] dark:text-blue-400">
                       {formatMoney(price, sym)}
+                      <span className="ml-1 text-[10px] text-[#64748B] dark:text-slate-400 font-normal">
+                        /{defaultUnit.unitCode}
+                      </span>
                       {isWholesale && (
                         <span className="ml-1 text-[10px] text-[#0D9488] dark:text-teal-400 font-sans font-bold">
                           W
@@ -1776,7 +2080,7 @@ export function PosTerminalPage() {
             })}
             {branchProducts.length === 0 && (
               <div className="col-span-full api-glass-card p-10 text-center text-xs font-medium text-[#64748B] dark:text-slate-400">
-                No active products match your search or branch availability.
+                No active sellable products match your search or branch availability.
               </div>
             )}
           </div>
@@ -1784,18 +2088,26 @@ export function PosTerminalPage() {
           <div className="api-glass-card overflow-hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
             {branchProducts.map((p) => {
               const inv = inventoryByProduct.get(p.productId);
-              const qty = inv?.quantityAvailable ?? 0;
-              const price = getUnitPriceForTier(p, inv, priceTier);
+              const norm = normalizeProduct(p);
+              const avail = getProductAvailability(p);
+              const defaultUnit = resolveUnitConfigForProduct(p, undefined, activeBranchId, inv || null);
+              const price = getUnitPriceForTier(p, inv, priceTier, defaultUnit);
               const isWholesale =
-                priceTier === 'wholesale' && Boolean(p.wholesalePriceMinor && p.wholesalePriceMinor > 0);
-              const outOfStock = !inv || (!allowNegative && qty <= 0);
-              const isLow = inv && qty <= (inv.reorderLevel ?? p.minimumStock);
+                priceTier === 'wholesale' &&
+                Boolean(
+                  (defaultUnit.wholesalePriceMinor && defaultUnit.wholesalePriceMinor > 0) ||
+                    (defaultUnit.conversionFactor === 1 && p.wholesalePriceMinor && p.wholesalePriceMinor > 0)
+                );
+              const outOfStock =
+                avail.trackStock && (!avail.hasRecord || (!allowNegative && avail.availableBaseQty <= 0));
+              const isLow =
+                avail.trackStock && avail.hasRecord && avail.availableBaseQty <= avail.reorderLevel;
               return (
                 <button
                   key={p.productId}
                   type="button"
                   disabled={outOfStock}
-                  onClick={() => addProductToCart(p)}
+                  onClick={() => addProductToCart(p, 1, defaultUnit)}
                   className="w-full px-4 py-2.5 text-left hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50 transition-colors flex items-center justify-between gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <div className="min-w-0 flex-1 flex items-center gap-2.5">
@@ -1803,18 +2115,24 @@ export function PosTerminalPage() {
                       {p.name}
                     </span>
                     <span className="text-[11px] font-mono text-[#64748B] dark:text-slate-400 shrink-0">
-                      {p.sku}
+                      {p.sku} · {defaultUnit.unitCode}
                     </span>
                   </div>
                   <div className="flex items-center gap-4 shrink-0">
                     <span
                       className={`text-[11px] font-mono tabular-nums ${
-                        isLow || outOfStock
-                          ? 'text-[#DC2626] dark:text-red-400 font-semibold'
-                          : 'text-[#16A34A] dark:text-emerald-400 font-medium'
+                        !avail.trackStock
+                          ? 'text-indigo-600 dark:text-indigo-400 font-semibold'
+                          : isLow || outOfStock
+                            ? 'text-[#DC2626] dark:text-red-400 font-semibold'
+                            : 'text-[#16A34A] dark:text-emerald-400 font-medium'
                       }`}
                     >
-                      {inv ? `${qty} ${p.unit || 'pcs'}` : 'Unstocked'}
+                      {!avail.trackStock
+                        ? 'Service'
+                        : avail.hasRecord
+                          ? `${avail.availableBaseQty} ${norm.baseUnit}`
+                          : 'Unstocked'}
                     </span>
                     <span className="text-[13px] font-bold font-mono tabular-nums text-[#2563EB] dark:text-blue-400 w-24 text-right">
                       {formatMoney(price, sym)}
@@ -1828,7 +2146,7 @@ export function PosTerminalPage() {
             })}
             {branchProducts.length === 0 && (
               <div className="p-10 text-center text-xs font-medium text-[#64748B] dark:text-slate-400">
-                No active products match your search or branch availability.
+                No active sellable products match your search or branch availability.
               </div>
             )}
           </div>
@@ -1987,6 +2305,9 @@ export function PosTerminalPage() {
         {/* Cart Items */}
         <div className="p-4 space-y-3 max-h-[340px] overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800">
           {cart.map((line) => {
+            const norm = normalizeProduct(line.product);
+            const inv = inventoryByProduct.get(line.product.productId);
+            const sellableUnits = getSellableUnitsForProduct(line.product, activeBranchId, inv || null);
             const lineCalc = calculateLineAmounts(
               {
                 unitPriceMinor: line.unitPriceMinor,
@@ -1998,31 +2319,51 @@ export function PosTerminalPage() {
               defaultTaxRateBps,
               taxIncludedInPrice
             );
-            const isHighlighted = highlightedProductId === line.product.productId;
+            const isHighlighted = highlightedProductId === line.lineKey;
+            const totalBaseDeducted = roundStockQty(line.quantity * line.conversionFactor, 4);
             return (
               <div
-                key={line.product.productId}
+                key={line.lineKey}
                 className={`pt-3 first:pt-0 space-y-2 transition-colors rounded-lg ${
                   isHighlighted ? 'bg-emerald-50 dark:bg-emerald-950/50 px-2 py-2 -mx-2' : ''
                 }`}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-semibold text-[#172033] dark:text-slate-100 truncate">
                       {line.product.name}
                     </p>
-                    <p className="text-[11px] font-mono text-[#64748B] dark:text-slate-400">
-                      {formatMoney(line.unitPriceMinor, sym)} each
-                    </p>
+                    <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                      <span className="text-[11px] font-mono text-[#64748B] dark:text-slate-400">
+                        {formatMoney(line.unitPriceMinor, sym)}/{line.unitCode}
+                      </span>
+                      {line.conversionFactor > 1 && (
+                        <span className="text-[10px] font-mono text-[#0D9488] dark:text-teal-400 font-semibold">
+                          · Deducts {totalBaseDeducted} {norm.baseUnit}
+                        </span>
+                      )}
+                    </div>
                   </div>
+                  {sellableUnits.length > 1 && (
+                    <select
+                      aria-label={`Selling unit for ${line.product.name}`}
+                      value={line.unitCode}
+                      onChange={(e) => changeCartLineUnit(line.lineKey, e.target.value)}
+                      className="px-2 py-1 text-[11px] font-mono font-semibold bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded-md text-[#172033] dark:text-slate-100 shrink-0 focus:outline-none focus:border-[#2563EB]"
+                    >
+                      {sellableUnits.map((u) => (
+                        <option key={u.unitCode} value={u.unitCode}>
+                          {u.unitCode} ({u.conversionFactor}×)
+                        </option>
+                      ))}
+                    </select>
+                  )}
                   <button
                     type="button"
                     onClick={() =>
-                      setCart((prev) =>
-                        prev.filter((x) => x.product.productId !== line.product.productId)
-                      )
+                      setCart((prev) => prev.filter((x) => x.lineKey !== line.lineKey))
                     }
-                    className="text-[#64748B] hover:text-[#DC2626] dark:text-slate-400 dark:hover:text-red-400 p-1"
+                    className="text-[#64748B] hover:text-[#DC2626] dark:text-slate-400 dark:hover:text-red-400 p-1 shrink-0"
                     aria-label={`Remove ${line.product.name}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -2033,7 +2374,7 @@ export function PosTerminalPage() {
                   <div className="flex items-center border border-[#E2E8F0] dark:border-slate-700 rounded-lg overflow-hidden">
                     <button
                       type="button"
-                      onClick={() => updateCartQty(line.product.productId, -1)}
+                      onClick={() => updateCartQty(line.lineKey, norm.allowDecimalQty ? -0.5 : -1)}
                       className="p-1.5 text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
                       aria-label={`Decrease quantity for ${line.product.name}`}
                     >
@@ -2041,15 +2382,16 @@ export function PosTerminalPage() {
                     </button>
                     <input
                       type="number"
-                      min="1"
+                      step={norm.allowDecimalQty ? '0.01' : '1'}
+                      min={norm.allowDecimalQty ? '0.01' : String(line.minSellQty || 1)}
                       aria-label={`Quantity for ${line.product.name}`}
                       value={line.quantity}
-                      onChange={(e) => setCartLineQty(line.product.productId, e.target.value)}
-                      className="w-11 text-center text-xs font-mono tabular-nums font-semibold py-1 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 border-x border-[#E2E8F0] dark:border-slate-700 focus:outline-none"
+                      onChange={(e) => setCartLineQty(line.lineKey, e.target.value)}
+                      className="w-14 text-center text-xs font-mono tabular-nums font-semibold py-1 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 border-x border-[#E2E8F0] dark:border-slate-700 focus:outline-none"
                     />
                     <button
                       type="button"
-                      onClick={() => updateCartQty(line.product.productId, 1)}
+                      onClick={() => updateCartQty(line.lineKey, norm.allowDecimalQty ? 0.5 : 1)}
                       className="p-1.5 text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
                       aria-label={`Increase quantity for ${line.product.name}`}
                     >
@@ -2065,9 +2407,7 @@ export function PosTerminalPage() {
                         step="0.01"
                         min="0"
                         value={fromMinorUnits(line.discountMinor) || ''}
-                        onChange={(e) =>
-                          updateLineDiscount(line.product.productId, e.target.value)
-                        }
+                        onChange={(e) => updateLineDiscount(line.lineKey, e.target.value)}
                         placeholder="0.00"
                         className="w-16 px-1.5 py-1 text-right text-xs font-mono bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-md"
                       />
@@ -2355,8 +2695,8 @@ export function PosTerminalPage() {
 
       {/* Payment Modal */}
       {showPayment && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/70 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-xl max-w-lg w-full p-5 shadow-xl space-y-4">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#0B1320]/70 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-xl max-w-lg w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto my-auto">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <h3 className="text-base font-bold text-[#172033] dark:text-white">
                 Payment Confirmation
@@ -2649,10 +2989,10 @@ export function PosTerminalPage() {
 
       {/* Quick Customer Modal */}
       {showNewCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/70 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#0B1320]/70 backdrop-blur-xs p-4">
           <form
             onSubmit={(e) => void handleQuickCreateCustomer(e)}
-            className="api-glass-card rounded-xl max-w-sm w-full p-5 shadow-xl space-y-4"
+            className="api-glass-card rounded-xl max-w-sm w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
           >
             <h3 className="text-sm font-bold text-[#172033] dark:text-white">
               Quick Register Customer

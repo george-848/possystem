@@ -137,8 +137,8 @@ export function ReceiptModal({
 
   return (
     <>
-      <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4">
-        <div className="api-glass-card rounded-xl max-w-md w-full max-h-[92vh] flex flex-col shadow-xl overflow-hidden">
+      <div className="no-print fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4">
+        <div className="api-glass-card rounded-xl max-w-md w-full max-h-[92vh] my-auto flex flex-col shadow-xl overflow-hidden">
           <div className="no-print flex items-center justify-between px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip gap-2">
             <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
               Official Retail Receipt
@@ -313,7 +313,11 @@ export function ReceiptModal({
                     <div className="text-[11px] text-slate-500 flex justify-between gap-2">
                       <span>
                         {rf.itemBreakdown
-                          ? `${item.quantity} × ${formatMoney(item.unitPriceMinor, sym)}`
+                          ? `${item.quantity}${item.unitCode ? ` ${item.unitCode}` : ''} × ${formatMoney(item.unitPriceMinor, sym)}${
+                              item.conversionFactor && item.conversionFactor > 1 && item.baseQuantity
+                                ? ` (${item.baseQuantity} base)`
+                                : ''
+                            }`
                           : ''}
                         {rf.itemSku && item.sku
                           ? `${rf.itemBreakdown ? ' · ' : ''}SKU: ${item.sku}`

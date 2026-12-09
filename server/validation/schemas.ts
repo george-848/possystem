@@ -53,7 +53,7 @@ export const CheckoutVerifySchema = z.object({
     .array(
       z.object({
         productId: z.string().min(2).max(128),
-        quantity: z.number().int().min(1).max(10000),
+        quantity: z.number().positive().max(100000),
         unitPriceMinor: z.number().int().min(0),
         costPriceMinor: z.number().int().min(0),
         discountMinor: z.number().int().min(0),

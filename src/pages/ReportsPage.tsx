@@ -40,6 +40,7 @@ import {
   SwingIndicator,
 } from '../components/AnalyticsPrimitives';
 import { FeatureGate } from '../components/FeatureGate';
+import { InventoryReportsSuite } from '../components/InventoryReportsSuite';
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
 import { PrintOptionsModal, type PrintDocumentPayload } from '../components/PrintOptionsModal';
 import { useAuth } from '../contexts/AuthContext';
@@ -48,6 +49,7 @@ import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
 import { getBatchExpiryClassification } from '../lib/batchExpiry';
 import { downloadCsvFile } from '../lib/csv';
+import { normalizeProduct } from '../lib/inventoryEngineMath';
 import {
   type DatePreset,
   formatDateTime,
@@ -188,8 +190,13 @@ export default function ReportsPage() {
     categories,
     branchInventory,
     stockMovements,
+    stockConsumptions,
+    stockConversions,
     stockTransfers,
     stockBatches,
+    stocktakes,
+    manufacturingBoms,
+    productionRuns,
     purchases,
     suppliers,
     customers,
@@ -439,7 +446,7 @@ export default function ReportsPage() {
       }
       if (
         statusFilter === 'pending_transit' &&
-        !['draft', 'pending_approval', 'approved', 'dispatched'].includes(tr.status)
+        !['draft', 'pending_approval', 'approved', 'dispatched', 'in_transit'].includes(tr.status)
       ) {
         return false;
       }
@@ -901,6 +908,8 @@ export default function ReportsPage() {
     let healthyCount = 0;
 
     for (const inv of filteredInventory) {
+      const prod = productMap.get(inv.productId);
+      if (prod && !normalizeProduct(prod).trackInventory) continue;
       const qty = inv.quantityAvailable;
       totalUnits += qty;
       costValueMinor += Math.max(0, qty) * inv.costPriceMinor;
@@ -930,7 +939,7 @@ export default function ReportsPage() {
       outOfStockCount,
       healthyCount,
     };
-  }, [filteredInventory]);
+  }, [filteredInventory, productMap]);
 
   const inventoryByCategoryChart = useMemo(() => {
     const map = new Map<
@@ -1147,7 +1156,7 @@ export default function ReportsPage() {
 
   const transferStats = useMemo(() => {
     const inTransit = filteredTransfers.filter((t) =>
-      ['pending_approval', 'approved', 'dispatched'].includes(t.status)
+      ['pending_approval', 'approved', 'dispatched', 'in_transit'].includes(t.status)
     ).length;
     const received = filteredTransfers.filter((t) => t.status === 'received').length;
     return {
@@ -2076,7 +2085,7 @@ export default function ReportsPage() {
                       transition={{ duration: 0.16 }}
                       className="w-full h-full"
                     >
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                         <AreaChart data={timelineSeries}>
                           <defs>
                             <linearGradient id="execRevGrad" x1="0" y1="0" x2="0" y2="1">
@@ -2130,7 +2139,7 @@ export default function ReportsPage() {
                       transition={{ duration: 0.16 }}
                       className="w-full h-full"
                     >
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                         <BarChart data={timelineSeries}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
                           <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
@@ -2159,7 +2168,7 @@ export default function ReportsPage() {
                       transition={{ duration: 0.16 }}
                       className="w-full h-full"
                     >
-                      <ResponsiveContainer width="100%" height="100%">
+                      <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                         <ComposedChart data={timelineSeries}>
                           <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
                           <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
@@ -2282,7 +2291,7 @@ export default function ReportsPage() {
                 </div>
               </div>
               <div className="h-56">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <ComposedChart data={branchPerformance}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
                     <XAxis dataKey="branchCode" tick={chartAxisTick} axisLine={false} tickLine={false} />
@@ -2502,7 +2511,7 @@ export default function ReportsPage() {
                 </span>
               </div>
               <div className="h-56">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <ComposedChart data={hourlyTrafficData}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
                     <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
@@ -2552,7 +2561,7 @@ export default function ReportsPage() {
                   Tender share across {filteredSales.length} receipts
                 </p>
                 <div className="h-44 relative">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                     <PieChart>
                       <Pie
                         data={
@@ -3003,7 +3012,7 @@ export default function ReportsPage() {
                 </span>
               </div>
               <div className="h-60">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <BarChart data={inventoryByCategoryChart}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={chartGridStroke} />
                     <XAxis dataKey="name" tick={chartAxisTick} axisLine={false} tickLine={false} />
@@ -3064,6 +3073,32 @@ export default function ReportsPage() {
               )}
             </div>
           </div>
+
+          <InventoryReportsSuite
+            currency={currency}
+            currencyCode={currencyCode}
+            canExport={canExport}
+            range={range}
+            branchFilter={branchFilter}
+            categoryFilter={categoryFilter}
+            staffFilter={cashierFilter}
+            searchQuery={searchQuery}
+            authorizedBranches={authorizedBranches}
+            products={products}
+            categories={categories}
+            branchInventory={branchInventory}
+            stockMovements={stockMovements}
+            stockConsumptions={stockConsumptions}
+            stockConversions={stockConversions}
+            stockBatches={stockBatches}
+            stockTransfers={stockTransfers}
+            manufacturingBoms={manufacturingBoms}
+            productionRuns={productionRuns}
+            stocktakes={stocktakes}
+            users={users}
+            productSalesVelocity={productSalesVelocity}
+            slowMovingInventory={slowMovingInventory}
+          />
 
           {/* Inter-Branch Stock Transfers Report */}
           <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
@@ -3320,7 +3355,7 @@ export default function ReportsPage() {
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 mb-4">Period profitability comparison</p>
               <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <AreaChart data={timelineSeries}>
                     <defs>
                       <linearGradient id="finRevGrad" x1="0" y1="0" x2="0" y2="1">

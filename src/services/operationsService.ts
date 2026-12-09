@@ -15,6 +15,13 @@ import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { allocateLandedCostMinor } from '../lib/inventoryForecast';
 import { getDateKey } from '../lib/money';
 import {
+  computeWeightedAverageCostMinor,
+  convertToBaseQty,
+  normalizeProduct,
+  normalizeUomCode,
+  roundStockQty,
+} from '../lib/inventoryEngineMath';
+import {
   normalizeProductNameKey,
   resolveDestinationBranchProduct,
 } from '../lib/transferLocations';
@@ -318,6 +325,9 @@ export async function createPurchaseOrder(params: {
   items: Array<{
     productId: string;
     productName: string;
+    unitCode?: string;
+    unitName?: string;
+    conversionFactor?: number;
     quantity: number;
     unitCostMinor: number;
     discountMinor: number;
@@ -340,9 +350,9 @@ export async function createPurchaseOrder(params: {
   let discountMinor = 0;
   let taxMinor = 0;
   for (const i of params.items) {
-    subtotalMinor += i.quantity * i.unitCostMinor;
-    discountMinor += i.discountMinor;
-    taxMinor += i.taxMinor;
+    subtotalMinor += Math.round(i.quantity * i.unitCostMinor);
+    discountMinor += Math.round(i.discountMinor);
+    taxMinor += Math.round(i.taxMinor);
   }
   const totalMinor = Math.max(0, subtotalMinor - discountMinor + taxMinor);
 
@@ -371,20 +381,30 @@ export async function createPurchaseOrder(params: {
 
     for (const i of params.items) {
       const itemId = makeId('poi');
-      const lineTotalMinor = Math.max(0, i.quantity * i.unitCostMinor - i.discountMinor + i.taxMinor);
-      await setDoc(doc(db, 'purchases', purchaseId, 'items', itemId), {
-        itemId,
-        purchaseId,
-        organizationId: params.organizationId,
-        branchId: params.branchId,
-        productId: i.productId,
-        productName: i.productName,
-        quantity: i.quantity,
-        unitCostMinor: i.unitCostMinor,
-        discountMinor: i.discountMinor,
-        taxMinor: i.taxMinor,
-        lineTotalMinor,
-      });
+      const factor = i.conversionFactor && i.conversionFactor > 0 ? roundStockQty(i.conversionFactor) : 1;
+      const qty = roundStockQty(i.quantity);
+      const baseQty = convertToBaseQty(qty, factor);
+      const lineTotalMinor = Math.max(0, Math.round(qty * i.unitCostMinor) - i.discountMinor + i.taxMinor);
+      await setDoc(
+        doc(db, 'purchases', purchaseId, 'items', itemId),
+        cleanOptional({
+          itemId,
+          purchaseId,
+          organizationId: params.organizationId,
+          branchId: params.branchId,
+          productId: i.productId,
+          productName: i.productName,
+          unitCode: i.unitCode ? normalizeUomCode(i.unitCode) : undefined,
+          unitName: i.unitName?.trim() || undefined,
+          conversionFactor: factor,
+          baseQuantity: baseQty,
+          quantity: qty,
+          unitCostMinor: Math.round(i.unitCostMinor),
+          discountMinor: Math.round(i.discountMinor),
+          taxMinor: Math.round(i.taxMinor),
+          lineTotalMinor,
+        })
+      );
     }
 
     await recordAuditLog({
@@ -497,11 +517,38 @@ export async function updatePurchaseWorkflow(params: {
         const item = poItems[i];
         const invSnap = invSnaps[i];
         const prodSnap = prodSnaps[i];
-        const prod = prodSnap.exists() ? prodSnap.data() : null;
-        const prevQty = invSnap.exists() ? Number(invSnap.data().quantityAvailable || 0) : 0;
-        const newQty = prevQty + item.quantity;
-        const effectiveCostMinor =
-          safeLandedCost > 0 ? (landedUnitCosts[i] ?? item.unitCostMinor) : item.unitCostMinor;
+        const prod = prodSnap.exists() ? (prodSnap.data() as Product) : null;
+        const normProd = prod ? normalizeProduct(prod) : null;
+        if (normProd && !normProd.trackInventory) {
+          continue;
+        }
+
+        const factor =
+          item.conversionFactor && item.conversionFactor > 0 ? item.conversionFactor : 1;
+        const baseAddQty =
+          item.baseQuantity && item.baseQuantity > 0
+            ? roundStockQty(item.baseQuantity)
+            : roundStockQty(item.quantity * factor);
+
+        const prevQty = invSnap.exists()
+          ? roundStockQty(Number(invSnap.data().quantityAvailable || 0))
+          : 0;
+        const newQty = roundStockQty(prevQty + baseAddQty);
+        const totalLineReceivedCostMinor =
+          safeLandedCost > 0
+            ? Math.round((landedUnitCosts[i] ?? item.unitCostMinor) * item.quantity)
+            : Math.round(item.unitCostMinor * item.quantity);
+        const perBaseCostMinor =
+          baseAddQty > 0 ? Math.round(totalLineReceivedCostMinor / baseAddQty) : item.unitCostMinor;
+        const prevCostMinor = invSnap.exists()
+          ? Number(invSnap.data().costPriceMinor || 0)
+          : Number(prod?.costPriceMinor ?? 0);
+        const effectiveCostMinor = computeWeightedAverageCostMinor({
+          existingQty: prevQty,
+          existingUnitCostMinor: prevCostMinor,
+          receivedBaseQty: baseAddQty,
+          totalReceivedCostMinor: totalLineReceivedCostMinor,
+        });
 
         if (invSnap.exists()) {
           tx.update(invRefs[i], {
@@ -527,24 +574,34 @@ export async function updatePurchaseWorkflow(params: {
         }
 
         const movementId = makeId('mov');
-        tx.set(doc(db, 'stockMovements', movementId), {
-          movementId,
-          organizationId: params.organizationId,
-          branchId: params.branchId,
-          productId: item.productId,
-          movementType: 'purchase_receipt',
-          quantity: item.quantity,
-          previousQuantity: prevQty,
-          newQuantity: newQty,
-          referenceType: 'purchase',
-          referenceId: params.purchaseId,
-          reason:
-            safeLandedCost > 0
-              ? `Goods received for ${po.purchaseNumber} (incl. landed cost)`
-              : `Goods received for ${po.purchaseNumber}`,
-          performedBy: currentUser.uid,
-          createdAt: serverTimestamp(),
-        });
+        tx.set(
+          doc(db, 'stockMovements', movementId),
+          cleanOptional({
+            movementId,
+            organizationId: params.organizationId,
+            branchId: params.branchId,
+            productId: item.productId,
+            movementType: 'purchase_receipt',
+            quantity: baseAddQty,
+            previousQuantity: prevQty,
+            newQuantity: newQty,
+            enteredQuantity: roundStockQty(item.quantity),
+            enteredUnit: item.unitCode || normProd?.baseUnit || 'PCS',
+            baseUnit: normProd?.baseUnit || 'PCS',
+            conversionFactor: factor,
+            unitCostMinor: perBaseCostMinor,
+            referenceType: 'purchase',
+            referenceId: params.purchaseId,
+            referenceNumber: po.purchaseNumber,
+            reason:
+              safeLandedCost > 0
+                ? `Goods received for ${po.purchaseNumber} (${item.quantity} ${item.unitCode || normProd?.baseUnit || 'PCS'}, incl. landed cost)`
+                : `Goods received for ${po.purchaseNumber} (${item.quantity} ${item.unitCode || normProd?.baseUnit || 'PCS'})`,
+            status: 'posted',
+            performedBy: currentUser.uid,
+            createdAt: serverTimestamp(),
+          })
+        );
       }
 
       tx.update(poRef, {
@@ -593,6 +650,9 @@ export async function createStockTransfer(params: {
   items: Array<{
     productId: string;
     productName: string;
+    unitCode?: string;
+    unitName?: string;
+    conversionFactor?: number;
     requestedQuantity: number;
     sourceLocation?: string;
     destinationLocation?: string;
@@ -652,9 +712,15 @@ export async function createStockTransfer(params: {
           organizationId: params.organizationId,
           productId: item.productId,
           productName: item.productName,
+          unitCode: item.unitCode ? normalizeUomCode(item.unitCode) : undefined,
+          unitName: item.unitName?.trim() || undefined,
+          conversionFactor:
+            item.conversionFactor && item.conversionFactor > 0
+              ? roundStockQty(item.conversionFactor)
+              : 1,
           sourceLocation: (item.sourceLocation || sourceLoc)?.trim().slice(0, 80) || undefined,
           destinationLocation: (item.destinationLocation || destLoc)?.trim().slice(0, 80) || undefined,
-          requestedQuantity: item.requestedQuantity,
+          requestedQuantity: roundStockQty(item.requestedQuantity),
           receivedQuantity: 0,
           damagedQuantity: 0,
         })
@@ -851,14 +917,23 @@ export async function transitionStockTransfer(params: {
 
         for (let i = 0; i < items.length; i++) {
           const item = items[i];
-          const reqQty = Math.max(1, Math.round(Number(item.requestedQuantity || 0)));
+          const factor = item.conversionFactor && item.conversionFactor > 0 ? item.conversionFactor : 1;
+          const enteredReqQty = roundStockQty(Number(item.requestedQuantity || 0));
+          const reqBaseQty = roundStockQty(enteredReqQty * factor);
           const invSnap = invSnaps[i];
-          const prod = prodSnaps[i].exists() ? prodSnaps[i].data() : null;
-          const prevQty = invSnap.exists() ? Number(invSnap.data().quantityAvailable || 0) : 0;
-          const newQty = prevQty - reqQty;
+          const prod = prodSnaps[i].exists() ? (prodSnaps[i].data() as Product) : null;
+          const normProd = prod ? normalizeProduct(prod) : null;
+          if (normProd && !normProd.allowBranchTransfer) {
+            throw new Error(`Item "${item.productName}" is configured to disallow branch transfers.`);
+          }
+
+          const prevQty = invSnap.exists()
+            ? roundStockQty(Number(invSnap.data().quantityAvailable || 0))
+            : 0;
+          const newQty = roundStockQty(prevQty - reqBaseQty);
           if (!allowNegative && newQty < 0) {
             throw new Error(
-              `Insufficient source branch stock for ${item.productName} (available ${prevQty}, requested ${reqQty}).`
+              `Insufficient source branch stock for ${item.productName} (available ${prevQty}, requested ${reqBaseQty}).`
             );
           }
           if (invSnap.exists()) {
@@ -875,7 +950,7 @@ export async function transitionStockTransfer(params: {
                 branchId: trf.sourceBranchId,
                 productId: item.productId,
                 quantityAvailable: newQty,
-                reorderLevel: Math.max(0, Math.round(Number(prod?.minimumStock ?? 5))),
+                reorderLevel: Math.max(0, roundStockQty(Number(prod?.minimumStock ?? 5))),
                 costPriceMinor: Math.max(0, Math.round(Number(prod?.costPriceMinor ?? 0))),
                 sellingPriceMinor: Math.max(0, Math.round(Number(prod?.sellingPriceMinor ?? 0))),
                 updatedAt: serverTimestamp(),
@@ -884,21 +959,30 @@ export async function transitionStockTransfer(params: {
           }
           const movementId = makeId('mov');
           const reasonSuffix = resolvedSourceLoc ? ` from ${resolvedSourceLoc}` : '';
-          tx.set(doc(db, 'stockMovements', movementId), {
-            movementId,
-            organizationId: params.organizationId,
-            branchId: trf.sourceBranchId,
-            productId: item.productId,
-            movementType: 'transfer_out',
-            quantity: -reqQty,
-            previousQuantity: prevQty,
-            newQuantity: newQty,
-            referenceType: 'stockTransfer',
-            referenceId: params.transferId,
-            reason: `Dispatched transfer ${trf.transferNumber}${reasonSuffix}`.slice(0, 300),
-            performedBy: currentUser.uid,
-            createdAt: serverTimestamp(),
-          });
+          tx.set(
+            doc(db, 'stockMovements', movementId),
+            cleanOptional({
+              movementId,
+              organizationId: params.organizationId,
+              branchId: trf.sourceBranchId,
+              productId: item.productId,
+              movementType: 'transfer_out',
+              quantity: -reqBaseQty,
+              previousQuantity: prevQty,
+              newQuantity: newQty,
+              enteredQuantity: enteredReqQty,
+              enteredUnit: item.unitCode || normProd?.baseUnit || 'PCS',
+              baseUnit: normProd?.baseUnit || 'PCS',
+              conversionFactor: factor,
+              referenceType: 'stockTransfer',
+              referenceId: params.transferId,
+              referenceNumber: trf.transferNumber,
+              reason: `Dispatched transfer ${trf.transferNumber}${reasonSuffix}`.slice(0, 300),
+              status: 'posted',
+              performedBy: currentUser.uid,
+              createdAt: serverTimestamp(),
+            })
+          );
         }
 
         tx.update(
@@ -917,7 +1001,11 @@ export async function transitionStockTransfer(params: {
       }
 
       if (params.action === 'receive') {
-        if (trf.status !== 'dispatched' && trf.status !== 'partially_received') {
+        if (
+          trf.status !== 'dispatched' &&
+          trf.status !== 'in_transit' &&
+          trf.status !== 'partially_received'
+        ) {
           throw new Error('Transfer must be dispatched before confirming receipt.');
         }
 
@@ -1000,33 +1088,35 @@ export async function transitionStockTransfer(params: {
           const resolution = resolutions[i];
           const targetProductId = effectiveTargetProductIds[i];
           const isNewBranchProduct = newProductIdSet.has(targetProductId);
-          const prevRec = Math.max(0, Math.round(Number(item.receivedQuantity || 0)));
-          const prevDmg = Math.max(0, Math.round(Number(item.damagedQuantity || 0)));
-          const remainingQty = Math.max(0, item.requestedQuantity - prevRec - prevDmg);
+          const factor = item.conversionFactor && item.conversionFactor > 0 ? item.conversionFactor : 1;
+          const prevRec = Math.max(0, roundStockQty(Number(item.receivedQuantity || 0)));
+          const prevDmg = Math.max(0, roundStockQty(Number(item.damagedQuantity || 0)));
+          const remainingQty = Math.max(0, roundStockQty(item.requestedQuantity - prevRec - prevDmg));
 
           const recEntry = params.receipts?.find((r) => r.itemId === item.itemId);
           const recQty = Math.max(
             0,
-            Math.round(recEntry ? recEntry.receivedQuantity : remainingQty)
+            roundStockQty(recEntry ? recEntry.receivedQuantity : remainingQty)
           );
-          const dmgQty = Math.max(0, Math.round(recEntry ? recEntry.damagedQuantity : 0));
+          const dmgQty = Math.max(0, roundStockQty(recEntry ? recEntry.damagedQuantity : 0));
 
-          if (recQty + dmgQty > remainingQty) {
+          if (roundStockQty(recQty + dmgQty) > roundStockQty(remainingQty + 0.0001)) {
             throw new Error(
               `${item.productName}: receipt (${recQty}) + damaged (${dmgQty}) exceeds remaining dispatched quantity (${remainingQty}).`
             );
           }
 
           totalProcessedNow += recQty + dmgQty;
-          const totalRec = prevRec + recQty;
-          const totalDmg = prevDmg + dmgQty;
+          const totalRec = roundStockQty(prevRec + recQty);
+          const totalDmg = roundStockQty(prevDmg + dmgQty);
+          const recBaseQty = roundStockQty(recQty * factor);
 
           const putAwayBin =
             recEntry?.destinationLocation?.trim().slice(0, 80) ||
             item.destinationLocation?.trim().slice(0, 80) ||
             resolvedHeaderDestLoc?.slice(0, 80);
 
-          if (totalRec + totalDmg < item.requestedQuantity) {
+          if (roundStockQty(totalRec + totalDmg) < roundStockQty(item.requestedQuantity)) {
             allFullyReceived = false;
           }
 
@@ -1042,9 +1132,9 @@ export async function transitionStockTransfer(params: {
             const baseQty = runningQtyByDestProdId.has(targetProductId)
               ? runningQtyByDestProdId.get(targetProductId)!
               : destExists
-                ? Number(destSnap?.data()?.quantityAvailable || 0)
+                ? roundStockQty(Number(destSnap?.data()?.quantityAvailable || 0))
                 : 0;
-            const newQty = baseQty + recQty;
+            const newQty = roundStockQty(baseQty + recBaseQty);
             runningQtyByDestProdId.set(targetProductId, newQty);
 
             pendingDestWrites.set(targetProductId, {
@@ -1098,7 +1188,45 @@ export async function transitionStockTransfer(params: {
                   barcode: trimOpt(sourceProdData?.barcode, 64),
                   description: trimOpt(sourceProdData?.description, 600),
                   brand: trimOpt(sourceProdData?.brand, 100),
+                  itemType:
+                    typeof sourceProdData?.itemType === 'string'
+                      ? sourceProdData.itemType
+                      : undefined,
+                  canSell:
+                    typeof sourceProdData?.canSell === 'boolean'
+                      ? sourceProdData.canSell
+                      : undefined,
+                  trackInventory:
+                    typeof sourceProdData?.trackInventory === 'boolean'
+                      ? sourceProdData.trackInventory
+                      : undefined,
+                  canPurchase:
+                    typeof sourceProdData?.canPurchase === 'boolean'
+                      ? sourceProdData.canPurchase
+                      : undefined,
+                  isBomComponent:
+                    typeof sourceProdData?.isBomComponent === 'boolean'
+                      ? sourceProdData.isBomComponent
+                      : undefined,
+                  isInternalUse:
+                    typeof sourceProdData?.isInternalUse === 'boolean'
+                      ? sourceProdData.isInternalUse
+                      : undefined,
+                  allowBranchTransfer:
+                    typeof sourceProdData?.allowBranchTransfer === 'boolean'
+                      ? sourceProdData.allowBranchTransfer
+                      : undefined,
+                  trackExpiryBatch:
+                    typeof sourceProdData?.trackExpiryBatch === 'boolean'
+                      ? sourceProdData.trackExpiryBatch
+                      : undefined,
+                  allowDecimalQty:
+                    typeof sourceProdData?.allowDecimalQty === 'boolean'
+                      ? sourceProdData.allowDecimalQty
+                      : undefined,
                   unit: trimOpt(sourceProdData?.unit, 40) || 'pcs',
+                  baseUnit: trimOpt(sourceProdData?.baseUnit, 24),
+                  units: Array.isArray(sourceProdData?.units) ? sourceProdData.units : undefined,
                   packUnit: trimOpt(sourceProdData?.packUnit, 40),
                   unitsPerPack,
                   imageUrl: trimOpt(sourceProdData?.imageUrl, 1000),
@@ -1130,24 +1258,32 @@ export async function transitionStockTransfer(params: {
                 : isNewBranchProduct
                   ? ' -> created product for receiving branch'
                   : '';
-            tx.set(doc(db, 'stockMovements', movementId), {
-              movementId,
-              organizationId: params.organizationId,
-              branchId: trf.destinationBranchId,
-              productId: targetProductId,
-              movementType: 'transfer_in',
-              quantity: recQty,
-              previousQuantity: baseQty,
-              newQuantity: newQty,
-              referenceType: 'stockTransfer',
-              referenceId: params.transferId,
-              reason: `Received transfer ${trf.transferNumber}${binNote}${matchNote} (damaged/shortage: ${dmgQty})`.slice(
-                0,
-                300
-              ),
-              performedBy: currentUser.uid,
-              createdAt: serverTimestamp(),
-            });
+            tx.set(
+              doc(db, 'stockMovements', movementId),
+              cleanOptional({
+                movementId,
+                organizationId: params.organizationId,
+                branchId: trf.destinationBranchId,
+                productId: targetProductId,
+                movementType: 'transfer_in',
+                quantity: roundStockQty(recQty * factor),
+                previousQuantity: baseQty,
+                newQuantity: roundStockQty(baseQty + recQty * factor),
+                enteredQuantity: recQty,
+                enteredUnit: item.unitCode || undefined,
+                conversionFactor: factor,
+                referenceType: 'stockTransfer',
+                referenceId: params.transferId,
+                referenceNumber: trf.transferNumber,
+                reason: `Received transfer ${trf.transferNumber}${binNote}${matchNote} (damaged/shortage: ${dmgQty})`.slice(
+                  0,
+                  300
+                ),
+                status: 'posted',
+                performedBy: currentUser.uid,
+                createdAt: serverTimestamp(),
+              })
+            );
           }
 
           if (recQty > 0 || dmgQty > 0 || (putAwayBin && putAwayBin !== item.destinationLocation)) {

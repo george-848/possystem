@@ -37,12 +37,15 @@ import type {
   Role,
   Sale,
   StockBatch,
+  StockConsumption,
+  StockConversion,
   StockMovement,
   StocktakeSession,
   StockTransfer,
   StorefrontConfig,
   StorefrontOrder,
   Supplier,
+  UnitOfMeasure,
   UserProfile,
   WebhookDelivery,
   WebhookEndpoint,
@@ -54,9 +57,12 @@ interface DataContextValue {
   users: UserProfile[];
   invitations: Invitation[];
   categories: Category[];
+  unitsOfMeasure: UnitOfMeasure[];
   products: Product[];
   branchInventory: BranchInventory[];
   stockMovements: StockMovement[];
+  stockConsumptions: StockConsumption[];
+  stockConversions: StockConversion[];
   stockBatches: StockBatch[];
   stocktakes: StocktakeSession[];
   sales: Sale[];
@@ -105,9 +111,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [unitsOfMeasure, setUnitsOfMeasure] = useState<UnitOfMeasure[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [branchInventory, setBranchInventory] = useState<BranchInventory[]>([]);
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
+  const [stockConsumptions, setStockConsumptions] = useState<StockConsumption[]>([]);
+  const [stockConversions, setStockConversions] = useState<StockConversion[]>([]);
   const [stockBatches, setStockBatches] = useState<StockBatch[]>([]);
   const [stocktakes, setStocktakes] = useState<StocktakeSession[]>([]);
   const [sales, setSales] = useState<Sale[]>([]);
@@ -162,9 +171,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setUsers([]);
       setInvitations([]);
       setCategories([]);
+      setUnitsOfMeasure([]);
       setProducts([]);
       setBranchInventory([]);
       setStockMovements([]);
+      setStockConsumptions([]);
+      setStockConversions([]);
       setStockBatches([]);
       setStocktakes([]);
       setSales([]);
@@ -232,9 +244,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
     safeSub('roles', (d) => setRoles(d as Role[]), 100);
     safeSub('categories', (d) => setCategories(d as Category[]), 200);
+    safeSub('unitsOfMeasure', (d) => setUnitsOfMeasure(d as UnitOfMeasure[]), 200);
     safeSub('products', (d) => setProducts(d as Product[]), 500);
     safeSub('branchInventory', (d) => setBranchInventory(filterBranch(d as BranchInventory[])), 800);
     safeSub('stockMovements', (d) => setStockMovements(sortByCreatedDesc(filterBranch(d as StockMovement[]))), 400);
+    safeSub('stockConsumptions', (d) => setStockConsumptions(sortByCreatedDesc(filterBranch(d as StockConsumption[]))), 300);
+    safeSub('stockConversions', (d) => setStockConversions(sortByCreatedDesc(filterBranch(d as StockConversion[]))), 300);
+    safeSub('manufacturingBoms', (d) => setManufacturingBoms(d as ManufacturingBom[]), 200);
     safeSub('stockBatches', (d) => setStockBatches(sortByCreatedDesc(filterBranch(d as StockBatch[]))), 400);
     safeSub('stocktakes', (d) => setStocktakes(sortByCreatedDesc(filterBranch(d as StocktakeSession[]))), 200);
     safeSub('sales', (d) => setSales(sortByCreatedDesc(filterBranch(d as Sale[]))), 500);
@@ -341,10 +357,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     }
 
     if (canViewManufacturing) {
-      safeSub('manufacturingBoms', (d) => setManufacturingBoms(d as ManufacturingBom[]), 200);
       safeSub('productionRuns', (d) => setProductionRuns(sortByCreatedDesc(filterBranch(d as ProductionRun[]))), 300);
     } else {
-      setManufacturingBoms([]);
       setProductionRuns([]);
     }
 
@@ -392,9 +406,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         users,
         invitations,
         categories,
+        unitsOfMeasure,
         products,
         branchInventory,
         stockMovements,
+        stockConsumptions,
+        stockConversions,
         stockBatches,
         stocktakes,
         sales,

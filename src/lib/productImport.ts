@@ -3,7 +3,19 @@ import writeXlsxFile, { type Sheet as WriteSheet, type SheetData } from 'write-e
 import { downloadCsvFile } from './csv';
 import { toMinorUnits } from './money';
 import { sanitizeHttpUrl } from './url';
-import type { Category, Product, ProductStatus, TaxCategory } from '../types/pos';
+import type {
+  Category,
+  ItemClassification,
+  Product,
+  ProductStatus,
+  ProductUnitConfig,
+  TaxCategory,
+} from '../types/pos';
+import {
+  getProductCapabilityDefaults,
+  normalizeUomCode,
+  roundStockQty,
+} from './inventoryEngineMath';
 
 export type ImportTargetField =
   | 'name'
@@ -11,10 +23,17 @@ export type ImportTargetField =
   | 'barcode'
   | 'category'
   | 'brand'
+  | 'itemType'
+  | 'canSell'
+  | 'trackInventory'
   | 'unit'
   | 'costPrice'
   | 'sellingPrice'
   | 'wholesalePrice'
+  | 'packUnit'
+  | 'packConversion'
+  | 'packSellingPrice'
+  | 'packBarcode'
   | 'taxCategory'
   | 'minimumStock'
   | 'initialStock'
@@ -32,16 +51,23 @@ export interface ImportFieldDefinition {
 export const PRODUCT_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'name', label: 'Product Name', required: true, description: '1-180 characters' },
   { key: 'sku', label: 'SKU', required: true, description: 'Unique code (uppercased, max 64 chars)' },
-  { key: 'sellingPrice', label: 'Selling Price', required: true, description: 'Retail unit price (>= 0)' },
+  { key: 'sellingPrice', label: 'Selling Price', required: false, description: 'Retail unit price (>= 0, 0 for non-sellables)' },
   { key: 'costPrice', label: 'Cost Price', required: false, description: 'Purchase cost (>= 0, default 0)' },
   { key: 'wholesalePrice', label: 'Wholesale Price', required: false, description: 'Optional bulk price' },
-  { key: 'barcode', label: 'Barcode / EAN', required: false, description: 'UPC, EAN-13, or Code 128' },
+  { key: 'itemType', label: 'Item Type', required: false, description: 'sellable, raw_material, consumable, packaging, component, service' },
+  { key: 'canSell', label: 'Can Sell (POS)', required: false, description: 'true or false (defaults by item type)' },
+  { key: 'trackInventory', label: 'Track Inventory', required: false, description: 'true or false (defaults by item type)' },
+  { key: 'barcode', label: 'Barcode / EAN', required: false, description: 'Base unit UPC, EAN-13, or Code 128' },
   { key: 'category', label: 'Category', required: false, description: 'Category name' },
   { key: 'brand', label: 'Brand', required: false, description: 'Manufacturer or brand' },
-  { key: 'unit', label: 'Unit', required: false, description: 'e.g. pcs, box, kg (default pcs)' },
+  { key: 'unit', label: 'Base Unit (UOM)', required: false, description: 'e.g. PCS, BTL, KG, LTR, M, TAB (default PCS)' },
+  { key: 'packUnit', label: 'Secondary Pack Unit', required: false, description: 'Optional pack unit e.g. PACK, CTN, BOX, BAG' },
+  { key: 'packConversion', label: 'Pack Conversion Factor', required: false, description: 'Base units per 1 pack (e.g. 6, 24, 50)' },
+  { key: 'packSellingPrice', label: 'Pack Selling Price', required: false, description: 'Selling price per secondary pack unit' },
+  { key: 'packBarcode', label: 'Pack Barcode', required: false, description: 'Optional dedicated barcode for secondary pack' },
   { key: 'taxCategory', label: 'Tax Category', required: false, description: 'standard, exempt, or zero' },
   { key: 'minimumStock', label: 'Minimum Stock', required: false, description: 'Reorder point (default 5)' },
-  { key: 'initialStock', label: 'Initial Stock', required: false, description: 'Opening qty at selected branch' },
+  { key: 'initialStock', label: 'Initial Stock', required: false, description: 'Opening qty in base unit at selected branch' },
   { key: 'description', label: 'Description', required: false, description: 'Up to 600 chars' },
   { key: 'imageUrl', label: 'Image URL', required: false, description: 'Optional HTTPS URL' },
   { key: 'status', label: 'Status', required: false, description: 'active or archived (default active)' },
@@ -64,7 +90,12 @@ export interface NormalizedImportProduct {
   categoryName?: string;
   existingCategoryId?: string;
   brand?: string;
+  itemType: ItemClassification;
+  canSell: boolean;
+  trackInventory: boolean;
+  baseUnit: string;
   unit: string;
+  units?: ProductUnitConfig[];
   costPriceMinor: number;
   sellingPriceMinor: number;
   wholesalePriceMinor?: number;
@@ -93,7 +124,10 @@ const HEADER_ALIASES: Record<ImportTargetField, string[]> = {
   barcode: ['barcode', 'ean', 'ean13', 'ean 13', 'upc', 'gtin', 'scan code', 'bar code'],
   category: ['category', 'category name', 'product category', 'department', 'group', 'cat'],
   brand: ['brand', 'manufacturer', 'make', 'vendor brand'],
-  unit: ['unit', 'uom', 'unit of measure', 'pack', 'measure'],
+  itemType: ['item type', 'classification', 'product type', 'type', 'item class'],
+  canSell: ['can sell', 'sellable', 'pos enabled', 'sell at pos'],
+  trackInventory: ['track inventory', 'inventory tracked', 'stock tracked'],
+  unit: ['unit', 'base unit', 'uom', 'unit of measure', 'measure'],
   costPrice: ['cost', 'cost price', 'unit cost', 'buying price', 'purchase price', 'cogs'],
   sellingPrice: [
     'selling price',
@@ -106,6 +140,10 @@ const HEADER_ALIASES: Record<ImportTargetField, string[]> = {
     'selling',
   ],
   wholesalePrice: ['wholesale', 'wholesale price', 'bulk price', 'trade price'],
+  packUnit: ['pack unit', 'secondary unit', 'packaging unit', 'carton unit', 'bulk unit'],
+  packConversion: ['pack conversion', 'conversion factor', 'units per pack', 'pack size', 'qty per pack'],
+  packSellingPrice: ['pack selling price', 'pack price', 'carton price', 'box price'],
+  packBarcode: ['pack barcode', 'secondary barcode', 'carton barcode', 'box barcode'],
   taxCategory: ['tax', 'tax category', 'tax type', 'vat', 'tax status'],
   minimumStock: [
     'minimum stock',
@@ -335,6 +373,37 @@ function parseStatusValue(raw: string): { value: ProductStatus; valid: boolean }
   return { value: 'active', valid: false };
 }
 
+function parseItemTypeValue(raw: string): { value: ItemClassification; valid: boolean } {
+  const norm = raw.trim().toLowerCase().replace(/[\s-]+/g, '_');
+  if (!norm || norm === 'sellable' || norm === 'sellable_product' || norm === 'retail') {
+    return { value: 'sellable', valid: true };
+  }
+  if (norm === 'raw_material' || norm === 'raw' || norm === 'ingredient') {
+    return { value: 'raw_material', valid: true };
+  }
+  if (norm === 'consumable' || norm === 'internal' || norm === 'supply') {
+    return { value: 'consumable', valid: true };
+  }
+  if (norm === 'packaging' || norm === 'packaging_material' || norm === 'package') {
+    return { value: 'packaging', valid: true };
+  }
+  if (norm === 'component' || norm === 'assembly_component' || norm === 'part') {
+    return { value: 'component', valid: true };
+  }
+  if (norm === 'service' || norm === 'non_physical') {
+    return { value: 'service', valid: true };
+  }
+  return { value: 'sellable', valid: false };
+}
+
+function parseOptionalBoolean(raw: string): boolean | undefined {
+  const norm = raw.trim().toLowerCase();
+  if (!norm) return undefined;
+  if (['true', 'yes', '1', 'y'].includes(norm)) return true;
+  if (['false', 'no', '0', 'n'].includes(norm)) return false;
+  return undefined;
+}
+
 export function evaluateImportRows(params: {
   rows: string[][];
   mapping: ColumnMapping;
@@ -385,10 +454,34 @@ export function evaluateImportRows(params: {
     const barcode = getCell('barcode');
     const categoryName = getCell('category');
     const brand = getCell('brand');
-    const unit = getCell('unit') || 'pcs';
+    const itemTypeStr = getCell('itemType');
+    const parsedItemType = parseItemTypeValue(itemTypeStr);
+    if (itemTypeStr && !parsedItemType.valid) {
+      warnings.push(`Unrecognized Item Type "${itemTypeStr}", defaulted to sellable.`);
+    }
+    const itemType = parsedItemType.value;
+    const defaults = getProductCapabilityDefaults(itemType);
+
+    const canSellParsed = parseOptionalBoolean(getCell('canSell'));
+    const trackInvParsed = parseOptionalBoolean(getCell('trackInventory'));
+    const canSell = canSellParsed !== undefined ? canSellParsed : defaults.canSell;
+    const trackInventory =
+      itemType === 'service'
+        ? Boolean(trackInvParsed ?? false)
+        : trackInvParsed !== undefined
+          ? trackInvParsed
+          : defaults.trackInventory;
+
+    const rawUnit = getCell('unit') || 'PCS';
+    const baseUnit = normalizeUomCode(rawUnit, 'PCS');
+    const unit = baseUnit;
     const costStr = getCell('costPrice');
     const sellStr = getCell('sellingPrice');
     const wholesaleStr = getCell('wholesalePrice');
+    const packUnit = getCell('packUnit');
+    const packConversionStr = getCell('packConversion');
+    const packSellingStr = getCell('packSellingPrice');
+    const packBarcode = getCell('packBarcode');
     const taxStr = getCell('taxCategory');
     const minStockStr = getCell('minimumStock');
     const initStockStr = getCell('initialStock');
@@ -406,8 +499,9 @@ export function evaluateImportRows(params: {
     if (sku) seenSkusInFile.add(sku);
 
     if (barcode.length > 64) errors.push('Barcode exceeds 64 characters.');
+    if (packBarcode.length > 64) errors.push('Pack Barcode exceeds 64 characters.');
     if (brand.length > 100) errors.push('Brand exceeds 100 characters.');
-    if (unit.length > 40) errors.push('Unit exceeds 40 characters.');
+    if (unit.length > 24) errors.push('Base Unit exceeds 24 characters.');
     if (description.length > 600) errors.push('Description exceeds 600 characters.');
     let safeImageUrl: string | undefined;
     if (imageUrl) {
@@ -435,7 +529,9 @@ export function evaluateImportRows(params: {
 
     let sellingPrice = 0;
     if (!sellStr) {
-      errors.push('Selling Price is required.');
+      if (canSell) {
+        errors.push('Selling Price is required for sellable items.');
+      }
     } else {
       const parsedSell = parseNumericPriceInput(sellStr);
       if (parsedSell === null || parsedSell < 0) {
@@ -455,6 +551,52 @@ export function evaluateImportRows(params: {
       }
     }
 
+    let units: ProductUnitConfig[] | undefined;
+    if (packUnit) {
+      const packCode = normalizeUomCode(packUnit);
+      const factor = Number(packConversionStr || '0');
+      if (!Number.isFinite(factor) || factor <= 0) {
+        errors.push(`Pack Conversion Factor must be > 0 when Pack Unit "${packUnit}" is set.`);
+      } else {
+        const parsedPackSell = packSellingStr
+          ? parseNumericPriceInput(packSellingStr)
+          : roundStockQty(sellingPrice * factor, 2);
+        if (parsedPackSell === null || parsedPackSell < 0) {
+          errors.push(`Invalid Pack Selling Price "${packSellingStr}".`);
+        } else {
+          units = [
+            {
+              unitCode: baseUnit,
+              unitName: baseUnit,
+              conversionFactor: 1,
+              sellingPriceMinor: toMinorUnits(sellingPrice),
+              wholesalePriceMinor,
+              minSellQty: 1,
+              barcode: barcode || undefined,
+              allowSelling: canSell,
+              allowPurchasing: defaults.canPurchase,
+              isDefaultSelling: true,
+              isDefaultPurchase: true,
+              isActive: true,
+            },
+            {
+              unitCode: packCode,
+              unitName: packUnit.trim(),
+              conversionFactor: roundStockQty(factor, 4),
+              sellingPriceMinor: toMinorUnits(parsedPackSell),
+              minSellQty: 1,
+              barcode: packBarcode || undefined,
+              allowSelling: canSell,
+              allowPurchasing: defaults.canPurchase,
+              isDefaultSelling: false,
+              isDefaultPurchase: false,
+              isActive: true,
+            },
+          ];
+        }
+      }
+    }
+
     const parsedTax = parseTaxCategory(taxStr);
     if (taxStr && !parsedTax.valid) {
       warnings.push(`Unrecognized tax "${taxStr}", defaulted to System Settings.`);
@@ -467,7 +609,7 @@ export function evaluateImportRows(params: {
       if (!Number.isFinite(parsedMin) || parsedMin < 0) {
         errors.push(`Invalid Minimum Stock "${minStockStr}".`);
       } else {
-        minimumStock = Math.round(parsedMin);
+        minimumStock = roundStockQty(parsedMin);
       }
     }
 
@@ -477,7 +619,7 @@ export function evaluateImportRows(params: {
       if (!Number.isFinite(parsedInit) || parsedInit < 0) {
         errors.push(`Invalid Initial Stock "${initStockStr}".`);
       } else {
-        initialStock = Math.round(parsedInit);
+        initialStock = roundStockQty(parsedInit);
       }
     }
 
@@ -527,7 +669,12 @@ export function evaluateImportRows(params: {
               categoryName: categoryName || undefined,
               existingCategoryId: matchedCategory?.categoryId,
               brand: brand || undefined,
+              itemType,
+              canSell,
+              trackInventory,
+              baseUnit,
               unit,
+              units,
               costPriceMinor: toMinorUnits(costPrice),
               sellingPriceMinor: toMinorUnits(sellingPrice),
               wholesalePriceMinor,
@@ -552,13 +699,20 @@ export function evaluateImportRows(params: {
 const TEMPLATE_HEADERS = [
   'Product Name',
   'SKU',
+  'Item Type',
+  'Can Sell',
+  'Track Inventory',
   'Barcode',
   'Category',
   'Brand',
-  'Unit',
+  'Base Unit',
   'Cost Price',
   'Selling Price',
   'Wholesale Price',
+  'Pack Unit',
+  'Pack Conversion',
+  'Pack Selling Price',
+  'Pack Barcode',
   'Tax Category',
   'Minimum Stock',
   'Initial Stock',
@@ -568,35 +722,95 @@ const TEMPLATE_HEADERS = [
 
 const TEMPLATE_SAMPLE_ROWS = [
   [
-    'Sparkling Mineral Water 500ml',
+    'Bottled Mineral Water 500ml',
     'BEV-WATER-500',
+    'sellable',
+    'true',
+    'true',
     '5449000000996',
     'Beverages',
     'AquaPure',
-    'btl',
-    '3.50',
-    '6.00',
-    '5.25',
+    'BTL',
+    '1.80',
+    '3.00',
+    '2.75',
+    'PACK',
+    '6',
+    '16.00',
+    '5449000000997',
     'standard',
     '24',
     '120',
-    'Chilled 500ml sparkling spring water bottle',
+    '500ml spring water sold by bottle or 6-bottle pack',
     'active',
   ],
   [
-    'Whole Grain Oats 1kg',
-    'PAN-OATS-1KG',
-    '5901234123457',
-    'Pantry',
-    'HarvestMill',
-    'pack',
-    '18.00',
-    '26.50',
-    '24.00',
+    'Granulated Sugar',
+    'RAW-SUGAR-KG',
+    'raw_material',
+    'false',
+    'true',
+    '',
+    'Raw Materials',
+    'SweetCane',
+    'KG',
+    '14.00',
+    '0.00',
+    '',
+    'BAG',
+    '50',
+    '0.00',
+    '',
     'exempt',
-    '10',
-    '45',
-    'Rolled whole grain oats in 1kg pouch',
+    '25',
+    '150.5',
+    'Bulk granulated sugar in 50kg bags for recipes & production',
+    'active',
+  ],
+  [
+    'Shopping Bags Medium',
+    'PKG-BAG-MED',
+    'consumable',
+    'false',
+    'true',
+    '',
+    'Supplies',
+    'EcoWrap',
+    'PCS',
+    '0.45',
+    '0.00',
+    '',
+    'PACK',
+    '100',
+    '0.00',
+    '',
+    'exempt',
+    '100',
+    '500',
+    'Internal POS carrier bags (non-sellable)',
+    'active',
+  ],
+  [
+    'POS Setup & Calibration',
+    'SRV-CALIB-01',
+    'service',
+    'true',
+    'false',
+    '',
+    'Services',
+    '',
+    'UNIT',
+    '0.00',
+    '120.00',
+    '',
+    '',
+    '',
+    '',
+    '',
+    'standard',
+    '0',
+    '0',
+    'Non-physical technical service billed via POS',
     'active',
   ],
 ];
@@ -619,38 +833,53 @@ export async function downloadProductImportXlsxTemplate(): Promise<void> {
     {
       sheet: 'Products',
       columns: [
-        { width: 30 },
+        { width: 28 },
         { width: 16 },
+        { width: 14 },
+        { width: 10 },
+        { width: 14 },
         { width: 16 },
         { width: 16 },
         { width: 14 },
-        { width: 8 },
+        { width: 10 },
         { width: 12 },
         { width: 13 },
         { width: 15 },
+        { width: 12 },
+        { width: 16 },
+        { width: 16 },
+        { width: 16 },
         { width: 14 },
         { width: 14 },
         { width: 13 },
-        { width: 36 },
+        { width: 38 },
         { width: 10 },
       ],
       data: toExcelStringData([TEMPLATE_HEADERS, ...TEMPLATE_SAMPLE_ROWS]),
     },
     {
       sheet: 'Instructions',
-      columns: [{ width: 18 }, { width: 10 }, { width: 68 }],
+      columns: [{ width: 20 }, { width: 10 }, { width: 72 }],
       data: toExcelStringData([
         ['Field', 'Required', 'Accepted Values & Notes'],
         ['Product Name', 'Yes', '1 to 180 characters'],
         ['SKU', 'Yes', 'Unique code, auto-uppercased, max 64 characters'],
-        ['Selling Price', 'Yes', 'Non-negative decimal number in organization currency'],
-        ['Cost Price', 'No', 'Non-negative decimal number (defaults to 0.00)'],
+        ['Item Type', 'No', 'sellable, raw_material, consumable, packaging, component, or service (default sellable)'],
+        ['Can Sell', 'No', 'true/false override for POS checkout visibility'],
+        ['Track Inventory', 'No', 'true/false inventory ledger tracking (false for physical services)'],
+        ['Base Unit', 'No', 'Base stock unit code e.g. PCS, BTL, KG, G, LTR, ML, M, TAB (default PCS)'],
+        ['Selling Price', 'Conditional', 'Required for sellable items; 0 allowed for raw materials/consumables'],
+        ['Cost Price', 'No', 'Non-negative decimal number in base unit (defaults to 0.00)'],
         ['Wholesale Price', 'No', 'Optional non-negative decimal price'],
-        ['Barcode', 'No', 'EAN-13, UPC-A, or Code 128 code (format column as Text to keep leading zeros)'],
+        ['Pack Unit', 'No', 'Optional secondary selling/purchase unit e.g. PACK, CTN, BOX, BAG'],
+        ['Pack Conversion', 'No', 'Base units inside 1 pack unit (e.g. 6, 24, 50)'],
+        ['Pack Selling Price', 'No', 'Price for 1 pack unit'],
+        ['Pack Barcode', 'No', 'Dedicated barcode that auto-selects this pack unit at POS checkout'],
+        ['Barcode', 'No', 'Base unit EAN-13, UPC-A, or Code 128 code (format column as Text)'],
         ['Category', 'No', 'Matches existing category name or creates a new category if enabled'],
         ['Tax Category', 'No', 'standard, exempt, or zero (defaults to standard)'],
-        ['Minimum Stock', 'No', 'Non-negative whole number reorder threshold (defaults to 5)'],
-        ['Initial Stock', 'No', 'Opening quantity added to the selected active branch'],
+        ['Minimum Stock', 'No', 'Reorder threshold in base unit (supports decimals e.g. 2.5 KG)'],
+        ['Initial Stock', 'No', 'Opening quantity in base unit added to selected active branch'],
         ['Status', 'No', 'active or archived (defaults to active)'],
       ]),
     },

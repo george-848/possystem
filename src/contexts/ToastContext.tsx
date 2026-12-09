@@ -35,7 +35,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={{ notify }}>
       {children}
-      <div className="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
+      <div className="no-print fixed bottom-4 right-4 z-[80] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none">
         <AnimatePresence initial={false}>
           {toasts.map((t) => (
             <motion.div

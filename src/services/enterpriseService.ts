@@ -15,9 +15,17 @@ import {
 import { buildPendingJournalSpecs } from '../lib/accountingSync';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { calculateEmployeePayrollBreakdown, summarizePayrollLines } from '../lib/ghanaPayroll';
+import {
+  computeBomComponentBaseQty,
+  computeWeightedAverageCostMinor,
+  normalizeUomCode,
+  roundCurrencyMinor,
+  roundStockQty,
+} from '../lib/inventoryEngineMath';
 import type {
   AccountingAccount,
   BomComponent,
+  BomWorkflowType,
   CrmLead,
   CrmLeadStage,
   CrmQuoteItem,
@@ -35,6 +43,8 @@ import type {
   PayrollRun,
   PayrollRunLine,
   Product,
+  ProductionRun,
+  ProductionRunStatus,
   Purchase,
   Sale,
   StocktakeItem,
@@ -46,6 +56,7 @@ import type {
   WebhookEventType,
 } from '../types/pos';
 import { cleanOptional, makeId, recordAuditLog } from './auditService';
+import { applyStockLedgerMutationsInTx, type LedgerMutationInput } from './inventoryEngine';
 
 // ============================================================================
 // 1. Batch & Expiry Tracking (FEFO)
@@ -1155,6 +1166,11 @@ export async function createManufacturingBom(params: {
   outputProductId: string;
   outputProductName: string;
   outputSku?: string;
+  outputUnitCode?: string;
+  workflowType?: BomWorkflowType;
+  version?: number;
+  effectiveDate?: string;
+  isDefault?: boolean;
   batchYieldQuantity: number;
   overheadCostMinor: number;
   components: BomComponent[];
@@ -1163,13 +1179,29 @@ export async function createManufacturingBom(params: {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Authentication required.');
   const bomId = makeId('bom');
-  const yieldQty = Math.max(1, Math.round(params.batchYieldQuantity));
-  const rawCost = params.components.reduce(
-    (sum, c) => sum + c.quantityPerUnit * c.unitCostMinor,
+  const yieldQty = Math.max(0.0001, roundStockQty(params.batchYieldQuantity || 1));
+  const sanitizedComponents: BomComponent[] = params.components.map((c) =>
+    cleanOptional({
+      productId: c.productId,
+      productName: c.productName.trim().slice(0, 160),
+      sku: c.sku?.trim() || undefined,
+      unitCode: c.unitCode ? normalizeUomCode(c.unitCode) : undefined,
+      conversionFactor:
+        c.conversionFactor && c.conversionFactor > 0
+          ? roundStockQty(c.conversionFactor)
+          : 1,
+      quantityPerUnit: Math.max(0.0001, roundStockQty(c.quantityPerUnit)),
+      unitCostMinor: Math.max(0, roundCurrencyMinor(c.unitCostMinor)),
+      isOptional: Boolean(c.isOptional),
+    }) as BomComponent
+  );
+  const rawCost = sanitizedComponents.reduce(
+    (sum, c) =>
+      sum + Math.round(computeBomComponentBaseQty(c, 1) * c.unitCostMinor),
     0
   );
   const estimatedUnitCostMinor = Math.round(
-    (rawCost + Math.max(0, params.overheadCostMinor)) / yieldQty
+    (rawCost + Math.max(0, roundCurrencyMinor(params.overheadCostMinor))) / yieldQty
   );
 
   try {
@@ -1179,13 +1211,20 @@ export async function createManufacturingBom(params: {
         bomId,
         organizationId: params.organizationId,
         outputProductId: params.outputProductId,
-        outputProductName: params.outputProductName,
-        outputSku: params.outputSku,
+        outputProductName: params.outputProductName.trim().slice(0, 160),
+        outputSku: params.outputSku?.trim() || undefined,
+        outputUnitCode: params.outputUnitCode
+          ? normalizeUomCode(params.outputUnitCode)
+          : undefined,
+        workflowType: params.workflowType || 'production_bom',
+        version: Math.max(1, Math.round(params.version || 1)),
+        effectiveDate: params.effectiveDate?.trim() || undefined,
+        isDefault: params.isDefault ?? true,
         batchYieldQuantity: yieldQty,
-        overheadCostMinor: Math.max(0, Math.round(params.overheadCostMinor)),
-        components: params.components,
+        overheadCostMinor: Math.max(0, roundCurrencyMinor(params.overheadCostMinor)),
+        components: sanitizedComponents,
         estimatedUnitCostMinor,
-        notes: params.notes?.trim() || undefined,
+        notes: params.notes?.trim().slice(0, 500) || undefined,
         status: 'active',
         createdBy: uid,
         createdAt: serverTimestamp(),
@@ -1198,11 +1237,379 @@ export async function createManufacturingBom(params: {
   }
 }
 
+export async function updateManufacturingBom(
+  bomId: string,
+  updates: {
+    outputUnitCode?: string;
+    workflowType?: BomWorkflowType;
+    version?: number;
+    effectiveDate?: string;
+    isDefault?: boolean;
+    batchYieldQuantity: number;
+    overheadCostMinor: number;
+    components: BomComponent[];
+    notes?: string;
+    status?: 'active' | 'inactive';
+  }
+): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  const yieldQty = Math.max(0.0001, roundStockQty(updates.batchYieldQuantity || 1));
+  const sanitizedComponents: BomComponent[] = updates.components.map((c) =>
+    cleanOptional({
+      productId: c.productId,
+      productName: c.productName.trim().slice(0, 160),
+      sku: c.sku?.trim() || undefined,
+      unitCode: c.unitCode ? normalizeUomCode(c.unitCode) : undefined,
+      conversionFactor:
+        c.conversionFactor && c.conversionFactor > 0
+          ? roundStockQty(c.conversionFactor)
+          : 1,
+      quantityPerUnit: Math.max(0.0001, roundStockQty(c.quantityPerUnit)),
+      unitCostMinor: Math.max(0, roundCurrencyMinor(c.unitCostMinor)),
+      isOptional: Boolean(c.isOptional),
+    }) as BomComponent
+  );
+  const rawCost = sanitizedComponents.reduce(
+    (sum, c) =>
+      sum + Math.round(computeBomComponentBaseQty(c, 1) * c.unitCostMinor),
+    0
+  );
+  const estimatedUnitCostMinor = Math.round(
+    (rawCost + Math.max(0, roundCurrencyMinor(updates.overheadCostMinor))) / yieldQty
+  );
+
+  try {
+    await updateDoc(
+      doc(db, 'manufacturingBoms', bomId),
+      cleanOptional({
+        outputUnitCode: updates.outputUnitCode
+          ? normalizeUomCode(updates.outputUnitCode)
+          : undefined,
+        workflowType: updates.workflowType || 'production_bom',
+        version: updates.version ? Math.max(1, Math.round(updates.version)) : undefined,
+        effectiveDate: updates.effectiveDate?.trim() || undefined,
+        isDefault: updates.isDefault,
+        batchYieldQuantity: yieldQty,
+        overheadCostMinor: Math.max(0, roundCurrencyMinor(updates.overheadCostMinor)),
+        components: sanitizedComponents,
+        estimatedUnitCostMinor,
+        notes: updates.notes?.trim().slice(0, 500) || undefined,
+        status: updates.status || 'active',
+        updatedAt: serverTimestamp(),
+      })
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `manufacturingBoms/${bomId}`);
+  }
+}
+
+export async function createProductionOrder(params: {
+  organizationId: string;
+  branchId: string;
+  bomId: string;
+  batchesCount: number;
+  initialStatus?: Extract<ProductionRunStatus, 'draft' | 'pending_approval' | 'approved' | 'planned' | 'in_progress'>;
+  batchNumber?: string;
+  expiryDate?: string;
+  notes?: string;
+}): Promise<string> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+
+  const runId = makeId('run');
+  const runNumber = `PRD-${Date.now().toString(36).toUpperCase()}`;
+  const multiplier = Math.max(0.0001, roundStockQty(params.batchesCount || 1));
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const bomSnap = await tx.get(doc(db, 'manufacturingBoms', params.bomId));
+      if (!bomSnap.exists()) throw new Error('Bill of Materials recipe not found.');
+      const bom = bomSnap.data();
+
+      const materialCostMinor = (bom.components as BomComponent[]).reduce(
+        (sum, c) =>
+          sum + Math.round(computeBomComponentBaseQty(c, multiplier) * (c.unitCostMinor || 0)),
+        0
+      );
+      const overheadCostMinor = Math.round((bom.overheadCostMinor || 0) * multiplier);
+      const plannedQuantity = roundStockQty((bom.batchYieldQuantity || 1) * multiplier);
+
+      tx.set(
+        doc(db, 'productionRuns', runId),
+        cleanOptional({
+          runId,
+          runNumber,
+          organizationId: params.organizationId,
+          branchId: params.branchId,
+          bomId: params.bomId,
+          outputProductId: bom.outputProductId,
+          outputProductName: bom.outputProductName,
+          plannedQuantity,
+          quantityProduced: 0,
+          wastageQuantity: 0,
+          unitCode: bom.outputUnitCode || undefined,
+          materialCostMinor,
+          overheadCostMinor,
+          totalCostMinor: materialCostMinor + overheadCostMinor,
+          batchNumber: params.batchNumber?.trim() || undefined,
+          expiryDate: params.expiryDate?.trim() || undefined,
+          notes: params.notes?.trim().slice(0, 400) || undefined,
+          status: params.initialStatus || 'planned',
+          performedBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
+    });
+
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      branchId: params.branchId,
+      action: 'manufacturing.order_create',
+      resourceType: 'productionRun',
+      resourceId: runId,
+      details: `Created production order ${runNumber} (${params.initialStatus || 'planned'})`,
+    });
+    return runId;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, `productionRuns/${runId}`);
+  }
+}
+
+export async function transitionProductionOrderStatus(params: {
+  runId: string;
+  organizationId: string;
+  targetStatus: ProductionRunStatus;
+  actualOutputQuantity?: number;
+  wastageQuantity?: number;
+  batchNumber?: string;
+  expiryDate?: string;
+  notes?: string;
+}): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const runRef = doc(db, 'productionRuns', params.runId);
+      const runSnap = await tx.get(runRef);
+      if (!runSnap.exists()) throw new Error('Production order not found.');
+      const run = runSnap.data() as ProductionRun;
+      if (run.status === 'completed' || run.status === 'cancelled') {
+        throw new Error(`Production order is already ${run.status}.`);
+      }
+
+      if (params.targetStatus !== 'completed') {
+        tx.update(
+          runRef,
+          cleanOptional({
+            status: params.targetStatus,
+            approvedBy:
+              params.targetStatus === 'approved' ? uid : run.approvedBy,
+            notes: params.notes?.trim().slice(0, 400) || run.notes,
+            updatedAt: serverTimestamp(),
+          })
+        );
+        return;
+      }
+
+      const bomSnap = await tx.get(doc(db, 'manufacturingBoms', run.bomId));
+      if (!bomSnap.exists()) throw new Error('Bill of Materials recipe not found.');
+      const bom = bomSnap.data();
+
+      const orgSnap = await tx.get(doc(db, 'organizations', params.organizationId));
+      const allowNegative = orgSnap.exists()
+        ? Boolean(orgSnap.data().allowNegativeInventory)
+        : false;
+
+      const bomYield = Math.max(0.0001, roundStockQty(Number(bom.batchYieldQuantity || 1)));
+      const plannedQty = Math.max(
+        0.0001,
+        roundStockQty(Number(run.plannedQuantity || run.quantityProduced || bomYield))
+      );
+      const actualProduced =
+        params.actualOutputQuantity !== undefined && params.actualOutputQuantity > 0
+          ? roundStockQty(params.actualOutputQuantity)
+          : plannedQty;
+      const wastageQty =
+        params.wastageQuantity !== undefined && params.wastageQuantity > 0
+          ? roundStockQty(params.wastageQuantity)
+          : 0;
+
+      const ratio = (actualProduced + wastageQty) / bomYield;
+      const components = (bom.components as BomComponent[]) || [];
+      const productIds = Array.from(
+        new Set([bom.outputProductId, ...components.map((c) => c.productId)])
+      );
+
+      const invSnaps = await Promise.all(
+        productIds.map((pid) =>
+          tx.get(doc(db, 'branchInventory', `${run.branchId}_${pid}`))
+        )
+      );
+      const prodSnaps = await Promise.all(
+        productIds.map((pid) => tx.get(doc(db, 'products', pid)))
+      );
+
+      const invSnapByKey = new Map<string, (typeof invSnaps)[number]>();
+      const prodSnapById = new Map<string, (typeof prodSnaps)[number]>();
+      productIds.forEach((pid, idx) => {
+        invSnapByKey.set(`${run.branchId}_${pid}`, invSnaps[idx]);
+        prodSnapById.set(pid, prodSnaps[idx]);
+      });
+
+      const mutations: LedgerMutationInput[] = [];
+      let materialCostMinor = 0;
+
+      for (const comp of components) {
+        const compProdSnap = prodSnapById.get(comp.productId);
+        const compProd = compProdSnap?.exists()
+          ? (compProdSnap.data() as Product)
+          : null;
+        const compInvSnap = invSnapByKey.get(`${run.branchId}_${comp.productId}`);
+        const neededBase = computeBomComponentBaseQty(comp, ratio);
+        const compUnitCost = Number(
+          compInvSnap?.data()?.costPriceMinor ??
+            compProd?.costPriceMinor ??
+            comp.unitCostMinor ??
+            0
+        );
+        materialCostMinor += Math.round(neededBase * compUnitCost);
+
+        mutations.push({
+          branchId: run.branchId,
+          productId: comp.productId,
+          productName: comp.productName,
+          movementType: 'production_consumption',
+          baseDelta: -neededBase,
+          enteredQuantity: roundStockQty(comp.quantityPerUnit * ratio),
+          enteredUnit: comp.unitCode || compProd?.baseUnit || compProd?.unit || 'PCS',
+          baseUnit: compProd?.baseUnit || compProd?.unit || 'PCS',
+          conversionFactor: comp.conversionFactor || 1,
+          unitCostMinor: compUnitCost,
+          referenceType: 'production_run',
+          referenceId: run.runId,
+          referenceNumber: run.runNumber,
+          reason: `Consumed in production order ${run.runNumber}`,
+        });
+      }
+
+      const overheadCostMinor = Math.round((bom.overheadCostMinor || 0) * ratio);
+      const totalCostMinor = materialCostMinor + overheadCostMinor;
+      const unitCostProduced = Math.max(0, Math.round(totalCostMinor / Math.max(0.0001, actualProduced)));
+
+      const outProdSnap = prodSnapById.get(bom.outputProductId);
+      const outProd = outProdSnap?.exists() ? (outProdSnap.data() as Product) : null;
+      const outInvSnap = invSnapByKey.get(`${run.branchId}_${bom.outputProductId}`);
+      const prevOutQty = outInvSnap?.exists()
+        ? Number(outInvSnap.data()?.quantityAvailable || 0)
+        : 0;
+      const prevOutCost = outInvSnap?.exists()
+        ? Number(outInvSnap.data()?.costPriceMinor || outProd?.costPriceMinor || 0)
+        : Number(outProd?.costPriceMinor || 0);
+      const newAvgCostMinor = computeWeightedAverageCostMinor({
+        existingQty: Math.max(0, prevOutQty),
+        existingUnitCostMinor: prevOutCost,
+        receivedBaseQty: actualProduced,
+        totalReceivedCostMinor: totalCostMinor,
+      });
+
+      mutations.push({
+        branchId: run.branchId,
+        productId: bom.outputProductId,
+        productName: bom.outputProductName,
+        movementType: 'production_output',
+        baseDelta: actualProduced,
+        enteredQuantity: actualProduced,
+        enteredUnit: bom.outputUnitCode || outProd?.baseUnit || outProd?.unit || 'PCS',
+        baseUnit: outProd?.baseUnit || outProd?.unit || 'PCS',
+        conversionFactor: 1,
+        unitCostMinor: unitCostProduced,
+        overrideCostPriceMinor: newAvgCostMinor,
+        overrideReorderLevel: outProd?.minimumStock ?? 5,
+        overrideSellingPriceMinor:
+          outInvSnap?.data()?.sellingPriceMinor ??
+          outProd?.sellingPriceMinor ??
+          Math.round(unitCostProduced * 1.3),
+        referenceType: 'production_run',
+        referenceId: run.runId,
+        referenceNumber: run.runNumber,
+        reason: `Produced in order ${run.runNumber}${wastageQty > 0 ? ` (wastage: ${wastageQty})` : ''}`,
+      });
+
+      applyStockLedgerMutationsInTx({
+        tx,
+        organizationId: params.organizationId,
+        performedBy: uid,
+        allowNegativeInventory: allowNegative,
+        invSnapByKey,
+        prodSnapById,
+        mutations,
+      });
+
+      const batchNum = params.batchNumber?.trim() || run.batchNumber;
+      const expiryDt = params.expiryDate?.trim() || run.expiryDate;
+      if (batchNum && expiryDt) {
+        const batId = makeId('bat');
+        tx.set(
+          doc(db, 'stockBatches', batId),
+          cleanOptional({
+            batchId: batId,
+            organizationId: params.organizationId,
+            branchId: run.branchId,
+            productId: bom.outputProductId,
+            productName: bom.outputProductName,
+            sku: bom.outputSku,
+            batchNumber: batchNum,
+            expiryDate: expiryDt,
+            quantityInitial: actualProduced,
+            quantityRemaining: actualProduced,
+            costPriceMinor: unitCostProduced,
+            notes: `Produced in order ${run.runNumber}`,
+            status: 'active',
+            createdBy: uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          })
+        );
+      }
+
+      tx.update(
+        runRef,
+        cleanOptional({
+          status: 'completed',
+          quantityProduced: actualProduced,
+          wastageQuantity: wastageQty,
+          materialCostMinor,
+          overheadCostMinor,
+          totalCostMinor,
+          batchNumber: batchNum || undefined,
+          expiryDate: expiryDt || undefined,
+          notes: params.notes?.trim().slice(0, 400) || run.notes,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    });
+
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      action: `manufacturing.order_${params.targetStatus}`,
+      resourceType: 'productionRun',
+      resourceId: params.runId,
+      details: `Transitioned production order ${params.runId} to ${params.targetStatus}`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `productionRuns/${params.runId}`);
+  }
+}
+
 export async function executeProductionRun(params: {
   organizationId: string;
   branchId: string;
   bomId: string;
   batchesCount: number;
+  wastageQuantity?: number;
   batchNumber?: string;
   expiryDate?: string;
 }): Promise<string> {
@@ -1211,7 +1618,7 @@ export async function executeProductionRun(params: {
 
   const runId = makeId('run');
   const runNumber = `PRD-${Date.now().toString(36).toUpperCase()}`;
-  const multiplier = Math.max(1, Math.round(params.batchesCount));
+  const multiplier = Math.max(0.0001, roundStockQty(params.batchesCount || 1));
 
   try {
     await runTransaction(db, async (tx) => {
@@ -1225,120 +1632,122 @@ export async function executeProductionRun(params: {
         ? Boolean(orgSnap.data().allowNegativeInventory)
         : false;
 
-      const outputInvId = `${params.branchId}_${bom.outputProductId}`;
-      const outputInvRef = doc(db, 'branchInventory', outputInvId);
-      const outputProdRef = doc(db, 'products', bom.outputProductId);
-
-      const componentSnaps = await Promise.all(
-        (bom.components as BomComponent[]).map(async (comp) => {
-          const invId = `${params.branchId}_${comp.productId}`;
-          const ref = doc(db, 'branchInventory', invId);
-          const snap = await tx.get(ref);
-          return { comp, ref, snap };
-        })
+      const components = (bom.components as BomComponent[]) || [];
+      const productIds = Array.from(
+        new Set([bom.outputProductId, ...components.map((c) => c.productId)])
       );
-      const [outputInvSnap, outputProdSnap] = await Promise.all([
-        tx.get(outputInvRef),
-        tx.get(outputProdRef),
-      ]);
+      const invSnaps = await Promise.all(
+        productIds.map((pid) =>
+          tx.get(doc(db, 'branchInventory', `${params.branchId}_${pid}`))
+        )
+      );
+      const prodSnaps = await Promise.all(
+        productIds.map((pid) => tx.get(doc(db, 'products', pid)))
+      );
 
+      const invSnapByKey = new Map<string, (typeof invSnaps)[number]>();
+      const prodSnapById = new Map<string, (typeof prodSnaps)[number]>();
+      productIds.forEach((pid, idx) => {
+        invSnapByKey.set(`${params.branchId}_${pid}`, invSnaps[idx]);
+        prodSnapById.set(pid, prodSnaps[idx]);
+      });
+
+      const mutations: LedgerMutationInput[] = [];
       let materialCostMinor = 0;
-      for (const entry of componentSnaps) {
-        const needed = Math.round(entry.comp.quantityPerUnit * multiplier);
-        const prevQty = entry.snap.exists()
-          ? Number(entry.snap.data().quantityAvailable || 0)
-          : 0;
-        const newQty = prevQty - needed;
-        if (!allowNegative && newQty < 0) {
-          throw new Error(
-            `Insufficient raw material "${entry.comp.productName}". Need ${needed}, available ${prevQty}.`
-          );
-        }
-        materialCostMinor += needed * entry.comp.unitCostMinor;
 
-        if (entry.snap.exists()) {
-          tx.update(entry.ref, {
-            quantityAvailable: newQty,
-            updatedAt: serverTimestamp(),
-          });
-        } else {
-          tx.set(entry.ref, {
-            inventoryId: `${params.branchId}_${entry.comp.productId}`,
-            organizationId: params.organizationId,
-            branchId: params.branchId,
-            productId: entry.comp.productId,
-            quantityAvailable: newQty,
-            reorderLevel: 5,
-            costPriceMinor: entry.comp.unitCostMinor,
-            sellingPriceMinor: entry.comp.unitCostMinor,
-            updatedAt: serverTimestamp(),
-          });
-        }
+      for (const comp of components) {
+        const compProdSnap = prodSnapById.get(comp.productId);
+        const compProd = compProdSnap?.exists()
+          ? (compProdSnap.data() as Product)
+          : null;
+        const compInvSnap = invSnapByKey.get(`${params.branchId}_${comp.productId}`);
+        const neededBase = computeBomComponentBaseQty(comp, multiplier);
+        const compUnitCost = Number(
+          compInvSnap?.data()?.costPriceMinor ??
+            compProd?.costPriceMinor ??
+            comp.unitCostMinor ??
+            0
+        );
+        materialCostMinor += Math.round(neededBase * compUnitCost);
 
-        const movId = makeId('mov');
-        tx.set(doc(db, 'stockMovements', movId), {
-          movementId: movId,
-          organizationId: params.organizationId,
+        mutations.push({
           branchId: params.branchId,
-          productId: entry.comp.productId,
-          movementType: 'adjustment_reduce',
-          quantity: -needed,
-          previousQuantity: prevQty,
-          newQuantity: newQty,
+          productId: comp.productId,
+          productName: comp.productName,
+          movementType: 'production_consumption',
+          baseDelta: -neededBase,
+          enteredQuantity: roundStockQty(comp.quantityPerUnit * multiplier),
+          enteredUnit: comp.unitCode || compProd?.baseUnit || compProd?.unit || 'PCS',
+          baseUnit: compProd?.baseUnit || compProd?.unit || 'PCS',
+          conversionFactor: comp.conversionFactor || 1,
+          unitCostMinor: compUnitCost,
           referenceType: 'production_run',
           referenceId: runId,
+          referenceNumber: runNumber,
           reason: `Consumed in production run ${runNumber}`,
-          performedBy: uid,
-          createdAt: serverTimestamp(),
         });
       }
 
-      const quantityProduced = Math.max(1, Math.round(bom.batchYieldQuantity * multiplier));
+      const grossYield = roundStockQty((bom.batchYieldQuantity || 1) * multiplier);
+      const wastageQty =
+        params.wastageQuantity && params.wastageQuantity > 0
+          ? Math.min(grossYield, roundStockQty(params.wastageQuantity))
+          : 0;
+      const quantityProduced = Math.max(0.0001, roundStockQty(grossYield - wastageQty));
       const overheadCostMinor = Math.round((bom.overheadCostMinor || 0) * multiplier);
       const totalCostMinor = materialCostMinor + overheadCostMinor;
-      const unitCostProduced = Math.round(totalCostMinor / quantityProduced);
+      const unitCostProduced = Math.max(
+        0,
+        Math.round(totalCostMinor / Math.max(0.0001, quantityProduced))
+      );
 
-      const outPrevQty = outputInvSnap.exists()
-        ? Number(outputInvSnap.data().quantityAvailable || 0)
+      const outProdSnap = prodSnapById.get(bom.outputProductId);
+      const outProd = outProdSnap?.exists() ? (outProdSnap.data() as Product) : null;
+      const outInvSnap = invSnapByKey.get(`${params.branchId}_${bom.outputProductId}`);
+      const prevOutQty = outInvSnap?.exists()
+        ? Number(outInvSnap.data()?.quantityAvailable || 0)
         : 0;
-      const outNewQty = outPrevQty + quantityProduced;
-      const outProd = outputProdSnap.exists() ? (outputProdSnap.data() as Product) : null;
+      const prevOutCost = outInvSnap?.exists()
+        ? Number(outInvSnap.data()?.costPriceMinor || outProd?.costPriceMinor || 0)
+        : Number(outProd?.costPriceMinor || 0);
+      const newAvgCostMinor = computeWeightedAverageCostMinor({
+        existingQty: Math.max(0, prevOutQty),
+        existingUnitCostMinor: prevOutCost,
+        receivedBaseQty: quantityProduced,
+        totalReceivedCostMinor: totalCostMinor,
+      });
 
-      if (outputInvSnap.exists()) {
-        tx.update(outputInvRef, {
-          quantityAvailable: outNewQty,
-          costPriceMinor: unitCostProduced,
-          updatedAt: serverTimestamp(),
-        });
-      } else {
-        tx.set(outputInvRef, {
-          inventoryId: outputInvId,
-          organizationId: params.organizationId,
-          branchId: params.branchId,
-          productId: bom.outputProductId,
-          quantityAvailable: outNewQty,
-          reorderLevel: outProd?.minimumStock ?? 5,
-          costPriceMinor: unitCostProduced,
-          sellingPriceMinor: outProd?.sellingPriceMinor ?? Math.round(unitCostProduced * 1.3),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      const outMovId = makeId('mov');
-      tx.set(doc(db, 'stockMovements', outMovId), {
-        movementId: outMovId,
-        organizationId: params.organizationId,
+      mutations.push({
         branchId: params.branchId,
         productId: bom.outputProductId,
-        movementType: 'adjustment_add',
-        quantity: quantityProduced,
-        previousQuantity: outPrevQty,
-        newQuantity: outNewQty,
+        productName: bom.outputProductName,
+        movementType: 'production_output',
+        baseDelta: quantityProduced,
+        enteredQuantity: quantityProduced,
+        enteredUnit: bom.outputUnitCode || outProd?.baseUnit || outProd?.unit || 'PCS',
+        baseUnit: outProd?.baseUnit || outProd?.unit || 'PCS',
+        conversionFactor: 1,
+        unitCostMinor: unitCostProduced,
+        overrideCostPriceMinor: newAvgCostMinor,
+        overrideReorderLevel: outProd?.minimumStock ?? 5,
+        overrideSellingPriceMinor:
+          outInvSnap?.data()?.sellingPriceMinor ??
+          outProd?.sellingPriceMinor ??
+          Math.round(unitCostProduced * 1.3),
         referenceType: 'production_run',
         referenceId: runId,
-        reason: `Produced in run ${runNumber}`,
+        referenceNumber: runNumber,
+        reason: `Produced in run ${runNumber}${wastageQty > 0 ? ` (wastage: ${wastageQty})` : ''}`,
+      });
+
+      applyStockLedgerMutationsInTx({
+        tx,
+        organizationId: params.organizationId,
         performedBy: uid,
-        createdAt: serverTimestamp(),
+        allowNegativeInventory: allowNegative,
+        invSnapByKey,
+        prodSnapById,
+        mutations,
       });
 
       if (params.batchNumber?.trim() && params.expiryDate?.trim()) {
@@ -1376,7 +1785,10 @@ export async function executeProductionRun(params: {
           bomId: params.bomId,
           outputProductId: bom.outputProductId,
           outputProductName: bom.outputProductName,
+          plannedQuantity: grossYield,
           quantityProduced,
+          wastageQuantity: wastageQty,
+          unitCode: bom.outputUnitCode || undefined,
           materialCostMinor,
           overheadCostMinor,
           totalCostMinor,
@@ -1548,10 +1960,10 @@ export async function recordWebhookDelivery(params: {
 
 function summarizeStocktakeItems(rawItems: StocktakeItem[]) {
   const items = rawItems.slice(0, 300).map((it) => {
-    const expectedQty = Math.round(it.expectedQty || 0);
-    const countedQty = Math.max(0, Math.round(it.countedQty || 0));
-    const varianceQty = countedQty - expectedQty;
-    const unitCostMinor = Math.max(0, Math.round(it.unitCostMinor || 0));
+    const expectedQty = roundStockQty(it.expectedQty || 0);
+    const countedQty = Math.max(0, roundStockQty(it.countedQty || 0));
+    const varianceQty = roundStockQty(countedQty - expectedQty);
+    const unitCostMinor = Math.max(0, roundCurrencyMinor(it.unitCostMinor || 0));
     return cleanOptional({
       productId: it.productId,
       productName: it.productName.trim().slice(0, 180),
@@ -1561,15 +1973,15 @@ function summarizeStocktakeItems(rawItems: StocktakeItem[]) {
       countedQty,
       varianceQty,
       unitCostMinor,
-      varianceValueMinor: varianceQty * unitCostMinor,
+      varianceValueMinor: Math.round(varianceQty * unitCostMinor),
       lastScannedAt: it.lastScannedAt || undefined,
     }) as StocktakeItem;
   });
 
-  const totalExpectedQty = items.reduce((s, it) => s + it.expectedQty, 0);
-  const totalCountedQty = items.reduce((s, it) => s + it.countedQty, 0);
-  const totalVarianceQty = items.reduce((s, it) => s + it.varianceQty, 0);
-  const varianceValueMinor = items.reduce((s, it) => s + it.varianceValueMinor, 0);
+  const totalExpectedQty = roundStockQty(items.reduce((s, it) => s + it.expectedQty, 0));
+  const totalCountedQty = roundStockQty(items.reduce((s, it) => s + it.countedQty, 0));
+  const totalVarianceQty = roundStockQty(items.reduce((s, it) => s + it.varianceQty, 0));
+  const varianceValueMinor = Math.round(items.reduce((s, it) => s + it.varianceValueMinor, 0));
 
   return {
     items,
@@ -1711,12 +2123,14 @@ export async function decideStocktakeSession(params: {
         const invSnap = invSnaps[idx];
         const prodSnap = prodSnaps[idx];
         const prod = prodSnap.exists() ? (prodSnap.data() as Product) : null;
-        const prevQty = invSnap.exists() ? Number(invSnap.data().quantityAvailable || 0) : it.expectedQty;
-        const countedQty = Math.max(0, Math.round(it.countedQty || 0));
-        const varianceQty = countedQty - prevQty;
+        const prevQty = invSnap.exists()
+          ? roundStockQty(Number(invSnap.data().quantityAvailable || 0))
+          : roundStockQty(it.expectedQty || 0);
+        const countedQty = Math.max(0, roundStockQty(it.countedQty || 0));
+        const varianceQty = roundStockQty(countedQty - prevQty);
         const unitCost = invSnap.exists()
           ? Number(invSnap.data().costPriceMinor || it.unitCostMinor || 0)
-          : Math.max(0, Math.round(it.unitCostMinor || prod?.costPriceMinor || 0));
+          : Math.max(0, roundCurrencyMinor(it.unitCostMinor || prod?.costPriceMinor || 0));
 
         if (varianceQty !== 0 || !invSnap.exists()) {
           if (invSnap.exists()) {
@@ -1740,21 +2154,28 @@ export async function decideStocktakeSession(params: {
 
           if (varianceQty !== 0) {
             const movementId = makeId('mov');
-            tx.set(doc(db, 'stockMovements', movementId), {
-              movementId,
-              organizationId: params.organizationId,
-              branchId: params.branchId,
-              productId: it.productId,
-              movementType: 'stock_count',
-              quantity: varianceQty,
-              previousQuantity: prevQty,
-              newQuantity: countedQty,
-              referenceType: 'stocktake',
-              referenceId: params.stocktakeId,
-              reason: `Stocktake ${stkData.stocktakeNumber} cycle count adjustment`,
-              performedBy: uid,
-              createdAt: serverTimestamp(),
-            });
+            tx.set(
+              doc(db, 'stockMovements', movementId),
+              cleanOptional({
+                movementId,
+                organizationId: params.organizationId,
+                branchId: params.branchId,
+                productId: it.productId,
+                movementType: 'stock_count',
+                quantity: varianceQty,
+                previousQuantity: prevQty,
+                newQuantity: countedQty,
+                baseUnit: prod?.baseUnit || prod?.unit || 'PCS',
+                unitCostMinor: unitCost,
+                referenceType: 'stocktake',
+                referenceId: params.stocktakeId,
+                referenceNumber: stkData.stocktakeNumber,
+                reason: `Stocktake ${stkData.stocktakeNumber} cycle count adjustment`,
+                status: 'posted',
+                performedBy: uid,
+                createdAt: serverTimestamp(),
+              })
+            );
           }
         }
 
@@ -1764,7 +2185,7 @@ export async function decideStocktakeSession(params: {
           countedQty,
           varianceQty,
           unitCostMinor: unitCost,
-          varianceValueMinor: varianceQty * unitCost,
+          varianceValueMinor: Math.round(varianceQty * unitCost),
         };
       });
 

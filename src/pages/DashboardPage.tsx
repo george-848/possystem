@@ -1143,7 +1143,7 @@ export function DashboardPage() {
               }
             >
               <div className="p-4 h-64">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <BarChart data={mySevenDaySeries}>
                     <defs>
                       <linearGradient id="cashierBarGrad" x1="0" y1="0" x2="0" y2="1">
@@ -1185,7 +1185,7 @@ export function DashboardPage() {
             >
               <div className="p-4 flex flex-col items-center justify-center gap-4 flex-1">
                 <div className="w-32 h-32 relative">
-                  <ResponsiveContainer width="100%" height="100%">
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                     <PieChart>
                       <Pie
                         data={
@@ -1645,7 +1645,7 @@ export function DashboardPage() {
             }
             subtitle={`Prior: ${formatMoney(prevFinancials.revenueMinor, sym)}`}
             sparkline={
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                 <AreaChart data={kpiSparklineData}>
                   <defs>
                     <linearGradient id="kpiRevSpark" x1="0" y1="0" x2="0" y2="1">
@@ -1681,7 +1681,7 @@ export function DashboardPage() {
             }
             subtitle={`Today: ${todayStats.todayCount} · Avg ${formatMoney(financials.aovMinor, sym)}`}
             sparkline={
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                 <BarChart data={kpiSparklineData}>
                   <Bar dataKey="count" fill="#0EA5E9" radius={[3, 3, 0, 0]} isAnimationActive={false} />
                 </BarChart>
@@ -1709,7 +1709,7 @@ export function DashboardPage() {
             }
             subtitle={`Margin ${financials.grossMarginPct}% · Net ${formatMoney(financials.netProfitMinor, sym)}`}
             sparkline={
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                 <AreaChart data={kpiSparklineData}>
                   <defs>
                     <linearGradient id="kpiProfSpark" x1="0" y1="0" x2="0" y2="1">
@@ -1931,7 +1931,7 @@ export function DashboardPage() {
                   className="w-full h-full"
                 >
                   {perfMetricView === 'rev_tx' && (
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                       <ComposedChart data={performanceSeries}>
                         <defs>
                           <linearGradient id="perfRevGrad" x1="0" y1="0" x2="0" y2="1">
@@ -1986,7 +1986,7 @@ export function DashboardPage() {
                   )}
 
                   {perfMetricView === 'profit_exp' && (
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                       <AreaChart data={performanceSeries}>
                         <defs>
                           <linearGradient id="perfProfGrad" x1="0" y1="0" x2="0" y2="1">
@@ -2031,7 +2031,7 @@ export function DashboardPage() {
                   )}
 
                   {perfMetricView === 'margin' && (
-                    <ResponsiveContainer width="100%" height="100%">
+                    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                       <ComposedChart data={performanceSeries}>
                         <defs>
                           <linearGradient id="perfMarginRevBar" x1="0" y1="0" x2="0" y2="1">
@@ -2115,7 +2115,7 @@ export function DashboardPage() {
           >
             <div className="p-4 flex-1 flex flex-col justify-between gap-3">
               <div className="h-44">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <BarChart data={secondaryBarData}>
                     <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
                     <XAxis dataKey="name" tick={chartAxisTick} axisLine={false} tickLine={false} />
@@ -2347,7 +2347,7 @@ export function DashboardPage() {
           >
             <div className="p-4 flex flex-col sm:flex-row items-center gap-4 flex-1">
               <div className="w-36 h-36 shrink-0 relative">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                   <PieChart>
                     <Pie
                       data={
@@ -2440,7 +2440,7 @@ export function DashboardPage() {
             }
           >
             <div className="p-4 h-56 flex-1">
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                 <ComposedChart data={hourlyTrafficData}>
                   <defs>
                     <linearGradient id="hourlyTealGrad" x1="0" y1="0" x2="0" y2="1">

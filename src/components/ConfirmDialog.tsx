@@ -24,8 +24,8 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/55 backdrop-blur-[3px] p-4">
-      <div className="api-glass-card enterprise-modal-in max-w-md w-full p-6 shadow-2xl">
+    <div className="no-print fixed inset-0 z-[70] flex items-center justify-center bg-[#14243A]/55 backdrop-blur-[3px] p-4 overflow-y-auto">
+      <div className="api-glass-card enterprise-modal-in max-w-md w-full p-6 shadow-2xl my-auto">
         <div className="flex items-start justify-between gap-4 mb-3">
           <div className="flex items-center gap-2.5">
             {destructive && <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 enterprise-swing" />}

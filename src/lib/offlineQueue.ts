@@ -4,6 +4,9 @@ export interface OfflineCartLine {
   productId: string;
   productName: string;
   sku: string;
+  unitCode?: string;
+  unitName?: string;
+  conversionFactor?: number;
   quantity: number;
   unitPriceMinor: number;
   costPriceMinor: number;

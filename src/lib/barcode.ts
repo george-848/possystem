@@ -250,6 +250,12 @@ export function findProductByScanCode(
 
   const eligible = products.filter((p) => isProductAvailableAtBranch(p, activeBranchId));
 
+  for (const p of eligible) {
+    if (p.units?.some((u) => u.isActive !== false && u.barcode && u.barcode.trim().toLowerCase() === normalized)) {
+      return p;
+    }
+  }
+
   const barcodeMatch = eligible.find(
     (p) => p.barcode && p.barcode.trim().toLowerCase() === normalized
   );
@@ -265,6 +271,16 @@ export function findProductByScanCode(
       : normalized;
 
     const eanUpcMatch = eligible.find((p) => {
+      if (
+        p.units?.some((u) => {
+          const uBc = u.barcode?.trim();
+          if (!uBc || !/^\d{12,13}$/.test(uBc)) return false;
+          const uAs13 = uBc.length === 12 ? `0${uBc}` : uBc;
+          return uAs13 === ean13Equivalent || uBc === upc12Equivalent;
+        })
+      ) {
+        return true;
+      }
       const bc = p.barcode?.trim();
       if (!bc || !/^\d{12,13}$/.test(bc)) return false;
       const bcAs13 = bc.length === 12 ? `0${bc}` : bc;

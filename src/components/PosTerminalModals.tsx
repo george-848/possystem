@@ -22,6 +22,9 @@ export interface HeldOrderLine {
   productId: string;
   sku: string;
   productName: string;
+  unitCode?: string;
+  unitName?: string;
+  conversionFactor?: number;
   quantity: number;
   unitPriceMinor: number;
   discountMinor: number;
@@ -110,10 +113,10 @@ export function HoldOrderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
       <form
         onSubmit={handleSubmit}
-        className="api-glass-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4"
+        className="api-glass-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
       >
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
@@ -230,8 +233,8 @@ export function HeldOrdersModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-      <div className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+      <div className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[90vh] my-auto flex flex-col shadow-2xl overflow-hidden">
         <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="api-medallion w-7 h-7 text-amber-600 dark:text-amber-400">
@@ -321,16 +324,16 @@ export function HeldOrdersModal({
               </div>
 
               <div className="bg-white dark:bg-slate-800/80 rounded-xl p-2.5 text-xs text-slate-700 dark:text-slate-200 space-y-1 border border-[#E2E8F0] dark:border-slate-700/70">
-                {order.items.slice(0, 4).map((item) => (
-                  <div key={item.productId} className="flex items-center justify-between gap-2">
+                {order.items.slice(0, 4).map((item, idx) => (
+                  <div key={`${item.productId}_${item.unitCode || idx}`} className="flex items-center justify-between gap-2">
                     <span className="truncate">
                       <span className="font-mono font-semibold text-[#172033] dark:text-slate-100">
-                        {item.quantity}×
+                        {item.quantity} {item.unitCode || ''} ×
                       </span>{' '}
                       {item.productName}
                     </span>
                     <span className="font-mono tabular-nums text-slate-800 dark:text-slate-100 shrink-0 font-semibold">
-                      {formatMoney(item.unitPriceMinor * item.quantity, currencySymbol)}
+                      {formatMoney(Math.round(item.unitPriceMinor * item.quantity), currencySymbol)}
                     </span>
                   </div>
                 ))}
@@ -418,8 +421,8 @@ export function RecentReceiptsModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-      <div className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+      <div className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[90vh] my-auto flex flex-col shadow-2xl overflow-hidden">
         <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span className="api-medallion w-7 h-7 text-[#2563EB] dark:text-blue-400">
@@ -525,8 +528,8 @@ export function ShiftDrawerModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-      <div className="api-glass-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+      <div className="api-glass-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto">
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
             <span className="api-medallion w-7 h-7 text-amber-700 dark:text-amber-400">
@@ -677,10 +680,10 @@ export function SupervisorPinModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="api-glass-card rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4"
+        className="api-glass-card rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
       >
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">

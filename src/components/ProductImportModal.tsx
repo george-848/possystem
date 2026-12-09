@@ -250,7 +250,12 @@ export function ProductImportModal({
         barcode: row.normalized.barcode,
         description: row.normalized.description,
         brand: row.normalized.brand,
+        itemType: row.normalized.itemType,
+        canSell: row.normalized.canSell,
+        trackInventory: row.normalized.trackInventory,
+        baseUnit: row.normalized.baseUnit,
         unit: row.normalized.unit,
+        units: row.normalized.units,
         imageUrl: row.normalized.imageUrl,
         costPriceMinor: row.normalized.costPriceMinor,
         sellingPriceMinor: row.normalized.sellingPriceMinor,
@@ -327,8 +332,8 @@ export function ProductImportModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4">
-      <div className="api-glass-card rounded-2xl max-w-5xl w-full max-h-[92vh] flex flex-col overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4 overflow-y-auto">
+      <div className="api-glass-card rounded-2xl max-w-5xl w-full max-h-[90vh] my-auto flex flex-col overflow-hidden shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip">
           <div className="flex items-center gap-3 min-w-0">
@@ -741,6 +746,7 @@ export function ProductImportModal({
                         <th className="text-left px-3 py-2 font-semibold w-14">Row</th>
                         <th className="text-left px-3 py-2 font-semibold">Action</th>
                         <th className="text-left px-3 py-2 font-semibold">Product Name</th>
+                        <th className="text-left px-3 py-2 font-semibold">Type / UOM</th>
                         <th className="text-left px-3 py-2 font-semibold">SKU</th>
                         <th className="text-left px-3 py-2 font-semibold">Category</th>
                         <th className="text-right px-3 py-2 font-semibold">Cost</th>
@@ -799,6 +805,15 @@ export function ProductImportModal({
                             <td className="px-3 py-2 font-medium text-[#172033] dark:text-white max-w-[200px] truncate">
                               {r.normalized?.name || fallbackName}
                             </td>
+                            <td className="px-3 py-2 font-mono text-[11px] text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                              {r.normalized
+                                ? `${r.normalized.itemType} · ${r.normalized.baseUnit}${
+                                    r.normalized.units && r.normalized.units.length > 1
+                                      ? ` (+${r.normalized.units[1].unitCode})`
+                                      : ''
+                                  }`
+                                : '—'}
+                            </td>
                             <td className="px-3 py-2 font-mono text-slate-700 dark:text-slate-300">
                               {r.normalized?.sku || fallbackSku}
                             </td>
@@ -832,7 +847,7 @@ export function ProductImportModal({
                       })}
                       {filteredPreviewRows.length === 0 && (
                         <tr>
-                          <td colSpan={9} className="px-4 py-8 text-center text-slate-600 dark:text-slate-400">
+                          <td colSpan={10} className="px-4 py-8 text-center text-slate-600 dark:text-slate-400">
                             No rows match the selected filter.
                           </td>
                         </tr>

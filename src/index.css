@@ -612,8 +612,27 @@ a:hover .enterprise-swing {
   animation: enterprise-float 3.2s ease-in-out infinite;
 }
 
-.enterprise-modal-in,
-.fixed.inset-0.items-center.justify-center > div {
+.fixed.inset-0.items-center.justify-center {
+  z-index: 60;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-items: flex-start;
+  padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+}
+
+.fixed.inset-0.items-center.justify-center.z-\[60\],
+.fixed.inset-0.items-center.justify-center.z-\[70\] {
+  z-index: 70;
+}
+
+.enterprise-modal-in {
+  animation: enterprise-modal-in 200ms var(--api-ease) both;
+}
+
+.fixed.inset-0.items-center.justify-center > div,
+.fixed.inset-0.items-center.justify-center > form {
+  margin-top: auto;
+  margin-bottom: auto;
   animation: enterprise-modal-in 200ms var(--api-ease) both;
 }
 
