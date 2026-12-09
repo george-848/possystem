@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import {
   ArrowLeftRight,
+  BookOpen,
   Boxes,
   Briefcase,
   ChartNoAxesCombined,
@@ -208,6 +209,7 @@ export const STANDARD_NAV_ITEMS: RouteNavConfig[] = [
   { to: '/audit-logs', label: 'Audit Logs', icon: FileSpreadsheet, permission: 'auditLogs.view', section: 'Administration' },
   { to: '/settings', label: 'System Settings', icon: Settings, permission: 'settings.view', section: 'Administration' },
   { to: '/billing', label: 'Plan & Billing', icon: Crown, permission: 'settings.view', section: 'Administration' },
+  { to: '/documentation', label: 'User Guide & Docs', icon: BookOpen, permission: 'dashboard.view', section: 'Administration' },
 ];
 
 export const PLATFORM_ADMIN_NAV_ITEM: RouteNavConfig = {

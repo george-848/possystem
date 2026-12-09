@@ -49,6 +49,7 @@ import PublicShopPage from './pages/PublicShopPage';
 import CrmPage from './pages/CrmPage';
 import ManufacturingPage from './pages/ManufacturingPage';
 import IntegrationsPage from './pages/IntegrationsPage';
+import { DocumentationPage } from './pages/DocumentationPage';
 
 function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
   const { isPlatformAdmin } = useEntitlements();
@@ -433,6 +434,14 @@ function AppRoutes() {
                 }
               />
               <Route path="/billing" element={<BillingPage />} />
+              <Route
+                path="/documentation"
+                element={
+                  <PermissionRoute permission="dashboard.view">
+                    <DocumentationPage />
+                  </PermissionRoute>
+                }
+              />
               <Route
                 path="/platform-admin"
                 element={

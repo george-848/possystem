@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   ArrowLeft,
@@ -1185,7 +1185,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     Active Branch: <strong className="text-[#172033] dark:text-slate-200">{activeBranch?.branchName || 'All'}</strong>
                   </p>
                 </div>
-                <div className="flex justify-end">
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <Link
+                    to="/documentation"
+                    onClick={() => setHelpOpen(false)}
+                    className="px-3.5 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-[#172033] dark:text-slate-100 text-xs font-semibold transition-colors"
+                  >
+                    Open Full Guide &amp; Download PPTX / PDF
+                  </Link>
                   <button
                     type="button"
                     onClick={() => setHelpOpen(false)}
