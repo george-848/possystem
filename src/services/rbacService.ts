@@ -1,6 +1,7 @@
 import { sendPasswordResetEmail } from 'firebase/auth';
 import {
   deleteDoc,
+  deleteField,
   doc,
   runTransaction,
   serverTimestamp,
@@ -68,11 +69,18 @@ export async function updateRole(
   updates: Partial<Pick<Role, 'name' | 'description' | 'scope' | 'permissions' | 'isActive'>>
 ): Promise<void> {
   const path = `roles/${roleId}`;
+  const sanitizedUpdates: Record<string, unknown> = cleanOptional({
+    ...updates,
+    updatedAt: serverTimestamp(),
+  });
+  if ('name' in updates && updates.name !== undefined) {
+    sanitizedUpdates.name = updates.name.trim().slice(0, 100);
+  }
+  if ('description' in updates) {
+    sanitizedUpdates.description = updates.description?.trim().slice(0, 300) || deleteField();
+  }
   try {
-    await updateDoc(doc(db, 'roles', roleId), {
-      ...updates,
-      updatedAt: serverTimestamp(),
-    });
+    await updateDoc(doc(db, 'roles', roleId), sanitizedUpdates);
     await recordAuditLog({
       organizationId,
       action: 'role.permissions_update',
@@ -400,15 +408,23 @@ export async function updateUserAccess(
       featureKey: 'advanced_permissions',
     });
   }
+  const sanitizedUpdates: Record<string, unknown> = cleanOptional({
+    ...updates,
+    updatedAt: serverTimestamp(),
+  });
+  if ('fullName' in updates && updates.fullName !== undefined) {
+    sanitizedUpdates.fullName = updates.fullName.trim().slice(0, 160);
+  }
+  if ('phone' in updates) {
+    sanitizedUpdates.phone = updates.phone?.trim().slice(0, 40) || deleteField();
+  }
+
   try {
-    await updateDoc(doc(db, 'users', targetUid), {
-      ...updates,
-      updatedAt: serverTimestamp(),
-    });
+    await updateDoc(doc(db, 'users', targetUid), sanitizedUpdates);
     const membershipUpdates: Record<string, unknown> = {
       updatedAt: serverTimestamp(),
     };
-    if (updates.fullName !== undefined) membershipUpdates.fullName = updates.fullName;
+    if (updates.fullName !== undefined) membershipUpdates.fullName = updates.fullName.trim().slice(0, 160);
     if (updates.roleId !== undefined) membershipUpdates.roleId = updates.roleId;
     if (updates.branchIds !== undefined) membershipUpdates.branchIds = updates.branchIds;
     if (updates.defaultBranchId !== undefined) {
@@ -416,11 +432,12 @@ export async function updateUserAccess(
     }
     if (updates.accountStatus !== undefined) membershipUpdates.status = updates.accountStatus;
     if (Object.keys(membershipUpdates).length > 1) {
-      await updateDoc(doc(db, 'tenantMemberships', `${organizationId}_${targetUid}`), membershipUpdates).catch(
-        () => {
-          // Legacy users without tenantMemberships doc yet will be synced via backend/switch
-        }
-      );
+      await updateDoc(
+        doc(db, 'tenantMemberships', `${organizationId}_${targetUid}`),
+        cleanOptional(membershipUpdates)
+      ).catch(() => {
+        // Legacy users without tenantMemberships doc yet will be synced via backend/switch
+      });
     }
     const action =
       updates.accountStatus === 'suspended'

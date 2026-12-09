@@ -474,8 +474,10 @@ export function ProductFormModal({
     const costPriceMinor = toMinorUnits(costStr || '0');
     const sellingPriceMinor = canSell ? toMinorUnits(sellStr || '0') : 0;
     const wholesalePriceMinor =
-      wholesalePlanEnabled && canSell && wholesaleStr
-        ? toMinorUnits(wholesaleStr)
+      wholesalePlanEnabled && canSell
+        ? wholesaleStr.trim()
+          ? toMinorUnits(wholesaleStr)
+          : undefined
         : editingProduct?.wholesalePriceMinor;
 
     // Validate & compile ProductUnitConfig[]
@@ -543,7 +545,17 @@ export function ProductFormModal({
 
     setSaving(true);
     try {
-      const minStk = Math.max(0, roundStockQty(Number(minimumStock || '0'), 4));
+      const parsedMinStk = Number(minimumStock || '0');
+      const minStk = Math.max(0, roundStockQty(Number.isFinite(parsedMinStk) ? parsedMinStk : 0, 4));
+      const parsedDiscount = Number(bundleDiscountPctStr || '0');
+      const safeBundleDiscountPct = isBundle
+        ? Math.max(0, Math.min(100, Number.isFinite(parsedDiscount) ? parsedDiscount : 0))
+        : undefined;
+      const parsedInitialQty = Number(initialQty || '0');
+      const safeInitialQty = trackInventory
+        ? Math.max(0, roundStockQty(Number.isFinite(parsedInitialQty) ? parsedInitialQty : 0, 4))
+        : 0;
+
       if (editingProduct) {
         const activeInv = branchInventory.find(
           (i) => i.branchId === stockBranchId && i.productId === editingProduct.productId
@@ -581,7 +593,7 @@ export function ProductFormModal({
             isBundle: isBundle || undefined,
             bundleItems: isBundle ? bundleItems : undefined,
             bundleDeductionMode: isBundle ? bundleDeductionMode : undefined,
-            bundleDiscountPct: isBundle ? Number(bundleDiscountPctStr || '0') : undefined,
+            bundleDiscountPct: safeBundleDiscountPct,
             imageUrl: safeImageUrl,
             description: description.trim() || undefined,
             costPriceMinor,
@@ -622,7 +634,7 @@ export function ProductFormModal({
           isBundle: isBundle || undefined,
           bundleItems: isBundle ? bundleItems : undefined,
           bundleDeductionMode: isBundle ? bundleDeductionMode : undefined,
-          bundleDiscountPct: isBundle ? Number(bundleDiscountPctStr || '0') : undefined,
+          bundleDiscountPct: safeBundleDiscountPct,
           imageUrl: safeImageUrl,
           description: description.trim() || undefined,
           costPriceMinor,
@@ -633,7 +645,7 @@ export function ProductFormModal({
           minimumStock: minStk,
           availableBranchIds,
           initialBranchId: targetInitialBranchId,
-          initialQuantity: trackInventory ? Math.max(0, roundStockQty(Number(initialQty || '0'), 4)) : 0,
+          initialQuantity: safeInitialQty,
         });
         notify('success', 'Item Created', `${name} added to catalog.`);
       }

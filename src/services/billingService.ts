@@ -13,7 +13,7 @@ import type {
   SubscriptionPayment,
   SupportTicket,
 } from '../types/pos';
-import { apiRequest, makeId } from './auditService';
+import { apiRequest, cleanOptional, isBackendFallbackError, makeId } from './auditService';
 
 export interface CheckoutInitResult {
   paymentId: string;
@@ -132,9 +132,8 @@ export async function submitSupportTicket(params: {
     });
     return res.ticket;
   } catch (err) {
-    if (err instanceof Error && !err.message.includes('IAM') && !err.message.includes('unavailable')) {
-      // Check if it was specifically an IAM fallback error vs validation error
-      if (err.message.includes('Invalid')) throw err;
+    if (!isBackendFallbackError(err)) {
+      throw err;
     }
     const ticketId = makeId('tkt');
     const path = `supportTickets/${ticketId}`;
@@ -151,11 +150,14 @@ export async function submitSupportTicket(params: {
       createdByEmail: currentUser.email || undefined,
     };
     try {
-      await setDoc(doc(db, 'supportTickets', ticketId), {
-        ...ticket,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      await setDoc(
+        doc(db, 'supportTickets', ticketId),
+        cleanOptional({
+          ...ticket,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
       return ticket;
     } catch (fsErr) {
       handleFirestoreError(fsErr, OperationType.CREATE, path);

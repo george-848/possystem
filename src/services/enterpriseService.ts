@@ -1,5 +1,6 @@
 import {
   deleteDoc,
+  deleteField,
   doc,
   runTransaction,
   serverTimestamp,
@@ -1285,16 +1286,16 @@ export async function updateManufacturingBom(
       cleanOptional({
         outputUnitCode: updates.outputUnitCode
           ? normalizeUomCode(updates.outputUnitCode)
-          : undefined,
+          : deleteField(),
         workflowType: updates.workflowType || 'production_bom',
         version: updates.version ? Math.max(1, Math.round(updates.version)) : undefined,
-        effectiveDate: updates.effectiveDate?.trim() || undefined,
+        effectiveDate: updates.effectiveDate?.trim() || deleteField(),
         isDefault: updates.isDefault,
         batchYieldQuantity: yieldQty,
         overheadCostMinor: Math.max(0, roundCurrencyMinor(updates.overheadCostMinor)),
         components: sanitizedComponents,
         estimatedUnitCostMinor,
-        notes: updates.notes?.trim().slice(0, 500) || undefined,
+        notes: updates.notes?.trim().slice(0, 500) || deleteField(),
         status: updates.status || 'active',
         updatedAt: serverTimestamp(),
       })
@@ -1944,7 +1945,7 @@ export async function recordWebhookDelivery(params: {
       })
     );
     await updateDoc(doc(db, 'webhookEndpoints', params.endpointId), {
-      lastStatusCode: params.httpStatus ?? 0,
+      lastStatusCode: Math.max(0, Math.round(Number(params.httpStatus ?? 0)) || 0),
       lastDeliveredAt: new Date().toISOString(),
       updatedAt: serverTimestamp(),
     });
@@ -2129,7 +2130,7 @@ export async function decideStocktakeSession(params: {
         const countedQty = Math.max(0, roundStockQty(it.countedQty || 0));
         const varianceQty = roundStockQty(countedQty - prevQty);
         const unitCost = invSnap.exists()
-          ? Number(invSnap.data().costPriceMinor || it.unitCostMinor || 0)
+          ? Math.max(0, roundCurrencyMinor(Number(invSnap.data().costPriceMinor || it.unitCostMinor || 0)))
           : Math.max(0, roundCurrencyMinor(it.unitCostMinor || prod?.costPriceMinor || 0));
 
         if (varianceQty !== 0 || !invSnap.exists()) {
@@ -2145,9 +2146,9 @@ export async function decideStocktakeSession(params: {
               branchId: params.branchId,
               productId: it.productId,
               quantityAvailable: countedQty,
-              reorderLevel: prod?.minimumStock ?? 5,
+              reorderLevel: Math.max(0, roundStockQty(prod?.minimumStock ?? 5)),
               costPriceMinor: unitCost,
-              sellingPriceMinor: prod?.sellingPriceMinor ?? unitCost,
+              sellingPriceMinor: Math.max(0, roundCurrencyMinor(prod?.sellingPriceMinor ?? unitCost)),
               updatedAt: serverTimestamp(),
             });
           }

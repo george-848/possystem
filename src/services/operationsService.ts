@@ -295,11 +295,33 @@ export async function updateSupplier(
   }>
 ): Promise<void> {
   const path = `suppliers/${supplierId}`;
+  const payload: Record<string, unknown> = {
+    updatedAt: serverTimestamp(),
+  };
+  if ('name' in updates && updates.name !== undefined) {
+    payload.name = updates.name.trim().slice(0, 160);
+  }
+  if ('contactPerson' in updates) {
+    payload.contactPerson = updates.contactPerson?.trim().slice(0, 120) || deleteField();
+  }
+  if ('phone' in updates) {
+    payload.phone = updates.phone?.trim().slice(0, 40) || deleteField();
+  }
+  if ('email' in updates) {
+    payload.email = updates.email?.trim().slice(0, 160) || deleteField();
+  }
+  if ('address' in updates) {
+    payload.address = updates.address?.trim().slice(0, 300) || deleteField();
+  }
+  if ('taxId' in updates) {
+    payload.taxId = updates.taxId?.trim().slice(0, 64) || deleteField();
+  }
+  if ('status' in updates && updates.status !== undefined) {
+    payload.status = updates.status;
+  }
+
   try {
-    await updateDoc(doc(db, 'suppliers', supplierId), {
-      ...updates,
-      updatedAt: serverTimestamp(),
-    });
+    await updateDoc(doc(db, 'suppliers', supplierId), cleanOptional(payload));
     await recordAuditLog({
       organizationId,
       action: 'supplier.update',

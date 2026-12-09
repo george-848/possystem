@@ -536,13 +536,17 @@ export async function adminToggleTenantStatus(params: {
     const tenantRef = doc(db, 'tenants', params.tenantId);
     const snap = await getDoc(tenantRef);
     if (snap.exists()) {
-      await updateDoc(tenantRef, {
-        status: params.status,
-        ...(params.status === 'suspended'
-          ? { suspensionReason: params.reason || 'Suspended by Platform Admin.' }
-          : {}),
-        updatedAt: serverTimestamp(),
-      });
+      await updateDoc(
+        tenantRef,
+        cleanOptional({
+          status: params.status,
+          suspensionReason:
+            params.status === 'suspended'
+              ? (params.reason || 'Suspended by Platform Admin.').trim().slice(0, 300)
+              : deleteField(),
+          updatedAt: serverTimestamp(),
+        })
+      );
     }
     await updateDoc(doc(db, 'organizations', params.tenantId), {
       status: params.status,
@@ -592,7 +596,7 @@ export async function adminAssignTenantSubscription(params: {
     ]);
 
     const batch = writeBatch(db);
-    const subPayload: Record<string, unknown> = {
+    const subPayload: Record<string, unknown> = cleanOptional({
       subscriptionId: rawSubId,
       tenantId: params.tenantId,
       planId: params.planId,
@@ -605,7 +609,7 @@ export async function adminAssignTenantSubscription(params: {
       paymentProvider: params.status === 'trial' ? 'trial' : 'manual',
       assignedBy: actorUid,
       updatedAt: serverTimestamp(),
-    };
+    });
     if (!subSnap.exists()) {
       subPayload.createdAt = serverTimestamp();
     }
@@ -620,23 +624,26 @@ export async function adminAssignTenantSubscription(params: {
       });
     } else if (orgSnap.exists()) {
       const org = orgSnap.data() as Organization;
-      batch.set(tenantRef, {
-        tenantId: params.tenantId,
-        organizationId: params.tenantId,
-        businessName: org.businessName || 'Retail Business',
-        ownerUid: org.ownerUid || actorUid,
-        ownerEmail: org.email || auth.currentUser?.email || 'owner@business.local',
-        ...(org.phone ? { contactPhone: org.phone } : {}),
-        ...(org.country ? { country: org.country } : {}),
-        currency: org.currency || 'GHS',
-        currencySymbol: org.currencySymbol || 'GH₵',
-        status: params.status === 'suspended' ? 'suspended' : 'active',
-        currentPlanId: params.planId,
-        subscriptionId: rawSubId,
-        deploymentMode: 'shared',
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      batch.set(
+        tenantRef,
+        cleanOptional({
+          tenantId: params.tenantId,
+          organizationId: params.tenantId,
+          businessName: org.businessName || 'Retail Business',
+          ownerUid: org.ownerUid || actorUid,
+          ownerEmail: org.email || auth.currentUser?.email || 'owner@business.local',
+          contactPhone: org.phone?.trim(),
+          country: org.country?.trim(),
+          currency: org.currency || 'GHS',
+          currencySymbol: org.currencySymbol || 'GH₵',
+          status: params.status === 'suspended' ? 'suspended' : 'active',
+          currentPlanId: params.planId,
+          subscriptionId: rawSubId,
+          deploymentMode: 'shared',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
     }
 
     await batch.commit();
@@ -730,20 +737,23 @@ export async function adminGrantOverride(params: {
     if (!isBackendFallbackError(err)) throw err;
     const overrideId = makeId('ovr');
     const expiresAt = new Date(Date.now() + params.durationDays * 86_400_000).toISOString();
-    await setDoc(doc(db, 'featureOverrides', overrideId), {
-      overrideId,
-      tenantId: params.tenantId,
-      ...(params.featureKey ? { featureKey: params.featureKey } : {}),
-      ...(params.enabled !== undefined ? { enabled: params.enabled } : {}),
-      ...(params.limitOverrides ? { limitOverrides: params.limitOverrides } : {}),
-      reason: params.reason,
-      expiresAt,
-      status: 'active',
-      grantedBy: auth.currentUser?.uid || 'platform_admin',
-      ...(auth.currentUser?.email ? { grantedByEmail: auth.currentUser.email } : {}),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    await setDoc(
+      doc(db, 'featureOverrides', overrideId),
+      cleanOptional({
+        overrideId,
+        tenantId: params.tenantId,
+        featureKey: params.featureKey,
+        enabled: params.enabled,
+        limitOverrides: params.limitOverrides,
+        reason: params.reason.trim().slice(0, 300),
+        expiresAt,
+        status: 'active',
+        grantedBy: auth.currentUser?.uid || 'platform_admin',
+        grantedByEmail: auth.currentUser?.email || undefined,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
   }
 }
 
@@ -778,12 +788,15 @@ export async function adminUpdateSupportTicket(params: {
     });
   } catch (err) {
     if (!isBackendFallbackError(err)) throw err;
-    await updateDoc(doc(db, 'supportTickets', params.ticketId), {
-      ...(params.status ? { status: params.status } : {}),
-      ...(params.priority ? { priority: params.priority } : {}),
-      ...(params.adminNotes !== undefined ? { adminNotes: params.adminNotes } : {}),
+    const ticketPatch: Record<string, unknown> = {
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (params.status) ticketPatch.status = params.status;
+    if (params.priority) ticketPatch.priority = params.priority;
+    if (params.adminNotes !== undefined) {
+      ticketPatch.adminNotes = params.adminNotes.trim().slice(0, 2000) || deleteField();
+    }
+    await updateDoc(doc(db, 'supportTickets', params.ticketId), cleanOptional(ticketPatch));
   }
 }
 

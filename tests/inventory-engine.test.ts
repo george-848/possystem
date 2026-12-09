@@ -14,6 +14,8 @@ import {
   resolveUnitConfigForProduct,
   roundStockQty,
 } from '../src/lib/inventoryEngineMath.ts';
+import { deleteField, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { cleanOptional } from '../src/lib/objectUtils.ts';
 import { isProductAvailableAtBranch } from '../src/lib/barcode.ts';
 import { getBatchExpiryClassification } from '../src/lib/batchExpiry.ts';
 import type {
@@ -464,7 +466,59 @@ function runInventoryEngineTests() {
   assert.equal(normSvc.canSell, true);
   assert.equal(normSvc.trackInventory, false);
   assert.equal(normSvc.allowBranchTransfer, false);
+
+  // =========================================================================
+  // TEST 11: Recursive Firestore Payload Sanitization (cleanOptional)
+  // =========================================================================
+  const sentinelDelete = deleteField();
+  const sentinelTimestamp = serverTimestamp();
+  const createdDate = new Date('2026-01-01T00:00:00.000Z');
+  const firestoreTs = Timestamp.fromDate(createdDate);
+
+  const sanitizedProductUpdate = cleanOptional({
+    name: 'Bottled Water',
+    description: '',
+    brand: undefined,
+    sellingPriceMinor: 0,
+    isBundle: false,
+    wholesalePriceMinor: sentinelDelete,
+    updatedAt: sentinelTimestamp,
+    createdDate,
+    firestoreTs,
+    units: [
+      {
+        unitCode: 'BTL',
+        unitName: 'Bottle',
+        conversionFactor: 1,
+        sellingPriceMinor: 300,
+        wholesalePriceMinor: undefined,
+        barcode: undefined,
+        isActive: true,
+      },
+      undefined,
+    ],
+    customLimits: {
+      maxBranches: null,
+      maxTerminals: 5,
+      fairUseProductCap: undefined,
+    },
+  });
+
+  assert.equal('description' in sanitizedProductUpdate, false);
+  assert.equal('brand' in sanitizedProductUpdate, false);
+  assert.equal(sanitizedProductUpdate.sellingPriceMinor, 0);
+  assert.equal(sanitizedProductUpdate.isBundle, false);
+  assert.equal(sanitizedProductUpdate.wholesalePriceMinor, sentinelDelete);
+  assert.equal(sanitizedProductUpdate.updatedAt, sentinelTimestamp);
+  assert.equal(sanitizedProductUpdate.createdDate, createdDate);
+  assert.equal(sanitizedProductUpdate.firestoreTs, firestoreTs);
+  assert.equal(sanitizedProductUpdate.units.length, 1);
+  assert.equal('wholesalePriceMinor' in (sanitizedProductUpdate.units[0] as Record<string, unknown>), false);
+  assert.equal('barcode' in (sanitizedProductUpdate.units[0] as Record<string, unknown>), false);
+  assert.equal(sanitizedProductUpdate.customLimits.maxBranches, null);
+  assert.equal(sanitizedProductUpdate.customLimits.maxTerminals, 5);
+  assert.equal('fairUseProductCap' in sanitizedProductUpdate.customLimits, false);
 }
 
 runInventoryEngineTests();
-console.log('All inventory engine unit tests passed (Tests 1-10).');
+console.log('All inventory engine unit tests passed (Tests 1-11).');

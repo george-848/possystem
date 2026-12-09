@@ -72,7 +72,7 @@ export async function updateCategory(
     const payload = cleanOptional({
       name: updates.name !== undefined ? updates.name.trim() : undefined,
       description:
-        updates.description !== undefined ? updates.description.trim() : undefined,
+        updates.description !== undefined ? updates.description.trim() || deleteField() : undefined,
       status: updates.status,
       updatedAt: serverTimestamp(),
     });
@@ -211,19 +211,30 @@ export async function createProduct(
             : undefined,
         bundleDeductionMode: input.isBundle ? input.bundleDeductionMode || 'components_on_sale' : undefined,
         bundleDiscountPct:
-          input.isBundle && input.bundleDiscountPct !== undefined
+          input.isBundle &&
+          input.bundleDiscountPct !== undefined &&
+          Number.isFinite(Number(input.bundleDiscountPct))
             ? Math.max(0, Math.min(100, Number(input.bundleDiscountPct)))
             : undefined,
         imageUrl: safeImageUrl,
-        costPriceMinor: Math.max(0, Math.round(input.costPriceMinor)),
-        sellingPriceMinor: Math.max(0, Math.round(input.sellingPriceMinor)),
+        costPriceMinor: Math.max(
+          0,
+          Math.round(Number.isFinite(input.costPriceMinor) ? input.costPriceMinor : 0)
+        ),
+        sellingPriceMinor: Math.max(
+          0,
+          Math.round(Number.isFinite(input.sellingPriceMinor) ? input.sellingPriceMinor : 0)
+        ),
         wholesalePriceMinor:
-          input.wholesalePriceMinor !== undefined
+          input.wholesalePriceMinor !== undefined && Number.isFinite(input.wholesalePriceMinor)
             ? Math.max(0, Math.round(input.wholesalePriceMinor))
             : undefined,
         taxCategory: input.taxCategory,
         taxCategoryOverride: input.taxCategoryOverride,
-        minimumStock: Math.max(0, roundStockQty(input.minimumStock)),
+        minimumStock: Math.max(
+          0,
+          roundStockQty(Number.isFinite(input.minimumStock) ? input.minimumStock : 0)
+        ),
         availableBranchIds: input.availableBranchIds,
         status: 'active',
         createdAt: serverTimestamp(),
@@ -237,17 +248,27 @@ export async function createProduct(
       (!input.availableBranchIds ||
         input.availableBranchIds.includes(input.initialBranchId as string));
 
-    if (canInitAtBranch && input.initialBranchId && (input.initialQuantity ?? 0) >= 0) {
+    const safeInitialQty = Number.isFinite(input.initialQuantity) ? Number(input.initialQuantity) : 0;
+    if (canInitAtBranch && input.initialBranchId && safeInitialQty >= 0) {
       await adjustBranchInventory({
         organizationId,
         branchId: input.initialBranchId,
         productId,
         productName: input.name.trim(),
         movementType: 'opening_stock',
-        quantityDelta: Math.max(0, roundStockQty(input.initialQuantity || 0)),
-        reorderLevel: Math.max(0, roundStockQty(input.minimumStock)),
-        costPriceMinor: Math.max(0, Math.round(input.costPriceMinor)),
-        sellingPriceMinor: Math.max(0, Math.round(input.sellingPriceMinor)),
+        quantityDelta: Math.max(0, roundStockQty(safeInitialQty)),
+        reorderLevel: Math.max(
+          0,
+          roundStockQty(Number.isFinite(input.minimumStock) ? input.minimumStock : 0)
+        ),
+        costPriceMinor: Math.max(
+          0,
+          Math.round(Number.isFinite(input.costPriceMinor) ? input.costPriceMinor : 0)
+        ),
+        sellingPriceMinor: Math.max(
+          0,
+          Math.round(Number.isFinite(input.sellingPriceMinor) ? input.sellingPriceMinor : 0)
+        ),
         reason: 'Initial opening stock upon product creation',
       });
     }
@@ -292,15 +313,16 @@ async function syncProductPricesToBranchInventory(params: {
   const patch: Record<string, unknown> = {
     updatedAt: serverTimestamp(),
   };
-  if (params.costPriceMinor !== undefined) {
+  if (params.costPriceMinor !== undefined && Number.isFinite(params.costPriceMinor)) {
     patch.costPriceMinor = Math.max(0, Math.round(params.costPriceMinor));
   }
-  if (params.sellingPriceMinor !== undefined) {
+  if (params.sellingPriceMinor !== undefined && Number.isFinite(params.sellingPriceMinor)) {
     patch.sellingPriceMinor = Math.max(0, Math.round(params.sellingPriceMinor));
   }
-  if (params.reorderLevel !== undefined) {
-    patch.reorderLevel = Math.max(0, Math.round(params.reorderLevel));
+  if (params.reorderLevel !== undefined && Number.isFinite(params.reorderLevel)) {
+    patch.reorderLevel = Math.max(0, roundStockQty(params.reorderLevel));
   }
+  if (Object.keys(patch).length <= 1) return;
 
   for (let i = 0; i < invSnap.docs.length; i += 400) {
     const batch = writeBatch(db);
@@ -369,11 +391,32 @@ export async function updateProduct(
   if ('description' in updates) {
     sanitizedUpdates.description = updates.description?.trim() || deleteField();
   }
-  if ('wholesalePriceMinor' in updates && updates.wholesalePriceMinor === undefined) {
-    sanitizedUpdates.wholesalePriceMinor = deleteField();
+  if ('costPriceMinor' in updates && updates.costPriceMinor !== undefined) {
+    sanitizedUpdates.costPriceMinor = Math.max(
+      0,
+      Math.round(Number.isFinite(updates.costPriceMinor) ? updates.costPriceMinor : 0)
+    );
   }
-  if (updates.imageUrl !== undefined) {
-    const trimmed = updates.imageUrl.trim();
+  if ('sellingPriceMinor' in updates && updates.sellingPriceMinor !== undefined) {
+    sanitizedUpdates.sellingPriceMinor = Math.max(
+      0,
+      Math.round(Number.isFinite(updates.sellingPriceMinor) ? updates.sellingPriceMinor : 0)
+    );
+  }
+  if ('minimumStock' in updates && updates.minimumStock !== undefined) {
+    sanitizedUpdates.minimumStock = Math.max(
+      0,
+      roundStockQty(Number.isFinite(updates.minimumStock) ? updates.minimumStock : 0)
+    );
+  }
+  if ('wholesalePriceMinor' in updates) {
+    sanitizedUpdates.wholesalePriceMinor =
+      updates.wholesalePriceMinor !== undefined && Number.isFinite(updates.wholesalePriceMinor)
+        ? Math.max(0, Math.round(updates.wholesalePriceMinor))
+        : deleteField();
+  }
+  if ('imageUrl' in updates) {
+    const trimmed = updates.imageUrl?.trim() || '';
     const safeUrl = sanitizeOptionalImageUrl(trimmed);
     if (trimmed && !safeUrl) {
       throw new Error('Product image URL must be a valid http:// or https:// URL.');
@@ -386,7 +429,7 @@ export async function updateProduct(
   }
   if ('unitsPerPack' in updates) {
     sanitizedUpdates.unitsPerPack =
-      updates.unitsPerPack && updates.unitsPerPack >= 1
+      updates.unitsPerPack && Number.isFinite(updates.unitsPerPack) && updates.unitsPerPack >= 1
         ? Math.min(10000, Math.round(updates.unitsPerPack))
         : deleteField();
   }
@@ -403,11 +446,24 @@ export async function updateProduct(
         ? updates.branchSellingPrices
         : deleteField();
   }
-  if ('bundleItems' in updates) {
-    sanitizedUpdates.bundleItems =
-      updates.bundleItems && updates.bundleItems.length > 0
-        ? updates.bundleItems.slice(0, 30)
-        : deleteField();
+  if ('isBundle' in updates && !updates.isBundle) {
+    sanitizedUpdates.isBundle = deleteField();
+    sanitizedUpdates.bundleItems = deleteField();
+    sanitizedUpdates.bundleDeductionMode = deleteField();
+    sanitizedUpdates.bundleDiscountPct = deleteField();
+  } else {
+    if ('bundleItems' in updates) {
+      sanitizedUpdates.bundleItems =
+        updates.bundleItems && updates.bundleItems.length > 0
+          ? updates.bundleItems.slice(0, 30)
+          : deleteField();
+    }
+    if ('bundleDiscountPct' in updates) {
+      sanitizedUpdates.bundleDiscountPct =
+        updates.bundleDiscountPct !== undefined && Number.isFinite(Number(updates.bundleDiscountPct))
+          ? Math.max(0, Math.min(100, Number(updates.bundleDiscountPct)))
+          : deleteField();
+    }
   }
 
   try {
@@ -1009,6 +1065,27 @@ export async function importProductsBatch(params: {
         row.trackInventory !== undefined ? row.trackInventory : defaults.trackInventory;
       const resolvedCanSell = row.canSell !== undefined ? row.canSell : defaults.canSell;
 
+      const safeCostMinor = Math.max(
+        0,
+        Math.round(Number.isFinite(row.costPriceMinor) ? row.costPriceMinor : 0)
+      );
+      const safeSellingMinor = Math.max(
+        0,
+        Math.round(Number.isFinite(row.sellingPriceMinor) ? row.sellingPriceMinor : 0)
+      );
+      const safeWholesaleMinor =
+        row.wholesalePriceMinor !== undefined && Number.isFinite(row.wholesalePriceMinor)
+          ? Math.max(0, Math.round(row.wholesalePriceMinor))
+          : undefined;
+      const safeMinimumStock = Math.max(
+        0,
+        roundStockQty(Number.isFinite(row.minimumStock) ? row.minimumStock : 0)
+      );
+      const safeInitialStock = Math.max(
+        0,
+        roundStockQty(Number.isFinite(row.initialStock) ? row.initialStock : 0)
+      );
+
       if (row.action === 'update' && row.existingProductId) {
         const productPath = `products/${row.existingProductId}`;
         try {
@@ -1028,15 +1105,12 @@ export async function importProductsBatch(params: {
               unit: row.unit?.trim() || baseUnit,
               units: row.units && row.units.length > 0 ? row.units : undefined,
               imageUrl: sanitizeOptionalImageUrl(row.imageUrl),
-              costPriceMinor: Math.max(0, Math.round(row.costPriceMinor)),
-              sellingPriceMinor: Math.max(0, Math.round(row.sellingPriceMinor)),
-              wholesalePriceMinor:
-                row.wholesalePriceMinor !== undefined
-                  ? Math.max(0, Math.round(row.wholesalePriceMinor))
-                  : undefined,
+              costPriceMinor: safeCostMinor,
+              sellingPriceMinor: safeSellingMinor,
+              wholesalePriceMinor: safeWholesaleMinor,
               taxCategory: row.taxCategory,
               taxCategoryOverride: row.taxCategoryOverride,
-              minimumStock: Math.max(0, roundStockQty(row.minimumStock)),
+              minimumStock: safeMinimumStock,
               availableBranchIds: params.availableBranchIds,
               status: row.status,
               updatedAt: serverTimestamp(),
@@ -1045,9 +1119,9 @@ export async function importProductsBatch(params: {
           await syncProductPricesToBranchInventory({
             organizationId: params.organizationId,
             productId: row.existingProductId,
-            costPriceMinor: Math.max(0, Math.round(row.costPriceMinor)),
-            sellingPriceMinor: Math.max(0, Math.round(row.sellingPriceMinor)),
-            reorderLevel: Math.max(0, roundStockQty(row.minimumStock)),
+            costPriceMinor: safeCostMinor,
+            sellingPriceMinor: safeSellingMinor,
+            reorderLevel: safeMinimumStock,
           });
           result.updatedCount += 1;
         } catch (updateErr) {
@@ -1081,15 +1155,12 @@ export async function importProductsBatch(params: {
               unit: row.unit?.trim() || baseUnit,
               units: row.units && row.units.length > 0 ? row.units : undefined,
               imageUrl: sanitizeOptionalImageUrl(row.imageUrl),
-              costPriceMinor: Math.max(0, Math.round(row.costPriceMinor)),
-              sellingPriceMinor: Math.max(0, Math.round(row.sellingPriceMinor)),
-              wholesalePriceMinor:
-                row.wholesalePriceMinor !== undefined
-                  ? Math.max(0, Math.round(row.wholesalePriceMinor))
-                  : undefined,
+              costPriceMinor: safeCostMinor,
+              sellingPriceMinor: safeSellingMinor,
+              wholesalePriceMinor: safeWholesaleMinor,
               taxCategory: row.taxCategory,
               taxCategoryOverride: row.taxCategoryOverride,
-              minimumStock: Math.max(0, roundStockQty(row.minimumStock)),
+              minimumStock: safeMinimumStock,
               availableBranchIds: params.availableBranchIds,
               status: row.status,
               createdAt: serverTimestamp(),
@@ -1106,7 +1177,7 @@ export async function importProductsBatch(params: {
           params.allowOpeningStock &&
           params.initialBranchId &&
           params.availableBranchIds.includes(params.initialBranchId) &&
-          row.initialStock > 0
+          safeInitialStock > 0
         ) {
           await adjustBranchInventory({
             organizationId: params.organizationId,
@@ -1114,10 +1185,10 @@ export async function importProductsBatch(params: {
             productId,
             productName: row.name.trim(),
             movementType: 'opening_stock',
-            quantityDelta: Math.max(0, roundStockQty(row.initialStock)),
-            reorderLevel: Math.max(0, roundStockQty(row.minimumStock)),
-            costPriceMinor: Math.max(0, Math.round(row.costPriceMinor)),
-            sellingPriceMinor: Math.max(0, Math.round(row.sellingPriceMinor)),
+            quantityDelta: safeInitialStock,
+            reorderLevel: safeMinimumStock,
+            costPriceMinor: safeCostMinor,
+            sellingPriceMinor: safeSellingMinor,
             reason: `Imported opening stock from ${params.fileName}`,
           });
           result.stockInitializedCount += 1;

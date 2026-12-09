@@ -16,15 +16,8 @@ export function makeId(prefix: string): string {
   return `${prefix}_${Date.now().toString(36)}_${rand}`;
 }
 
-export function cleanOptional<T extends Record<string, unknown>>(obj: T): T {
-  const result: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(obj)) {
-    if (v !== undefined && v !== '') {
-      result[k] = v;
-    }
-  }
-  return result as T;
-}
+import { cleanOptional } from '../lib/objectUtils';
+export { cleanOptional };
 
 export class ApiRequestError extends Error {
   status?: number;

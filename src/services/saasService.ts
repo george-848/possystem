@@ -1,4 +1,5 @@
 import {
+  deleteField,
   doc,
   getDoc,
   serverTimestamp,
@@ -530,13 +531,19 @@ export async function updatePosTerminalStatus(params: {
   }
 
   const path = `terminals/${params.terminalId}`;
+  const trimmedName = params.name?.trim();
+  const payload: Record<string, unknown> = {
+    status: params.status,
+    updatedAt: serverTimestamp(),
+  };
+  if (trimmedName) {
+    payload.name = trimmedName.slice(0, 120);
+  }
+  if ('deviceLabel' in params && params.deviceLabel !== undefined) {
+    payload.deviceLabel = params.deviceLabel.trim().slice(0, 120) || deleteField();
+  }
   try {
-    await updateDoc(doc(db, 'terminals', params.terminalId), {
-      status: params.status,
-      ...(params.name ? { name: params.name } : {}),
-      ...(params.deviceLabel !== undefined ? { deviceLabel: params.deviceLabel } : {}),
-      updatedAt: serverTimestamp(),
-    });
+    await updateDoc(doc(db, 'terminals', params.terminalId), cleanOptional(payload));
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
