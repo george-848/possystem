@@ -94,7 +94,7 @@ export function DocumentationPage() {
     try {
       const fileName = await downloadDocumentationPptx({
         organizationName: organization?.businessName,
-        fileNameBase: `${organization?.businessName || 'SellarPro'}_Operations_Guide`,
+        fileNameBase: `${organization?.businessName || 'SkymaxPOS'}_Operations_Guide`,
       });
       notify(
         'success',
@@ -117,7 +117,7 @@ export function DocumentationPage() {
     try {
       const fileName = downloadDocumentationPdf({
         organizationName: organization?.businessName,
-        fileNameBase: `${organization?.businessName || 'SellarPro'}_Operations_Guide`,
+        fileNameBase: `${organization?.businessName || 'SkymaxPOS'}_Operations_Guide`,
       });
       notify(
         'success',
@@ -180,8 +180,8 @@ export function DocumentationPage() {
         </div>
         <div className="flex flex-wrap items-center gap-3 text-xs font-semibold shrink-0">
           <a
-            href="/downloads/SellarPro_Operations_Guide.pptx"
-            download="SellarPro_Operations_Guide.pptx"
+            href="/downloads/SkymaxPOS_Operations_Guide.pptx"
+            download="SkymaxPOS_Operations_Guide.pptx"
             className="inline-flex items-center gap-1.5 text-[#2563EB] hover:text-[#1D4ED8] dark:text-blue-400 dark:hover:text-blue-300 underline underline-offset-2 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
@@ -189,8 +189,8 @@ export function DocumentationPage() {
           </a>
           <span className="text-slate-300 dark:text-slate-700">|</span>
           <a
-            href="/downloads/SellarPro_Operations_Guide.pdf"
-            download="SellarPro_Operations_Guide.pdf"
+            href="/downloads/SkymaxPOS_Operations_Guide.pdf"
+            download="SkymaxPOS_Operations_Guide.pdf"
             className="inline-flex items-center gap-1.5 text-slate-800 hover:text-slate-950 dark:text-slate-200 dark:hover:text-white underline underline-offset-2 whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />

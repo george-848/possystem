@@ -70,7 +70,7 @@ function runSaasEntitlementTests() {
   const enterprisePlan = getPlanById('enterprise', DEFAULT_SAAS_PLANS);
   const tailoredPlan = getPlanById('tailored', DEFAULT_SAAS_PLANS);
 
-  // 1. SellarPro 5-Tier Plan Pricing & Quotas Verification
+  // 1. SkymaxPOS 5-Tier Plan Pricing & Quotas Verification
   assert.equal(starterPlan.name, 'Starter');
   assert.equal(starterPlan.monthlyPriceMinor, 9900);
   assert.equal(starterPlan.annualPriceMinor, 100000);
@@ -116,8 +116,8 @@ function runSaasEntitlementTests() {
   assert.equal(getPlanById('growth', DEFAULT_SAAS_PLANS).planId, 'professional');
   assert.equal(getPlanById('business_plus', DEFAULT_SAAS_PLANS).planId, 'business');
 
-  // Plan price override merging preserves all 5 SellarPro tiers sorted by sortOrder
-  // and ignores retired legacy docs / pre-SellarPro enterprise placeholder
+  // Plan price override merging preserves all 5 SkymaxPOS tiers sorted by sortOrder
+  // and ignores retired legacy docs / pre-SkymaxPOS enterprise placeholder
   const mergedPlans = mergePlansWithDefaults([
     {
       ...starterPlan,
@@ -170,7 +170,7 @@ function runSaasEntitlementTests() {
     /Plan limit reached/
   );
 
-  // 2. Feature Gating Across SellarPro 5 Plans
+  // 2. Feature Gating Across SkymaxPOS 5 Plans
   assert.equal(checkFeatureAccess(starterAtCap, 'basic_pos').allowed, true);
   assert.equal(checkFeatureAccess(starterAtCap, 'basic_reports').allowed, true);
   assert.equal(checkFeatureAccess(starterAtCap, 'multi_branch').allowed, false);

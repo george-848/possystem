@@ -48,7 +48,7 @@ function hexToRgb(hex: string): [number, number, number] {
 // ============================================================================
 
 export function buildDocumentationPptx(options?: DocumentationExportOptions): PptxGenJS {
-  const orgName = (options?.organizationName || 'SellarPro Enterprise POS').trim();
+  const orgName = (options?.organizationName || 'SkymaxPOS Enterprise POS').trim();
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_WIDE'; // 13.333" x 7.5"
   pptx.title = `${orgName} — Operations & Inventory Guide`;
@@ -765,9 +765,9 @@ export async function downloadDocumentationPptx(
 ): Promise<string> {
   const pptx = buildDocumentationPptx(options);
   const safeBase =
-    (options?.fileNameBase || 'SellarPro_Operations_Documentation')
+    (options?.fileNameBase || 'SkymaxPOS_Operations_Documentation')
       .replace(/[^a-zA-Z0-9_-]+/g, '_')
-      .replace(/^_+|_+$/g, '') || 'SellarPro_Operations_Documentation';
+      .replace(/^_+|_+$/g, '') || 'SkymaxPOS_Operations_Documentation';
   const fileName = `${safeBase}.pptx`;
   await pptx.writeFile({ fileName });
   return fileName;
@@ -778,7 +778,7 @@ export async function downloadDocumentationPptx(
 // ============================================================================
 
 export function buildDocumentationPdf(options?: DocumentationExportOptions): jsPDF {
-  const orgName = (options?.organizationName || 'SellarPro Enterprise POS').trim();
+  const orgName = (options?.organizationName || 'SkymaxPOS Enterprise POS').trim();
   const doc = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'landscape' });
   const pageW = doc.internal.pageSize.getWidth(); // 841.89
   const pageH = doc.internal.pageSize.getHeight(); // 595.28
@@ -1241,9 +1241,9 @@ function renderChapterPdfPage(
 export function downloadDocumentationPdf(options?: DocumentationExportOptions): string {
   const doc = buildDocumentationPdf(options);
   const safeBase =
-    (options?.fileNameBase || 'SellarPro_Operations_Documentation')
+    (options?.fileNameBase || 'SkymaxPOS_Operations_Documentation')
       .replace(/[^a-zA-Z0-9_-]+/g, '_')
-      .replace(/^_+|_+$/g, '') || 'SellarPro_Operations_Documentation';
+      .replace(/^_+|_+$/g, '') || 'SkymaxPOS_Operations_Documentation';
   const fileName = `${safeBase}.pdf`;
   doc.save(fileName);
   return fileName;

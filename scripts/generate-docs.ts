@@ -9,16 +9,16 @@ async function main() {
   const outDir = path.resolve(process.cwd(), 'public', 'downloads');
   fs.mkdirSync(outDir, { recursive: true });
 
-  const pptxPath = path.join(outDir, 'SellarPro_Operations_Guide.pptx');
-  const pdfPath = path.join(outDir, 'SellarPro_Operations_Guide.pdf');
+  const pptxPath = path.join(outDir, 'SkymaxPOS_Operations_Guide.pptx');
+  const pdfPath = path.join(outDir, 'SkymaxPOS_Operations_Guide.pdf');
 
   const pptx = buildDocumentationPptx({
-    organizationName: 'SellarPro Enterprise POS',
+    organizationName: 'SkymaxPOS Enterprise POS',
   });
   await pptx.writeFile({ fileName: pptxPath });
 
   const pdf = buildDocumentationPdf({
-    organizationName: 'SellarPro Enterprise POS',
+    organizationName: 'SkymaxPOS Enterprise POS',
   });
   const pdfBuffer = Buffer.from(pdf.output('arraybuffer'));
   fs.writeFileSync(pdfPath, pdfBuffer);

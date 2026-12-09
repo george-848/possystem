@@ -785,7 +785,7 @@ export function CashClosingReportModal({
 
     docPdf.setFont('helvetica', 'bold');
     docPdf.setFontSize(10.5);
-    docPdf.text(organization?.businessName || 'Retail Store', centerX, y, { align: 'center' });
+    docPdf.text(organization?.businessName || 'SkymaxPOS', centerX, y, { align: 'center' });
     y += 4.2;
 
     docPdf.setFont('helvetica', 'normal');

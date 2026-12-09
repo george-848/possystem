@@ -205,7 +205,7 @@ extensionsRouter.post(
     };
     const bodyString = JSON.stringify(envelope);
     const signingSecret =
-      process.env.WEBHOOK_SIGNING_SECRET?.trim() || 'sellarpro-dev-webhook-key';
+      process.env.WEBHOOK_SIGNING_SECRET?.trim() || 'skymaxpos-dev-webhook-key';
     const signature = crypto
       .createHmac('sha256', signingSecret)
       .update(bodyString)
@@ -216,8 +216,8 @@ extensionsRouter.post(
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'X-SellarPro-Event': event,
-          'X-SellarPro-Signature': `sha256=${signature}`,
+          'X-SkymaxPOS-Event': event,
+          'X-SkymaxPOS-Signature': `sha256=${signature}`,
         },
         body: bodyString,
         signal: AbortSignal.timeout(7000),

@@ -101,7 +101,7 @@ export default function IntegrationsPage() {
           targetUrl: endpoint.targetUrl,
           event,
           payload: {
-            source: 'SellarPro POS',
+            source: 'SkymaxPOS',
             organizationId: organization.organizationId,
             sampleEvent: event,
           },
@@ -171,7 +171,7 @@ export default function IntegrationsPage() {
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
             All webhook dispatches validate public hosts/IPs server-side and sign payloads with{' '}
-            <code className="font-mono text-[#172033] dark:text-slate-200">X-SellarPro-Signature</code>.
+            <code className="font-mono text-[#172033] dark:text-slate-200">X-SkymaxPOS-Signature</code>.
           </p>
         </div>
 
@@ -396,7 +396,7 @@ export default function IntegrationsPage() {
                   required
                   value={targetUrl}
                   onChange={(e) => setTargetUrl(e.target.value)}
-                  placeholder="https://erp.example.com/webhooks/sellarpro"
+                  placeholder="https://erp.example.com/webhooks/skymaxpos"
                   className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                 />
               </div>

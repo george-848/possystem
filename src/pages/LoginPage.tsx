@@ -285,7 +285,7 @@ export function LoginPage() {
                   <Building2 className="w-4 h-4 enterprise-swing" />
                 </div>
                 <span className="text-sm font-bold tracking-wide text-white whitespace-nowrap">
-                  POINT OF SALE
+                  SkymaxPOS
                 </span>
               </div>
             </div>
@@ -338,7 +338,7 @@ export function LoginPage() {
               </div>
               <div>
                 <p className="text-sm font-bold text-[#172033] dark:text-white tracking-wide">
-                  POINT OF SALE
+                  SkymaxPOS
                 </p>
                 <p className="text-xs text-[#64748B] dark:text-slate-400">
                   Multi-Branch Retail &amp; Inventory

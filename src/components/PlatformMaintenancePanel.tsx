@@ -36,6 +36,7 @@ import {
   adminInspectTenant,
   adminUpdateTenantDetails,
 } from '../services/platformAdminService';
+import { migrateAllPlatformLegacyBrands } from '../services/brandMigrationService';
 import type { Tenant } from '../types/pos';
 
 interface PlatformMaintenancePanelProps {
@@ -100,6 +101,7 @@ export default function PlatformMaintenancePanel({
   // DB clean options
   const [preserveActiveWorkspace, setPreserveActiveWorkspace] = useState(true);
   const [runningAction, setRunningAction] = useState(false);
+  const [migratingBrand, setMigratingBrand] = useState(false);
 
   // Typed confirmation modal
   const [confirmDialog, setConfirmDialog] = useState<ConfirmDialogState | null>(null);
@@ -1224,6 +1226,50 @@ export default function PlatformMaintenancePanel({
                 Clean Entire Database
               </button>
             </div>
+          </div>
+
+          {/* Legacy Brand Standardization */}
+          <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/40 dark:bg-blue-950/20 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold text-blue-950 dark:text-blue-200">
+                Standardize Legacy Brand Names to SkymaxPOS
+              </p>
+              <p className="text-[11px] text-blue-800/80 dark:text-blue-300/80 mt-0.5">
+                Scans Firebase tenants, organizations, receipt settings, branches, storefronts, webhooks, and custom reports to rename any legacy SellerPro / SellarPro strings to SkymaxPOS.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={migratingBrand || runningAction}
+              onClick={async () => {
+                setMigratingBrand(true);
+                try {
+                  const res = await migrateAllPlatformLegacyBrands();
+                  notify(
+                    'success',
+                    'Brand Standardization Complete',
+                    res.updatedDocs > 0
+                      ? `Updated ${res.updatedDocs} Firestore record(s) across ${res.tenantsScanned} tenant(s) to SkymaxPOS.`
+                      : `Scanned ${res.tenantsScanned} tenant(s); all database records already use SkymaxPOS.`
+                  );
+                  await Promise.all([
+                    onAfterMutation(),
+                    selectedTenantId ? loadInspection(selectedTenantId) : Promise.resolve(),
+                  ]);
+                } catch (err) {
+                  notify(
+                    'error',
+                    'Migration Failed',
+                    err instanceof Error ? err.message : 'Unable to standardize Firestore records.'
+                  );
+                } finally {
+                  setMigratingBrand(false);
+                }
+              }}
+              className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-50 transition-colors"
+            >
+              {migratingBrand ? 'Scanning Firebase...' : 'Rename Legacy Brands -> SkymaxPOS'}
+            </button>
           </div>
         </div>
       </div>

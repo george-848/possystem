@@ -244,7 +244,7 @@ export default function CrmPage() {
   const handleDownloadQuotePdf = (quote: CrmQuote) => {
     downloadStructuredPdf({
       title: `Quotation ${quote.quoteNumber}`,
-      organizationName: organization?.businessName || 'SellarPro Store',
+      organizationName: organization?.businessName || 'SkymaxPOS Store',
       subtitle: `Prepared for ${quote.customerName} | Valid until ${quote.validUntil} | Status: ${quote.status.toUpperCase()}`,
       filename: `${quote.quoteNumber}.pdf`,
       summaryItems: [
@@ -499,7 +499,7 @@ export default function CrmPage() {
                     const waUrl = buildWhatsAppUrl(
                       digits,
                       buildQuoteWhatsAppMessage({
-                        businessName: organization?.businessName || 'SellarPro Store',
+                        businessName: organization?.businessName || 'SkymaxPOS Store',
                         currencySymbol: sym,
                         quote,
                       })

@@ -640,7 +640,7 @@ async function runTests() {
   assert.equal(digest.lowStockCount, 1);
   assert.ok(formatOwnerDigestWhatsAppText(digest).includes('Accra Mart'));
 
-  console.log('All SellarPro ERP & Offline POS feature tests passed!');
+  console.log('All SkymaxPOS ERP & Offline POS feature tests passed!');
 }
 
 void runTests();

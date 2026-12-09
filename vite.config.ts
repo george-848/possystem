@@ -15,8 +15,8 @@ export default defineConfig(() => {
         includeAssets: ['icon.svg', 'apple-touch-icon.png'],
         manifest: {
           id: '/',
-          name: 'Multi-Branch POS & Retail ERP',
-          short_name: 'SellarPOS',
+          name: 'SkymaxPOS — Multi-Branch POS & Retail ERP',
+          short_name: 'SkymaxPOS',
           description:
             'Offline-ready multi-branch POS, inventory expiry tracking, accounting, HR payroll, storefront, and CRM platform.',
           theme_color: '#0F172A',

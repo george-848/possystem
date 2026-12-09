@@ -43,6 +43,10 @@ import { ROUTE_FEATURE_REQUIREMENTS } from '../lib/entitlements';
 import { formatDateTime, formatMoney } from '../lib/money';
 import { getOfflineSalesQueue, OFFLINE_QUEUE_UPDATED_EVENT } from '../lib/offlineQueue';
 import { markNotificationRead } from '../services/auditService';
+import {
+  containsLegacyBrandName,
+  migrateOrganizationLegacyBrand,
+} from '../services/brandMigrationService';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
@@ -106,8 +110,32 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     typeof navigator === 'undefined' ? true : navigator.onLine !== false
   );
   const syncingOfflineQueueRef = useRef(false);
+  const brandMigratedOrgsRef = useRef<Set<string>>(new Set());
   const notifRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const orgId = organization?.organizationId;
+    if (!orgId || brandMigratedOrgsRef.current.has(orgId)) return;
+    if (!hasPermission('settings.manage')) return;
+
+    const needsRename =
+      containsLegacyBrandName(organization?.businessName) ||
+      containsLegacyBrandName(systemSettings?.receiptHeader) ||
+      containsLegacyBrandName(systemSettings?.receiptFooter) ||
+      containsLegacyBrandName(systemSettings?.whatsappReceiptFooter) ||
+      authorizedBranches.some((b) => containsLegacyBrandName(b.branchName));
+
+    if (!needsRename) return;
+    brandMigratedOrgsRef.current.add(orgId);
+    void migrateOrganizationLegacyBrand({
+      organizationId: orgId,
+      canManageSettings: hasPermission('settings.manage'),
+      canManageBranches: hasPermission('branches.manage'),
+      canManageIntegrations: hasPermission('integrations.manage'),
+      isPlatformAdmin,
+    });
+  }, [organization, systemSettings, authorizedBranches, hasPermission, isPlatformAdmin]);
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
@@ -472,7 +500,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           )}
           {safeOrgLogo && !logoError ? (
             <div
-              title={organization?.businessName || 'Enterprise POS'}
+              title={organization?.businessName || 'SkymaxPOS'}
               className="w-9 h-9 rounded-xl border border-white/20 bg-white shadow-sm shadow-black/25 overflow-hidden shrink-0"
             >
               <img
@@ -485,7 +513,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           ) : (
             <div
-              title={organization?.businessName || 'Enterprise POS'}
+              title={organization?.businessName || 'SkymaxPOS'}
               className="group w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] via-[#1D4ED8] to-[#0D9488] border border-blue-300/35 shadow-md shadow-blue-950/60 flex items-center justify-center text-white shrink-0"
             >
               <Building2 className="w-4 h-4 enterprise-swing" />
@@ -494,7 +522,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {!collapsed && (
             <div className="min-w-0 flex-1">
               <p className="text-[14px] font-bold text-white truncate leading-tight">
-                {organization?.businessName || 'Retail POS'}
+                {organization?.businessName || 'SkymaxPOS'}
               </p>
               <p className="text-[11px] font-medium text-sky-200/75 truncate mt-0.5">
                 {userRole?.name || 'Operations'}

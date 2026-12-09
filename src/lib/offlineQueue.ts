@@ -43,9 +43,11 @@ export interface CachedCatalogSnapshot {
   inventory: BranchInventory[];
 }
 
-const QUEUE_KEY_PREFIX = 'sellar_offline_sales_v1_';
-const CATALOG_KEY_PREFIX = 'sellar_offline_catalog_v1_';
-export const OFFLINE_QUEUE_UPDATED_EVENT = 'sellar-offline-queue-updated';
+const QUEUE_KEY_PREFIX = 'skymaxpos_offline_sales_v1_';
+const LEGACY_QUEUE_KEY_PREFIX = 'sellar_offline_sales_v1_';
+const CATALOG_KEY_PREFIX = 'skymaxpos_offline_catalog_v1_';
+const LEGACY_CATALOG_KEY_PREFIX = 'sellar_offline_catalog_v1_';
+export const OFFLINE_QUEUE_UPDATED_EVENT = 'skymaxpos-offline-queue-updated';
 
 function getStorage(): Storage | null {
   try {
@@ -68,9 +70,15 @@ export function getOfflineSalesQueue(organizationId: string): QueuedOfflineSale[
   const storage = getStorage();
   if (!storage || !organizationId) return [];
   try {
-    const raw = storage.getItem(`${QUEUE_KEY_PREFIX}${organizationId}`);
+    const newKey = `${QUEUE_KEY_PREFIX}${organizationId}`;
+    const legacyKey = `${LEGACY_QUEUE_KEY_PREFIX}${organizationId}`;
+    const raw = storage.getItem(newKey) || storage.getItem(legacyKey);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
+    if (!storage.getItem(newKey) && Array.isArray(parsed)) {
+      storage.setItem(newKey, JSON.stringify(parsed));
+      storage.removeItem(legacyKey);
+    }
     return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
@@ -81,6 +89,7 @@ function saveOfflineSalesQueue(organizationId: string, queue: QueuedOfflineSale[
   const storage = getStorage();
   if (!storage || !organizationId) return;
   storage.setItem(`${QUEUE_KEY_PREFIX}${organizationId}`, JSON.stringify(queue));
+  storage.removeItem(`${LEGACY_QUEUE_KEY_PREFIX}${organizationId}`);
   emitQueueUpdated();
 }
 
@@ -138,11 +147,16 @@ export function loadOfflineCatalog(
   const storage = getStorage();
   if (!storage || !organizationId || !branchId) return null;
   try {
-    const raw = storage.getItem(
-      `${CATALOG_KEY_PREFIX}${organizationId}_${branchId}`
-    );
+    const newKey = `${CATALOG_KEY_PREFIX}${organizationId}_${branchId}`;
+    const legacyKey = `${LEGACY_CATALOG_KEY_PREFIX}${organizationId}_${branchId}`;
+    const raw = storage.getItem(newKey) || storage.getItem(legacyKey);
     if (!raw) return null;
-    return JSON.parse(raw) as CachedCatalogSnapshot;
+    const parsed = JSON.parse(raw) as CachedCatalogSnapshot;
+    if (!storage.getItem(newKey)) {
+      storage.setItem(newKey, raw);
+      storage.removeItem(legacyKey);
+    }
+    return parsed;
   } catch {
     return null;
   }

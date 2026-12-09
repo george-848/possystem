@@ -1650,7 +1650,7 @@ export default function ReportsPage() {
       kind: 'report',
       title: dataset.title,
       subtitle: rangeSubtitle,
-      organizationName: organization?.businessName || 'Multi-Branch POS System',
+      organizationName: organization?.businessName || 'SkymaxPOS',
       branchLabel,
       summaryItems,
       tableData: {

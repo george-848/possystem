@@ -1834,7 +1834,7 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // 6. SellarPro ERP Extension Validators & Rules
+    // 6. SkymaxPOS ERP Extension Validators & Rules
 
     function isValidStockBatch(data) {
       return data.keys().hasAll(['batchId', 'organizationId', 'branchId', 'productId', 'productName', 'batchNumber', 'expiryDate', 'quantityInitial', 'quantityRemaining', 'costPriceMinor', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&

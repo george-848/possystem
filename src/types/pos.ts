@@ -887,7 +887,7 @@ export interface SupportTicket {
 }
 
 // ============================================================================
-// SellarPro Feature Expansion: Batches, Accounting, HR/Payroll, Assets,
+// SkymaxPOS Feature Expansion: Batches, Accounting, HR/Payroll, Assets,
 // Storefront, CRM, Manufacturing, Custom Reports, and Outbound Webhooks
 // ============================================================================
 
