@@ -902,6 +902,8 @@ export function evaluatePlanChangeCompatibility(params: {
 
 export const ROUTE_FEATURE_REQUIREMENTS: Record<string, FeatureKey> = {
   '/pos': 'basic_pos',
+  '/quotations': 'basic_pos',
+  '/vouchers': 'basic_pos',
   '/cash-register': 'basic_pos',
   '/sales': 'basic_pos',
   '/refunds': 'basic_pos',

@@ -1,0 +1,302 @@
+import { formatDateTime, formatMoney } from './money';
+import type { Branch, Organization, Sale, SaleItem, SystemSettings } from '../types/pos';
+
+export type ThermalWidth = '58mm' | '80mm';
+
+export const ESC_INIT = new Uint8Array([0x1b, 0x40]);
+export const ESC_ALIGN_LEFT = new Uint8Array([0x1b, 0x61, 0x00]);
+export const ESC_ALIGN_CENTER = new Uint8Array([0x1b, 0x61, 0x01]);
+export const ESC_BOLD_ON = new Uint8Array([0x1b, 0x45, 0x01]);
+export const ESC_BOLD_OFF = new Uint8Array([0x1b, 0x45, 0x00]);
+export const ESC_PARTIAL_CUT = new Uint8Array([0x1d, 0x56, 0x42, 0x00]);
+/** Standard RJ11 Pin-2 cash drawer kick pulse (ESC p 0 25 250) */
+export const CASH_DRAWER_KICK_COMMAND = new Uint8Array([0x1b, 0x70, 0x00, 0x19, 0xfa]);
+
+interface SerialPortLike {
+  open(options: { baudRate: number }): Promise<void>;
+  close(): Promise<void>;
+  writable?: WritableStream<Uint8Array>;
+}
+
+interface UsbDeviceLike {
+  configuration: {
+    configurationValue: number;
+    interfaces: Array<{
+      interfaceNumber: number;
+      alternate: {
+        endpoints: Array<{ direction: string; endpointNumber: number }>;
+      };
+    }>;
+  } | null;
+  open(): Promise<void>;
+  selectConfiguration(configurationValue: number): Promise<void>;
+  claimInterface(interfaceNumber: number): Promise<void>;
+  transferOut(endpointNumber: number, data: BufferSource): Promise<{ status: string }>;
+  close(): Promise<void>;
+}
+
+interface NavigatorWithHardware extends Navigator {
+  serial?: {
+    requestPort(): Promise<SerialPortLike>;
+    getPorts(): Promise<SerialPortLike[]>;
+  };
+  usb?: {
+    requestDevice(options: { filters: Array<{ classCode?: number }> }): Promise<UsbDeviceLike>;
+    getDevices(): Promise<UsbDeviceLike[]>;
+  };
+}
+
+export function isWebSerialSupported(): boolean {
+  return typeof navigator !== 'undefined' && 'serial' in navigator;
+}
+
+export function isWebUsbSupported(): boolean {
+  return typeof navigator !== 'undefined' && 'usb' in navigator;
+}
+
+function concatBytes(chunks: Uint8Array[]): Uint8Array {
+  const total = chunks.reduce((sum, c) => sum + c.length, 0);
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return out;
+}
+
+function encodeAsciiLine(text: string): Uint8Array {
+  const sanitized = `${text}\n`.replace(/[^\x20-\x7e\n]/g, (ch) => {
+    if (ch === '₵') return 'GHS';
+    if (ch === '€') return 'EUR';
+    if (ch === '£') return 'GBP';
+    if (ch === '·') return '-';
+    return ' ';
+  });
+  const encoder = new TextEncoder();
+  return encoder.encode(sanitized);
+}
+
+function padTwoColumns(left: string, right: string, width: number): string {
+  const cleanLeft = left.trim();
+  const cleanRight = right.trim();
+  if (cleanLeft.length + cleanRight.length + 1 <= width) {
+    const spaces = width - cleanLeft.length - cleanRight.length;
+    return `${cleanLeft}${' '.repeat(spaces)}${cleanRight}`;
+  }
+  const maxLeft = Math.max(4, width - cleanRight.length - 1);
+  return `${cleanLeft.slice(0, maxLeft)} ${cleanRight}`;
+}
+
+export function formatEscPosReceiptLines(params: {
+  organization: Organization;
+  branch?: Branch | null;
+  settings?: SystemSettings | null;
+  sale: Sale;
+  items: SaleItem[];
+  width?: ThermalWidth;
+}): { headerLines: string[]; bodyLines: string[]; footerLines: string[]; cols: number } {
+  const cols = params.width === '58mm' ? 32 : 48;
+  const divider = '-'.repeat(cols);
+  const sym = params.organization.currencySymbol || 'GHS ';
+  const money = (minor: number) => formatMoney(minor, sym).replace(/GH₵/g, 'GHS ');
+
+  const headerLines: string[] = [params.organization.businessName.slice(0, cols)];
+  if (params.branch) {
+    headerLines.push(`${params.branch.branchName} (${params.branch.branchCode})`.slice(0, cols));
+    if (params.branch.address) headerLines.push(params.branch.address.slice(0, cols));
+    if (params.branch.contactNumber) headerLines.push(`Tel: ${params.branch.contactNumber}`.slice(0, cols));
+  }
+  if (params.settings?.receiptHeader) {
+    headerLines.push(params.settings.receiptHeader.slice(0, cols));
+  }
+
+  const bodyLines: string[] = [
+    divider,
+    padTwoColumns('Receipt:', params.sale.transactionNumber, cols),
+    padTwoColumns('Date:', formatDateTime(params.sale.createdAt).slice(0, cols - 6), cols),
+    padTwoColumns('Cashier:', (params.sale.cashierName || 'Staff').slice(0, cols - 9), cols),
+  ];
+  if (params.sale.customerName) {
+    bodyLines.push(padTwoColumns('Customer:', params.sale.customerName.slice(0, cols - 10), cols));
+  }
+  bodyLines.push(divider);
+
+  for (const item of params.items) {
+    bodyLines.push(item.productName.slice(0, cols));
+    const unitLabel = item.unitCode ? ` ${item.unitCode}` : '';
+    const left = `  ${item.quantity}${unitLabel} x ${money(item.unitPriceMinor)}`;
+    const right = money(item.lineTotalMinor);
+    bodyLines.push(padTwoColumns(left, right, cols));
+  }
+
+  bodyLines.push(divider);
+  bodyLines.push(padTwoColumns('Subtotal', money(params.sale.subtotalMinor), cols));
+  if (params.sale.discountMinor > 0) {
+    bodyLines.push(padTwoColumns('Discount', `-${money(params.sale.discountMinor)}`, cols));
+  }
+  if ((params.sale.promoDiscountMinor || 0) > 0) {
+    bodyLines.push(
+      padTwoColumns(
+        `Promo (${params.sale.promoCode || 'CODE'})`,
+        `-${money(params.sale.promoDiscountMinor || 0)}`,
+        cols
+      )
+    );
+  }
+  if ((params.sale.loyaltyDiscountMinor || 0) > 0) {
+    bodyLines.push(
+      padTwoColumns('Loyalty Redeemed', `-${money(params.sale.loyaltyDiscountMinor || 0)}`, cols)
+    );
+  }
+  bodyLines.push(
+    padTwoColumns(
+      `Tax (${params.organization.taxLabel || 'VAT'})`,
+      money(params.sale.taxMinor),
+      cols
+    )
+  );
+  bodyLines.push(divider);
+  bodyLines.push(padTwoColumns('TOTAL', money(params.sale.totalMinor), cols));
+  bodyLines.push(
+    padTwoColumns('Method', params.sale.paymentMethod.replace('_', ' ').toUpperCase(), cols)
+  );
+  if ((params.sale.giftCardUsedMinor || 0) > 0) {
+    bodyLines.push(
+      padTwoColumns(
+        `Gift Card (${params.sale.giftCardCode || 'GC'})`,
+        money(params.sale.giftCardUsedMinor || 0),
+        cols
+      )
+    );
+  }
+  if (params.sale.amountTenderedMinor !== undefined) {
+    bodyLines.push(padTwoColumns('Tendered', money(params.sale.amountTenderedMinor), cols));
+    bodyLines.push(padTwoColumns('Change', money(params.sale.changeMinor || 0), cols));
+  }
+  if ((params.sale.creditBalanceMinor || 0) > 0) {
+    bodyLines.push(padTwoColumns('Balance Due', money(params.sale.creditBalanceMinor || 0), cols));
+  }
+
+  const footerLines: string[] = [divider];
+  if (params.settings?.returnPolicy) {
+    footerLines.push(params.settings.returnPolicy.slice(0, cols));
+  }
+  footerLines.push((params.settings?.receiptFooter || 'Thank you for shopping with us!').slice(0, cols));
+
+  return { headerLines, bodyLines, footerLines, cols };
+}
+
+export function buildEscPosReceiptBytes(params: {
+  organization: Organization;
+  branch?: Branch | null;
+  settings?: SystemSettings | null;
+  sale: Sale;
+  items: SaleItem[];
+  width?: ThermalWidth;
+  openDrawer?: boolean;
+}): Uint8Array {
+  const { headerLines, bodyLines, footerLines } = formatEscPosReceiptLines(params);
+  const chunks: Uint8Array[] = [ESC_INIT, ESC_ALIGN_CENTER, ESC_BOLD_ON];
+
+  headerLines.forEach((line, idx) => {
+    chunks.push(encodeAsciiLine(line));
+    if (idx === 0) chunks.push(ESC_BOLD_OFF);
+  });
+
+  chunks.push(ESC_ALIGN_LEFT);
+  for (const line of bodyLines) {
+    chunks.push(encodeAsciiLine(line));
+  }
+
+  chunks.push(ESC_ALIGN_CENTER);
+  for (const line of footerLines) {
+    chunks.push(encodeAsciiLine(line));
+  }
+
+  chunks.push(encodeAsciiLine('\n\n'));
+  chunks.push(ESC_PARTIAL_CUT);
+  if (params.openDrawer) {
+    chunks.push(CASH_DRAWER_KICK_COMMAND);
+  }
+
+  return concatBytes(chunks);
+}
+
+async function sendBytesOverWebSerial(bytes: Uint8Array, baudRate = 9600): Promise<void> {
+  const nav = navigator as NavigatorWithHardware;
+  if (!nav.serial) {
+    throw new Error('Web Serial is not supported in this browser. Use Chrome or Edge on desktop.');
+  }
+  const existingPorts = await nav.serial.getPorts().catch(() => []);
+  const port = existingPorts[0] || (await nav.serial.requestPort());
+  await port.open({ baudRate });
+  try {
+    if (!port.writable) throw new Error('Selected serial printer port is not writable.');
+    const writer = port.writable.getWriter();
+    try {
+      await writer.write(bytes);
+    } finally {
+      writer.releaseLock();
+    }
+  } finally {
+    await port.close().catch(() => {});
+  }
+}
+
+async function sendBytesOverWebUsb(bytes: Uint8Array): Promise<void> {
+  const nav = navigator as NavigatorWithHardware;
+  if (!nav.usb) {
+    throw new Error('WebUSB is not supported in this browser. Use Chrome or Edge on desktop.');
+  }
+  const devices = await nav.usb.getDevices().catch(() => []);
+  const device =
+    devices[0] ||
+    (await nav.usb.requestDevice({
+      filters: [{ classCode: 7 }], // USB Printer class
+    }));
+  await device.open();
+  try {
+    if (!device.configuration) {
+      await device.selectConfiguration(1);
+    }
+    const iface = device.configuration?.interfaces[0];
+    if (!iface) throw new Error('No USB printer interface detected.');
+    await device.claimInterface(iface.interfaceNumber);
+    const outEp = iface.alternate.endpoints.find((ep) => ep.direction === 'out');
+    if (!outEp) throw new Error('USB printer OUT endpoint not found.');
+    await device.transferOut(outEp.endpointNumber, new Uint8Array(bytes));
+  } finally {
+    await device.close().catch(() => {});
+  }
+}
+
+export async function dispatchEscPosBytes(
+  bytes: Uint8Array,
+  transport: 'serial' | 'usb'
+): Promise<void> {
+  if (transport === 'serial') {
+    await sendBytesOverWebSerial(bytes);
+  } else {
+    await sendBytesOverWebUsb(bytes);
+  }
+}
+
+export async function printEscPosReceipt(params: {
+  organization: Organization;
+  branch?: Branch | null;
+  settings?: SystemSettings | null;
+  sale: Sale;
+  items: SaleItem[];
+  width?: ThermalWidth;
+  transport: 'serial' | 'usb';
+  openDrawer?: boolean;
+}): Promise<void> {
+  const bytes = buildEscPosReceiptBytes(params);
+  await dispatchEscPosBytes(bytes, params.transport);
+}
+
+export async function openCashDrawerEscPos(transport: 'serial' | 'usb'): Promise<void> {
+  const payload = concatBytes([ESC_INIT, CASH_DRAWER_KICK_COMMAND]);
+  await dispatchEscPosBytes(payload, transport);
+}

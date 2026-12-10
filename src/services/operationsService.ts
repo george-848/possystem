@@ -1,5 +1,6 @@
 import {
   collection,
+  deleteDoc,
   deleteField,
   doc,
   getDoc,
@@ -27,16 +28,27 @@ import {
 } from '../lib/transferLocations';
 import type {
   BranchInventory,
+  CashDenominationEntry,
   ExpenseApprovalStatus,
   ExpensePaymentSource,
   PriceTier,
   Product,
+  Purchase,
   PurchaseItem,
   SinglePaymentMethod,
+  Supplier,
   TransferItem,
 } from '../types/pos';
 import { cleanOptional, createNotification, makeId, recordAuditLog } from './auditService';
 import { enforceServerEntitlement } from './saasService';
+
+function addDaysToDateKey(dateKey: string, days: number): string {
+  const safeDays = Math.max(0, Math.round(days));
+  const [y, m, d] = dateKey.split('-').map((n) => Number(n));
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
+  dt.setUTCDate(dt.getUTCDate() + safeDays);
+  return dt.toISOString().slice(0, 10);
+}
 
 // ============================================================================
 // CUSTOMERS
@@ -334,6 +346,58 @@ export async function updateSupplier(
   }
 }
 
+export async function deleteInactiveSupplier(params: {
+  supplierId: string;
+  organizationId: string;
+}): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Authentication required.');
+  const path = `suppliers/${params.supplierId}`;
+
+  const supRef = doc(db, 'suppliers', params.supplierId);
+  const supSnap = await getDoc(supRef);
+  if (!supSnap.exists()) {
+    throw new Error('Supplier record not found.');
+  }
+  const sup = supSnap.data() as Supplier;
+  if (sup.organizationId !== params.organizationId) {
+    throw new Error('Supplier does not belong to the active organization.');
+  }
+  if (sup.status !== 'inactive') {
+    throw new Error('Deactivate this supplier before permanently deleting it.');
+  }
+
+  const poSnap = await getDocs(
+    query(
+      collection(db, 'purchases'),
+      where('organizationId', '==', params.organizationId),
+      where('supplierId', '==', params.supplierId)
+    )
+  );
+  const hasUnpaidBalance = poSnap.docs.some((d) => {
+    const po = d.data() as Purchase;
+    return po.status !== 'rejected' && Math.max(0, po.totalMinor - po.paidMinor) > 0;
+  });
+  if (hasUnpaidBalance) {
+    throw new Error(
+      `Cannot permanently delete "${sup.name}" because they still have an unpaid purchase balance.`
+    );
+  }
+
+  try {
+    await deleteDoc(supRef);
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      action: 'supplier.delete',
+      resourceType: 'supplier',
+      resourceId: params.supplierId,
+      details: `Permanently deleted inactive supplier "${sup.name}"`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 // ============================================================================
 // PURCHASES & GOODS RECEIVING
 // ============================================================================
@@ -343,6 +407,8 @@ export async function createPurchaseOrder(params: {
   supplierId: string;
   supplierName: string;
   invoiceNumber?: string;
+  supplierPaymentTermsDays?: number;
+  dueDate?: string;
   submitForApproval: boolean;
   items: Array<{
     productId: string;
@@ -365,8 +431,16 @@ export async function createPurchaseOrder(params: {
   });
 
   const purchaseId = makeId('po');
-  const purchaseNumber = `PO-${getDateKey().replace(/-/g, '')}-${purchaseId.slice(-5).toUpperCase()}`;
+  const todayKey = getDateKey();
+  const purchaseNumber = `PO-${todayKey.replace(/-/g, '')}-${purchaseId.slice(-5).toUpperCase()}`;
   const path = `purchases/${purchaseId}`;
+
+  const termsDays =
+    params.supplierPaymentTermsDays !== undefined && Number.isFinite(params.supplierPaymentTermsDays)
+      ? Math.max(0, Math.round(params.supplierPaymentTermsDays))
+      : undefined;
+  const computedDueDate =
+    params.dueDate?.trim() || (termsDays !== undefined ? addDaysToDateKey(todayKey, termsDays) : undefined);
 
   let subtotalMinor = 0;
   let discountMinor = 0;
@@ -389,6 +463,8 @@ export async function createPurchaseOrder(params: {
         supplierId: params.supplierId,
         supplierName: params.supplierName,
         invoiceNumber: params.invoiceNumber?.trim(),
+        supplierPaymentTermsDays: termsDays,
+        dueDate: computedDueDate,
         subtotalMinor,
         discountMinor,
         taxMinor,
@@ -421,6 +497,7 @@ export async function createPurchaseOrder(params: {
           conversionFactor: factor,
           baseQuantity: baseQty,
           quantity: qty,
+          receivedQuantity: 0,
           unitCostMinor: Math.round(i.unitCostMinor),
           discountMinor: Math.round(i.discountMinor),
           taxMinor: Math.round(i.taxMinor),
@@ -469,6 +546,7 @@ export async function updatePurchaseWorkflow(params: {
   action: 'submit' | 'approve' | 'reject' | 'receive' | 'record_payment';
   paidMinor?: number;
   landedCostMinor?: number;
+  receivedItems?: Array<{ itemId: string; receiveNowQty: number }>;
 }): Promise<void> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
@@ -507,36 +585,99 @@ export async function updatePurchaseWorkflow(params: {
     }
   }
 
-  // Receive Goods atomically into branchInventory with optional landed cost allocation
+  // Receive Goods atomically into branchInventory (supports partial PO receiving & backorders)
   const poItems = await fetchPurchaseItems(params.purchaseId, params.organizationId);
+  const requestedQtyByItemId = new Map<string, number>();
+  const hasExplicitLineQuantities = Array.isArray(params.receivedItems) && params.receivedItems.length > 0;
+  if (hasExplicitLineQuantities) {
+    for (const entry of params.receivedItems!) {
+      requestedQtyByItemId.set(entry.itemId, Math.max(0, roundStockQty(entry.receiveNowQty)));
+    }
+  }
+
+  const linePlans = poItems.map((item) => {
+    const alreadyReceived = Math.max(0, roundStockQty(Number(item.receivedQuantity || 0)));
+    const remaining = Math.max(0, roundStockQty(item.quantity - alreadyReceived));
+    const requestedNow = hasExplicitLineQuantities
+      ? Math.min(remaining, requestedQtyByItemId.get(item.itemId) || 0)
+      : remaining;
+    return {
+      item,
+      alreadyReceived,
+      remaining,
+      receiveNowQty: roundStockQty(requestedNow),
+    };
+  });
+
+  const totalReceiveNow = linePlans.reduce((s, l) => s + l.receiveNowQty, 0);
+  if (totalReceiveNow <= 0) {
+    throw new Error('Enter a quantity greater than 0 to receive.');
+  }
+
   const safeLandedCost = Math.max(0, Math.round(params.landedCostMinor || 0));
-  const landedUnitCosts = allocateLandedCostMinor(poItems, safeLandedCost);
+  const syntheticReceiveLines = linePlans.map((l) => ({
+    ...l.item,
+    quantity: l.receiveNowQty,
+  }));
+  const landedUnitCosts = allocateLandedCostMinor(syntheticReceiveLines, safeLandedCost);
 
   try {
+    let nextPoStatus: 'received' | 'partially_received' = 'received';
     await runTransaction(db, async (tx) => {
       const poRef = doc(db, 'purchases', params.purchaseId);
-      const invRefs = poItems.map((item) =>
-        doc(db, 'branchInventory', `${params.branchId}_${item.productId}`)
+      const poItemRefs = linePlans.map((l) =>
+        doc(db, 'purchases', params.purchaseId, 'items', l.item.itemId)
       );
-      const prodRefs = poItems.map((item) => doc(db, 'products', item.productId));
+      const invRefs = linePlans.map((l) =>
+        doc(db, 'branchInventory', `${params.branchId}_${l.item.productId}`)
+      );
+      const prodRefs = linePlans.map((l) => doc(db, 'products', l.item.productId));
 
       const [poSnap, ...otherSnaps] = await Promise.all([
         tx.get(poRef),
+        ...poItemRefs.map((r) => tx.get(r)),
         ...invRefs.map((r) => tx.get(r)),
         ...prodRefs.map((r) => tx.get(r)),
       ]);
 
       if (!poSnap.exists()) throw new Error('Purchase order not found.');
       const po = poSnap.data();
-      if (po.status !== 'approved') {
-        throw new Error('Only approved purchase orders can be received into inventory.');
+      if (po.status !== 'approved' && po.status !== 'partially_received') {
+        throw new Error('Only approved or partially received purchase orders can be received.');
       }
 
-      const invSnaps = otherSnaps.slice(0, poItems.length);
-      const prodSnaps = otherSnaps.slice(poItems.length);
+      const poItemSnaps = otherSnaps.slice(0, linePlans.length);
+      const invSnaps = otherSnaps.slice(linePlans.length, linePlans.length * 2);
+      const prodSnaps = otherSnaps.slice(linePlans.length * 2);
 
-      for (let i = 0; i < poItems.length; i++) {
-        const item = poItems[i];
+      let allLinesCompleted = true;
+
+      for (let i = 0; i < linePlans.length; i++) {
+        const plan = linePlans[i];
+        const item = plan.item;
+        const freshPoItem = poItemSnaps[i].exists()
+          ? (poItemSnaps[i].data() as PurchaseItem)
+          : item;
+        const alreadyReceived = Math.max(
+          0,
+          roundStockQty(Number(freshPoItem.receivedQuantity || 0))
+        );
+        const remaining = Math.max(0, roundStockQty(freshPoItem.quantity - alreadyReceived));
+        const receiveNowQty = Math.min(remaining, plan.receiveNowQty);
+        const newReceivedTotal = roundStockQty(alreadyReceived + receiveNowQty);
+
+        if (newReceivedTotal < roundStockQty(freshPoItem.quantity)) {
+          allLinesCompleted = false;
+        }
+
+        if (receiveNowQty <= 0) {
+          continue;
+        }
+
+        tx.update(poItemRefs[i], {
+          receivedQuantity: newReceivedTotal,
+        });
+
         const invSnap = invSnaps[i];
         const prodSnap = prodSnaps[i];
         const prod = prodSnap.exists() ? (prodSnap.data() as Product) : null;
@@ -547,10 +688,7 @@ export async function updatePurchaseWorkflow(params: {
 
         const factor =
           item.conversionFactor && item.conversionFactor > 0 ? item.conversionFactor : 1;
-        const baseAddQty =
-          item.baseQuantity && item.baseQuantity > 0
-            ? roundStockQty(item.baseQuantity)
-            : roundStockQty(item.quantity * factor);
+        const baseAddQty = roundStockQty(receiveNowQty * factor);
 
         const prevQty = invSnap.exists()
           ? roundStockQty(Number(invSnap.data().quantityAvailable || 0))
@@ -558,8 +696,8 @@ export async function updatePurchaseWorkflow(params: {
         const newQty = roundStockQty(prevQty + baseAddQty);
         const totalLineReceivedCostMinor =
           safeLandedCost > 0
-            ? Math.round((landedUnitCosts[i] ?? item.unitCostMinor) * item.quantity)
-            : Math.round(item.unitCostMinor * item.quantity);
+            ? Math.round((landedUnitCosts[i] ?? item.unitCostMinor) * receiveNowQty)
+            : Math.round(item.unitCostMinor * receiveNowQty);
         const perBaseCostMinor =
           baseAddQty > 0 ? Math.round(totalLineReceivedCostMinor / baseAddQty) : item.unitCostMinor;
         const prevCostMinor = invSnap.exists()
@@ -596,6 +734,10 @@ export async function updatePurchaseWorkflow(params: {
         }
 
         const movementId = makeId('mov');
+        const partialNote =
+          newReceivedTotal < roundStockQty(freshPoItem.quantity)
+            ? ` (partial ${newReceivedTotal}/${freshPoItem.quantity})`
+            : '';
         tx.set(
           doc(db, 'stockMovements', movementId),
           cleanOptional({
@@ -607,7 +749,7 @@ export async function updatePurchaseWorkflow(params: {
             quantity: baseAddQty,
             previousQuantity: prevQty,
             newQuantity: newQty,
-            enteredQuantity: roundStockQty(item.quantity),
+            enteredQuantity: receiveNowQty,
             enteredUnit: item.unitCode || normProd?.baseUnit || 'PCS',
             baseUnit: normProd?.baseUnit || 'PCS',
             conversionFactor: factor,
@@ -617,8 +759,8 @@ export async function updatePurchaseWorkflow(params: {
             referenceNumber: po.purchaseNumber,
             reason:
               safeLandedCost > 0
-                ? `Goods received for ${po.purchaseNumber} (${item.quantity} ${item.unitCode || normProd?.baseUnit || 'PCS'}, incl. landed cost)`
-                : `Goods received for ${po.purchaseNumber} (${item.quantity} ${item.unitCode || normProd?.baseUnit || 'PCS'})`,
+                ? `Goods received for ${po.purchaseNumber} (${receiveNowQty} ${item.unitCode || normProd?.baseUnit || 'PCS'}${partialNote}, incl. landed cost)`
+                : `Goods received for ${po.purchaseNumber} (${receiveNowQty} ${item.unitCode || normProd?.baseUnit || 'PCS'}${partialNote})`,
             status: 'posted',
             performedBy: currentUser.uid,
             createdAt: serverTimestamp(),
@@ -626,9 +768,10 @@ export async function updatePurchaseWorkflow(params: {
         );
       }
 
+      nextPoStatus = allLinesCompleted ? 'received' : 'partially_received';
       tx.update(poRef, {
-        status: 'received',
-        landedCostMinor: safeLandedCost,
+        status: nextPoStatus,
+        landedCostMinor: Number(po.landedCostMinor || 0) + safeLandedCost,
         receivedBy: currentUser.uid,
         updatedAt: serverTimestamp(),
       });
@@ -638,8 +781,14 @@ export async function updatePurchaseWorkflow(params: {
       organizationId: params.organizationId,
       branchId: params.branchId,
       type: 'purchase_completed',
-      title: 'Purchase Goods Received',
-      message: `Purchase order ${params.purchaseId} received into branch stock.`,
+      title:
+        nextPoStatus === 'received'
+          ? 'Purchase Goods Received'
+          : 'Partial Purchase Goods Received',
+      message:
+        nextPoStatus === 'received'
+          ? `Purchase order ${params.purchaseId} fully received into branch stock.`
+          : `Purchase order ${params.purchaseId} partially received; remaining items stay on backorder.`,
     });
 
     await recordAuditLog({
@@ -648,9 +797,12 @@ export async function updatePurchaseWorkflow(params: {
       action: 'purchase.receive',
       resourceType: 'purchase',
       resourceId: params.purchaseId,
-      details: `Received ${poItems.length} line items into branch ${params.branchId}${safeLandedCost > 0 ? ` with landedCostMinor=${safeLandedCost}` : ''}`,
+      details: `Received ${totalReceiveNow} units (${nextPoStatus}) into branch ${params.branchId}${safeLandedCost > 0 ? ` with landedCostMinor=${safeLandedCost}` : ''}`,
     });
   } catch (error) {
+    if (error instanceof Error && error.message.includes('Quantity')) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }
@@ -1506,9 +1658,21 @@ export async function closeCashSession(params: {
   organizationId: string;
   branchId: string;
   actualClosingBalanceMinor: number;
+  blindClose?: boolean;
+  closingDenominations?: CashDenominationEntry[];
 }): Promise<{ differenceMinor: number }> {
   const path = `cashSessions/${params.sessionId}`;
   let diff = 0;
+
+  const sanitizedDenoms = params.closingDenominations
+    ?.filter((d) => d.count > 0 && d.unitValueMinor > 0)
+    .slice(0, 30)
+    .map((d) => ({
+      label: d.label.trim().slice(0, 32),
+      unitValueMinor: Math.max(0, Math.round(d.unitValueMinor)),
+      count: Math.max(0, Math.round(d.count)),
+      totalMinor: Math.max(0, Math.round(d.unitValueMinor * d.count)),
+    }));
 
   try {
     await runTransaction(db, async (tx) => {
@@ -1522,13 +1686,19 @@ export async function closeCashSession(params: {
       const expected = Number(data.expectedClosingBalanceMinor || 0);
       diff = actual - expected;
 
-      tx.update(ref, {
-        actualClosingBalanceMinor: actual,
-        differenceMinor: diff,
-        status: 'closed',
-        closedAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
+      tx.update(
+        ref,
+        cleanOptional({
+          actualClosingBalanceMinor: actual,
+          differenceMinor: diff,
+          blindClose: params.blindClose !== undefined ? Boolean(params.blindClose) : undefined,
+          closingDenominations:
+            sanitizedDenoms && sanitizedDenoms.length > 0 ? sanitizedDenoms : undefined,
+          status: 'closed',
+          closedAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      );
     });
 
     if (diff !== 0) {
@@ -1547,7 +1717,7 @@ export async function closeCashSession(params: {
       action: 'cashSession.close',
       resourceType: 'cashSession',
       resourceId: params.sessionId,
-      details: `Closed cash session with differenceMinor=${diff}`,
+      details: `Closed cash session${params.blindClose ? ' (blind count)' : ''} with differenceMinor=${diff}`,
     });
 
     return { differenceMinor: diff };
@@ -1616,6 +1786,8 @@ export async function reopenCashSession(params: {
         reopenReason: trimmedReason ? trimmedReason : deleteField(),
         actualClosingBalanceMinor: deleteField(),
         differenceMinor: deleteField(),
+        blindClose: deleteField(),
+        closingDenominations: deleteField(),
         closedAt: deleteField(),
         updatedAt: serverTimestamp(),
       });

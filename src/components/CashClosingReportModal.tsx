@@ -160,6 +160,12 @@ function ClosingReportSheet({
           <span className="text-slate-500">Status:</span>
           <span className="uppercase font-semibold">{session.status}</span>
         </div>
+        {session.blindClose && (
+          <div className="flex justify-between gap-2">
+            <span className="text-slate-500">Count Mode:</span>
+            <span className="uppercase font-semibold">Blind Close</span>
+          </div>
+        )}
       </div>
 
       {/* Cash Drawer Reconciliation */}
@@ -237,6 +243,22 @@ function ClosingReportSheet({
           </span>
         </div>
       </div>
+
+      {session.closingDenominations && session.closingDenominations.length > 0 && (
+        <div className="py-2.5 border-b border-dashed border-slate-400 space-y-1">
+          <p className="font-bold uppercase text-slate-800 pb-1">Cash Denomination Count</p>
+          {session.closingDenominations.map((den, i) => (
+            <div key={`${den.label}-${i}`} className="flex justify-between gap-2 text-[10px]">
+              <span className="text-slate-600 font-mono">
+                {den.label} × {den.count}
+              </span>
+              <span className="font-mono tabular-nums font-semibold">
+                {formatMoney(den.totalMinor, sym)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Shift Sales & Tender Breakdown */}
       <div className="py-2.5 border-b border-dashed border-slate-400 space-y-1">
@@ -698,11 +720,22 @@ export function CashClosingReportModal({
             ? formatMoney(session.actualClosingBalanceMinor, sym)
             : '—',
         ],
+        ...(session.blindClose ? [['Closing Mode', 'Blind Count'] as [string, string]] : []),
         [
           `Variance (${variance === 0 ? 'Balanced' : variance > 0 ? 'Over' : 'Short'})`,
           `${variance > 0 ? '+' : ''}${formatMoney(variance, sym)}`,
         ],
       ]);
+
+      if (session.closingDenominations && session.closingDenominations.length > 0) {
+        drawSection(
+          'Cash Denomination Count',
+          session.closingDenominations.map((den): [string, string] => [
+            `${den.label} × ${den.count}`,
+            formatMoney(den.totalMinor, sym),
+          ])
+        );
+      }
 
       drawSection('Shift Sales & Tender Summary', [
         ['Completed Transactions', String(metrics.transactionCount)],
@@ -770,7 +803,11 @@ export function CashClosingReportModal({
     const centerX = widthMm / 2;
     const leftX = 4;
     const rightX = widthMm - 4;
-    const estimatedHeight = Math.max(210, 175 + drawerMovements.length * 6 + shiftExpenses.length * 6);
+    const denomCount = session.closingDenominations?.length || 0;
+    const estimatedHeight = Math.max(
+      215,
+      180 + drawerMovements.length * 6 + shiftExpenses.length * 6 + denomCount * 4.5
+    );
     const docPdf = new jsPDF({ unit: 'mm', format: [widthMm, estimatedHeight] });
     let y = 8;
 
@@ -845,6 +882,21 @@ export function CashClosingReportModal({
       `${variance > 0 ? '+' : ''}${formatMoney(variance, sym)}`,
       true
     );
+    if (session.blindClose) {
+      writePair('Count Mode', 'Blind Close');
+    }
+
+    if (session.closingDenominations && session.closingDenominations.length > 0) {
+      docPdf.setFont('helvetica', 'normal');
+      docPdf.text(divider, centerX, y, { align: 'center' });
+      y += 4;
+      docPdf.setFont('helvetica', 'bold');
+      docPdf.text('DENOMINATION TALLY', leftX, y);
+      y += 4;
+      for (const den of session.closingDenominations) {
+        writePair(`${den.label} x ${den.count}`, formatMoney(den.totalMinor, sym));
+      }
+    }
 
     docPdf.setFont('helvetica', 'normal');
     docPdf.text(divider, centerX, y, { align: 'center' });

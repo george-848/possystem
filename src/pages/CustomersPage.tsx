@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Clock,
   CreditCard,
   Edit2,
   Mail,
   MapPin,
+  MessageCircle,
   Phone,
   Plus,
   ReceiptText,
@@ -24,7 +26,9 @@ import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
+import { computeArAgingReport } from '../lib/agingReports';
 import { formatDateTime, formatMoney, fromMinorUnits, toMinorUnits } from '../lib/money';
+import { buildWhatsAppUrl, sanitizeWhatsAppPhone } from '../lib/whatsapp';
 import {
   createCustomer,
   recordCustomerCreditPayment,
@@ -133,6 +137,16 @@ export default function CustomersPage() {
       lifetimeSpendMinor,
     };
   }, [customers]);
+
+  const arAging = useMemo(
+    () => computeArAgingReport({ customers, sales }),
+    [customers, sales]
+  );
+
+  const arByCustomerId = useMemo(
+    () => new Map(arAging.rows.map((r) => [r.customerId, r])),
+    [arAging.rows]
+  );
 
   const customerHistory = useMemo(() => {
     if (!selectedCustomer) return [];
@@ -329,6 +343,45 @@ export default function CustomersPage() {
         />
       </div>
 
+      {/* AR Aging 4-Bucket Strip */}
+      <div className="api-glass-card p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-white">
+            <Clock className="w-4 h-4 text-[#F59E0B]" />
+            <span>Accounts Receivable Aging</span>
+          </div>
+          <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+            {arAging.rows.length} customer account(s) with open balance · Oldest: {arAging.totals.oldestDays}d
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
+            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">0–30 Days</p>
+            <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+              {formatMoney(arAging.totals.current0To30Minor, currency)}
+            </p>
+          </div>
+          <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
+            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">31–60 Days</p>
+            <p className="text-sm font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
+              {formatMoney(arAging.totals.days31To60Minor, currency)}
+            </p>
+          </div>
+          <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
+            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">61–90 Days</p>
+            <p className="text-sm font-bold font-mono tabular-nums text-orange-700 dark:text-orange-400 mt-0.5">
+              {formatMoney(arAging.totals.days61To90Minor, currency)}
+            </p>
+          </div>
+          <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2">
+            <p className="text-[11px] font-medium text-rose-800 dark:text-rose-200">90+ Days</p>
+            <p className="text-sm font-bold font-mono tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
+              {formatMoney(arAging.totals.days90PlusMinor, currency)}
+            </p>
+          </div>
+        </div>
+      </div>
+
       <div className="api-glass-card p-3">
         <div className="relative">
           <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -421,9 +474,16 @@ export default function CustomersPage() {
                           </td>
                           <td className="py-2.5 px-4 text-right font-mono text-xs tabular-nums">
                             {owed > 0 ? (
-                              <span className="font-semibold text-rose-700 dark:text-rose-400">
-                                {formatMoney(owed, currency)}
-                              </span>
+                              <div className="space-y-0.5">
+                                <span className="font-semibold text-rose-700 dark:text-rose-400">
+                                  {formatMoney(owed, currency)}
+                                </span>
+                                {arByCustomerId.get(c.customerId) && (
+                                  <p className="text-[10px] text-amber-700 dark:text-amber-400">
+                                    Oldest {arByCustomerId.get(c.customerId)!.buckets.oldestDays}d
+                                  </p>
+                                )}
+                              </div>
                             ) : (
                               <span className="text-slate-500 dark:text-slate-400">—</span>
                             )}
@@ -536,14 +596,30 @@ export default function CustomersPage() {
               </div>
 
               {canCollectPayment && (selectedCustomer.creditBalanceMinor || 0) > 0 && (
-                <button
-                  type="button"
-                  onClick={() => openCollectModal(selectedCustomer)}
-                  className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs whitespace-nowrap cursor-pointer transition-colors"
-                >
-                  <CreditCard className="w-3.5 h-3.5" />
-                  Collect Credit Payment
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openCollectModal(selectedCustomer)}
+                    className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs whitespace-nowrap cursor-pointer transition-colors"
+                  >
+                    <CreditCard className="w-3.5 h-3.5" />
+                    Collect Credit Payment
+                  </button>
+                  {sanitizeWhatsAppPhone(selectedCustomer.phone) && (
+                    <a
+                      href={buildWhatsAppUrl(
+                        sanitizeWhatsAppPhone(selectedCustomer.phone),
+                        `Hello ${selectedCustomer.fullName}, friendly reminder from ${organization?.businessName || 'SkymaxPOS'} regarding your outstanding credit balance of ${formatMoney(selectedCustomer.creditBalanceMinor || 0, currency)}. Thank you.`
+                      )}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-[#16A34A] dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 whitespace-nowrap transition-colors"
+                    >
+                      <MessageCircle className="w-3.5 h-3.5" />
+                      WhatsApp Remind
+                    </a>
+                  )}
+                </div>
               )}
 
               <div>

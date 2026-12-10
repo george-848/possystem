@@ -2595,15 +2595,15 @@ extensionsRouter.post(
       }
     };
     const bodyString = JSON.stringify(envelope);
-    const signingSecret = process.env.WEBHOOK_SIGNING_SECRET?.trim() || "sellarpro-dev-webhook-key";
+    const signingSecret = process.env.WEBHOOK_SIGNING_SECRET?.trim() || "skymaxpos-dev-webhook-key";
     const signature = crypto4.createHmac("sha256", signingSecret).update(bodyString).digest("hex");
     try {
       const response = await fetch(safeUrl.toString(), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "X-SellarPro-Event": event,
-          "X-SellarPro-Signature": `sha256=${signature}`
+          "X-SkymaxPOS-Event": event,
+          "X-SkymaxPOS-Signature": `sha256=${signature}`
         },
         body: bodyString,
         signal: AbortSignal.timeout(7e3)

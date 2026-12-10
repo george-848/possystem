@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
   Award,
   Barcode,
   Camera,
   CheckCircle2,
+  Clock,
   CreditCard,
+  ExternalLink,
+  FileSpreadsheet,
   Gift,
   LayoutGrid,
   List,
@@ -21,6 +24,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   SlidersHorizontal,
+  Tag,
   Trash2,
   UserPlus,
   Volume2,
@@ -58,6 +62,8 @@ import {
   saveScannerConfig,
   type ScannerInputConfig,
 } from '../lib/barcode';
+import { getEarliestBatchHint } from '../lib/batchFefo';
+import { publishCustomerDisplayState } from '../lib/customerDisplayChannel';
 import {
   computeBomCostAndAvailability,
   computeBundleCostMarginAndAvailability,
@@ -90,12 +96,20 @@ import { isSuperAdminOrAccountOwner } from '../lib/permissions';
 import { makeId } from '../services/auditService';
 import { createCustomer } from '../services/operationsService';
 import { fetchSaleItems, processPosSale, type PosPaymentSplit } from '../services/posService';
+import {
+  evaluatePromoDiscount,
+  lookupGiftCard,
+  lookupPromoCode,
+} from '../services/vouchersService';
 import type {
   BranchInventory,
+  GiftCard,
   ManufacturingBom,
   PriceTier,
   Product,
   ProductUnitConfig,
+  PromoCode,
+  Quotation,
   Sale,
   SaleItem,
   SinglePaymentMethod,
@@ -126,10 +140,20 @@ export function PosTerminalPage() {
     systemSettings,
     hasPermission,
   } = useAuth();
-  const { products, categories, branchInventory, customers, cashSessions, sales, manufacturingBoms } =
-    useData();
+  const {
+    products,
+    categories,
+    branchInventory,
+    customers,
+    cashSessions,
+    sales,
+    manufacturingBoms,
+    stockBatches,
+  } = useData();
   const { terminals, entitlements, entitlementsLoading, memberships, hasFeature } = useEntitlements();
   const { notify } = useToast();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const branchTerminals = useMemo(
     () => terminals.filter((t) => t.branchId === activeBranchId && t.status === 'active'),
@@ -166,6 +190,17 @@ export function PosTerminalPage() {
     subtitle: string;
   } | null>(null);
   const [idempotencyKey, setIdempotencyKey] = useState(() => makeId('idem'));
+
+  // Quotation conversion, Promo Code & Gift Card states
+  const skipNextCustomerTierResetRef = useRef(false);
+  const [activeQuotationId, setActiveQuotationId] = useState<string | null>(null);
+  const [activeQuotationNumber, setActiveQuotationNumber] = useState<string | null>(null);
+  const [promoCodeInput, setPromoCodeInput] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<PromoCode | null>(null);
+  const [promoValidating, setPromoValidating] = useState(false);
+  const [giftCardInput, setGiftCardInput] = useState('');
+  const [appliedGiftCard, setAppliedGiftCard] = useState<GiftCard | null>(null);
+  const [giftCardValidating, setGiftCardValidating] = useState(false);
 
   // Hold / Park orders
   const [heldOrders, setHeldOrders] = useState<HeldOrderRecord[]>([]);
@@ -362,6 +397,10 @@ export function PosTerminalPage() {
   };
 
   useEffect(() => {
+    if (skipNextCustomerTierResetRef.current) {
+      skipNextCustomerTierResetRef.current = false;
+      return;
+    }
     const nextTier: PriceTier =
       wholesalePlanEnabled && selectedCustomer?.priceTier === 'wholesale' ? 'wholesale' : 'retail';
     applyPriceTierToCart(nextTier);
@@ -1081,6 +1120,16 @@ export function PosTerminalPage() {
     setOrderDiscountInput(amountMinor > 0 ? fromMinorUnits(amountMinor).toFixed(2) : '0');
   };
 
+  const promoEval = useMemo(() => {
+    if (!appliedPromo) return null;
+    return evaluatePromoDiscount({
+      promo: appliedPromo,
+      subtotalMinor: afterLineDiscountsMinor,
+    });
+  }, [appliedPromo, afterLineDiscountsMinor]);
+
+  const appliedPromoDiscountMinor = promoEval?.valid ? promoEval.discountMinor : 0;
+
   const totals = useMemo(() => {
     return calculateOrderTotals(
       cart.map((c) => ({
@@ -1090,11 +1139,18 @@ export function PosTerminalPage() {
         discountMinor: c.discountMinor,
         taxCategory: resolveProductTaxCategory(c.product, defaultTaxCategory),
       })),
-      orderDiscountMinor,
+      orderDiscountMinor + appliedPromoDiscountMinor,
       defaultTaxRateBps,
       taxIncludedInPrice
     );
-  }, [cart, orderDiscountMinor, defaultTaxRateBps, defaultTaxCategory, taxIncludedInPrice]);
+  }, [
+    cart,
+    orderDiscountMinor,
+    appliedPromoDiscountMinor,
+    defaultTaxRateBps,
+    defaultTaxCategory,
+    taxIncludedInPrice,
+  ]);
 
   const availableLoyaltyPoints = Math.max(0, selectedCustomer?.loyaltyPoints ?? 0);
   const reqLoyaltyPoints = useMemo(() => {
@@ -1125,7 +1181,271 @@ export function PosTerminalPage() {
     return Math.min(raw, availableStoreCreditMinor, netAfterLoyaltyMinor);
   }, [selectedCustomer, availableStoreCreditMinor, storeCreditInput, netAfterLoyaltyMinor]);
 
-  const netPayableDueMinor = Math.max(0, netAfterLoyaltyMinor - appliedStoreCreditMinor);
+  const netAfterStoreCreditMinor = Math.max(0, netAfterLoyaltyMinor - appliedStoreCreditMinor);
+
+  const appliedGiftCardMinor = useMemo(() => {
+    if (!appliedGiftCard) return 0;
+    const bal = Math.max(0, Math.round(appliedGiftCard.currentBalanceMinor || 0));
+    return Math.min(netAfterStoreCreditMinor, bal);
+  }, [appliedGiftCard, netAfterStoreCreditMinor]);
+
+  const netPayableDueMinor = Math.max(0, netAfterStoreCreditMinor - appliedGiftCardMinor);
+
+  // One-click Quotation conversion into POS cart
+  useEffect(() => {
+    const stateObj = location.state as { loadQuotation?: Quotation } | null;
+    const quote = stateObj?.loadQuotation;
+    if (!quote || products.length === 0) return;
+
+    const productMap = new Map(products.map((p) => [p.productId, p]));
+    const loadedLines: CartLine[] = [];
+    const warnings: string[] = [];
+
+    for (const qItem of quote.items) {
+      const prod = productMap.get(qItem.productId);
+      if (!prod || !isProductAvailableAtBranch(prod, activeBranchId) || !normalizeProduct(prod).canSell) {
+        warnings.push(`${qItem.productName} is unavailable at this branch`);
+        continue;
+      }
+      const inv = inventoryByProduct.get(prod.productId);
+      const avail = getProductAvailability(prod);
+      if (avail.trackStock && !avail.hasRecord) {
+        warnings.push(`${qItem.productName} is unstocked at this branch`);
+        continue;
+      }
+      const unitCfg = resolveUnitConfigForProduct(prod, qItem.unitCode, activeBranchId, inv || null);
+      const targetTier: PriceTier =
+        quote.priceTier === 'wholesale' && wholesalePlanEnabled ? 'wholesale' : 'retail';
+      const unitPriceMinor = getUnitPriceForTier(prod, inv, targetTier, unitCfg);
+      const costPriceMinor = Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
+
+      loadedLines.push({
+        lineKey: `${prod.productId}::${unitCfg.unitCode}`,
+        product: prod,
+        unitCode: unitCfg.unitCode,
+        unitName: unitCfg.unitName,
+        conversionFactor: unitCfg.conversionFactor,
+        minSellQty: unitCfg.minSellQty || 1,
+        quantity: qItem.quantity,
+        unitPriceMinor,
+        costPriceMinor,
+        discountMinor: qItem.discountMinor || 0,
+        availableStock: avail.availableBaseQty,
+        trackStock: avail.trackStock,
+      });
+    }
+
+    skipNextCustomerTierResetRef.current = true;
+    const nextTier: PriceTier =
+      quote.priceTier === 'wholesale' && wholesalePlanEnabled ? 'wholesale' : 'retail';
+    setPriceTier(nextTier);
+    setSelectedCustomerId(quote.customerId || '');
+    const lineDiscSum = loadedLines.reduce((s, l) => s + l.discountMinor, 0);
+    const orderDisc = Math.max(0, (quote.discountMinor || 0) - lineDiscSum);
+    setOrderDiscountInput(orderDisc > 0 ? fromMinorUnits(orderDisc).toFixed(2) : '0');
+    setOrderNote(`Quote ${quote.quoteNumber}${quote.notes ? ` · ${quote.notes}` : ''}`.slice(0, 120));
+    setCart(loadedLines);
+    setActiveQuotationId(quote.quotationId);
+    setActiveQuotationNumber(quote.quoteNumber);
+    setAppliedPromo(null);
+    setPromoCodeInput('');
+    setAppliedGiftCard(null);
+    setGiftCardInput('');
+    setMobileTab('cart');
+    navigate(location.pathname, { replace: true, state: null });
+
+    if (warnings.length > 0) {
+      notify('info', `Loaded Quote ${quote.quoteNumber}`, warnings.join('; '));
+    } else {
+      notify('success', `Loaded Quote ${quote.quoteNumber}`, `${loadedLines.length} item(s) ready for checkout.`);
+    }
+  }, [
+    location.state,
+    location.pathname,
+    navigate,
+    products,
+    activeBranchId,
+    inventoryByProduct,
+    getProductAvailability,
+    getUnitPriceForTier,
+    wholesalePlanEnabled,
+    notify,
+  ]);
+
+  // Live second-screen customer display broadcast
+  useEffect(() => {
+    if (!organization?.organizationId || !activeBranchId) return;
+    const orgId = organization.organizationId;
+    const orgName = organization.businessName;
+    const branchName = activeBranch?.branchName || 'POS Counter';
+
+    if (receiptSale) {
+      publishCustomerDisplayState({
+        organizationId: orgId,
+        branchId: activeBranchId,
+        organizationName: orgName,
+        branchName,
+        currencySymbol: sym,
+        logoUrl: organization.logoUrl,
+        status: 'completed',
+        customerName: receiptSale.customerName,
+        transactionNumber: receiptSale.transactionNumber,
+        items: receiptItems.map((it) => ({
+          productId: it.productId,
+          productName: it.productName,
+          unitCode: it.unitCode,
+          quantity: it.quantity,
+          unitPriceMinor: it.unitPriceMinor,
+          discountMinor: it.discountMinor,
+          lineTotalMinor: it.lineTotalMinor,
+        })),
+        subtotalMinor: receiptSale.subtotalMinor,
+        discountMinor: receiptSale.discountMinor,
+        promoCode: receiptSale.promoCode,
+        promoDiscountMinor: receiptSale.promoDiscountMinor,
+        loyaltyDiscountMinor: receiptSale.loyaltyDiscountMinor,
+        taxMinor: receiptSale.taxMinor,
+        totalMinor: receiptSale.totalMinor,
+        tenderedMinor: receiptSale.amountTenderedMinor,
+        changeMinor: receiptSale.changeMinor,
+        updatedAt: Date.now(),
+      });
+      return;
+    }
+
+    if (cart.length > 0) {
+      publishCustomerDisplayState({
+        organizationId: orgId,
+        branchId: activeBranchId,
+        organizationName: orgName,
+        branchName,
+        currencySymbol: sym,
+        logoUrl: organization.logoUrl,
+        status: 'active_cart',
+        customerName: selectedCustomer?.fullName,
+        items: cart.map((c) => {
+          const lineGross = Math.round(c.unitPriceMinor * c.quantity);
+          return {
+            productId: c.product.productId,
+            productName: c.product.name,
+            unitCode: c.unitCode,
+            quantity: c.quantity,
+            unitPriceMinor: c.unitPriceMinor,
+            discountMinor: c.discountMinor,
+            lineTotalMinor: Math.max(0, lineGross - c.discountMinor),
+          };
+        }),
+        subtotalMinor: totals.subtotalMinor,
+        discountMinor: Math.max(0, totals.discountMinor - appliedPromoDiscountMinor),
+        promoCode: appliedPromoDiscountMinor > 0 ? appliedPromo?.code : undefined,
+        promoDiscountMinor: appliedPromoDiscountMinor,
+        loyaltyDiscountMinor,
+        taxMinor: totals.taxMinor,
+        totalMinor: netPayableDueMinor,
+        updatedAt: Date.now(),
+      });
+      return;
+    }
+
+    publishCustomerDisplayState({
+      organizationId: orgId,
+      branchId: activeBranchId,
+      organizationName: orgName,
+      branchName,
+      currencySymbol: sym,
+      logoUrl: organization.logoUrl,
+      status: 'idle',
+      items: [],
+      subtotalMinor: 0,
+      discountMinor: 0,
+      taxMinor: 0,
+      totalMinor: 0,
+      updatedAt: Date.now(),
+    });
+  }, [
+    organization?.organizationId,
+    organization?.businessName,
+    organization?.logoUrl,
+    activeBranchId,
+    activeBranch?.branchName,
+    sym,
+    receiptSale,
+    receiptItems,
+    cart,
+    selectedCustomer?.fullName,
+    totals,
+    appliedPromoDiscountMinor,
+    appliedPromo?.code,
+    loyaltyDiscountMinor,
+    netPayableDueMinor,
+  ]);
+
+  const handleApplyPromoCode = async () => {
+    if (!organization) return;
+    const raw = promoCodeInput.trim();
+    if (!raw) return;
+    setPromoValidating(true);
+    try {
+      const found = await lookupPromoCode(organization.organizationId, raw);
+      if (!found) {
+        notify('error', 'Promo Not Found', `No promo code matching "${raw.toUpperCase()}".`);
+        return;
+      }
+      const res = evaluatePromoDiscount({
+        promo: found,
+        subtotalMinor: afterLineDiscountsMinor,
+      });
+      if (!res.valid) {
+        notify('error', 'Promo Ineligible', res.reason || 'Promo code cannot be applied.');
+        return;
+      }
+      setAppliedPromo(found);
+      setPromoCodeInput(found.code);
+      notify(
+        'success',
+        `Promo ${found.code} Applied`,
+        `Saving ${formatMoney(res.discountMinor, sym)} on this order.`
+      );
+    } catch (err) {
+      notify('error', 'Promo Check Failed', err instanceof Error ? err.message : 'Unable to check promo code.');
+    } finally {
+      setPromoValidating(false);
+    }
+  };
+
+  const handleApplyGiftCard = async () => {
+    if (!organization) return;
+    const raw = giftCardInput.trim();
+    if (!raw) return;
+    setGiftCardValidating(true);
+    try {
+      const card = await lookupGiftCard(organization.organizationId, raw);
+      if (!card) {
+        notify('error', 'Gift Card Not Found', `No gift card matching "${raw.toUpperCase()}".`);
+        return;
+      }
+      if (card.status !== 'active' || (card.currentBalanceMinor || 0) <= 0) {
+        notify('error', 'Gift Card Inactive', `Card ${card.code} is ${card.status} (${formatMoney(card.currentBalanceMinor || 0, sym)}).`);
+        return;
+      }
+      const todayKey = new Date().toISOString().slice(0, 10);
+      if (card.expiryDate && todayKey > card.expiryDate) {
+        notify('error', 'Gift Card Expired', `Card ${card.code} expired on ${card.expiryDate}.`);
+        return;
+      }
+      setAppliedGiftCard(card);
+      setGiftCardInput(card.code);
+      notify(
+        'success',
+        `Gift Card ${card.code} Attached`,
+        `Available balance: ${formatMoney(card.currentBalanceMinor, sym)}.`
+      );
+    } catch (err) {
+      notify('error', 'Gift Card Check Failed', err instanceof Error ? err.message : 'Unable to validate gift card.');
+    } finally {
+      setGiftCardValidating(false);
+    }
+  };
 
   const openPaymentModal = useCallback(() => {
     if (cart.length === 0) return;
@@ -1232,6 +1552,12 @@ export function PosTerminalPage() {
     setOrderDiscountInput('0');
     setOrderNote('');
     setSelectedCustomerId('');
+    setActiveQuotationId(null);
+    setActiveQuotationNumber(null);
+    setAppliedPromo(null);
+    setPromoCodeInput('');
+    setAppliedGiftCard(null);
+    setGiftCardInput('');
     setShowHoldModal(false);
     notify('success', 'Order Parked', `"${parked.referenceLabel}" saved to Held Orders.`);
     window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
@@ -1413,7 +1739,10 @@ export function PosTerminalPage() {
       priceTier === 'wholesale' ||
       reqLoyaltyPoints > 0 ||
       appliedStoreCreditMinor > 0 ||
-      allowCreditSale;
+      allowCreditSale ||
+      Boolean(appliedPromo && appliedPromoDiscountMinor > 0) ||
+      Boolean(appliedGiftCard && appliedGiftCardMinor > 0) ||
+      Boolean(activeQuotationId);
 
     const queueSaleLocallyAndPrint = (custName?: string, custId?: string) => {
       const queueId = makeId('off');
@@ -1564,6 +1893,9 @@ export function PosTerminalPage() {
         priceTier,
         loyaltyPointsUsed: reqLoyaltyPoints > 0 ? reqLoyaltyPoints : undefined,
         storeCreditUsedMinor: appliedStoreCreditMinor > 0 ? appliedStoreCreditMinor : undefined,
+        promoCode: appliedPromo && appliedPromoDiscountMinor > 0 ? appliedPromo.code : undefined,
+        giftCardCode: appliedGiftCard && appliedGiftCardMinor > 0 ? appliedGiftCard.code : undefined,
+        quotationId: activeQuotationId || undefined,
         allowCreditSale: allowCreditSale && Boolean(cust),
         overrideApprovedBy: resolvedOverrideApprovedBy || undefined,
         orderDiscountMinor,
@@ -1591,7 +1923,10 @@ export function PosTerminalPage() {
 
       const res = await Promise.race([salePromise, timeoutPromise]);
 
-      const tenderCount = payments.length + (appliedStoreCreditMinor > 0 ? 1 : 0);
+      const tenderCount =
+        payments.length +
+        (appliedStoreCreditMinor > 0 ? 1 : 0) +
+        ((res.giftCardUsedMinor || 0) > 0 ? 1 : 0);
       const hasCredit = (res.creditBalanceMinor || 0) > 0;
       const resolvedMethod: Sale['paymentMethod'] =
         hasCredit && tenderCount === 0
@@ -1613,6 +1948,11 @@ export function PosTerminalPage() {
         itemCount: cart.reduce((s, c) => s + c.quantity, 0),
         subtotalMinor: res.subtotalMinor,
         discountMinor: res.discountMinor,
+        promoCode: res.promoCode,
+        promoDiscountMinor: res.promoDiscountMinor,
+        giftCardCode: res.giftCardCode,
+        giftCardUsedMinor: res.giftCardUsedMinor,
+        quotationId: res.quotationId,
         taxMinor: res.taxMinor,
         totalMinor: res.totalMinor,
         cogsMinor: totals.cogsMinor,
@@ -1639,6 +1979,12 @@ export function PosTerminalPage() {
       setSelectedCustomerId('');
       setLoyaltyPointsInput('0');
       setStoreCreditInput('0');
+      setActiveQuotationId(null);
+      setActiveQuotationNumber(null);
+      setAppliedPromo(null);
+      setPromoCodeInput('');
+      setAppliedGiftCard(null);
+      setGiftCardInput('');
       setAllowCreditSale(false);
       setDiscountOverrideGranted(false);
       setWholesaleOverrideGranted(false);
@@ -1841,6 +2187,16 @@ export function PosTerminalPage() {
                   {scannerConfig.interKeyDelayMs}ms
                 </span>
               </button>
+              <a
+                href="/customer-display"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="api-pill-btn px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap"
+                title="Open dual-screen customer display window"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-[#0D9488]" />
+                Customer Screen
+              </a>
               <button
                 type="button"
                 onClick={() =>
@@ -2012,6 +2368,9 @@ export function PosTerminalPage() {
                 avail.trackStock && avail.hasRecord && avail.availableBaseQty <= avail.reorderLevel;
               const safeImg = sanitizeHttpUrl(p.imageUrl);
               const sellableUnitsCount = getSellableUnitsForProduct(p, activeBranchId, inv || null).length;
+              const fefoHint = p.trackExpiryBatch
+                ? getEarliestBatchHint(stockBatches, activeBranchId, p.productId)
+                : null;
               return (
                 <button
                   key={p.productId}
@@ -2058,6 +2417,20 @@ export function PosTerminalPage() {
                       {sellableUnitsCount > 1 ? ` · ${sellableUnitsCount} units` : ''}
                       {p.isBundle ? ' · Kit' : avail.sourceType === 'bom' ? ' · Recipe' : ''}
                     </p>
+                    {fefoHint && (
+                      <p
+                        className={`text-[10px] font-mono mt-0.5 truncate flex items-center gap-1 ${
+                          fefoHint.isExpired
+                            ? 'text-[#DC2626] dark:text-red-400 font-semibold'
+                            : fefoHint.daysToExpiry <= 30
+                              ? 'text-amber-700 dark:text-amber-400 font-semibold'
+                              : 'text-[#0D9488] dark:text-teal-400'
+                        }`}
+                      >
+                        <Clock className="w-2.5 h-2.5 shrink-0" />
+                        FEFO {fefoHint.batchNumber} · Exp {fefoHint.expiryDate}
+                      </p>
+                    )}
                   </div>
                   <div className="pt-2 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-1.5">
                     <span className="text-[13px] font-bold font-mono tabular-nums text-[#2563EB] dark:text-blue-400">
@@ -2102,6 +2475,9 @@ export function PosTerminalPage() {
                 avail.trackStock && (!avail.hasRecord || (!allowNegative && avail.availableBaseQty <= 0));
               const isLow =
                 avail.trackStock && avail.hasRecord && avail.availableBaseQty <= avail.reorderLevel;
+              const fefoHint = p.trackExpiryBatch
+                ? getEarliestBatchHint(stockBatches, activeBranchId, p.productId)
+                : null;
               return (
                 <button
                   key={p.productId}
@@ -2117,6 +2493,17 @@ export function PosTerminalPage() {
                     <span className="text-[11px] font-mono text-[#64748B] dark:text-slate-400 shrink-0">
                       {p.sku} · {defaultUnit.unitCode}
                     </span>
+                    {fefoHint && (
+                      <span
+                        className={`text-[10px] font-mono shrink-0 ${
+                          fefoHint.isExpired
+                            ? 'text-[#DC2626] dark:text-red-400 font-semibold'
+                            : 'text-[#0D9488] dark:text-teal-400'
+                        }`}
+                      >
+                        FEFO {fefoHint.batchNumber} ({fefoHint.expiryDate})
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-4 shrink-0">
                     <span
@@ -2197,6 +2584,12 @@ export function PosTerminalPage() {
                   setOrderNote('');
                   setLoyaltyPointsInput('0');
                   setStoreCreditInput('0');
+                  setActiveQuotationId(null);
+                  setActiveQuotationNumber(null);
+                  setAppliedPromo(null);
+                  setPromoCodeInput('');
+                  setAppliedGiftCard(null);
+                  setGiftCardInput('');
                   setAllowCreditSale(false);
                   setDiscountOverrideGranted(false);
                   setWholesaleOverrideGranted(false);
@@ -2210,6 +2603,25 @@ export function PosTerminalPage() {
             </div>
           )}
         </div>
+
+        {activeQuotationNumber && (
+          <div className="px-4 py-2 bg-blue-50 dark:bg-blue-950/50 border-b border-blue-200 dark:border-blue-800 flex items-center justify-between gap-2 text-xs">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] dark:text-blue-200">
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              Converting Quotation {activeQuotationNumber}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveQuotationId(null);
+                setActiveQuotationNumber(null);
+              }}
+              className="text-[11px] font-semibold text-slate-600 hover:text-[#DC2626] dark:text-slate-300"
+            >
+              Unlink
+            </button>
+          </div>
+        )}
 
         {/* Customer Selection & Price Tier */}
         <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 space-y-2.5 bg-[#F8FAFC] dark:bg-slate-900/40">
@@ -2321,6 +2733,9 @@ export function PosTerminalPage() {
             );
             const isHighlighted = highlightedProductId === line.lineKey;
             const totalBaseDeducted = roundStockQty(line.quantity * line.conversionFactor, 4);
+            const lineFefoHint = line.product.trackExpiryBatch
+              ? getEarliestBatchHint(stockBatches, activeBranchId, line.product.productId)
+              : null;
             return (
               <div
                 key={line.lineKey}
@@ -2340,6 +2755,11 @@ export function PosTerminalPage() {
                       {line.conversionFactor > 1 && (
                         <span className="text-[10px] font-mono text-[#0D9488] dark:text-teal-400 font-semibold">
                           · Deducts {totalBaseDeducted} {norm.baseUnit}
+                        </span>
+                      )}
+                      {lineFefoHint && (
+                        <span className="text-[10px] font-mono text-[#0D9488] dark:text-teal-400">
+                          · FEFO: {lineFefoHint.batchNumber} ({lineFefoHint.expiryDate})
                         </span>
                       )}
                     </div>
@@ -2592,14 +3012,93 @@ export function PosTerminalPage() {
             </div>
           )}
 
+          {cart.length > 0 && (
+            <div className="space-y-1.5 pt-1.5 border-t border-[#E2E8F0] dark:border-slate-800">
+              <div className="flex items-center gap-1.5">
+                <Tag className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
+                <input
+                  type="text"
+                  value={promoCodeInput}
+                  onChange={(e) => setPromoCodeInput(e.target.value.toUpperCase())}
+                  placeholder="Promo voucher code..."
+                  className="flex-1 min-w-0 px-2.5 py-1 text-xs font-mono uppercase bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-md text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                />
+                {appliedPromo ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedPromo(null);
+                      setPromoCodeInput('');
+                    }}
+                    className="px-2 py-1 text-[11px] font-semibold rounded-md border border-rose-200 dark:border-rose-800 text-[#DC2626] dark:text-red-400"
+                  >
+                    Remove
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={promoValidating || !promoCodeInput.trim()}
+                    onClick={() => void handleApplyPromoCode()}
+                    className="px-2.5 py-1 text-[11px] font-semibold rounded-md bg-[#0D9488] hover:bg-[#0F766E] text-white disabled:opacity-50"
+                  >
+                    {promoValidating ? '...' : 'Apply'}
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <Gift className="w-3.5 h-3.5 text-[#2563EB] shrink-0" />
+                <input
+                  type="text"
+                  value={giftCardInput}
+                  onChange={(e) => setGiftCardInput(e.target.value.toUpperCase())}
+                  placeholder="Gift card code..."
+                  className="flex-1 min-w-0 px-2.5 py-1 text-xs font-mono uppercase bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-md text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                />
+                {appliedGiftCard ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedGiftCard(null);
+                      setGiftCardInput('');
+                    }}
+                    className="px-2 py-1 text-[11px] font-semibold rounded-md border border-rose-200 dark:border-rose-800 text-[#DC2626] dark:text-red-400"
+                  >
+                    Remove
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={giftCardValidating || !giftCardInput.trim()}
+                    onClick={() => void handleApplyGiftCard()}
+                    className="px-2.5 py-1 text-[11px] font-semibold rounded-md bg-[#2563EB] hover:bg-[#1D4ED8] text-white disabled:opacity-50"
+                  >
+                    {giftCardValidating ? '...' : 'Redeem'}
+                  </button>
+                )}
+              </div>
+              {appliedPromo && promoEval && !promoEval.valid && (
+                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                  {promoEval.reason}
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="flex justify-between text-xs text-[#64748B] dark:text-slate-300 font-medium">
             <span>Subtotal</span>
             <span className="font-mono tabular-nums text-[#172033] dark:text-white">{formatMoney(totals.subtotalMinor, sym)}</span>
           </div>
           <div className="flex justify-between text-xs text-[#64748B] dark:text-slate-300 font-medium">
             <span>Discounts</span>
-            <span className="font-mono tabular-nums">-{formatMoney(totals.discountMinor, sym)}</span>
+            <span className="font-mono tabular-nums">-{formatMoney(Math.max(0, totals.discountMinor - appliedPromoDiscountMinor), sym)}</span>
           </div>
+          {appliedPromoDiscountMinor > 0 && (
+            <div className="flex justify-between text-xs text-[#0D9488] dark:text-teal-400 font-medium">
+              <span>Promo ({appliedPromo?.code})</span>
+              <span className="font-mono tabular-nums">-{formatMoney(appliedPromoDiscountMinor, sym)}</span>
+            </div>
+          )}
           {loyaltyDiscountMinor > 0 && (
             <div className="flex justify-between text-xs text-amber-700 dark:text-amber-300 font-medium">
               <span>Loyalty Discount ({reqLoyaltyPoints} pts)</span>
@@ -2610,6 +3109,12 @@ export function PosTerminalPage() {
             <div className="flex justify-between text-xs text-[#2563EB] dark:text-blue-300 font-medium">
               <span>Store Credit Applied</span>
               <span className="font-mono tabular-nums">-{formatMoney(appliedStoreCreditMinor, sym)}</span>
+            </div>
+          )}
+          {appliedGiftCardMinor > 0 && (
+            <div className="flex justify-between text-xs text-violet-700 dark:text-violet-300 font-medium">
+              <span>Gift Card ({appliedGiftCard?.code})</span>
+              <span className="font-mono tabular-nums">-{formatMoney(appliedGiftCardMinor, sym)}</span>
             </div>
           )}
           <div className="flex justify-between text-xs text-[#64748B] dark:text-slate-300 font-medium">
@@ -2627,7 +3132,11 @@ export function PosTerminalPage() {
             </span>
           </div>
           <div className="flex justify-between text-base font-bold text-[#172033] dark:text-white pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-            <span>{appliedStoreCreditMinor > 0 || loyaltyDiscountMinor > 0 ? 'Payable Total' : 'Grand Total'}</span>
+            <span>
+              {appliedStoreCreditMinor > 0 || loyaltyDiscountMinor > 0 || appliedGiftCardMinor > 0
+                ? 'Payable Total'
+                : 'Grand Total'}
+            </span>
             <span className="font-mono tabular-nums text-[#16A34A] dark:text-emerald-400">
               {formatMoney(netPayableDueMinor, sym)}
             </span>

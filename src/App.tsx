@@ -50,6 +50,9 @@ import CrmPage from './pages/CrmPage';
 import ManufacturingPage from './pages/ManufacturingPage';
 import IntegrationsPage from './pages/IntegrationsPage';
 import { DocumentationPage } from './pages/DocumentationPage';
+import QuotationsPage from './pages/QuotationsPage';
+import GiftCardsPromosPage from './pages/GiftCardsPromosPage';
+import CustomerDisplayPage from './pages/CustomerDisplayPage';
 
 function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
   const { isPlatformAdmin } = useEntitlements();
@@ -196,6 +199,14 @@ function AppRoutes() {
         }
       />
       <Route
+        path="/customer-display"
+        element={
+          <PermissionRoute permission="sales.create">
+            <CustomerDisplayPage />
+          </PermissionRoute>
+        }
+      />
+      <Route
         path="*"
         element={
           <AppLayout>
@@ -264,6 +275,22 @@ function AppRoutes() {
           element={
             <PermissionRoute permission="sales.view">
               <SalesPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/quotations"
+          element={
+            <PermissionRoute permission="sales.create">
+              <QuotationsPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="/vouchers"
+          element={
+            <PermissionRoute permission="sales.view">
+              <GiftCardsPromosPage />
             </PermissionRoute>
           }
         />

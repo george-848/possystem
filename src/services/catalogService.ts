@@ -2,6 +2,7 @@ import {
   collection,
   deleteField,
   doc,
+  getDoc,
   getDocs,
   query,
   runTransaction,
@@ -24,6 +25,7 @@ import type {
   BundleDeductionMode,
   Category,
   ItemClassification,
+  ManufacturingBom,
   Product,
   ProductUnitConfig,
   StockMovementType,
@@ -87,6 +89,73 @@ export async function updateCategory(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteArchivedCategory(params: {
+  categoryId: string;
+  organizationId: string;
+}): Promise<{ clearedProductsCount: number }> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Authentication required.');
+  const path = `categories/${params.categoryId}`;
+
+  const catRef = doc(db, 'categories', params.categoryId);
+  const catSnap = await getDoc(catRef);
+  if (!catSnap.exists()) {
+    throw new Error('Category record not found.');
+  }
+  const cat = catSnap.data() as Category;
+  if (cat.organizationId !== params.organizationId) {
+    throw new Error('Category does not belong to the active organization.');
+  }
+  if (cat.status !== 'archived') {
+    throw new Error('Archive this category before permanently deleting it.');
+  }
+
+  try {
+    const linkedProductsSnap = await getDocs(
+      query(
+        collection(db, 'products'),
+        where('organizationId', '==', params.organizationId),
+        where('categoryId', '==', params.categoryId)
+      )
+    );
+    const linkedDocs = linkedProductsSnap.docs;
+
+    if (linkedDocs.length === 0) {
+      const batch = writeBatch(db);
+      batch.delete(catRef);
+      await batch.commit();
+    } else {
+      for (let i = 0; i < linkedDocs.length; i += 400) {
+        const chunk = linkedDocs.slice(i, i + 400);
+        const batch = writeBatch(db);
+        for (const pDoc of chunk) {
+          batch.update(pDoc.ref, {
+            categoryId: deleteField(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+        const isLast = i + 400 >= linkedDocs.length;
+        if (isLast) {
+          batch.delete(catRef);
+        }
+        await batch.commit();
+      }
+    }
+
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      action: 'category.delete',
+      resourceType: 'category',
+      resourceId: params.categoryId,
+      details: `Permanently deleted archived category "${cat.name}" (cleared from ${linkedDocs.length} product(s))`,
+    });
+
+    return { clearedProductsCount: linkedDocs.length };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 
@@ -591,6 +660,105 @@ export async function safeArchiveProduct(params: {
   hasMovementHistory?: boolean;
 }): Promise<void> {
   await updateProduct(params.productId, params.organizationId, { status: 'archived' });
+}
+
+export async function deleteArchivedProduct(params: {
+  productId: string;
+  organizationId: string;
+}): Promise<{ removedInventoryDocs: number }> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Authentication required.');
+  const path = `products/${params.productId}`;
+
+  const prodRef = doc(db, 'products', params.productId);
+  const prodSnap = await getDoc(prodRef);
+  if (!prodSnap.exists()) {
+    throw new Error('Product record not found.');
+  }
+  const prod = prodSnap.data() as Product;
+  if (prod.organizationId !== params.organizationId) {
+    throw new Error('Product does not belong to the active organization.');
+  }
+  if (prod.status !== 'archived') {
+    throw new Error('Archive this product before permanently deleting it.');
+  }
+
+  const [bomsSnap, orgProductsSnap, invSnap] = await Promise.all([
+    getDocs(
+      query(collection(db, 'manufacturingBoms'), where('organizationId', '==', params.organizationId))
+    ),
+    getDocs(
+      query(collection(db, 'products'), where('organizationId', '==', params.organizationId))
+    ),
+    getDocs(
+      query(
+        collection(db, 'branchInventory'),
+        where('organizationId', '==', params.organizationId),
+        where('productId', '==', params.productId)
+      )
+    ),
+  ]);
+
+  const blockingBom = bomsSnap.docs
+    .map((d) => d.data() as ManufacturingBom)
+    .find(
+      (b) =>
+        b.outputProductId === params.productId ||
+        b.components?.some((c) => c.productId === params.productId)
+    );
+  if (blockingBom) {
+    throw new Error(
+      `Cannot delete "${prod.name}" because it is referenced in BOM recipe "${blockingBom.outputProductName}". Remove or delete that BOM recipe first.`
+    );
+  }
+
+  const blockingBundle = orgProductsSnap.docs
+    .map((d) => d.data() as Product)
+    .find(
+      (other) =>
+        other.productId !== params.productId &&
+        Boolean(other.isBundle) &&
+        other.bundleItems?.some((bi) => bi.productId === params.productId)
+    );
+  if (blockingBundle) {
+    throw new Error(
+      `Cannot delete "${prod.name}" because it is included in bundle "${blockingBundle.name}". Remove it from that bundle first.`
+    );
+  }
+
+  try {
+    const invDocs = invSnap.docs;
+    if (invDocs.length === 0) {
+      const batch = writeBatch(db);
+      batch.delete(prodRef);
+      await batch.commit();
+    } else {
+      for (let i = 0; i < invDocs.length; i += 400) {
+        const chunk = invDocs.slice(i, i + 400);
+        const batch = writeBatch(db);
+        for (const invDoc of chunk) {
+          batch.delete(invDoc.ref);
+        }
+        const isLast = i + 400 >= invDocs.length;
+        if (isLast) {
+          batch.delete(prodRef);
+        }
+        await batch.commit();
+      }
+    }
+
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      action: 'product.delete',
+      resourceType: 'product',
+      resourceId: params.productId,
+      details: `Permanently deleted archived item "${prod.name}" (SKU: ${prod.sku}) and ${invDocs.length} branch inventory record(s)`,
+    });
+
+    return { removedInventoryDocs: invDocs.length };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
 }
 
 export async function adjustBranchInventory(params: {

@@ -3,14 +3,17 @@ import {
   Banknote,
   Building,
   CheckCircle2,
+  Clock,
   Edit2,
   Mail,
   Phone,
   Plus,
   Search,
+  Trash2,
   Truck,
   Wallet,
 } from 'lucide-react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import {
   EmptyState,
   KpiCard,
@@ -21,8 +24,13 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
+import { computeApAgingReport } from '../lib/agingReports';
 import { formatDateTime, formatMoney } from '../lib/money';
-import { createSupplier, updateSupplier } from '../services/operationsService';
+import {
+  createSupplier,
+  deleteInactiveSupplier,
+  updateSupplier,
+} from '../services/operationsService';
 import type { Supplier } from '../types/pos';
 
 export default function SuppliersPage() {
@@ -40,6 +48,8 @@ export default function SuppliersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Supplier | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Supplier | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [name, setName] = useState('');
   const [contactPerson, setContactPerson] = useState('');
@@ -82,6 +92,16 @@ export default function SuppliersPage() {
       totalBalanceDueMinor,
     };
   }, [suppliers, supplierMetrics]);
+
+  const apAging = useMemo(
+    () => computeApAgingReport({ purchases, suppliers }),
+    [purchases, suppliers]
+  );
+
+  const apBySupplierId = useMemo(
+    () => new Map(apAging.rows.map((r) => [r.supplierId, r])),
+    [apAging.rows]
+  );
 
   const filteredSuppliers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -181,6 +201,27 @@ export default function SuppliersPage() {
     }
   };
 
+  const handleConfirmDeleteSupplier = async () => {
+    if (!organization || !deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteInactiveSupplier({
+        supplierId: deleteTarget.supplierId,
+        organizationId: organization.organizationId,
+      });
+      notify('success', 'Supplier Deleted', `"${deleteTarget.name}" permanently removed.`);
+      setDeleteTarget(null);
+    } catch (err) {
+      notify(
+        'error',
+        'Delete Failed',
+        err instanceof Error ? err.message : 'Unable to permanently delete supplier.'
+      );
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <PageHeader
@@ -231,6 +272,45 @@ export default function SuppliersPage() {
           iconTone={supplierKpis.totalBalanceDueMinor > 0 ? 'warning' : 'success'}
           subtitle="Outstanding vendor balance"
         />
+      </div>
+
+      {/* AP Aging 4-Bucket Strip */}
+      <div className="api-glass-card p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-white">
+            <Clock className="w-4 h-4 text-[#F59E0B]" />
+            <span>Accounts Payable Aging</span>
+          </div>
+          <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+            {apAging.rows.length} vendor(s) with open balance · Oldest: {apAging.totals.oldestDays}d
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
+            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">0–30 Days</p>
+            <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+              {formatMoney(apAging.totals.current0To30Minor, currency)}
+            </p>
+          </div>
+          <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
+            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">31–60 Days</p>
+            <p className="text-sm font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
+              {formatMoney(apAging.totals.days31To60Minor, currency)}
+            </p>
+          </div>
+          <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
+            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">61–90 Days</p>
+            <p className="text-sm font-bold font-mono tabular-nums text-orange-700 dark:text-orange-400 mt-0.5">
+              {formatMoney(apAging.totals.days61To90Minor, currency)}
+            </p>
+          </div>
+          <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2">
+            <p className="text-[11px] font-medium text-rose-800 dark:text-rose-200">90+ Days</p>
+            <p className="text-sm font-bold font-mono tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
+              {formatMoney(apAging.totals.days90PlusMinor, currency)}
+            </p>
+          </div>
+        </div>
       </div>
 
       {/* Filters */}
@@ -334,6 +414,14 @@ export default function SuppliersPage() {
                         >
                           {formatMoney(balanceDue, currency)}
                         </span>
+                        {balanceDue > 0 && apBySupplierId.get(sup.supplierId) && (
+                          <p className="text-[10px] text-rose-700 dark:text-rose-400 mt-0.5">
+                            Oldest {apBySupplierId.get(sup.supplierId)!.buckets.oldestDays}d
+                            {apBySupplierId.get(sup.supplierId)!.nearestDueDate
+                              ? ` · Due ${apBySupplierId.get(sup.supplierId)!.nearestDueDate}`
+                              : ''}
+                          </p>
+                        )}
                       </td>
                       <td className="py-2.5 px-4">
                         <StatusBadge tone={sup.status === 'active' ? 'success' : 'neutral'}>
@@ -358,6 +446,27 @@ export default function SuppliersPage() {
                             >
                               {sup.status === 'active' ? 'Deactivate' : 'Activate'}
                             </button>
+                            {sup.status === 'inactive' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (balanceDue > 0) {
+                                    notify(
+                                      'error',
+                                      'Unpaid Balance',
+                                      `Settle ${formatMoney(balanceDue, currency)} payable balance before deleting "${sup.name}".`
+                                    );
+                                    return;
+                                  }
+                                  setDeleteTarget(sup);
+                                }}
+                                className="api-pill-btn p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                                title="Delete Supplier Permanently"
+                                aria-label={`Delete supplier ${sup.name} permanently`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                              </button>
+                            )}
                           </div>
                         </td>
                       )}
@@ -506,6 +615,30 @@ export default function SuppliersPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        destructive
+        loading={deleting}
+        confirmLabel="Delete Permanently"
+        title={deleteTarget ? `Permanently Delete "${deleteTarget.name}"?` : 'Delete Supplier?'}
+        description={
+          deleteTarget
+            ? (() => {
+                const orderCount = supplierMetrics.get(deleteTarget.supplierId)?.orderCount || 0;
+                return `This will permanently remove "${deleteTarget.name}" from your supplier directory${
+                  orderCount > 0
+                    ? ` (its ${orderCount} historical purchase order(s) remain preserved)`
+                    : ''
+                }. This action cannot be undone.`;
+              })()
+            : ''
+        }
+        onConfirm={() => void handleConfirmDeleteSupplier()}
+        onCancel={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

@@ -8,13 +8,16 @@ import {
   FolderPlus,
   Package,
   Plus,
+  RotateCcw,
   Ruler,
   Search,
   Tags,
+  Trash2,
   Upload,
   X,
 } from 'lucide-react';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { QuotaStatusBar } from '../components/FeatureGate';
 import { ManageUomsModal } from '../components/ManageUomsModal';
 import { ProductFormModal } from '../components/ProductFormModal';
@@ -32,6 +35,7 @@ import { formatMoney } from '../lib/money';
 import { sanitizeHttpUrl } from '../lib/url';
 import {
   createCategory,
+  deleteArchivedProduct,
   duplicateProduct,
   safeArchiveProduct,
   updateProduct,
@@ -96,6 +100,8 @@ export function ProductsPage() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState(false);
   const [showCatModal, setShowCatModal] = useState(false);
   const [catName, setCatName] = useState('');
   const [catDesc, setCatDesc] = useState('');
@@ -255,6 +261,37 @@ export function ProductsPage() {
       notify('info', 'Item Status Updated', `${p.name} marked ${nextStatus}.`);
     } catch (err) {
       notify('error', 'Error', err instanceof Error ? err.message : 'Action failed');
+    }
+  };
+
+  const deleteTargetRemainingUnits = useMemo(() => {
+    if (!deleteTarget) return 0;
+    return branchInventory
+      .filter((inv) => inv.productId === deleteTarget.productId)
+      .reduce((sum, inv) => sum + Math.max(0, inv.quantityAvailable || 0), 0);
+  }, [deleteTarget, branchInventory]);
+
+  const handleConfirmDeleteProduct = async () => {
+    if (!organization || !deleteTarget) return;
+    setDeletingProduct(true);
+    try {
+      await deleteArchivedProduct({
+        productId: deleteTarget.productId,
+        organizationId: organization.organizationId,
+      });
+      if (selectedProductId === deleteTarget.productId) {
+        setSelectedProductId(null);
+      }
+      notify('success', 'Product Deleted', `"${deleteTarget.name}" has been permanently deleted.`);
+      setDeleteTarget(null);
+    } catch (err) {
+      notify(
+        'error',
+        'Delete Failed',
+        err instanceof Error ? err.message : 'Unable to permanently delete product.'
+      );
+    } finally {
+      setDeletingProduct(false);
     }
   };
 
@@ -603,17 +640,37 @@ export function ProductsPage() {
                         </button>
                       )}
                       {canArchive && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void handleArchiveToggle(p);
-                          }}
-                          className="api-pill-btn p-1.5 cursor-pointer"
-                          title={p.status === 'active' ? 'Archive Item' : 'Restore Item'}
-                        >
-                          <Archive className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleArchiveToggle(p);
+                            }}
+                            className="api-pill-btn p-1.5 cursor-pointer"
+                            title={p.status === 'active' ? 'Archive Item' : 'Restore Item'}
+                          >
+                            {p.status === 'active' ? (
+                              <Archive className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                            ) : (
+                              <RotateCcw className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+                            )}
+                          </button>
+                          {p.status === 'archived' && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setDeleteTarget(p);
+                              }}
+                              className="api-pill-btn p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                              title="Delete Permanently"
+                              aria-label={`Delete ${p.name} permanently`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </td>
@@ -672,7 +729,7 @@ export function ProductsPage() {
           onClose={() => setShowUomModal(false)}
           organizationId={organization.organizationId}
           unitsOfMeasure={unitsOfMeasure}
-          canManage={canCreate || canEdit}
+          canManage={canCreate || canEdit || canArchive}
         />
       )}
 
@@ -754,6 +811,27 @@ export function ProductsPage() {
         singleScan
         title="Scan Barcode to Find Item"
         subtitle="Scan a base or unit barcode to locate it in the catalog"
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        destructive
+        loading={deletingProduct}
+        confirmLabel="Delete Permanently"
+        title={deleteTarget ? `Permanently Delete "${deleteTarget.name}"?` : 'Delete Product?'}
+        description={
+          deleteTarget
+            ? `This will permanently remove "${deleteTarget.name}" (${deleteTarget.sku}) and clear its branch stock records${
+                deleteTargetRemainingUnits > 0
+                  ? ` (${deleteTargetRemainingUnits} remaining unit(s) across branches)`
+                  : ''
+              }. Historical sales, purchases, and movement logs remain preserved. This action cannot be undone.`
+            : ''
+        }
+        onConfirm={() => void handleConfirmDeleteProduct()}
+        onCancel={() => {
+          if (!deletingProduct) setDeleteTarget(null);
+        }}
       />
     </div>
   );

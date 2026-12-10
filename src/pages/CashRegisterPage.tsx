@@ -2,7 +2,9 @@ import React, { useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Clock,
+  Coins,
   Edit3,
+  EyeOff,
   History,
   Lock,
   Plus,
@@ -36,7 +38,22 @@ import {
   reopenCashSession,
   updateCashSessionOpeningBalance,
 } from '../services/operationsService';
-import type { CashSession } from '../types/pos';
+import type { CashDenominationEntry, CashSession } from '../types/pos';
+
+const DEFAULT_DENOMINATION_MINOR_VALUES = [
+  20000, 10000, 5000, 2000, 1000, 500, 200, 100, 50, 20, 10,
+];
+
+function buildDenominationSlots(currencySymbol: string) {
+  return DEFAULT_DENOMINATION_MINOR_VALUES.map((unitValueMinor) => {
+    const major = unitValueMinor / 100;
+    const label =
+      major >= 1
+        ? `${currencySymbol} ${major.toFixed(0)}`
+        : `${currencySymbol} ${major.toFixed(2)}`;
+    return { label, unitValueMinor };
+  });
+}
 
 const DRAWER_EXPENSE_CATEGORIES = [
   'Utilities & Power',
@@ -65,6 +82,9 @@ export function CashRegisterPage() {
 
   const [openingFloatStr, setOpeningFloatStr] = useState('0');
   const [closingCountStr, setClosingCountStr] = useState('');
+  const [blindClose, setBlindClose] = useState(false);
+  const [denomCounts, setDenomCounts] = useState<Record<number, number>>({});
+  const [showDenomTally, setShowDenomTally] = useState(true);
   const [moveType, setMoveType] = useState<'deposit' | 'withdrawal'>('deposit');
   const [moveAmtStr, setMoveAmtStr] = useState('');
   const [moveNotes, setMoveNotes] = useState('');
@@ -81,6 +101,37 @@ export function CashRegisterPage() {
   const pageSize = 20;
 
   const sym = organization?.currencySymbol || 'GH₵';
+  const denominationSlots = useMemo(() => buildDenominationSlots(sym), [sym]);
+  const denominationEntries: CashDenominationEntry[] = useMemo(
+    () =>
+      denominationSlots
+        .map((slot) => {
+          const count = Math.max(0, Math.round(denomCounts[slot.unitValueMinor] || 0));
+          return {
+            label: slot.label,
+            unitValueMinor: slot.unitValueMinor,
+            count,
+            totalMinor: count * slot.unitValueMinor,
+          };
+        })
+        .filter((d) => d.count > 0),
+    [denominationSlots, denomCounts]
+  );
+  const denominationTotalMinor = useMemo(
+    () => denominationEntries.reduce((sum, entry) => sum + entry.totalMinor, 0),
+    [denominationEntries]
+  );
+
+  const handleDenomCountChange = (unitValueMinor: number, rawVal: string) => {
+    const parsed = Math.max(0, Math.floor(Number(rawVal) || 0));
+    const nextCounts = { ...denomCounts, [unitValueMinor]: parsed };
+    setDenomCounts(nextCounts);
+    const nextTotalMinor = denominationSlots.reduce(
+      (sum, slot) => sum + Math.max(0, Math.round(nextCounts[slot.unitValueMinor] || 0)) * slot.unitValueMinor,
+      0
+    );
+    setClosingCountStr((nextTotalMinor / 100).toFixed(2));
+  };
   const canOpen = hasPermission('cashSessions.open');
   const canClose = hasPermission('cashSessions.close');
   const canApprove = hasPermission('cashSessions.approve');
@@ -259,18 +310,23 @@ export function CashRegisterPage() {
     try {
       const actualMinor = toMinorUnits(closingCountStr);
       const closingSnapshotBase = { ...activeManagedSession };
+      const activeDenoms = denominationEntries.length > 0 ? denominationEntries : undefined;
       const res = await closeCashSession({
         sessionId: activeManagedSession.sessionId,
         organizationId: organization.organizationId,
         branchId: activeBranchId,
         actualClosingBalanceMinor: actualMinor,
+        blindClose,
+        closingDenominations: activeDenoms,
       });
       notify(
         res.differenceMinor === 0 ? 'success' : 'info',
-        'Shift Closed',
+        blindClose ? 'Blind Shift Closed' : 'Shift Closed',
         `Variance: ${formatMoney(res.differenceMinor, sym)}`
       );
       setClosingCountStr('');
+      setDenomCounts({});
+      setBlindClose(false);
       setEditingOpening(false);
       if (selectedOpenSessionId === activeManagedSession.sessionId) {
         setSelectedOpenSessionId('');
@@ -279,6 +335,8 @@ export function CashRegisterPage() {
         ...closingSnapshotBase,
         actualClosingBalanceMinor: actualMinor,
         differenceMinor: res.differenceMinor,
+        blindClose,
+        closingDenominations: activeDenoms,
         status: 'closed',
         closedAt: new Date(),
       });
@@ -514,9 +572,16 @@ export function CashRegisterPage() {
               </div>
               <div>
                 <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-300">Expected Closing</p>
-                <p className="text-sm font-bold font-mono tabular-nums text-[#2563EB] dark:text-blue-400 mt-0.5">
-                  {formatMoney(activeManagedSession.expectedClosingBalanceMinor, sym)}
-                </p>
+                {blindClose ? (
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mt-1 inline-flex items-center gap-1">
+                    <EyeOff className="w-3.5 h-3.5" />
+                    Hidden (Blind Close)
+                  </p>
+                ) : (
+                  <p className="text-sm font-bold font-mono tabular-nums text-[#2563EB] dark:text-blue-400 mt-0.5">
+                    {formatMoney(activeManagedSession.expectedClosingBalanceMinor, sym)}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -636,19 +701,105 @@ export function CashRegisterPage() {
               onSubmit={(e) => void handleCloseShift(e)}
               className="api-glass-card p-4 sm:p-5 space-y-3"
             >
-              <div className="flex items-center gap-2.5 pb-2.5 border-b border-[#E2E8F0] dark:border-slate-800">
-                <span className="w-8 h-8 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/60 text-[#DC2626] dark:text-red-400 flex items-center justify-center shrink-0">
-                  <Lock className="w-4 h-4" />
-                </span>
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                  {(activeManagedSession.reopenCount || 0) > 0
-                    ? 'Close Reopened Shift'
-                    : 'Close Cash Shift'}
-                </h3>
+              <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#E2E8F0] dark:border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-lg bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800/60 text-[#DC2626] dark:text-red-400 flex items-center justify-center shrink-0">
+                    <Lock className="w-4 h-4" />
+                  </span>
+                  <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+                    {(activeManagedSession.reopenCount || 0) > 0
+                      ? 'Close Reopened Shift'
+                      : 'Close Cash Shift'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDenomTally((v) => !v)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer"
+                >
+                  <Coins className="w-3.5 h-3.5" />
+                  {showDenomTally ? 'Hide Tally' : 'Denomination Tally'}
+                </button>
               </div>
-              <p className="text-xs text-[#64748B] dark:text-slate-300">
-                Count physical cash in the drawer. After closing, you can print the End-of-Day report.
-              </p>
+
+              <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 cursor-pointer select-none">
+                <div className="flex items-center gap-2 text-xs text-[#172033] dark:text-slate-200">
+                  <EyeOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <div>
+                    <span className="font-semibold">Blind Close Mode</span>
+                    <p className="text-[11px] text-[#64748B] dark:text-slate-400">
+                      Hide expected cash &amp; variance until count is submitted
+                    </p>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={blindClose}
+                  onChange={(e) => setBlindClose(e.target.checked)}
+                  className="rounded border-[#E2E8F0] dark:border-slate-600 accent-[#2563EB]"
+                />
+              </label>
+
+              {showDenomTally && (
+                <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 overflow-hidden bg-white dark:bg-[#0B1320]">
+                  <div className="px-3 py-2 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-[#172033] dark:text-slate-200">
+                      Notes &amp; Coins Tally
+                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono tabular-nums font-bold text-[#2563EB] dark:text-blue-400">
+                        {formatMoney(denominationTotalMinor, sym)}
+                      </span>
+                      {denominationTotalMinor > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDenomCounts({});
+                            setClosingCountStr('');
+                          }}
+                          className="text-[10px] font-semibold text-rose-600 dark:text-rose-400 hover:underline cursor-pointer"
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div className="max-h-52 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                    {denominationSlots.map((slot) => {
+                      const cnt = denomCounts[slot.unitValueMinor] || 0;
+                      const sub = cnt * slot.unitValueMinor;
+                      return (
+                        <div
+                          key={slot.unitValueMinor}
+                          className="px-3 py-1.5 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="font-mono font-semibold text-[#172033] dark:text-slate-200 w-20 shrink-0">
+                            {slot.label}
+                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-[11px] text-[#64748B]">×</span>
+                            <input
+                              type="number"
+                              min="0"
+                              step="1"
+                              value={cnt || ''}
+                              placeholder="0"
+                              onChange={(e) =>
+                                handleDenomCountChange(slot.unitValueMinor, e.target.value)
+                              }
+                              className="w-16 px-2 py-1 text-right text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F5F7FB] dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                            />
+                          </div>
+                          <span className="font-mono tabular-nums text-right text-[11px] font-semibold text-[#64748B] dark:text-slate-300 w-24 shrink-0">
+                            {formatMoney(sub, sym)}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
                   Actual Counted Balance ({sym}) *
@@ -662,13 +813,33 @@ export function CashRegisterPage() {
                   onChange={(e) => setClosingCountStr(e.target.value)}
                   className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
                 />
+                {!blindClose && closingCountStr !== '' && (
+                  <p className="mt-1 text-[11px] font-mono tabular-nums text-[#64748B] dark:text-slate-300">
+                    Estimated variance:{' '}
+                    <strong
+                      className={
+                        toMinorUnits(closingCountStr) -
+                          activeManagedSession.expectedClosingBalanceMinor ===
+                        0
+                          ? 'text-[#16A34A] dark:text-emerald-400'
+                          : 'text-[#DC2626] dark:text-red-400'
+                      }
+                    >
+                      {formatMoney(
+                        toMinorUnits(closingCountStr) -
+                          activeManagedSession.expectedClosingBalanceMinor,
+                        sym
+                      )}
+                    </strong>
+                  </p>
+                )}
               </div>
               <button
                 type="submit"
                 disabled={busy}
                 className="w-full py-2 px-4 rounded-lg bg-[#16A34A] hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs whitespace-nowrap disabled:opacity-50 transition-colors cursor-pointer"
               >
-                {busy ? 'Closing...' : 'Submit Closing Count'}
+                {busy ? 'Closing...' : blindClose ? 'Submit Blind Closing Count' : 'Submit Closing Count'}
               </button>
             </form>
           )}
@@ -751,6 +922,15 @@ export function CashRegisterPage() {
                     <tr key={cs.sessionId} className="hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50 transition-colors">
                       <td className="px-4 py-3 text-xs font-semibold text-[#172033] dark:text-white">
                         <div>{cs.cashierName || cs.cashierId}</div>
+                        {(cs.blindClose || (cs.closingDenominations?.length || 0) > 0) && (
+                          <div className="text-[10px] font-normal text-[#64748B] dark:text-slate-400">
+                            {cs.blindClose ? 'Blind Count' : ''}
+                            {cs.blindClose && (cs.closingDenominations?.length || 0) > 0 ? ' · ' : ''}
+                            {(cs.closingDenominations?.length || 0) > 0
+                              ? `${cs.closingDenominations!.length} denoms tallied`
+                              : ''}
+                          </div>
+                        )}
                         {(cs.reopenCount || 0) > 0 && (
                           <div className="text-[10px] font-normal text-[#F59E0B] dark:text-amber-400">
                             Reopened {cs.reopenCount}x

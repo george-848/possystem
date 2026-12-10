@@ -7,10 +7,18 @@ import {
   MessageCircle,
   Printer,
   Send,
+  Usb,
   X,
 } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
+import {
+  isWebSerialSupported,
+  isWebUsbSupported,
+  openCashDrawerEscPos,
+  printEscPosReceipt,
+  type ThermalWidth,
+} from '../lib/escposPrinter';
 import { formatDateTime, formatMoney, formatTaxDisplayValue } from '../lib/money';
 import { resolveReceiptFields } from '../lib/receiptConfig';
 import { sanitizeImageSrc } from '../lib/url';
@@ -53,6 +61,14 @@ export function ReceiptModal({
   const [waSending, setWaSending] = useState(false);
   const [waFallbackUrl, setWaFallbackUrl] = useState<string | null>(null);
   const [copiedMsg, setCopiedMsg] = useState(false);
+  const [thermalWidth, setThermalWidth] = useState<ThermalWidth>('80mm');
+  const [thermalTransport, setThermalTransport] = useState<'usb' | 'serial'>(() =>
+    isWebUsbSupported() ? 'usb' : 'serial'
+  );
+  const [escPosBusy, setEscPosBusy] = useState(false);
+  const [escPosError, setEscPosError] = useState<string | null>(null);
+  const webUsbAvailable = isWebUsbSupported();
+  const webSerialAvailable = isWebSerialSupported();
 
   const matchedCustomerPhone = useMemo(() => {
     if (customerPhone) return customerPhone;
@@ -66,6 +82,7 @@ export function ReceiptModal({
       setShowWhatsAppPanel(false);
       setWaFallbackUrl(null);
       setCopiedMsg(false);
+      setEscPosError(null);
     }
   }, [open, sale?.saleId, matchedCustomerPhone]);
 
@@ -135,6 +152,49 @@ export function ReceiptModal({
     }
   };
 
+  const handleDirectEscPosPrint = async (openDrawer = false) => {
+    setEscPosError(null);
+    setEscPosBusy(true);
+    try {
+      await printEscPosReceipt({
+        organization,
+        branch,
+        settings,
+        sale,
+        items,
+        width: thermalWidth,
+        transport: thermalTransport,
+        openDrawer,
+      });
+      notify(
+        'success',
+        'Thermal Receipt Sent',
+        `Dispatched ${thermalWidth} ESC/POS print job via ${thermalTransport.toUpperCase()}.`
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to print via ESC/POS hardware.';
+      setEscPosError(msg);
+      notify('error', 'ESC/POS Print Failed', msg);
+    } finally {
+      setEscPosBusy(false);
+    }
+  };
+
+  const handleOpenCashDrawer = async () => {
+    setEscPosError(null);
+    setEscPosBusy(true);
+    try {
+      await openCashDrawerEscPos(thermalTransport);
+      notify('success', 'Cash Drawer Triggered', 'Sent ESC/POS drawer kick pulse.');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to open cash drawer.';
+      setEscPosError(msg);
+      notify('error', 'Drawer Kick Failed', msg);
+    } finally {
+      setEscPosBusy(false);
+    }
+  };
+
   return (
     <>
       <div className="no-print fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4">
@@ -184,6 +244,61 @@ export function ReceiptModal({
                 <X className="w-4 h-4" />
               </button>
             </div>
+          </div>
+
+          {/* Direct Thermal ESC/POS Bar */}
+          <div className="no-print px-4 py-2 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/50 space-y-1.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-[11px]">
+                <Usb className="w-3.5 h-3.5 text-[#0D9488]" />
+                <span className="font-semibold text-[#172033] dark:text-slate-200">ESC/POS</span>
+                <select
+                  aria-label="Thermal paper width"
+                  value={thermalWidth}
+                  onChange={(e) => setThermalWidth(e.target.value as ThermalWidth)}
+                  className="px-1.5 py-0.5 text-[11px] font-mono border border-[#E2E8F0] dark:border-slate-700 rounded bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100"
+                >
+                  <option value="80mm">80mm</option>
+                  <option value="58mm">58mm</option>
+                </select>
+                <select
+                  aria-label="Thermal hardware transport"
+                  value={thermalTransport}
+                  onChange={(e) => setThermalTransport(e.target.value as 'usb' | 'serial')}
+                  className="px-1.5 py-0.5 text-[11px] font-mono border border-[#E2E8F0] dark:border-slate-700 rounded bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100"
+                >
+                  <option value="usb" disabled={!webUsbAvailable}>
+                    WebUSB {!webUsbAvailable ? '(N/A)' : ''}
+                  </option>
+                  <option value="serial" disabled={!webSerialAvailable}>
+                    Serial {!webSerialAvailable ? '(N/A)' : ''}
+                  </option>
+                </select>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={escPosBusy || (!webUsbAvailable && !webSerialAvailable)}
+                  onClick={() => void handleDirectEscPosPrint(true)}
+                  className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap disabled:opacity-45"
+                  title="Send raw ESC/POS bytes directly to connected thermal printer"
+                >
+                  Direct ESC/POS
+                </button>
+                <button
+                  type="button"
+                  disabled={escPosBusy || (!webUsbAvailable && !webSerialAvailable)}
+                  onClick={() => void handleOpenCashDrawer()}
+                  className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap disabled:opacity-45"
+                  title="Trigger RJ11/RJ12 cash drawer kick via thermal printer"
+                >
+                  Kick Drawer
+                </button>
+              </div>
+            </div>
+            {escPosError && (
+              <p className="text-[11px] text-[#DC2626] dark:text-red-400">{escPosError}</p>
+            )}
           </div>
 
           {showWhatsAppPanel && (
@@ -343,6 +458,12 @@ export function ReceiptModal({
                   <span className="tabular-nums">-{formatMoney(sale.discountMinor, sym)}</span>
                 </div>
               )}
+              {(sale.promoDiscountMinor || 0) > 0 && (
+                <div className="flex justify-between text-emerald-700">
+                  <span>Promo ({sale.promoCode || 'Code'})</span>
+                  <span className="tabular-nums">-{formatMoney(sale.promoDiscountMinor || 0, sym)}</span>
+                </div>
+              )}
               {(sale.loyaltyDiscountMinor || 0) > 0 && (
                 <div className="flex justify-between">
                   <span className="text-slate-500">
@@ -388,6 +509,16 @@ export function ReceiptModal({
                     <span className="text-slate-500">Store Credit Applied</span>
                     <span className="tabular-nums">
                       {formatMoney(sale.storeCreditUsedMinor || 0, sym)}
+                    </span>
+                  </div>
+                )}
+                {(sale.giftCardUsedMinor || 0) > 0 && (
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">
+                      Gift Card ({sale.giftCardCode || 'Applied'})
+                    </span>
+                    <span className="tabular-nums">
+                      {formatMoney(sale.giftCardUsedMinor || 0, sym)}
                     </span>
                   </div>
                 )}

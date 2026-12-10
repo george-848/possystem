@@ -11,13 +11,19 @@ import {
   RotateCcw,
   Search,
   Tags,
+  Trash2,
   X,
 } from 'lucide-react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime } from '../lib/money';
-import { createCategory, updateCategory } from '../services/catalogService';
+import {
+  createCategory,
+  deleteArchivedCategory,
+  updateCategory,
+} from '../services/catalogService';
 import { KpiCard, PageHeader, StatusBadge } from '../components/ui/EnterprisePrimitives';
 import type { Category } from '../types/pos';
 
@@ -36,9 +42,12 @@ export default function CategoriesPage() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const canCreate = hasPermission('products.create');
   const canEdit = hasPermission('products.edit');
+  const canDelete = hasPermission('products.delete');
 
   const branchStockByProduct = useMemo(() => {
     const map = new Map<string, number>();
@@ -147,6 +156,33 @@ export default function CategoriesPage() {
         'Update Failed',
         err instanceof Error ? err.message : 'Unable to update category status.'
       );
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!organization || !deleteTarget) return;
+    setDeleting(true);
+    try {
+      const res = await deleteArchivedCategory({
+        categoryId: deleteTarget.categoryId,
+        organizationId: organization.organizationId,
+      });
+      notify(
+        'success',
+        'Category Deleted',
+        res.clearedProductsCount > 0
+          ? `"${deleteTarget.name}" permanently deleted; ${res.clearedProductsCount} product(s) moved to Uncategorized.`
+          : `"${deleteTarget.name}" permanently deleted.`
+      );
+      setDeleteTarget(null);
+    } catch (err) {
+      notify(
+        'error',
+        'Delete Failed',
+        err instanceof Error ? err.message : 'Unable to permanently delete category.'
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -341,6 +377,17 @@ export default function CategoriesPage() {
                           </button>
                         </>
                       )}
+                      {canDelete && c.status === 'archived' && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(c)}
+                          className="api-pill-btn p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                          title="Delete Category Permanently"
+                          aria-label={`Delete category ${c.name} permanently`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                        </button>
+                      )}
                     </div>
                   </div>
 
@@ -443,6 +490,28 @@ export default function CategoriesPage() {
           </form>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        destructive
+        loading={deleting}
+        confirmLabel="Delete Permanently"
+        title={deleteTarget ? `Permanently Delete "${deleteTarget.name}"?` : 'Delete Category?'}
+        description={
+          deleteTarget
+            ? (() => {
+                const count = categoryStats.get(deleteTarget.categoryId)?.totalProducts || 0;
+                return count > 0
+                  ? `This will permanently delete "${deleteTarget.name}" and move its ${count} assigned product(s) to Uncategorized. This action cannot be undone.`
+                  : `This will permanently delete the archived category "${deleteTarget.name}". This action cannot be undone.`;
+              })()
+            : ''
+        }
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

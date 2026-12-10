@@ -1,11 +1,16 @@
 import {
+  collection,
   deleteDoc,
   deleteField,
   doc,
+  getDoc,
+  getDocs,
+  query,
   runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
+  where,
   writeBatch,
 } from 'firebase/firestore';
 import {
@@ -40,6 +45,7 @@ import type {
   JournalEntryLine,
   JournalSourceModule,
   LeaveType,
+  ManufacturingBom,
   Organization,
   PayrollRun,
   PayrollRunLine,
@@ -1302,6 +1308,59 @@ export async function updateManufacturingBom(
     );
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, `manufacturingBoms/${bomId}`);
+  }
+}
+
+export async function deleteInactiveManufacturingBom(params: {
+  bomId: string;
+  organizationId: string;
+}): Promise<void> {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error('Authentication required.');
+  const path = `manufacturingBoms/${params.bomId}`;
+
+  const bomRef = doc(db, 'manufacturingBoms', params.bomId);
+  const bomSnap = await getDoc(bomRef);
+  if (!bomSnap.exists()) {
+    throw new Error('Bill of Materials recipe not found.');
+  }
+  const bom = bomSnap.data() as ManufacturingBom;
+  if (bom.organizationId !== params.organizationId) {
+    throw new Error('BOM recipe does not belong to the active organization.');
+  }
+  if (bom.status !== 'inactive') {
+    throw new Error('Deactivate this BOM recipe before permanently deleting it.');
+  }
+
+  const runsSnap = await getDocs(
+    query(
+      collection(db, 'productionRuns'),
+      where('organizationId', '==', params.organizationId),
+      where('bomId', '==', params.bomId)
+    )
+  );
+  const activeRun = runsSnap.docs.find((d) => {
+    const run = d.data() as ProductionRun;
+    return run.status && !['completed', 'cancelled'].includes(run.status);
+  });
+  if (activeRun) {
+    const runData = activeRun.data() as ProductionRun;
+    throw new Error(
+      `Cannot delete BOM recipe while production order ${runData.runNumber} is still ${runData.status}. Complete or cancel it first.`
+    );
+  }
+
+  try {
+    await deleteDoc(bomRef);
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      action: 'bom.delete',
+      resourceType: 'manufacturingBom',
+      resourceId: params.bomId,
+      details: `Permanently deleted inactive BOM recipe for "${bom.outputProductName}"`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

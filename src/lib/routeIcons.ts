@@ -9,6 +9,8 @@ import {
   Crown,
   Factory,
   FileSpreadsheet,
+  FileText,
+  Gift,
   Globe,
   HardDrive,
   Landmark,
@@ -184,6 +186,8 @@ export const STANDARD_NAV_ITEMS: RouteNavConfig[] = [
 
   // Transactions
   { to: '/sales', label: 'Sales & Receipts', icon: ReceiptText, permission: 'sales.view', section: 'Transactions' },
+  { to: '/quotations', label: 'Quotations', icon: FileText, permission: 'sales.create', section: 'Transactions' },
+  { to: '/vouchers', label: 'Gift Cards & Promos', icon: Gift, permission: 'sales.view', section: 'Transactions' },
   { to: '/refunds', label: 'Returns & Refunds', icon: RotateCcw, permission: 'sales.view', section: 'Transactions' },
   { to: '/purchases', label: 'Purchases', icon: ShoppingBag, permission: 'purchases.view', section: 'Transactions' },
   { to: '/suppliers', label: 'Suppliers', icon: Truck, permission: 'suppliers.view', section: 'Transactions' },

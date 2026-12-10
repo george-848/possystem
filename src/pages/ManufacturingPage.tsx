@@ -14,6 +14,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { KpiCard, PageHeader, StatusBadge } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
@@ -28,6 +29,7 @@ import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
 import {
   createManufacturingBom,
   createProductionOrder,
+  deleteInactiveManufacturingBom,
   executeProductionRun,
   transitionProductionOrderStatus,
   updateManufacturingBom,
@@ -95,6 +97,8 @@ export default function ManufacturingPage() {
   const [completeExpiry, setCompleteExpiry] = useState('');
   const [completeNotes, setCompleteNotes] = useState('');
   const [transitioningId, setTransitioningId] = useState<string | null>(null);
+  const [deleteBomTarget, setDeleteBomTarget] = useState<ManufacturingBom | null>(null);
+  const [deletingBom, setDeletingBom] = useState(false);
 
   const productMap = useMemo(
     () => new Map(products.map((p) => [p.productId, p])),
@@ -365,6 +369,31 @@ export default function ManufacturingPage() {
       );
     } catch (err) {
       notify('error', 'Update Failed', err instanceof Error ? err.message : 'Unable to update BOM status.');
+    }
+  };
+
+  const handleConfirmDeleteBom = async () => {
+    if (!organization || !deleteBomTarget) return;
+    setDeletingBom(true);
+    try {
+      await deleteInactiveManufacturingBom({
+        bomId: deleteBomTarget.bomId,
+        organizationId: organization.organizationId,
+      });
+      notify(
+        'success',
+        'BOM Recipe Deleted',
+        `Recipe for "${deleteBomTarget.outputProductName}" permanently deleted.`
+      );
+      setDeleteBomTarget(null);
+    } catch (err) {
+      notify(
+        'error',
+        'Delete Failed',
+        err instanceof Error ? err.message : 'Unable to permanently delete BOM recipe.'
+      );
+    } finally {
+      setDeletingBom(false);
     }
   };
 
@@ -739,6 +768,33 @@ export default function ManufacturingPage() {
                       >
                         <Edit2 className="w-3 h-3 text-[#2563EB] dark:text-blue-400" /> Edit Recipe
                       </button>
+                      {bom.status !== 'active' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const activeOrder = productionRuns.find(
+                              (r) =>
+                                r.bomId === bom.bomId &&
+                                r.status &&
+                                !['completed', 'cancelled'].includes(r.status)
+                            );
+                            if (activeOrder) {
+                              notify(
+                                'error',
+                                'Active Order Exists',
+                                `Complete or cancel production order ${activeOrder.runNumber} before deleting this recipe.`
+                              );
+                              return;
+                            }
+                            setDeleteBomTarget(bom);
+                          }}
+                          className="api-pill-btn p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                          title="Delete BOM Recipe Permanently"
+                          aria-label={`Delete BOM recipe for ${bom.outputProductName} permanently`}
+                        >
+                          <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                        </button>
+                      )}
                       {bom.status === 'active' && (
                         <>
                           <button
@@ -1524,6 +1580,27 @@ export default function ManufacturingPage() {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(deleteBomTarget)}
+        destructive
+        loading={deletingBom}
+        confirmLabel="Delete Permanently"
+        title={
+          deleteBomTarget
+            ? `Permanently Delete Recipe for "${deleteBomTarget.outputProductName}"?`
+            : 'Delete Recipe?'
+        }
+        description={
+          deleteBomTarget
+            ? `This will permanently delete the inactive BOM recipe for "${deleteBomTarget.outputProductName}" (${deleteBomTarget.components.length} component(s)). Historical completed or cancelled production runs remain preserved. This action cannot be undone.`
+            : ''
+        }
+        onConfirm={() => void handleConfirmDeleteBom()}
+        onCancel={() => {
+          if (!deletingBom) setDeleteBomTarget(null);
+        }}
+      />
     </div>
   );
 }

@@ -109,6 +109,30 @@ export function DashboardStockNotificationPanel({
     return alerts.filter((a) => a.branchId === effectiveBranchFilter);
   }, [alerts, effectiveBranchFilter]);
 
+  const targetReorderBranchId = useMemo(() => {
+    if (effectiveBranchFilter !== 'all') return effectiveBranchFilter;
+    if (alerts.some((a) => a.branchId === activeBranchId)) return activeBranchId;
+    return alerts[0]?.branchId || activeBranchId;
+  }, [effectiveBranchFilter, alerts, activeBranchId]);
+
+  const reorderCandidateAlerts = useMemo(
+    () => alerts.filter((a) => a.branchId === targetReorderBranchId),
+    [alerts, targetReorderBranchId]
+  );
+
+  const handleCreateDraftPo = (subsetAlerts: BranchLowStockAlert[], branchId: string) => {
+    const autoReorderItems = subsetAlerts.map((a) => ({
+      productId: a.productId,
+      quantity: Math.max(10, a.minimumThreshold * 2 - a.quantityAvailable),
+    }));
+    navigate('/purchases', {
+      state: {
+        autoReorderItems,
+        branchId,
+      },
+    });
+  };
+
   const isDismissedForCurrentState =
     Boolean(alertSignature) && dismissedSignature === alertSignature;
 
@@ -455,16 +479,29 @@ export function DashboardStockNotificationPanel({
                       </StatusBadge>
                     </div>
 
-                    {canAdjustInventory && (
-                      <button
-                        type="button"
-                        onClick={() => void handleGoToBranchInventory(alert.branchId)}
-                        className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
-                      >
-                        Restock
-                        <ArrowRight className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
-                      </button>
-                    )}
+                    <div className="flex items-center gap-2 shrink-0">
+                      {canAdjustInventory && (
+                        <button
+                          type="button"
+                          onClick={() => void handleGoToBranchInventory(alert.branchId)}
+                          className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
+                        >
+                          Restock
+                          <ArrowRight className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+                        </button>
+                      )}
+                      {canCreatePurchase && (
+                        <button
+                          type="button"
+                          onClick={() => handleCreateDraftPo([alert], alert.branchId)}
+                          title="Create Draft PO pre-filled with suggested reorder quantity"
+                          className="api-pill-btn px-2.5 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400 whitespace-nowrap"
+                        >
+                          <ShoppingBag className="w-3.5 h-3.5" />
+                          Draft PO
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               );
@@ -501,11 +538,17 @@ export function DashboardStockNotificationPanel({
                 {canCreatePurchase && (
                   <button
                     type="button"
-                    onClick={() => navigate('/purchases')}
-                    className="inline-flex items-center gap-1.5 font-semibold text-[#172033] dark:text-slate-200 hover:text-[#2563EB] dark:hover:text-blue-400"
+                    onClick={() =>
+                      reorderCandidateAlerts.length > 0
+                        ? handleCreateDraftPo(reorderCandidateAlerts, targetReorderBranchId)
+                        : navigate('/purchases')
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
                   >
-                    <ShoppingBag className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
-                    Create Purchase Order
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    {reorderCandidateAlerts.length > 0
+                      ? `Create Draft PO (${reorderCandidateAlerts.length})`
+                      : 'Create Draft PO'}
                   </button>
                 )}
                 <button

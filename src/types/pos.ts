@@ -15,7 +15,13 @@ export type TenderMethod = SinglePaymentMethod | 'store_credit';
 export type RefundMethod = SinglePaymentMethod | 'store_credit';
 export type PriceTier = 'retail' | 'wholesale';
 export type SaleStatus = 'completed' | 'cancelled' | 'refunded' | 'partially_refunded';
-export type PurchaseStatus = 'draft' | 'pending_approval' | 'approved' | 'received' | 'rejected';
+export type PurchaseStatus =
+  | 'draft'
+  | 'pending_approval'
+  | 'approved'
+  | 'partially_received'
+  | 'received'
+  | 'rejected';
 export type TransferStatus =
   | 'draft'
   | 'pending_approval'
@@ -330,12 +336,24 @@ export interface Sale {
   loyaltyDiscountMinor?: number;
   storeCreditUsedMinor?: number;
   creditBalanceMinor?: number;
+  promoCode?: string;
+  promoDiscountMinor?: number;
+  giftCardCode?: string;
+  giftCardUsedMinor?: number;
+  quotationId?: string;
   overrideApprovedBy?: string;
   paymentMethod: PaymentMethod;
   paymentStatus: 'paid' | 'partial' | 'credit' | 'refunded';
   saleStatus: SaleStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
+}
+
+export interface SaleItemBatchAllocation {
+  batchId: string;
+  batchNumber: string;
+  expiryDate: string;
+  quantity: number;
 }
 
 export interface SaleItem {
@@ -357,6 +375,7 @@ export interface SaleItem {
   discountMinor: number;
   taxMinor: number;
   lineTotalMinor: number;
+  batchAllocations?: SaleItemBatchAllocation[];
 }
 
 export interface Payment {
@@ -418,6 +437,8 @@ export interface Purchase {
   totalMinor: number;
   paidMinor: number;
   landedCostMinor?: number;
+  supplierPaymentTermsDays?: number;
+  dueDate?: string; // YYYY-MM-DD
   status: PurchaseStatus;
   createdBy: string;
   approvedBy?: string;
@@ -438,6 +459,7 @@ export interface PurchaseItem {
   conversionFactor?: number;
   baseQuantity?: number;
   quantity: number;
+  receivedQuantity?: number;
   unitCostMinor: number;
   discountMinor: number;
   taxMinor: number;
@@ -511,6 +533,13 @@ export interface RefundItem {
   refundAmountMinor: number;
 }
 
+export interface CashDenominationEntry {
+  label: string;
+  unitValueMinor: number;
+  count: number;
+  totalMinor: number;
+}
+
 export interface CashSession {
   sessionId: string;
   organizationId: string;
@@ -525,6 +554,8 @@ export interface CashSession {
   expectedClosingBalanceMinor: number;
   actualClosingBalanceMinor?: number;
   differenceMinor?: number;
+  blindClose?: boolean;
+  closingDenominations?: CashDenominationEntry[];
   status: CashSessionStatus;
   approvedBy?: string;
   reopenedBy?: string;
@@ -1458,5 +1489,93 @@ export interface CustomerCreditPayment {
   collectedBy: string;
   createdAt?: unknown;
 }
+
+export type QuotationStatus =
+  | 'draft'
+  | 'sent'
+  | 'accepted'
+  | 'converted'
+  | 'declined'
+  | 'expired';
+
+export interface QuotationItem {
+  productId: string;
+  productName: string;
+  sku?: string;
+  unitCode?: string;
+  unitName?: string;
+  conversionFactor?: number;
+  quantity: number;
+  unitPriceMinor: number;
+  discountMinor: number;
+  taxCategory: TaxCategory;
+  lineTotalMinor: number;
+}
+
+export interface Quotation {
+  quotationId: string;
+  quoteNumber: string;
+  organizationId: string;
+  branchId: string;
+  customerId?: string;
+  customerName: string;
+  customerPhone?: string;
+  customerEmail?: string;
+  priceTier?: PriceTier;
+  validUntil: string; // YYYY-MM-DD
+  items: QuotationItem[];
+  subtotalMinor: number;
+  discountMinor: number;
+  taxMinor: number;
+  totalMinor: number;
+  notes?: string;
+  status: QuotationStatus;
+  convertedSaleId?: string;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type GiftCardStatus = 'active' | 'depleted' | 'disabled' | 'expired';
+
+export interface GiftCard {
+  giftCardId: string;
+  organizationId: string;
+  branchId?: string;
+  code: string;
+  initialBalanceMinor: number;
+  currentBalanceMinor: number;
+  issuedToCustomerId?: string;
+  issuedToCustomerName?: string;
+  expiryDate?: string; // YYYY-MM-DD
+  notes?: string;
+  status: GiftCardStatus;
+  createdBy: string;
+  lastUsedAt?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export type PromoDiscountType = 'percentage' | 'fixed';
+
+export interface PromoCode {
+  promoId: string;
+  organizationId: string;
+  code: string;
+  description?: string;
+  discountType: PromoDiscountType;
+  discountValue: number; // 1-100 (%) for percentage, minor currency for fixed
+  minSpendMinor?: number;
+  maxDiscountMinor?: number;
+  maxUses?: number;
+  usedCount: number;
+  startsAt?: string; // YYYY-MM-DD
+  endsAt?: string; // YYYY-MM-DD
+  status: 'active' | 'inactive';
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
 
 

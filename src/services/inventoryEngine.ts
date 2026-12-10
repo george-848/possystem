@@ -1,7 +1,9 @@
 import {
   collection,
+  deleteDoc,
   deleteField,
   doc,
+  getDoc,
   getDocs,
   query,
   runTransaction,
@@ -365,6 +367,41 @@ export async function updateUnitOfMeasure(
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteInactiveUnitOfMeasure(params: {
+  uomId: string;
+  organizationId: string;
+}): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Authentication required.');
+  const path = `unitsOfMeasure/${params.uomId}`;
+
+  const uomRef = doc(db, 'unitsOfMeasure', params.uomId);
+  const uomSnap = await getDoc(uomRef);
+  if (!uomSnap.exists()) {
+    throw new Error('Unit of measurement not found.');
+  }
+  const uom = uomSnap.data() as UnitOfMeasure;
+  if (uom.organizationId !== params.organizationId) {
+    throw new Error('Unit of measurement does not belong to the active organization.');
+  }
+  if (uom.status !== 'inactive') {
+    throw new Error('Deactivate this unit of measurement before permanently deleting it.');
+  }
+
+  try {
+    await deleteDoc(uomRef);
+    await recordAuditLog({
+      organizationId: params.organizationId,
+      action: 'uom.delete',
+      resourceType: 'unitOfMeasure',
+      resourceId: params.uomId,
+      details: `Permanently deleted inactive UOM ${uom.code} (${uom.name})`,
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
   }
 }
 

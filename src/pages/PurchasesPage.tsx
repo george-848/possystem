@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Banknote,
+  CalendarClock,
   CheckCircle2,
   ClipboardList,
   Clock,
@@ -13,6 +14,7 @@ import {
   Search,
   Trash2,
   Wallet,
+  X,
   XCircle,
 } from 'lucide-react';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
@@ -33,7 +35,7 @@ import {
   normalizeProduct,
   roundStockQty,
 } from '../lib/inventoryEngineMath';
-import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
+import { formatDateTime, formatMoney, getDateKey, toMinorUnits } from '../lib/money';
 import { recordPurchaseReturn } from '../services/inventoryEngine';
 import {
   createPurchaseOrder,
@@ -42,6 +44,30 @@ import {
   updatePurchaseWorkflow,
 } from '../services/operationsService';
 import type { Product, Purchase, PurchaseItem } from '../types/pos';
+
+function addDaysToKey(dateKey: string, days: number): string {
+  const safeDays = Math.max(0, Math.round(days));
+  const [y, m, d] = dateKey.split('-').map((n) => Number(n));
+  const dt = new Date(Date.UTC(y || 2026, (m || 1) - 1, d || 1));
+  dt.setUTCDate(dt.getUTCDate() + safeDays);
+  return dt.toISOString().slice(0, 10);
+}
+
+interface ReceiveLineDraft {
+  itemId: string;
+  productName: string;
+  unitCode: string;
+  ordered: number;
+  alreadyReceived: number;
+  remaining: number;
+  receiveNowStr: string;
+  allowDecimal: boolean;
+}
+
+interface AutoReorderNavState {
+  autoReorderItems?: Array<{ productId: string; quantity: number }>;
+  branchId?: string;
+}
 
 interface DraftLine {
   productId: string;
@@ -83,10 +109,14 @@ export default function PurchasesPage() {
   const { purchases, suppliers, products } = useData();
   const { notify } = useToast();
 
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const canCreate = hasPermission('purchases.create');
   const canApprove = hasPermission('purchases.approve');
   const canManageSuppliers = hasPermission('suppliers.manage');
   const currency = organization?.currencySymbol || 'GH₵';
+  const todayKey = getDateKey();
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -98,6 +128,8 @@ export default function PurchasesPage() {
   const [poBranchId, setPoBranchId] = useState(activeBranchId);
   const [supplierId, setSupplierId] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
+  const [paymentTermsDays, setPaymentTermsDays] = useState<number>(30);
+  const [poDueDate, setPoDueDate] = useState<string>(() => addDaysToKey(getDateKey(), 30));
   const [lines, setLines] = useState<DraftLine[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [showQuickSupplier, setShowQuickSupplier] = useState(false);
@@ -109,6 +141,10 @@ export default function PurchasesPage() {
   const [detailPo, setDetailPo] = useState<Purchase | null>(null);
   const [detailItems, setDetailItems] = useState<PurchaseItem[]>([]);
   const [loadingItems, setLoadingItems] = useState(false);
+  const [receiveModalPo, setReceiveModalPo] = useState<Purchase | null>(null);
+  const [receiveLines, setReceiveLines] = useState<ReceiveLineDraft[]>([]);
+  const [loadingReceiveItems, setLoadingReceiveItems] = useState(false);
+  const [landedCostStr, setLandedCostStr] = useState('0.00');
   const [paymentModalPo, setPaymentModalPo] = useState<Purchase | null>(null);
   const [paymentAmountStr, setPaymentAmountStr] = useState('');
   const [printPoOpen, setPrintPoOpen] = useState(false);
@@ -173,7 +209,11 @@ export default function PurchasesPage() {
     let totalSpendMinor = 0;
     let balanceDueMinor = 0;
     for (const po of filteredPurchases) {
-      if (po.status === 'pending_approval' || po.status === 'approved') {
+      if (
+        po.status === 'pending_approval' ||
+        po.status === 'approved' ||
+        po.status === 'partially_received'
+      ) {
         pendingOrApproved += 1;
       }
       if (po.status === 'received') receivedCount += 1;
@@ -191,11 +231,56 @@ export default function PurchasesPage() {
     };
   }, [filteredPurchases]);
 
+  useEffect(() => {
+    const state = location.state as AutoReorderNavState | null;
+    if (!state?.autoReorderItems || state.autoReorderItems.length === 0 || !canCreate) return;
+    if (products.length === 0) return;
+
+    const targetBranch = state.branchId || activeBranchId || authorizedBranches[0]?.branchId || '';
+    const nextLines: DraftLine[] = [];
+    for (const req of state.autoReorderItems) {
+      const prod = productById.get(req.productId);
+      if (!prod || !isProductAvailableAtBranch(prod, targetBranch)) continue;
+      const line = buildDraftLineFromProduct(prod);
+      const suggested = Math.max(line.allowDecimalQty ? 1 : 1, roundStockQty(req.quantity));
+      nextLines.push({
+        ...line,
+        quantity: suggested,
+      });
+    }
+
+    setPoBranchId(targetBranch);
+    setSupplierId(activeSuppliers[0]?.supplierId || '');
+    setInvoiceNumber('');
+    setPaymentTermsDays(30);
+    setPoDueDate(addDaysToKey(getDateKey(), 30));
+    setShowQuickSupplier(activeSuppliers.length === 0 && canManageSuppliers);
+    setQuickSupplierName('');
+    setQuickSupplierPhone('');
+    setLines(nextLines);
+    setCreateOpen(true);
+
+    navigate(location.pathname, { replace: true, state: null });
+  }, [
+    location.state,
+    location.pathname,
+    navigate,
+    canCreate,
+    products.length,
+    productById,
+    activeBranchId,
+    authorizedBranches,
+    activeSuppliers,
+    canManageSuppliers,
+  ]);
+
   const openCreateModal = () => {
     const targetBranch = activeBranchId || authorizedBranches[0]?.branchId || '';
     setPoBranchId(targetBranch);
     setSupplierId(activeSuppliers[0]?.supplierId || '');
     setInvoiceNumber('');
+    setPaymentTermsDays(30);
+    setPoDueDate(addDaysToKey(getDateKey(), 30));
     setShowQuickSupplier(activeSuppliers.length === 0 && canManageSuppliers);
     setQuickSupplierName('');
     setQuickSupplierPhone('');
@@ -312,6 +397,8 @@ export default function PurchasesPage() {
         supplierId: sup.supplierId,
         supplierName: sup.name,
         invoiceNumber: invoiceNumber.trim() || undefined,
+        supplierPaymentTermsDays: paymentTermsDays,
+        dueDate: poDueDate.trim() || undefined,
         submitForApproval,
         items: lines.map((l) => ({
           productId: l.productId,
@@ -352,11 +439,88 @@ export default function PurchasesPage() {
     }
   };
 
+  const openReceiveModal = async (po: Purchase) => {
+    if (!organization) return;
+    setReceiveModalPo(po);
+    setLandedCostStr('0.00');
+    setLoadingReceiveItems(true);
+    try {
+      const items = await fetchPurchaseItems(po.purchaseId, organization.organizationId);
+      setReceiveLines(
+        items.map((it) => {
+          const alreadyReceived = Math.max(0, roundStockQty(Number(it.receivedQuantity || 0)));
+          const remaining = Math.max(0, roundStockQty(it.quantity - alreadyReceived));
+          const prod = productById.get(it.productId);
+          const allowDecimal = prod ? normalizeProduct(prod).allowDecimalQty : false;
+          return {
+            itemId: it.itemId,
+            productName: it.productName,
+            unitCode: it.unitCode || 'PCS',
+            ordered: it.quantity,
+            alreadyReceived,
+            remaining,
+            receiveNowStr: remaining > 0 ? String(remaining) : '0',
+            allowDecimal,
+          };
+        })
+      );
+    } catch (err) {
+      notify('error', 'Load Error', err instanceof Error ? err.message : 'Unable to load PO items.');
+      setReceiveModalPo(null);
+    } finally {
+      setLoadingReceiveItems(false);
+    }
+  };
+
+  const handleConfirmReceiveLines = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!organization || !receiveModalPo) return;
+    const receivedItems = receiveLines.map((row) => {
+      const parsed = Math.max(0, Number.parseFloat(row.receiveNowStr) || 0);
+      return {
+        itemId: row.itemId,
+        receiveNowQty: Math.min(row.remaining, roundStockQty(parsed)),
+      };
+    });
+    const totalToReceive = receivedItems.reduce((s, r) => s + r.receiveNowQty, 0);
+    if (totalToReceive <= 0) {
+      notify('error', 'Nothing to Receive', 'Enter a Receive Now quantity greater than zero.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await updatePurchaseWorkflow({
+        purchaseId: receiveModalPo.purchaseId,
+        organizationId: organization.organizationId,
+        branchId: receiveModalPo.branchId,
+        action: 'receive',
+        landedCostMinor: Math.max(0, toMinorUnits(landedCostStr)),
+        receivedItems,
+      });
+      notify(
+        'success',
+        'Goods Received Into Stock',
+        `Stock updated for ${receiveModalPo.purchaseNumber}.`
+      );
+      setReceiveModalPo(null);
+      setDetailPo(null);
+    } catch (err) {
+      notify('error', 'Receive Failed', err instanceof Error ? err.message : 'Failed to receive PO.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleWorkflow = async (
     po: Purchase,
     action: 'submit' | 'approve' | 'reject' | 'receive'
   ) => {
     if (!organization) return;
+    if (action === 'receive') {
+      await openReceiveModal(po);
+      return;
+    }
     setSubmitting(true);
     try {
       await updatePurchaseWorkflow({
@@ -475,6 +639,8 @@ export default function PurchasesPage() {
     switch (status) {
       case 'received':
         return 'success';
+      case 'partially_received':
+        return 'warning';
       case 'approved':
         return 'blue';
       case 'pending_approval':
@@ -571,6 +737,7 @@ export default function PurchasesPage() {
           <option value="draft">Draft</option>
           <option value="pending_approval">Pending Approval</option>
           <option value="approved">Approved (Awaiting Receipt)</option>
+          <option value="partially_received">Partially Received (Backorder)</option>
           <option value="received">Received</option>
           <option value="rejected">Rejected</option>
         </select>
@@ -632,6 +799,17 @@ export default function PurchasesPage() {
                         </p>
                         <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">
                           Inv: {po.invoiceNumber || '—'}
+                          {po.dueDate ? (
+                            <span
+                              className={
+                                balance > 0 && po.dueDate < todayKey
+                                  ? ' · text-[#DC2626] dark:text-red-400 font-semibold'
+                                  : ' · text-slate-500 dark:text-slate-400'
+                              }
+                            >
+                              {` · Due: ${po.dueDate}`}
+                            </span>
+                          ) : null}
                         </p>
                       </td>
                       <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-slate-200">
@@ -701,18 +879,23 @@ export default function PurchasesPage() {
                               </button>
                             </>
                           )}
-                          {po.status === 'approved' && canApprove && (
-                            <button
-                              type="button"
-                              disabled={submitting}
-                              onClick={() => void handleWorkflow(po, 'receive')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 whitespace-nowrap shrink-0 transition-all cursor-pointer"
-                            >
-                              <PackageCheck className="w-3.5 h-3.5 enterprise-swing" />
-                              Receive Goods
-                            </button>
-                          )}
-                          {(po.status === 'approved' || po.status === 'received') &&
+                          {(po.status === 'approved' || po.status === 'partially_received') &&
+                            canApprove && (
+                              <button
+                                type="button"
+                                disabled={submitting}
+                                onClick={() => void openReceiveModal(po)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 whitespace-nowrap shrink-0 transition-all cursor-pointer"
+                              >
+                                <PackageCheck className="w-3.5 h-3.5 enterprise-swing" />
+                                {po.status === 'partially_received'
+                                  ? 'Receive Backorder'
+                                  : 'Receive Goods'}
+                              </button>
+                            )}
+                          {(po.status === 'approved' ||
+                            po.status === 'partially_received' ||
+                            po.status === 'received') &&
                             balance > 0 &&
                             canApprove && (
                               <button
@@ -828,6 +1011,38 @@ export default function PurchasesPage() {
                   onChange={(e) => setInvoiceNumber(e.target.value)}
                   placeholder="Optional reference"
                   className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Payment Terms
+                </label>
+                <select
+                  value={paymentTermsDays}
+                  onChange={(e) => {
+                    const days = Number(e.target.value);
+                    setPaymentTermsDays(days);
+                    setPoDueDate(addDaysToKey(getDateKey(), days));
+                  }}
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                >
+                  <option value={0}>Immediate (Due on Receipt)</option>
+                  <option value={7}>Net 7 Days</option>
+                  <option value={14}>Net 14 Days</option>
+                  <option value={30}>Net 30 Days</option>
+                  <option value={45}>Net 45 Days</option>
+                  <option value={60}>Net 60 Days</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Payment Due Date
+                </label>
+                <input
+                  type="date"
+                  value={poDueDate}
+                  onChange={(e) => setPoDueDate(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -1105,17 +1320,18 @@ export default function PurchasesPage() {
                   <tr className="border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
                     <th className="py-2">Product</th>
                     <th className="py-2 text-right">Qty / Unit</th>
+                    <th className="py-2 text-right">Received</th>
                     <th className="py-2 text-right">Unit Cost</th>
                     <th className="py-2 text-right">Line Total</th>
-                    {detailPo.status === 'received' && canCreate && (
-                      <th className="py-2 text-right">Return</th>
-                    )}
+                    {(detailPo.status === 'received' || detailPo.status === 'partially_received') &&
+                      canCreate && <th className="py-2 text-right">Return</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-sm">
                   {detailItems.map((it) => {
                     const factor = it.conversionFactor && it.conversionFactor > 0 ? it.conversionFactor : 1;
                     const baseTotal = it.baseQuantity ?? roundStockQty(it.quantity * factor);
+                    const recQty = roundStockQty(Number(it.receivedQuantity || 0));
                     return (
                       <tr key={it.itemId}>
                         <td className="py-2 font-medium text-[#172033] dark:text-white">{it.productName}</td>
@@ -1127,25 +1343,33 @@ export default function PurchasesPage() {
                             </span>
                           )}
                         </td>
+                        <td className="py-2 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-200">
+                          {recQty} / {it.quantity} {it.unitCode || ''}
+                        </td>
                         <td className="py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
                           {formatMoney(it.unitCostMinor, currency)}
                         </td>
                         <td className="py-2 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
                           {formatMoney(it.lineTotalMinor, currency)}
                         </td>
-                        {detailPo.status === 'received' && canCreate && (
-                          <td className="py-2 text-right">
-                            <button
-                              type="button"
-                              onClick={() => openPurchaseReturnModal(detailPo, it)}
-                              className="api-pill-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 cursor-pointer"
-                              title="Return items to supplier"
-                            >
-                              <RotateCcw className="w-3 h-3" />
-                              Return
-                            </button>
-                          </td>
-                        )}
+                        {(detailPo.status === 'received' || detailPo.status === 'partially_received') &&
+                          canCreate && (
+                            <td className="py-2 text-right">
+                              {recQty > 0 ? (
+                                <button
+                                  type="button"
+                                  onClick={() => openPurchaseReturnModal(detailPo, it)}
+                                  className="api-pill-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 cursor-pointer"
+                                  title="Return items to supplier"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                  Return
+                                </button>
+                              ) : (
+                                <span className="text-[11px] text-slate-400">—</span>
+                              )}
+                            </td>
+                          )}
                       </tr>
                     );
                   })}
@@ -1153,10 +1377,18 @@ export default function PurchasesPage() {
               </table>
             )}
 
-            <div className="border-t border-[#E2E8F0] dark:border-slate-800 pt-3 flex items-center justify-between text-sm mb-5">
-              <span className="text-slate-600 dark:text-slate-300">
-                Paid: <strong className="font-mono tabular-nums text-[#172033] dark:text-white">{formatMoney(detailPo.paidMinor, currency)}</strong>
-              </span>
+            <div className="border-t border-[#E2E8F0] dark:border-slate-800 pt-3 flex flex-wrap items-center justify-between gap-2 text-sm mb-5">
+              <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-300">
+                <span>
+                  Paid: <strong className="font-mono tabular-nums text-[#172033] dark:text-white">{formatMoney(detailPo.paidMinor, currency)}</strong>
+                </span>
+                {detailPo.dueDate && (
+                  <span className="inline-flex items-center gap-1 text-xs font-mono">
+                    <CalendarClock className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                    Due: {detailPo.dueDate}
+                  </span>
+                )}
+              </div>
               <span className="font-bold text-[#172033] dark:text-white font-mono tabular-nums">
                 Total: {formatMoney(detailPo.totalMinor, currency)}
               </span>
@@ -1179,18 +1411,172 @@ export default function PurchasesPage() {
               >
                 Close
               </button>
-              {detailPo.status === 'approved' && canApprove && (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => void handleWorkflow(detailPo, 'receive')}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                >
-                  Confirm & Receive Goods Into Stock
-                </button>
-              )}
+              {(detailPo.status === 'approved' || detailPo.status === 'partially_received') &&
+                canApprove && (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void openReceiveModal(detailPo)}
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
+                  >
+                    {detailPo.status === 'partially_received'
+                      ? 'Receive Remaining Backorder'
+                      : 'Receive Goods Into Stock'}
+                  </button>
+                )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Line-by-Line Partial Goods Receiving Modal */}
+      {receiveModalPo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
+          <form
+            onSubmit={(e) => void handleConfirmReceiveLines(e)}
+            className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto space-y-4"
+          >
+            <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-bold text-[#172033] dark:text-white flex items-center gap-2">
+                  <PackageCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                  Receive Purchase Order Items
+                </h3>
+                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+                  {receiveModalPo.purchaseNumber} · {receiveModalPo.supplierName} · Enter partial or full quantities received now.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReceiveModalPo(null)}
+                className="api-pill-btn p-1.5 cursor-pointer"
+                aria-label="Close receiving modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {loadingReceiveItems ? (
+              <p className="py-8 text-center text-sm text-slate-600 dark:text-slate-300">
+                Loading purchase order lines...
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="text-slate-600 dark:text-slate-300">
+                    Unreceived items stay on <strong className="text-[#172033] dark:text-white">Backorder (Partially Received)</strong> until delivered.
+                  </span>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReceiveLines((prev) =>
+                          prev.map((r) => ({ ...r, receiveNowStr: String(r.remaining) }))
+                        )
+                      }
+                      className="text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer"
+                    >
+                      Fill All Remaining
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setReceiveLines((prev) => prev.map((r) => ({ ...r, receiveNowStr: '0' })))
+                      }
+                      className="text-xs font-semibold text-slate-500 hover:underline cursor-pointer"
+                    >
+                      Zero All
+                    </button>
+                  </div>
+                </div>
+
+                <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl overflow-hidden">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200">
+                      <tr>
+                        <th className="py-2.5 px-3">Product</th>
+                        <th className="py-2.5 px-3 text-right">Ordered</th>
+                        <th className="py-2.5 px-3 text-right">Already Received</th>
+                        <th className="py-2.5 px-3 text-right">Remaining</th>
+                        <th className="py-2.5 px-3 text-right">Receive Now</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                      {receiveLines.map((row, idx) => (
+                        <tr key={row.itemId}>
+                          <td className="py-2.5 px-3 font-medium text-[#172033] dark:text-white">
+                            {row.productName}
+                            <span className="block text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                              Unit: {row.unitCode}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                            {row.ordered}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                            {row.alreadyReceived}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-300">
+                            {row.remaining}
+                          </td>
+                          <td className="py-2.5 px-3 text-right">
+                            <input
+                              type="number"
+                              min="0"
+                              max={row.remaining}
+                              step={row.allowDecimal ? '0.01' : '1'}
+                              disabled={row.remaining <= 0}
+                              value={row.receiveNowStr}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setReceiveLines((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx ? { ...item, receiveNowStr: val } : item
+                                  )
+                                );
+                              }}
+                              className="w-24 px-2.5 py-1.5 text-right text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:opacity-50 focus:outline-none focus:border-[#2563EB]"
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="max-w-xs">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    Freight / Landed Cost for This Receipt ({currency})
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={landedCostStr}
+                    onChange={(e) => setLandedCostStr(e.target.value)}
+                    className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  />
+                </div>
+              </>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setReceiveModalPo(null)}
+                className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || loadingReceiveItems}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {submitting ? 'Posting Receipt...' : 'Post Receipt Into Stock'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

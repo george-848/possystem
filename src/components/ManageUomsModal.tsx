@@ -1,13 +1,15 @@
 import React, { useMemo, useState } from 'react';
-import { Plus, Ruler, Sparkles, X } from 'lucide-react';
+import { Plus, Ruler, Sparkles, Trash2, X } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
 import { DEFAULT_STANDARD_UOMS } from '../lib/inventoryEngineMath';
 import {
   createCustomUnitOfMeasure,
+  deleteInactiveUnitOfMeasure,
   seedDefaultUnitsOfMeasure,
   updateUnitOfMeasure,
 } from '../services/inventoryEngine';
 import type { UnitOfMeasure, UomCategory } from '../types/pos';
+import { ConfirmDialog } from './ConfirmDialog';
 import { StatusBadge } from './ui/EnterprisePrimitives';
 
 interface ManageUomsModalProps {
@@ -40,6 +42,8 @@ export function ManageUomsModal({
   const [allowDecimal, setAllowDecimal] = useState(false);
   const [saving, setSaving] = useState(false);
   const [seeding, setSeeding] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<UnitOfMeasure | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const sortedUoms = useMemo(
     () => [...unitsOfMeasure].sort((a, b) => a.code.localeCompare(b.code)),
@@ -100,6 +104,27 @@ export function ManageUomsModal({
       notify('info', 'Unit Updated', `${uom.code} marked ${next}.`);
     } catch (err) {
       notify('error', 'Update Failed', err instanceof Error ? err.message : 'Unable to update unit.');
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await deleteInactiveUnitOfMeasure({
+        uomId: deleteTarget.uomId,
+        organizationId,
+      });
+      notify('success', 'Unit Deleted', `${deleteTarget.code} permanently removed.`);
+      setDeleteTarget(null);
+    } catch (err) {
+      notify(
+        'error',
+        'Delete Failed',
+        err instanceof Error ? err.message : 'Unable to permanently delete unit.'
+      );
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -259,13 +284,26 @@ export function ManageUomsModal({
                       </td>
                       {canManage && (
                         <td className="px-3 py-2 text-right">
-                          <button
-                            type="button"
-                            onClick={() => void handleToggleStatus(u)}
-                            className="api-pill-btn px-2.5 py-1 text-[11px]"
-                          >
-                            {u.status === 'active' ? 'Deactivate' : 'Activate'}
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleStatus(u)}
+                              className="api-pill-btn px-2.5 py-1 text-[11px] cursor-pointer"
+                            >
+                              {u.status === 'active' ? 'Deactivate' : 'Activate'}
+                            </button>
+                            {u.status === 'inactive' && (
+                              <button
+                                type="button"
+                                onClick={() => setDeleteTarget(u)}
+                                className="api-pill-btn p-1 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                                title="Delete Unit Permanently"
+                                aria-label={`Delete unit ${u.code} permanently`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       )}
                     </tr>
@@ -293,6 +331,23 @@ export function ManageUomsModal({
           </button>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        destructive
+        loading={deleting}
+        confirmLabel="Delete Permanently"
+        title={deleteTarget ? `Permanently Delete UOM "${deleteTarget.code}"?` : 'Delete Unit?'}
+        description={
+          deleteTarget
+            ? `This will permanently remove ${deleteTarget.code} (${deleteTarget.name}) from your UOM registry. Existing products or historical transactions storing this unit code keep their snapshots. This action cannot be undone.`
+            : ''
+        }
+        onConfirm={() => void handleConfirmDelete()}
+        onCancel={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

@@ -20,6 +20,7 @@ import {
   resolveProductTaxCategory,
 } from '../lib/money';
 import { resolveReceiptFields } from '../lib/receiptConfig';
+import { allocateFefoBatches } from '../lib/batchFefo';
 import {
   computeBomComponentBaseQty,
   convertToBaseQty,
@@ -30,21 +31,26 @@ import {
 } from '../lib/inventoryEngineMath';
 import type {
   Branch,
+  GiftCard,
   ManufacturingBom,
   Organization,
   PaymentMethod,
   PriceTier,
   Product,
+  PromoCode,
   RefundItem,
   RefundMethod,
   Sale,
   SaleItem,
+  SaleItemBatchAllocation,
+  StockBatch,
   SystemSettings,
   TaxCategory,
   TenderMethod,
 } from '../types/pos';
 import { apiRequest, cleanOptional, createNotification, makeId, recordAuditLog } from './auditService';
 import { applyStockLedgerMutationsInTx, type LedgerMutationInput } from './inventoryEngine';
+import { evaluatePromoDiscount } from './vouchersService';
 
 export interface PosCartItemInput {
   productId: string;
@@ -75,6 +81,9 @@ export interface CreateSaleInput {
   priceTier?: PriceTier;
   loyaltyPointsUsed?: number;
   storeCreditUsedMinor?: number;
+  promoCode?: string;
+  giftCardCode?: string;
+  quotationId?: string;
   allowCreditSale?: boolean;
   overrideApprovedBy?: string;
   orderDiscountMinor: number;
@@ -98,6 +107,11 @@ export interface CreateSaleResult {
   loyaltyPointsUsed?: number;
   loyaltyDiscountMinor?: number;
   storeCreditUsedMinor?: number;
+  promoCode?: string;
+  promoDiscountMinor?: number;
+  giftCardCode?: string;
+  giftCardUsedMinor?: number;
+  quotationId?: string;
   creditBalanceMinor?: number;
   overrideApprovedBy?: string;
   items: SaleItem[];
@@ -149,6 +163,60 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
     }
   }
 
+  const normalizedPromoCode = input.promoCode?.trim().toUpperCase() || '';
+  const normalizedGiftCardCode = input.giftCardCode?.trim().toUpperCase() || '';
+  let promoDocId: string | null = null;
+  let giftCardDocId: string | null = null;
+  const candidateBatchIds: string[] = [];
+
+  if (normalizedPromoCode) {
+    const pSnap = await getDocs(
+      query(
+        collection(db, 'promoCodes'),
+        where('organizationId', '==', input.organizationId),
+        where('code', '==', normalizedPromoCode)
+      )
+    );
+    if (pSnap.empty) {
+      throw new Error(`Promo code "${normalizedPromoCode}" was not found.`);
+    }
+    promoDocId = (pSnap.docs[0].data() as PromoCode).promoId;
+  }
+
+  if (normalizedGiftCardCode) {
+    const gcSnap = await getDocs(
+      query(
+        collection(db, 'giftCards'),
+        where('organizationId', '==', input.organizationId),
+        where('code', '==', normalizedGiftCardCode)
+      )
+    );
+    if (gcSnap.empty) {
+      throw new Error(`Gift card "${normalizedGiftCardCode}" was not found.`);
+    }
+    giftCardDocId = (gcSnap.docs[0].data() as GiftCard).giftCardId;
+  }
+
+  const cartProductSet = new Set(input.items.map((i) => i.productId));
+  try {
+    const batchSnap = await getDocs(
+      query(
+        collection(db, 'stockBatches'),
+        where('organizationId', '==', input.organizationId),
+        where('branchId', '==', input.branchId),
+        where('status', '==', 'active')
+      )
+    );
+    for (const d of batchSnap.docs) {
+      const b = d.data() as StockBatch;
+      if (cartProductSet.has(b.productId)) {
+        candidateBatchIds.push(b.batchId);
+      }
+    }
+  } catch {
+    // Proceed cleanly if no stock batch records exist for this branch
+  }
+
   try {
     const resultData = await runTransaction(db, async (tx): Promise<CreateSaleResult> => {
       const idempRef = doc(db, 'idempotencyKeys', input.idempotencyKey);
@@ -166,19 +234,37 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         : null;
       const customerRef = input.customerId ? doc(db, 'customers', input.customerId) : null;
       const summaryRef = doc(db, 'branchDailySummaries', summaryId);
+      const promoRef = promoDocId ? doc(db, 'promoCodes', promoDocId) : null;
+      const giftCardRef = giftCardDocId ? doc(db, 'giftCards', giftCardDocId) : null;
+      const quotationRef = input.quotationId ? doc(db, 'quotations', input.quotationId) : null;
+      const batchRefs = candidateBatchIds.map((bid) => doc(db, 'stockBatches', bid));
 
       // ALL READS FIRST
-      const [idempSnap, orgSnap, settingSnap, sessionSnap, customerSnap, summarySnap, ...restSnaps] =
-        await Promise.all([
-          tx.get(idempRef),
-          tx.get(orgRef),
-          settingRef ? tx.get(settingRef) : Promise.resolve(null),
-          sessionRef ? tx.get(sessionRef) : Promise.resolve(null),
-          customerRef ? tx.get(customerRef) : Promise.resolve(null),
-          tx.get(summaryRef),
-          ...initialProductIds.map((pid) => tx.get(doc(db, 'branchInventory', `${input.branchId}_${pid}`))),
-          ...initialProductIds.map((pid) => tx.get(doc(db, 'products', pid))),
-        ]);
+      const [
+        idempSnap,
+        orgSnap,
+        settingSnap,
+        sessionSnap,
+        customerSnap,
+        summarySnap,
+        promoSnap,
+        giftCardSnap,
+        quotationSnap,
+        ...restAndBatchSnaps
+      ] = await Promise.all([
+        tx.get(idempRef),
+        tx.get(orgRef),
+        settingRef ? tx.get(settingRef) : Promise.resolve(null),
+        sessionRef ? tx.get(sessionRef) : Promise.resolve(null),
+        customerRef ? tx.get(customerRef) : Promise.resolve(null),
+        tx.get(summaryRef),
+        promoRef ? tx.get(promoRef) : Promise.resolve(null),
+        giftCardRef ? tx.get(giftCardRef) : Promise.resolve(null),
+        quotationRef ? tx.get(quotationRef) : Promise.resolve(null),
+        ...initialProductIds.map((pid) => tx.get(doc(db, 'branchInventory', `${input.branchId}_${pid}`))),
+        ...initialProductIds.map((pid) => tx.get(doc(db, 'products', pid))),
+        ...batchRefs.map((r) => tx.get(r)),
+      ]);
 
       if (idempSnap.exists()) {
         throw new Error('Duplicate transaction blocked by idempotency check.');
@@ -208,11 +294,24 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       resolvedTaxIncludedInPrice = taxIncludedInPrice;
 
       const invSnapByKey = new Map(
-        initialProductIds.map((pid, idx) => [`${input.branchId}_${pid}`, restSnaps[idx]])
+        initialProductIds.map((pid, idx) => [`${input.branchId}_${pid}`, restAndBatchSnaps[idx]])
       );
       const prodSnapById = new Map(
-        initialProductIds.map((pid, idx) => [pid, restSnaps[initialProductIds.length + idx]])
+        initialProductIds.map((pid, idx) => [
+          pid,
+          restAndBatchSnaps[initialProductIds.length + idx],
+        ])
       );
+      const batchSnaps = restAndBatchSnaps.slice(initialProductIds.length * 2);
+      const activeBatchesByProductId = new Map<string, StockBatch[]>();
+      for (const bSnap of batchSnaps) {
+        if (!bSnap.exists()) continue;
+        const b = bSnap.data() as StockBatch;
+        if (b.status !== 'active' || b.quantityRemaining <= 0) continue;
+        const arr = activeBatchesByProductId.get(b.productId) || [];
+        arr.push(b);
+        activeBatchesByProductId.set(b.productId, arr);
+      }
 
       // If any primary product is a bundle, also read any missing bundle component product/inventory docs BEFORE writes
       const missingBundleComponentIds = new Set<string>();
@@ -399,6 +498,70 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       });
       resolvedTaxCategories = calcInputs.map((c) => c.taxCategory);
 
+      const batchRemainingOverride = new Map<string, number>();
+      const batchDeductionQueue: Array<{ batchId: string; quantityRemaining: number }> = [];
+      const lineBatchAllocations: SaleItemBatchAllocation[][] = calcInputs.map((entry) => {
+        if (
+          !entry.normProd.trackInventory ||
+          !entry.prod.trackExpiryBatch ||
+          entry.saleBom ||
+          entry.isBundleComponents
+        ) {
+          return [];
+        }
+        const rawBatches = activeBatchesByProductId.get(entry.prod.productId) || [];
+        if (rawBatches.length === 0) return [];
+        const effectiveBatches = rawBatches.map((b) => ({
+          ...b,
+          quantityRemaining: batchRemainingOverride.has(b.batchId)
+            ? batchRemainingOverride.get(b.batchId)!
+            : b.quantityRemaining,
+        }));
+        const fefo = allocateFefoBatches({
+          batches: effectiveBatches,
+          requestedBaseQty: entry.baseQuantity,
+          todayKey: dateKey,
+        });
+        for (const alloc of fefo.allocations) {
+          batchRemainingOverride.set(alloc.batch.batchId, alloc.newRemaining);
+          batchDeductionQueue.push({
+            batchId: alloc.batch.batchId,
+            quantityRemaining: alloc.newRemaining,
+          });
+        }
+        return fefo.allocations.map((alloc) => ({
+          batchId: alloc.batch.batchId,
+          batchNumber: alloc.batch.batchNumber,
+          expiryDate: alloc.batch.expiryDate,
+          quantity: alloc.deductQty,
+        }));
+      });
+
+      const baseSubtotalAfterLineDiscounts = calcInputs.reduce(
+        (sum, c) =>
+          sum + Math.max(0, Math.round(c.unitPriceMinor * c.item.quantity) - Math.round(c.item.discountMinor || 0)),
+        0
+      );
+
+      let promoDiscountMinor = 0;
+      let validatedPromo: PromoCode | null = null;
+      if (promoRef) {
+        if (!promoSnap || !promoSnap.exists()) {
+          throw new Error(`Promo code "${normalizedPromoCode}" was not found.`);
+        }
+        const promoData = promoSnap.data() as PromoCode;
+        const evalRes = evaluatePromoDiscount({
+          promo: promoData,
+          subtotalMinor: baseSubtotalAfterLineDiscounts,
+          dateKey,
+        });
+        if (!evalRes.valid) {
+          throw new Error(evalRes.reason || `Promo code "${normalizedPromoCode}" is not eligible.`);
+        }
+        promoDiscountMinor = evalRes.discountMinor;
+        validatedPromo = promoData;
+      }
+
       const orderTotals = calculateOrderTotals(
         calcInputs.map((c) => ({
           unitPriceMinor: c.unitPriceMinor,
@@ -407,7 +570,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           discountMinor: c.item.discountMinor,
           taxCategory: c.taxCategory,
         })),
-        input.orderDiscountMinor,
+        input.orderDiscountMinor + promoDiscountMinor,
         defaultTaxRateBps,
         taxIncludedInPrice
       );
@@ -443,7 +606,29 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         }
         appliedStoreCreditMinor = Math.min(netAfterLoyalty, reqStoreCreditMinor);
       }
-      const remainingDueMinor = Math.max(0, netAfterLoyalty - appliedStoreCreditMinor);
+      const netAfterStoreCredit = Math.max(0, netAfterLoyalty - appliedStoreCreditMinor);
+
+      let appliedGiftCardMinor = 0;
+      let validatedGiftCard: GiftCard | null = null;
+      if (giftCardRef) {
+        if (!giftCardSnap || !giftCardSnap.exists()) {
+          throw new Error(`Gift card "${normalizedGiftCardCode}" was not found.`);
+        }
+        const gcData = giftCardSnap.data() as GiftCard;
+        if (gcData.status !== 'active') {
+          throw new Error(`Gift card "${gcData.code}" is ${gcData.status} and cannot be redeemed.`);
+        }
+        if (gcData.expiryDate && dateKey > gcData.expiryDate) {
+          throw new Error(`Gift card "${gcData.code}" expired on ${gcData.expiryDate}.`);
+        }
+        const gcBal = Math.max(0, Math.round(gcData.currentBalanceMinor || 0));
+        if (gcBal <= 0) {
+          throw new Error(`Gift card "${gcData.code}" has a zero balance.`);
+        }
+        appliedGiftCardMinor = Math.min(netAfterStoreCredit, gcBal);
+        validatedGiftCard = gcData;
+      }
+      const remainingDueMinor = Math.max(0, netAfterStoreCredit - appliedGiftCardMinor);
 
       const externalPayments = input.payments.filter(
         (p) => p.method !== 'store_credit' && p.amountMinor > 0
@@ -477,7 +662,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       }
 
       const settledExternalMinor = Math.max(0, externalTenderedMinor - changeMinor);
-      const totalTenderedMinor = externalTenderedMinor + appliedStoreCreditMinor;
+      const totalTenderedMinor =
+        externalTenderedMinor + appliedStoreCreditMinor + appliedGiftCardMinor;
       const loyaltyPointsEarned =
         cData && earnRateBps > 0 && pointValueMinor > 0
           ? Math.floor((settledExternalMinor * earnRateBps) / (10000 * pointValueMinor))
@@ -502,16 +688,26 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       ];
 
       let paymentMethod: PaymentMethod = 'cash';
-      if (creditAddedMinor > 0 && tenderEntries.length === 0) {
+      if (creditAddedMinor > 0 && tenderEntries.length === 0 && appliedGiftCardMinor === 0) {
         paymentMethod = 'credit';
-      } else if (tenderEntries.length > 1 || (creditAddedMinor > 0 && tenderEntries.length > 0)) {
+      } else if (
+        tenderEntries.length > 1 ||
+        (creditAddedMinor > 0 && (tenderEntries.length > 0 || appliedGiftCardMinor > 0)) ||
+        (appliedGiftCardMinor > 0 && tenderEntries.length > 0)
+      ) {
         paymentMethod = 'split';
       } else if (tenderEntries.length === 1) {
         paymentMethod = tenderEntries[0].method;
+      } else if (appliedGiftCardMinor > 0) {
+        paymentMethod = 'store_credit';
       }
 
       const paymentStatus: Sale['paymentStatus'] =
-        creditAddedMinor > 0 ? (tenderEntries.length > 0 ? 'partial' : 'credit') : 'paid';
+        creditAddedMinor > 0
+          ? tenderEntries.length > 0 || appliedGiftCardMinor > 0
+            ? 'partial'
+            : 'credit'
+          : 'paid';
 
       // WRITES BEGIN
       tx.set(idempRef, {
@@ -553,6 +749,11 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           loyaltyDiscountMinor: loyaltyDiscountMinor > 0 ? loyaltyDiscountMinor : undefined,
           storeCreditUsedMinor: appliedStoreCreditMinor > 0 ? appliedStoreCreditMinor : undefined,
           creditBalanceMinor: creditAddedMinor > 0 ? creditAddedMinor : undefined,
+          promoCode: validatedPromo ? validatedPromo.code : undefined,
+          promoDiscountMinor: promoDiscountMinor > 0 ? promoDiscountMinor : undefined,
+          giftCardCode: validatedGiftCard ? validatedGiftCard.code : undefined,
+          giftCardUsedMinor: appliedGiftCardMinor > 0 ? appliedGiftCardMinor : undefined,
+          quotationId: input.quotationId || undefined,
           overrideApprovedBy: input.overrideApprovedBy?.trim() || undefined,
           paymentMethod,
           paymentStatus,
@@ -567,6 +768,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
 
       for (let i = 0; i < calcInputs.length; i++) {
         const entry = calcInputs[i];
+        const batchAllocs = lineBatchAllocations[i] || [];
         const lineCalc = calculateLineAmounts(
           {
             unitPriceMinor: entry.unitPriceMinor,
@@ -598,6 +800,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           discountMinor: lineCalc.discountMinor,
           taxMinor: lineCalc.taxMinor,
           lineTotalMinor: lineCalc.lineTotalMinor,
+          ...(batchAllocs.length > 0 ? { batchAllocations: batchAllocs } : {}),
         };
         builtItems.push(saleItem);
 
@@ -652,6 +855,10 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
             });
           }
         } else if (entry.normProd.trackInventory) {
+          const fefoNote =
+            batchAllocs.length > 0
+              ? ` · FEFO: ${batchAllocs.map((b) => b.batchNumber).join(', ')}`
+              : '';
           ledgerMutations.push({
             branchId: input.branchId,
             productId: entry.prod.productId,
@@ -666,7 +873,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
             referenceType: 'sale',
             referenceId: saleId,
             referenceNumber: txnNum,
-            reason: `POS Sale ${txnNum} (${entry.item.quantity} ${entry.unitConfig.unitCode})`,
+            reason: `POS Sale ${txnNum} (${entry.item.quantity} ${entry.unitConfig.unitCode}${fefoNote})`.slice(0, 300),
           });
         }
       }
@@ -690,6 +897,48 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
             });
           }
         }
+      }
+
+      // Deduplicate final batch updates when multiple cart lines consume from the same batch
+      const latestBatchRemById = new Map<string, number>();
+      for (const bd of batchDeductionQueue) {
+        latestBatchRemById.set(bd.batchId, bd.quantityRemaining);
+      }
+      for (const [batchId, qtyRem] of latestBatchRemById.entries()) {
+        const cleanRem = Math.max(0, roundStockQty(qtyRem));
+        tx.update(doc(db, 'stockBatches', batchId), {
+          quantityRemaining: cleanRem,
+          status: cleanRem <= 0 ? 'depleted' : 'active',
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (promoRef && validatedPromo) {
+        tx.update(promoRef, {
+          usedCount: Math.max(0, Math.round(validatedPromo.usedCount || 0)) + 1,
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (giftCardRef && validatedGiftCard && appliedGiftCardMinor > 0) {
+        const nextGcBal = Math.max(
+          0,
+          Math.round(validatedGiftCard.currentBalanceMinor || 0) - appliedGiftCardMinor
+        );
+        tx.update(giftCardRef, {
+          currentBalanceMinor: nextGcBal,
+          status: nextGcBal <= 0 ? 'depleted' : 'active',
+          lastUsedAt: new Date().toISOString(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (quotationRef && quotationSnap && quotationSnap.exists()) {
+        tx.update(quotationRef, {
+          status: 'converted',
+          convertedSaleId: saleId,
+          updatedAt: serverTimestamp(),
+        });
       }
 
       // Payments breakdown (net cash after change for cash component)
@@ -813,6 +1062,11 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         loyaltyPointsUsed: reqLoyaltyPoints,
         loyaltyDiscountMinor,
         storeCreditUsedMinor: appliedStoreCreditMinor,
+        promoCode: validatedPromo ? validatedPromo.code : undefined,
+        promoDiscountMinor: promoDiscountMinor > 0 ? promoDiscountMinor : undefined,
+        giftCardCode: validatedGiftCard ? validatedGiftCard.code : undefined,
+        giftCardUsedMinor: appliedGiftCardMinor > 0 ? appliedGiftCardMinor : undefined,
+        quotationId: input.quotationId || undefined,
         creditBalanceMinor: creditAddedMinor,
         overrideApprovedBy: input.overrideApprovedBy,
         items: builtItems,
@@ -827,9 +1081,10 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         branchId: input.branchId,
         defaultTaxRateBps: resolvedTaxRateBps,
         taxIncludedInPrice: resolvedTaxIncludedInPrice,
-        orderDiscountMinor: input.orderDiscountMinor,
+        orderDiscountMinor: input.orderDiscountMinor + (resultData.promoDiscountMinor || 0),
         loyaltyDiscountMinor: resultData.loyaltyDiscountMinor || 0,
-        storeCreditUsedMinor: resultData.storeCreditUsedMinor || 0,
+        storeCreditUsedMinor:
+          (resultData.storeCreditUsedMinor || 0) + (resultData.giftCardUsedMinor || 0),
         allowCreditSale: Boolean(input.allowCreditSale),
         items: resultData.items.map((i, idx) => ({
           productId: i.productId,
@@ -867,7 +1122,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         action: resultData.overrideApprovedBy ? 'sale.create_with_override' : 'sale.create',
         resourceType: 'sale',
         resourceId: saleId,
-        details: `Completed POS Sale ${resultData.transactionNumber} (${resultData.priceTier || 'retail'}) totalMinor=${resultData.totalMinor}${resultData.creditBalanceMinor ? ` credit=${resultData.creditBalanceMinor}` : ''}${resultData.overrideApprovedBy ? ` overrideBy=${resultData.overrideApprovedBy}` : ''}`,
+        details: `Completed POS Sale ${resultData.transactionNumber} (${resultData.priceTier || 'retail'}) totalMinor=${resultData.totalMinor}${resultData.promoCode ? ` promo=${resultData.promoCode}` : ''}${resultData.giftCardCode ? ` giftCard=${resultData.giftCardCode}` : ''}${resultData.quotationId ? ` quote=${resultData.quotationId}` : ''}${resultData.creditBalanceMinor ? ` credit=${resultData.creditBalanceMinor}` : ''}${resultData.overrideApprovedBy ? ` overrideBy=${resultData.overrideApprovedBy}` : ''}`,
       });
     } catch {
       // Sale transaction already committed; ignore post-commit logging errors
@@ -886,6 +1141,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         error.message.includes('store credit') ||
         error.message.includes('credit limit') ||
         error.message.includes('non-sellable') ||
+        error.message.includes('Promo') ||
+        error.message.includes('Gift card') ||
         error.message.includes('Minimum selling quantity'))
     ) {
       throw error;
@@ -1364,6 +1621,13 @@ export function downloadReceiptPdf(params: {
       });
       y += 15;
     }
+    if ((params.sale.promoDiscountMinor || 0) > 0) {
+      docPdf.text(`Incl. Promo (${params.sale.promoCode || 'PROMO'}):`, pageW - 200, y);
+      docPdf.text(`-${formatMoney(params.sale.promoDiscountMinor || 0, sym)}`, pageW - margin - 8, y, {
+        align: 'right',
+      });
+      y += 15;
+    }
     if ((params.sale.loyaltyDiscountMinor || 0) > 0) {
       docPdf.text('Loyalty Redeemed:', pageW - 200, y);
       docPdf.text(`-${formatMoney(params.sale.loyaltyDiscountMinor || 0, sym)}`, pageW - margin - 8, y, {
@@ -1390,6 +1654,15 @@ export function downloadReceiptPdf(params: {
       docPdf.setFontSize(10);
       docPdf.text('Store Credit Applied:', pageW - 200, y);
       docPdf.text(formatMoney(params.sale.storeCreditUsedMinor || 0, sym), pageW - margin - 8, y, {
+        align: 'right',
+      });
+      y += 14;
+    }
+    if ((params.sale.giftCardUsedMinor || 0) > 0) {
+      docPdf.setFont('helvetica', 'normal');
+      docPdf.setFontSize(10);
+      docPdf.text(`Gift Card (${params.sale.giftCardCode || 'CARD'}):`, pageW - 200, y);
+      docPdf.text(formatMoney(params.sale.giftCardUsedMinor || 0, sym), pageW - margin - 8, y, {
         align: 'right',
       });
       y += 14;
@@ -1525,6 +1798,11 @@ export function downloadReceiptPdf(params: {
     docPdf.text(`-${formatMoney(params.sale.discountMinor, sym)}`, rightX, y, { align: 'right' });
     y += 3.8;
   }
+  if ((params.sale.promoDiscountMinor || 0) > 0) {
+    docPdf.text(`Promo (${params.sale.promoCode || 'PROMO'}):`, leftX, y);
+    docPdf.text(`-${formatMoney(params.sale.promoDiscountMinor || 0, sym)}`, rightX, y, { align: 'right' });
+    y += 3.8;
+  }
   if ((params.sale.loyaltyDiscountMinor || 0) > 0) {
     docPdf.text('Loyalty Redeemed:', leftX, y);
     docPdf.text(`-${formatMoney(params.sale.loyaltyDiscountMinor || 0, sym)}`, rightX, y, { align: 'right' });
@@ -1549,6 +1827,10 @@ export function downloadReceiptPdf(params: {
     y += 3.8;
     if ((params.sale.storeCreditUsedMinor || 0) > 0) {
       docPdf.text(`Store Credit: ${formatMoney(params.sale.storeCreditUsedMinor || 0, sym)}`, leftX, y);
+      y += 3.8;
+    }
+    if ((params.sale.giftCardUsedMinor || 0) > 0) {
+      docPdf.text(`Gift Card (${params.sale.giftCardCode || 'CARD'}): ${formatMoney(params.sale.giftCardUsedMinor || 0, sym)}`, leftX, y);
       y += 3.8;
     }
     if (params.sale.amountTenderedMinor !== undefined) {

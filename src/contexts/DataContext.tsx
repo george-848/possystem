@@ -25,6 +25,7 @@ import type {
   Employee,
   Expense,
   FixedAsset,
+  GiftCard,
   Invitation,
   JournalEntry,
   LeaveRequest,
@@ -32,7 +33,9 @@ import type {
   PayrollRun,
   Product,
   ProductionRun,
+  PromoCode,
   Purchase,
+  Quotation,
   Refund,
   Role,
   Sale,
@@ -88,6 +91,9 @@ interface DataContextValue {
   storefrontOrders: StorefrontOrder[];
   crmLeads: CrmLead[];
   crmQuotes: CrmQuote[];
+  quotations: Quotation[];
+  giftCards: GiftCard[];
+  promoCodes: PromoCode[];
   manufacturingBoms: ManufacturingBom[];
   productionRuns: ProductionRun[];
   customReports: CustomReportTemplate[];
@@ -143,6 +149,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [storefrontOrders, setStorefrontOrders] = useState<StorefrontOrder[]>([]);
   const [crmLeads, setCrmLeads] = useState<CrmLead[]>([]);
   const [crmQuotes, setCrmQuotes] = useState<CrmQuote[]>([]);
+  const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [giftCards, setGiftCards] = useState<GiftCard[]>([]);
+  const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
   const [manufacturingBoms, setManufacturingBoms] = useState<ManufacturingBom[]>([]);
   const [productionRuns, setProductionRuns] = useState<ProductionRun[]>([]);
   const [customReports, setCustomReports] = useState<CustomReportTemplate[]>([]);
@@ -202,6 +211,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setStorefrontOrders([]);
       setCrmLeads([]);
       setCrmQuotes([]);
+      setQuotations([]);
+      setGiftCards([]);
+      setPromoCodes([]);
       setManufacturingBoms([]);
       setProductionRuns([]);
       setCustomReports([]);
@@ -281,6 +293,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setNotifications(sortByCreatedDesc(scoped));
     }, 200);
     safeSub('branchDailySummaries', (d) => setDailySummaries(filterBranch(d as BranchDailySummary[])), 400);
+    safeSub('quotations', (d) => setQuotations(sortByCreatedDesc(filterBranch(d as Quotation[]))), 300);
+    safeSub('giftCards', (d) => setGiftCards(sortByCreatedDesc(d as GiftCard[])), 300);
+    safeSub('promoCodes', (d) => setPromoCodes(sortByCreatedDesc(d as PromoCode[])), 200);
 
     if (canViewUsers) {
       safeSub('users', (d) => setUsers(d as UserProfile[]), 300);
@@ -437,6 +452,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         storefrontOrders,
         crmLeads,
         crmQuotes,
+        quotations,
+        giftCards,
+        promoCodes,
         manufacturingBoms,
         productionRuns,
         customReports,
