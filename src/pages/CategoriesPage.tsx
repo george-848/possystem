@@ -4,7 +4,6 @@ import { motion } from 'motion/react';
 import {
   Archive,
   ArrowRight,
-  Boxes,
   Edit3,
   FolderPlus,
   Package,
@@ -216,7 +215,7 @@ export default function CategoriesPage() {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <KpiCard
           title="Total Categories"
           value={summary.total}
@@ -230,13 +229,6 @@ export default function CategoriesPage() {
           icon={<Package className="w-4 h-4" />}
           iconTone="blue"
           subtitle={`${uncategorizedCount} uncategorized product(s)`}
-        />
-        <KpiCard
-          title="Active in POS Tabs"
-          value={summary.activeCount}
-          icon={<Boxes className="w-4 h-4" />}
-          iconTone="info"
-          subtitle="Visible in terminal filter bar"
         />
         <KpiCard
           title="Catalog Coverage"

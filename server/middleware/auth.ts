@@ -5,7 +5,9 @@ import {
   adminDb,
   getAdminAuth,
   isAdminFirestorePermissionError,
+  isAdminFirestoreUnavailable,
   isConfiguredPlatformAdminEmail,
+  withAdminTimeout,
 } from '../lib/firebaseAdmin.ts';
 import {
   enforceFeatureAccessServer,
@@ -172,12 +174,26 @@ export function requireTenantAccess(options?: {
       return;
     }
 
+    if (isAdminFirestoreUnavailable()) {
+      if (options?.allowStarterFallback) {
+        next();
+        return;
+      }
+      res.status(503).json({
+        error:
+          'Server-side Firestore IAM access is not enabled on this project yet. Grant roles/datastore.user to enable server enforcement.',
+        code: 'admin_sdk_iam_required',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
     const requestedTenantId = extractRequestedTenantId(req);
 
     try {
-      const membership = await verifyTenantMembershipServer(
-        req.authUser.uid,
-        requestedTenantId
+      const membership = await withAdminTimeout(
+        verifyTenantMembershipServer(req.authUser.uid, requestedTenantId),
+        2500
       );
 
       if (
@@ -259,7 +275,10 @@ export function requireFeature(
     }
 
     try {
-      const check = await enforceFeatureAccessServer(tenantId, featureKey);
+      const check = await withAdminTimeout(
+        enforceFeatureAccessServer(tenantId, featureKey),
+        2500
+      );
       if (!check.allowed) {
         res.status(check.statusCode).json({
           error: check.reason || `Feature ${featureKey} is not enabled on your plan.`,
@@ -299,7 +318,10 @@ export function requireQuotaAvailable(resourceKey: QuotaResourceKey) {
     }
 
     try {
-      const check = await enforceQuotaServer(tenantId, resourceKey, 1);
+      const check = await withAdminTimeout(
+        enforceQuotaServer(tenantId, resourceKey, 1),
+        2500
+      );
       if (!check.allowed) {
         res.status(check.statusCode).json({
           error: check.reason || `Plan quota limit reached for ${resourceKey}.`,
@@ -358,7 +380,10 @@ export async function requirePlatformAdmin(
   }
 
   try {
-    const snap = await adminDb.collection('platformAdmins').doc(req.authUser.uid).get();
+    const snap = await withAdminTimeout(
+      adminDb.collection('platformAdmins').doc(req.authUser.uid).get(),
+      2500
+    );
     if (snap.exists) {
       const admin = snap.data() as PlatformAdmin;
       if (admin.isActive) {

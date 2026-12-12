@@ -7,6 +7,7 @@ import {
   serverTimestamp,
   setDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import { jsPDF } from 'jspdf';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
@@ -1104,7 +1105,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           .slice(0, 3)
           .map((a) => `${a.productName} (${a.newQty}/${a.threshold})`)
           .join(', ');
-        await createNotification({
+        void createNotification({
           organizationId: input.organizationId,
           branchId: input.branchId,
           type: 'low_stock',
@@ -1116,7 +1117,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         });
       }
 
-      await recordAuditLog({
+      void recordAuditLog({
         organizationId: input.organizationId,
         branchId: input.branchId,
         action: resultData.overrideApprovedBy ? 'sale.create_with_override' : 'sale.create',
@@ -1214,7 +1215,8 @@ export async function createRefundRequest(params: {
   }
 
   try {
-    await setDoc(doc(db, 'refunds', refundId), {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'refunds', refundId), {
       refundId,
       refundNumber,
       organizationId: params.organizationId,
@@ -1233,7 +1235,7 @@ export async function createRefundRequest(params: {
     for (const entry of params.items) {
       const itemId = makeId('ri');
       const perUnitMinor = Math.round(entry.saleItem.lineTotalMinor / entry.saleItem.quantity);
-      await setDoc(doc(db, 'refunds', refundId, 'items', itemId), {
+      batch.set(doc(db, 'refunds', refundId, 'items', itemId), {
         itemId,
         refundId,
         organizationId: params.organizationId,
@@ -1246,8 +1248,9 @@ export async function createRefundRequest(params: {
         refundAmountMinor: perUnitMinor * entry.returnQuantity,
       });
     }
+    await batch.commit();
 
-    await createNotification({
+    void createNotification({
       organizationId: params.organizationId,
       branchId: params.branchId,
       type: 'refund_request',
@@ -1255,7 +1258,7 @@ export async function createRefundRequest(params: {
       message: `Refund for sale ${params.sale.transactionNumber} requires supervisor approval.`,
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'refund.request',
@@ -1448,7 +1451,7 @@ export async function processRefundDecision(params: {
       }
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: `refund.${params.decision}`,

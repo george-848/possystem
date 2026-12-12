@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   Camera,
+  ImagePlus,
   Layers,
   Package,
   Plus,
@@ -23,7 +24,7 @@ import {
   roundStockQty,
 } from '../lib/inventoryEngineMath';
 import { formatMoney, fromMinorUnits, TAX_CATEGORY_LABELS, toMinorUnits } from '../lib/money';
-import { sanitizeHttpUrl } from '../lib/url';
+import { sanitizeImageSrc } from '../lib/url';
 import { createProduct, updateProduct } from '../services/catalogService';
 import type {
   Branch,
@@ -103,6 +104,8 @@ export function ProductFormModal({
 
   const [tab, setTab] = useState<ModalTab>('general');
   const [saving, setSaving] = useState(false);
+  const submitLockRef = useRef(false);
+  const initializedKeyRef = useRef<string | null>(null);
   const [scanTarget, setScanTarget] = useState<'primary' | number | null>(null);
 
   // Core & Classification
@@ -130,6 +133,7 @@ export function ProductFormModal({
   const [minimumStock, setMinimumStock] = useState('5');
   const [initialQty, setInitialQty] = useState('0');
   const [imageUrl, setImageUrl] = useState('');
+  const [imagePreviewError, setImagePreviewError] = useState(false);
   const [description, setDescription] = useState('');
   const [availableBranchIds, setAvailableBranchIds] = useState<string[]>([]);
 
@@ -173,7 +177,19 @@ export function ProductFormModal({
   const stockBranchId = branchFilter === 'all' ? activeBranchId : branchFilter;
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedKeyRef.current = null;
+      submitLockRef.current = false;
+      setSaving(false);
+      return;
+    }
+    const sessionKey = editingProduct?.productId || '__new__';
+    if (initializedKeyRef.current === sessionKey) {
+      return;
+    }
+    initializedKeyRef.current = sessionKey;
+    submitLockRef.current = false;
+    setSaving(false);
     setTab('general');
 
     if (editingProduct) {
@@ -220,6 +236,7 @@ export function ProductFormModal({
       setMinimumStock(String(editingProduct.minimumStock));
       setInitialQty('0');
       setImageUrl(editingProduct.imageUrl || '');
+      setImagePreviewError(false);
       setDescription(editingProduct.description || '');
       setAvailableBranchIds(editingProduct.availableBranchIds || branches.map((b) => b.branchId));
 
@@ -279,6 +296,7 @@ export function ProductFormModal({
       setMinimumStock('5');
       setInitialQty('0');
       setImageUrl('');
+      setImagePreviewError(false);
       setDescription('');
 
       const defaultBranchId =
@@ -318,12 +336,13 @@ export function ProductFormModal({
     setAllowDecimalQty(d.allowDecimalQty);
   };
 
-  const duplicateNameProduct = useMemo(
-    () => findDuplicateProductByName(products, name, editingProduct?.productId),
-    [products, name, editingProduct?.productId]
-  );
+  const duplicateNameProduct = useMemo(() => {
+    if (saving || submitLockRef.current) return null;
+    return findDuplicateProductByName(products, name, editingProduct?.productId);
+  }, [products, name, editingProduct?.productId, saving]);
 
   const duplicateBarcodeProduct = useMemo(() => {
+    if (saving || submitLockRef.current) return null;
     const normalized = normalizeScannerInput(barcode).toLowerCase();
     if (!normalized) return null;
     return (
@@ -334,7 +353,7 @@ export function ProductFormModal({
           normalizeScannerInput(p.barcode).toLowerCase() === normalized
       ) || null
     );
-  }, [barcode, products, editingProduct?.productId]);
+  }, [barcode, products, editingProduct?.productId, saving]);
 
   const previewBundleStats = useMemo(() => {
     if (!isBundle || bundleItems.length === 0) return null;
@@ -462,6 +481,7 @@ export function ProductFormModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving || submitLockRef.current) return;
     if (!name.trim()) {
       setTab('general');
       notify('error', 'Name Required', 'Product name is required.');
@@ -483,10 +503,14 @@ export function ProductFormModal({
 
     const trimmedImageUrl = imageUrl.trim();
     const safeImageUrl = trimmedImageUrl
-      ? (sanitizeHttpUrl(trimmedImageUrl) ?? undefined)
+      ? (sanitizeImageSrc(trimmedImageUrl) ?? undefined)
       : undefined;
     if (trimmedImageUrl && !safeImageUrl) {
-      notify('error', 'Invalid Image URL', 'Product image URL must start with http:// or https://.');
+      notify(
+        'error',
+        'Invalid Image',
+        'Product image must be a valid http(s):// URL or an uploaded PNG, JPEG, or WebP image.'
+      );
       return;
     }
 
@@ -563,6 +587,7 @@ export function ProductFormModal({
       return;
     }
 
+    submitLockRef.current = true;
     setSaving(true);
     try {
       const parsedMinStk = Number(minimumStock || '0');
@@ -624,54 +649,60 @@ export function ProductFormModal({
             minimumStock: minStk,
             availableBranchIds,
           },
-          priceChanged
+          priceChanged,
+          { existingProducts: products }
         );
         notify('success', 'Item Updated', `${name} saved with updated UOMs and pricing.`);
       } else {
         const targetInitialBranchId = availableBranchIds.includes(activeBranchId)
           ? activeBranchId
           : availableBranchIds[0];
-        await createProduct(organization.organizationId, {
-          categoryId: categoryId || undefined,
-          name: name.trim(),
-          sku: sku.trim().toUpperCase(),
-          barcode: barcode.trim() || undefined,
-          brand: brand.trim() || undefined,
-          itemType,
-          canSell,
-          trackInventory,
-          canPurchase,
-          isBomComponent,
-          isInternalUse,
-          allowBranchTransfer,
-          trackExpiryBatch,
-          allowDecimalQty,
-          baseUnit: cleanBaseUnit,
-          unit: cleanBaseUnit,
-          units: compiledUnits,
-          branchSellingPrices:
-            Object.keys(compiledBranchPrices).length > 0 ? compiledBranchPrices : undefined,
-          isBundle: isBundle || undefined,
-          bundleItems: isBundle ? bundleItems : undefined,
-          bundleDeductionMode: isBundle ? bundleDeductionMode : undefined,
-          bundleDiscountPct: safeBundleDiscountPct,
-          imageUrl: safeImageUrl,
-          description: description.trim() || undefined,
-          costPriceMinor,
-          sellingPriceMinor,
-          wholesalePriceMinor,
-          taxCategory,
-          taxCategoryOverride,
-          minimumStock: minStk,
-          availableBranchIds,
-          initialBranchId: targetInitialBranchId,
-          initialQuantity: safeInitialQty,
-        });
+        await createProduct(
+          organization.organizationId,
+          {
+            categoryId: categoryId || undefined,
+            name: name.trim(),
+            sku: sku.trim().toUpperCase(),
+            barcode: barcode.trim() || undefined,
+            brand: brand.trim() || undefined,
+            itemType,
+            canSell,
+            trackInventory,
+            canPurchase,
+            isBomComponent,
+            isInternalUse,
+            allowBranchTransfer,
+            trackExpiryBatch,
+            allowDecimalQty,
+            baseUnit: cleanBaseUnit,
+            unit: cleanBaseUnit,
+            units: compiledUnits,
+            branchSellingPrices:
+              Object.keys(compiledBranchPrices).length > 0 ? compiledBranchPrices : undefined,
+            isBundle: isBundle || undefined,
+            bundleItems: isBundle ? bundleItems : undefined,
+            bundleDeductionMode: isBundle ? bundleDeductionMode : undefined,
+            bundleDiscountPct: safeBundleDiscountPct,
+            imageUrl: safeImageUrl,
+            description: description.trim() || undefined,
+            costPriceMinor,
+            sellingPriceMinor,
+            wholesalePriceMinor,
+            taxCategory,
+            taxCategoryOverride,
+            minimumStock: minStk,
+            availableBranchIds,
+            initialBranchId: targetInitialBranchId,
+            initialQuantity: safeInitialQty,
+          },
+          { existingProducts: products }
+        );
         notify('success', 'Item Created', `${name} added to catalog.`);
       }
       onSaved?.(availableBranchIds);
       onClose();
     } catch (err) {
+      submitLockRef.current = false;
       notify('error', 'Save Failed', err instanceof Error ? err.message : 'Unable to save item.');
     } finally {
       setSaving(false);
@@ -694,7 +725,7 @@ export function ProductFormModal({
               <h3 className="text-base font-bold text-[#172033] dark:text-white truncate">
                 {editingProduct ? `Edit Item — ${editingProduct.name}` : 'Register New Catalog / Inventory Item'}
               </h3>
-              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 truncate">
+              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
                 Configure classification, multi-unit packaging conversions, branch prices, or bundle kits.
               </p>
             </div>
@@ -710,7 +741,7 @@ export function ProductFormModal({
         </div>
 
         {/* Section Tabs */}
-        <div className="px-6 pt-3 pb-2 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] flex flex-wrap items-center gap-1.5">
+        <div className="px-6 pt-3 pb-2.5 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] flex flex-wrap items-center gap-1.5">
           {(
             [
               ['general', 'Classification & Core', SlidersHorizontal],
@@ -746,14 +777,14 @@ export function ProductFormModal({
                     <label className="block text-xs font-bold text-[#172033] dark:text-white">
                       Item Classification
                     </label>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                    <p className="text-[11px] text-[#64748B] dark:text-slate-400">
                       Determines POS visibility, inventory tracking, recipe usage, and branch transfers.
                     </p>
                   </div>
                   <select
                     value={itemType}
                     onChange={(e) => applyClassificationDefaults(e.target.value as ItemClassification)}
-                    className="px-3 py-1.5 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#172033] text-[#172033] dark:text-white"
+                    className="px-3 py-1.5 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
                   >
                     {ITEM_TYPES.map((t) => (
                       <option key={t} value={t}>
@@ -778,7 +809,11 @@ export function ProductFormModal({
                   ).map(([label, checked, setter]) => (
                     <label
                       key={label}
-                      className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 text-[#172033] dark:text-slate-200 cursor-pointer"
+                      className={`flex items-center gap-2 px-2.5 py-2 rounded-lg border cursor-pointer transition-colors ${
+                        checked
+                          ? 'bg-blue-50/70 dark:bg-blue-950/30 border-blue-200 dark:border-blue-800/60 text-[#172033] dark:text-slate-100'
+                          : 'bg-white dark:bg-[#111C2E] border-[#E2E8F0] dark:border-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
                     >
                       <input
                         type="checkbox"
@@ -795,7 +830,7 @@ export function ProductFormModal({
               {/* Core Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Item Name *
                   </label>
                   <input
@@ -803,10 +838,10 @@ export function ProductFormModal({
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    className={`w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none ${
+                    className={`w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none ${
                       duplicateNameProduct
                         ? 'border-red-500 focus:border-red-500'
-                        : 'border-slate-200 dark:border-slate-700 focus:border-[#2563EB]'
+                        : 'border-[#E2E8F0] dark:border-slate-700 focus:border-[#2563EB]'
                     }`}
                   />
                   {duplicateNameProduct && (
@@ -816,7 +851,7 @@ export function ProductFormModal({
                   )}
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     SKU *
                   </label>
                   <input
@@ -825,11 +860,11 @@ export function ProductFormModal({
                     value={sku}
                     onChange={(e) => setSku(e.target.value.toUpperCase())}
                     placeholder="SKU-001"
-                    className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Base Unit Barcode
                   </label>
                   <div className="flex items-center gap-1.5">
@@ -841,12 +876,12 @@ export function ProductFormModal({
                         if (e.key === 'Enter') e.preventDefault();
                       }}
                       placeholder="Scan or type EAN / UPC"
-                      className="flex-1 min-w-0 px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
+                      className="flex-1 min-w-0 px-3 py-2 text-sm font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                     />
                     <button
                       type="button"
                       onClick={() => setScanTarget('primary')}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#AFC4FF] dark:border-blue-800/70 bg-[#EEF3FA] dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300 text-xs font-semibold shrink-0"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-blue-200 dark:border-blue-800/70 bg-blue-50/80 dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300 text-xs font-semibold shrink-0 hover:bg-blue-100/80 transition-colors"
                     >
                       <Camera className="w-4 h-4" />
                       Scan
@@ -860,13 +895,13 @@ export function ProductFormModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Category
                   </label>
                   <select
                     value={categoryId}
                     onChange={(e) => setCategoryId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     <option value="">Uncategorized</option>
                     {categories
@@ -880,7 +915,7 @@ export function ProductFormModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Base Inventory Unit *
                   </label>
                   <select
@@ -891,7 +926,7 @@ export function ProductFormModal({
                       const uomMeta = uomOptions.find((u) => u.code === nextCode);
                       if (uomMeta?.allowDecimal) setAllowDecimalQty(true);
                     }}
-                    className="w-full px-3 py-2 text-sm font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     {uomOptions.map((u) => (
                       <option key={u.code} value={u.code}>
@@ -902,19 +937,19 @@ export function ProductFormModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Brand
                   </label>
                   <input
                     type="text"
                     value={brand}
                     onChange={(e) => setBrand(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Base Cost Price ({sym}) {canPurchase ? '*' : ''}
                   </label>
                   <input
@@ -924,14 +959,14 @@ export function ProductFormModal({
                     required={canPurchase}
                     value={costStr}
                     onChange={(e) => setCostStr(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
+                    className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
 
                 {canSell && (
                   <>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Base Selling Price ({sym}) *
                       </label>
                       <input
@@ -941,11 +976,11 @@ export function ProductFormModal({
                         required={canSell}
                         value={sellStr}
                         onChange={(e) => setSellStr(e.target.value)}
-                        className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
+                        className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Wholesale Price ({sym}){' '}
                         {!wholesalePlanEnabled && (
                           <span className="text-[10px] font-normal text-slate-400">(Business+)</span>
@@ -959,14 +994,14 @@ export function ProductFormModal({
                         value={wholesaleStr}
                         onChange={(e) => setWholesaleStr(e.target.value)}
                         placeholder={!wholesalePlanEnabled ? 'Business plan or higher' : undefined}
-                        className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg disabled:opacity-50"
+                        className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] disabled:opacity-50"
                       />
                     </div>
                   </>
                 )}
 
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Tax Category{' '}
                     <span className="text-[11px] font-normal text-slate-500">
                       ({taxCategoryOverride
@@ -980,7 +1015,7 @@ export function ProductFormModal({
                       setTaxCategory(e.target.value as TaxCategory);
                       setTaxCategoryOverride(true);
                     }}
-                    className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     <option value="exempt">Tax Exempt</option>
                     <option value="standard">Standard Tax</option>
@@ -991,7 +1026,7 @@ export function ProductFormModal({
                 {trackInventory && (
                   <>
                     <div>
-                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Minimum Reorder Level ({baseUnit})
                       </label>
                       <input
@@ -1000,12 +1035,12 @@ export function ProductFormModal({
                         min="0"
                         value={minimumStock}
                         onChange={(e) => setMinimumStock(e.target.value)}
-                        className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
+                        className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                     {!editingProduct && (
                       <div>
-                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                           Opening Stock ({baseUnit} @{' '}
                           {branchNameMap.get(
                             availableBranchIds.includes(activeBranchId)
@@ -1020,7 +1055,7 @@ export function ProductFormModal({
                           min="0"
                           value={initialQty}
                           onChange={(e) => setInitialQty(e.target.value)}
-                          className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
+                          className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                         />
                       </div>
                     )}
@@ -1028,26 +1063,127 @@ export function ProductFormModal({
                 )}
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Image URL (Optional)
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+                    Product Image (URL or Upload from Device — Optional)
                   </label>
-                  <input
-                    type="url"
-                    value={imageUrl}
-                    onChange={(e) => setImageUrl(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
-                  />
+                  <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-2.5 flex flex-col sm:flex-row sm:items-center gap-3">
+                    <div className="w-14 h-14 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 flex items-center justify-center overflow-hidden shrink-0">
+                      {sanitizeImageSrc(imageUrl) && !imagePreviewError ? (
+                        <img
+                          src={sanitizeImageSrc(imageUrl)!}
+                          alt={name || 'Product preview'}
+                          referrerPolicy="no-referrer"
+                          onError={() => setImagePreviewError(true)}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Package className="w-5 h-5 text-slate-400" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer whitespace-nowrap transition-colors">
+                          <ImagePlus className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                          Upload from Device
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+                                notify(
+                                  'error',
+                                  'Unsupported Image Format',
+                                  'Please upload a PNG, JPEG, or WebP image file.'
+                                );
+                                return;
+                              }
+                              const reader = new FileReader();
+                              reader.onload = () => {
+                                const img = new Image();
+                                img.onload = () => {
+                                  const maxDim = 280;
+                                  const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+                                  const targetW = Math.max(1, Math.round(img.width * scale));
+                                  const targetH = Math.max(1, Math.round(img.height * scale));
+                                  const canvas = document.createElement('canvas');
+                                  canvas.width = targetW;
+                                  canvas.height = targetH;
+                                  const ctx = canvas.getContext('2d');
+                                  if (!ctx) return;
+                                  ctx.drawImage(img, 0, 0, targetW, targetH);
+
+                                  let encoded = canvas.toDataURL('image/webp', 0.84);
+                                  if (!encoded.startsWith('data:image/webp') || encoded.length > 60000) {
+                                    encoded = canvas.toDataURL('image/jpeg', 0.82);
+                                  }
+                                  if (encoded.length > 60000) {
+                                    encoded = canvas.toDataURL('image/jpeg', 0.68);
+                                  }
+                                  if (encoded.length > 64000) {
+                                    notify(
+                                      'error',
+                                      'Image Too Large',
+                                      'Even after compression the image exceeds 64 KB. Please pick a smaller or simpler image.'
+                                    );
+                                    return;
+                                  }
+                                  setImageUrl(encoded);
+                                  setImagePreviewError(false);
+                                };
+                                img.onerror = () => {
+                                  notify('error', 'Invalid Image', 'Could not decode the selected image file.');
+                                };
+                                img.src = String(reader.result || '');
+                              };
+                              reader.readAsDataURL(file);
+                            }}
+                            className="sr-only"
+                          />
+                        </label>
+                        {imageUrl && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setImageUrl('');
+                              setImagePreviewError(false);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-900/60 bg-white dark:bg-slate-800 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 whitespace-nowrap"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            Remove
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        type="text"
+                        value={imageUrl.startsWith('data:') ? '' : imageUrl}
+                        onChange={(e) => {
+                          setImageUrl(e.target.value);
+                          setImagePreviewError(false);
+                        }}
+                        placeholder={
+                          imageUrl.startsWith('data:')
+                            ? 'Device image uploaded (or paste an https:// URL to replace)'
+                            : 'Or paste an https:// image URL...'
+                        }
+                        className="w-full px-3 py-1.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Description / Notes
                   </label>
                   <textarea
                     rows={2}
                     value={description}
                     onChange={(e) => setDescription(e.target.value)}
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 rounded-lg"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
 
@@ -1570,14 +1706,14 @@ export function ProductFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#1E293B] dark:text-slate-200"
+              className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || availableBranchIds.length === 0}
-              className="px-5 py-2 text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl shadow-xs transition-colors disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 px-5 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
             >
               {saving ? 'Saving...' : editingProduct ? 'Save Changes' : 'Create Item'}
             </button>

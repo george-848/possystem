@@ -23,7 +23,9 @@ import {
   apiRequest,
   cleanOptional,
   isBackendFallbackError,
+  isBackendIamUnavailable,
   makeId,
+  markBackendIamUnavailable,
   recordAuditLog,
 } from './auditService';
 
@@ -58,16 +60,22 @@ export async function enforceServerEntitlement(params: {
     throw new Error('Authentication required.');
   }
 
+  if (isBackendIamUnavailable()) {
+    return { allowed: true, degradedFallback: true };
+  }
+
   try {
     await apiRequest<{ allowed: boolean }>('/api/entitlements/enforce', {
       method: 'POST',
       body: JSON.stringify(params),
+      timeoutMs: 2500,
     });
     return { allowed: true };
   } catch (err) {
     // In preview environments without server IAM or when preview proxy returns HTML,
     // allow client-side EntitlementContext + hardened firestore.rules to enforce safely.
     if (isBackendFallbackError(err)) {
+      markBackendIamUnavailable();
       return { allowed: true, degradedFallback: true };
     }
     throw err;
@@ -82,22 +90,26 @@ export async function registerTenantBusiness(
     throw new Error('You must be signed in to register a retail business.');
   }
 
-  // Try authoritative server-side registration first
-  try {
-    const data = await apiRequest<{
-      organizationId: string;
-      branchId: string;
-    }>('/api/tenants/register', {
-      method: 'POST',
-      body: JSON.stringify({
-        ...input,
-        planId: input.planId || 'professional',
-      }),
-    });
-    return { organizationId: data.organizationId, branchId: data.branchId };
-  } catch (err) {
-    if (!isBackendFallbackError(err)) {
-      throw err;
+  // Try authoritative server-side registration first (skip immediately if Admin SDK IAM is known unavailable)
+  if (!isBackendIamUnavailable()) {
+    try {
+      const data = await apiRequest<{
+        organizationId: string;
+        branchId: string;
+      }>('/api/tenants/register', {
+        method: 'POST',
+        timeoutMs: 3500,
+        body: JSON.stringify({
+          ...input,
+          planId: input.planId || 'professional',
+        }),
+      });
+      return { organizationId: data.organizationId, branchId: data.branchId };
+    } catch (err) {
+      if (!isBackendFallbackError(err)) {
+        throw err;
+      }
+      markBackendIamUnavailable();
     }
   }
 
@@ -130,18 +142,22 @@ export async function registerTenantBusiness(
 
   let currentStepPath = `users/${currentUser.uid}`;
   try {
-    const existingUserSnap = await getDoc(doc(db, 'users', currentUser.uid));
+    const isBootstrapAdmin =
+      (currentUser.email || '').toLowerCase() === 'appiahkubi848@gmail.com' &&
+      currentUser.emailVerified;
+
+    const [existingUserSnap, platformAdminSnap] = await Promise.all([
+      getDoc(doc(db, 'users', currentUser.uid)),
+      isBootstrapAdmin
+        ? Promise.resolve(null)
+        : getDoc(doc(db, 'platformAdmins', currentUser.uid)).catch(() => null),
+    ]);
+
     if (existingUserSnap.exists()) {
       const existingProfile = existingUserSnap.data() as {
         roleId?: string;
         accountStatus?: string;
       };
-      const isBootstrapAdmin =
-        (currentUser.email || '').toLowerCase() === 'appiahkubi848@gmail.com' &&
-        currentUser.emailVerified;
-      const platformAdminSnap = await getDoc(doc(db, 'platformAdmins', currentUser.uid)).catch(
-        () => null
-      );
       const isPlatformAdminUser =
         isBootstrapAdmin ||
         Boolean(
@@ -169,7 +185,7 @@ export async function registerTenantBusiness(
       }
     }
 
-    // 1. Create Organization root first so isBootstrapOrgOwner(orgId) verifies ownerUid
+    // Wave 1: Create Organization root first so isBootstrapOrgOwner(orgId) verifies ownerUid
     currentStepPath = `organizations/${organizationId}`;
     await setDoc(
       doc(db, 'organizations', organizationId),
@@ -194,68 +210,26 @@ export async function registerTenantBusiness(
       })
     );
 
-    // 2. Primary Branch (must exist before terminal)
+    // Wave 2: Provision Branch, RBAC Roles, System Settings, Trial Subscription, Membership, Usage Tracking, and Starter Categories in parallel!
     currentStepPath = `branches/${branchId}`;
-    await setDoc(
-      doc(db, 'branches', branchId),
-      cleanOptional({
-        branchId,
+
+    const roleBatch = writeBatch(db);
+    for (const preset of DEFAULT_ROLE_PRESETS) {
+      const scopedRoleId = `${organizationId}_${preset.roleId}`;
+      roleBatch.set(doc(db, 'roles', scopedRoleId), {
+        roleId: scopedRoleId,
         organizationId,
-        branchCode: 'BR-001',
-        branchName: input.branchName.trim().slice(0, 160),
-        address: (input.branchAddress?.trim() || input.address?.trim())?.slice(0, 300),
-        city: (input.branchCity?.trim() || 'Accra').slice(0, 100),
-        region: (input.branchRegion?.trim() || 'Greater Accra').slice(0, 100),
-        country: input.country.trim().slice(0, 80),
-        contactNumber: (input.branchPhone?.trim() || input.phone?.trim())?.slice(0, 40),
-        email: rawEmail ? rawEmail.slice(0, 160) : undefined,
-        managerName: fullName.slice(0, 120),
-        operatingHours: 'Mon–Sat 08:00–20:00',
-        status: 'active',
+        name: preset.name,
+        description: preset.description,
+        scope: preset.scope,
+        permissions: preset.permissions,
+        isSystem: true,
+        isActive: true,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-      })
-    );
-
-    // 3. Primary POS Terminal (created before tenants/{orgId} so isBootstrapOrgOwner succeeds in 4 lookups)
-    currentStepPath = `terminals/${terminalId}`;
-    await setDoc(doc(db, 'terminals', terminalId), {
-      terminalId,
-      organizationId,
-      branchId,
-      terminalCode: 'POS-01',
-      name: 'Front Counter Register 1',
-      deviceLabel: 'Primary Web Counter',
-      status: 'active',
-      createdBy: currentUser.uid,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-
-    // 4. Tenant-scoped RBAC roles (2 docs per batch)
-    currentStepPath = `roles/${superAdminRoleId}`;
-    for (let i = 0; i < DEFAULT_ROLE_PRESETS.length; i += 2) {
-      const roleBatch = writeBatch(db);
-      for (const preset of DEFAULT_ROLE_PRESETS.slice(i, i + 2)) {
-        const scopedRoleId = `${organizationId}_${preset.roleId}`;
-        roleBatch.set(doc(db, 'roles', scopedRoleId), {
-          roleId: scopedRoleId,
-          organizationId,
-          name: preset.name,
-          description: preset.description,
-          scope: preset.scope,
-          permissions: preset.permissions,
-          isSystem: true,
-          isActive: true,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-      await roleBatch.commit();
+      });
     }
 
-    // 5. System Settings, Trial Subscription, Membership & Usage Tracking (2 small batches)
-    currentStepPath = `subscriptions/${subscriptionId}`;
     const configBatch = writeBatch(db);
     configBatch.set(doc(db, 'systemSettings', settingId), {
       settingId,
@@ -287,9 +261,7 @@ export async function registerTenantBusiness(
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await configBatch.commit();
 
-    currentStepPath = `tenantMemberships/${membershipId}`;
     const memberUsageBatch = writeBatch(db);
     memberUsageBatch.set(doc(db, 'tenantMemberships', membershipId), {
       membershipId,
@@ -313,37 +285,76 @@ export async function registerTenantBusiness(
       productCount: 0,
       updatedAt: serverTimestamp(),
     });
-    await memberUsageBatch.commit();
 
-    // 6. Starter Categories (2 docs per batch)
-    if (input.seedStarterCategories) {
-      currentStepPath = `categories/${organizationId}`;
-      const starterCats = [
-        'Beverages & Drinks',
-        'Groceries & Pantry',
-        'Electronics & Accessories',
-        'Personal Care',
-        'Household Supplies',
-      ];
-      for (let i = 0; i < starterCats.length; i += 2) {
-        const catBatch = writeBatch(db);
-        for (const name of starterCats.slice(i, i + 2)) {
-          const categoryId = makeId('cat');
-          catBatch.set(doc(db, 'categories', categoryId), {
-            categoryId,
-            organizationId,
-            name,
-            description: `${name} retail category`,
-            status: 'active',
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          });
-        }
-        await catBatch.commit();
-      }
-    }
+    const starterCategoryCommit = input.seedStarterCategories
+      ? (() => {
+          const catBatch = writeBatch(db);
+          const starterCats = [
+            'Beverages & Drinks',
+            'Groceries & Pantry',
+            'Electronics & Accessories',
+            'Personal Care',
+            'Household Supplies',
+          ];
+          for (const name of starterCats) {
+            const categoryId = makeId('cat');
+            catBatch.set(doc(db, 'categories', categoryId), {
+              categoryId,
+              organizationId,
+              name,
+              description: `${name} retail category`,
+              status: 'active',
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            });
+          }
+          return catBatch.commit();
+        })()
+      : Promise.resolve();
 
-    // 7. Atomically commit SaaS Tenant record + Active User Profile last
+    await Promise.all([
+      setDoc(
+        doc(db, 'branches', branchId),
+        cleanOptional({
+          branchId,
+          organizationId,
+          branchCode: 'BR-001',
+          branchName: input.branchName.trim().slice(0, 160),
+          address: (input.branchAddress?.trim() || input.address?.trim())?.slice(0, 300),
+          city: (input.branchCity?.trim() || 'Accra').slice(0, 100),
+          region: (input.branchRegion?.trim() || 'Greater Accra').slice(0, 100),
+          country: input.country.trim().slice(0, 80),
+          contactNumber: (input.branchPhone?.trim() || input.phone?.trim())?.slice(0, 40),
+          email: rawEmail ? rawEmail.slice(0, 160) : undefined,
+          managerName: fullName.slice(0, 120),
+          operatingHours: 'Mon–Sat 08:00–20:00',
+          status: 'active',
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        })
+      ),
+      roleBatch.commit(),
+      configBatch.commit(),
+      memberUsageBatch.commit(),
+      starterCategoryCommit,
+    ]);
+
+    // Wave 3: Primary POS Terminal (requires branches/{branchId} to exist and !exists(tenants/{orgId}))
+    currentStepPath = `terminals/${terminalId}`;
+    await setDoc(doc(db, 'terminals', terminalId), {
+      terminalId,
+      organizationId,
+      branchId,
+      terminalCode: 'POS-01',
+      name: 'Front Counter Register 1',
+      deviceLabel: 'Primary Web Counter',
+      status: 'active',
+      createdBy: currentUser.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    // Wave 4: Atomically commit SaaS Tenant record + Active User Profile last
     currentStepPath = `tenants/${organizationId}`;
     const finalBatch = writeBatch(db);
     finalBatch.set(
@@ -401,7 +412,7 @@ export async function registerTenantBusiness(
     }
     await finalBatch.commit();
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       branchId,
       action: 'tenant.register',
@@ -452,20 +463,24 @@ export async function createPosTerminal(params: {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
 
-  try {
-    const body = await apiRequest<{ terminal: PosTerminal }>('/api/terminals', {
-      method: 'POST',
-      body: JSON.stringify({
-        organizationId: params.organizationId,
-        branchId: params.branchId,
-        name: params.name.trim(),
-        deviceLabel: params.deviceLabel?.trim() || undefined,
-      }),
-    });
-    return body.terminal.terminalId;
-  } catch (err) {
-    if (!isBackendFallbackError(err)) {
-      throw err;
+  if (!isBackendIamUnavailable()) {
+    try {
+      const body = await apiRequest<{ terminal: PosTerminal }>('/api/terminals', {
+        method: 'POST',
+        timeoutMs: 3000,
+        body: JSON.stringify({
+          organizationId: params.organizationId,
+          branchId: params.branchId,
+          name: params.name.trim(),
+          deviceLabel: params.deviceLabel?.trim() || undefined,
+        }),
+      });
+      return body.terminal.terminalId;
+    } catch (err) {
+      if (!isBackendFallbackError(err)) {
+        throw err;
+      }
+      markBackendIamUnavailable();
     }
   }
 
@@ -489,7 +504,7 @@ export async function createPosTerminal(params: {
         updatedAt: serverTimestamp(),
       })
     );
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'terminal.create',
@@ -513,20 +528,24 @@ export async function updatePosTerminalStatus(params: {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
 
-  try {
-    await apiRequest(`/api/terminals/${params.terminalId}`, {
-      method: 'POST',
-      body: JSON.stringify({
-        organizationId: params.organizationId,
-        status: params.status,
-        ...(params.name ? { name: params.name } : {}),
-        ...(params.deviceLabel !== undefined ? { deviceLabel: params.deviceLabel } : {}),
-      }),
-    });
-    return;
-  } catch (err) {
-    if (!isBackendFallbackError(err)) {
-      throw err;
+  if (!isBackendIamUnavailable()) {
+    try {
+      await apiRequest(`/api/terminals/${params.terminalId}`, {
+        method: 'POST',
+        timeoutMs: 3000,
+        body: JSON.stringify({
+          organizationId: params.organizationId,
+          status: params.status,
+          ...(params.name ? { name: params.name } : {}),
+          ...(params.deviceLabel !== undefined ? { deviceLabel: params.deviceLabel } : {}),
+        }),
+      });
+      return;
+    } catch (err) {
+      if (!isBackendFallbackError(err)) {
+        throw err;
+      }
+      markBackendIamUnavailable();
     }
   }
 
@@ -575,7 +594,7 @@ export async function fetchDeploymentMode(): Promise<{
   paystackConfigured: boolean;
 }> {
   try {
-    return await apiRequest('/api/system/deployment-mode');
+    return await apiRequest('/api/system/deployment-mode', { timeoutMs: 2500 });
   } catch {
     return {
       deploymentMode: 'shared',

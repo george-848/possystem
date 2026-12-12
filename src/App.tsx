@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { ShieldAlert } from 'lucide-react';
@@ -18,41 +18,62 @@ import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 
 import { LoginPage } from './pages/LoginPage';
-import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
-import { OrganizationSetupPage } from './pages/OrganizationSetupPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { PosTerminalPage } from './pages/PosTerminalPage';
-import { CashRegisterPage } from './pages/CashRegisterPage';
-import { ProductsPage } from './pages/ProductsPage';
-import CategoriesPage from './pages/CategoriesPage';
-import { InventoryPage } from './pages/InventoryPage';
-import { SalesPage } from './pages/SalesPage';
-import { RefundsPage } from './pages/RefundsPage';
-import PurchasesPage from './pages/PurchasesPage';
-import SuppliersPage from './pages/SuppliersPage';
-import CustomersPage from './pages/CustomersPage';
-import TransfersPage from './pages/TransfersPage';
-import ExpensesPage from './pages/ExpensesPage';
-import ReportsPage from './pages/ReportsPage';
-import BranchesPage from './pages/BranchesPage';
-import UsersPage from './pages/UsersPage';
-import RolesPermissionsPage from './pages/RolesPermissionsPage';
-import AuditLogsPage from './pages/AuditLogsPage';
-import SettingsPage from './pages/SettingsPage';
-import BillingPage from './pages/BillingPage';
-import PlatformAdminPage from './pages/PlatformAdminPage';
-import AccountingPage from './pages/AccountingPage';
-import HrPayrollPage from './pages/HrPayrollPage';
-import AssetsPage from './pages/AssetsPage';
-import StorefrontPage from './pages/StorefrontPage';
-import PublicShopPage from './pages/PublicShopPage';
-import CrmPage from './pages/CrmPage';
-import ManufacturingPage from './pages/ManufacturingPage';
-import IntegrationsPage from './pages/IntegrationsPage';
-import { DocumentationPage } from './pages/DocumentationPage';
-import QuotationsPage from './pages/QuotationsPage';
-import GiftCardsPromosPage from './pages/GiftCardsPromosPage';
-import CustomerDisplayPage from './pages/CustomerDisplayPage';
+
+const ForgotPasswordPage = lazy(() =>
+  import('./pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
+);
+const OrganizationSetupPage = lazy(() =>
+  import('./pages/OrganizationSetupPage').then((m) => ({ default: m.OrganizationSetupPage }))
+);
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const PosTerminalPage = lazy(() =>
+  import('./pages/PosTerminalPage').then((m) => ({ default: m.PosTerminalPage }))
+);
+const CashRegisterPage = lazy(() =>
+  import('./pages/CashRegisterPage').then((m) => ({ default: m.CashRegisterPage }))
+);
+const ProductsPage = lazy(() =>
+  import('./pages/ProductsPage').then((m) => ({ default: m.ProductsPage }))
+);
+const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
+const InventoryPage = lazy(() =>
+  import('./pages/InventoryPage').then((m) => ({ default: m.InventoryPage }))
+);
+const SalesPage = lazy(() =>
+  import('./pages/SalesPage').then((m) => ({ default: m.SalesPage }))
+);
+const RefundsPage = lazy(() =>
+  import('./pages/RefundsPage').then((m) => ({ default: m.RefundsPage }))
+);
+const PurchasesPage = lazy(() => import('./pages/PurchasesPage'));
+const SuppliersPage = lazy(() => import('./pages/SuppliersPage'));
+const CustomersPage = lazy(() => import('./pages/CustomersPage'));
+const TransfersPage = lazy(() => import('./pages/TransfersPage'));
+const ExpensesPage = lazy(() => import('./pages/ExpensesPage'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const BranchesPage = lazy(() => import('./pages/BranchesPage'));
+const UsersPage = lazy(() => import('./pages/UsersPage'));
+const RolesPermissionsPage = lazy(() => import('./pages/RolesPermissionsPage'));
+const AuditLogsPage = lazy(() => import('./pages/AuditLogsPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+const BillingPage = lazy(() => import('./pages/BillingPage'));
+const PlatformAdminPage = lazy(() => import('./pages/PlatformAdminPage'));
+const AccountingPage = lazy(() => import('./pages/AccountingPage'));
+const HrPayrollPage = lazy(() => import('./pages/HrPayrollPage'));
+const AssetsPage = lazy(() => import('./pages/AssetsPage'));
+const StorefrontPage = lazy(() => import('./pages/StorefrontPage'));
+const PublicShopPage = lazy(() => import('./pages/PublicShopPage'));
+const CrmPage = lazy(() => import('./pages/CrmPage'));
+const ManufacturingPage = lazy(() => import('./pages/ManufacturingPage'));
+const IntegrationsPage = lazy(() => import('./pages/IntegrationsPage'));
+const DocumentationPage = lazy(() =>
+  import('./pages/DocumentationPage').then((m) => ({ default: m.DocumentationPage }))
+);
+const QuotationsPage = lazy(() => import('./pages/QuotationsPage'));
+const GiftCardsPromosPage = lazy(() => import('./pages/GiftCardsPromosPage'));
+const CustomerDisplayPage = lazy(() => import('./pages/CustomerDisplayPage'));
 
 function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
   const { isPlatformAdmin } = useEntitlements();
@@ -160,12 +181,14 @@ function AppRoutes() {
   // Unauthenticated routes
   if (!firebaseUser) {
     return (
-      <Routes>
-        <Route path="/shop/:orgId" element={<PublicShopPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="*" element={<RedirectToLoginWithSearch />} />
-      </Routes>
+      <Suspense fallback={<PageSkeleton label="Loading page..." />}>
+        <Routes>
+          <Route path="/shop/:orgId" element={<PublicShopPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="*" element={<RedirectToLoginWithSearch />} />
+        </Routes>
+      </Suspense>
     );
   }
 
@@ -177,41 +200,45 @@ function AppRoutes() {
       (deploymentMode === 'shared' || isBootstrapEmail);
 
     return (
-      <Routes>
-        <Route path="/shop/:orgId" element={<PublicShopPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        {canAccessSetup && <Route path="/setup" element={<OrganizationSetupPage />} />}
-        <Route path="*" element={<RedirectToLoginWithSearch />} />
-      </Routes>
+      <Suspense fallback={<PageSkeleton label="Loading workspace setup..." />}>
+        <Routes>
+          <Route path="/shop/:orgId" element={<PublicShopPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          {canAccessSetup && <Route path="/setup" element={<OrganizationSetupPage />} />}
+          <Route path="*" element={<RedirectToLoginWithSearch />} />
+        </Routes>
+      </Suspense>
     );
   }
 
   // Active authenticated workspace
   return (
-    <Routes>
-      <Route path="/shop/:orgId" element={<PublicShopPage />} />
-      <Route
-        path="/setup"
-        element={
-          <BusinessCreatorRoute>
-            <OrganizationSetupPage />
-          </BusinessCreatorRoute>
-        }
-      />
-      <Route
-        path="/customer-display"
-        element={
-          <PermissionRoute permission="sales.create">
-            <CustomerDisplayPage />
-          </PermissionRoute>
-        }
-      />
-      <Route
-        path="*"
-        element={
-          <AppLayout>
-            <Routes>
-              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+    <Suspense fallback={<PageSkeleton label="Loading workspace..." />}>
+      <Routes>
+        <Route path="/shop/:orgId" element={<PublicShopPage />} />
+        <Route
+          path="/setup"
+          element={
+            <BusinessCreatorRoute>
+              <OrganizationSetupPage />
+            </BusinessCreatorRoute>
+          }
+        />
+        <Route
+          path="/customer-display"
+          element={
+            <PermissionRoute permission="sales.create">
+              <CustomerDisplayPage />
+            </PermissionRoute>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <AppLayout>
+              <Suspense fallback={<PageSkeleton mode="content" label="Loading view..." />}>
+                <Routes>
+                  <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route
                 path="/dashboard"
                 element={
@@ -478,11 +505,13 @@ function AppRoutes() {
                 }
               />
               <Route path="*" element={<Navigate to="/dashboard" replace />} />
-            </Routes>
-          </AppLayout>
-        }
-      />
-    </Routes>
+                </Routes>
+              </Suspense>
+            </AppLayout>
+          }
+        />
+      </Routes>
+    </Suspense>
   );
 }
 

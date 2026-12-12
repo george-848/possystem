@@ -170,7 +170,7 @@ export async function createStockBatch(params: {
       }
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'batch.create',
@@ -238,7 +238,7 @@ export async function writeOffExpiredBatch(params: {
       });
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'batch.write_off',
       resourceType: 'stockBatch',
@@ -281,7 +281,7 @@ export async function seedDefaultGhanaCoa(organizationId: string): Promise<numbe
       created += 1;
     }
     await batch.commit();
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'accounting.seed_coa',
       resourceType: 'accountingAccount',
@@ -373,7 +373,7 @@ export async function postJournalEntry(params: {
         updatedAt: serverTimestamp(),
       })
     );
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'accounting.journal_post',
@@ -612,7 +612,7 @@ export async function createPayrollRun(params: {
         updatedAt: serverTimestamp(),
       })
     );
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'payroll.create',
       resourceType: 'payrollRun',
@@ -1352,7 +1352,7 @@ export async function deleteInactiveManufacturingBom(params: {
 
   try {
     await deleteDoc(bomRef);
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'bom.delete',
       resourceType: 'manufacturingBom',
@@ -1423,7 +1423,7 @@ export async function createProductionOrder(params: {
       );
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'manufacturing.order_create',
@@ -1652,7 +1652,7 @@ export async function transitionProductionOrderStatus(params: {
       );
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: `manufacturing.order_${params.targetStatus}`,
       resourceType: 'productionRun',
@@ -1862,7 +1862,7 @@ export async function executeProductionRun(params: {
       );
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'manufacturing.run',
@@ -2089,7 +2089,7 @@ export async function createStocktakeSession(params: {
         updatedAt: serverTimestamp(),
       })
     );
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'stocktake.create',
@@ -2266,7 +2266,7 @@ export async function decideStocktakeSession(params: {
       );
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: `stocktake.${params.decision}`,
@@ -2353,7 +2353,7 @@ export async function syncPendingAccountingJournals(params: {
     }
 
     if (postedCount > 0) {
-      await recordAuditLog({
+      void recordAuditLog({
         organizationId: params.organizationId,
         action: 'accounting.auto_sync',
         resourceType: 'journalEntry',

@@ -22,7 +22,7 @@ export function sanitizeOptionalImageUrl(raw: string | null | undefined): string
   if (typeof raw !== 'string') return undefined;
   const trimmed = raw.trim();
   if (!trimmed) return undefined;
-  return sanitizeHttpUrl(trimmed) ?? undefined;
+  return sanitizeImageSrc(trimmed) ?? undefined;
 }
 
 const SAFE_RASTER_DATA_URI_RE =

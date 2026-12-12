@@ -1,7 +1,7 @@
 import React from 'react';
 import { useInRouterContext, useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
-import { ChevronLeft, ChevronRight, Inbox, Search } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Inbox, Search, X } from 'lucide-react';
 import { CATEGORY_COLOR_MAP, getRouteIconMeta, type CategoryColorTone } from '../../lib/routeIcons';
 
 const ENTERPRISE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -177,11 +177,11 @@ export function PageHeader({
                 {breadcrumb}
               </p>
             ))}
-          <h1 className="text-[24px] sm:text-[26px] font-bold text-[#172033] dark:text-white tracking-tight leading-tight truncate">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#172033] dark:text-white tracking-tight leading-tight truncate">
             {title}
           </h1>
           {subtitle && (
-            <p className="text-[13px] text-[#64748B] dark:text-slate-400 mt-0.5 leading-snug">
+            <p className="text-xs sm:text-[13px] text-[#64748B] dark:text-slate-400 mt-0.5 leading-snug">
               {subtitle}
             </p>
           )}
@@ -205,33 +205,21 @@ interface KpiCardProps {
   className?: string;
 }
 
-const ICON_TONES: Record<NonNullable<KpiCardProps['iconTone']>, string> = {
-  blue: 'bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white border-[#1D4ED8]/60 shadow-sm shadow-blue-600/25 dark:from-blue-600 dark:to-blue-800 dark:border-blue-500/40',
-  teal: 'bg-gradient-to-br from-[#0D9488] to-[#0F766E] text-white border-[#0F766E]/60 shadow-sm shadow-teal-600/25 dark:from-teal-600 dark:to-teal-800 dark:border-teal-500/40',
+const KPI_SOFT_ICON_TONES: Record<NonNullable<KpiCardProps['iconTone']>, string> = {
+  blue: 'bg-blue-50/90 text-[#2563EB] border-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/25',
+  teal: 'bg-teal-50/90 text-[#0D9488] border-teal-200/80 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/25',
   success:
-    'bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white border-[#15803D]/60 shadow-sm shadow-emerald-600/25 dark:from-emerald-600 dark:to-emerald-800 dark:border-emerald-500/40',
+    'bg-emerald-50/90 text-[#16A34A] border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/25',
   warning:
-    'bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-white border-[#D97706]/60 shadow-sm shadow-amber-500/25 dark:from-amber-500 dark:to-amber-700 dark:border-amber-400/40',
+    'bg-amber-50/90 text-[#D97706] border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/25',
   danger:
-    'bg-gradient-to-br from-[#DC2626] to-[#B91C1C] text-white border-[#B91C1C]/60 shadow-sm shadow-red-600/25 dark:from-red-600 dark:to-red-800 dark:border-red-500/40',
-  info: 'bg-gradient-to-br from-[#0EA5E9] to-[#0284C7] text-white border-[#0284C7]/60 shadow-sm shadow-sky-500/25 dark:from-sky-500 dark:to-sky-700 dark:border-sky-400/40',
-  navy: 'bg-gradient-to-br from-[#14243A] to-[#1E3352] text-white border-[#1E3352] shadow-sm shadow-slate-900/25 dark:from-[#1E3A5F] dark:to-[#14243A] dark:border-blue-500/30',
+    'bg-red-50/90 text-[#DC2626] border-red-200/80 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/25',
+  info: 'bg-sky-50/90 text-[#0284C7] border-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/25',
+  navy: 'bg-slate-100 text-[#14243A] border-slate-200 dark:bg-slate-700/40 dark:text-slate-200 dark:border-slate-600/40',
   violet:
-    'bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] text-white border-[#6D28D9]/60 shadow-sm shadow-violet-600/25 dark:from-violet-600 dark:to-violet-800 dark:border-violet-500/40',
+    'bg-violet-50/90 text-[#7C3AED] border-violet-200/80 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/25',
   indigo:
-    'bg-gradient-to-br from-[#4F46E5] to-[#4338CA] text-white border-[#4338CA]/60 shadow-sm shadow-indigo-600/25 dark:from-indigo-600 dark:to-indigo-800 dark:border-indigo-500/40',
-};
-
-const KPI_TOP_ACCENT: Record<NonNullable<KpiCardProps['iconTone']>, string> = {
-  blue: 'from-[#2563EB] via-[#3B82F6] to-[#60A5FA]',
-  teal: 'from-[#0D9488] via-[#14B8A6] to-[#2DD4BF]',
-  success: 'from-[#16A34A] via-[#22C55E] to-[#4ADE80]',
-  warning: 'from-[#D97706] via-[#F59E0B] to-[#FBBF24]',
-  danger: 'from-[#DC2626] via-[#EF4444] to-[#F87171]',
-  info: 'from-[#0284C7] via-[#0EA5E9] to-[#38BDF8]',
-  navy: 'from-[#14243A] via-[#1E3A5F] to-[#2563EB]',
-  violet: 'from-[#6D28D9] via-[#7C3AED] to-[#A78BFA]',
-  indigo: 'from-[#4338CA] via-[#4F46E5] to-[#818CF8]',
+    'bg-indigo-50/90 text-[#4F46E5] border-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/25',
 };
 
 export function KpiCard({
@@ -249,22 +237,18 @@ export function KpiCard({
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, ease: ENTERPRISE_EASE }}
-      className={`group relative overflow-hidden api-glass-card corp-card-hover p-4 sm:p-5 flex flex-col justify-between gap-3 ${className}`}
+      className={`group relative overflow-hidden api-glass-card corp-card-hover p-4 flex flex-col justify-between gap-2.5 ${className}`}
     >
-      <span
-        aria-hidden="true"
-        className={`pointer-events-none absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r ${KPI_TOP_ACCENT[iconTone]}`}
-      />
-      <div className="flex items-start justify-between gap-2 pt-0.5">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <span
-            className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${ICON_TONES[iconTone]}`}
+            className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-[1.03] ${KPI_SOFT_ICON_TONES[iconTone]}`}
           >
             <span className="enterprise-swing inline-flex items-center justify-center">
               {icon}
             </span>
           </span>
-          <span className="text-[12.5px] font-semibold text-[#475569] dark:text-slate-300 truncate">
+          <span className="text-xs font-semibold text-[#64748B] dark:text-slate-300 truncate">
             {title}
           </span>
         </div>
@@ -273,11 +257,11 @@ export function KpiCard({
 
       <div className="flex items-end justify-between gap-3 pt-0.5">
         <div className="min-w-0">
-          <div className="text-[23px] sm:text-[26px] font-bold text-[#0F172A] dark:text-white tracking-tight font-mono tabular-nums leading-tight truncate">
+          <div className="text-xl sm:text-2xl font-bold text-[#172033] dark:text-white tracking-tight tabular-nums leading-tight truncate">
             {value}
           </div>
           {subtitle && (
-            <div className="text-[11.5px] font-medium text-[#64748B] dark:text-slate-400 mt-1 truncate">
+            <div className="text-[11px] font-medium text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
               {subtitle}
             </div>
           )}
@@ -304,17 +288,27 @@ export function TableToolbar({
   actions,
 }: TableToolbarProps) {
   return (
-    <div className="api-glass-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+    <div className="api-glass-card p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
       <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-0">
         <div className="relative flex-1 min-w-[200px] max-w-md group">
-          <Search className="w-4 h-4 text-[#2563EB]/75 dark:text-blue-400/80 group-focus-within:text-[#2563EB] dark:group-focus-within:text-blue-300 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
+          <Search className="w-4 h-4 text-[#64748B] dark:text-slate-400 group-focus-within:text-[#2563EB] dark:group-focus-within:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
           <input
             type="text"
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
-            className="w-full pl-9 pr-3 py-2 text-[13px] rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
+            className="w-full pl-9 pr-8 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
           />
+          {search && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-[#64748B] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
         </div>
         {filters}
       </div>
@@ -346,7 +340,7 @@ export function TablePagination({
   if (totalItems === 0) return null;
 
   return (
-    <div className="px-4 py-3 border-t border-[#D1D5DB] dark:border-slate-800 bg-gradient-to-b from-[#F9FAFB] to-[#F3F4F6] dark:from-[#1A1D24] dark:to-[#14171D] flex flex-wrap items-center justify-between gap-3 text-xs text-[#4B5563] dark:text-slate-300">
+    <div className="px-4 py-3 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] flex flex-wrap items-center justify-between gap-3 text-xs text-[#64748B] dark:text-slate-300">
       <span className="tabular-nums">
         Showing <strong className="text-[#172033] dark:text-white">{startItem}</strong>–
         <strong className="text-[#172033] dark:text-white">{endItem}</strong> of{' '}

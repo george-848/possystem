@@ -172,7 +172,7 @@
         "bundleItems": { "type": "array" },
         "bundleDeductionMode": { "type": "string", "enum": ["components_on_sale", "assembled_stock"] },
         "bundleDiscountPct": { "type": "number" },
-        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "imageUrl": { "type": "string", "maxLength": 65536 },
         "costPriceMinor": { "type": "number" },
         "sellingPriceMinor": { "type": "number" },
         "wholesalePriceMinor": { "type": "number" },

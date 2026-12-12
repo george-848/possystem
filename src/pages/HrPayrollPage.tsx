@@ -790,28 +790,37 @@ export default function HrPayrollPage() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                type="text"
-                placeholder="SSNIT #"
-                value={empSsnit}
-                onChange={(e) => setEmpSsnit(e.target.value)}
-                className="px-2.5 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-              />
-              <input
-                type="text"
-                placeholder="GRA TIN"
-                value={empTin}
-                onChange={(e) => setEmpTin(e.target.value)}
-                className="px-2.5 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-              />
-              <input
-                type="text"
-                placeholder="MoMo Wallet"
-                value={empMomo}
-                onChange={(e) => setEmpMomo(e.target.value)}
-                className="px-2.5 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">SSNIT #</label>
+                <input
+                  type="text"
+                  placeholder="Optional"
+                  value={empSsnit}
+                  onChange={(e) => setEmpSsnit(e.target.value)}
+                  className="w-full px-2.5 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">GRA TIN</label>
+                <input
+                  type="text"
+                  placeholder="Optional"
+                  value={empTin}
+                  onChange={(e) => setEmpTin(e.target.value)}
+                  className="w-full px-2.5 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">MoMo Wallet</label>
+                <input
+                  type="text"
+                  placeholder="024 XXX XXXX"
+                  value={empMomo}
+                  onChange={(e) => setEmpMomo(e.target.value)}
+                  className="w-full px-2.5 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
               <button

@@ -282,11 +282,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       doc(db, 'users', firebaseUser.uid),
       { includeMetadataChanges: true },
       (snap) => {
-        if (snap.metadata.fromCache && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+        if (
+          snap.metadata.fromCache &&
+          !snap.metadata.hasPendingWrites &&
+          (typeof navigator === 'undefined' || navigator.onLine !== false)
+        ) {
           if (offlineCacheTimer) clearTimeout(offlineCacheTimer);
           offlineCacheTimer = setTimeout(() => {
             void processProfileSnapshot(snap);
-          }, 1800);
+          }, 300);
           return;
         }
         if (offlineCacheTimer) {
@@ -415,9 +419,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!userProfile || !checkBranchAccess(userProfile, userRole, branchId)) {
         throw new Error('Unauthorized branch selection.');
       }
-      // Fresh backend token verification check on active branch switch
-      await apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
       setActiveBranchState(branchId);
+      // Background backend verification without blocking UI branch switch
+      void apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
     },
     [userProfile, userRole]
   );
@@ -509,41 +513,75 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [userProfile, hasExistingOrgOrMembership]
   );
 
+  const contextValue = useMemo<AuthContextValue>(
+    () => ({
+      firebaseUser,
+      authReady,
+      loadingProfile,
+      loadingRole,
+      userProfile,
+      userRole,
+      organization,
+      systemSettings,
+      branches,
+      authorizedBranches,
+      activeBranchId,
+      activeBranch,
+      setActiveBranchId,
+      pendingInvitation,
+      hasExistingRegistration,
+      needsOrgSetup,
+      isBootstrapEmail,
+      isSuperAdmin,
+      effectivePermissions,
+      hasPermission,
+      canAccessBranch,
+      signInWithGoogle,
+      signInWithEmail,
+      signUpWithEmail,
+      requestPasswordReset,
+      acceptPendingInvitation,
+      gmailConnected,
+      connectGmail,
+      getGmailToken,
+      logout,
+    }),
+    [
+      firebaseUser,
+      authReady,
+      loadingProfile,
+      loadingRole,
+      userProfile,
+      userRole,
+      organization,
+      systemSettings,
+      branches,
+      authorizedBranches,
+      activeBranchId,
+      activeBranch,
+      setActiveBranchId,
+      pendingInvitation,
+      hasExistingRegistration,
+      needsOrgSetup,
+      isBootstrapEmail,
+      isSuperAdmin,
+      effectivePermissions,
+      hasPermission,
+      canAccessBranch,
+      signInWithGoogle,
+      signInWithEmail,
+      signUpWithEmail,
+      requestPasswordReset,
+      acceptPendingInvitation,
+      gmailConnected,
+      connectGmail,
+      getGmailToken,
+      logout,
+    ]
+  );
+
   return (
-    <AuthContext.Provider
-      value={{
-        firebaseUser,
-        authReady,
-        loadingProfile,
-        loadingRole,
-        userProfile,
-        userRole,
-        organization,
-        systemSettings,
-        branches,
-        authorizedBranches,
-        activeBranchId,
-        activeBranch,
-        setActiveBranchId,
-        pendingInvitation,
-        hasExistingRegistration,
-        needsOrgSetup,
-        isBootstrapEmail,
-        isSuperAdmin,
-        effectivePermissions,
-        hasPermission,
-        canAccessBranch,
-        signInWithGoogle,
-        signInWithEmail,
-        signUpWithEmail,
-        requestPasswordReset,
-        acceptPendingInvitation,
-        gmailConnected,
-        connectGmail,
-        getGmailToken,
-        logout,
-      }}
-    >
+    <AuthContext.Provider value={contextValue}>
       {children}
     </AuthContext.Provider>
   );

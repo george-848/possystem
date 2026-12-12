@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Archive,
@@ -32,7 +32,7 @@ import {
   normalizeProduct,
 } from '../lib/inventoryEngineMath';
 import { formatMoney } from '../lib/money';
-import { sanitizeHttpUrl } from '../lib/url';
+import { sanitizeImageSrc } from '../lib/url';
 import {
   createCategory,
   deleteArchivedProduct,
@@ -73,6 +73,7 @@ export function ProductsPage() {
   const queryParam = searchParams.get('q') || '';
 
   const [search, setSearch] = useState(queryParam);
+  const deferredSearch = useDeferredValue(search);
   const [classFilter, setClassFilter] = useState<ClassificationFilterTab>('all');
   const [statusFilter, setStatusFilter] = useState<'active' | 'archived' | 'all'>('active');
   const [catFilter, setCatFilter] = useState(categoryParam);
@@ -146,7 +147,7 @@ export function ProductsPage() {
   }, [branchInventory, stockBranchId]);
 
   const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return products.filter((p) => {
       const norm = normalizeProduct(p);
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
@@ -166,7 +167,7 @@ export function ProductsPage() {
         norm.units.some((u) => u.barcode && u.barcode.toLowerCase().includes(q))
       );
     });
-  }, [products, statusFilter, catFilter, branchFilter, classFilter, search]);
+  }, [products, statusFilter, catFilter, branchFilter, classFilter, deferredSearch]);
 
   useEffect(() => {
     setPage(1);
@@ -320,7 +321,7 @@ export function ProductsPage() {
           <>
             <Link
               to="/categories"
-              className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
+              className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
             >
               <Tags className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
               Categories ({categories.length})
@@ -328,7 +329,7 @@ export function ProductsPage() {
             <button
               type="button"
               onClick={() => setShowUomModal(true)}
-              className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
+              className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
             >
               <Ruler className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
               Manage UOMs ({unitsOfMeasure.length})
@@ -338,7 +339,7 @@ export function ProductsPage() {
                 <button
                   type="button"
                   onClick={() => setShowCatModal(true)}
-                  className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
+                  className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
                 >
                   <FolderPlus className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
                   Add Category
@@ -346,7 +347,7 @@ export function ProductsPage() {
                 <button
                   type="button"
                   onClick={() => setShowImportModal(true)}
-                  className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
+                  className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
                 >
                   <Upload className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                   Import Excel / CSV
@@ -355,7 +356,7 @@ export function ProductsPage() {
                   type="button"
                   disabled={!productQuotaAllowed}
                   onClick={openCreateModal}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/25 transition-all disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap disabled:opacity-50"
                 >
                   <Plus className="w-3.5 h-3.5 enterprise-swing" />
                   New Item
@@ -366,59 +367,92 @@ export function ProductsPage() {
         }
       />
 
-      {/* Classification Tabs */}
-      <div className="api-glass-card p-2 flex items-center gap-1 overflow-x-auto">
-        {CLASSIFICATION_TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setClassFilter(t.key)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-              classFilter === t.key
-                ? 'bg-[#2563EB] text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 hover:text-[#172033] dark:hover:text-white'
-            }`}
+      {/* Unified Search, Classification Tabs & Filters */}
+      <div className="api-glass-card p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search items by name, SKU, unit barcode, or brand..."
+              aria-label="Global product search by product name or SKU"
+              className="w-full pl-9 pr-8 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                aria-label="Clear product search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          <select
+            value={branchFilter}
+            onChange={(e) => setBranchFilter(e.target.value)}
+            className="px-3 py-1.5 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
           >
-            {t.label}
+            <option value="all">All Branches</option>
+            {branches.map((b) => (
+              <option key={b.branchId} value={b.branchId}>
+                {b.branchCode} — {b.branchName}
+              </option>
+            ))}
+          </select>
+          <select
+            value={catFilter}
+            onChange={(e) => setCatFilter(e.target.value)}
+            className="px-3 py-1.5 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+          >
+            <option value="all">All Categories</option>
+            {categories.map((c) => (
+              <option key={c.categoryId} value={c.categoryId}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as 'active' | 'archived' | 'all')}
+            className="px-3 py-1.5 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+          >
+            <option value="active">Active Only</option>
+            <option value="archived">Archived</option>
+            <option value="all">All Products</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => setScannerOpen(true)}
+            className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap cursor-pointer"
+            title="Scan a barcode by camera to find an existing item"
+          >
+            <Camera className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+            <span className="hidden sm:inline">Scan</span>
           </button>
-        ))}
-      </div>
-
-      {/* Global Real-Time Search Bar */}
-      <div className="api-glass-card p-3 flex flex-wrap items-center gap-2.5">
-        <div className="relative flex-1 min-w-[240px]">
-          <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search items in real-time by name, SKU, unit barcode, or brand..."
-            aria-label="Global product search by product name or SKU"
-            className="w-full pl-10 pr-9 py-2 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#172033]"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={() => setSearch('')}
-              aria-label="Clear product search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
+          <span className="text-xs font-mono tabular-nums text-[#64748B] dark:text-slate-400 px-1">
+            {filteredProducts.length} / {products.length}
+          </span>
         </div>
-        <span className="text-xs font-mono tabular-nums text-[#64748B] dark:text-slate-400 px-1">
-          {filteredProducts.length} / {products.length} items
-        </span>
-        <button
-          type="button"
-          onClick={() => setScannerOpen(true)}
-          className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap cursor-pointer"
-          title="Scan a barcode by camera to find an existing item"
-        >
-          <Camera className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
-          <span className="hidden sm:inline">Scan Barcode</span>
-        </button>
+        <div className="flex items-center gap-1 overflow-x-auto pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+          {CLASSIFICATION_TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setClassFilter(t.key)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                classFilter === t.key
+                  ? 'bg-[#2563EB] text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 hover:text-[#172033] dark:hover:text-white'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
@@ -453,48 +487,6 @@ export function ProductsPage() {
       </div>
 
       <QuotaStatusBar resource="products" label="Product Catalog SKUs" />
-
-      {/* Table Filters */}
-      <div className="api-glass-card p-3 flex flex-wrap items-center justify-between gap-2.5">
-        <p className="text-xs text-[#64748B] dark:text-slate-400">
-          Showing <strong className="font-mono tabular-nums text-[#172033] dark:text-white">{filteredProducts.length}</strong> matching catalog SKU(s)
-        </p>
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={branchFilter}
-            onChange={(e) => setBranchFilter(e.target.value)}
-            className="px-3.5 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-          >
-            <option value="all">All Branches</option>
-            {branches.map((b) => (
-              <option key={b.branchId} value={b.branchId}>
-                {b.branchCode} — {b.branchName}
-              </option>
-            ))}
-          </select>
-          <select
-            value={catFilter}
-            onChange={(e) => setCatFilter(e.target.value)}
-            className="px-3.5 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-          >
-            <option value="all">All Categories</option>
-            {categories.map((c) => (
-              <option key={c.categoryId} value={c.categoryId}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as 'active' | 'archived' | 'all')}
-            className="px-3.5 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-          >
-            <option value="active">Active Only</option>
-            <option value="archived">Archived</option>
-            <option value="all">All Products</option>
-          </select>
-        </div>
-      </div>
 
       {/* Products Table */}
       <div className="api-glass-card overflow-hidden">
@@ -542,7 +534,7 @@ export function ProductsPage() {
                     <div className="flex items-center gap-2.5">
                       <div className="api-medallion w-9 h-9 shrink-0 overflow-hidden text-[#2563EB] dark:text-blue-400">
                         {(() => {
-                          const safeImg = sanitizeHttpUrl(p.imageUrl);
+                          const safeImg = sanitizeImageSrc(p.imageUrl);
                           return safeImg ? (
                             <img
                               src={safeImg}
@@ -742,22 +734,26 @@ export function ProductsPage() {
           >
             <h3 className="text-sm font-bold text-[#172033] dark:text-white">New Product Category</h3>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Name *</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                Name *
+              </label>
               <input
                 type="text"
                 required
                 value={catName}
                 onChange={(e) => setCatName(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#172033] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">Description</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                Description
+              </label>
               <input
                 type="text"
                 value={catDesc}
                 onChange={(e) => setCatDesc(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#172033] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div className="flex justify-end gap-2">
@@ -770,7 +766,7 @@ export function ProductsPage() {
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 text-xs font-semibold bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl shadow-xs transition-colors"
+                className="px-4 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors"
               >
                 Save Category
               </button>

@@ -247,7 +247,7 @@ export function LoginPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22, ease: CORP_EASE }}
-          className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-2xl overflow-hidden bg-white dark:bg-[#181B20] border border-[#1E3352] shadow-2xl"
+          className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-2xl overflow-hidden bg-white dark:bg-[#111C2E] border border-[#1E3352]/80 shadow-2xl"
         >
           {/* Left Navy Retail Showcase (Desktop) */}
           <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-9 bg-[#14243A] text-white overflow-hidden">
@@ -296,7 +296,7 @@ export function LoginPage() {
                 <span className="inline-flex items-center px-3 py-1 rounded-md bg-[#1E3352] border border-white/15 text-[11px] font-semibold tracking-wide text-blue-200">
                   Enterprise Multi-Branch Retail · Inventory &amp; Finance
                 </span>
-                <h2 className="text-3xl xl:text-[2rem] font-bold leading-[1.18] tracking-tight text-white">
+                <h2 className="text-3xl xl:text-[2.1rem] font-bold leading-[1.16] tracking-tight text-white">
                   Precision retail control across every register and branch.
                 </h2>
                 <p className="text-sm text-slate-300 leading-relaxed max-w-md">
@@ -347,7 +347,7 @@ export function LoginPage() {
             </div>
 
             <div className="mb-5">
-              <h1 className="text-[24px] font-bold text-[#172033] dark:text-white tracking-tight">
+              <h1 className="text-2xl font-bold text-[#172033] dark:text-white tracking-tight">
                 {panelTitle}
               </h1>
               <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 leading-relaxed">
@@ -372,7 +372,7 @@ export function LoginPage() {
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleClaimInvitation()}
-                  className="w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
+                  className="w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 whitespace-nowrap"
                 >
                   {submitting ? 'Activating Account...' : 'Accept Invitation & Activate Account'}
                 </button>
@@ -434,7 +434,7 @@ export function LoginPage() {
                       <button
                         type="button"
                         onClick={() => navigate('/setup')}
-                        className="w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                        className="inline-flex items-center justify-center gap-2 w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold shadow-xs transition-colors whitespace-nowrap"
                       >
                         <span>Continue to Business Registration</span>
                         <ArrowRight className="w-4 h-4" />
@@ -465,7 +465,7 @@ export function LoginPage() {
                           writeAuthIntent('register');
                           navigate('/setup');
                         }}
-                        className="w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                        className="inline-flex items-center justify-center gap-2 w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold shadow-xs transition-colors whitespace-nowrap"
                       >
                         <span>Continue to Business Registration</span>
                         <ArrowRight className="w-4 h-4" />
@@ -501,7 +501,7 @@ export function LoginPage() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F5F7FB] dark:bg-[#0B1320] rounded-lg text-xs font-medium border border-[#E2E8F0] dark:border-slate-700/80">
+                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F5F7FB] dark:bg-[#0B1320] rounded-lg text-xs font-medium border border-[#E2E8F0] dark:border-slate-700">
                   <button
                     type="button"
                     onClick={() => {
@@ -591,7 +591,7 @@ export function LoginPage() {
                 <form onSubmit={(e) => void handleEmailAuth(e)} className="space-y-3">
                   {authMode === 'signup' && (
                     <div>
-                      <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Owner Full Name
                       </label>
                       <div className="relative">
@@ -603,14 +603,14 @@ export function LoginPage() {
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Kwame Mensah"
-                          className="w-full min-h-[40px] pl-10 pr-3.5 py-2 text-sm border border-[#CBD5E1] dark:border-slate-700 rounded-lg bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
+                          className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                         />
                       </div>
                     </div>
                   )}
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                       Work Email
                     </label>
                     <div className="relative">
@@ -621,14 +621,14 @@ export function LoginPage() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="owner@company.com"
-                        className="w-full min-h-[40px] pl-10 pr-3.5 py-2 text-sm border border-[#CBD5E1] dark:border-slate-700 rounded-lg bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
+                        className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                   </div>
 
                   <div>
                     <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
                         {authMode === 'signup' ? (
                           <>
                             Create Password{' '}
@@ -659,7 +659,7 @@ export function LoginPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full min-h-[40px] pl-10 pr-10 py-2 text-sm border border-[#CBD5E1] dark:border-slate-700 rounded-lg bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#181B20]"
+                        className="w-full min-h-[42px] pl-10 pr-10 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                       />
                       <button
                         type="button"
@@ -674,7 +674,7 @@ export function LoginPage() {
 
                   {authMode === 'signup' && (
                     <div>
-                      <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Confirm Password
                       </label>
                       <div className="relative">
@@ -688,12 +688,12 @@ export function LoginPage() {
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           aria-invalid={confirmPassword.length > 0 && password !== confirmPassword}
                           placeholder="Re-enter password"
-                          className={`w-full min-h-[40px] pl-10 pr-10 py-2 text-sm border rounded-lg bg-[#F7F8F9] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:bg-white dark:focus:bg-[#181B20] ${
+                          className={`w-full min-h-[42px] pl-10 pr-10 py-2 text-sm bg-white dark:bg-[#0B1320] border rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none ${
                             confirmPassword.length > 0 && password !== confirmPassword
                               ? 'border-[#DC2626] dark:border-red-500 focus:border-[#DC2626]'
                               : confirmPassword.length > 0 && password === confirmPassword
                                 ? 'border-[#16A34A] dark:border-emerald-400 focus:border-[#16A34A]'
-                                : 'border-[#CBD5E1] dark:border-slate-700 focus:border-[#2563EB]'
+                                : 'border-[#E2E8F0] dark:border-slate-700 focus:border-[#2563EB]'
                           }`}
                         />
                         <button
@@ -738,7 +738,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2 whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-2 w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 whitespace-nowrap"
                   >
                     <span>
                       {submitting

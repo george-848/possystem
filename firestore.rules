@@ -411,7 +411,7 @@ service cloud.firestore {
         optStr(data, 'barcode', 64) && optStr(data, 'description', 600) &&
         optStr(data, 'brand', 100) && optStr(data, 'unit', 40) &&
         optStr(data, 'packUnit', 40) && optStr(data, 'baseUnit', 24) &&
-        optStr(data, 'imageUrl', 1000) &&
+        optStr(data, 'imageUrl', 65536) &&
         (!('unitsPerPack' in data) || (data.unitsPerPack is number && data.unitsPerPack >= 1 && data.unitsPerPack <= 10000)) &&
         (!('itemType' in data) || data.itemType in ['sellable', 'raw_material', 'consumable', 'packaging', 'component', 'service']) &&
         (!('units' in data) || (data.units is list && data.units.size() <= 20)) &&

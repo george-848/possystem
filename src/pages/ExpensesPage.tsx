@@ -463,24 +463,41 @@ export default function ExpensesPage() {
                 Record Branch Expense
               </h3>
             </div>
-            <form onSubmit={(e) => void handleSubmitExpense(e)} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
-                  Branch *
-                </label>
-                <select
-                  value={expBranchId}
-                  onChange={(e) => setExpBranchId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                >
-                  {authorizedBranches.map((b) => (
-                    <option key={b.branchId} value={b.branchId}>
-                      {b.branchCode} — {b.branchName}
-                    </option>
-                  ))}
-                </select>
+            <form onSubmit={(e) => void handleSubmitExpense(e)} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                    Branch *
+                  </label>
+                  <select
+                    value={expBranchId}
+                    onChange={(e) => setExpBranchId(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  >
+                    {authorizedBranches.map((b) => (
+                      <option key={b.branchId} value={b.branchId}>
+                        {b.branchCode} — {b.branchName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                    Amount ({organization?.currency || 'GHS'}) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0.01"
+                    required
+                    value={amountStr}
+                    onChange={(e) => setAmountStr(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] font-mono focus:outline-none focus:border-[#2563EB]"
+                    placeholder="0.00"
+                  />
+                </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
                     Category *
@@ -512,21 +529,6 @@ export default function ExpensesPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
-                  Amount ({organization?.currency || 'GHS'}) *
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={amountStr}
-                  onChange={(e) => setAmountStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] font-mono focus:outline-none focus:border-[#2563EB]"
-                  placeholder="0.00"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
                   Description *
                 </label>
                 <input
@@ -538,21 +540,35 @@ export default function ExpensesPage() {
                   placeholder="e.g. ECG prepaid meter top-up"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
-                  Paid From (Source) *
-                </label>
-                <select
-                  value={paymentSource}
-                  onChange={(e) => setPaymentSource(e.target.value as ExpensePaymentSource)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                >
-                  <option value="cash_drawer">Store Cash Register (Deduct from Shift Till)</option>
-                  <option value="petty_cash">Petty Cash / Safe</option>
-                  <option value="mobile_money">Mobile Money</option>
-                  <option value="bank_transfer">Bank Transfer</option>
-                  <option value="card">Card</option>
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                    Paid From (Source) *
+                  </label>
+                  <select
+                    value={paymentSource}
+                    onChange={(e) => setPaymentSource(e.target.value as ExpensePaymentSource)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  >
+                    <option value="cash_drawer">Store Cash Register (Deduct from Shift Till)</option>
+                    <option value="petty_cash">Petty Cash / Safe</option>
+                    <option value="mobile_money">Mobile Money</option>
+                    <option value="bank_transfer">Bank Transfer</option>
+                    <option value="card">Card</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                    Receipt / Voucher Reference
+                  </label>
+                  <input
+                    type="text"
+                    value={attachmentNote}
+                    onChange={(e) => setAttachmentNote(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                    placeholder="Optional receipt number"
+                  />
+                </div>
               </div>
               {paymentSource === 'cash_drawer' && (
                 <div>
@@ -584,18 +600,6 @@ export default function ExpensesPage() {
                   )}
                 </div>
               )}
-              <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
-                  Receipt / Voucher Reference
-                </label>
-                <input
-                  type="text"
-                  value={attachmentNote}
-                  onChange={(e) => setAttachmentNote(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
-                  placeholder="Optional receipt number"
-                />
-              </div>
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
                 <button
                   type="button"

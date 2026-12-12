@@ -68,12 +68,12 @@ function SidebarSkeleton({ collapsed }: { collapsed: boolean }) {
     <aside
       aria-hidden="true"
       className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen z-20 api-glass-sidebar transition-[width] duration-200 select-none ${
-        collapsed ? 'w-[72px]' : 'w-[256px]'
+        collapsed ? 'w-[74px]' : 'w-[264px]'
       }`}
     >
       {/* Brand Header */}
       <div
-        className={`py-4 border-b border-white/10 space-y-3 shrink-0 ${
+        className={`py-4 border-b border-white/[0.09] space-y-3 shrink-0 ${
           collapsed ? 'px-2.5' : 'px-4'
         }`}
       >
@@ -97,8 +97,8 @@ function SidebarSkeleton({ collapsed }: { collapsed: boolean }) {
           <div key={groupIdx} className="space-y-1.5">
             {!collapsed && (
               <div className="px-2.5 mb-2 flex items-center gap-2">
-                <SkeletonBlock tone="navy" className="h-1.5 w-1.5 rounded-full opacity-75" />
                 <SkeletonBlock tone="navy" className="h-2.5 w-20 rounded-sm opacity-60" />
+                <span className="h-px flex-1 bg-white/[0.06]" />
               </div>
             )}
             {Array.from({ length: group.items }).map((_, itemIdx) => (
@@ -106,7 +106,7 @@ function SidebarSkeleton({ collapsed }: { collapsed: boolean }) {
                 key={itemIdx}
                 className={`flex items-center rounded-xl ${
                   collapsed ? 'justify-center py-2' : 'gap-2.5 px-2.5 py-1.5'
-                } ${groupIdx === 0 && itemIdx === 0 ? 'bg-gradient-to-r from-[#2563EB]/30 to-white/[0.04] border border-blue-400/35' : ''}`}
+                } ${groupIdx === 0 && itemIdx === 0 ? 'bg-gradient-to-r from-[#2563EB]/25 to-white/[0.04] border border-blue-400/30' : ''}`}
               >
                 <SkeletonBlock tone="navy" className="w-[26px] h-[26px] rounded-lg shrink-0" />
                 {!collapsed && (
@@ -125,12 +125,12 @@ function SidebarSkeleton({ collapsed }: { collapsed: boolean }) {
 
       {/* Bottom Profile & Sign Out */}
       <div
-        className={`py-3 border-t border-white/10 space-y-2 shrink-0 ${
+        className={`py-3 border-t border-white/[0.09] space-y-2 shrink-0 ${
           collapsed ? 'px-2' : 'px-3'
         }`}
       >
         {!collapsed && (
-          <div className="px-2.5 py-2 rounded-xl bg-[#162844]/85 border border-white/10 flex items-center gap-2.5">
+          <div className="px-2.5 py-2 rounded-xl bg-white/[0.05] border border-white/10 flex items-center gap-2.5">
             <SkeletonBlock tone="navy" className="w-8 h-8 rounded-lg shrink-0" />
             <div className="flex-1 space-y-1.5">
               <SkeletonBlock tone="navy" className="h-3 w-24 rounded-md" />
@@ -174,10 +174,10 @@ function HeaderSkeleton() {
         <SkeletonBlock tone="soft" className="hidden md:block w-48 lg:w-64 h-8 rounded-lg border border-[#E2E8F0] dark:border-slate-700" />
         <SkeletonBlock tone="soft" className="hidden sm:block w-36 h-8 rounded-lg border border-[#E2E8F0] dark:border-slate-700" />
         <SkeletonBlock className="hidden xl:block w-24 h-8 rounded-lg" />
-        <SkeletonBlock tone="soft" className="w-8 h-8 rounded-lg border border-[#DCE4F0] dark:border-slate-700" />
-        <SkeletonBlock tone="soft" className="w-8 h-8 rounded-lg border border-[#DCE4F0] dark:border-slate-700" />
-        <SkeletonBlock tone="soft" className="w-8 h-8 rounded-lg border border-[#DCE4F0] dark:border-slate-700" />
-        <div className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#16243A]">
+        <SkeletonBlock tone="soft" className="w-8 h-8 rounded-lg border border-[#E2E8F0] dark:border-slate-700" />
+        <SkeletonBlock tone="soft" className="w-8 h-8 rounded-lg border border-[#E2E8F0] dark:border-slate-700" />
+        <SkeletonBlock tone="soft" className="w-8 h-8 rounded-lg border border-[#E2E8F0] dark:border-slate-700" />
+        <div className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A]">
           <SkeletonBlock className="w-7 h-7 rounded-md shrink-0" />
           <div className="hidden lg:block space-y-1">
             <SkeletonBlock className="h-2.5 w-16 rounded-sm" />
@@ -200,7 +200,7 @@ function PageHeaderSkeleton() {
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0">
-        <SkeletonBlock tone="soft" className="h-9 w-28 rounded-lg border border-[#DCE4F0] dark:border-slate-700" />
+        <SkeletonBlock tone="soft" className="h-9 w-28 rounded-lg border border-[#E2E8F0] dark:border-slate-700" />
         <SkeletonBlock className="h-9 w-32 rounded-lg" />
       </div>
     </div>
@@ -380,8 +380,8 @@ function PosContentSkeleton() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
-          {Array.from({ length: 8 }).map((_, idx) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
+          {Array.from({ length: 10 }).map((_, idx) => (
             <div key={idx} className="api-glass-card p-3 space-y-2.5">
               <SkeletonBlock tone="soft" className="h-24 w-full rounded-lg" />
               <SkeletonBlock className="h-3.5 w-3/4 rounded-md" />
@@ -457,7 +457,7 @@ export function PageSkeleton({
       role="status"
       aria-busy="true"
       aria-label={label}
-      className="min-h-screen flex bg-[#F4F5F6] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100"
+      className="min-h-screen flex bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100"
     >
       <span className="sr-only">{label}</span>
       <SidebarSkeleton collapsed={collapsed} />

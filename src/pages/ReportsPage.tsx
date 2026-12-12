@@ -18,7 +18,6 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  ArrowRightLeft,
   BarChart3,
   Download,
   FileText,
@@ -31,6 +30,7 @@ import {
   ShieldCheck,
   Trash2,
   TrendingUp,
+  X,
 } from 'lucide-react';
 import {
   AnimatedCounter,
@@ -1763,7 +1763,7 @@ export default function ReportsPage() {
               <button
                 type="button"
                 onClick={() => setPrintOpen(true)}
-                className="api-pill-btn h-9 px-3.5 text-xs font-semibold text-[#0F172A] dark:text-slate-100 whitespace-nowrap shrink-0"
+                className="api-pill-btn h-9 px-3.5 text-xs font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap shrink-0"
               >
                 <Printer className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" /> Print
               </button>
@@ -1773,14 +1773,14 @@ export default function ReportsPage() {
                     type="button"
                     disabled={exporting}
                     onClick={() => void handleExportCsv()}
-                    className="api-pill-btn h-9 px-3.5 text-xs font-semibold text-[#0F172A] dark:text-slate-100 whitespace-nowrap shrink-0 disabled:opacity-50"
+                    className="api-pill-btn h-9 px-3.5 text-xs font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap shrink-0 disabled:opacity-50"
                   >
                     <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" /> Export CSV
                   </button>
                   <button
                     type="button"
                     onClick={handleExportPdf}
-                    className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-all shadow-sm shadow-blue-600/25"
+                    className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
                   >
                     <FileText className="w-3.5 h-3.5 enterprise-swing" /> Export PDF
                   </button>
@@ -1794,9 +1794,9 @@ export default function ReportsPage() {
       {/* Unified Tabs & Cross-Application Filter Control Panel */}
       <div className="no-print api-glass-card overflow-hidden">
         {/* Integrated Underline Tab Bar + Active Window Readout */}
-        <div className="bg-[#F5F7FB]/80 dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 px-3">
+        <div className="bg-[#F5F7FB] dark:bg-[#0B1320] border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 px-4">
           <div className="overflow-x-auto flex-1 min-w-0">
-            <nav className="flex items-center gap-0.5 min-w-max" aria-label="Report sections">
+            <nav className="flex items-center gap-1 min-w-max" aria-label="Report sections">
               {TAB_ITEMS.map((item) => {
                 const active = tab === item.key;
                 return (
@@ -1804,7 +1804,7 @@ export default function ReportsPage() {
                     key={item.key}
                     type="button"
                     onClick={() => setTab(item.key)}
-                    className={`relative px-2.5 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                    className={`relative px-3 py-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
                       active
                         ? 'text-[#2563EB] dark:text-blue-400'
                         : 'text-[#64748B] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
@@ -1815,7 +1815,7 @@ export default function ReportsPage() {
                       <motion.span
                         layoutId="reportsTabUnderline"
                         transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                        className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#2563EB] dark:bg-blue-400 rounded-t-full"
+                        className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-[#2563EB] to-[#0D9488] rounded-t-full"
                       />
                     )}
                   </button>
@@ -1824,7 +1824,7 @@ export default function ReportsPage() {
             </nav>
           </div>
 
-          <div className="flex items-center gap-2 py-1 shrink-0">
+          <div className="flex items-center gap-2 py-1.5 shrink-0">
             <span className="text-[11px] text-[#64748B] dark:text-slate-300 font-mono tabular-nums whitespace-nowrap font-medium">
               {activeFilterCount > 0
                 ? `${activeFilterCount} filter(s) active · `
@@ -1835,7 +1835,7 @@ export default function ReportsPage() {
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:bg-slate-50 text-[11px] font-semibold text-[#172033] dark:text-white whitespace-nowrap shrink-0 transition-colors"
+                className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold text-[#172033] dark:text-white whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3 h-3 text-[#F59E0B]" />
                 Reset
@@ -1845,32 +1845,42 @@ export default function ReportsPage() {
         </div>
 
         {/* Compact 2-Row Balanced 12-Column Filter Fields */}
-        <div className="p-3 space-y-2.5">
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2.5">
+        <div className="p-4 space-y-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-3">
             <div className="col-span-2 sm:col-span-4 lg:col-span-4">
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Search
               </label>
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[#64748B] dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Receipt #, SKU, product, supplier, customer, audit..."
-                  className="w-full h-8.5 pl-8.5 pr-3 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+                  className="w-full pl-9 pr-8 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Clear report search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-[#64748B] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
 
             <div className="col-span-1 sm:col-span-2 lg:col-span-2">
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Date Range
               </label>
               <select
                 value={datePreset}
                 onChange={(e) => setDatePreset(e.target.value as DatePreset)}
-                className="w-full h-8.5 px-2.5 text-xs font-medium border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="today">Today</option>
                 <option value="yesterday">Yesterday</option>
@@ -1883,13 +1893,13 @@ export default function ReportsPage() {
             </div>
 
             <div className="col-span-1 sm:col-span-2 lg:col-span-3">
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Branch
               </label>
               <select
                 value={branchFilter}
                 onChange={(e) => setBranchFilter(e.target.value)}
-                className="w-full h-8.5 px-2.5 text-xs font-medium border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="all">All Authorized Branches</option>
                 {authorizedBranches.map((b) => (
@@ -1901,13 +1911,13 @@ export default function ReportsPage() {
             </div>
 
             <div className="col-span-2 sm:col-span-4 lg:col-span-3">
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Category
               </label>
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="w-full h-8.5 px-2.5 text-xs font-medium border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="all">All Categories</option>
                 {categories.map((c) => (
@@ -1919,42 +1929,42 @@ export default function ReportsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-2.5">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-12 gap-3">
             {datePreset === 'custom' && (
               <>
                 <div className="col-span-1 sm:col-span-2 lg:col-span-2">
-                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                     From
                   </label>
                   <input
                     type="date"
                     value={customStart}
                     onChange={(e) => setCustomStart(e.target.value)}
-                    className="w-full h-8.5 px-2.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl font-mono bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div className="col-span-1 sm:col-span-2 lg:col-span-2">
-                  <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+                  <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                     To
                   </label>
                   <input
                     type="date"
                     value={customEnd}
                     onChange={(e) => setCustomEnd(e.target.value)}
-                    className="w-full h-8.5 px-2.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl font-mono bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </>
             )}
 
             <div className={datePreset === 'custom' ? 'col-span-1 sm:col-span-2 lg:col-span-2' : 'col-span-1 sm:col-span-2 lg:col-span-4'}>
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Staff
               </label>
               <select
                 value={cashierFilter}
                 onChange={(e) => setCashierFilter(e.target.value)}
-                className="w-full h-8.5 px-2.5 text-xs font-medium border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="all">All Staff Members</option>
                 {users.map((u) => (
@@ -1966,13 +1976,13 @@ export default function ReportsPage() {
             </div>
 
             <div className={datePreset === 'custom' ? 'col-span-1 sm:col-span-2 lg:col-span-3' : 'col-span-1 sm:col-span-2 lg:col-span-4'}>
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Payment Method
               </label>
               <select
                 value={paymentMethodFilter}
                 onChange={(e) => setPaymentMethodFilter(e.target.value as 'all' | PaymentMethod)}
-                className="w-full h-8.5 px-2.5 text-xs font-medium border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="all">All Payment Methods</option>
                 <option value="cash">Cash</option>
@@ -1984,13 +1994,13 @@ export default function ReportsPage() {
             </div>
 
             <div className={datePreset === 'custom' ? 'col-span-2 sm:col-span-4 lg:col-span-3' : 'col-span-2 sm:col-span-4 lg:col-span-4'}>
-              <label className="block text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:text-slate-300 mb-1">
+              <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                 Record / Stock Status
               </label>
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-                className="w-full h-8.5 px-2.5 text-xs font-medium border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="all">All Statuses</option>
                 <option value="healthy_completed">Completed / Healthy Stock / Approved</option>
@@ -2016,7 +2026,7 @@ export default function ReportsPage() {
           className="space-y-3"
         >
           {/* 5-Column Consolidated Corporate KPI Strip with Period Swings */}
-          <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] dark:divide-slate-800">
+          <div className="api-glass-card grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] dark:divide-slate-800 overflow-hidden">
             <div className="p-4 hover:bg-[#F5F7FB]/50 dark:hover:bg-slate-800/30 transition-colors">
               <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Net Sales Revenue</p>
               <p className="text-xl font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-1">
@@ -3172,85 +3182,6 @@ export default function ReportsPage() {
             slowMovingInventory={slowMovingInventory}
           />
 
-          {/* Inter-Branch Stock Transfers Report */}
-          <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-            <div className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-2.5 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <ArrowRightLeft className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                  Inter-Branch Stock Transfers ({filteredTransfers.length})
-                </h3>
-              </div>
-              <span className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
-                {transferStats.received} received · {transferStats.inTransit} active/pending
-              </span>
-            </div>
-            <div className="overflow-x-auto max-h-64">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 font-semibold text-slate-700 dark:text-slate-200 z-10">
-                  <tr>
-                    <th className="py-2.5 px-4">Transfer #</th>
-                    <th className="py-2.5 px-4">Origin &amp; Zone</th>
-                    <th className="py-2.5 px-4">Transit &amp; Carrier</th>
-                    <th className="py-2.5 px-4">Destination &amp; Bin</th>
-                    <th className="py-2.5 px-4">Status</th>
-                    <th className="py-2.5 px-4 text-right">Created</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
-                  {filteredTransfers.slice(0, 30).map((tr) => (
-                    <tr key={tr.transferId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
-                      <td className="py-2.5 px-4 font-mono font-semibold text-[#172033] dark:text-slate-100">
-                        <p>{tr.transferNumber}</p>
-                        {tr.notes && (
-                          <p className="text-[11px] font-sans font-normal text-slate-600 dark:text-slate-300 truncate max-w-[160px]">
-                            {tr.notes}
-                          </p>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200">
-                        <p>{branchMap.get(tr.sourceBranchId) || tr.sourceBranchId}</p>
-                        {tr.sourceLocation && (
-                          <p className="text-[11px] text-slate-600 dark:text-slate-300">Zone: {tr.sourceLocation}</p>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200">
-                        <p className="truncate max-w-[190px]">
-                          {tr.currentTransitLocation || '—'}
-                        </p>
-                        {tr.dispatchCarrier && (
-                          <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">
-                            {tr.dispatchCarrier}
-                            {tr.estimatedArrival ? ` · ETA ${tr.estimatedArrival}` : ''}
-                          </p>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4 text-slate-800 dark:text-slate-200">
-                        <p>{branchMap.get(tr.destinationBranchId) || tr.destinationBranchId}</p>
-                        {tr.destinationLocation && (
-                          <p className="text-[11px] text-slate-600 dark:text-slate-300">Bin: {tr.destinationLocation}</p>
-                        )}
-                      </td>
-                      <td className="py-2.5 px-4 capitalize font-semibold text-slate-800 dark:text-slate-200">
-                        {tr.status.replace('_', ' ')}
-                      </td>
-                      <td className="py-2.5 px-4 text-right font-mono text-slate-600 dark:text-slate-300 tabular-nums">
-                        {formatDateTime(tr.createdAt)}
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredTransfers.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="py-6 text-center text-slate-600 dark:text-slate-300">
-                        No inter-branch transfers match the current filters.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
           <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
             <div className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-[#172033] dark:text-white">
@@ -4059,14 +3990,14 @@ export default function ReportsPage() {
         >
           <FeatureGate feature="custom_reports">
             <div className="space-y-3">
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-                <div className="lg:col-span-8 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-4 space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-2.5">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                <div className="lg:col-span-8 api-glass-card p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
                     <div>
                       <h3 className="text-sm font-bold text-[#172033] dark:text-white">
                         Custom Report Builder
                       </h3>
-                      <p className="text-xs text-slate-600 dark:text-slate-300">
+                      <p className="text-xs text-[#64748B] dark:text-slate-300">
                         Choose a live dataset, select columns, set sort order, and export to CSV or PDF.
                       </p>
                     </div>
@@ -4075,15 +4006,15 @@ export default function ReportsPage() {
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                         Source Dataset
                       </label>
                       <select
                         value={customDataset}
                         onChange={(e) => handleCustomDatasetChange(e.target.value as CustomReportDataset)}
-                        className="w-full h-8.5 px-2.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                       >
                         {(Object.keys(CUSTOM_DATASET_SCHEMAS) as CustomReportDataset[]).map((key) => (
                           <option key={key} value={key}>
@@ -4093,13 +4024,13 @@ export default function ReportsPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                         Sort By Column
                       </label>
                       <select
                         value={customSortBy}
                         onChange={(e) => setCustomSortBy(e.target.value)}
-                        className="w-full h-8.5 px-2.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                       >
                         {CUSTOM_DATASET_SCHEMAS[customDataset].columns.map((col) => (
                           <option key={col.key} value={col.key}>
@@ -4109,13 +4040,13 @@ export default function ReportsPage() {
                       </select>
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                      <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1">
                         Direction
                       </label>
                       <select
                         value={customSortDir}
                         onChange={(e) => setCustomSortDir(e.target.value as 'asc' | 'desc')}
-                        className="w-full h-8.5 px-2.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                       >
                         <option value="desc">Descending (High → Low)</option>
                         <option value="asc">Ascending (Low → High)</option>
@@ -4124,7 +4055,7 @@ export default function ReportsPage() {
                   </div>
 
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                    <p className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1.5">
                       Visible Columns
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -4133,9 +4064,9 @@ export default function ReportsPage() {
                         return (
                           <label
                             key={col.key}
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border text-xs cursor-pointer select-none transition-colors ${
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer select-none transition-colors ${
                               checked
-                                ? 'bg-[#EFF6FF] dark:bg-blue-950/60 border-[#2563EB]/40 dark:border-blue-500/40 text-[#1D4ED8] dark:text-blue-200 font-semibold'
+                                ? 'bg-blue-50/90 dark:bg-blue-950/60 border-[#2563EB]/40 dark:border-blue-500/40 text-[#1D4ED8] dark:text-blue-200 font-semibold'
                                 : 'bg-[#F5F7FB] dark:bg-[#0B1320] border-[#E2E8F0] dark:border-slate-700 text-slate-700 dark:text-slate-300'
                             }`}
                           >
@@ -4160,19 +4091,19 @@ export default function ReportsPage() {
                     </div>
                   </div>
 
-                  <form onSubmit={(e) => void handleSaveCustomTemplate(e)} className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+                  <form onSubmit={(e) => void handleSaveCustomTemplate(e)} className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
                     <input
                       type="text"
                       required
                       value={customTemplateName}
                       onChange={(e) => setCustomTemplateName(e.target.value)}
                       placeholder="Template name (e.g., Weekly High-Value Accra Sales)"
-                      className="flex-1 min-w-[220px] h-8.5 px-3 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                      className="flex-1 min-w-[220px] px-3 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                     />
                     <button
                       type="submit"
                       disabled={savingTemplate}
-                      className="inline-flex items-center gap-1.5 h-8.5 px-3.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
                     >
                       <Save className="w-3.5 h-3.5" />
                       {savingTemplate ? 'Saving...' : 'Save Template'}
@@ -4180,15 +4111,15 @@ export default function ReportsPage() {
                   </form>
                 </div>
 
-                <div className="lg:col-span-4 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-4 space-y-2.5">
-                  <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-2">
+                <div className="lg:col-span-4 api-glass-card p-5 space-y-3">
+                  <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-2.5">
                     <h4 className="text-xs font-bold text-[#172033] dark:text-white uppercase tracking-wide">
                       Saved Report Templates ({customReports.length})
                     </h4>
                   </div>
                   <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 max-h-56 overflow-y-auto text-xs">
                     {customReports.length === 0 ? (
-                      <p className="py-6 text-center text-slate-600 dark:text-slate-300">
+                      <p className="py-6 text-center text-[#64748B] dark:text-slate-300">
                         No saved templates yet.
                       </p>
                     ) : (
@@ -4208,7 +4139,7 @@ export default function ReportsPage() {
                             <p className="font-semibold text-[#172033] dark:text-slate-100 truncate">
                               {tpl.name}
                             </p>
-                            <p className="text-[11px] text-slate-600 dark:text-slate-300">
+                            <p className="text-[11px] text-[#64748B] dark:text-slate-300">
                               {CUSTOM_DATASET_SCHEMAS[tpl.dataset]?.label || tpl.dataset} · {tpl.selectedColumns.length} cols
                             </p>
                           </button>
@@ -4216,7 +4147,7 @@ export default function ReportsPage() {
                             type="button"
                             onClick={() => void deleteCustomReportTemplate(tpl.reportId)}
                             title="Delete template"
-                            className="p-1.5 rounded-xl text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -4227,18 +4158,18 @@ export default function ReportsPage() {
                 </div>
               </div>
 
-              <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-                <div className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-2.5 flex items-center justify-between">
+              <div className="api-glass-card overflow-hidden">
+                <div className="api-glass-header-strip px-4 py-3 flex items-center justify-between">
                   <h4 className="text-xs font-bold text-[#172033] dark:text-white">
                     {customBuiltReport.title}
                   </h4>
-                  <span className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">
+                  <span className="text-[11px] text-[#64748B] dark:text-slate-300 font-mono">
                     Showing top {Math.min(100, customBuiltReport.rows.length)} of {customBuiltReport.rows.length}
                   </span>
                 </div>
                 <div className="overflow-x-auto max-h-[420px]">
                   <table className="w-full text-left border-collapse text-xs">
-                    <thead className="sticky top-0 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 font-semibold z-10">
+                    <thead className="sticky top-0 bg-[#F5F7FB] dark:bg-[#0B1320] border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 font-semibold z-10">
                       <tr>
                         {customBuiltReport.columns.map((col) => (
                           <th

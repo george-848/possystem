@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AlertCircle, ExternalLink, Printer, X } from 'lucide-react';
+import { AlertCircle, Download, ExternalLink, Printer, X } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime, formatMoney, formatTaxDisplayValue } from '../lib/money';
+import { downloadStructuredPdf } from '../lib/printPdf';
 import { resolveReceiptFields } from '../lib/receiptConfig';
 import { sanitizeImageSrc } from '../lib/url';
 import type { Branch, Organization, Sale, SaleItem, SystemSettings } from '../types/pos';
@@ -454,6 +455,25 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
     }
   };
 
+  const handleDownloadPdf = () => {
+    if (!doc.tableData) return;
+    const isLandscape = paperPreset.includes('landscape');
+    const paperFormat = paperPreset.startsWith('letter') ? 'letter' : 'a4';
+    downloadStructuredPdf({
+      title: doc.title,
+      organizationName: doc.organizationName,
+      subtitle: [doc.branchLabel, doc.subtitle].filter(Boolean).join(' · ') || undefined,
+      filename: doc.tableData.filename || 'print_document',
+      paperFormat,
+      orientation: isLandscape ? 'landscape' : 'portrait',
+      summaryItems: doc.summaryItems,
+      headers: doc.tableData.headers,
+      rows: doc.tableData.rows,
+      wrapCells: true,
+      footerNote: doc.tableData.footerNote,
+    });
+  };
+
   const copyCount = Math.max(1, Math.min(10, Math.round(copies) || 1));
 
   const renderSingleSheet = () => {
@@ -644,14 +664,26 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
               Cancel
             </button>
 
-            <button
-              type="button"
-              onClick={handleOpenPrinterDialog}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm transition-colors"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              Choose Printer &amp; Print
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {doc.tableData && (
+                <button
+                  type="button"
+                  onClick={handleDownloadPdf}
+                  className="api-pill-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#172033] dark:text-white"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                  Download PDF
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={handleOpenPrinterDialog}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                Choose Printer &amp; Print
+              </button>
+            </div>
           </div>
         </div>
       </div>

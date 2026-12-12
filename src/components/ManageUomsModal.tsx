@@ -172,7 +172,7 @@ export function ManageUomsModal({
                 type="button"
                 disabled={seeding}
                 onClick={() => void handleSeed()}
-                className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 disabled:opacity-50"
+                className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-50"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
                 {seeding ? 'Loading Presets...' : `Load 19 Standard Units (${missingPresetsCount})`}

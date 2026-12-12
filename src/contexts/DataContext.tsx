@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import {
   collection,
   limit,
@@ -105,6 +105,7 @@ interface DataContextValue {
 const DataContext = createContext<DataContextValue | undefined>(undefined);
 
 function sortByCreatedDesc<T extends { createdAt?: unknown }>(rows: T[]): T[] {
+  if (rows.length <= 1) return rows;
   return [...rows].sort(
     (a, b) => timestampToDate(b.createdAt).getTime() - timestampToDate(a.createdAt).getTime()
   );
@@ -174,8 +175,13 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const canViewReports = hasPermission('reports.view');
   const canViewIntegrations = hasPermission('integrations.view');
 
+  const activeOrgId = userProfile?.organizationId || '';
+  const activeAccountStatus = userProfile?.accountStatus || '';
+  const activeRoleId = userRole?.roleId || '';
+  const branchIdsKey = (userProfile?.branchIds || []).join('|');
+
   useEffect(() => {
-    if (!authReady || !userProfile || userProfile.accountStatus !== 'active' || !userRole) {
+    if (!authReady || activeAccountStatus !== 'active' || !activeOrgId || !activeRoleId) {
       setRoles([]);
       setUsers([]);
       setInvitations([]);
@@ -219,16 +225,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setCustomReports([]);
       setWebhookEndpoints([]);
       setWebhookDeliveries([]);
+      setLoadingData(false);
       return;
     }
 
     setLoadingData(true);
-    const orgId = userProfile.organizationId;
-    const allowedBranches = new Set(userProfile.branchIds);
+    const orgId = activeOrgId;
+    const allowedBranches = new Set(branchIdsKey ? branchIdsKey.split('|') : []);
     const filterBranch = <T extends { branchId: string }>(rows: T[]) =>
       isSuperAdmin ? rows : rows.filter((r) => allowedBranches.has(r.branchId));
 
     const unsubs: Array<() => void> = [];
+    const finishLoading = () => {
+      setLoadingData((prev) => (prev ? false : prev));
+    };
     const safeSub = (
       colName: string,
       onData: (docs: unknown[]) => void,
@@ -244,11 +254,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           q,
           (snap) => {
             onData(snap.docs.map((d) => d.data()));
-            setLoadingData(false);
+            finishLoading();
           },
           (err) => {
             console.warn(`Listener warning on ${colName}:`, err.message);
-            setLoadingData(false);
+            finishLoading();
           }
         )
       );
@@ -396,8 +406,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     };
   }, [
     authReady,
-    userProfile,
-    userRole,
+    activeOrgId,
+    activeAccountStatus,
+    activeRoleId,
+    branchIdsKey,
     isSuperAdmin,
     canViewUsers,
     canViewAudit,
@@ -414,55 +426,103 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     canViewIntegrations,
   ]);
 
+  const contextValue = useMemo<DataContextValue>(
+    () => ({
+      roles,
+      users,
+      invitations,
+      categories,
+      unitsOfMeasure,
+      products,
+      branchInventory,
+      stockMovements,
+      stockConsumptions,
+      stockConversions,
+      stockBatches,
+      stocktakes,
+      sales,
+      customers,
+      customerCreditPayments,
+      suppliers,
+      purchases,
+      stockTransfers,
+      refunds,
+      cashSessions,
+      expenses,
+      auditLogs,
+      notifications,
+      dailySummaries,
+      accountingAccounts,
+      journalEntries,
+      bankReconciliations,
+      employees,
+      leaveRequests,
+      payrollRuns,
+      fixedAssets,
+      storefrontConfigs,
+      storefrontOrders,
+      crmLeads,
+      crmQuotes,
+      quotations,
+      giftCards,
+      promoCodes,
+      manufacturingBoms,
+      productionRuns,
+      customReports,
+      webhookEndpoints,
+      webhookDeliveries,
+      loadingData,
+    }),
+    [
+      roles,
+      users,
+      invitations,
+      categories,
+      unitsOfMeasure,
+      products,
+      branchInventory,
+      stockMovements,
+      stockConsumptions,
+      stockConversions,
+      stockBatches,
+      stocktakes,
+      sales,
+      customers,
+      customerCreditPayments,
+      suppliers,
+      purchases,
+      stockTransfers,
+      refunds,
+      cashSessions,
+      expenses,
+      auditLogs,
+      notifications,
+      dailySummaries,
+      accountingAccounts,
+      journalEntries,
+      bankReconciliations,
+      employees,
+      leaveRequests,
+      payrollRuns,
+      fixedAssets,
+      storefrontConfigs,
+      storefrontOrders,
+      crmLeads,
+      crmQuotes,
+      quotations,
+      giftCards,
+      promoCodes,
+      manufacturingBoms,
+      productionRuns,
+      customReports,
+      webhookEndpoints,
+      webhookDeliveries,
+      loadingData,
+    ]
+  );
+
   return (
-    <DataContext.Provider
-      value={{
-        roles,
-        users,
-        invitations,
-        categories,
-        unitsOfMeasure,
-        products,
-        branchInventory,
-        stockMovements,
-        stockConsumptions,
-        stockConversions,
-        stockBatches,
-        stocktakes,
-        sales,
-        customers,
-        customerCreditPayments,
-        suppliers,
-        purchases,
-        stockTransfers,
-        refunds,
-        cashSessions,
-        expenses,
-        auditLogs,
-        notifications,
-        dailySummaries,
-        accountingAccounts,
-        journalEntries,
-        bankReconciliations,
-        employees,
-        leaveRequests,
-        payrollRuns,
-        fixedAssets,
-        storefrontConfigs,
-        storefrontOrders,
-        crmLeads,
-        crmQuotes,
-        quotations,
-        giftCards,
-        promoCodes,
-        manufacturingBoms,
-        productionRuns,
-        customReports,
-        webhookEndpoints,
-        webhookDeliveries,
-        loadingData,
-      }}
-    >
+    <DataContext.Provider value={contextValue}>
       {children}
     </DataContext.Provider>
   );

@@ -57,10 +57,12 @@ export interface CategoryColorTheme {
   textClass: string;
   /** Soft gradient + border + color class for primary PageHeader icon badges */
   headerBadgeClass: string;
-  /** Crisp icon color class inside sidebar jewel-toned medallions */
+  /** Subtle category-tinted icon color when nav row is inactive */
   sidebarIconClass: string;
-  /** Jewel-toned gradient medallion surface behind sidebar icon */
+  /** Sleek translucent dark-glass container behind inactive sidebar icon */
   sidebarChipClass: string;
+  /** Luminous category medallion behind active sidebar icon */
+  sidebarActiveChipClass: string;
   /** Sidebar section header label tint */
   sidebarSectionClass: string;
   /** Category dot accent class next to sidebar section header */
@@ -74,92 +76,106 @@ export const CATEGORY_COLOR_MAP: Record<NavCategory, CategoryColorTheme> = {
     tone: 'blue',
     textClass: 'text-blue-600 dark:text-blue-400',
     headerBadgeClass:
-      'bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] border-[#1D4ED8]/60 text-white shadow-sm shadow-blue-600/25 dark:from-blue-600 dark:to-blue-800 dark:border-blue-500/40',
-    sidebarIconClass: 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.28)]',
+      'bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] border-[#1D4ED8]/60 text-white shadow-sm shadow-blue-600/20 dark:from-blue-600 dark:to-blue-800 dark:border-blue-500/40',
+    sidebarIconClass: 'text-sky-300/90 group-hover:text-sky-200',
     sidebarChipClass:
-      'bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] border border-blue-300/35 shadow-sm shadow-blue-950/60 group-hover:brightness-110',
-    sidebarSectionClass: 'text-sky-300/95',
-    sidebarSectionDotClass: 'bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.8)]',
+      'bg-white/[0.06] border border-white/[0.09] group-hover:bg-white/[0.11] group-hover:border-white/[0.16]',
+    sidebarActiveChipClass:
+      'bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] border border-blue-300/45 text-white shadow-sm shadow-blue-950/60',
+    sidebarSectionClass: 'text-sky-300/80',
+    sidebarSectionDotClass: 'bg-blue-400',
     sidebarActiveBarClass:
-      'bg-gradient-to-r from-[#2563EB]/40 via-[#1E3A5F]/85 to-[#162A47]/90 border border-blue-400/45 shadow-[0_6px_16px_-4px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.16)]',
+      'bg-gradient-to-r from-[#2563EB]/28 via-[#1D3B6E]/75 to-white/[0.04] border border-blue-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
   'Catalog & Stock': {
     tone: 'teal',
     textClass: 'text-teal-600 dark:text-teal-400',
     headerBadgeClass:
-      'bg-gradient-to-br from-[#0D9488] to-[#0F766E] border-[#0F766E]/60 text-white shadow-sm shadow-teal-600/25 dark:from-teal-600 dark:to-teal-800 dark:border-teal-500/40',
-    sidebarIconClass: 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.28)]',
+      'bg-gradient-to-br from-[#0D9488] to-[#0F766E] border-[#0F766E]/60 text-white shadow-sm shadow-teal-600/20 dark:from-teal-600 dark:to-teal-800 dark:border-teal-500/40',
+    sidebarIconClass: 'text-teal-300/90 group-hover:text-teal-200',
     sidebarChipClass:
-      'bg-gradient-to-br from-[#0D9488] to-[#0F766E] border border-teal-300/35 shadow-sm shadow-teal-950/60 group-hover:brightness-110',
-    sidebarSectionClass: 'text-teal-300/95',
-    sidebarSectionDotClass: 'bg-teal-400 shadow-[0_0_8px_rgba(45,212,191,0.8)]',
+      'bg-white/[0.06] border border-white/[0.09] group-hover:bg-white/[0.11] group-hover:border-white/[0.16]',
+    sidebarActiveChipClass:
+      'bg-gradient-to-br from-[#14B8A6] to-[#0F766E] border border-teal-300/45 text-white shadow-sm shadow-teal-950/60',
+    sidebarSectionClass: 'text-teal-300/80',
+    sidebarSectionDotClass: 'bg-teal-400',
     sidebarActiveBarClass:
-      'bg-gradient-to-r from-[#0D9488]/40 via-[#16384B]/85 to-[#13293F]/90 border border-teal-400/45 shadow-[0_6px_16px_-4px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.16)]',
+      'bg-gradient-to-r from-[#0D9488]/28 via-[#163B4D]/75 to-white/[0.04] border border-teal-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
   Transactions: {
     tone: 'emerald',
     textClass: 'text-emerald-600 dark:text-emerald-400',
     headerBadgeClass:
-      'bg-gradient-to-br from-[#16A34A] to-[#15803D] border-[#15803D]/60 text-white shadow-sm shadow-emerald-600/25 dark:from-emerald-600 dark:to-emerald-800 dark:border-emerald-500/40',
-    sidebarIconClass: 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.28)]',
+      'bg-gradient-to-br from-[#16A34A] to-[#15803D] border-[#15803D]/60 text-white shadow-sm shadow-emerald-600/20 dark:from-emerald-600 dark:to-emerald-800 dark:border-emerald-500/40',
+    sidebarIconClass: 'text-emerald-300/90 group-hover:text-emerald-200',
     sidebarChipClass:
-      'bg-gradient-to-br from-[#16A34A] to-[#15803D] border border-emerald-300/35 shadow-sm shadow-emerald-950/60 group-hover:brightness-110',
-    sidebarSectionClass: 'text-emerald-300/95',
-    sidebarSectionDotClass: 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]',
+      'bg-white/[0.06] border border-white/[0.09] group-hover:bg-white/[0.11] group-hover:border-white/[0.16]',
+    sidebarActiveChipClass:
+      'bg-gradient-to-br from-[#22C55E] to-[#15803D] border border-emerald-300/45 text-white shadow-sm shadow-emerald-950/60',
+    sidebarSectionClass: 'text-emerald-300/80',
+    sidebarSectionDotClass: 'bg-emerald-400',
     sidebarActiveBarClass:
-      'bg-gradient-to-r from-[#16A34A]/35 via-[#17393E]/85 to-[#13293D]/90 border border-emerald-400/45 shadow-[0_6px_16px_-4px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.16)]',
+      'bg-gradient-to-r from-[#16A34A]/26 via-[#163B40]/75 to-white/[0.04] border border-emerald-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
   'CRM & Production': {
     tone: 'amber',
     textClass: 'text-amber-600 dark:text-amber-400',
     headerBadgeClass:
-      'bg-gradient-to-br from-[#F59E0B] to-[#D97706] border-[#D97706]/60 text-white shadow-sm shadow-amber-500/25 dark:from-amber-500 dark:to-amber-700 dark:border-amber-400/40',
-    sidebarIconClass: 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.28)]',
+      'bg-gradient-to-br from-[#F59E0B] to-[#D97706] border-[#D97706]/60 text-white shadow-sm shadow-amber-500/20 dark:from-amber-500 dark:to-amber-700 dark:border-amber-400/40',
+    sidebarIconClass: 'text-amber-300/90 group-hover:text-amber-200',
     sidebarChipClass:
-      'bg-gradient-to-br from-[#F59E0B] to-[#D97706] border border-amber-200/40 shadow-sm shadow-amber-950/60 group-hover:brightness-110',
-    sidebarSectionClass: 'text-amber-300/95',
-    sidebarSectionDotClass: 'bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.8)]',
+      'bg-white/[0.06] border border-white/[0.09] group-hover:bg-white/[0.11] group-hover:border-white/[0.16]',
+    sidebarActiveChipClass:
+      'bg-gradient-to-br from-[#F59E0B] to-[#D97706] border border-amber-200/45 text-white shadow-sm shadow-amber-950/60',
+    sidebarSectionClass: 'text-amber-300/80',
+    sidebarSectionDotClass: 'bg-amber-400',
     sidebarActiveBarClass:
-      'bg-gradient-to-r from-[#D97706]/35 via-[#2C2F46]/85 to-[#152840]/90 border border-amber-400/45 shadow-[0_6px_16px_-4px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.16)]',
+      'bg-gradient-to-r from-[#D97706]/26 via-[#2E304A]/75 to-white/[0.04] border border-amber-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
   'Enterprise Suite': {
     tone: 'indigo',
     textClass: 'text-indigo-600 dark:text-indigo-400',
     headerBadgeClass:
-      'bg-gradient-to-br from-[#4F46E5] to-[#4338CA] border-[#4338CA]/60 text-white shadow-sm shadow-indigo-600/25 dark:from-indigo-600 dark:to-indigo-800 dark:border-indigo-500/40',
-    sidebarIconClass: 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.28)]',
+      'bg-gradient-to-br from-[#4F46E5] to-[#4338CA] border-[#4338CA]/60 text-white shadow-sm shadow-indigo-600/20 dark:from-indigo-600 dark:to-indigo-800 dark:border-indigo-500/40',
+    sidebarIconClass: 'text-indigo-300/90 group-hover:text-indigo-200',
     sidebarChipClass:
-      'bg-gradient-to-br from-[#4F46E5] to-[#4338CA] border border-indigo-300/35 shadow-sm shadow-indigo-950/60 group-hover:brightness-110',
-    sidebarSectionClass: 'text-indigo-300/95',
-    sidebarSectionDotClass: 'bg-indigo-400 shadow-[0_0_8px_rgba(129,140,248,0.8)]',
+      'bg-white/[0.06] border border-white/[0.09] group-hover:bg-white/[0.11] group-hover:border-white/[0.16]',
+    sidebarActiveChipClass:
+      'bg-gradient-to-br from-[#6366F1] to-[#4338CA] border border-indigo-300/45 text-white shadow-sm shadow-indigo-950/60',
+    sidebarSectionClass: 'text-indigo-300/80',
+    sidebarSectionDotClass: 'bg-indigo-400',
     sidebarActiveBarClass:
-      'bg-gradient-to-r from-[#4F46E5]/40 via-[#232F5B]/85 to-[#162745]/90 border border-indigo-400/45 shadow-[0_6px_16px_-4px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.16)]',
+      'bg-gradient-to-r from-[#4F46E5]/28 via-[#242F5C]/75 to-white/[0.04] border border-indigo-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
   Administration: {
     tone: 'violet',
     textClass: 'text-violet-600 dark:text-violet-400',
     headerBadgeClass:
-      'bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] border-[#6D28D9]/60 text-white shadow-sm shadow-violet-600/25 dark:from-violet-600 dark:to-violet-800 dark:border-violet-500/40',
-    sidebarIconClass: 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.28)]',
+      'bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] border-[#6D28D9]/60 text-white shadow-sm shadow-violet-600/20 dark:from-violet-600 dark:to-violet-800 dark:border-violet-500/40',
+    sidebarIconClass: 'text-violet-300/90 group-hover:text-violet-200',
     sidebarChipClass:
-      'bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] border border-violet-300/35 shadow-sm shadow-violet-950/60 group-hover:brightness-110',
-    sidebarSectionClass: 'text-violet-300/95',
-    sidebarSectionDotClass: 'bg-violet-400 shadow-[0_0_8px_rgba(167,139,250,0.8)]',
+      'bg-white/[0.06] border border-white/[0.09] group-hover:bg-white/[0.11] group-hover:border-white/[0.16]',
+    sidebarActiveChipClass:
+      'bg-gradient-to-br from-[#8B5CF6] to-[#6D28D9] border border-violet-300/45 text-white shadow-sm shadow-violet-950/60',
+    sidebarSectionClass: 'text-violet-300/80',
+    sidebarSectionDotClass: 'bg-violet-400',
     sidebarActiveBarClass:
-      'bg-gradient-to-r from-[#7C3AED]/38 via-[#292A56]/85 to-[#162643]/90 border border-violet-400/45 shadow-[0_6px_16px_-4px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.16)]',
+      'bg-gradient-to-r from-[#7C3AED]/28 via-[#292A56]/75 to-white/[0.04] border border-violet-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
   'Platform Owner': {
     tone: 'rose',
     textClass: 'text-rose-600 dark:text-rose-400',
     headerBadgeClass:
-      'bg-gradient-to-br from-[#DC2626] to-[#BE123C] border-[#BE123C]/60 text-white shadow-sm shadow-rose-600/25 dark:from-rose-600 dark:to-rose-800 dark:border-rose-500/40',
-    sidebarIconClass: 'text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.28)]',
+      'bg-gradient-to-br from-[#DC2626] to-[#BE123C] border-[#BE123C]/60 text-white shadow-sm shadow-rose-600/20 dark:from-rose-600 dark:to-rose-800 dark:border-rose-500/40',
+    sidebarIconClass: 'text-rose-300/90 group-hover:text-rose-200',
     sidebarChipClass:
-      'bg-gradient-to-br from-[#DC2626] to-[#BE123C] border border-rose-300/35 shadow-sm shadow-rose-950/60 group-hover:brightness-110',
-    sidebarSectionClass: 'text-rose-300/95',
-    sidebarSectionDotClass: 'bg-rose-400 shadow-[0_0_8px_rgba(251,113,133,0.8)]',
+      'bg-white/[0.06] border border-white/[0.09] group-hover:bg-white/[0.11] group-hover:border-white/[0.16]',
+    sidebarActiveChipClass:
+      'bg-gradient-to-br from-[#EF4444] to-[#BE123C] border border-rose-300/45 text-white shadow-sm shadow-rose-950/60',
+    sidebarSectionClass: 'text-rose-300/80',
+    sidebarSectionDotClass: 'bg-rose-400',
     sidebarActiveBarClass:
-      'bg-gradient-to-r from-[#DC2626]/38 via-[#36243E]/85 to-[#172642]/90 border border-rose-400/45 shadow-[0_6px_16px_-4px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.16)]',
+      'bg-gradient-to-r from-[#DC2626]/28 via-[#36243E]/75 to-white/[0.04] border border-rose-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
 };
 

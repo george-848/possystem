@@ -139,9 +139,13 @@ export async function verifyTenantMembershipServer(
 }
 
 let plansSeededPromise: Promise<void> | null = null;
+let cachedPlans: { data: SubscriptionPlan[]; expiresAt: number } | null = null;
 
 export async function ensureDefaultPlansSeeded(): Promise<SubscriptionPlan[]> {
   if (!adminDb) return DEFAULT_SAAS_PLANS;
+  if (cachedPlans && Date.now() < cachedPlans.expiresAt) {
+    return cachedPlans.data;
+  }
 
   const plansCol = adminDb.collection('plans');
   const existingSnap = await plansCol.get();
@@ -199,7 +203,9 @@ export async function ensureDefaultPlansSeeded(): Promise<SubscriptionPlan[]> {
     await batch.commit();
   }
 
-  return mergePlansWithDefaults(loaded);
+  const merged = mergePlansWithDefaults(loaded);
+  cachedPlans = { data: merged, expiresAt: Date.now() + 5 * 60_000 };
+  return merged;
 }
 
 export async function computeLiveTenantUsage(tenantId: string): Promise<UsageTracking> {
@@ -254,7 +260,7 @@ export async function computeLiveTenantUsage(tenantId: string): Promise<UsageTra
     productCount: productsSnap.size,
   };
 
-  await adminDb
+  void adminDb
     .collection('usageTracking')
     .doc(tenantId)
     .set(
@@ -263,7 +269,8 @@ export async function computeLiveTenantUsage(tenantId: string): Promise<UsageTra
         updatedAt: FieldValue.serverTimestamp(),
       },
       { merge: true }
-    );
+    )
+    .catch(() => {});
 
   return usage;
 }

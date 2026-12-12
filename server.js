@@ -63,13 +63,48 @@ function getDeploymentRuntimeConfig() {
     emailConfigured: Boolean(process.env.RESEND_API_KEY?.trim())
   };
 }
+var adminFirestoreUnavailableUntil = 0;
 function isAdminFirestorePermissionError(err) {
   if (!err || typeof err !== "object") return false;
   const anyErr = err;
   const code = anyErr.code;
   const message = String(anyErr.message || "").toLowerCase();
   const details = String(anyErr.details || "").toLowerCase();
-  return code === 7 || code === "permission-denied" || code === "PERMISSION_DENIED" || message.includes("permission_denied") || message.includes("missing or insufficient permissions") || details.includes("permission_denied");
+  return code === 7 || code === 4 || code === 14 || code === 16 || code === "permission-denied" || code === "PERMISSION_DENIED" || code === "DEADLINE_EXCEEDED" || code === "UNAVAILABLE" || code === "UNAUTHENTICATED" || code === "admin_sdk_iam_required" || message.includes("permission_denied") || message.includes("missing or insufficient permissions") || message.includes("could not load the default credentials") || message.includes("deadline exceeded") || message.includes("admin firestore timeout") || details.includes("permission_denied");
+}
+function markAdminFirestoreUnavailable(ttlMs = 5 * 6e4) {
+  adminFirestoreUnavailableUntil = Date.now() + ttlMs;
+}
+function isAdminFirestoreUnavailable() {
+  return !adminDb || Date.now() < adminFirestoreUnavailableUntil;
+}
+async function withAdminTimeout(operation, timeoutMs = 2500) {
+  if (isAdminFirestoreUnavailable()) {
+    const err = new Error("Server Firestore IAM access is unavailable.");
+    err.code = "admin_sdk_iam_required";
+    throw err;
+  }
+  let timer = null;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise((_resolve, reject) => {
+        timer = setTimeout(() => {
+          markAdminFirestoreUnavailable();
+          const err = new Error("Admin Firestore timeout exceeded.");
+          err.code = "admin_sdk_iam_required";
+          reject(err);
+        }, timeoutMs);
+      })
+    ]);
+  } catch (err) {
+    if (isAdminFirestorePermissionError(err)) {
+      markAdminFirestoreUnavailable();
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 // server/services/entitlementServer.ts
@@ -798,8 +833,12 @@ async function verifyTenantMembershipServer(uid, requestedTenantId) {
   };
 }
 var plansSeededPromise = null;
+var cachedPlans = null;
 async function ensureDefaultPlansSeeded() {
   if (!adminDb) return DEFAULT_SAAS_PLANS;
+  if (cachedPlans && Date.now() < cachedPlans.expiresAt) {
+    return cachedPlans.data;
+  }
   const plansCol = adminDb.collection("plans");
   const existingSnap = await plansCol.get();
   if (existingSnap.empty) {
@@ -850,7 +889,9 @@ async function ensureDefaultPlansSeeded() {
     }
     await batch.commit();
   }
-  return mergePlansWithDefaults(loaded);
+  const merged = mergePlansWithDefaults(loaded);
+  cachedPlans = { data: merged, expiresAt: Date.now() + 5 * 6e4 };
+  return merged;
 }
 async function computeLiveTenantUsage(tenantId) {
   if (!adminDb) {
@@ -879,13 +920,14 @@ async function computeLiveTenantUsage(tenantId) {
     staffCount: activeStaffUids.size,
     productCount: productsSnap.size
   };
-  await adminDb.collection("usageTracking").doc(tenantId).set(
+  void adminDb.collection("usageTracking").doc(tenantId).set(
     {
       ...usage,
       updatedAt: FieldValue.serverTimestamp()
     },
     { merge: true }
-  );
+  ).catch(() => {
+  });
   return usage;
 }
 async function ensureLegacyTenantShadow(tenantId) {
@@ -1153,11 +1195,23 @@ function requireTenantAccess(options) {
       res.status(401).json({ error: "Authentication required.", requestId: req.requestId });
       return;
     }
+    if (isAdminFirestoreUnavailable()) {
+      if (options?.allowStarterFallback) {
+        next();
+        return;
+      }
+      res.status(503).json({
+        error: "Server-side Firestore IAM access is not enabled on this project yet. Grant roles/datastore.user to enable server enforcement.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
     const requestedTenantId = extractRequestedTenantId(req);
     try {
-      const membership = await verifyTenantMembershipServer(
-        req.authUser.uid,
-        requestedTenantId
+      const membership = await withAdminTimeout(
+        verifyTenantMembershipServer(req.authUser.uid, requestedTenantId),
+        2500
       );
       if (options?.permission && !membership.isOrgSuperAdmin && !membership.permissions.has(options.permission)) {
         res.status(403).json({
@@ -1219,7 +1273,10 @@ function requireFeature(featureKey, options) {
       return;
     }
     try {
-      const check = await enforceFeatureAccessServer(tenantId, featureKey);
+      const check = await withAdminTimeout(
+        enforceFeatureAccessServer(tenantId, featureKey),
+        2500
+      );
       if (!check.allowed) {
         res.status(check.statusCode).json({
           error: check.reason || `Feature ${featureKey} is not enabled on your plan.`,
@@ -1253,7 +1310,10 @@ function requireQuotaAvailable(resourceKey) {
       return;
     }
     try {
-      const check = await enforceQuotaServer(tenantId, resourceKey, 1);
+      const check = await withAdminTimeout(
+        enforceQuotaServer(tenantId, resourceKey, 1),
+        2500
+      );
       if (!check.allowed) {
         res.status(check.statusCode).json({
           error: check.reason || `Plan quota limit reached for ${resourceKey}.`,
@@ -1303,7 +1363,10 @@ async function requirePlatformAdmin(req, res, next) {
     return;
   }
   try {
-    const snap = await adminDb.collection("platformAdmins").doc(req.authUser.uid).get();
+    const snap = await withAdminTimeout(
+      adminDb.collection("platformAdmins").doc(req.authUser.uid).get(),
+      2500
+    );
     if (snap.exists) {
       const admin = snap.data();
       if (admin.isActive) {
@@ -4528,7 +4591,7 @@ saasRouter.post(
       });
       return;
     }
-    if (!adminDb || !req.authUser) {
+    if (!adminDb || !req.authUser || isAdminFirestoreUnavailable()) {
       res.status(503).json({
         error: "Server database access is unavailable.",
         code: "admin_sdk_iam_required",
@@ -4549,27 +4612,36 @@ saasRouter.post(
     const authEmailLower = (req.authUser.email || "").trim().toLowerCase();
     const ownerEmail = input.email?.trim() || req.authUser.email || "";
     try {
+      const [paSnap, existingUserSnap] = await withAdminTimeout(
+        Promise.all([
+          !isConfiguredPlatformAdminEmail(req.authUser.email) && req.authUser.emailVerified ? adminDb.collection("platformAdmins").doc(uid).get() : Promise.resolve(null),
+          adminDb.collection("users").doc(uid).get()
+        ]),
+        2500
+      );
       let isPlatformAdminCaller = req.authUser.emailVerified && isConfiguredPlatformAdminEmail(req.authUser.email);
-      if (!isPlatformAdminCaller && req.authUser.emailVerified) {
-        const paSnap = await adminDb.collection("platformAdmins").doc(uid).get();
-        if (paSnap.exists && paSnap.data()?.isActive === true) {
-          isPlatformAdminCaller = true;
-        }
+      if (!isPlatformAdminCaller && paSnap?.exists && paSnap.data()?.isActive === true) {
+        isPlatformAdminCaller = true;
       }
       if (!isPlatformAdminCaller) {
-        const existingUserSnap = await adminDb.collection("users").doc(uid).get();
         if (existingUserSnap.exists) {
           const userData = existingUserSnap.data();
           let isAuthorizedOwner = false;
           if (userData.accountStatus === "active" && userData.roleId) {
-            const roleSnap = await adminDb.collection("roles").doc(userData.roleId).get();
+            const roleSnap = await withAdminTimeout(
+              adminDb.collection("roles").doc(userData.roleId).get(),
+              2500
+            );
             const roleData = roleSnap.exists ? roleSnap.data() : null;
             if (roleData?.scope === "organization" && roleData.isActive === true) {
               isAuthorizedOwner = true;
             }
           }
           if (!isAuthorizedOwner) {
-            const ownerMemberships = await adminDb.collection("tenantMemberships").where("uid", "==", uid).where("status", "==", "active").where("isOwner", "==", true).limit(1).get();
+            const ownerMemberships = await withAdminTimeout(
+              adminDb.collection("tenantMemberships").where("uid", "==", uid).where("status", "==", "active").where("isOwner", "==", true).limit(1).get(),
+              2500
+            );
             if (!ownerMemberships.empty) {
               isAuthorizedOwner = true;
             }
@@ -4582,7 +4654,10 @@ saasRouter.post(
             return;
           }
         } else if (authEmailLower) {
-          const pendingInvites = await adminDb.collection("invitations").where("email", "==", authEmailLower).where("status", "==", "pending").limit(1).get();
+          const pendingInvites = await withAdminTimeout(
+            adminDb.collection("invitations").where("email", "==", authEmailLower).where("status", "==", "pending").limit(1).get(),
+            2500
+          );
           if (!pendingInvites.empty) {
             res.status(403).json({
               error: "Invited staff accounts cannot create a separate business. Accept your staff invitation to continue.",
@@ -4818,8 +4893,8 @@ saasRouter.post(
         details: `Registered tenant "${input.businessName}" on ${selectedPlan.name} (${trialDays}-day trial)`,
         createdAt: FieldValue5.serverTimestamp()
       });
-      await batch.commit();
-      await writePlatformAuditLog({
+      await withAdminTimeout(batch.commit(), 4e3);
+      void writePlatformAuditLog({
         actorUid: uid,
         actorEmail: ownerEmail,
         targetTenantId: organizationId,
@@ -4827,6 +4902,7 @@ saasRouter.post(
         resourceType: "tenant",
         resourceId: organizationId,
         details: `New tenant "${input.businessName}" registered with ${selectedPlan.name} trial.`
+      }).catch(() => {
       });
       res.status(201).json({
         tenantId: organizationId,

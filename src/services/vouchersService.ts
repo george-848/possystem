@@ -124,7 +124,7 @@ export async function createPromoCode(params: {
       })
     );
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'promo.create',
       resourceType: 'promoCode',
@@ -149,7 +149,7 @@ export async function togglePromoCodeStatus(params: {
       status: params.status,
       updatedAt: serverTimestamp(),
     });
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'promo.status',
       resourceType: 'promoCode',
@@ -184,7 +184,7 @@ export async function deleteInactivePromoCode(params: {
 
   try {
     await deleteDoc(promoRef);
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'promo.delete',
       resourceType: 'promoCode',
@@ -268,7 +268,7 @@ export async function issueGiftCard(params: {
       })
     );
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'giftCard.issue',
@@ -310,7 +310,7 @@ export async function topUpGiftCard(params: {
       });
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'giftCard.topup',
       resourceType: 'giftCard',
@@ -335,7 +335,7 @@ export async function updateGiftCardStatus(params: {
       status: params.status,
       updatedAt: serverTimestamp(),
     });
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'giftCard.status',
       resourceType: 'giftCard',
@@ -370,7 +370,7 @@ export async function deleteArchivedGiftCard(params: {
 
   try {
     await deleteDoc(gcRef);
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'giftCard.delete',
       resourceType: 'giftCard',
@@ -521,7 +521,7 @@ export async function createQuotation(params: {
       })
     );
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organization.organizationId,
       branchId: params.branchId,
       action: 'quotation.create',
@@ -548,7 +548,7 @@ export async function updateQuotationStatus(params: {
       status: params.status,
       updatedAt: serverTimestamp(),
     });
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'quotation.status',

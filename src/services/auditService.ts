@@ -36,6 +36,16 @@ export class ApiRequestError extends Error {
   }
 }
 
+let backendIamUnavailableUntil = 0;
+
+export function markBackendIamUnavailable(ttlMs = 5 * 60_000): void {
+  backendIamUnavailableUntil = Date.now() + ttlMs;
+}
+
+export function isBackendIamUnavailable(): boolean {
+  return Date.now() < backendIamUnavailableUntil;
+}
+
 export function isBackendFallbackError(err: unknown): boolean {
   if (err instanceof ApiRequestError) {
     if (err.isFallbackEligible) return true;
@@ -53,23 +63,58 @@ export function isBackendFallbackError(err: unknown): boolean {
     msg.includes('IAM') ||
     msg.includes('admin_sdk_iam_required') ||
     msg.includes('Unexpected response content type') ||
-    msg.includes('Failed to fetch')
+    msg.includes('Failed to fetch') ||
+    msg.includes('timed out')
   );
 }
 
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit = {}
+  options: RequestInit & { timeoutMs?: number } = {}
 ): Promise<T> {
+  const { timeoutMs = 7000, signal: callerSignal, ...fetchOptions } = options;
   const token = await auth.currentUser?.getIdToken();
-  const res = await fetch(path, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(options.headers || {}),
-    },
-  });
+  const controller = new AbortController();
+  let timedOut = false;
+
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort();
+    } else {
+      callerSignal.addEventListener('abort', onCallerAbort, { once: true });
+    }
+  }
+
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      ...fetchOptions,
+      signal: controller.signal,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(fetchOptions.headers || {}),
+      },
+    });
+  } catch (err) {
+    if (timedOut) {
+      throw new ApiRequestError(`Request timed out after ${timeoutMs}ms (${path})`, {
+        status: 504,
+        isFallbackEligible: true,
+      });
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    callerSignal?.removeEventListener('abort', onCallerAbort);
+  }
+
   const contentType = res.headers.get('content-type') || '';
   if (!res.ok) {
     const errBody = contentType.includes('application/json')
@@ -86,6 +131,9 @@ export async function apiRequest<T>(
       res.status === 405 ||
       code === 'admin_sdk_iam_required' ||
       (!contentType.includes('application/json') && res.status >= 400 && res.status !== 401 && res.status !== 403);
+    if (res.status === 503 || code === 'admin_sdk_iam_required') {
+      markBackendIamUnavailable();
+    }
     throw new ApiRequestError(errBody.error || `API request failed (${res.status})`, {
       status: res.status,
       code,
@@ -98,6 +146,7 @@ export async function apiRequest<T>(
   if (contentType.includes('text/csv') || contentType.includes('text/plain')) {
     return (await res.text()) as unknown as T;
   }
+  markBackendIamUnavailable();
   throw new ApiRequestError(
     `Unexpected response content type (${contentType || 'unknown'}) from ${path}`,
     {

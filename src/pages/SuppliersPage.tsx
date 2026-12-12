@@ -274,44 +274,46 @@ export default function SuppliersPage() {
         />
       </div>
 
-      {/* AP Aging 4-Bucket Strip */}
-      <div className="api-glass-card p-3.5 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-white">
-            <Clock className="w-4 h-4 text-[#F59E0B]" />
-            <span>Accounts Payable Aging</span>
+      {/* AP Aging 4-Bucket Strip (only shown when open payables exist) */}
+      {apAging.totals.totalMinor > 0 && (
+        <div className="api-glass-card p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-white">
+              <Clock className="w-4 h-4 text-[#F59E0B]" />
+              <span>Accounts Payable Aging</span>
+            </div>
+            <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+              {apAging.rows.length} vendor(s) with open balance · Oldest: {apAging.totals.oldestDays}d
+            </span>
           </div>
-          <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
-            {apAging.rows.length} vendor(s) with open balance · Oldest: {apAging.totals.oldestDays}d
-          </span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
+              <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">0–30 Days</p>
+              <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                {formatMoney(apAging.totals.current0To30Minor, currency)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
+              <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">31–60 Days</p>
+              <p className="text-sm font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
+                {formatMoney(apAging.totals.days31To60Minor, currency)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
+              <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">61–90 Days</p>
+              <p className="text-sm font-bold font-mono tabular-nums text-orange-700 dark:text-orange-400 mt-0.5">
+                {formatMoney(apAging.totals.days61To90Minor, currency)}
+              </p>
+            </div>
+            <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2">
+              <p className="text-[11px] font-medium text-rose-800 dark:text-rose-200">90+ Days</p>
+              <p className="text-sm font-bold font-mono tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
+                {formatMoney(apAging.totals.days90PlusMinor, currency)}
+              </p>
+            </div>
+          </div>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-          <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
-            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">0–30 Days</p>
-            <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
-              {formatMoney(apAging.totals.current0To30Minor, currency)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
-            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">31–60 Days</p>
-            <p className="text-sm font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
-              {formatMoney(apAging.totals.days31To60Minor, currency)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
-            <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">61–90 Days</p>
-            <p className="text-sm font-bold font-mono tabular-nums text-orange-700 dark:text-orange-400 mt-0.5">
-              {formatMoney(apAging.totals.days61To90Minor, currency)}
-            </p>
-          </div>
-          <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2">
-            <p className="text-[11px] font-medium text-rose-800 dark:text-rose-200">90+ Days</p>
-            <p className="text-sm font-bold font-mono tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
-              {formatMoney(apAging.totals.days90PlusMinor, currency)}
-            </p>
-          </div>
-        </div>
-      </div>
+      )}
 
       {/* Filters */}
       <div className="api-glass-card p-3.5 flex flex-col sm:flex-row gap-2.5">

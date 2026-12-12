@@ -1,6 +1,7 @@
 import {
   deleteField,
   doc,
+  getDoc,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -83,7 +84,24 @@ export async function updateOrganization(
       ...cleanOptional(sanitizedUpdates),
       updatedAt: serverTimestamp(),
     });
-    await recordAuditLog({
+    if (typeof updates.businessName === 'string' && updates.businessName.trim().length >= 2) {
+      const nextName = updates.businessName.trim().slice(0, 160);
+      void (async () => {
+        try {
+          const tenantRef = doc(db, 'tenants', organizationId);
+          const tenantSnap = await getDoc(tenantRef);
+          if (tenantSnap.exists()) {
+            await updateDoc(tenantRef, {
+              businessName: nextName,
+              updatedAt: serverTimestamp(),
+            });
+          }
+        } catch {
+          // Ignore if tenant record is managed separately or absent on legacy workspaces
+        }
+      })();
+    }
+    void recordAuditLog({
       organizationId,
       action: 'organization.update',
       resourceType: 'organization',
@@ -199,7 +217,7 @@ export async function updateSystemSettings(
       ...cleanOptional(payload),
       updatedAt: serverTimestamp(),
     });
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'settings.update',
       resourceType: 'systemSettings',
@@ -253,7 +271,7 @@ export async function createBranch(
         updatedAt: serverTimestamp(),
       })
     );
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       branchId,
       action: 'branch.create',
@@ -316,7 +334,7 @@ export async function updateBranch(
       ...cleanOptional(normalizedUpdates),
       updatedAt: serverTimestamp(),
     });
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       branchId,
       action: 'branch.update',

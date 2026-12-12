@@ -11,6 +11,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { allocateLandedCostMinor } from '../lib/inventoryForecast';
@@ -89,7 +90,7 @@ export async function createCustomer(
         updatedAt: serverTimestamp(),
       })
     );
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       branchId,
       action: 'customer.create',
@@ -126,7 +127,7 @@ export async function updateCustomer(
       creditLimitMinor: Math.max(0, Math.round(updates.creditLimitMinor || 0)),
       updatedAt: serverTimestamp(),
     });
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'customer.update',
       resourceType: 'customer',
@@ -228,7 +229,7 @@ export async function recordCustomerCreditPayment(params: {
       }
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'customer.credit_payment',
@@ -280,7 +281,7 @@ export async function createSupplier(
         updatedAt: serverTimestamp(),
       })
     );
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'supplier.create',
       resourceType: 'supplier',
@@ -334,7 +335,7 @@ export async function updateSupplier(
 
   try {
     await updateDoc(doc(db, 'suppliers', supplierId), cleanOptional(payload));
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'supplier.update',
       resourceType: 'supplier',
@@ -386,7 +387,7 @@ export async function deleteInactiveSupplier(params: {
 
   try {
     await deleteDoc(supRef);
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'supplier.delete',
       resourceType: 'supplier',
@@ -453,7 +454,8 @@ export async function createPurchaseOrder(params: {
   const totalMinor = Math.max(0, subtotalMinor - discountMinor + taxMinor);
 
   try {
-    await setDoc(
+    const batch = writeBatch(db);
+    batch.set(
       doc(db, 'purchases', purchaseId),
       cleanOptional({
         purchaseId,
@@ -483,7 +485,7 @@ export async function createPurchaseOrder(params: {
       const qty = roundStockQty(i.quantity);
       const baseQty = convertToBaseQty(qty, factor);
       const lineTotalMinor = Math.max(0, Math.round(qty * i.unitCostMinor) - i.discountMinor + i.taxMinor);
-      await setDoc(
+      batch.set(
         doc(db, 'purchases', purchaseId, 'items', itemId),
         cleanOptional({
           itemId,
@@ -506,7 +508,9 @@ export async function createPurchaseOrder(params: {
       );
     }
 
-    await recordAuditLog({
+    await batch.commit();
+
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'purchase.create',
@@ -571,7 +575,7 @@ export async function updatePurchaseWorkflow(params: {
         updates.paidMinor = Math.max(0, Math.round(params.paidMinor));
       }
       await updateDoc(doc(db, 'purchases', params.purchaseId), updates);
-      await recordAuditLog({
+      void recordAuditLog({
         organizationId: params.organizationId,
         branchId: params.branchId,
         action: `purchase.${params.action}`,
@@ -777,7 +781,7 @@ export async function updatePurchaseWorkflow(params: {
       });
     });
 
-    await createNotification({
+    void createNotification({
       organizationId: params.organizationId,
       branchId: params.branchId,
       type: 'purchase_completed',
@@ -791,7 +795,7 @@ export async function updatePurchaseWorkflow(params: {
           : `Purchase order ${params.purchaseId} partially received; remaining items stay on backorder.`,
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'purchase.receive',
@@ -855,7 +859,8 @@ export async function createStockTransfer(params: {
   const eta = params.estimatedArrival?.trim().slice(0, 64) || undefined;
 
   try {
-    await setDoc(
+    const batch = writeBatch(db);
+    batch.set(
       doc(db, 'stockTransfers', transferId),
       cleanOptional({
         transferId,
@@ -878,7 +883,7 @@ export async function createStockTransfer(params: {
 
     for (const item of params.items) {
       const itemId = makeId('tri');
-      await setDoc(
+      batch.set(
         doc(db, 'stockTransfers', transferId, 'items', itemId),
         cleanOptional({
           itemId,
@@ -901,9 +906,11 @@ export async function createStockTransfer(params: {
       );
     }
 
+    await batch.commit();
+
     const routeDesc = `${sourceLoc ? `${params.sourceBranchId} (${sourceLoc})` : params.sourceBranchId} -> ${destLoc ? `${params.destinationBranchId} (${destLoc})` : params.destinationBranchId}`;
 
-    await createNotification({
+    void createNotification({
       organizationId: params.organizationId,
       branchId: params.destinationBranchId,
       type: 'stock_transfer',
@@ -911,7 +918,7 @@ export async function createStockTransfer(params: {
       message: `Transfer request created: ${routeDesc}.`,
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.sourceBranchId,
       action: 'transfer.create',
@@ -981,7 +988,7 @@ export async function transitionStockTransfer(params: {
         updates.approvedBy = currentUser.uid;
       }
       await updateDoc(doc(db, 'stockTransfers', params.transferId), updates);
-      await recordAuditLog({
+      void recordAuditLog({
         organizationId: params.organizationId,
         action: `transfer.${params.action}`,
         resourceType: 'stockTransfer',
@@ -1006,7 +1013,7 @@ export async function transitionStockTransfer(params: {
         updatedAt: serverTimestamp(),
       });
       await updateDoc(doc(db, 'stockTransfers', params.transferId), updates);
-      await recordAuditLog({
+      void recordAuditLog({
         organizationId: params.organizationId,
         action: 'transfer.location_update',
         resourceType: 'stockTransfer',
@@ -1403,7 +1410,7 @@ export async function transitionStockTransfer(params: {
                   units: Array.isArray(sourceProdData?.units) ? sourceProdData.units : undefined,
                   packUnit: trimOpt(sourceProdData?.packUnit, 40),
                   unitsPerPack,
-                  imageUrl: trimOpt(sourceProdData?.imageUrl, 1000),
+                  imageUrl: trimOpt(sourceProdData?.imageUrl, 65536),
                   costPriceMinor: Math.max(0, Math.round(Number(sourceProdData?.costPriceMinor ?? 0))),
                   sellingPriceMinor: Math.max(
                     0,
@@ -1531,7 +1538,7 @@ export async function transitionStockTransfer(params: {
       }
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: `transfer.${params.action}`,
       resourceType: 'stockTransfer',
@@ -1582,7 +1589,7 @@ export async function openCashSession(params: {
         updatedAt: serverTimestamp(),
       })
     );
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'cashSession.open',
@@ -1702,7 +1709,7 @@ export async function closeCashSession(params: {
     });
 
     if (diff !== 0) {
-      await createNotification({
+      void createNotification({
         organizationId: params.organizationId,
         branchId: params.branchId,
         type: 'cash_discrepancy',
@@ -1711,7 +1718,7 @@ export async function closeCashSession(params: {
       });
     }
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'cashSession.close',
@@ -1740,7 +1747,7 @@ export async function approveCashSession(
       approvedBy: currentUser.uid,
       updatedAt: serverTimestamp(),
     });
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       branchId,
       action: 'cashSession.approve',
@@ -1793,7 +1800,7 @@ export async function reopenCashSession(params: {
       });
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'cashSession.reopen',
@@ -1853,7 +1860,7 @@ export async function updateCashSessionOpeningBalance(params: {
       });
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'cashSession.editOpening',
@@ -2009,7 +2016,7 @@ export async function createExpense(params: {
       }
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: shouldAutoApprove ? 'expense.create_approved' : 'expense.create',
@@ -2148,7 +2155,7 @@ export async function decideExpense(params: {
       }
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: `expense.${params.decision}`,

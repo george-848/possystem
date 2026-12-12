@@ -8,7 +8,9 @@ import {
   adminDb,
   getDeploymentRuntimeConfig,
   isAdminFirestorePermissionError,
+  isAdminFirestoreUnavailable,
   isConfiguredPlatformAdminEmail,
+  withAdminTimeout,
 } from '../lib/firebaseAdmin.ts';
 import {
   type AuthenticatedRequest,
@@ -60,7 +62,7 @@ saasRouter.post(
       return;
     }
 
-    if (!adminDb || !req.authUser) {
+    if (!adminDb || !req.authUser || isAdminFirestoreUnavailable()) {
       res.status(503).json({
         error: 'Server database access is unavailable.',
         code: 'admin_sdk_iam_required',
@@ -86,17 +88,23 @@ saasRouter.post(
     // Enforce authorization: only Business Owners (Super Admins), Platform Admins,
     // or brand-new unprovisioned accounts without pending staff invitations may create a new business.
     try {
+      const [paSnap, existingUserSnap] = await withAdminTimeout(
+        Promise.all([
+          !isConfiguredPlatformAdminEmail(req.authUser.email) && req.authUser.emailVerified
+            ? adminDb.collection('platformAdmins').doc(uid).get()
+            : Promise.resolve(null),
+          adminDb.collection('users').doc(uid).get(),
+        ]),
+        2500
+      );
+
       let isPlatformAdminCaller =
         req.authUser.emailVerified && isConfiguredPlatformAdminEmail(req.authUser.email);
-      if (!isPlatformAdminCaller && req.authUser.emailVerified) {
-        const paSnap = await adminDb.collection('platformAdmins').doc(uid).get();
-        if (paSnap.exists && (paSnap.data() as { isActive?: boolean })?.isActive === true) {
-          isPlatformAdminCaller = true;
-        }
+      if (!isPlatformAdminCaller && paSnap?.exists && (paSnap.data() as { isActive?: boolean })?.isActive === true) {
+        isPlatformAdminCaller = true;
       }
 
       if (!isPlatformAdminCaller) {
-        const existingUserSnap = await adminDb.collection('users').doc(uid).get();
         if (existingUserSnap.exists) {
           const userData = existingUserSnap.data() as {
             roleId?: string;
@@ -104,7 +112,10 @@ saasRouter.post(
           };
           let isAuthorizedOwner = false;
           if (userData.accountStatus === 'active' && userData.roleId) {
-            const roleSnap = await adminDb.collection('roles').doc(userData.roleId).get();
+            const roleSnap = await withAdminTimeout(
+              adminDb.collection('roles').doc(userData.roleId).get(),
+              2500
+            );
             const roleData = roleSnap.exists
               ? (roleSnap.data() as { scope?: string; isActive?: boolean })
               : null;
@@ -113,13 +124,16 @@ saasRouter.post(
             }
           }
           if (!isAuthorizedOwner) {
-            const ownerMemberships = await adminDb
-              .collection('tenantMemberships')
-              .where('uid', '==', uid)
-              .where('status', '==', 'active')
-              .where('isOwner', '==', true)
-              .limit(1)
-              .get();
+            const ownerMemberships = await withAdminTimeout(
+              adminDb
+                .collection('tenantMemberships')
+                .where('uid', '==', uid)
+                .where('status', '==', 'active')
+                .where('isOwner', '==', true)
+                .limit(1)
+                .get(),
+              2500
+            );
             if (!ownerMemberships.empty) {
               isAuthorizedOwner = true;
             }
@@ -133,12 +147,15 @@ saasRouter.post(
             return;
           }
         } else if (authEmailLower) {
-          const pendingInvites = await adminDb
-            .collection('invitations')
-            .where('email', '==', authEmailLower)
-            .where('status', '==', 'pending')
-            .limit(1)
-            .get();
+          const pendingInvites = await withAdminTimeout(
+            adminDb
+              .collection('invitations')
+              .where('email', '==', authEmailLower)
+              .where('status', '==', 'pending')
+              .limit(1)
+              .get(),
+            2500
+          );
           if (!pendingInvites.empty) {
             res.status(403).json({
               error:
@@ -408,9 +425,9 @@ saasRouter.post(
         createdAt: FieldValue.serverTimestamp(),
       });
 
-      await batch.commit();
+      await withAdminTimeout(batch.commit(), 4000);
 
-      await writePlatformAuditLog({
+      void writePlatformAuditLog({
         actorUid: uid,
         actorEmail: ownerEmail,
         targetTenantId: organizationId,
@@ -418,7 +435,7 @@ saasRouter.post(
         resourceType: 'tenant',
         resourceId: organizationId,
         details: `New tenant "${input.businessName}" registered with ${selectedPlan.name} trial.`,
-      });
+      }).catch(() => {});
 
       res.status(201).json({
         tenantId: organizationId,

@@ -50,7 +50,7 @@ export async function createRole(
         updatedAt: serverTimestamp(),
       })
     );
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'role.create',
       resourceType: 'role',
@@ -81,7 +81,7 @@ export async function updateRole(
   }
   try {
     await updateDoc(doc(db, 'roles', roleId), sanitizedUpdates);
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'role.permissions_update',
       resourceType: 'role',
@@ -100,7 +100,7 @@ export async function deleteUnusedRole(
   const path = `roles/${roleId}`;
   try {
     await deleteDoc(doc(db, 'roles', roleId));
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'role.delete',
       resourceType: 'role',
@@ -150,14 +150,14 @@ export async function createInvitation(
         updatedAt: serverTimestamp(),
       })
     );
-    await createNotification({
+    void createNotification({
       organizationId,
       branchId: data.defaultBranchId,
       type: 'invitation',
       title: 'Staff Invitation Issued',
       message: `Invitation sent to ${data.fullName} (${data.email}).`,
     });
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       branchId: data.defaultBranchId,
       action: 'user.invite',
@@ -181,7 +181,7 @@ export async function revokeInvitation(
       status: 'revoked',
       updatedAt: serverTimestamp(),
     });
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'user.invitation_revoke',
       resourceType: 'invitation',
@@ -250,7 +250,7 @@ export async function claimInvitationForCurrentUser(
       });
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: invitation.organizationId,
       branchId: invitation.defaultBranchId,
       action: 'user.invitation_accepted',
@@ -352,23 +352,21 @@ export async function createStaffUserManually(
     },
   });
 
-  await Promise.allSettled([
-    createNotification({
-      organizationId,
-      branchId: defaultBranchId,
-      type: 'invitation',
-      title: 'Staff Account Created',
-      message: `Manual account provisioned for ${cleanName} (${cleanEmail}).`,
-    }),
-    recordAuditLog({
-      organizationId,
-      branchId: defaultBranchId,
-      action: 'user.create',
-      resourceType: 'user',
-      resourceId: uid,
-      details: `Created staff account for ${cleanEmail} with role ${data.roleId} (${status}) for branches [${data.branchIds.join(', ')}]`,
-    }),
-  ]);
+  void createNotification({
+    organizationId,
+    branchId: defaultBranchId,
+    type: 'invitation',
+    title: 'Staff Account Created',
+    message: `Manual account provisioned for ${cleanName} (${cleanEmail}).`,
+  });
+  void recordAuditLog({
+    organizationId,
+    branchId: defaultBranchId,
+    action: 'user.create',
+    resourceType: 'user',
+    resourceId: uid,
+    details: `Created staff account for ${cleanEmail} with role ${data.roleId} (${status}) for branches [${data.branchIds.join(', ')}]`,
+  });
 
   return { uid };
 }
@@ -445,7 +443,7 @@ export async function updateUserAccess(
         : updates.accountStatus === 'active'
           ? 'user.activate'
           : 'user.access_update';
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action,
       resourceType: 'user',
@@ -467,7 +465,7 @@ export async function recordUserLastLogin(
       lastLogin: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       branchId: defaultBranchId,
       action: 'auth.login_success',

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
@@ -77,6 +77,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     entitlements,
     entitlementsLoading,
     memberships,
+    businessNamesById,
     isPlatformAdmin,
     deploymentMode,
     hasFeature,
@@ -99,6 +100,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const deferredSearchTerm = useDeferredValue(searchTerm);
   const [searchFocused, setSearchFocused] = useState(false);
   const [switchingTenant, setSwitchingTenant] = useState(false);
   const [logoError, setLogoError] = useState(false);
@@ -326,7 +328,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   }, [notifications, userProfile]);
 
   const globalSearchResults = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
+    const q = deferredSearchTerm.trim().toLowerCase();
     if (q.length < 2) return [];
     const results: Array<{ id: string; type: string; title: string; subtitle: string; to: string }> = [];
 
@@ -429,7 +431,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     }
 
     return results.slice(0, 10);
-  }, [searchTerm, categories, products, sales, customers, suppliers, users, authorizedBranches, organization]);
+  }, [deferredSearchTerm, categories, products, sales, customers, suppliers, users, authorizedBranches, organization]);
 
   const currentNavItem = visibleNavItems.find((i) => location.pathname.startsWith(i.to));
   const currentPageLabel = currentNavItem?.label || 'Workspace';
@@ -467,7 +469,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     setSwitchingTenant(true);
     try {
       await switchTenant(nextTenantId);
-      notify('info', 'Business Workspace Switched', 'Reloading tenant data and entitlements...');
+      const targetName = businessNamesById[nextTenantId] || 'Selected Business';
+      notify('info', `Switched to ${targetName}`, 'Loading business data and settings...');
     } catch (err) {
       notify('error', 'Switch Failed', err instanceof Error ? err.message : 'Unable to switch business.');
     } finally {
@@ -478,16 +481,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const renderSidebar = (collapsed: boolean, isMobileDrawer = false) => (
     <div
       className={`api-glass-sidebar flex flex-col h-full text-white transition-[width] duration-150 ${
-        isMobileDrawer ? 'w-[268px]' : collapsed ? 'w-[72px]' : 'w-[252px]'
+        isMobileDrawer ? 'w-[272px]' : collapsed ? 'w-[74px]' : 'w-[264px]'
       }`}
     >
       {/* Navy Brand Header */}
       <div
-        className={`py-4 border-b border-white/10 shrink-0 space-y-3 bg-gradient-to-b from-white/[0.04] to-transparent ${
+        className={`py-4 border-b border-white/[0.09] shrink-0 space-y-3 bg-gradient-to-b from-white/[0.03] to-transparent ${
           collapsed ? 'px-2.5' : 'px-4'
         }`}
       >
-        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-2.5'}`}>
+        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3'}`}>
           {isMobileDrawer && (
             <button
               type="button"
@@ -501,7 +504,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           {safeOrgLogo && !logoError ? (
             <div
               title={organization?.businessName || 'SkymaxPOS'}
-              className="w-9 h-9 rounded-xl border border-white/20 bg-white shadow-sm shadow-black/25 overflow-hidden shrink-0"
+              className="w-10 h-10 rounded-xl border border-white/20 bg-white shadow-sm shadow-black/25 overflow-hidden shrink-0"
             >
               <img
                 src={safeOrgLogo}
@@ -514,14 +517,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           ) : (
             <div
               title={organization?.businessName || 'SkymaxPOS'}
-              className="group w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] via-[#1D4ED8] to-[#0D9488] border border-blue-300/35 shadow-md shadow-blue-950/60 flex items-center justify-center text-white shrink-0"
+              className="group w-10 h-10 rounded-xl bg-gradient-to-br from-[#3B82F6] via-[#2563EB] to-[#0D9488] border border-blue-300/35 shadow-md shadow-blue-950/50 flex items-center justify-center text-white shrink-0"
             >
-              <Building2 className="w-4 h-4 enterprise-swing" />
+              <Building2 className="w-[18px] h-[18px] enterprise-swing" />
             </div>
           )}
           {!collapsed && (
             <div className="min-w-0 flex-1">
-              <p className="text-[14px] font-bold text-white truncate leading-tight">
+              <p className="font-display text-[15px] font-bold text-white truncate leading-tight tracking-tight">
                 {organization?.businessName || 'SkymaxPOS'}
               </p>
               <p className="text-[11px] font-medium text-sky-200/75 truncate mt-0.5">
@@ -533,22 +536,26 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         {!collapsed && (memberships.length > 1 || (deploymentMode === 'shared' && canCreateBusiness)) && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-white/[0.05] border border-white/[0.09]">
             {memberships.length > 1 && (
               <select
                 aria-label="Switch Business Workspace"
                 disabled={switchingTenant}
                 value={organization?.organizationId || ''}
                 onChange={(e) => void handleTenantSwitch(e.target.value)}
-                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-medium bg-[#162844]/90 border border-blue-400/25 hover:border-blue-400/45 rounded-lg text-slate-100 truncate focus:outline-none focus:border-blue-400"
+                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-medium bg-[#0E1E36] border border-white/[0.12] hover:border-blue-400/50 rounded-lg text-slate-100 truncate focus:outline-none focus:border-blue-400"
               >
-                {memberships.map((m) => (
-                  <option key={m.membershipId} value={m.tenantId} className="bg-[#0D1B2E] text-white">
-                    {m.tenantId === organization?.organizationId
+                {memberships.map((m, idx) => {
+                  const displayName =
+                    (m.tenantId === organization?.organizationId
                       ? organization.businessName
-                      : m.tenantId}
-                  </option>
-                ))}
+                      : businessNamesById[m.tenantId]) || `Business ${idx + 1}`;
+                  return (
+                    <option key={m.membershipId} value={m.tenantId} className="bg-[#0B1628] text-white">
+                      {displayName}
+                    </option>
+                  );
+                })}
               </select>
             )}
             {deploymentMode === 'shared' && canCreateBusiness && (
@@ -559,9 +566,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   navigate('/setup');
                 }}
                 title="Register another retail business"
-                className="group inline-flex items-center gap-1 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-gradient-to-r from-[#1D4ED8]/85 to-[#0F766E]/85 hover:from-[#2563EB] hover:to-[#0D9488] border border-blue-300/30 rounded-lg shadow-sm shrink-0 whitespace-nowrap transition-all"
+                className={`group inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-gradient-to-r from-[#2563EB] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] border border-white/20 rounded-lg shadow-xs shrink-0 whitespace-nowrap transition-all ${
+                  memberships.length <= 1 ? 'w-full' : ''
+                }`}
               >
-                <PlusCircle className="w-3 h-3 text-sky-200 enterprise-swing" />
+                <PlusCircle className="w-3.5 h-3.5 text-white enterprise-swing" />
                 {memberships.length <= 1 ? 'New Business' : 'Add'}
               </button>
             )}
@@ -577,19 +586,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <div key={sectionName}>
               {!collapsed && (
                 <div className="px-2.5 mb-1.5 flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={`w-1.5 h-1.5 rounded-full shrink-0 ${categoryTheme.sidebarSectionDotClass}`}
-                  />
                   <p
-                    className={`text-[10px] font-bold uppercase tracking-[0.1em] shrink-0 ${categoryTheme.sidebarSectionClass}`}
+                    className={`text-[10px] font-semibold uppercase tracking-[0.09em] shrink-0 ${categoryTheme.sidebarSectionClass}`}
                   >
                     {sectionName}
                   </p>
                   <span aria-hidden="true" className="h-px flex-1 bg-white/[0.07]" />
                 </div>
               )}
-              <div className="space-y-1">
+              <div className="space-y-0.5">
                 {items.map((item) => {
                   const Icon = item.icon;
                   const reqFeature = ROUTE_FEATURE_REQUIREMENTS[item.to];
@@ -620,12 +625,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                             />
                           )}
                           <span
-                            className={`relative z-10 w-[26px] h-[26px] rounded-lg flex items-center justify-center shrink-0 transition-all ${
-                              categoryTheme.sidebarChipClass
-                            } ${isActive ? 'ring-2 ring-white/45 scale-[1.04] brightness-110' : 'opacity-95 group-hover:opacity-100'}`}
+                            className={`relative z-10 w-[28px] h-[28px] rounded-lg flex items-center justify-center shrink-0 transition-all ${
+                              isActive
+                                ? categoryTheme.sidebarActiveChipClass
+                                : categoryTheme.sidebarChipClass
+                            }`}
                           >
                             <Icon
-                              className={`w-3.5 h-3.5 enterprise-swing ${categoryTheme.sidebarIconClass}`}
+                              className={`w-3.5 h-3.5 enterprise-swing ${
+                                isActive ? 'text-white' : categoryTheme.sidebarIconClass
+                              }`}
                             />
                           </span>
                           {!collapsed && <span className="relative z-10 truncate flex-1">{item.label}</span>}
@@ -665,45 +674,53 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
       {/* Bottom Profile & Logout Footer */}
       <div
-        className={`py-3 border-t border-white/10 space-y-2 shrink-0 bg-gradient-to-t from-black/20 to-transparent ${
+        className={`py-3 border-t border-white/[0.09] space-y-2 shrink-0 bg-gradient-to-t from-black/25 to-transparent ${
           collapsed ? 'px-2' : 'px-3'
         }`}
       >
-        {!collapsed && (
-          <div className="px-2.5 py-2 rounded-xl bg-gradient-to-r from-[#162844]/90 to-[#112038]/90 border border-white/10 flex items-center gap-2.5 shadow-inner">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#2563EB] to-[#0D9488] border border-blue-300/35 shadow-sm text-white text-xs font-bold flex items-center justify-center shrink-0">
+        {!collapsed ? (
+          <div className="px-2.5 py-2 rounded-xl bg-white/[0.05] border border-white/[0.09] flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#3B82F6] to-[#0D9488] border border-white/25 shadow-xs text-white text-xs font-bold flex items-center justify-center shrink-0">
               {userInitials}
             </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-white truncate">
                 {userProfile?.fullName || 'User'}
               </p>
-              <p className="text-[11px] text-sky-200/75 truncate">
+              <p className="text-[11px] text-sky-200/70 truncate">
                 {userRole?.name || userProfile?.email}
               </p>
             </div>
+            <button
+              type="button"
+              onClick={() => void logout()}
+              title="Sign Out"
+              aria-label="Sign Out"
+              className="p-1.5 rounded-lg text-slate-300 hover:text-rose-200 hover:bg-rose-500/20 border border-transparent hover:border-rose-400/30 transition-colors shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
           </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void logout()}
+            title="Sign Out"
+            aria-label="Sign Out"
+            className="group w-full flex items-center justify-center py-2 rounded-xl text-slate-300 hover:bg-rose-500/15 hover:text-rose-200 border border-transparent hover:border-rose-400/25 transition-all"
+          >
+            <span className="w-[28px] h-[28px] rounded-lg bg-white/[0.06] border border-white/[0.09] text-rose-300 group-hover:bg-rose-600 group-hover:text-white flex items-center justify-center shrink-0 transition-all">
+              <LogOut className="w-3.5 h-3.5 enterprise-swing" />
+            </span>
+          </button>
         )}
-        <button
-          type="button"
-          onClick={() => void logout()}
-          title={collapsed ? 'Sign Out' : undefined}
-          className={`group w-full flex items-center rounded-xl text-[13px] font-medium text-slate-300 hover:bg-rose-500/15 hover:text-rose-200 border border-transparent hover:border-rose-400/25 transition-all ${
-            collapsed ? 'justify-center py-2 px-0' : 'gap-2.5 px-2.5 py-1.5'
-          }`}
-        >
-          <span className="w-[26px] h-[26px] rounded-lg bg-gradient-to-br from-rose-500/25 to-red-600/25 border border-rose-400/30 text-rose-300 group-hover:from-[#DC2626] group-hover:to-[#BE123C] group-hover:text-white group-hover:border-rose-300/40 flex items-center justify-center shrink-0 transition-all">
-            <LogOut className="w-3.5 h-3.5 enterprise-swing" />
-          </span>
-          {!collapsed && <span>Sign Out</span>}
-        </button>
       </div>
     </div>
   );
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex bg-[#F4F5F6] dark:bg-[#101214] text-[#0F172A] dark:text-slate-100">
+      <div className="min-h-screen flex bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100">
         {/* Fixed Desktop Navy Sidebar (excluded from faint background scene) */}
         <aside className="no-print hidden lg:block shrink-0 sticky top-0 h-screen z-20">
           {renderSidebar(sidebarCollapsed, false)}
@@ -787,8 +804,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             {/* Right: Search, Branch Selector, Notifications, Help, Theme, User Profile */}
             <div className="flex items-center gap-2 shrink-0">
               {/* Global Search */}
-              <div className="relative hidden md:block w-48 lg:w-64 group">
-                <Search className="w-3.5 h-3.5 text-[#2563EB]/80 dark:text-blue-400/80 group-focus-within:text-[#2563EB] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
+              <div className="relative hidden md:block w-52 lg:w-64 group">
+                <Search className="w-3.5 h-3.5 text-[#64748B] dark:text-slate-400 group-focus-within:text-[#2563EB] dark:group-focus-within:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
                 <input
                   type="text"
                   value={searchTerm}
@@ -796,8 +813,21 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   onFocus={() => setSearchFocused(true)}
                   onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
                   placeholder="Search products, receipts..."
-                  className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+                  className="w-full pl-8 pr-7 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                 />
+                {searchTerm && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setSearchTerm('');
+                    }}
+                    aria-label="Clear search"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
                 <AnimatePresence>
                   {searchFocused && globalSearchResults.length > 0 && (
                     <motion.div
@@ -805,7 +835,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 4, scale: 0.98 }}
                       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800"
+                      className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800"
                     >
                       {globalSearchResults.map((res) => (
                         <button
@@ -815,7 +845,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                             setSearchTerm('');
                             navigate(res.to);
                           }}
-                          className="w-full text-left px-3.5 py-2.5 hover:bg-[#EFF6FF]/60 dark:hover:bg-slate-800/70 flex items-center justify-between gap-2 transition-colors"
+                          className="w-full text-left px-3.5 py-2.5 hover:bg-[#EFF6FF]/70 dark:hover:bg-slate-800/70 flex items-center justify-between gap-2 transition-colors"
                         >
                           <div className="min-w-0">
                             <p className="text-xs font-semibold text-[#172033] dark:text-white truncate">
@@ -825,7 +855,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                               {res.subtitle}
                             </p>
                           </div>
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-300 shrink-0">
+                          <span className="text-[10.5px] font-semibold text-[#2563EB] dark:text-blue-300 shrink-0">
                             {res.type}
                           </span>
                         </button>
@@ -841,7 +871,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   aria-label="Active Branch"
                   value={activeBranchId}
                   onChange={(e) => void handleBranchSwitch(e.target.value)}
-                  className="hidden sm:block px-2.5 py-1.5 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] max-w-[160px] truncate"
+                  className="hidden sm:block px-2.5 py-1.5 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] max-w-[170px] truncate"
                 >
                   {authorizedBranches.map((b) => (
                     <option key={b.branchId} value={b.branchId} className="bg-white dark:bg-slate-900">
@@ -855,7 +885,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               {hasPermission('sales.create') && !location.pathname.startsWith('/pos') && (
                 <NavLink
                   to="/pos"
-                  className="hidden xl:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold whitespace-nowrap transition-all shadow-sm shadow-blue-600/25"
+                  className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
                 >
                   <ShoppingCart className="w-3.5 h-3.5 enterprise-swing" />
                   <span>Open POS</span>
@@ -871,7 +901,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 onClick={toggleTheme}
                 aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
                 title={isDark ? 'Light Mode' : 'Dark Mode'}
-                className="group p-2 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-[#64748B] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                className="group p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-[#64748B] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
               >
                 {isDark ? (
                   <Sun className="w-4 h-4 text-amber-400 group-hover:rotate-45 transition-transform duration-200" />
@@ -886,7 +916,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 onClick={() => setHelpOpen(true)}
                 aria-label="Help & POS Shortcuts"
                 title="Help & Keyboard Shortcuts"
-                className="group p-2 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-sky-600 dark:text-sky-400 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                className="group p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-sky-600 dark:text-sky-400 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
               >
                 <HelpCircle className="w-4 h-4 enterprise-swing" />
               </button>
@@ -896,7 +926,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setNotifOpen((v) => !v)}
-                  className="group relative p-2 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-[#64748B] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                  className="group relative p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-[#64748B] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
                   aria-label="Open notifications"
                 >
                   <Bell
@@ -920,9 +950,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 4, scale: 0.98 }}
                       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden"
+                      className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden"
                     >
-                    <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between bg-[#F8FAFC] dark:bg-[#0F172A]">
+                    <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between bg-[#F5F7FB] dark:bg-[#0B1320]">
                       <span className="text-sm font-semibold text-[#172033] dark:text-white">
                         Notifications
                       </span>
@@ -988,7 +1018,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={() => setProfileMenuOpen((v) => !v)}
-                  className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#16243A] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                  className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
                   aria-label="Account menu"
                 >
                   <span className="w-7 h-7 rounded-md bg-gradient-to-br from-[#14243A] to-[#2563EB] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
@@ -1016,9 +1046,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       exit={{ opacity: 0, y: 4, scale: 0.98 }}
                       transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute right-0 mt-2 w-60 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden"
+                      className="absolute right-0 mt-2 w-60 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden"
                     >
-                    <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0F172A]">
+                    <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]">
                       <p className="text-xs font-semibold text-[#172033] dark:text-white truncate">
                         {userProfile?.fullName}
                       </p>
@@ -1138,14 +1168,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 label="Syncing Firestore workspace data..."
               />
             ) : (
-              <motion.div
-                key={location.pathname}
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-              >
-                {children}
-              </motion.div>
+              <div>{children}</div>
             )}
           </main>
         </div>

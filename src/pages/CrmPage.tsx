@@ -809,22 +809,24 @@ export default function CrmPage() {
                       placeholder="Description"
                       value={line.description}
                       onChange={(e) => updateQuoteLine(idx, { description: e.target.value })}
-                      className="col-span-6 sm:col-span-4 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                      className="col-span-12 sm:col-span-3 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                     />
                     <input
                       type="number"
                       min="1"
+                      placeholder="Qty"
                       value={line.quantity}
                       onChange={(e) => updateQuoteLine(idx, { quantity: e.target.value })}
-                      className="col-span-2 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                      className="col-span-5 sm:col-span-2 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                     />
                     <input
                       type="number"
                       step="0.01"
                       min="0"
+                      placeholder="Price"
                       value={line.unitPriceStr}
                       onChange={(e) => updateQuoteLine(idx, { unitPriceStr: e.target.value })}
-                      className="col-span-3 sm:col-span-1 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                      className="col-span-5 sm:col-span-2 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                     />
                     {quoteLines.length > 1 && (
                       <button

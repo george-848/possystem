@@ -245,7 +245,7 @@ export function RadialArcGauge({
       <div className="absolute inset-0 flex items-center justify-center">
         <span
           className={`${size < 96 ? 'text-sm' : 'text-lg'} font-bold font-mono tabular-nums ${
-            onDark ? 'text-white' : 'text-[#0F172A] dark:text-white'
+            onDark ? 'text-white' : 'text-[#172033] dark:text-white'
           }`}
         >
           {clamped}%
@@ -283,14 +283,13 @@ export function CorporateChartTooltip({
   if (!active || !payload || payload.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-[#CBD5E1] dark:border-slate-700 bg-white/95 dark:bg-[#0F172A]/95 backdrop-blur-md shadow-xl overflow-hidden text-xs min-w-[184px]">
+    <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white/95 dark:bg-[#111C2E]/95 backdrop-blur-md shadow-xl overflow-hidden text-xs min-w-[180px]">
       {label !== undefined && label !== '' && (
-        <div className="px-3 py-1.5 font-semibold text-white bg-gradient-to-r from-[#14243A] to-[#1E3352] border-b border-blue-500/25 text-[11.5px] flex items-center justify-between gap-2">
+        <div className="px-3 py-1.5 font-semibold text-white bg-[#14243A] border-b border-slate-700/60 text-[11px]">
           <span>{label}</span>
-          <span className="w-1.5 h-1.5 rounded-full bg-[#38BDF8]" />
         </div>
       )}
-      <div className="px-3 py-2.5 space-y-1.5">
+      <div className="px-3 py-2 space-y-1.5">
         {payload.map((entry, idx) => {
           const rawVal = Number(entry.value ?? 0);
           const keyStr = String(entry.dataKey || '');
@@ -304,14 +303,14 @@ export function CorporateChartTooltip({
 
           return (
             <div key={`${keyStr}_${idx}`} className="flex items-center justify-between gap-4">
-              <span className="inline-flex items-center gap-2 text-[#475569] dark:text-slate-300 truncate max-w-[145px]">
+              <span className="inline-flex items-center gap-2 text-[#64748B] dark:text-slate-300 truncate max-w-[145px]">
                 <span
                   className="w-2.5 h-2.5 rounded-sm shrink-0 shadow-2xs"
                   style={{ backgroundColor: entry.color || '#2563EB' }}
                 />
                 <span className="truncate font-medium">{entry.name || keyStr}</span>
               </span>
-              <span className="font-mono tabular-nums font-bold text-[#0F172A] dark:text-white shrink-0">
+              <span className="font-mono tabular-nums font-bold text-[#172033] dark:text-white shrink-0">
                 {formatted}
               </span>
             </div>
@@ -341,7 +340,7 @@ export function AnimatedSegmentedControl<T extends string>({
   layoutId,
 }: AnimatedSegmentedControlProps<T>) {
   return (
-    <div className="inline-flex items-center gap-0.5 p-1 rounded-lg bg-[#EDF2F8] dark:bg-[#0B1320] border border-[#CBD5E1] dark:border-slate-700/80 shadow-2xs">
+    <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 shadow-2xs">
       {options.map((opt) => {
         const active = value === opt.key;
         return (
@@ -352,7 +351,7 @@ export function AnimatedSegmentedControl<T extends string>({
             className={`relative px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
               active
                 ? 'text-white'
-                : 'text-[#475569] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
+                : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
             }`}
           >
             {active && (
@@ -409,11 +408,11 @@ export function CorporateChartCard({
                 {kicker}
               </p>
             )}
-            <h3 className="text-[15px] font-bold text-[#0F172A] dark:text-white truncate leading-snug">
+            <h3 className="text-sm font-semibold text-[#172033] dark:text-white truncate leading-snug">
               {title}
             </h3>
             {subtitle && (
-              <p className="text-[12px] text-[#64748B] dark:text-slate-400 truncate leading-tight mt-0.5">
+              <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate leading-tight mt-0.5">
                 {subtitle}
               </p>
             )}
@@ -423,7 +422,7 @@ export function CorporateChartCard({
       </div>
       <div className="flex-1 flex flex-col min-h-0">{children}</div>
       {footer && (
-        <div className="px-4 py-2.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#131924] text-xs">
+        <div className="px-4 py-2.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] text-xs">
           {footer}
         </div>
       )}

@@ -9,6 +9,7 @@ import React, {
 import {
   collection,
   doc,
+  getDoc,
   onSnapshot,
   query,
   where,
@@ -52,6 +53,7 @@ interface EntitlementContextValue {
   featureOverrides: FeatureOverride[];
   terminals: PosTerminal[];
   memberships: TenantMembership[];
+  businessNamesById: Record<string, string>;
   usage: UsageTracking;
   entitlements: EffectiveEntitlements;
   entitlementsLoading: boolean;
@@ -83,6 +85,7 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
   const [featureOverrides, setFeatureOverrides] = useState<FeatureOverride[]>([]);
   const [terminals, setTerminals] = useState<PosTerminal[]>([]);
   const [memberships, setMemberships] = useState<TenantMembership[]>([]);
+  const [memberBusinessNames, setMemberBusinessNames] = useState<Record<string, string>>({});
   const [platformAdminDoc, setPlatformAdminDoc] = useState<PlatformAdmin | null>(null);
   const [usageDoc, setUsageDoc] = useState<UsageTracking | null>(null);
   const [deploymentMode, setDeploymentMode] = useState<'shared' | 'dedicated'>('shared');
@@ -145,9 +148,81 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
     };
   }, [authReady, firebaseUser]);
 
+  const membershipTenantIdsKey = useMemo(
+    () =>
+      Array.from(new Set(memberships.map((m) => m.tenantId).filter(Boolean)))
+        .sort()
+        .join('|'),
+    [memberships]
+  );
+
+  // Resolve live business names for all tenant memberships (never fall back to raw tenant IDs in UI)
+  useEffect(() => {
+    if (!authReady || !firebaseUser?.uid || !membershipTenantIdsKey) {
+      setMemberBusinessNames({});
+      return;
+    }
+
+    let cancelled = false;
+    const tenantIds = membershipTenantIdsKey.split('|').filter(Boolean);
+
+    const unsubs = tenantIds.map((tid) =>
+      onSnapshot(
+        doc(db, 'organizations', tid),
+        (orgSnap) => {
+          if (cancelled) return;
+          const orgName = orgSnap.exists()
+            ? (orgSnap.data() as { businessName?: string }).businessName?.trim()
+            : '';
+          if (orgName) {
+            setMemberBusinessNames((prev) =>
+              prev[tid] === orgName ? prev : { ...prev, [tid]: orgName }
+            );
+            return;
+          }
+          void getDoc(doc(db, 'tenants', tid))
+            .then((tenantSnap) => {
+              if (cancelled || !tenantSnap.exists()) return;
+              const tenantName = (tenantSnap.data() as { businessName?: string }).businessName?.trim();
+              if (tenantName) {
+                setMemberBusinessNames((prev) =>
+                  prev[tid] === tenantName ? prev : { ...prev, [tid]: tenantName }
+                );
+              }
+            })
+            .catch(() => {});
+        },
+        () => {
+          void getDoc(doc(db, 'tenants', tid))
+            .then((tenantSnap) => {
+              if (cancelled || !tenantSnap.exists()) return;
+              const tenantName = (tenantSnap.data() as { businessName?: string }).businessName?.trim();
+              if (tenantName) {
+                setMemberBusinessNames((prev) =>
+                  prev[tid] === tenantName ? prev : { ...prev, [tid]: tenantName }
+                );
+              }
+            })
+            .catch(() => {});
+        }
+      )
+    );
+
+    return () => {
+      cancelled = true;
+      for (const unsub of unsubs) {
+        unsub();
+      }
+    };
+  }, [authReady, firebaseUser?.uid, membershipTenantIdsKey]);
+
+  const activeUserUid = firebaseUser?.uid || '';
+  const activeTenantId = userProfile?.organizationId || '';
+  const activeProfileStatus = userProfile?.accountStatus || '';
+
   // Listen to active tenant record, feature overrides, terminals, and usage tracking
   useEffect(() => {
-    if (!authReady || !firebaseUser || !userProfile || userProfile.accountStatus !== 'active') {
+    if (!authReady || !activeUserUid || !activeTenantId || activeProfileStatus !== 'active') {
       setTenant(null);
       setSubscription(null);
       setFeatureOverrides([]);
@@ -158,7 +233,7 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
       return;
     }
 
-    const tenantId = userProfile.organizationId;
+    const tenantId = activeTenantId;
 
     const unsubTenant = onSnapshot(
       doc(db, 'tenants', tenantId),
@@ -208,7 +283,7 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
       unsubTerminals();
       unsubUsage();
     };
-  }, [authReady, firebaseUser, userProfile]);
+  }, [authReady, activeUserUid, activeTenantId, activeProfileStatus]);
 
   // Listen to active subscription document
   useEffect(() => {
@@ -357,27 +432,60 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
     [memberships]
   );
 
+  const businessNamesById = useMemo<Record<string, string>>(() => {
+    const next: Record<string, string> = { ...memberBusinessNames };
+    if (tenant?.tenantId && tenant.businessName?.trim()) {
+      next[tenant.tenantId] = tenant.businessName.trim();
+    }
+    if (organization?.organizationId && organization.businessName?.trim()) {
+      next[organization.organizationId] = organization.businessName.trim();
+    }
+    return next;
+  }, [memberBusinessNames, organization?.businessName, organization?.organizationId, tenant?.businessName, tenant?.tenantId]);
+
+  const contextValue = useMemo<EntitlementContextValue>(
+    () => ({
+      plans,
+      tenant,
+      subscription,
+      featureOverrides,
+      terminals,
+      memberships,
+      businessNamesById,
+      usage,
+      entitlements,
+      entitlementsLoading,
+      isPlatformAdmin,
+      deploymentMode,
+      paystackConfigured,
+      hasFeature,
+      checkFeature,
+      checkQuota,
+      switchTenant,
+    }),
+    [
+      plans,
+      tenant,
+      subscription,
+      featureOverrides,
+      terminals,
+      memberships,
+      businessNamesById,
+      usage,
+      entitlements,
+      entitlementsLoading,
+      isPlatformAdmin,
+      deploymentMode,
+      paystackConfigured,
+      hasFeature,
+      checkFeature,
+      checkQuota,
+      switchTenant,
+    ]
+  );
+
   return (
-    <EntitlementContext.Provider
-      value={{
-        plans,
-        tenant,
-        subscription,
-        featureOverrides,
-        terminals,
-        memberships,
-        usage,
-        entitlements,
-        entitlementsLoading,
-        isPlatformAdmin,
-        deploymentMode,
-        paystackConfigured,
-        hasFeature,
-        checkFeature,
-        checkQuota,
-        switchTenant,
-      }}
-    >
+    <EntitlementContext.Provider value={contextValue}>
       {children}
     </EntitlementContext.Provider>
   );

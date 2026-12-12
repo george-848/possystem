@@ -105,6 +105,8 @@ export function getDeploymentRuntimeConfig(): DeploymentRuntimeConfig {
   };
 }
 
+let adminFirestoreUnavailableUntil = 0;
+
 export function isAdminFirestorePermissionError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
   const anyErr = err as { code?: unknown; message?: unknown; details?: unknown };
@@ -113,10 +115,65 @@ export function isAdminFirestorePermissionError(err: unknown): boolean {
   const details = String(anyErr.details || '').toLowerCase();
   return (
     code === 7 ||
+    code === 4 ||
+    code === 14 ||
+    code === 16 ||
     code === 'permission-denied' ||
     code === 'PERMISSION_DENIED' ||
+    code === 'DEADLINE_EXCEEDED' ||
+    code === 'UNAVAILABLE' ||
+    code === 'UNAUTHENTICATED' ||
+    code === 'admin_sdk_iam_required' ||
     message.includes('permission_denied') ||
     message.includes('missing or insufficient permissions') ||
+    message.includes('could not load the default credentials') ||
+    message.includes('deadline exceeded') ||
+    message.includes('admin firestore timeout') ||
     details.includes('permission_denied')
   );
+}
+
+export function markAdminFirestoreUnavailable(ttlMs = 5 * 60_000): void {
+  adminFirestoreUnavailableUntil = Date.now() + ttlMs;
+}
+
+export function isAdminFirestoreUnavailable(): boolean {
+  return !adminDb || Date.now() < adminFirestoreUnavailableUntil;
+}
+
+export async function withAdminTimeout<T>(
+  operation: Promise<T>,
+  timeoutMs = 2500
+): Promise<T> {
+  if (isAdminFirestoreUnavailable()) {
+    const err = new Error('Server Firestore IAM access is unavailable.') as Error & {
+      code?: string;
+    };
+    err.code = 'admin_sdk_iam_required';
+    throw err;
+  }
+
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => {
+          markAdminFirestoreUnavailable();
+          const err = new Error('Admin Firestore timeout exceeded.') as Error & {
+            code?: string;
+          };
+          err.code = 'admin_sdk_iam_required';
+          reject(err);
+        }, timeoutMs);
+      }),
+    ]);
+  } catch (err) {
+    if (isAdminFirestorePermissionError(err)) {
+      markAdminFirestoreUnavailable();
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }

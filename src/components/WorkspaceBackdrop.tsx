@@ -20,18 +20,18 @@ export function WorkspaceBackdrop() {
           alt=""
           referrerPolicy="no-referrer"
           onError={() => setImageFailed(true)}
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.035] dark:opacity-[0.055] blur-[1.5px] scale-[1.03]"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.03] dark:opacity-[0.05]"
         />
       )}
 
-      {/* Clean ash/white translucent veil with gentle neutral shadow depth */}
+      {/* Clean slate/white veil with gentle neutral depth */}
       <div
-        className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF]/92 via-[#F4F5F6]/88 to-[#ECEEEF]/92 dark:from-[#101214]/92 dark:via-[#14161A]/88 dark:to-[#0C0D10]/94"
+        className="absolute inset-0 bg-gradient-to-br from-[#FFFFFF]/92 via-[#F5F7FB]/88 to-[#EDF2F7]/92 dark:from-[#0B1320]/94 dark:via-[#111C2E]/90 dark:to-[#09101C]/95"
       />
 
-      {/* Subtle neutral edge shadow for surface separation */}
+      {/* Subtle ambient depth */}
       <div
-        className="absolute inset-0 shadow-[inset_0_16px_48px_-20px_rgba(15,23,42,0.08)] dark:shadow-[inset_0_24px_68px_-20px_rgba(0,0,0,0.68)]"
+        className="absolute inset-0 shadow-[inset_0_16px_48px_-24px_rgba(15,23,42,0.06)] dark:shadow-[inset_0_24px_68px_-24px_rgba(0,0,0,0.65)]"
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Banknote, CheckCircle2, Printer, ReceiptText, Search, TrendingUp } from 'lucide-react';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
 import { ReceiptModal } from '../components/ReceiptModal';
@@ -22,6 +22,7 @@ export function SalesPage() {
   const { notify } = useToast();
 
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [branchFilter, setBranchFilter] = useState('active');
   const [page, setPage] = useState(1);
   const pageSize = 25;
@@ -37,7 +38,7 @@ export function SalesPage() {
   );
 
   const filteredSales = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return sales.filter((s) => {
       if (!isSuperAdmin && s.branchId !== activeBranchId) return false;
       if (isSuperAdmin && branchFilter === 'active' && s.branchId !== activeBranchId) return false;
@@ -50,7 +51,7 @@ export function SalesPage() {
         (s.customerName && s.customerName.toLowerCase().includes(q))
       );
     });
-  }, [sales, isSuperAdmin, activeBranchId, branchFilter, search]);
+  }, [sales, isSuperAdmin, activeBranchId, branchFilter, deferredSearch]);
 
   useEffect(() => {
     setPage(1);
@@ -110,7 +111,7 @@ export function SalesPage() {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <KpiCard
           title="Filtered Sales Revenue"
           value={formatMoney(salesKpis.revenueMinor, sym)}
@@ -131,21 +132,6 @@ export function SalesPage() {
           icon={<TrendingUp className="w-4 h-4" />}
           iconTone="navy"
           subtitle="Mean completed sale"
-        />
-        <KpiCard
-          title="Active Ledger Scope"
-          value={
-            isSuperAdmin
-              ? branchFilter === 'all'
-                ? 'All Branches'
-                : branchFilter === 'active'
-                  ? branchMap.get(activeBranchId)?.branchCode || 'Active Branch'
-                  : branchMap.get(branchFilter)?.branchCode || branchFilter
-              : branchMap.get(activeBranchId)?.branchCode || 'Active Branch'
-          }
-          icon={<ReceiptText className="w-4 h-4" />}
-          iconTone="info"
-          subtitle="Real-time POS transaction feed"
         />
       </div>
 

@@ -289,7 +289,7 @@ export async function seedDefaultUnitsOfMeasure(
       });
     }
     await batch.commit();
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'uom.seed',
       resourceType: 'unitOfMeasure',
@@ -328,7 +328,7 @@ export async function createCustomUnitOfMeasure(params: {
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'uom.create',
       resourceType: 'unitOfMeasure',
@@ -358,7 +358,7 @@ export async function updateUnitOfMeasure(
         updatedAt: serverTimestamp(),
       })
     );
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'uom.update',
       resourceType: 'unitOfMeasure',
@@ -393,7 +393,7 @@ export async function deleteInactiveUnitOfMeasure(params: {
 
   try {
     await deleteDoc(uomRef);
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'uom.delete',
       resourceType: 'unitOfMeasure',
@@ -517,7 +517,7 @@ export async function postInternalStockConsumption(params: {
       );
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: `inventory.${params.operationType}`,
@@ -804,7 +804,7 @@ export async function executeStockConversion(params: {
       );
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: `inventory.conversion_${params.conversionType}`,
@@ -1006,7 +1006,7 @@ export async function recordPurchaseReturn(params: {
       });
     });
 
-    await createNotification({
+    void createNotification({
       organizationId: params.organizationId,
       branchId: params.branchId,
       type: 'purchase_completed',
@@ -1014,7 +1014,7 @@ export async function recordPurchaseReturn(params: {
       message: `Returned ${params.returnQuantity} ${params.unitCode} (${baseQty} base) of ${params.productName}.`,
     });
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'purchase.return',

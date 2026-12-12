@@ -52,7 +52,7 @@ export async function createCategory(
         updatedAt: serverTimestamp(),
       })
     );
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'category.create',
       resourceType: 'category',
@@ -80,7 +80,7 @@ export async function updateCategory(
       updatedAt: serverTimestamp(),
     });
     await updateDoc(doc(db, 'categories', categoryId), payload);
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       action: 'category.update',
       resourceType: 'category',
@@ -145,7 +145,7 @@ export async function deleteArchivedCategory(params: {
       }
     }
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'category.delete',
       resourceType: 'category',
@@ -199,7 +199,8 @@ export interface ProductInput {
 
 export async function createProduct(
   organizationId: string,
-  input: ProductInput
+  input: ProductInput,
+  options?: { existingProducts?: Array<Pick<Product, 'productId' | 'name'>> }
 ): Promise<string> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
@@ -212,16 +213,27 @@ export async function createProduct(
   }
 
   const targetNameKey = normalizeProductNameKey(trimmedName);
-  const existingSnap = await getDocs(
-    query(collection(db, 'products'), where('organizationId', '==', organizationId))
-  );
-  const duplicateDoc = existingSnap.docs.find((d) => {
-    const data = d.data() as Partial<Product>;
-    return typeof data.name === 'string' && normalizeProductNameKey(data.name) === targetNameKey;
-  });
-  if (duplicateDoc) {
-    const existingName = String(duplicateDoc.data().name || trimmedName).trim();
-    throw new Error(`Name already exists: "${existingName}" is already in the catalog.`);
+  if (options?.existingProducts) {
+    const duplicateLocal = options.existingProducts.find(
+      (p) => typeof p.name === 'string' && normalizeProductNameKey(p.name) === targetNameKey
+    );
+    if (duplicateLocal) {
+      throw new Error(
+        `Name already exists: "${duplicateLocal.name.trim()}" is already in the catalog.`
+      );
+    }
+  } else {
+    const existingSnap = await getDocs(
+      query(collection(db, 'products'), where('organizationId', '==', organizationId))
+    );
+    const duplicateDoc = existingSnap.docs.find((d) => {
+      const data = d.data() as Partial<Product>;
+      return typeof data.name === 'string' && normalizeProductNameKey(data.name) === targetNameKey;
+    });
+    if (duplicateDoc) {
+      const existingName = String(duplicateDoc.data().name || trimmedName).trim();
+      throw new Error(`Name already exists: "${existingName}" is already in the catalog.`);
+    }
   }
 
   await enforceServerEntitlement({
@@ -234,7 +246,7 @@ export async function createProduct(
 
   const safeImageUrl = sanitizeOptionalImageUrl(input.imageUrl);
   if (input.imageUrl?.trim() && !safeImageUrl) {
-    throw new Error('Product image URL must be a valid http:// or https:// URL.');
+    throw new Error('Product image must be a valid http(s):// URL or an uploaded PNG, JPEG, or WebP image (under 64 KB).');
   }
 
   const itemType: ItemClassification = input.itemType || 'sellable';
@@ -247,14 +259,28 @@ export async function createProduct(
         ? Boolean(input.trackInventory)
         : defaults.trackInventory;
 
+  const safeCostMinor = Math.max(
+    0,
+    Math.round(Number.isFinite(input.costPriceMinor) ? input.costPriceMinor : 0)
+  );
+  const safeSellMinor = Math.max(
+    0,
+    Math.round(Number.isFinite(input.sellingPriceMinor) ? input.sellingPriceMinor : 0)
+  );
+  const safeMinStock = Math.max(
+    0,
+    roundStockQty(Number.isFinite(input.minimumStock) ? input.minimumStock : 0)
+  );
+
   try {
-    await setDoc(
+    const batch = writeBatch(db);
+    batch.set(
       doc(db, 'products', productId),
       cleanOptional({
         productId,
         organizationId,
         categoryId: input.categoryId,
-        name: input.name.trim(),
+        name: trimmedName,
         sku: input.sku.trim().toUpperCase(),
         barcode: input.barcode?.trim(),
         description: input.description?.trim(),
@@ -305,24 +331,15 @@ export async function createProduct(
             ? Math.max(0, Math.min(100, Number(input.bundleDiscountPct)))
             : undefined,
         imageUrl: safeImageUrl,
-        costPriceMinor: Math.max(
-          0,
-          Math.round(Number.isFinite(input.costPriceMinor) ? input.costPriceMinor : 0)
-        ),
-        sellingPriceMinor: Math.max(
-          0,
-          Math.round(Number.isFinite(input.sellingPriceMinor) ? input.sellingPriceMinor : 0)
-        ),
+        costPriceMinor: safeCostMinor,
+        sellingPriceMinor: safeSellMinor,
         wholesalePriceMinor:
           input.wholesalePriceMinor !== undefined && Number.isFinite(input.wholesalePriceMinor)
             ? Math.max(0, Math.round(input.wholesalePriceMinor))
             : undefined,
         taxCategory: input.taxCategory,
         taxCategoryOverride: input.taxCategoryOverride,
-        minimumStock: Math.max(
-          0,
-          roundStockQty(Number.isFinite(input.minimumStock) ? input.minimumStock : 0)
-        ),
+        minimumStock: safeMinStock,
         availableBranchIds: input.availableBranchIds,
         status: 'active',
         createdAt: serverTimestamp(),
@@ -336,38 +353,69 @@ export async function createProduct(
       (!input.availableBranchIds ||
         input.availableBranchIds.includes(input.initialBranchId as string));
 
-    const safeInitialQty = Number.isFinite(input.initialQuantity) ? Number(input.initialQuantity) : 0;
-    if (canInitAtBranch && input.initialBranchId && safeInitialQty >= 0) {
-      await adjustBranchInventory({
+    const safeInitialQty = Math.max(
+      0,
+      roundStockQty(Number.isFinite(input.initialQuantity) ? Number(input.initialQuantity) : 0)
+    );
+    if (canInitAtBranch && input.initialBranchId) {
+      const inventoryId = `${input.initialBranchId}_${productId}`;
+      const movementId = makeId('mov');
+      batch.set(
+        doc(db, 'branchInventory', inventoryId),
+        cleanOptional({
+          inventoryId,
+          organizationId,
+          branchId: input.initialBranchId,
+          productId,
+          quantityAvailable: safeInitialQty,
+          reorderLevel: safeMinStock,
+          costPriceMinor: safeCostMinor,
+          sellingPriceMinor: safeSellMinor,
+          updatedAt: serverTimestamp(),
+        })
+      );
+      batch.set(
+        doc(db, 'stockMovements', movementId),
+        cleanOptional({
+          movementId,
+          organizationId,
+          branchId: input.initialBranchId,
+          productId,
+          movementType: 'opening_stock',
+          quantity: safeInitialQty,
+          previousQuantity: 0,
+          newQuantity: safeInitialQty,
+          baseUnit,
+          unitCostMinor: safeCostMinor,
+          referenceType: 'manual_adjustment',
+          referenceId: inventoryId,
+          reason: 'Initial opening stock upon product creation',
+          status: 'posted',
+          performedBy: currentUser.uid,
+          createdAt: serverTimestamp(),
+        })
+      );
+    }
+
+    await batch.commit();
+
+    if (canInitAtBranch && input.initialBranchId && safeInitialQty <= safeMinStock) {
+      void createNotification({
         organizationId,
         branchId: input.initialBranchId,
-        productId,
-        productName: input.name.trim(),
-        movementType: 'opening_stock',
-        quantityDelta: Math.max(0, roundStockQty(safeInitialQty)),
-        reorderLevel: Math.max(
-          0,
-          roundStockQty(Number.isFinite(input.minimumStock) ? input.minimumStock : 0)
-        ),
-        costPriceMinor: Math.max(
-          0,
-          Math.round(Number.isFinite(input.costPriceMinor) ? input.costPriceMinor : 0)
-        ),
-        sellingPriceMinor: Math.max(
-          0,
-          Math.round(Number.isFinite(input.sellingPriceMinor) ? input.sellingPriceMinor : 0)
-        ),
-        reason: 'Initial opening stock upon product creation',
+        type: 'low_stock',
+        title: `Low Stock Alert: ${trimmedName}`,
+        message: `Stock is at ${safeInitialQty} units (reorder threshold: ${safeMinStock}).`,
       });
     }
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId,
       branchId: input.initialBranchId,
       action: 'product.create',
       resourceType: 'product',
       resourceId: productId,
-      details: `Created ${itemType} ${input.name} (SKU: ${input.sku})`,
+      details: `Created ${itemType} ${trimmedName} (SKU: ${input.sku})`,
     });
 
     return productId;
@@ -463,7 +511,8 @@ export async function updateProduct(
       | 'status'
     >
   >,
-  priceChanged = false
+  priceChanged = false,
+  options?: { existingProducts?: Array<Pick<Product, 'productId' | 'name'>> }
 ): Promise<void> {
   const path = `products/${productId}`;
   const sanitizedUpdates: Record<string, unknown> = { ...updates };
@@ -473,17 +522,31 @@ export async function updateProduct(
       throw new Error('Product name is required.');
     }
     const targetNameKey = normalizeProductNameKey(trimmedName);
-    const existingSnap = await getDocs(
-      query(collection(db, 'products'), where('organizationId', '==', organizationId))
-    );
-    const duplicateDoc = existingSnap.docs.find((d) => {
-      if (d.id === productId) return false;
-      const data = d.data() as Partial<Product>;
-      return typeof data.name === 'string' && normalizeProductNameKey(data.name) === targetNameKey;
-    });
-    if (duplicateDoc) {
-      const existingName = String(duplicateDoc.data().name || trimmedName).trim();
-      throw new Error(`Name already exists: "${existingName}" is already in the catalog.`);
+    if (options?.existingProducts) {
+      const duplicateLocal = options.existingProducts.find(
+        (p) =>
+          p.productId !== productId &&
+          typeof p.name === 'string' &&
+          normalizeProductNameKey(p.name) === targetNameKey
+      );
+      if (duplicateLocal) {
+        throw new Error(
+          `Name already exists: "${duplicateLocal.name.trim()}" is already in the catalog.`
+        );
+      }
+    } else {
+      const existingSnap = await getDocs(
+        query(collection(db, 'products'), where('organizationId', '==', organizationId))
+      );
+      const duplicateDoc = existingSnap.docs.find((d) => {
+        if (d.id === productId) return false;
+        const data = d.data() as Partial<Product>;
+        return typeof data.name === 'string' && normalizeProductNameKey(data.name) === targetNameKey;
+      });
+      if (duplicateDoc) {
+        const existingName = String(duplicateDoc.data().name || trimmedName).trim();
+        throw new Error(`Name already exists: "${existingName}" is already in the catalog.`);
+      }
     }
     sanitizedUpdates.name = trimmedName;
   }
@@ -527,7 +590,7 @@ export async function updateProduct(
     const trimmed = updates.imageUrl?.trim() || '';
     const safeUrl = sanitizeOptionalImageUrl(trimmed);
     if (trimmed && !safeUrl) {
-      throw new Error('Product image URL must be a valid http:// or https:// URL.');
+      throw new Error('Product image must be a valid http(s):// URL or an uploaded PNG, JPEG, or WebP image (under 64 KB).');
     }
     sanitizedUpdates.imageUrl = safeUrl || deleteField();
   }
@@ -579,14 +642,16 @@ export async function updateProduct(
       ...cleanOptional(sanitizedUpdates),
       updatedAt: serverTimestamp(),
     });
-    await syncProductPricesToBranchInventory({
-      organizationId,
-      productId,
-      costPriceMinor: updates.costPriceMinor,
-      sellingPriceMinor: updates.sellingPriceMinor,
-      reorderLevel: updates.minimumStock,
-    });
-    await recordAuditLog({
+    if (priceChanged || updates.minimumStock !== undefined) {
+      await syncProductPricesToBranchInventory({
+        organizationId,
+        productId,
+        costPriceMinor: updates.costPriceMinor,
+        sellingPriceMinor: updates.sellingPriceMinor,
+        reorderLevel: updates.minimumStock,
+      });
+    }
+    void recordAuditLog({
       organizationId,
       action: priceChanged ? 'product.price_change' : 'product.update',
       resourceType: 'product',
@@ -747,7 +812,7 @@ export async function deleteArchivedProduct(params: {
       }
     }
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       action: 'product.delete',
       resourceType: 'product',
@@ -902,7 +967,7 @@ export async function adjustBranchInventory(params: {
     });
 
     if (finalNewQty <= finalReorder) {
-      await createNotification({
+      void createNotification({
         organizationId: params.organizationId,
         branchId: params.branchId,
         type: 'low_stock',
@@ -911,7 +976,7 @@ export async function adjustBranchInventory(params: {
       });
     }
 
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: `inventory.${params.movementType}`,
@@ -1158,7 +1223,7 @@ export async function bulkAdjustBranchInventory(params: {
       .slice(0, 4)
       .map((a) => `${a.productName} (${a.newQty})`)
       .join(', ');
-    await createNotification({
+    void createNotification({
       organizationId: params.organizationId,
       branchId: params.branchId,
       type: 'low_stock',
@@ -1168,7 +1233,7 @@ export async function bulkAdjustBranchInventory(params: {
   }
 
   if (result.updatedCount > 0) {
-    await recordAuditLog({
+    void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
       action: 'inventory.bulk_adjust',
@@ -1468,7 +1533,7 @@ export async function importProductsBatch(params: {
     params.onProgress?.(idx + 1, total);
   }
 
-  await recordAuditLog({
+  void recordAuditLog({
     organizationId: params.organizationId,
     branchId: params.initialBranchId,
     action: 'product.bulk_import',
