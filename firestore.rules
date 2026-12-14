@@ -694,7 +694,7 @@ service cloud.firestore {
 
     function isValidSystemSettings(data) {
       return data.keys().hasAll(['settingId', 'organizationId', 'receiptHeader', 'receiptFooter', 'supportedPaymentMethods', 'maxCashierDiscountPct', 'expenseApprovalLimitMinor', 'refundWindowDays', 'lowStockNotificationsEnabled', 'updatedAt']) &&
-        data.keys().hasOnly(['settingId', 'organizationId', 'receiptHeader', 'receiptFooter', 'returnPolicy', 'receiptVisibleFields', 'supportedPaymentMethods', 'maxCashierDiscountPct', 'expenseApprovalLimitMinor', 'refundWindowDays', 'lowStockNotificationsEnabled', 'taxIncludedInPrice', 'taxDisplayMode', 'whatsappDefaultCountryCode', 'whatsappReceiptFooter', 'supervisorOverridePinHash', 'loyaltyEarnRateBps', 'loyaltyPointValueMinor', 'autoPostAccounting', 'updatedAt']) &&
+        data.keys().hasOnly(['settingId', 'organizationId', 'receiptHeader', 'receiptFooter', 'returnPolicy', 'receiptVisibleFields', 'supportedPaymentMethods', 'maxCashierDiscountPct', 'expenseApprovalLimitMinor', 'refundWindowDays', 'lowStockNotificationsEnabled', 'taxIncludedInPrice', 'taxDisplayMode', 'whatsappDefaultCountryCode', 'whatsappReceiptFooter', 'supervisorOverridePinHash', 'loyaltyEarnRateBps', 'loyaltyPointValueMinor', 'autoPostAccounting', 'blindCloseEnabled', 'updatedAt']) &&
         isRefId(data.settingId) && isRefId(data.organizationId) &&
         data.receiptHeader is string && data.receiptHeader.size() <= 300 &&
         data.receiptFooter is string && data.receiptFooter.size() <= 300 &&
@@ -714,7 +714,8 @@ service cloud.firestore {
         optStr(data, 'whatsappDefaultCountryCode', 8) && optStr(data, 'whatsappReceiptFooter', 240) &&
         optStr(data, 'supervisorOverridePinHash', 128) &&
         optInt(data, 'loyaltyEarnRateBps') && optInt(data, 'loyaltyPointValueMinor') &&
-        optBool(data, 'autoPostAccounting');
+        optBool(data, 'autoPostAccounting') &&
+        optBool(data, 'blindCloseEnabled');
     }
 
     function isValidNotification(data) {

@@ -664,6 +664,7 @@ export interface SystemSettings {
   loyaltyEarnRateBps?: number;
   loyaltyPointValueMinor?: number;
   autoPostAccounting?: boolean;
+  blindCloseEnabled?: boolean;
   updatedAt?: unknown;
 }
 

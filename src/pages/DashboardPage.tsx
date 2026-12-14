@@ -1077,7 +1077,9 @@ export function DashboardPage() {
               iconTone={myOpenSession ? 'teal' : 'warning'}
               value={
                 myOpenSession
-                  ? formatMoney(myOpenSession.expectedClosingBalanceMinor, sym)
+                  ? systemSettings?.blindCloseEnabled
+                    ? 'Blind Mode'
+                    : formatMoney(myOpenSession.expectedClosingBalanceMinor, sym)
                   : 'Closed'
               }
               badge={
@@ -1087,7 +1089,9 @@ export function DashboardPage() {
               }
               subtitle={
                 myOpenSession
-                  ? `Active at ${activeBranch?.branchCode || 'Terminal'}`
+                  ? systemSettings?.blindCloseEnabled
+                    ? 'Expected balance hidden until close'
+                    : `Active at ${activeBranch?.branchCode || 'Terminal'}`
                   : 'Open shift in Cash Register'
               }
             />

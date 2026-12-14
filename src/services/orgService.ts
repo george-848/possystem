@@ -212,6 +212,9 @@ export async function updateSystemSettings(
   if (updates.autoPostAccounting !== undefined) {
     payload.autoPostAccounting = Boolean(updates.autoPostAccounting);
   }
+  if (updates.blindCloseEnabled !== undefined) {
+    payload.blindCloseEnabled = Boolean(updates.blindCloseEnabled);
+  }
   try {
     await updateDoc(doc(db, 'systemSettings', settingId), {
       ...cleanOptional(payload),

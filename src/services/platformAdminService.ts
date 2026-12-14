@@ -413,6 +413,7 @@ export async function adminCreateTenant(params: {
       expenseApprovalLimitMinor: 50000,
       refundWindowDays: 7,
       lowStockNotificationsEnabled: true,
+      blindCloseEnabled: false,
       updatedAt: serverTimestamp(),
     });
     configBatch.set(doc(db, 'subscriptions', subscriptionId), {

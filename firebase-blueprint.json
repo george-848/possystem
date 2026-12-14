@@ -638,6 +638,7 @@
         "loyaltyEarnRateBps": { "type": "number" },
         "loyaltyPointValueMinor": { "type": "number" },
         "autoPostAccounting": { "type": "boolean" },
+        "blindCloseEnabled": { "type": "boolean", "description": "When true, enforces Blind Close Mode across all cashier counters so expected cash balances remain hidden until closing count submission." },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["settingId", "organizationId", "receiptHeader", "receiptFooter", "supportedPaymentMethods", "maxCashierDiscountPct", "expenseApprovalLimitMinor", "updatedAt"]

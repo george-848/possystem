@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import {
   Building2,
   CheckCircle2,
+  EyeOff,
   ImagePlus,
   MessageCircle,
   Save,
@@ -88,6 +89,7 @@ export default function SettingsPage() {
   const [loyaltyEarnPctStr, setLoyaltyEarnPctStr] = useState('2');
   const [loyaltyPointValueStr, setLoyaltyPointValueStr] = useState('0.10');
   const [autoPostAccounting, setAutoPostAccounting] = useState(false);
+  const [blindCloseEnabled, setBlindCloseEnabled] = useState(false);
 
   // Architecture status from Express backend
   const [archStages, setArchStages] = useState<ArchStage[]>([]);
@@ -139,6 +141,7 @@ export default function SettingsPage() {
         : '0.10'
     );
     setAutoPostAccounting(Boolean(systemSettings.autoPostAccounting));
+    setBlindCloseEnabled(Boolean(systemSettings.blindCloseEnabled));
   }, [systemSettings]);
 
   useEffect(() => {
@@ -315,6 +318,7 @@ export default function SettingsPage() {
         loyaltyEarnRateBps,
         loyaltyPointValueMinor,
         autoPostAccounting: nextAutoPostAccounting,
+        blindCloseEnabled,
       });
       setSupervisorPinInput('');
       setClearSupervisorPin(false);
@@ -978,6 +982,25 @@ export default function SettingsPage() {
                 className="rounded border-[#E2E8F0] dark:border-slate-600 text-[#2563EB] accent-[#2563EB]"
               />
               <span>Emit Low-Stock Notifications Automatically on Checkout &amp; Adjustments</span>
+            </label>
+
+            <label className="flex items-start gap-2.5 p-3.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/25 text-xs text-slate-800 dark:text-slate-200 cursor-pointer">
+              <input
+                type="checkbox"
+                disabled={!canManage}
+                checked={blindCloseEnabled}
+                onChange={(e) => setBlindCloseEnabled(e.target.checked)}
+                className="mt-0.5 rounded border-[#E2E8F0] dark:border-slate-600 text-[#2563EB] accent-[#2563EB]"
+              />
+              <span className="flex-1 min-w-0">
+                <span className="font-semibold text-[#172033] dark:text-slate-100 inline-flex items-center gap-1.5">
+                  <EyeOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  Blind Close Mode (All Cashier Counters)
+                </span>
+                <span className="block text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
+                  When checked, expected cash drawer balances, live cash sales totals, and estimated variance are hidden on all POS Terminal counters, Cash Register drawers, and cashier dashboards until the cashier submits their physical closing count.
+                </span>
+              </span>
             </label>
           </div>
 

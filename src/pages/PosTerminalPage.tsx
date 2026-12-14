@@ -2152,12 +2152,18 @@ export function PosTerminalPage() {
                     ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-[#0D9488] dark:text-teal-300'
                     : 'api-pill-btn text-[#64748B]'
                 }`}
-                title="View active cash shift drawer balance"
+                title={
+                  systemSettings?.blindCloseEnabled
+                    ? 'Blind Close Mode active — expected balance hidden'
+                    : 'View active cash shift drawer balance'
+                }
               >
                 <Wallet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 enterprise-swing" />
                 <span className="font-mono tabular-nums">
                   {activeCashSession
-                    ? formatMoney(activeCashSession.expectedClosingBalanceMinor, sym)
+                    ? systemSettings?.blindCloseEnabled
+                      ? 'Shift Open (Blind)'
+                      : formatMoney(activeCashSession.expectedClosingBalanceMinor, sym)
                     : 'No Shift'}
                 </span>
               </button>
@@ -3618,6 +3624,7 @@ export function PosTerminalPage() {
         session={activeCashSession}
         branchName={activeBranch?.branchName || 'Current Branch'}
         currencySymbol={sym}
+        blindCloseEnabled={Boolean(systemSettings?.blindCloseEnabled)}
       />
 
       <BarcodeScannerModal

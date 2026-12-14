@@ -22,6 +22,7 @@ interface QuickStatsWidgetProps {
 export function QuickStatsWidget({ cashierUid }: QuickStatsWidgetProps) {
   const {
     organization,
+    systemSettings,
     branches,
     authorizedBranches,
     activeBranchId,
@@ -29,6 +30,7 @@ export function QuickStatsWidget({ cashierUid }: QuickStatsWidgetProps) {
     isSuperAdmin,
   } = useAuth();
   const { sales, cashSessions, products, branchInventory } = useData();
+  const blindCloseEnforced = Boolean(systemSettings?.blindCloseEnabled);
 
   const sym = organization?.currencySymbol || 'GH₵';
 
@@ -182,17 +184,21 @@ export function QuickStatsWidget({ cashierUid }: QuickStatsWidgetProps) {
               </p>
               <p className="text-xl sm:text-2xl font-bold text-[#172033] dark:text-white font-mono tabular-nums tracking-tight mt-0.5 truncate">
                 {stats.activeSessionsCount > 0 ? (
-                  <AnimatedCounter
-                    value={stats.activeCashBalanceMinor}
-                    formatter={(v) => formatMoney(Math.round(v), sym)}
-                  />
+                  blindCloseEnforced ? (
+                    'Blind Mode'
+                  ) : (
+                    <AnimatedCounter
+                      value={stats.activeCashBalanceMinor}
+                      formatter={(v) => formatMoney(Math.round(v), sym)}
+                    />
+                  )
                 ) : (
                   formatMoney(0, sym)
                 )}
               </p>
               <p className="text-[11px] text-[#64748B] dark:text-slate-400 font-mono tabular-nums mt-0.5">
                 {stats.activeSessionsCount > 0
-                  ? `${stats.activeSessionsCount} open ${stats.activeSessionsCount === 1 ? 'register session' : 'register sessions'}`
+                  ? `${blindCloseEnforced ? 'Balance hidden until close · ' : ''}${stats.activeSessionsCount} open ${stats.activeSessionsCount === 1 ? 'register session' : 'register sessions'}`
                   : 'No active cash session open'}
               </p>
             </div>

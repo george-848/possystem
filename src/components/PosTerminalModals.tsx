@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Clock,
+  EyeOff,
   KeyRound,
   Layers,
   PauseCircle,
@@ -518,12 +519,14 @@ export function ShiftDrawerModal({
   session,
   branchName,
   currencySymbol,
+  blindCloseEnabled = false,
 }: {
   open: boolean;
   onClose: () => void;
   session: CashSession | null;
   branchName: string;
   currencySymbol: string;
+  blindCloseEnabled?: boolean;
 }) {
   if (!open) return null;
 
@@ -551,14 +554,28 @@ export function ShiftDrawerModal({
 
         {session ? (
           <div className="space-y-3 text-xs">
-            <div className="p-3.5 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#BFDBFE] dark:border-blue-800/60 flex items-center justify-between">
-              <span className="text-[#1D4ED8] dark:text-blue-200 font-bold">
-                Expected Drawer Balance
-              </span>
-              <span className="text-lg font-extrabold font-mono tabular-nums text-[#1D4ED8] dark:text-blue-200">
-                {formatMoney(session.expectedClosingBalanceMinor, currencySymbol)}
-              </span>
-            </div>
+            {blindCloseEnabled ? (
+              <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 flex items-start gap-2.5">
+                <EyeOff className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-amber-900 dark:text-amber-200 font-bold">
+                    Blind Close Mode Active
+                  </p>
+                  <p className="text-[11px] text-amber-800 dark:text-amber-300/90 mt-0.5 leading-relaxed">
+                    Expected drawer balance and live cash totals are hidden across all counters until you submit your closing count.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="p-3.5 rounded-xl bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#BFDBFE] dark:border-blue-800/60 flex items-center justify-between">
+                <span className="text-[#1D4ED8] dark:text-blue-200 font-bold">
+                  Expected Drawer Balance
+                </span>
+                <span className="text-lg font-extrabold font-mono tabular-nums text-[#1D4ED8] dark:text-blue-200">
+                  {formatMoney(session.expectedClosingBalanceMinor, currencySymbol)}
+                </span>
+              </div>
+            )}
 
             <div className="border border-[#E2E8F0] dark:border-slate-700/80 bg-[#F5F7FB] dark:bg-[#0B1320] rounded-xl divide-y divide-[#E2E8F0] dark:divide-slate-800">
               <div className="px-3.5 py-2.5 flex justify-between">
@@ -575,22 +592,34 @@ export function ShiftDrawerModal({
               </div>
               <div className="px-3.5 py-2.5 flex justify-between">
                 <span className="text-slate-600 dark:text-slate-300 font-medium">Cash Sales</span>
-                <span className="font-mono tabular-nums text-[#16A34A] dark:text-emerald-400 font-bold">
-                  +{formatMoney(session.cashSalesMinor, currencySymbol)}
-                </span>
+                {blindCloseEnabled ? (
+                  <span className="text-amber-700 dark:text-amber-300 font-semibold">Hidden (Blind)</span>
+                ) : (
+                  <span className="font-mono tabular-nums text-[#16A34A] dark:text-emerald-400 font-bold">
+                    +{formatMoney(session.cashSalesMinor, currencySymbol)}
+                  </span>
+                )}
               </div>
               <div className="px-3.5 py-2.5 flex justify-between">
                 <span className="text-slate-600 dark:text-slate-300 font-medium">Cash Refunds</span>
-                <span className="font-mono tabular-nums text-rose-700 dark:text-rose-400 font-semibold">
-                  -{formatMoney(session.cashRefundsMinor, currencySymbol)}
-                </span>
+                {blindCloseEnabled ? (
+                  <span className="text-amber-700 dark:text-amber-300 font-semibold">Hidden (Blind)</span>
+                ) : (
+                  <span className="font-mono tabular-nums text-rose-700 dark:text-rose-400 font-semibold">
+                    -{formatMoney(session.cashRefundsMinor, currencySymbol)}
+                  </span>
+                )}
               </div>
               <div className="px-3.5 py-2.5 flex justify-between">
                 <span className="text-slate-600 dark:text-slate-300 font-medium">Deposits / Withdrawals</span>
-                <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200 font-semibold">
-                  +{formatMoney(session.cashDepositsMinor, currencySymbol)} / -
-                  {formatMoney(session.cashWithdrawalsMinor, currencySymbol)}
-                </span>
+                {blindCloseEnabled ? (
+                  <span className="text-amber-700 dark:text-amber-300 font-semibold">Hidden (Blind)</span>
+                ) : (
+                  <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200 font-semibold">
+                    +{formatMoney(session.cashDepositsMinor, currencySymbol)} / -
+                    {formatMoney(session.cashWithdrawalsMinor, currencySymbol)}
+                  </span>
+                )}
               </div>
             </div>
           </div>

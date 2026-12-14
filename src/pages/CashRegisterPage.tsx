@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  BarChart3,
   CheckCircle2,
   Clock,
   Coins,
@@ -14,7 +15,7 @@ import {
   Wallet,
   X,
 } from 'lucide-react';
-import { CashClosingReportModal } from '../components/CashClosingReportModal';
+import { CashClosingReportModal, type ShiftReportViewMode } from '../components/CashClosingReportModal';
 import {
   EmptyState,
   KpiCard,
@@ -92,6 +93,7 @@ export function CashRegisterPage() {
   const [expenseCategory, setExpenseCategory] = useState(DRAWER_EXPENSE_CATEGORIES[1]);
   const [busy, setBusy] = useState(false);
   const [reportSession, setReportSession] = useState<CashSession | null>(null);
+  const [reportTab, setReportTab] = useState<ShiftReportViewMode>('eod');
   const [selectedOpenSessionId, setSelectedOpenSessionId] = useState<string>('');
   const [editingOpening, setEditingOpening] = useState(false);
   const [editOpeningStr, setEditOpeningStr] = useState('');
@@ -99,6 +101,9 @@ export function CashRegisterPage() {
   const [reopenReason, setReopenReason] = useState('');
   const [page, setPage] = useState(1);
   const pageSize = 20;
+
+  const orgBlindCloseEnforced = Boolean(systemSettings?.blindCloseEnabled);
+  const effectiveBlindClose = orgBlindCloseEnforced || blindClose;
 
   const sym = organization?.currencySymbol || 'GH₵';
   const denominationSlots = useMemo(() => buildDenominationSlots(sym), [sym]);
@@ -316,13 +321,13 @@ export function CashRegisterPage() {
         organizationId: organization.organizationId,
         branchId: activeBranchId,
         actualClosingBalanceMinor: actualMinor,
-        blindClose,
+        blindClose: effectiveBlindClose,
         closingDenominations: activeDenoms,
       });
       notify(
         res.differenceMinor === 0 ? 'success' : 'info',
-        blindClose ? 'Blind Shift Closed' : 'Shift Closed',
-        `Variance: ${formatMoney(res.differenceMinor, sym)}`
+        effectiveBlindClose ? 'Blind Shift Closed' : 'Shift Closed',
+        `Variance: ${formatMoney(res.differenceMinor, sym)} — EOD & Sales Reports ready.`
       );
       setClosingCountStr('');
       setDenomCounts({});
@@ -331,11 +336,12 @@ export function CashRegisterPage() {
       if (selectedOpenSessionId === activeManagedSession.sessionId) {
         setSelectedOpenSessionId('');
       }
+      setReportTab('combined');
       setReportSession({
         ...closingSnapshotBase,
         actualClosingBalanceMinor: actualMinor,
         differenceMinor: res.differenceMinor,
-        blindClose,
+        blindClose: effectiveBlindClose,
         closingDenominations: activeDenoms,
         status: 'closed',
         closedAt: new Date(),
@@ -467,7 +473,21 @@ export function CashRegisterPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setReportSession(activeManagedSession)}
+                  onClick={() => {
+                    setReportTab('sales');
+                    setReportSession(activeManagedSession);
+                  }}
+                  className="api-pill-btn px-3 py-1.5 text-[11px] font-semibold text-[#172033] dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <BarChart3 className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+                  Sales Report
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReportTab('eod');
+                    setReportSession(activeManagedSession);
+                  }}
                   className="api-pill-btn px-3 py-1.5 text-[11px] font-semibold text-[#172033] dark:text-white whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
@@ -548,31 +568,59 @@ export function CashRegisterPage() {
               </div>
               <div>
                 <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-300">Cash Sales</p>
-                <p className="text-sm font-bold font-mono tabular-nums text-[#16A34A] dark:text-emerald-400 mt-0.5">
-                  +{formatMoney(activeManagedSession.cashSalesMinor, sym)}
-                </p>
+                {effectiveBlindClose ? (
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mt-1 inline-flex items-center gap-1">
+                    <EyeOff className="w-3.5 h-3.5" />
+                    Hidden (Blind)
+                  </p>
+                ) : (
+                  <p className="text-sm font-bold font-mono tabular-nums text-[#16A34A] dark:text-emerald-400 mt-0.5">
+                    +{formatMoney(activeManagedSession.cashSalesMinor, sym)}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-300">Cash Refunds</p>
-                <p className="text-sm font-bold font-mono tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
-                  -{formatMoney(activeManagedSession.cashRefundsMinor, sym)}
-                </p>
+                {effectiveBlindClose ? (
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mt-1 inline-flex items-center gap-1">
+                    <EyeOff className="w-3.5 h-3.5" />
+                    Hidden (Blind)
+                  </p>
+                ) : (
+                  <p className="text-sm font-bold font-mono tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
+                    -{formatMoney(activeManagedSession.cashRefundsMinor, sym)}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-300">Deposits</p>
-                <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
-                  +{formatMoney(activeManagedSession.cashDepositsMinor, sym)}
-                </p>
+                {effectiveBlindClose ? (
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mt-1 inline-flex items-center gap-1">
+                    <EyeOff className="w-3.5 h-3.5" />
+                    Hidden (Blind)
+                  </p>
+                ) : (
+                  <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                    +{formatMoney(activeManagedSession.cashDepositsMinor, sym)}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-300">Withdrawals</p>
-                <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
-                  -{formatMoney(activeManagedSession.cashWithdrawalsMinor, sym)}
-                </p>
+                {effectiveBlindClose ? (
+                  <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mt-1 inline-flex items-center gap-1">
+                    <EyeOff className="w-3.5 h-3.5" />
+                    Hidden (Blind)
+                  </p>
+                ) : (
+                  <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                    -{formatMoney(activeManagedSession.cashWithdrawalsMinor, sym)}
+                  </p>
+                )}
               </div>
               <div>
                 <p className="text-[11px] font-medium text-[#64748B] dark:text-slate-300">Expected Closing</p>
-                {blindClose ? (
+                {effectiveBlindClose ? (
                   <p className="text-xs font-semibold text-amber-700 dark:text-amber-300 mt-1 inline-flex items-center gap-1">
                     <EyeOff className="w-3.5 h-3.5" />
                     Hidden (Blind Close)
@@ -722,21 +770,37 @@ export function CashRegisterPage() {
                 </button>
               </div>
 
-              <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 cursor-pointer select-none">
+              <label
+                className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border select-none ${
+                  orgBlindCloseEnforced
+                    ? 'bg-amber-50/80 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/60 cursor-not-allowed'
+                    : 'bg-[#F5F7FB] dark:bg-[#0B1320] border-[#E2E8F0] dark:border-slate-700 cursor-pointer'
+                }`}
+              >
                 <div className="flex items-center gap-2 text-xs text-[#172033] dark:text-slate-200">
                   <EyeOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
                   <div>
-                    <span className="font-semibold">Blind Close Mode</span>
+                    <span className="font-semibold inline-flex items-center gap-1.5">
+                      Blind Close Mode
+                      {orgBlindCloseEnforced && (
+                        <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-200/70 dark:bg-amber-900/60 text-amber-900 dark:text-amber-200">
+                          System Policy
+                        </span>
+                      )}
+                    </span>
                     <p className="text-[11px] text-[#64748B] dark:text-slate-400">
-                      Hide expected cash &amp; variance until count is submitted
+                      {orgBlindCloseEnforced
+                        ? 'Enforced across all counters by System Settings'
+                        : 'Hide expected cash & variance until count is submitted'}
                     </p>
                   </div>
                 </div>
                 <input
                   type="checkbox"
-                  checked={blindClose}
+                  disabled={orgBlindCloseEnforced}
+                  checked={effectiveBlindClose}
                   onChange={(e) => setBlindClose(e.target.checked)}
-                  className="rounded border-[#E2E8F0] dark:border-slate-600 accent-[#2563EB]"
+                  className="rounded border-[#E2E8F0] dark:border-slate-600 accent-[#2563EB] disabled:opacity-75"
                 />
               </label>
 
@@ -813,7 +877,7 @@ export function CashRegisterPage() {
                   onChange={(e) => setClosingCountStr(e.target.value)}
                   className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
                 />
-                {!blindClose && closingCountStr !== '' && (
+                {!effectiveBlindClose && closingCountStr !== '' && (
                   <p className="mt-1 text-[11px] font-mono tabular-nums text-[#64748B] dark:text-slate-300">
                     Estimated variance:{' '}
                     <strong
@@ -839,7 +903,7 @@ export function CashRegisterPage() {
                 disabled={busy}
                 className="w-full py-2 px-4 rounded-lg bg-[#16A34A] hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs whitespace-nowrap disabled:opacity-50 transition-colors cursor-pointer"
               >
-                {busy ? 'Closing...' : blindClose ? 'Submit Blind Closing Count' : 'Submit Closing Count'}
+                {busy ? 'Closing...' : effectiveBlindClose ? 'Submit Blind Closing Count' : 'Submit Closing Count'}
               </button>
             </form>
           )}
@@ -945,7 +1009,13 @@ export function CashRegisterPage() {
                         {formatMoney(cs.openingBalanceMinor, sym)}
                       </td>
                       <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#172033] dark:text-slate-200">
-                        {formatMoney(cs.expectedClosingBalanceMinor, sym)}
+                        {cs.status === 'open' && orgBlindCloseEnforced ? (
+                          <span className="text-[11px] font-sans font-semibold text-amber-700 dark:text-amber-300">
+                            Hidden (Blind)
+                          </span>
+                        ) : (
+                          formatMoney(cs.expectedClosingBalanceMinor, sym)
+                        )}
                       </td>
                       <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#172033] dark:text-slate-200">
                         {cs.actualClosingBalanceMinor !== undefined
@@ -983,14 +1053,30 @@ export function CashRegisterPage() {
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">
                           {(cs.status === 'closed' || cs.status === 'approved') && (
-                            <button
-                              type="button"
-                              onClick={() => setReportSession(cs)}
-                              className="api-pill-btn px-2.5 py-1 text-xs font-medium text-[#172033] dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
-                            >
-                              <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
-                              Print EOD
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReportTab('eod');
+                                  setReportSession(cs);
+                                }}
+                                className="api-pill-btn px-2.5 py-1 text-xs font-medium text-[#172033] dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                                Print EOD
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setReportTab('sales');
+                                  setReportSession(cs);
+                                }}
+                                className="api-pill-btn px-2.5 py-1 text-xs font-medium text-[#172033] dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                              >
+                                <BarChart3 className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+                                Sales Report
+                              </button>
+                            </>
                           )}
                           {cs.status === 'closed' && isOwnerOrSuperAdmin && (
                             <button
@@ -1147,6 +1233,7 @@ export function CashRegisterPage() {
         sales={sales}
         refunds={refunds}
         expenses={expenses}
+        initialReportTab={reportTab}
       />
     </div>
   );

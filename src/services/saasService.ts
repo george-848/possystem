@@ -246,6 +246,7 @@ export async function registerTenantBusiness(
       refundWindowDays: 7,
       lowStockNotificationsEnabled: true,
       taxIncludedInPrice: false,
+      blindCloseEnabled: false,
       updatedAt: serverTimestamp(),
     });
     configBatch.set(doc(db, 'subscriptions', subscriptionId), {
