@@ -1,0 +1,520 @@
+import React, { useMemo } from 'react';
+import {
+  AlertTriangle,
+  Building2,
+  CloudOff,
+  CloudUpload,
+  RefreshCw,
+  UserCheck,
+  Wifi,
+  WifiOff,
+} from 'lucide-react';
+import type { QueuedOfflineSale } from '../lib/offlineQueue';
+import { formatDateTime, formatMoney, timestampToDate } from '../lib/money';
+import type { Branch, CashSession } from '../types/pos';
+import { StatusBadge } from './ui/EnterprisePrimitives';
+
+export interface OfflineConnectivityBadgeProps {
+  isOnline: boolean;
+  queuedCount: number;
+  failedCount?: number;
+  syncing?: boolean;
+  onSyncNow?: () => void;
+  compact?: boolean;
+  showWhenOnline?: boolean;
+  className?: string;
+}
+
+export function OfflineConnectivityBadge({
+  isOnline,
+  queuedCount,
+  failedCount = 0,
+  syncing = false,
+  onSyncNow,
+  compact = false,
+  showWhenOnline = true,
+  className = '',
+}: OfflineConnectivityBadgeProps) {
+  if (isOnline && queuedCount === 0 && !showWhenOnline) {
+    return null;
+  }
+
+  const paddingClass = compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs';
+
+  if (!isOnline) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        title="Device is offline. Sales queue locally and live shift sync is paused until connection returns."
+        className={`inline-flex items-center gap-2 rounded-lg border border-amber-300 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/70 text-amber-950 dark:text-amber-100 font-semibold whitespace-nowrap shadow-2xs ${paddingClass} ${className}`}
+      >
+        <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-500 opacity-75" />
+          <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-600 dark:bg-amber-400" />
+        </span>
+        <WifiOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+        <span>Offline</span>
+        <span className="h-3 w-px bg-amber-300 dark:bg-amber-700/80" aria-hidden="true" />
+        <span className="font-mono tabular-nums font-bold">
+          Queue: {queuedCount}
+        </span>
+      </div>
+    );
+  }
+
+  if (queuedCount > 0) {
+    const hasFailure = failedCount > 0;
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        title={
+          hasFailure
+            ? `${queuedCount} offline receipt(s) queued (${failedCount} need retry)`
+            : `${queuedCount} offline receipt(s) waiting to sync`
+        }
+        className={`inline-flex items-center gap-2 rounded-lg border font-semibold whitespace-nowrap shadow-2xs ${
+          hasFailure
+            ? 'border-rose-300 dark:border-rose-700/80 bg-rose-50 dark:bg-rose-950/70 text-rose-900 dark:text-rose-100'
+            : 'border-blue-300 dark:border-blue-700/80 bg-blue-50 dark:bg-blue-950/70 text-[#1D4ED8] dark:text-blue-100'
+        } ${paddingClass} ${className}`}
+      >
+        {syncing ? (
+          <RefreshCw className="w-3.5 h-3.5 animate-spin shrink-0 text-[#2563EB] dark:text-blue-400" />
+        ) : (
+          <CloudUpload
+            className={`w-3.5 h-3.5 shrink-0 ${
+              hasFailure
+                ? 'text-rose-600 dark:text-rose-400'
+                : 'text-[#2563EB] dark:text-blue-400'
+            }`}
+          />
+        )}
+        <span>{syncing ? 'Syncing' : hasFailure ? 'Sync Retry Needed' : 'Online'}</span>
+        <span
+          className={`h-3 w-px ${
+            hasFailure ? 'bg-rose-300 dark:bg-rose-700' : 'bg-blue-300 dark:bg-blue-700'
+          }`}
+          aria-hidden="true"
+        />
+        <span className="font-mono tabular-nums font-bold">
+          Pending: {queuedCount}
+        </span>
+        {onSyncNow && !syncing && (
+          <button
+            type="button"
+            onClick={onSyncNow}
+            className="ml-0.5 px-2 py-0.5 rounded bg-white/90 dark:bg-slate-900/80 border border-current/20 text-[10.5px] font-semibold hover:bg-white dark:hover:bg-slate-900 transition-colors cursor-pointer"
+          >
+            Sync
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="status"
+      title="Connected — live POS transactions and shift telemetry are up to date."
+      className={`inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/85 dark:bg-emerald-950/45 text-[#15803D] dark:text-emerald-300 font-semibold whitespace-nowrap ${paddingClass} ${className}`}
+    >
+      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />
+      <Wifi className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+      <span>Online</span>
+      <span className="text-emerald-300 dark:text-emerald-700" aria-hidden="true">
+        ·
+      </span>
+      <span className="font-mono tabular-nums">Queue: 0</span>
+    </div>
+  );
+}
+
+interface ShiftSyncRow {
+  key: string;
+  sessionId?: string;
+  branchId: string;
+  branchCode: string;
+  branchName: string;
+  cashierId: string;
+  cashierName: string;
+  sessionStatus: CashSession['status'] | 'local';
+  pendingCount: number;
+  failedCount: number;
+  queuedTotalMinor: number;
+  lastActivityIso?: string;
+  reasonLabel: string;
+}
+
+interface BranchSyncSummary {
+  branchId: string;
+  branchCode: string;
+  branchName: string;
+  affectedShiftsCount: number;
+  pendingCount: number;
+  queuedTotalMinor: number;
+}
+
+export interface ShiftSyncVisibilityPanelProps {
+  mode: 'admin' | 'cashier';
+  isOnline: boolean;
+  queuedSales: QueuedOfflineSale[];
+  cashSessions: CashSession[];
+  branches: Branch[];
+  activeBranchId?: string;
+  currencySymbol: string;
+  currentUserId?: string;
+  syncing?: boolean;
+  onSyncNow?: () => void;
+  className?: string;
+}
+
+export function ShiftSyncVisibilityPanel({
+  mode,
+  isOnline,
+  queuedSales,
+  cashSessions,
+  branches,
+  activeBranchId,
+  currencySymbol,
+  currentUserId,
+  syncing = false,
+  onSyncNow,
+  className = '',
+}: ShiftSyncVisibilityPanelProps) {
+  const branchById = useMemo(
+    () => new Map(branches.map((b) => [b.branchId, b])),
+    [branches]
+  );
+
+  const relevantData = useMemo(() => {
+    const scopedQueue =
+      mode === 'cashier' && currentUserId
+        ? queuedSales.filter(
+            (q) =>
+              q.cashierId === currentUserId ||
+              (activeBranchId ? q.branchId === activeBranchId && !q.cashierId : false)
+          )
+        : queuedSales;
+
+    const scopedSessions =
+      mode === 'cashier' && currentUserId
+        ? cashSessions.filter(
+            (cs) =>
+              cs.cashierId === currentUserId &&
+              (!activeBranchId || cs.branchId === activeBranchId)
+          )
+        : cashSessions;
+
+    const rowMap = new Map<string, ShiftSyncRow>();
+
+    // Index open shifts or shifts with remote offline markers first
+    for (const cs of scopedSessions) {
+      const remotePending = Math.max(0, Number(cs.offlinePendingCount || 0));
+      const isOpenWhileOffline = cs.status === 'open' && !isOnline;
+      if (remotePending === 0 && !isOpenWhileOffline) continue;
+
+      const br = branchById.get(cs.branchId);
+      rowMap.set(cs.sessionId, {
+        key: cs.sessionId,
+        sessionId: cs.sessionId,
+        branchId: cs.branchId,
+        branchCode: br?.branchCode || 'BR',
+        branchName: br?.branchName || cs.branchId,
+        cashierId: cs.cashierId,
+        cashierName: cs.cashierName || cs.cashierId,
+        sessionStatus: cs.status,
+        pendingCount: remotePending,
+        failedCount: 0,
+        queuedTotalMinor: 0,
+        lastActivityIso: cs.updatedAt ? timestampToDate(cs.updatedAt).toISOString() : undefined,
+        reasonLabel:
+          remotePending > 0
+            ? 'Has offline receipts waiting to sync'
+            : 'Live feed paused while device is offline',
+      });
+    }
+
+    // Merge local queued sales per shift
+    const localCountByKey = new Map<
+      string,
+      { count: number; failed: number; totalMinor: number; latestIso: string; sample: QueuedOfflineSale }
+    >();
+
+    for (const item of scopedQueue) {
+      const key = item.cashSessionId || `${item.branchId}::${item.cashierId}`;
+      const existing = localCountByKey.get(key);
+      if (existing) {
+        existing.count += 1;
+        if (item.syncStatus === 'failed') existing.failed += 1;
+        existing.totalMinor += item.totalMinor || 0;
+        if (item.createdAtIso && item.createdAtIso > existing.latestIso) {
+          existing.latestIso = item.createdAtIso;
+        }
+      } else {
+        localCountByKey.set(key, {
+          count: 1,
+          failed: item.syncStatus === 'failed' ? 1 : 0,
+          totalMinor: item.totalMinor || 0,
+          latestIso: item.createdAtIso || '',
+          sample: item,
+        });
+      }
+    }
+
+    for (const [key, local] of localCountByKey.entries()) {
+      const existingRow = rowMap.get(key);
+      if (existingRow) {
+        existingRow.pendingCount = Math.max(existingRow.pendingCount, local.count);
+        existingRow.failedCount = local.failed;
+        existingRow.queuedTotalMinor = local.totalMinor;
+        if (local.latestIso && (!existingRow.lastActivityIso || local.latestIso > existingRow.lastActivityIso)) {
+          existingRow.lastActivityIso = local.latestIso;
+        }
+        existingRow.reasonLabel =
+          local.failed > 0
+            ? 'Queued receipts failed auto-sync — attention needed'
+            : 'Local checkout queue waiting for online sync';
+      } else {
+        const matchedSession = scopedSessions.find(
+          (cs) =>
+            cs.sessionId === local.sample.cashSessionId ||
+            (cs.status === 'open' &&
+              cs.branchId === local.sample.branchId &&
+              cs.cashierId === local.sample.cashierId)
+        );
+        const br = branchById.get(local.sample.branchId);
+        rowMap.set(key, {
+          key,
+          sessionId: matchedSession?.sessionId || local.sample.cashSessionId,
+          branchId: local.sample.branchId,
+          branchCode: br?.branchCode || 'BR',
+          branchName: br?.branchName || local.sample.branchId,
+          cashierId: local.sample.cashierId,
+          cashierName: local.sample.cashierName || 'Cashier',
+          sessionStatus: matchedSession?.status || 'local',
+          pendingCount: local.count,
+          failedCount: local.failed,
+          queuedTotalMinor: local.totalMinor,
+          lastActivityIso: local.latestIso || undefined,
+          reasonLabel:
+            local.failed > 0
+              ? 'Queued receipts failed auto-sync — attention needed'
+              : 'Local checkout queue waiting for online sync',
+        });
+      }
+    }
+
+    const shiftRows = Array.from(rowMap.values()).sort(
+      (a, b) => b.pendingCount - a.pendingCount || a.branchName.localeCompare(b.branchName)
+    );
+
+    const branchSummaryMap = new Map<string, BranchSyncSummary>();
+    for (const row of shiftRows) {
+      const curr = branchSummaryMap.get(row.branchId);
+      if (curr) {
+        curr.affectedShiftsCount += 1;
+        curr.pendingCount += row.pendingCount;
+        curr.queuedTotalMinor += row.queuedTotalMinor;
+      } else {
+        branchSummaryMap.set(row.branchId, {
+          branchId: row.branchId,
+          branchCode: row.branchCode,
+          branchName: row.branchName,
+          affectedShiftsCount: 1,
+          pendingCount: row.pendingCount,
+          queuedTotalMinor: row.queuedTotalMinor,
+        });
+      }
+    }
+
+    const branchSummaries = Array.from(branchSummaryMap.values()).sort(
+      (a, b) => b.pendingCount - a.pendingCount || b.affectedShiftsCount - a.affectedShiftsCount
+    );
+
+    const totalPendingCount = shiftRows.reduce((s, r) => s + r.pendingCount, 0);
+    const totalLocalQueueCount = scopedQueue.length;
+    const totalQueuedMinor = scopedQueue.reduce((s, q) => s + (q.totalMinor || 0), 0);
+
+    return {
+      shiftRows,
+      branchSummaries,
+      totalPendingCount: Math.max(totalPendingCount, totalLocalQueueCount),
+      totalLocalQueueCount,
+      totalQueuedMinor,
+    };
+  }, [mode, isOnline, queuedSales, cashSessions, branchById, activeBranchId, currentUserId]);
+
+  const shouldShow =
+    !isOnline ||
+    relevantData.totalPendingCount > 0 ||
+    relevantData.shiftRows.length > 0;
+
+  if (!shouldShow) {
+    return null;
+  }
+
+  const headline = !isOnline
+    ? mode === 'admin'
+      ? 'Offline Connectivity Active — Live Shift Visibility Paused'
+      : 'Offline Connectivity Active — Receipts Queued Locally'
+    : mode === 'admin'
+      ? 'Unsynced Shift Transactions Waiting to Sync'
+      : 'Pending Shift Receipts Waiting for Sync';
+
+  const description = !isOnline
+    ? mode === 'admin'
+      ? 'Live transaction visibility for active cashier shifts and branch shifts is not active or up to date while offline. Any checkouts processed on terminals are buffered in the local queue and waiting to be synced when online.'
+      : 'This terminal is offline. Completed POS sales stay in your pending queue and live admin visibility for your shift is paused until connection returns.'
+    : mode === 'admin'
+      ? 'One or more cashier shifts or branch shifts have unsynced offline checkouts. Live transaction totals for those shifts are not up to date until the pending queue finishes syncing.'
+      : 'Some shift transactions are still in the offline queue and waiting to sync to the live cloud ledger.';
+
+  return (
+    <section
+      aria-label="Offline Connectivity and Shift Sync Status"
+      className={`rounded-xl border overflow-hidden shadow-xs ${
+        !isOnline
+          ? 'border-amber-300 dark:border-amber-700/80 bg-amber-50/90 dark:bg-amber-950/35'
+          : 'border-blue-300 dark:border-blue-800/80 bg-blue-50/85 dark:bg-blue-950/35'
+      } ${className}`}
+    >
+      <div className="px-4 py-3.5 flex flex-wrap items-start justify-between gap-3 border-b border-black/10 dark:border-white/10">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
+          <div
+            className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 border ${
+              !isOnline
+                ? 'bg-amber-100 dark:bg-amber-900/60 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
+                : 'bg-blue-100 dark:bg-blue-900/60 border-blue-300 dark:border-blue-700 text-[#2563EB] dark:text-blue-300'
+            }`}
+          >
+            {!isOnline ? <CloudOff className="w-4 h-4" /> : <AlertTriangle className="w-4 h-4" />}
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+                {headline}
+              </h3>
+              <StatusBadge tone={!isOnline ? 'warning' : 'blue'}>
+                <span className="font-mono tabular-nums">
+                  {relevantData.totalPendingCount} Pending Queue
+                </span>
+              </StatusBadge>
+              {relevantData.totalQueuedMinor > 0 && (
+                <span className="text-xs font-mono font-bold tabular-nums text-[#172033] dark:text-slate-100">
+                  ({formatMoney(relevantData.totalQueuedMinor, currencySymbol)})
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-[#475569] dark:text-slate-300 mt-1 leading-relaxed">
+              {description}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {isOnline && relevantData.totalLocalQueueCount > 0 && onSyncNow && (
+            <button
+              type="button"
+              onClick={onSyncNow}
+              disabled={syncing}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors disabled:opacity-60 cursor-pointer whitespace-nowrap"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+              {syncing ? 'Syncing Queue...' : 'Sync Queue Now'}
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Affected Branches & Cashier Shifts Breakdown */}
+      {relevantData.shiftRows.length > 0 && (
+        <div className="p-3.5 space-y-3 bg-white/75 dark:bg-[#0B1320]/65">
+          {mode === 'admin' && relevantData.branchSummaries.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
+                Branch Shift Sync Status:
+              </span>
+              {relevantData.branchSummaries.map((bs) => (
+                <div
+                  key={bs.branchId}
+                  className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-xs"
+                >
+                  <Building2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span className="font-semibold text-[#172033] dark:text-white">
+                    {bs.branchCode} · {bs.branchName}
+                  </span>
+                  <span className="text-[11px] font-mono tabular-nums text-amber-700 dark:text-amber-300 font-semibold">
+                    {bs.pendingCount > 0
+                      ? `${bs.pendingCount} unsynced`
+                      : `${bs.affectedShiftsCount} open offline`}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {relevantData.shiftRows.map((row) => (
+              <div
+                key={row.key}
+                className="flex items-start justify-between gap-3 rounded-lg border border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-[#111C2E] px-3 py-2.5"
+              >
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <span className="w-7 h-7 rounded-md bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0 mt-0.5">
+                    <UserCheck className="w-3.5 h-3.5" />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <p className="text-xs font-bold text-[#172033] dark:text-white truncate">
+                        {row.cashierName}
+                      </p>
+                      <span className="text-[10.5px] font-mono font-semibold text-[#64748B] dark:text-slate-400">
+                        {row.branchCode}
+                      </span>
+                      <StatusBadge
+                        tone={
+                          row.failedCount > 0
+                            ? 'danger'
+                            : row.pendingCount > 0
+                              ? 'warning'
+                              : 'neutral'
+                        }
+                      >
+                        {row.sessionStatus === 'open'
+                          ? 'Open Shift'
+                          : row.sessionStatus === 'local'
+                            ? 'Terminal Shift'
+                            : 'Closed Shift'}
+                      </StatusBadge>
+                    </div>
+                    <p className="text-[11px] text-amber-800 dark:text-amber-300 font-medium mt-0.5">
+                      Live visibility not active/up to date — {row.reasonLabel}
+                    </p>
+                    {row.lastActivityIso && (
+                      <p className="text-[10.5px] font-mono text-[#64748B] dark:text-slate-400 mt-0.5">
+                        Last queued: {formatDateTime(row.lastActivityIso)}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="text-right shrink-0">
+                  <span className="block font-mono tabular-nums text-xs font-bold text-amber-700 dark:text-amber-300">
+                    {row.pendingCount} pending
+                  </span>
+                  {row.queuedTotalMinor > 0 && (
+                    <span className="block font-mono tabular-nums text-[11px] font-semibold text-[#172033] dark:text-slate-200">
+                      {formatMoney(row.queuedTotalMinor, currencySymbol)}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

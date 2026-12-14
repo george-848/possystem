@@ -528,6 +528,7 @@
         "reopenedAt": { "type": "string", "format": "date-time" },
         "reopenCount": { "type": "number" },
         "reopenReason": { "type": "string", "maxLength": 300 },
+        "offlinePendingCount": { "type": "number" },
         "openedAt": { "type": "string", "format": "date-time" },
         "closedAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }

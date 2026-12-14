@@ -47,12 +47,14 @@ import {
   saveHeldOrders,
   type HeldOrderRecord,
 } from '../components/PosTerminalModals';
+import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
 import { ReceiptModal } from '../components/ReceiptModal';
 import { ScannerConfigModal } from '../components/ScannerConfigModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
+import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import {
   DEFAULT_SCANNER_CONFIG,
   isProductAvailableAtBranch,
@@ -94,6 +96,10 @@ import {
 import { sanitizeImageSrc } from '../lib/url';
 import { isSuperAdminOrAccountOwner } from '../lib/permissions';
 import { makeId } from '../services/auditService';
+import {
+  replayOfflineSalesQueue,
+  syncCashSessionOfflineMarker,
+} from '../services/offlineSyncService';
 import { createCustomer } from '../services/operationsService';
 import { fetchSaleItems, processPosSale, type PosPaymentSplit } from '../services/posService';
 import {
@@ -154,6 +160,31 @@ export function PosTerminalPage() {
   const { notify } = useToast();
   const location = useLocation();
   const navigate = useNavigate();
+  const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
+  const {
+    isOnline,
+    queuedCount: queuedOfflineCount,
+    failedCount: failedOfflineCount,
+  } = useOfflineQueueState(organization?.organizationId);
+
+  const handleManualSyncQueue = useCallback(async () => {
+    const orgId = organization?.organizationId;
+    if (!orgId || syncingOfflineQueue) return;
+    setSyncingOfflineQueue(true);
+    try {
+      const res = await replayOfflineSalesQueue({
+        organizationId: orgId,
+        settingId: systemSettings?.settingId,
+      });
+      if (res.syncedCount > 0) {
+        notify('success', 'Offline Sales Synced', `${res.syncedCount} queued checkout(s) synced.`);
+      } else if (res.failedCount > 0) {
+        notify('error', 'Sync Needs Attention', `${res.failedCount} checkout(s) failed auto-sync.`);
+      }
+    } finally {
+      setSyncingOfflineQueue(false);
+    }
+  }, [organization?.organizationId, systemSettings?.settingId, syncingOfflineQueue, notify]);
 
   const branchTerminals = useMemo(
     () => terminals.filter((t) => t.branchId === activeBranchId && t.status === 'active'),
@@ -1749,8 +1780,9 @@ export function PosTerminalPage() {
       const queueId = makeId('off');
       const provisionalNumber = `OFF-${Date.now().toString(36).toUpperCase()}`;
       const offlineSaleId = makeId('sale_off');
+      const queuedAtIso = new Date().toISOString();
 
-      enqueueOfflineSale({
+      const nextQueue = enqueueOfflineSale({
         queueId,
         idempotencyKey,
         organizationId: organization.organizationId,
@@ -1783,9 +1815,19 @@ export function PosTerminalPage() {
             p.method !== 'store_credit'
         ),
         totalMinor: totals.totalMinor,
-        createdAtIso: new Date().toISOString(),
+        createdAtIso: queuedAtIso,
         syncStatus: 'pending',
       });
+
+      if (activeCashSession?.sessionId) {
+        const sessionQueuedCount = nextQueue.filter(
+          (item) => item.cashSessionId === activeCashSession.sessionId
+        ).length;
+        void syncCashSessionOfflineMarker({
+          sessionId: activeCashSession.sessionId,
+          pendingCount: sessionQueuedCount,
+        });
+      }
 
       const provisionalItems: SaleItem[] = cart.map((c) => {
         const lineCalc = calculateLineAmounts(
@@ -2124,6 +2166,15 @@ export function PosTerminalPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
+              <OfflineConnectivityBadge
+                isOnline={isOnline}
+                queuedCount={queuedOfflineCount}
+                failedCount={failedOfflineCount}
+                syncing={syncingOfflineQueue}
+                onSyncNow={() => void handleManualSyncQueue()}
+                compact
+                showWhenOnline
+              />
               <button
                 type="button"
                 onClick={() => setShowHeldOrders(true)}

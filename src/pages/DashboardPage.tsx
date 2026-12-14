@@ -51,6 +51,10 @@ import {
 } from '../components/AnalyticsPrimitives';
 import { DashboardStockNotificationPanel } from '../components/DashboardStockNotificationPanel';
 import {
+  OfflineConnectivityBadge,
+  ShiftSyncVisibilityPanel,
+} from '../components/OfflineStatusIndicator';
+import {
   EmptyState,
   KpiCard,
   PageHeader,
@@ -59,6 +63,8 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { useToast } from '../contexts/ToastContext';
+import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import {
   computeBranchLowStockAlerts,
   summarizeAlertsByBranch,
@@ -71,7 +77,7 @@ import {
   resolveDateRange,
   timestampToDate,
 } from '../lib/money';
-import { getOfflineSalesQueue } from '../lib/offlineQueue';
+import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import { sanitizeImageSrc } from '../lib/url';
 
 type PerfGranularity = 'daily' | 'weekly' | 'monthly' | 'yearly';
@@ -139,6 +145,7 @@ export function DashboardPage() {
     notifications,
   } = useData();
   const { theme } = useTheme();
+  const { notify } = useToast();
   const isDark = theme === 'dark';
   const chartGridStroke = isDark ? 'rgba(148, 163, 184, 0.14)' : '#E2E8F0';
   const chartAxisTick = { fontSize: 11, fill: isDark ? '#94A3B8' : '#475569' };
@@ -156,6 +163,7 @@ export function DashboardPage() {
   const [perfGranularity, setPerfGranularity] = useState<PerfGranularity>('daily');
   const [perfMetricView, setPerfMetricView] = useState<PerfMetricView>('rev_tx');
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
+  const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
 
   const sym = organization?.currencySymbol || 'GH₵';
   const firstName = (userProfile?.fullName || 'User').trim().split(' ')[0];
@@ -1012,9 +1020,38 @@ export function DashboardPage() {
     }));
   }, [myTodaySales]);
 
-  const queuedOfflineCount = useMemo(
-    () => (organization?.organizationId ? getOfflineSalesQueue(organization.organizationId).length : 0),
-    [organization?.organizationId, sales.length]
+  const {
+    isOnline,
+    queuedSales,
+    queuedCount: queuedOfflineCount,
+    failedCount: failedOfflineCount,
+  } = useOfflineQueueState(organization?.organizationId);
+
+  const handleManualSyncQueue = async () => {
+    const orgId = organization?.organizationId;
+    if (!orgId || syncingOfflineQueue) return;
+    setSyncingOfflineQueue(true);
+    try {
+      const res = await replayOfflineSalesQueue({
+        organizationId: orgId,
+        settingId: systemSettings?.settingId,
+      });
+      if (res.syncedCount > 0) {
+        notify('success', 'Offline Queue Synced', `${res.syncedCount} queued checkout(s) synced.`);
+      } else if (res.failedCount > 0) {
+        notify('error', 'Sync Needs Attention', `${res.failedCount} checkout(s) failed auto-sync.`);
+      }
+    } finally {
+      setSyncingOfflineQueue(false);
+    }
+  };
+
+  const scopedCashSessions = useMemo(
+    () =>
+      isSuperAdmin
+        ? cashSessions
+        : cashSessions.filter((c) => c.branchId === activeBranchId),
+    [cashSessions, isSuperAdmin, activeBranchId]
   );
 
   // =========================================================================
@@ -1037,6 +1074,14 @@ export function DashboardPage() {
             icon={<LayoutDashboard className="w-5 h-5" />}
             actions={
               <>
+                <OfflineConnectivityBadge
+                  isOnline={isOnline}
+                  queuedCount={queuedOfflineCount}
+                  failedCount={failedOfflineCount}
+                  syncing={syncingOfflineQueue}
+                  onSyncNow={() => void handleManualSyncQueue()}
+                  showWhenOnline
+                />
                 <Link
                   to="/cash-register"
                   className="api-pill-btn px-3.5 py-2 text-xs font-semibold"
@@ -1055,6 +1100,19 @@ export function DashboardPage() {
                 )}
               </>
             }
+          />
+
+          <ShiftSyncVisibilityPanel
+            mode="cashier"
+            isOnline={isOnline}
+            queuedSales={queuedSales}
+            cashSessions={cashSessions}
+            branches={branches}
+            activeBranchId={activeBranchId}
+            currencySymbol={sym}
+            currentUserId={userProfile?.uid}
+            syncing={syncingOfflineQueue}
+            onSyncNow={() => void handleManualSyncQueue()}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1106,12 +1164,33 @@ export function DashboardPage() {
             <KpiCard
               title="Offline Sync"
               icon={<Activity className="w-4 h-4" />}
-              iconTone={queuedOfflineCount > 0 ? 'warning' : 'info'}
-              value={queuedOfflineCount === 0 ? 'Synced' : `${queuedOfflineCount} queued`}
+              iconTone={!isOnline || queuedOfflineCount > 0 ? 'warning' : 'info'}
+              value={
+                queuedOfflineCount > 0
+                  ? `${queuedOfflineCount} queued`
+                  : !isOnline
+                    ? 'Offline'
+                    : 'Synced'
+              }
+              badge={
+                <StatusBadge
+                  tone={
+                    !isOnline
+                      ? 'warning'
+                      : queuedOfflineCount > 0
+                        ? 'blue'
+                        : 'success'
+                  }
+                >
+                  {!isOnline ? 'Offline Mode' : queuedOfflineCount > 0 ? 'Pending Sync' : 'Live'}
+                </StatusBadge>
+              }
               subtitle={
-                queuedOfflineCount === 0
-                  ? 'All receipts posted to ledger'
-                  : 'Pending connection to sync'
+                !isOnline
+                  ? 'Live visibility paused — sales queued locally'
+                  : queuedOfflineCount === 0
+                    ? 'All shift receipts live & synced'
+                    : 'Waiting to finish syncing to server'
               }
             />
           </div>
@@ -1473,6 +1552,15 @@ export function DashboardPage() {
                 </div>
               )}
 
+              <OfflineConnectivityBadge
+                isOnline={isOnline}
+                queuedCount={queuedOfflineCount}
+                failedCount={failedOfflineCount}
+                syncing={syncingOfflineQueue}
+                onSyncNow={() => void handleManualSyncQueue()}
+                showWhenOnline
+              />
+
               {hasPermission('sales.create') && (
                 <Link
                   to="/pos"
@@ -1484,6 +1572,18 @@ export function DashboardPage() {
               )}
             </>
           }
+        />
+
+        <ShiftSyncVisibilityPanel
+          mode="admin"
+          isOnline={isOnline}
+          queuedSales={queuedSales}
+          cashSessions={scopedCashSessions}
+          branches={dashboardScopeBranches}
+          activeBranchId={activeBranchId}
+          currencySymbol={sym}
+          syncing={syncingOfflineQueue}
+          onSyncNow={() => void handleManualSyncQueue()}
         />
 
         {/* Executive Financial Command Card */}

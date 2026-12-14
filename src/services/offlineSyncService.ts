@@ -1,3 +1,5 @@
+import { deleteField, doc, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import { auth, db } from '../lib/firebase';
 import {
   getOfflineSalesQueue,
   markOfflineSaleStatus,
@@ -8,6 +10,28 @@ import {
 import { processPosSale } from './posService';
 
 const activeSyncOrgs = new Set<string>();
+
+export async function syncCashSessionOfflineMarker(params: {
+  sessionId?: string;
+  pendingCount: number;
+}): Promise<void> {
+  if (!params.sessionId || !auth.currentUser) return;
+  try {
+    const ref = doc(db, 'cashSessions', params.sessionId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) return;
+    const data = snap.data();
+    if (data.status !== 'open') return;
+
+    const safeCount = Math.max(0, Math.round(params.pendingCount));
+    await updateDoc(ref, {
+      offlinePendingCount: safeCount > 0 ? safeCount : deleteField(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch {
+    // Non-blocking telemetry marker; localStorage queue remains source of truth while offline.
+  }
+}
 
 async function isServerReachable(): Promise<boolean> {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -53,6 +77,10 @@ export async function replayOfflineSalesQueue(params: {
   activeSyncOrgs.add(params.organizationId);
   let syncedCount = 0;
   let failedCount = 0;
+  const touchedSessionIds = new Set<string>();
+  for (const q of queue) {
+    if (q.cashSessionId) touchedSessionIds.add(q.cashSessionId);
+  }
 
   try {
     for (const item of queue) {
@@ -100,8 +128,16 @@ export async function replayOfflineSalesQueue(params: {
     activeSyncOrgs.delete(params.organizationId);
   }
 
-  const remainingCount = getOfflineSalesQueue(params.organizationId).length;
-  return { syncedCount, failedCount, remainingCount };
+  const remainingQueue = getOfflineSalesQueue(params.organizationId);
+  for (const sessionId of touchedSessionIds) {
+    const remainingForSession = remainingQueue.filter((item) => item.cashSessionId === sessionId);
+    void syncCashSessionOfflineMarker({
+      sessionId,
+      pendingCount: remainingForSession.length,
+    });
+  }
+
+  return { syncedCount, failedCount, remainingCount: remainingQueue.length };
 }
 
 async function syncSingleQueuedSale(item: QueuedOfflineSale, settingId?: string) {

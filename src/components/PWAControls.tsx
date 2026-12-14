@@ -1,12 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Download, RefreshCw, Wifi, WifiOff } from 'lucide-react';
-import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import { usePWAInstall } from '../hooks/usePWAInstall';
-import {
-  getOfflineSalesQueue,
-  OFFLINE_QUEUE_UPDATED_EVENT,
-} from '../lib/offlineQueue';
 import { useAuth } from '../contexts/AuthContext';
+import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
+import { usePWAInstall } from '../hooks/usePWAInstall';
 
 export function PWAInstallButton() {
   const { canInstall, promptInstall } = usePWAInstall();
@@ -43,24 +39,15 @@ export function OfflineSyncBanner({
   syncing?: boolean;
 }) {
   const { userProfile } = useAuth();
-  const isOnline = useOnlineStatus();
   const orgId = userProfile?.organizationId || '';
-  const [queuedCount, setQueuedCount] = useState(0);
-
-  useEffect(() => {
-    const refresh = () => {
-      setQueuedCount(orgId ? getOfflineSalesQueue(orgId).length : 0);
-    };
-    refresh();
-    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refresh);
-    window.addEventListener('storage', refresh);
-    return () => {
-      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refresh);
-      window.removeEventListener('storage', refresh);
-    };
-  }, [orgId]);
+  const { isOnline, queuedCount, shiftGroups, branchGroups } = useOfflineQueueState(orgId);
 
   if (isOnline && queuedCount === 0) return null;
+
+  const shiftContextNote =
+    shiftGroups.length > 0
+      ? ` (${shiftGroups.length} cashier shift${shiftGroups.length === 1 ? '' : 's'} across ${Math.max(1, branchGroups.length)} branch${branchGroups.length === 1 ? '' : 'es'} waiting to sync)`
+      : '';
 
   return (
     <div
@@ -80,8 +67,7 @@ export function OfflineSyncBanner({
         )}
         {!isOnline ? (
           <span>
-            Offline Mode Active — POS catalog cached locally. Checkouts queue
-            safely and auto-sync automatically once internet returns.
+            Offline Mode Active — Live shift visibility is paused{shiftContextNote}. Checkouts queue safely and sync once internet returns.
           </span>
         ) : syncing ? (
           <span>
@@ -91,18 +77,16 @@ export function OfflineSyncBanner({
         ) : (
           <span>
             {queuedCount} offline POS transaction{queuedCount === 1 ? '' : 's'}{' '}
-            queued — auto-syncing automatically when server connection is ready.
+            queued{shiftContextNote} — live shift totals update once sync completes.
           </span>
         )}
       </div>
 
-      {queuedCount > 0 && (
-        <div className="flex items-center gap-2 tabular-nums">
-          <span className="font-mono font-semibold">
-            {queuedCount} queued
-          </span>
-        </div>
-      )}
+      <div className="flex items-center gap-2 tabular-nums">
+        <span className="font-mono font-semibold">
+          {!isOnline ? `Offline · ${queuedCount} queued` : `${queuedCount} queued`}
+        </span>
+      </div>
     </div>
   );
 }

@@ -17,6 +17,10 @@ import {
 } from 'lucide-react';
 import { CashClosingReportModal, type ShiftReportViewMode } from '../components/CashClosingReportModal';
 import {
+  OfflineConnectivityBadge,
+  ShiftSyncVisibilityPanel,
+} from '../components/OfflineStatusIndicator';
+import {
   EmptyState,
   KpiCard,
   PageHeader,
@@ -27,9 +31,11 @@ import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
+import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import { formatDateTime, formatMoney, fromMinorUnits, getDateKey, toMinorUnits } from '../lib/money';
 import { isSuperAdminOrAccountOwner } from '../lib/permissions';
 import { getShiftExpenseSummary } from '../lib/shiftExpenses';
+import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import {
   approveCashSession,
   closeCashSession,
@@ -73,6 +79,8 @@ export function CashRegisterPage() {
     userRole,
     organization,
     systemSettings,
+    branches,
+    authorizedBranches,
     activeBranchId,
     activeBranch,
     hasPermission,
@@ -80,6 +88,33 @@ export function CashRegisterPage() {
   const { cashSessions, sales, refunds, expenses } = useData();
   const { memberships } = useEntitlements();
   const { notify } = useToast();
+  const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
+  const {
+    isOnline,
+    queuedSales,
+    queuedCount,
+    failedCount,
+    getShiftPendingCount,
+  } = useOfflineQueueState(organization?.organizationId);
+
+  const handleManualSyncQueue = async () => {
+    const orgId = organization?.organizationId;
+    if (!orgId || syncingOfflineQueue) return;
+    setSyncingOfflineQueue(true);
+    try {
+      const res = await replayOfflineSalesQueue({
+        organizationId: orgId,
+        settingId: systemSettings?.settingId,
+      });
+      if (res.syncedCount > 0) {
+        notify('success', 'Offline Sales Synced', `${res.syncedCount} queued checkout(s) synced.`);
+      } else if (res.failedCount > 0) {
+        notify('error', 'Sync Needs Attention', `${res.failedCount} checkout(s) failed auto-sync.`);
+      }
+    } finally {
+      setSyncingOfflineQueue(false);
+    }
+  };
 
   const [openingFloatStr, setOpeningFloatStr] = useState('0');
   const [closingCountStr, setClosingCountStr] = useState('');
@@ -393,29 +428,60 @@ export function CashRegisterPage() {
         subtitle="Track opening floats, cash sales, refunds, drawer deposits/withdrawals, and shift sign-off."
         icon={<Wallet className="w-5 h-5" />}
         actions={
-          isOwnerOrSuperAdmin && openBranchSessions.length > 1 ? (
-            <div className="flex items-center gap-2">
-              <label className="text-xs font-semibold text-[#172033] dark:text-slate-200">
-                Active Shift:
-              </label>
-              <select
-                value={activeManagedSession?.sessionId || ''}
-                onChange={(e) => {
-                  setSelectedOpenSessionId(e.target.value);
-                  setEditingOpening(false);
-                }}
-                className="px-3 py-1.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-              >
-                {openBranchSessions.map((s) => (
-                  <option key={s.sessionId} value={s.sessionId}>
-                    {s.cashierName || s.cashierId}
-                    {(s.reopenCount || 0) > 0 ? ' (Reopened)' : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : undefined
+          <div className="flex flex-wrap items-center gap-2">
+            <OfflineConnectivityBadge
+              isOnline={isOnline}
+              queuedCount={queuedCount}
+              failedCount={failedCount}
+              syncing={syncingOfflineQueue}
+              onSyncNow={() => void handleManualSyncQueue()}
+              showWhenOnline
+            />
+            {isOwnerOrSuperAdmin && openBranchSessions.length > 1 && (
+              <div className="flex items-center gap-2">
+                <label className="text-xs font-semibold text-[#172033] dark:text-slate-200">
+                  Active Shift:
+                </label>
+                <select
+                  value={activeManagedSession?.sessionId || ''}
+                  onChange={(e) => {
+                    setSelectedOpenSessionId(e.target.value);
+                    setEditingOpening(false);
+                  }}
+                  className="px-3 py-1.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                >
+                  {openBranchSessions.map((s) => (
+                    <option key={s.sessionId} value={s.sessionId}>
+                      {s.cashierName || s.cashierId}
+                      {(s.reopenCount || 0) > 0 ? ' (Reopened)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
         }
+      />
+
+      <ShiftSyncVisibilityPanel
+        mode={isOwnerOrSuperAdmin ? 'admin' : 'cashier'}
+        isOnline={isOnline}
+        queuedSales={queuedSales}
+        cashSessions={isOwnerOrSuperAdmin ? cashSessions : branchSessions}
+        branches={
+          authorizedBranches.length > 0
+            ? authorizedBranches
+            : branches.length > 0
+              ? branches
+              : activeBranch
+                ? [activeBranch]
+                : []
+        }
+        activeBranchId={activeBranchId}
+        currencySymbol={sym}
+        currentUserId={userProfile?.uid}
+        syncing={syncingOfflineQueue}
+        onSyncNow={() => void handleManualSyncQueue()}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -493,7 +559,17 @@ export function CashRegisterPage() {
                   <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                   Shift Report
                 </button>
-                <StatusBadge tone="success">OPEN</StatusBadge>
+                {getShiftPendingCount(activeManagedSession) > 0 ? (
+                  <StatusBadge tone="warning">
+                    <span className="font-mono tabular-nums">
+                      {getShiftPendingCount(activeManagedSession)} Pending Sync
+                    </span>
+                  </StatusBadge>
+                ) : !isOnline ? (
+                  <StatusBadge tone="warning">Offline · Not Up to Date</StatusBadge>
+                ) : (
+                  <StatusBadge tone="success">OPEN · LIVE</StatusBadge>
+                )}
               </div>
             </div>
 
@@ -1034,21 +1110,32 @@ export function CashRegisterPage() {
                           : '—'}
                       </td>
                       <td className="px-4 py-3">
-                        <StatusBadge
-                          tone={
-                            cs.status === 'approved'
-                              ? 'success'
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <StatusBadge
+                            tone={
+                              cs.status === 'approved'
+                                ? 'success'
+                                : cs.status === 'closed'
+                                  ? 'warning'
+                                  : 'teal'
+                            }
+                          >
+                            {cs.status === 'approved'
+                              ? 'Approved'
                               : cs.status === 'closed'
-                                ? 'warning'
-                                : 'teal'
-                          }
-                        >
-                          {cs.status === 'approved'
-                            ? 'Approved'
-                            : cs.status === 'closed'
-                              ? 'Closed'
-                              : 'Open'}
-                        </StatusBadge>
+                                ? 'Closed'
+                                : 'Open'}
+                          </StatusBadge>
+                          {getShiftPendingCount(cs) > 0 ? (
+                            <StatusBadge tone="warning">
+                              <span className="font-mono tabular-nums">
+                                {getShiftPendingCount(cs)} Waiting Sync
+                              </span>
+                            </StatusBadge>
+                          ) : cs.status === 'open' && !isOnline ? (
+                            <StatusBadge tone="warning">Offline</StatusBadge>
+                          ) : null}
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center justify-end gap-1.5">

@@ -24,6 +24,7 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import { OfflineConnectivityBadge } from './OfflineStatusIndicator';
 import { OfflineSyncBanner, PWAInstallButton } from './PWAControls';
 import { WorkspaceBackdrop } from './WorkspaceBackdrop';
 import { prefetchRouteModule } from '../lib/routePrefetch';
@@ -895,6 +896,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   <span>Open POS</span>
                 </NavLink>
               )}
+
+              {/* Global Offline Connectivity & Pending Queue Badge */}
+              <OfflineConnectivityBadge
+                isOnline={isOnline}
+                queuedCount={queuedOfflineCount}
+                syncing={syncingOfflineQueue}
+                onSyncNow={() => void handleSyncOfflineQueue()}
+                compact
+                showWhenOnline={false}
+              />
 
               {/* Install Offline PWA App */}
               <PWAInstallButton />

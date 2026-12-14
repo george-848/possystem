@@ -562,6 +562,7 @@ export interface CashSession {
   reopenedAt?: unknown;
   reopenCount?: number;
   reopenReason?: string;
+  offlinePendingCount?: number;
   openedAt?: unknown;
   closedAt?: unknown;
   updatedAt?: unknown;
