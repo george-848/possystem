@@ -282,9 +282,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       doc(db, 'users', firebaseUser.uid),
       { includeMetadataChanges: true },
       (snap) => {
+        let expectedOrgId: string | null = null;
+        try {
+          expectedOrgId = window.sessionStorage.getItem('lb_expected_org_id');
+        } catch {
+          expectedOrgId = null;
+        }
+
+        const cachedOrgId = snap.exists()
+          ? ((snap.data() as Partial<UserProfile>).organizationId || '')
+          : '';
+
+        // Only hold back a cached snapshot when a tenant switch just occurred and cache still holds the old org
         if (
           snap.metadata.fromCache &&
           !snap.metadata.hasPendingWrites &&
+          expectedOrgId &&
+          cachedOrgId !== expectedOrgId &&
           (typeof navigator === 'undefined' || navigator.onLine !== false)
         ) {
           if (offlineCacheTimer) clearTimeout(offlineCacheTimer);
@@ -293,6 +307,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           }, 300);
           return;
         }
+
+        if (!snap.metadata.fromCache && expectedOrgId && cachedOrgId === expectedOrgId) {
+          try {
+            window.sessionStorage.removeItem('lb_expected_org_id');
+          } catch {
+            // Ignore storage errors
+          }
+        }
+
         if (offlineCacheTimer) {
           clearTimeout(offlineCacheTimer);
           offlineCacheTimer = null;
@@ -458,7 +481,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
     const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-    await cred.user.reload().catch(() => {});
     setFirebaseUser(auth.currentUser || cred.user);
     setAuthUserVersion((v) => v + 1);
   }, []);
@@ -497,6 +519,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       window.sessionStorage.removeItem('pos_owner_auth_intent');
       window.sessionStorage.removeItem('pos_verified_owner_uid');
+      window.sessionStorage.removeItem('lb_expected_org_id');
     } catch {
       // Ignore storage errors
     }

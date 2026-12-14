@@ -1130,6 +1130,7 @@ export function DashboardPage() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 items-stretch">
             <CorporateChartCard
               className="lg:col-span-2"
+              accentTone="blue"
               kicker="Shift Performance"
               title="My 7-Day Sales Trend"
               subtitle={`Personal daily POS volume (${sym})`}
@@ -1171,6 +1172,7 @@ export function DashboardPage() {
             </CorporateChartCard>
 
             <CorporateChartCard
+              accentTone="emerald"
               kicker="Tender Distribution"
               title="Today's Payment Breakdown"
               subtitle="Distribution of your shift receipts"
@@ -1248,7 +1250,8 @@ export function DashboardPage() {
             </CorporateChartCard>
           </div>
 
-          <div className="api-glass-card overflow-hidden">
+          <div className="api-glass-card corp-card-hover overflow-hidden">
+            <div className="h-[3px] w-full bg-gradient-to-r from-[#4F46E5] via-[#2563EB] to-[#3B82F6]" />
             <div className="api-glass-header-strip px-4 py-3 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#4F46E5] to-[#4338CA] text-white shadow-sm shadow-indigo-600/20 flex items-center justify-center shrink-0">
@@ -1408,7 +1411,7 @@ export function DashboardPage() {
                       onClick={() => setDatePreset(p.key)}
                       className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                         active
-                          ? 'bg-[#2563EB] text-white shadow-xs'
+                          ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-xs'
                           : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
                       }`}
                     >
@@ -1469,7 +1472,7 @@ export function DashboardPage() {
               {hasPermission('sales.create') && (
                 <Link
                   to="/pos"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/25 transition-all whitespace-nowrap"
                 >
                   <ShoppingCart className="w-4 h-4 enterprise-swing" />
                   Open POS
@@ -1565,49 +1568,73 @@ export function DashboardPage() {
               <div className="grid grid-cols-2 gap-2">
                 <Link
                   to="/purchases"
-                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/8 hover:bg-white/14 border border-white/12 transition-colors"
+                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-500/12 hover:bg-sky-500/22 border border-sky-400/25 transition-colors"
                 >
                   <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
-                    <ShoppingBag className="w-3.5 h-3.5 text-sky-400 enterprise-swing shrink-0" />
+                    <ShoppingBag className="w-3.5 h-3.5 text-sky-300 enterprise-swing shrink-0" />
                     Purchases
                   </span>
-                  <span className="font-mono text-xs font-bold text-white tabular-nums">
+                  <span
+                    className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+                      pendingApprovals.purchases > 0
+                        ? 'bg-sky-400/25 text-sky-100'
+                        : 'text-slate-200'
+                    }`}
+                  >
                     {pendingApprovals.purchases}
                   </span>
                 </Link>
                 <Link
                   to="/transfers"
-                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/8 hover:bg-white/14 border border-white/12 transition-colors"
+                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-teal-500/12 hover:bg-teal-500/22 border border-teal-400/25 transition-colors"
                 >
                   <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
-                    <ArrowLeftRight className="w-3.5 h-3.5 text-teal-400 enterprise-swing shrink-0" />
+                    <ArrowLeftRight className="w-3.5 h-3.5 text-teal-300 enterprise-swing shrink-0" />
                     Transfers
                   </span>
-                  <span className="font-mono text-xs font-bold text-white tabular-nums">
+                  <span
+                    className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+                      pendingApprovals.transfers > 0
+                        ? 'bg-teal-400/25 text-teal-100'
+                        : 'text-slate-200'
+                    }`}
+                  >
                     {pendingApprovals.transfers}
                   </span>
                 </Link>
                 <Link
                   to="/expenses"
-                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/8 hover:bg-white/14 border border-white/12 transition-colors"
+                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-rose-500/12 hover:bg-rose-500/22 border border-rose-400/25 transition-colors"
                 >
                   <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
-                    <CreditCard className="w-3.5 h-3.5 text-rose-400 enterprise-swing shrink-0" />
+                    <CreditCard className="w-3.5 h-3.5 text-rose-300 enterprise-swing shrink-0" />
                     Expenses
                   </span>
-                  <span className="font-mono text-xs font-bold text-white tabular-nums">
+                  <span
+                    className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+                      pendingApprovals.expenses > 0
+                        ? 'bg-rose-400/25 text-rose-100'
+                        : 'text-slate-200'
+                    }`}
+                  >
                     {pendingApprovals.expenses}
                   </span>
                 </Link>
                 <Link
                   to="/refunds"
-                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/8 hover:bg-white/14 border border-white/12 transition-colors"
+                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/12 hover:bg-amber-500/22 border border-amber-400/25 transition-colors"
                 >
                   <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
-                    <RotateCcw className="w-3.5 h-3.5 text-amber-400 enterprise-swing shrink-0" />
+                    <RotateCcw className="w-3.5 h-3.5 text-amber-300 enterprise-swing shrink-0" />
                     Refunds
                   </span>
-                  <span className="font-mono text-xs font-bold text-white tabular-nums">
+                  <span
+                    className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+                      pendingApprovals.refunds > 0
+                        ? 'bg-amber-400/25 text-amber-100'
+                        : 'text-slate-200'
+                    }`}
+                  >
                     {pendingApprovals.refunds}
                   </span>
                 </Link>
@@ -1765,6 +1792,7 @@ export function DashboardPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           <CorporateChartCard
             className="lg:col-span-8"
+            accentTone="blue"
             kicker="Revenue & Order Telemetry"
             icon={
               <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
@@ -1855,15 +1883,10 @@ export function DashboardPage() {
             </div>
 
             <div className="p-4 h-72 flex-1">
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={`${perfGranularity}_${perfMetricView}`}
-                  initial={{ opacity: 0, y: 4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.16, ease: CORP_EASE }}
-                  className="w-full h-full"
-                >
+              <div
+                key={`${perfGranularity}_${perfMetricView}`}
+                className="w-full h-full"
+              >
                   {perfMetricView === 'rev_tx' && (
                     <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
                       <ComposedChart data={performanceSeries}>
@@ -2015,14 +2038,14 @@ export function DashboardPage() {
                       </ComposedChart>
                     </ResponsiveContainer>
                   )}
-                </motion.div>
-              </AnimatePresence>
+              </div>
             </div>
           </CorporateChartCard>
 
           {/* B. Branch Performance */}
           <CorporateChartCard
             className="lg:col-span-4"
+            accentTone="teal"
             kicker={isSuperAdmin ? 'Network Comparison' : 'Branch Team'}
             icon={
               <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0D9488] to-[#0F766E] text-white shadow-sm shadow-teal-600/25 flex items-center justify-center shrink-0">
@@ -2168,6 +2191,7 @@ export function DashboardPage() {
           {/* C. Top Selling Products */}
           <CorporateChartCard
             className="lg:col-span-5"
+            accentTone="violet"
             kicker="Merchandising Leaders"
             icon={
               <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] text-white shadow-sm shadow-violet-600/25 flex items-center justify-center shrink-0">
@@ -2261,6 +2285,7 @@ export function DashboardPage() {
           {/* Payment Method Mix */}
           <CorporateChartCard
             className="lg:col-span-4"
+            accentTone="emerald"
             kicker="Settlement Channels"
             title="Payment Method Mix"
             subtitle="Settlement breakdown across sales"
@@ -2354,6 +2379,7 @@ export function DashboardPage() {
           {/* Peak Operating Hours */}
           <CorporateChartCard
             className="lg:col-span-3"
+            accentTone="amber"
             kicker="Store Velocity"
             title="Peak Operating Hours"
             subtitle="Hourly ticket velocity"
@@ -2416,7 +2442,8 @@ export function DashboardPage() {
         {/* D. Recent Transactions + F. Recent Activities */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
           {/* D. Recent Transactions Table */}
-          <div className="lg:col-span-7 api-glass-card overflow-hidden flex flex-col">
+          <div className="lg:col-span-7 api-glass-card corp-card-hover overflow-hidden flex flex-col">
+            <div className="h-[3px] w-full bg-gradient-to-r from-[#4F46E5] via-[#2563EB] to-[#3B82F6]" />
             <div className="api-glass-header-strip px-4 py-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4F46E5] to-[#4338CA] text-white shadow-sm shadow-indigo-600/25 flex items-center justify-center shrink-0">
@@ -2514,7 +2541,8 @@ export function DashboardPage() {
           </div>
 
           {/* F. Recent Activities Chronological Feed */}
-          <div className="lg:col-span-5 api-glass-card overflow-hidden flex flex-col">
+          <div className="lg:col-span-5 api-glass-card corp-card-hover overflow-hidden flex flex-col">
+            <div className="h-[3px] w-full bg-gradient-to-r from-[#0891B2] via-[#0D9488] to-[#14B8A6]" />
             <div className="api-glass-header-strip px-4 py-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0891B2] to-[#0E7490] text-white shadow-sm shadow-cyan-600/25 flex items-center justify-center shrink-0">

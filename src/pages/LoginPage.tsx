@@ -15,6 +15,7 @@ import {
   User,
 } from 'lucide-react';
 import supermarketPosBackdrop from '../assets/images/supermarket_pos_warehouse_1796215878412.jpg';
+import { AuthWorkspaceBackdrop } from '../components/AuthWorkspaceBackdrop';
 import { CORP_EASE } from '../components/AnalyticsPrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
@@ -226,21 +227,8 @@ export function LoginPage() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen bg-[#14243A] flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-hidden">
-        {!backdropFailed && (
-          <img
-            src={supermarketPosBackdrop}
-            alt=""
-            aria-hidden="true"
-            referrerPolicy="no-referrer"
-            onError={() => setBackdropFailed(true)}
-            className="pointer-events-none absolute inset-0 w-full h-full object-cover opacity-25"
-          />
-        )}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#14243A]/84 via-[#14243A]/72 to-[#0B1320]/88"
-        />
+      <div className="relative min-h-screen bg-[#0A1526] flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-hidden">
+        <AuthWorkspaceBackdrop mode={submitting || Boolean(firebaseUser && loadingProfile) ? 'preparing' : 'ambient'} />
 
         {/* Balanced Two-Column Enterprise Auth Frame */}
         <motion.div
@@ -330,7 +318,15 @@ export function LoginPage() {
           </div>
 
           {/* Right Crisp Authentication Panel */}
-          <div className="lg:col-span-6 xl:col-span-5 bg-white dark:bg-[#111C2E] p-6 sm:p-8 flex flex-col justify-center">
+          <div className="relative lg:col-span-6 xl:col-span-5 bg-white dark:bg-[#111C2E] p-6 sm:p-8 flex flex-col justify-center overflow-hidden">
+            {(submitting || Boolean(firebaseUser && loadingProfile)) && (
+              <div
+                aria-hidden="true"
+                className="absolute top-0 inset-x-0 h-1 bg-[#E2E8F0] dark:bg-slate-800 overflow-hidden"
+              >
+                <div className="auth-progress-sweep h-full w-1/2 bg-gradient-to-r from-[#2563EB] via-[#0D9488] to-[#3B82F6]" />
+              </div>
+            )}
             {/* Compact Brand Header for Mobile / Tablet */}
             <div className="group flex lg:hidden items-center gap-3 pb-4 mb-5 border-b border-[#E2E8F0] dark:border-slate-800">
               <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
@@ -351,7 +347,9 @@ export function LoginPage() {
                 {panelTitle}
               </h1>
               <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 leading-relaxed">
-                {panelSubtitle}
+                {submitting
+                  ? 'Authenticating credentials and preparing your workspace...'
+                  : panelSubtitle}
               </p>
             </div>
 

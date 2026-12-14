@@ -282,6 +282,13 @@ export function DashboardStockNotificationPanel({
       aria-label="Inventory alerts"
       className="api-glass-card overflow-hidden"
     >
+      <div
+        className={`h-[3px] w-full bg-gradient-to-r ${
+          hasOutOfStock
+            ? 'from-[#DC2626] via-[#EF4444] to-[#F59E0B]'
+            : 'from-[#D97706] via-[#F59E0B] to-[#FBBF24]'
+        }`}
+      />
       {/* Header Strip */}
       <div className="api-glass-header-strip px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-3 min-w-0">

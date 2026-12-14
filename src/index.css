@@ -41,9 +41,9 @@
     --api-bg-recessed: #F5F7FB;
     --api-glass-surface: #FFFFFF;
     --api-glass-solid: #FFFFFF;
-    --api-glass-border: #E2E8F0;
+    --api-glass-border: #DCE4F0;
     --api-hairline: #E2E8F0;
-    --api-hero-gradient: linear-gradient(135deg, #14243A 0%, #1E3352 55%, #1D4ED8 100%);
+    --api-hero-gradient: linear-gradient(135deg, #0F1F38 0%, #162D4E 48%, #1D4ED8 88%, #0D9488 100%);
 
     --api-text-primary: #172033;
     --api-text-body: #1E293B;
@@ -57,8 +57,8 @@
 
     --api-radius-card: 12px;
     --api-radius-pill: 10px;
-    --api-shadow-glass: 0 1px 3px rgba(15, 23, 42, 0.04), 0 6px 18px -8px rgba(15, 23, 42, 0.08);
-    --api-shadow-elevated: 0 12px 28px -8px rgba(15, 23, 42, 0.12), 0 4px 10px -4px rgba(37, 99, 235, 0.1);
+    --api-shadow-glass: 0 1px 3px rgba(15, 23, 42, 0.05), 0 8px 22px -10px rgba(20, 36, 58, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    --api-shadow-elevated: 0 14px 30px -10px rgba(15, 23, 42, 0.14), 0 4px 12px -4px rgba(37, 99, 235, 0.14);
     --api-shadow-pill: 0 1px 2px rgba(15, 23, 42, 0.05);
     --api-ease: cubic-bezier(0.16, 1, 0.3, 1);
 
@@ -80,9 +80,9 @@
     --api-bg-recessed: #0B1320;
     --api-glass-surface: #111C2E;
     --api-glass-solid: #111C2E;
-    --api-glass-border: rgba(148, 163, 184, 0.18);
+    --api-glass-border: rgba(148, 163, 184, 0.2);
     --api-hairline: rgba(148, 163, 184, 0.12);
-    --api-hero-gradient: linear-gradient(135deg, #0B1320 0%, #14243A 55%, #1E40AF 100%);
+    --api-hero-gradient: linear-gradient(135deg, #08101E 0%, #12223C 52%, #1E40AF 90%, #0F766E 100%);
 
     --api-text-primary: #F8FAFC;
     --api-text-body: #E2E8F0;
@@ -126,23 +126,9 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Smooth Interactive & Form Control Transitions */
-  input,
-  select,
-  textarea,
-  button,
-  a {
-    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
-    transition-duration: 170ms;
-    transition-timing-function: var(--api-ease);
-  }
-
+  /* Lightweight Interactive Focus & Hover Transitions (avoid blanket transition lag on large tables) */
   button:not(:disabled):active {
-    transform: scale(0.985);
-  }
-
-  table tbody tr {
-    transition: background-color 150ms var(--api-ease);
+    transform: scale(0.99);
   }
 
   button:focus-visible,
@@ -181,17 +167,15 @@
    Enterprise Surface Primitives (Sleek Layered Cards, Form Fields & Navy Chrome)
    ========================================================================== */
 
-/* Top Header Bar */
+/* Top Header Bar (solid crisp surface avoids scroll-compositing blur overhead) */
 .api-glass-header {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.97);
   border-bottom: 1px solid var(--api-glass-border);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
 }
 
 html.dark .api-glass-header {
-  background: rgba(11, 19, 32, 0.9);
+  background: rgba(11, 19, 32, 0.96);
   border-bottom-color: var(--api-glass-border);
   box-shadow: 0 2px 10px rgba(2, 6, 23, 0.4);
 }
@@ -332,28 +316,39 @@ html.dark table tbody tr[data-active-tone="danger"] > td:first-child {
 }
 
 .corp-card-hover:hover {
-  border-color: rgba(37, 99, 235, 0.28);
+  border-color: rgba(37, 99, 235, 0.34);
   box-shadow: var(--api-shadow-elevated);
   transform: translateY(-1px);
 }
 
 html.dark .corp-card-hover:hover {
-  border-color: rgba(96, 165, 250, 0.34);
+  border-color: rgba(96, 165, 250, 0.4);
   box-shadow: var(--api-shadow-elevated);
 }
 
 .api-glass-header-strip,
 .hubnet-card-header {
-  border-bottom: 1px solid #E2E8F0;
-  background: #F5F7FB;
+  border-bottom: 1px solid #DCE4F0;
+  background: linear-gradient(180deg, #F8FAFF 0%, #EEF3FB 100%);
   color: #172033;
 }
 
 html.dark .api-glass-header-strip,
 html.dark .hubnet-card-header {
-  border-bottom-color: rgba(148, 163, 184, 0.16);
-  background: #0B1320;
+  border-bottom-color: rgba(148, 163, 184, 0.18);
+  background: linear-gradient(180deg, #152339 0%, #0E1829 100%);
   color: #F8FAFC;
+}
+
+/* Crisp Default Table Header Tint inside Cards */
+:where(.api-glass-card table thead:not([class*="bg-"]), .hubnet-card table thead:not([class*="bg-"])) {
+  background: #F4F7FC;
+  color: #475569;
+}
+
+:where(html.dark .api-glass-card table thead:not([class*="bg-"]), html.dark .hubnet-card table thead:not([class*="bg-"])) {
+  background: rgba(14, 24, 41, 0.85);
+  color: #94A3B8;
 }
 
 /* Rounded-Square Icon Container */
@@ -595,6 +590,178 @@ html.dark .skeleton-shimmer::after {
 .hubnet-icon-swing-idle,
 .hubnet-3d-icon {
   transition: transform 180ms var(--api-ease);
+}
+
+@keyframes auth-kenburns {
+  0%, 100% {
+    transform: scale(1.02) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.08) translate3d(-1.5%, -1%, 0);
+  }
+}
+
+@keyframes auth-orb-drift-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(7%, 5%, 0) scale(1.08);
+  }
+}
+
+@keyframes auth-orb-drift-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-6%, -5%, 0) scale(1.07);
+  }
+}
+
+@keyframes auth-orb-drift-c {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.96);
+  }
+  50% {
+    transform: translate3d(-4%, 6%, 0) scale(1.05);
+  }
+}
+
+@keyframes auth-beam-sweep {
+  0% {
+    transform: translate3d(-45%, 0, 0) skewX(-18deg);
+  }
+  100% {
+    transform: translate3d(185%, 0, 0) skewX(-18deg);
+  }
+}
+
+@keyframes auth-ring-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes auth-progress-sweep {
+  0% {
+    transform: translate3d(-105%, 0, 0);
+  }
+  100% {
+    transform: translate3d(210%, 0, 0);
+  }
+}
+
+@keyframes auth-icon-float-a {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-4deg) scale(1);
+    opacity: 0.34;
+  }
+  50% {
+    transform: translate3d(10px, -18px, 0) rotate(5deg) scale(1.06);
+    opacity: 0.68;
+  }
+}
+
+@keyframes auth-icon-float-b {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(4deg) scale(0.98);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translate3d(-12px, -16px, 0) rotate(-6deg) scale(1.05);
+    opacity: 0.62;
+  }
+}
+
+@keyframes auth-icon-float-c {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+    opacity: 0.28;
+  }
+  50% {
+    transform: translate3d(8px, 14px, 0) rotate(6deg) scale(1.07);
+    opacity: 0.6;
+  }
+}
+
+@keyframes auth-halo-breathe {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.38;
+  }
+  50% {
+    transform: scale(1.12);
+    opacity: 0.72;
+  }
+}
+
+.auth-kenburns {
+  animation: auth-kenburns 26s ease-in-out infinite;
+  will-change: transform;
+}
+
+.auth-orb-a {
+  animation: auth-orb-drift-a 16s ease-in-out infinite;
+  will-change: transform;
+}
+
+.auth-orb-b {
+  animation: auth-orb-drift-b 20s ease-in-out infinite;
+  will-change: transform;
+}
+
+.auth-orb-c {
+  animation: auth-orb-drift-c 14s ease-in-out infinite;
+  will-change: transform;
+}
+
+.auth-beam-sweep {
+  animation: auth-beam-sweep 9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.auth-ring-spin {
+  animation: auth-ring-spin 1.8s linear infinite;
+  will-change: transform;
+}
+
+.auth-orbit-spin {
+  animation: auth-ring-spin 14s linear infinite;
+  will-change: transform;
+}
+
+.auth-orbit-counter {
+  animation: auth-ring-spin 14s linear infinite reverse;
+  will-change: transform;
+}
+
+.auth-progress-sweep {
+  animation: auth-progress-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  will-change: transform;
+}
+
+.auth-icon-float-a {
+  animation: auth-icon-float-a 6.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.auth-icon-float-b {
+  animation: auth-icon-float-b 7.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.auth-icon-float-c {
+  animation: auth-icon-float-c 8.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.auth-halo-breathe {
+  animation: auth-halo-breathe 2.6s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {

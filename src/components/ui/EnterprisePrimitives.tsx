@@ -205,21 +205,64 @@ interface KpiCardProps {
   className?: string;
 }
 
-const KPI_SOFT_ICON_TONES: Record<NonNullable<KpiCardProps['iconTone']>, string> = {
-  blue: 'bg-blue-50/90 text-[#2563EB] border-blue-200/80 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/25',
-  teal: 'bg-teal-50/90 text-[#0D9488] border-teal-200/80 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/25',
+type KpiTone = NonNullable<KpiCardProps['iconTone']>;
+
+const KPI_MEDALLION_TONES: Record<KpiTone, string> = {
+  blue: 'bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white shadow-sm shadow-blue-600/25 border-blue-500/40',
+  teal: 'bg-gradient-to-br from-[#0D9488] to-[#0F766E] text-white shadow-sm shadow-teal-600/25 border-teal-500/40',
   success:
-    'bg-emerald-50/90 text-[#16A34A] border-emerald-200/80 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/25',
+    'bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white shadow-sm shadow-emerald-600/25 border-emerald-500/40',
   warning:
-    'bg-amber-50/90 text-[#D97706] border-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/25',
+    'bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-white shadow-sm shadow-amber-500/25 border-amber-400/40',
   danger:
-    'bg-red-50/90 text-[#DC2626] border-red-200/80 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/25',
-  info: 'bg-sky-50/90 text-[#0284C7] border-sky-200/80 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/25',
-  navy: 'bg-slate-100 text-[#14243A] border-slate-200 dark:bg-slate-700/40 dark:text-slate-200 dark:border-slate-600/40',
+    'bg-gradient-to-br from-[#DC2626] to-[#B91C1C] text-white shadow-sm shadow-red-600/25 border-red-500/40',
+  info: 'bg-gradient-to-br from-[#0284C7] to-[#0369A1] text-white shadow-sm shadow-sky-600/25 border-sky-400/40',
+  navy: 'bg-gradient-to-br from-[#1E3352] to-[#14243A] text-white shadow-sm shadow-slate-900/25 border-slate-600/40',
   violet:
-    'bg-violet-50/90 text-[#7C3AED] border-violet-200/80 dark:bg-violet-500/15 dark:text-violet-300 dark:border-violet-500/25',
+    'bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] text-white shadow-sm shadow-violet-600/25 border-violet-500/40',
   indigo:
-    'bg-indigo-50/90 text-[#4F46E5] border-indigo-200/80 dark:bg-indigo-500/15 dark:text-indigo-300 dark:border-indigo-500/25',
+    'bg-gradient-to-br from-[#4F46E5] to-[#4338CA] text-white shadow-sm shadow-indigo-600/25 border-indigo-500/40',
+};
+
+const KPI_TOP_BAR_TONES: Record<KpiTone, string> = {
+  blue: 'from-[#2563EB] via-[#3B82F6] to-[#38BDF8]',
+  teal: 'from-[#0D9488] via-[#14B8A6] to-[#2DD4BF]',
+  success: 'from-[#16A34A] via-[#22C55E] to-[#10B981]',
+  warning: 'from-[#D97706] via-[#F59E0B] to-[#FBBF24]',
+  danger: 'from-[#DC2626] via-[#EF4444] to-[#FB7185]',
+  info: 'from-[#0284C7] via-[#0EA5E9] to-[#38BDF8]',
+  navy: 'from-[#14243A] via-[#1E3352] to-[#2563EB]',
+  violet: 'from-[#7C3AED] via-[#8B5CF6] to-[#6366F1]',
+  indigo: 'from-[#4F46E5] via-[#6366F1] to-[#3B82F6]',
+};
+
+const KPI_SURFACE_TONES: Record<KpiTone, string> = {
+  blue: 'bg-gradient-to-br from-white via-white to-blue-50/75 dark:from-[#111C2E] dark:via-[#111C2E] dark:to-blue-950/30',
+  teal: 'bg-gradient-to-br from-white via-white to-teal-50/75 dark:from-[#111C2E] dark:via-[#111C2E] dark:to-teal-950/30',
+  success:
+    'bg-gradient-to-br from-white via-white to-emerald-50/75 dark:from-[#111C2E] dark:via-[#111C2E] dark:to-emerald-950/30',
+  warning:
+    'bg-gradient-to-br from-white via-white to-amber-50/75 dark:from-[#111C2E] dark:via-[#111C2E] dark:to-amber-950/25',
+  danger:
+    'bg-gradient-to-br from-white via-white to-rose-50/75 dark:from-[#111C2E] dark:via-[#111C2E] dark:to-rose-950/30',
+  info: 'bg-gradient-to-br from-white via-white to-sky-50/75 dark:from-[#111C2E] dark:via-[#111C2E] dark:to-sky-950/30',
+  navy: 'bg-gradient-to-br from-white via-white to-slate-100/80 dark:from-[#111C2E] dark:via-[#111C2E] dark:to-slate-900/50',
+  violet:
+    'bg-gradient-to-br from-white via-white to-violet-50/75 dark:from-[#111C2E] dark:via-[#111C2E] dark:to-violet-950/30',
+  indigo:
+    'bg-gradient-to-br from-white via-white to-indigo-50/75 dark:from-[#111C2E] dark:via-[#111C2E] dark:to-indigo-950/30',
+};
+
+const KPI_ORB_TONES: Record<KpiTone, string> = {
+  blue: 'bg-blue-500/12 dark:bg-blue-400/12',
+  teal: 'bg-teal-500/12 dark:bg-teal-400/12',
+  success: 'bg-emerald-500/12 dark:bg-emerald-400/12',
+  warning: 'bg-amber-500/12 dark:bg-amber-400/12',
+  danger: 'bg-red-500/12 dark:bg-red-400/12',
+  info: 'bg-sky-500/12 dark:bg-sky-400/12',
+  navy: 'bg-slate-500/12 dark:bg-slate-400/12',
+  violet: 'bg-violet-500/12 dark:bg-violet-400/12',
+  indigo: 'bg-indigo-500/12 dark:bg-indigo-400/12',
 };
 
 export function KpiCard({
@@ -237,36 +280,43 @@ export function KpiCard({
       initial={{ opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, ease: ENTERPRISE_EASE }}
-      className={`group relative overflow-hidden api-glass-card corp-card-hover p-4 flex flex-col justify-between gap-2.5 ${className}`}
+      className={`group relative overflow-hidden api-glass-card corp-card-hover ${KPI_SURFACE_TONES[iconTone]} flex flex-col justify-between ${className}`}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <span
-            className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-[1.03] ${KPI_SOFT_ICON_TONES[iconTone]}`}
-          >
-            <span className="enterprise-swing inline-flex items-center justify-center">
-              {icon}
+      <div className={`h-[3px] w-full bg-gradient-to-r ${KPI_TOP_BAR_TONES[iconTone]}`} />
+      <div
+        aria-hidden="true"
+        className={`pointer-events-none absolute -right-7 -bottom-7 w-24 h-24 rounded-full blur-2xl opacity-70 transition-opacity duration-200 group-hover:opacity-100 ${KPI_ORB_TONES[iconTone]}`}
+      />
+      <div className="relative z-10 p-4 flex flex-col justify-between gap-2.5 flex-1">
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-[1.04] ${KPI_MEDALLION_TONES[iconTone]}`}
+            >
+              <span className="enterprise-swing inline-flex items-center justify-center">
+                {icon}
+              </span>
             </span>
-          </span>
-          <span className="text-xs font-semibold text-[#64748B] dark:text-slate-300 truncate">
-            {title}
-          </span>
-        </div>
-        {badge && <div className="shrink-0">{badge}</div>}
-      </div>
-
-      <div className="flex items-end justify-between gap-3 pt-0.5">
-        <div className="min-w-0">
-          <div className="text-xl sm:text-2xl font-bold text-[#172033] dark:text-white tracking-tight tabular-nums leading-tight truncate">
-            {value}
+            <span className="text-xs font-semibold text-[#475569] dark:text-slate-300 truncate">
+              {title}
+            </span>
           </div>
-          {subtitle && (
-            <div className="text-[11px] font-medium text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
-              {subtitle}
-            </div>
-          )}
+          {badge && <div className="shrink-0">{badge}</div>}
         </div>
-        {sparkline && <div className="w-22 h-10 shrink-0">{sparkline}</div>}
+
+        <div className="flex items-end justify-between gap-3 pt-0.5">
+          <div className="min-w-0">
+            <div className="text-xl sm:text-2xl font-bold text-[#172033] dark:text-white tracking-tight tabular-nums leading-tight truncate">
+              {value}
+            </div>
+            {subtitle && (
+              <div className="text-[11px] font-medium text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
+                {subtitle}
+              </div>
+            )}
+          </div>
+          {sparkline && <div className="w-22 h-10 shrink-0">{sparkline}</div>}
+        </div>
       </div>
     </motion.div>
   );
@@ -288,7 +338,7 @@ export function TableToolbar({
   actions,
 }: TableToolbarProps) {
   return (
-    <div className="api-glass-card p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+    <div className="api-glass-card bg-gradient-to-r from-white via-[#F8FAFF] to-white dark:from-[#111C2E] dark:via-[#142238] dark:to-[#111C2E] p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
       <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-0">
         <div className="relative flex-1 min-w-[200px] max-w-md group">
           <Search className="w-4 h-4 text-[#64748B] dark:text-slate-400 group-focus-within:text-[#2563EB] dark:group-focus-within:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
@@ -340,7 +390,7 @@ export function TablePagination({
   if (totalItems === 0) return null;
 
   return (
-    <div className="px-4 py-3 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] flex flex-wrap items-center justify-between gap-3 text-xs text-[#64748B] dark:text-slate-300">
+    <div className="px-4 py-3 border-t border-[#DCE4F0] dark:border-slate-800 bg-gradient-to-r from-[#F8FAFF] to-[#EEF3FB] dark:from-[#0E1829] dark:to-[#111C2E] flex flex-wrap items-center justify-between gap-3 text-xs text-[#64748B] dark:text-slate-300">
       <span className="tabular-nums">
         Showing <strong className="text-[#172033] dark:text-white">{startItem}</strong>–
         <strong className="text-[#172033] dark:text-white">{endItem}</strong> of{' '}

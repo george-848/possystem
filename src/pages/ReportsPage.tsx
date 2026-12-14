@@ -2014,7 +2014,6 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      <AnimatePresence mode="wait">
       {/* TAB 1: EXECUTIVE OVERVIEW */}
       {tab === 'overview' && (
         <motion.div
@@ -2157,14 +2156,9 @@ export default function ReportsPage() {
                 />
               </div>
               <div className="h-64">
-                <AnimatePresence mode="wait">
                   {overviewChartMode === 'flow' && (
-                    <motion.div
+                    <div
                       key="rep-flow"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.16 }}
                       className="w-full h-full"
                     >
                       <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
@@ -2209,16 +2203,12 @@ export default function ReportsPage() {
                           />
                         </AreaChart>
                       </ResponsiveContainer>
-                    </motion.div>
+                    </div>
                   )}
 
                   {overviewChartMode === 'swing' && (
-                    <motion.div
+                    <div
                       key="rep-swing"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.16 }}
                       className="w-full h-full"
                     >
                       <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
@@ -2238,16 +2228,12 @@ export default function ReportsPage() {
                           </Bar>
                         </BarChart>
                       </ResponsiveContainer>
-                    </motion.div>
+                    </div>
                   )}
 
                   {overviewChartMode === 'margin' && (
-                    <motion.div
+                    <div
                       key="rep-margin"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.16 }}
                       className="w-full h-full"
                     >
                       <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
@@ -2284,9 +2270,8 @@ export default function ReportsPage() {
                           />
                         </ComposedChart>
                       </ResponsiveContainer>
-                    </motion.div>
+                    </div>
                   )}
-                </AnimatePresence>
               </div>
             </div>
 
@@ -4219,7 +4204,6 @@ export default function ReportsPage() {
           </FeatureGate>
         </motion.div>
       )}
-      </AnimatePresence>
 
       <PrintOptionsModal
         open={printOpen}

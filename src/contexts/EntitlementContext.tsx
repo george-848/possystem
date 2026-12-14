@@ -427,6 +427,11 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
       if (!target) {
         throw new Error('You do not have active membership in the selected business.');
       }
+      try {
+        window.sessionStorage.setItem('lb_expected_org_id', tenantId);
+      } catch {
+        // Ignore storage errors
+      }
       await switchActiveTenantMembership(target);
     },
     [memberships]

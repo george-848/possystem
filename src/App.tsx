@@ -3,11 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { ShieldAlert } from 'lucide-react';
 import { AppLayout } from './components/AppLayout';
+import { WorkspacePrepScreen } from './components/AuthWorkspaceBackdrop';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FeatureGate } from './components/FeatureGate';
 import { PageSkeleton } from './components/PageSkeleton';
@@ -16,20 +17,17 @@ import { DataProvider } from './contexts/DataContext';
 import { EntitlementProvider, useEntitlements } from './contexts/EntitlementContext';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
+import { scheduleCoreRoutePrefetch } from './lib/routePrefetch';
 
 import { LoginPage } from './pages/LoginPage';
+import { DashboardPage } from './pages/DashboardPage';
+import { PosTerminalPage } from './pages/PosTerminalPage';
 
 const ForgotPasswordPage = lazy(() =>
   import('./pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
 );
 const OrganizationSetupPage = lazy(() =>
   import('./pages/OrganizationSetupPage').then((m) => ({ default: m.OrganizationSetupPage }))
-);
-const DashboardPage = lazy(() =>
-  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
-);
-const PosTerminalPage = lazy(() =>
-  import('./pages/PosTerminalPage').then((m) => ({ default: m.PosTerminalPage }))
 );
 const CashRegisterPage = lazy(() =>
   import('./pages/CashRegisterPage').then((m) => ({ default: m.CashRegisterPage }))
@@ -151,6 +149,25 @@ function RedirectToLoginWithSearch() {
   return <Navigate to={{ pathname: '/login', search: location.search }} replace />;
 }
 
+function DelayedRouteFallback() {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setVisible(true), 180);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  if (!visible) return null;
+  return (
+    <div className="flex items-center justify-center min-h-[260px]">
+      <div className="inline-flex items-center gap-2.5 px-4 py-2 rounded-xl bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-700 shadow-xs text-xs font-medium text-[#64748B] dark:text-slate-300">
+        <span className="w-3.5 h-3.5 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin" />
+        <span>Opening view...</span>
+      </div>
+    </div>
+  );
+}
+
 function AppRoutes() {
   const {
     authReady,
@@ -164,6 +181,20 @@ function AppRoutes() {
   } = useAuth();
   const { deploymentMode } = useEntitlements();
 
+  const isAuthenticatedActive = Boolean(
+    authReady &&
+      firebaseUser &&
+      !loadingProfile &&
+      !loadingRole &&
+      userProfile?.accountStatus === 'active' &&
+      userRole
+  );
+
+  useEffect(() => {
+    if (!isAuthenticatedActive) return;
+    return scheduleCoreRoutePrefetch();
+  }, [isAuthenticatedActive]);
+
   if (!authReady || (firebaseUser && (loadingProfile || loadingRole))) {
     const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
     if (currentPath.startsWith('/shop/')) {
@@ -175,13 +206,23 @@ function AppRoutes() {
         </div>
       );
     }
-    return <PageSkeleton label="Verifying session and loading workspace..." />;
+    const prepTitle = !authReady
+      ? 'Connecting to SkymaxPOS'
+      : loadingProfile
+        ? 'Signing in to workspace'
+        : 'Preparing your workspace';
+    const prepSubtitle = !authReady
+      ? 'Restoring your active session...'
+      : loadingProfile
+        ? 'Verifying account profile and organization membership...'
+        : 'Loading branch permissions, register controls, and ledger setup...';
+    return <WorkspacePrepScreen title={prepTitle} subtitle={prepSubtitle} />;
   }
 
   // Unauthenticated routes
   if (!firebaseUser) {
     return (
-      <Suspense fallback={<PageSkeleton label="Loading page..." />}>
+      <Suspense fallback={<WorkspacePrepScreen title="Loading page" subtitle="Preparing sign-in screen..." />}>
         <Routes>
           <Route path="/shop/:orgId" element={<PublicShopPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -200,7 +241,7 @@ function AppRoutes() {
       (deploymentMode === 'shared' || isBootstrapEmail);
 
     return (
-      <Suspense fallback={<PageSkeleton label="Loading workspace setup..." />}>
+      <Suspense fallback={<WorkspacePrepScreen title="Preparing setup" subtitle="Opening business registration..." />}>
         <Routes>
           <Route path="/shop/:orgId" element={<PublicShopPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -213,7 +254,7 @@ function AppRoutes() {
 
   // Active authenticated workspace
   return (
-    <Suspense fallback={<PageSkeleton label="Loading workspace..." />}>
+    <Suspense fallback={<WorkspacePrepScreen title="Preparing your workspace" subtitle="Finalizing layout..." />}>
       <Routes>
         <Route path="/shop/:orgId" element={<PublicShopPage />} />
         <Route
@@ -236,7 +277,7 @@ function AppRoutes() {
           path="*"
           element={
             <AppLayout>
-              <Suspense fallback={<PageSkeleton mode="content" label="Loading view..." />}>
+              <Suspense fallback={<DelayedRouteFallback />}>
                 <Routes>
                   <Route path="/" element={<Navigate to="/dashboard" replace />} />
               <Route

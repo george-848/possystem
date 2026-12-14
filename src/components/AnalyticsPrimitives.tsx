@@ -15,7 +15,7 @@ interface AnimatedCounterProps {
 export function AnimatedCounter({
   value,
   formatter = (v) => String(Math.round(v)),
-  durationMs = 420,
+  durationMs = 200,
   className = '',
 }: AnimatedCounterProps) {
   const [display, setDisplay] = useState(value);
@@ -283,9 +283,9 @@ export function CorporateChartTooltip({
   if (!active || !payload || payload.length === 0) return null;
 
   return (
-    <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white/95 dark:bg-[#111C2E]/95 backdrop-blur-md shadow-xl overflow-hidden text-xs min-w-[180px]">
+    <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] shadow-xl overflow-hidden text-xs min-w-[180px]">
       {label !== undefined && label !== '' && (
-        <div className="px-3 py-1.5 font-semibold text-white bg-[#14243A] border-b border-slate-700/60 text-[11px]">
+        <div className="px-3 py-1.5 font-semibold text-white bg-gradient-to-r from-[#14243A] via-[#1E3352] to-[#1D4ED8] border-b border-slate-700/60 text-[11px]">
           <span>{label}</span>
         </div>
       )}
@@ -369,11 +369,44 @@ export function AnimatedSegmentedControl<T extends string>({
   );
 }
 
+export type ChartAccentTone =
+  | 'blue'
+  | 'teal'
+  | 'emerald'
+  | 'amber'
+  | 'indigo'
+  | 'violet'
+  | 'cyan'
+  | 'rose';
+
+const CHART_ACCENT_BARS: Record<ChartAccentTone, string> = {
+  blue: 'from-[#2563EB] via-[#3B82F6] to-[#38BDF8]',
+  teal: 'from-[#0D9488] via-[#14B8A6] to-[#2DD4BF]',
+  emerald: 'from-[#16A34A] via-[#22C55E] to-[#10B981]',
+  amber: 'from-[#D97706] via-[#F59E0B] to-[#FBBF24]',
+  indigo: 'from-[#4F46E5] via-[#6366F1] to-[#3B82F6]',
+  violet: 'from-[#7C3AED] via-[#8B5CF6] to-[#6366F1]',
+  cyan: 'from-[#0891B2] via-[#06B6D4] to-[#14B8A6]',
+  rose: 'from-[#DC2626] via-[#E11D48] to-[#F43F5E]',
+};
+
+const CHART_KICKER_TONES: Record<ChartAccentTone, string> = {
+  blue: 'text-[#2563EB] dark:text-blue-400',
+  teal: 'text-[#0D9488] dark:text-teal-400',
+  emerald: 'text-[#16A34A] dark:text-emerald-400',
+  amber: 'text-[#D97706] dark:text-amber-400',
+  indigo: 'text-[#4F46E5] dark:text-indigo-400',
+  violet: 'text-[#7C3AED] dark:text-violet-400',
+  cyan: 'text-[#0891B2] dark:text-cyan-400',
+  rose: 'text-[#DC2626] dark:text-rose-400',
+};
+
 interface ChartCardProps {
   title: string;
   subtitle?: string;
   kicker?: string;
   icon?: React.ReactNode;
+  accentTone?: ChartAccentTone;
   rightSlot?: React.ReactNode;
   footer?: React.ReactNode;
   children: React.ReactNode;
@@ -386,25 +419,23 @@ export function CorporateChartCard({
   subtitle,
   kicker,
   icon,
+  accentTone = 'blue',
   rightSlot,
   footer,
   children,
-  delay = 0,
   className = '',
 }: ChartCardProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, delay, ease: CORP_EASE }}
+    <div
       className={`group api-glass-card corp-card-hover overflow-hidden flex flex-col h-full ${className}`}
     >
+      <div className={`h-[3px] w-full bg-gradient-to-r ${CHART_ACCENT_BARS[accentTone]}`} />
       <div className="api-glass-header-strip px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           {icon}
           <div className="min-w-0">
             {kicker && (
-              <p className="text-[10px] font-bold uppercase tracking-[0.08em] text-[#2563EB] dark:text-blue-400 leading-tight truncate">
+              <p className={`text-[10px] font-bold uppercase tracking-[0.08em] leading-tight truncate ${CHART_KICKER_TONES[accentTone]}`}>
                 {kicker}
               </p>
             )}
@@ -422,10 +453,10 @@ export function CorporateChartCard({
       </div>
       <div className="flex-1 flex flex-col min-h-0">{children}</div>
       {footer && (
-        <div className="px-4 py-2.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] text-xs">
+        <div className="px-4 py-2.5 border-t border-[#DCE4F0] dark:border-slate-800 bg-gradient-to-r from-[#F8FAFF] to-[#EEF3FB] dark:from-[#0E1829] dark:to-[#111C2E] text-xs">
           {footer}
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }

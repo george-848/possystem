@@ -1,0 +1,87 @@
+const routePrefetchers: Record<string, () => Promise<unknown>> = {
+  '/dashboard': () => import('../pages/DashboardPage'),
+  '/pos': () => import('../pages/PosTerminalPage'),
+  '/cash-register': () => import('../pages/CashRegisterPage'),
+  '/products': () => import('../pages/ProductsPage'),
+  '/categories': () => import('../pages/CategoriesPage'),
+  '/inventory': () => import('../pages/InventoryPage'),
+  '/transfers': () => import('../pages/TransfersPage'),
+  '/sales': () => import('../pages/SalesPage'),
+  '/quotations': () => import('../pages/QuotationsPage'),
+  '/vouchers': () => import('../pages/GiftCardsPromosPage'),
+  '/refunds': () => import('../pages/RefundsPage'),
+  '/purchases': () => import('../pages/PurchasesPage'),
+  '/suppliers': () => import('../pages/SuppliersPage'),
+  '/customers': () => import('../pages/CustomersPage'),
+  '/expenses': () => import('../pages/ExpensesPage'),
+  '/reports': () => import('../pages/ReportsPage'),
+  '/branches': () => import('../pages/BranchesPage'),
+  '/users': () => import('../pages/UsersPage'),
+  '/roles': () => import('../pages/RolesPermissionsPage'),
+  '/audit-logs': () => import('../pages/AuditLogsPage'),
+  '/settings': () => import('../pages/SettingsPage'),
+  '/crm': () => import('../pages/CrmPage'),
+  '/manufacturing': () => import('../pages/ManufacturingPage'),
+  '/accounting': () => import('../pages/AccountingPage'),
+  '/hr-payroll': () => import('../pages/HrPayrollPage'),
+  '/assets': () => import('../pages/AssetsPage'),
+  '/storefront': () => import('../pages/StorefrontPage'),
+  '/integrations': () => import('../pages/IntegrationsPage'),
+  '/billing': () => import('../pages/BillingPage'),
+  '/documentation': () => import('../pages/DocumentationPage'),
+  '/platform-admin': () => import('../pages/PlatformAdminPage'),
+  '/setup': () => import('../pages/OrganizationSetupPage'),
+};
+
+const prefetchedPaths = new Set<string>();
+
+export function prefetchRouteModule(path: string): void {
+  const normalized = path.split('?')[0];
+  if (prefetchedPaths.has(normalized)) return;
+  const loader = routePrefetchers[normalized];
+  if (!loader) return;
+  prefetchedPaths.add(normalized);
+  void loader().catch(() => {
+    prefetchedPaths.delete(normalized);
+  });
+}
+
+const CORE_PREFETCH_PATHS = [
+  '/products',
+  '/inventory',
+  '/sales',
+  '/reports',
+  '/customers',
+  '/expenses',
+  '/cash-register',
+  '/settings',
+];
+
+export function scheduleCoreRoutePrefetch(): () => void {
+  if (typeof window === 'undefined') return () => {};
+  let cancelled = false;
+  const run = () => {
+    if (cancelled) return;
+    CORE_PREFETCH_PATHS.forEach((p, idx) => {
+      window.setTimeout(() => {
+        if (!cancelled) prefetchRouteModule(p);
+      }, idx * 45);
+    });
+  };
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (id: number) => void;
+  };
+  if (typeof win.requestIdleCallback === 'function') {
+    const idleId = win.requestIdleCallback(run, { timeout: 600 });
+    return () => {
+      cancelled = true;
+      win.cancelIdleCallback?.(idleId);
+    };
+  }
+  const timer = window.setTimeout(run, 250);
+  return () => {
+    cancelled = true;
+    window.clearTimeout(timer);
+  };
+}

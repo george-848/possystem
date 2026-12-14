@@ -25,8 +25,8 @@ import {
   X,
 } from 'lucide-react';
 import { OfflineSyncBanner, PWAInstallButton } from './PWAControls';
-import { PageSkeleton, type PageSkeletonVariant } from './PageSkeleton';
 import { WorkspaceBackdrop } from './WorkspaceBackdrop';
+import { prefetchRouteModule } from '../lib/routePrefetch';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
@@ -604,6 +604,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       key={item.to}
                       to={item.to}
                       title={collapsed ? `${item.label}${isLocked ? ' (Locked)' : ''}` : undefined}
+                      onMouseEnter={() => prefetchRouteModule(item.to)}
+                      onFocus={() => prefetchRouteModule(item.to)}
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
                         `group relative flex items-center rounded-xl text-[13px] transition-all whitespace-nowrap ${
@@ -885,6 +887,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               {hasPermission('sales.create') && !location.pathname.startsWith('/pos') && (
                 <NavLink
                   to="/pos"
+                  onMouseEnter={() => prefetchRouteModule('/pos')}
+                  onFocus={() => prefetchRouteModule('/pos')}
                   className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
                 >
                   <ShoppingCart className="w-3.5 h-3.5 enterprise-swing" />
@@ -1153,23 +1157,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
 
           <main className="relative flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
-            {loadingData ? (
-              <PageSkeleton
-                mode="content"
-                variant={
-                  (location.pathname.startsWith('/pos')
-                    ? 'pos'
-                    : location.pathname === '/' ||
-                        location.pathname.startsWith('/dashboard') ||
-                        location.pathname.startsWith('/reports')
-                      ? 'dashboard'
-                      : 'table') as PageSkeletonVariant
-                }
-                label="Syncing Firestore workspace data..."
-              />
-            ) : (
-              <div>{children}</div>
+            {loadingData && (
+              <div
+                aria-hidden="true"
+                className="fixed top-0 left-0 right-0 z-50 h-0.5 bg-transparent overflow-hidden pointer-events-none"
+              >
+                <div className="auth-progress-sweep h-full w-1/3 bg-gradient-to-r from-[#2563EB] via-[#0D9488] to-[#3B82F6]" />
+              </div>
             )}
+            <div>{children}</div>
           </main>
         </div>
 
