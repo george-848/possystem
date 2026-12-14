@@ -41,8 +41,14 @@ import {
 } from '../lib/routeIcons';
 import { sanitizeImageSrc } from '../lib/url';
 import { ROUTE_FEATURE_REQUIREMENTS } from '../lib/entitlements';
+import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import { formatDateTime, formatMoney } from '../lib/money';
-import { getOfflineSalesQueue, OFFLINE_QUEUE_UPDATED_EVENT } from '../lib/offlineQueue';
+import {
+  clearOfflineTerminalPresence,
+  getOfflineSalesQueue,
+  OFFLINE_QUEUE_UPDATED_EVENT,
+  upsertOfflineTerminalPresence,
+} from '../lib/offlineQueue';
 import { markNotificationRead } from '../services/auditService';
 import {
   containsLegacyBrandName,
@@ -72,6 +78,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     customers,
     suppliers,
     users,
+    cashSessions,
     loadingData,
   } = useData();
   const {
@@ -106,16 +113,20 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [switchingTenant, setSwitchingTenant] = useState(false);
   const [logoError, setLogoError] = useState(false);
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
-  const [queuedOfflineCount, setQueuedOfflineCount] = useState<number>(() =>
-    organization?.organizationId ? getOfflineSalesQueue(organization.organizationId).length : 0
-  );
-  const [isOnline, setIsOnline] = useState<boolean>(() =>
-    typeof navigator === 'undefined' ? true : navigator.onLine !== false
-  );
   const syncingOfflineQueueRef = useRef(false);
   const brandMigratedOrgsRef = useRef<Set<string>>(new Set());
   const notifRef = useRef<HTMLDivElement>(null);
   const profileRef = useRef<HTMLDivElement>(null);
+
+  const activeOrgId = organization?.organizationId || userProfile?.organizationId || '';
+  const {
+    isOnline,
+    queuedCount: queuedOfflineCount,
+    failedCount: failedOfflineCount,
+    offlineTerminalCount,
+  } = useOfflineQueueState(activeOrgId || undefined, {
+    includeAllOrgs: isPlatformAdmin && !activeOrgId,
+  });
 
   useEffect(() => {
     const orgId = organization?.organizationId;
@@ -154,10 +165,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   }, []);
 
   const handleSyncOfflineQueue = useCallback(async () => {
-    const orgId = organization?.organizationId;
+    const orgId = activeOrgId;
     if (!orgId || syncingOfflineQueueRef.current) return;
     const queueLen = getOfflineSalesQueue(orgId).length;
-    setQueuedOfflineCount(queueLen);
     if (queueLen === 0) return;
 
     syncingOfflineQueueRef.current = true;
@@ -167,7 +177,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         organizationId: orgId,
         settingId: systemSettings?.settingId,
       });
-      setQueuedOfflineCount(getOfflineSalesQueue(orgId).length);
       if (res.syncedCount > 0) {
         notify(
           'success',
@@ -185,22 +194,82 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       syncingOfflineQueueRef.current = false;
       setSyncingOfflineQueue(false);
     }
-  }, [organization?.organizationId, systemSettings?.settingId, notify]);
+  }, [activeOrgId, systemSettings?.settingId, notify]);
+
+  // Publish this browser tab's offline terminal/shift presence across tabs & Admin views
+  const myOpenCashSessionId = useMemo(() => {
+    if (!userProfile?.uid || !activeBranchId) return undefined;
+    return cashSessions.find(
+      (c) =>
+        c.branchId === activeBranchId &&
+        c.cashierId === userProfile.uid &&
+        c.status === 'open'
+    )?.sessionId;
+  }, [cashSessions, activeBranchId, userProfile?.uid]);
 
   useEffect(() => {
-    const orgId = organization?.organizationId;
-    if (!orgId) {
-      setQueuedOfflineCount(0);
-      return;
-    }
+    if (!activeOrgId || !userProfile?.uid) return;
+    const myLocalQueuedCount = getOfflineSalesQueue(activeOrgId).filter(
+      (q) => q.cashierId === userProfile.uid
+    ).length;
+
+    const publishPresence = () => {
+      upsertOfflineTerminalPresence({
+        organizationId: activeOrgId,
+        branchId: activeBranchId || userProfile.defaultBranchId || 'HQ',
+        branchCode: activeBranch?.branchCode,
+        branchName: activeBranch?.branchName,
+        userId: userProfile.uid,
+        userName: userProfile.fullName || userProfile.email || 'Staff',
+        roleName: userRole?.name,
+        cashSessionId: myOpenCashSessionId,
+        terminalName: location.pathname.startsWith('/pos') ? 'POS Terminal' : 'Staff Console',
+        route: location.pathname,
+        isOnline,
+        queuedCount: myLocalQueuedCount,
+      });
+    };
+
+    publishPresence();
+
+    const heartbeatId =
+      !isOnline || myLocalQueuedCount > 0
+        ? window.setInterval(publishPresence, 15000)
+        : null;
+
+    const handleCleanup = () => {
+      clearOfflineTerminalPresence(activeOrgId);
+    };
+    window.addEventListener('pagehide', handleCleanup);
+    window.addEventListener('beforeunload', handleCleanup);
+
+    return () => {
+      if (heartbeatId !== null) window.clearInterval(heartbeatId);
+      window.removeEventListener('pagehide', handleCleanup);
+      window.removeEventListener('beforeunload', handleCleanup);
+    };
+  }, [
+    activeOrgId,
+    activeBranchId,
+    activeBranch?.branchCode,
+    activeBranch?.branchName,
+    userProfile?.uid,
+    userProfile?.defaultBranchId,
+    userProfile?.fullName,
+    userProfile?.email,
+    userRole?.name,
+    myOpenCashSessionId,
+    location.pathname,
+    isOnline,
+    queuedOfflineCount,
+  ]);
+
+  useEffect(() => {
+    const orgId = activeOrgId;
+    if (!orgId) return;
 
     let pollInterval: number | null = null;
     let reconnectTimer: number | null = null;
-
-    const refreshQueueBadge = () => {
-      setQueuedOfflineCount(getOfflineSalesQueue(orgId).length);
-      setIsOnline(typeof navigator === 'undefined' ? true : navigator.onLine !== false);
-    };
 
     const stopPolling = () => {
       if (pollInterval !== null) {
@@ -210,7 +279,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     };
 
     const ensurePollingWhileQueued = () => {
-      refreshQueueBadge();
       const hasQueued = getOfflineSalesQueue(orgId).length > 0;
       if (!hasQueued) {
         stopPolling();
@@ -218,7 +286,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       }
       if (pollInterval === null) {
         pollInterval = window.setInterval(() => {
-          refreshQueueBadge();
           if (getOfflineSalesQueue(orgId).length === 0) {
             stopPolling();
             return;
@@ -238,15 +305,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     };
 
     const onOnline = () => {
-      setIsOnline(true);
       triggerAutoSync();
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       reconnectTimer = window.setTimeout(triggerAutoSync, 1500);
-    };
-
-    const onOffline = () => {
-      setIsOnline(false);
-      refreshQueueBadge();
     };
 
     const onFocusOrVisible = () => {
@@ -255,30 +316,24 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       }
     };
 
-    const onQueueUpdated = () => {
-      ensurePollingWhileQueued();
-    };
-
     window.addEventListener('online', onOnline);
-    window.addEventListener('offline', onOffline);
     window.addEventListener('focus', onFocusOrVisible);
     document.addEventListener('visibilitychange', onFocusOrVisible);
-    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, onQueueUpdated);
-    window.addEventListener('storage', onQueueUpdated);
+    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, ensurePollingWhileQueued);
+    window.addEventListener('storage', ensurePollingWhileQueued);
 
     triggerAutoSync();
 
     return () => {
       window.removeEventListener('online', onOnline);
-      window.removeEventListener('offline', onOffline);
       window.removeEventListener('focus', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
-      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, onQueueUpdated);
-      window.removeEventListener('storage', onQueueUpdated);
+      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, ensurePollingWhileQueued);
+      window.removeEventListener('storage', ensurePollingWhileQueued);
       stopPolling();
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
     };
-  }, [organization?.organizationId, handleSyncOfflineQueue]);
+  }, [activeOrgId, handleSyncOfflineQueue]);
 
   const toggleSidebarCollapse = () => {
     setSidebarCollapsed((prev) => {
@@ -659,12 +714,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           );
         })}
 
-        {/* Honest Offline Queue Indicator (only shown when offline or queued items exist) */}
-        {!collapsed && (!isOnline || queuedOfflineCount > 0) && (
+        {/* Honest Offline Queue Indicator (only shown when offline, terminal offline, or queued items exist) */}
+        {!collapsed && (!isOnline || queuedOfflineCount > 0 || offlineTerminalCount > 0) && (
           <div className="rounded-xl border border-amber-400/35 bg-gradient-to-br from-amber-500/15 to-[#162844]/90 p-3 text-xs space-y-1.5 shadow-sm">
             <div className="flex items-center gap-2 font-semibold text-amber-300">
               <WifiOff className="w-3.5 h-3.5 shrink-0" />
-              <span>{!isOnline ? 'Offline Mode Active' : 'Pending Offline Sync'}</span>
+              <span>
+                {!isOnline
+                  ? 'Offline Mode Active'
+                  : offlineTerminalCount > 0
+                    ? `${offlineTerminalCount} Shift Terminal Offline`
+                    : 'Pending Offline Sync'}
+              </span>
             </div>
             <p className="text-[11px] text-slate-200/85 tabular-nums">
               {syncingOfflineQueue
@@ -901,6 +962,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <OfflineConnectivityBadge
                 isOnline={isOnline}
                 queuedCount={queuedOfflineCount}
+                failedCount={failedOfflineCount}
+                offlineTerminalCount={offlineTerminalCount}
                 syncing={syncingOfflineQueue}
                 onSyncNow={() => void handleSyncOfflineQueue()}
                 compact

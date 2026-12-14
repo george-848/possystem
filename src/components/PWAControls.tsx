@@ -38,27 +38,35 @@ export function OfflineSyncBanner({
 }: {
   syncing?: boolean;
 }) {
-  const { userProfile } = useAuth();
-  const orgId = userProfile?.organizationId || '';
-  const { isOnline, queuedCount, shiftGroups, branchGroups } = useOfflineQueueState(orgId);
+  const { userProfile, organization } = useAuth();
+  const orgId = organization?.organizationId || userProfile?.organizationId || '';
+  const {
+    isOnline,
+    queuedCount,
+    offlineTerminalCount,
+    shiftGroups,
+    branchGroups,
+  } = useOfflineQueueState(orgId || undefined, { includeAllOrgs: !orgId });
 
-  if (isOnline && queuedCount === 0) return null;
+  if (isOnline && queuedCount === 0 && offlineTerminalCount === 0) return null;
 
   const shiftContextNote =
     shiftGroups.length > 0
       ? ` (${shiftGroups.length} cashier shift${shiftGroups.length === 1 ? '' : 's'} across ${Math.max(1, branchGroups.length)} branch${branchGroups.length === 1 ? '' : 'es'} waiting to sync)`
       : '';
 
+  const showOfflineVisual = !isOnline || offlineTerminalCount > 0;
+
   return (
     <div
-      className={`mx-3 lg:mx-5 mt-3 rounded-xl border px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 shadow-xs ${
-        !isOnline
+      className={`no-print mx-3 lg:mx-5 mt-3 rounded-xl border px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 shadow-xs ${
+        showOfflineVisual
           ? 'bg-amber-100/85 dark:bg-amber-950/65 border-amber-300 dark:border-amber-700/70 text-amber-950 dark:text-amber-100'
           : 'bg-[#EFF6FF] dark:bg-blue-950/60 border-[#93C5FD] dark:border-blue-700/60 text-[#1D4ED8] dark:text-blue-100'
       }`}
     >
       <div className="flex items-center gap-2 font-medium">
-        {!isOnline ? (
+        {showOfflineVisual ? (
           <WifiOff className="w-3.5 h-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
         ) : syncing ? (
           <RefreshCw className="w-3.5 h-3.5 shrink-0 text-indigo-600 dark:text-indigo-400 animate-spin" />
@@ -68,6 +76,10 @@ export function OfflineSyncBanner({
         {!isOnline ? (
           <span>
             Offline Mode Active — Live shift visibility is paused{shiftContextNote}. Checkouts queue safely and sync once internet returns.
+          </span>
+        ) : offlineTerminalCount > 0 ? (
+          <span>
+            {offlineTerminalCount} Cashier Terminal{offlineTerminalCount === 1 ? '' : 's'} Offline — Live shift visibility is paused{shiftContextNote} and waiting for sync.
           </span>
         ) : syncing ? (
           <span>
@@ -84,7 +96,11 @@ export function OfflineSyncBanner({
 
       <div className="flex items-center gap-2 tabular-nums">
         <span className="font-mono font-semibold">
-          {!isOnline ? `Offline · ${queuedCount} queued` : `${queuedCount} queued`}
+          {!isOnline
+            ? `Offline · ${queuedCount} queued`
+            : offlineTerminalCount > 0
+              ? `${offlineTerminalCount} offline · ${queuedCount} queued`
+              : `${queuedCount} queued`}
         </span>
       </div>
     </div>

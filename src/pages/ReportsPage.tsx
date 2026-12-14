@@ -41,12 +41,14 @@ import {
 } from '../components/AnalyticsPrimitives';
 import { FeatureGate } from '../components/FeatureGate';
 import { InventoryReportsSuite } from '../components/InventoryReportsSuite';
+import { OfflineConnectivityBadge, ShiftSyncVisibilityPanel } from '../components/OfflineStatusIndicator';
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
 import { PrintOptionsModal, type PrintDocumentPayload } from '../components/PrintOptionsModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
+import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import { computeApAgingReport, computeArAgingReport } from '../lib/agingReports';
 import { getBatchExpiryClassification } from '../lib/batchExpiry';
 import { downloadCsvFile } from '../lib/csv';
@@ -62,6 +64,7 @@ import {
 } from '../lib/money';
 import { downloadStructuredPdf } from '../lib/printPdf';
 import { apiRequest, isBackendFallbackError } from '../services/auditService';
+import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import {
   deleteCustomReportTemplate,
   saveCustomReportTemplate,
@@ -184,7 +187,7 @@ const CUSTOM_DATASET_SCHEMAS: Record<
 };
 
 export default function ReportsPage() {
-  const { organization, systemSettings, authorizedBranches, hasPermission } = useAuth();
+  const { organization, systemSettings, authorizedBranches, branches, activeBranchId, isSuperAdmin, hasPermission } = useAuth();
   const {
     sales,
     refunds,
@@ -210,6 +213,34 @@ export default function ReportsPage() {
     auditLogs,
   } = useData();
   const { notify } = useToast();
+  const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
+  const {
+    isOnline,
+    queuedSales,
+    offlineTerminals,
+    offlineTerminalCount,
+    queuedCount: queuedOfflineCount,
+    failedCount: failedOfflineCount,
+  } = useOfflineQueueState(organization?.organizationId);
+
+  const handleManualSyncQueue = async () => {
+    const orgId = organization?.organizationId;
+    if (!orgId || syncingOfflineQueue) return;
+    setSyncingOfflineQueue(true);
+    try {
+      const res = await replayOfflineSalesQueue({
+        organizationId: orgId,
+        settingId: systemSettings?.settingId,
+      });
+      if (res.syncedCount > 0) {
+        notify('success', 'Offline Queue Synced', `${res.syncedCount} queued checkout(s) synced.`);
+      } else if (res.failedCount > 0) {
+        notify('error', 'Sync Needs Attention', `${res.failedCount} checkout(s) failed auto-sync.`);
+      }
+    } finally {
+      setSyncingOfflineQueue(false);
+    }
+  };
   const { theme } = useTheme();
   const isDark = theme === 'dark';
   const chartGridStroke = isDark ? 'rgba(96,165,250,0.16)' : '#E2E8F0';
@@ -1760,6 +1791,15 @@ export default function ReportsPage() {
           breadcrumb="Intelligence / Reports"
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              <OfflineConnectivityBadge
+                isOnline={isOnline}
+                queuedCount={queuedOfflineCount}
+                failedCount={failedOfflineCount}
+                offlineTerminalCount={offlineTerminalCount}
+                syncing={syncingOfflineQueue}
+                onSyncNow={() => void handleManualSyncQueue()}
+                showWhenOnline
+              />
               <button
                 type="button"
                 onClick={() => setPrintOpen(true)}
@@ -1790,6 +1830,20 @@ export default function ReportsPage() {
           }
         />
       </div>
+
+      <ShiftSyncVisibilityPanel
+        mode={isSuperAdmin ? 'admin' : 'cashier'}
+        isOnline={isOnline}
+        queuedSales={queuedSales}
+        offlineTerminals={offlineTerminals}
+        cashSessions={cashSessions}
+        branches={authorizedBranches.length > 0 ? authorizedBranches : branches}
+        activeBranchId={activeBranchId}
+        currencySymbol={currency}
+        syncing={syncingOfflineQueue}
+        onSyncNow={() => void handleManualSyncQueue()}
+        className="no-print"
+      />
 
       {/* Unified Tabs & Cross-Application Filter Control Panel */}
       <div className="no-print api-glass-card overflow-hidden">

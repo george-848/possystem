@@ -17,14 +17,22 @@ import {
   ShieldAlert,
   Sliders,
   Trash2,
+  WifiOff,
   X,
 } from 'lucide-react';
+import {
+  OfflineConnectivityBadge,
+  ShiftSyncVisibilityPanel,
+} from '../components/OfflineStatusIndicator';
 import { KpiCard, PageHeader } from '../components/ui/EnterprisePrimitives';
 import { PageSkeleton } from '../components/PageSkeleton';
 import PlatformMaintenancePanel from '../components/PlatformMaintenancePanel';
 import { useAuth } from '../contexts/AuthContext';
+import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
+import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
+import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import {
   FEATURE_CATALOG,
   getPlanById,
@@ -79,9 +87,25 @@ function parseNullableLimit(raw: string): number | null {
 }
 
 export default function PlatformAdminPage() {
-  const { firebaseUser } = useAuth();
+  const {
+    firebaseUser,
+    organization,
+    branches,
+    activeBranchId,
+    systemSettings,
+  } = useAuth();
+  const { cashSessions } = useData();
   const { isPlatformAdmin } = useEntitlements();
   const { notify } = useToast();
+  const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
+  const {
+    isOnline,
+    queuedSales,
+    offlineTerminals,
+    offlineTerminalCount,
+    queuedCount: queuedOfflineCount,
+    failedCount: failedOfflineCount,
+  } = useOfflineQueueState(undefined, { includeAllOrgs: true });
 
   const [tab, setTab] = useState<AdminTab>('tenants');
   const [loading, setLoading] = useState(true);
@@ -493,6 +517,37 @@ export default function PlatformAdminPage() {
     (overview?.tenants || []).map((t) => [t.tenantId, t.businessName])
   );
 
+  const handleManualSyncQueue = async () => {
+    const orgIds = Array.from(
+      new Set([
+        ...queuedSales.map((q) => q.organizationId).filter(Boolean),
+        ...(organization?.organizationId ? [organization.organizationId] : []),
+      ])
+    );
+    if (orgIds.length === 0 || syncingOfflineQueue) return;
+    setSyncingOfflineQueue(true);
+    try {
+      let totalSynced = 0;
+      let totalFailed = 0;
+      for (const orgId of orgIds) {
+        const res = await replayOfflineSalesQueue({
+          organizationId: orgId,
+          settingId:
+            orgId === organization?.organizationId ? systemSettings?.settingId : undefined,
+        });
+        totalSynced += res.syncedCount;
+        totalFailed += res.failedCount;
+      }
+      if (totalSynced > 0) {
+        notify('success', 'Offline Queue Synced', `${totalSynced} queued checkout(s) synced.`);
+      } else if (totalFailed > 0) {
+        notify('error', 'Sync Needs Attention', `${totalFailed} checkout(s) failed auto-sync.`);
+      }
+    } finally {
+      setSyncingOfflineQueue(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -502,10 +557,19 @@ export default function PlatformAdminPage() {
         icon={<Crown className="w-5 h-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <OfflineConnectivityBadge
+              isOnline={isOnline}
+              queuedCount={queuedOfflineCount}
+              failedCount={failedOfflineCount}
+              offlineTerminalCount={offlineTerminalCount}
+              syncing={syncingOfflineQueue}
+              onSyncNow={() => void handleManualSyncQueue()}
+              showWhenOnline
+            />
             <button
               type="button"
               onClick={() => void handleRunRenewalSweep()}
-              disabled={runningSweep}
+              disabled={runningSweep || !isOnline}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-60 whitespace-nowrap shrink-0 transition-colors"
             >
               {runningSweep ? (
@@ -534,6 +598,19 @@ export default function PlatformAdminPage() {
             </button>
           </div>
         }
+      />
+
+      <ShiftSyncVisibilityPanel
+        mode="admin"
+        isOnline={isOnline}
+        queuedSales={queuedSales}
+        offlineTerminals={offlineTerminals}
+        cashSessions={cashSessions}
+        branches={branches}
+        activeBranchId={activeBranchId}
+        currencySymbol={organization?.currencySymbol || 'GH₵'}
+        syncing={syncingOfflineQueue}
+        onSyncNow={() => void handleManualSyncQueue()}
       />
 
       {/* KPI Strip */}
@@ -610,6 +687,30 @@ export default function PlatformAdminPage() {
           variant="table"
           label="Loading platform telemetry..."
         />
+      ) : !overview ? (
+        <div className="api-glass-card p-8 text-center space-y-3">
+          <span className="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
+            <WifiOff className="w-5 h-5" />
+          </span>
+          <h2 className="text-base font-bold text-[#172033] dark:text-white">
+            {!isOnline
+              ? 'Platform Telemetry Unavailable Offline'
+              : 'Unable to Load Platform Overview'}
+          </h2>
+          <p className="text-xs text-[#64748B] dark:text-slate-400 max-w-md mx-auto">
+            {!isOnline
+              ? 'Internet connection is offline. Multi-tenant server overview will reload once reconnected, while any offline POS queues remain tracked above.'
+              : 'Check your connection and retry loading platform control-plane metrics.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => void loadOverview()}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Retry Connection
+          </button>
+        </div>
       ) : null}
 
       {/* TAB 1: TENANTS */}

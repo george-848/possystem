@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  getAllOfflineSalesQueues,
+  getOfflineBroadcastChannel,
   getOfflineSalesQueue,
+  getOfflineTerminalPresences,
   OFFLINE_QUEUE_UPDATED_EVENT,
+  type OfflineTerminalPresence,
   type QueuedOfflineSale,
 } from '../lib/offlineQueue';
 import type { CashSession } from '../types/pos';
@@ -35,15 +39,35 @@ export interface BranchOfflineGroup {
   latestCreatedAtIso: string;
 }
 
-export function useOfflineQueueState(organizationId?: string) {
+export function useOfflineQueueState(
+  organizationId?: string,
+  options?: { includeAllOrgs?: boolean }
+) {
   const isOnline = useOnlineStatus();
-  const [queuedSales, setQueuedSales] = useState<QueuedOfflineSale[]>(() =>
-    organizationId ? getOfflineSalesQueue(organizationId) : []
-  );
+  const includeAllOrgs = Boolean(options?.includeAllOrgs);
+
+  const readQueuedSales = useCallback((): QueuedOfflineSale[] => {
+    if (includeAllOrgs) return getAllOfflineSalesQueues();
+    return organizationId ? getOfflineSalesQueue(organizationId) : [];
+  }, [includeAllOrgs, organizationId]);
+
+  const readOfflineTerminals = useCallback((): OfflineTerminalPresence[] => {
+    const list = includeAllOrgs
+      ? getOfflineTerminalPresences()
+      : organizationId
+        ? getOfflineTerminalPresences(organizationId)
+        : [];
+    return list;
+  }, [includeAllOrgs, organizationId]);
+
+  const [queuedSales, setQueuedSales] = useState<QueuedOfflineSale[]>(readQueuedSales);
+  const [offlineTerminals, setOfflineTerminals] =
+    useState<OfflineTerminalPresence[]>(readOfflineTerminals);
 
   const refresh = useCallback(() => {
-    setQueuedSales(organizationId ? getOfflineSalesQueue(organizationId) : []);
-  }, [organizationId]);
+    setQueuedSales(readQueuedSales());
+    setOfflineTerminals(readOfflineTerminals());
+  }, [readQueuedSales, readOfflineTerminals]);
 
   useEffect(() => {
     refresh();
@@ -51,13 +75,36 @@ export function useOfflineQueueState(organizationId?: string) {
     window.addEventListener('storage', refresh);
     window.addEventListener('online', refresh);
     window.addEventListener('offline', refresh);
+
+    const channel = getOfflineBroadcastChannel();
+    const handleBroadcast = () => {
+      refresh();
+    };
+    if (channel) {
+      channel.addEventListener('message', handleBroadcast);
+    }
+
     return () => {
       window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refresh);
       window.removeEventListener('storage', refresh);
       window.removeEventListener('online', refresh);
       window.removeEventListener('offline', refresh);
+      if (channel) {
+        channel.removeEventListener('message', handleBroadcast);
+      }
     };
   }, [refresh]);
+
+  useEffect(() => {
+    if (offlineTerminals.length === 0) return;
+    const timer = window.setInterval(refresh, 20000);
+    return () => window.clearInterval(timer);
+  }, [offlineTerminals.length, refresh]);
+
+  const offlineOnlyTerminals = useMemo(
+    () => offlineTerminals.filter((t) => !t.isOnline),
+    [offlineTerminals]
+  );
 
   const summary = useMemo(() => {
     let pendingCount = 0;
@@ -66,7 +113,10 @@ export function useOfflineQueueState(organizationId?: string) {
     let queuedTotalMinor = 0;
 
     const shiftMap = new Map<string, ShiftOfflineGroup>();
-    const branchMap = new Map<string, BranchOfflineGroup & { cashierSet: Set<string>; shiftSet: Set<string> }>();
+    const branchMap = new Map<
+      string,
+      BranchOfflineGroup & { cashierSet: Set<string>; shiftSet: Set<string> }
+    >();
 
     for (const item of queuedSales) {
       queuedTotalMinor += item.totalMinor || 0;
@@ -82,7 +132,10 @@ export function useOfflineQueueState(organizationId?: string) {
         else if (item.syncStatus === 'failed') existingShift.failedCount += 1;
         else existingShift.pendingCount += 1;
         existingShift.totalMinor += item.totalMinor || 0;
-        if (item.createdAtIso && (!existingShift.oldestCreatedAtIso || item.createdAtIso < existingShift.oldestCreatedAtIso)) {
+        if (
+          item.createdAtIso &&
+          (!existingShift.oldestCreatedAtIso || item.createdAtIso < existingShift.oldestCreatedAtIso)
+        ) {
           existingShift.oldestCreatedAtIso = item.createdAtIso;
         }
         if (item.createdAtIso && item.createdAtIso > existingShift.latestCreatedAtIso) {
@@ -179,6 +232,10 @@ export function useOfflineQueueState(organizationId?: string) {
   return {
     isOnline,
     queuedSales,
+    offlineTerminals: offlineOnlyTerminals,
+    offlineTerminalCount: offlineOnlyTerminals.length,
+    hasOfflineActivity:
+      !isOnline || queuedSales.length > 0 || offlineOnlyTerminals.length > 0,
     ...summary,
     getShiftPendingCount,
     refresh,

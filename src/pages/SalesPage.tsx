@@ -1,6 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Banknote, CheckCircle2, Printer, ReceiptText, Search, TrendingUp } from 'lucide-react';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
+import { OfflineConnectivityBadge, ShiftSyncVisibilityPanel } from '../components/OfflineStatusIndicator';
 import { ReceiptModal } from '../components/ReceiptModal';
 import {
   EmptyState,
@@ -12,14 +13,44 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
+import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import { formatDateTime, formatMoney } from '../lib/money';
+import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import { fetchSaleItems } from '../services/posService';
 import type { Sale, SaleItem } from '../types/pos';
 
 export function SalesPage() {
   const { organization, branches, activeBranchId, isSuperAdmin, systemSettings } = useAuth();
-  const { sales } = useData();
+  const { sales, cashSessions } = useData();
   const { notify } = useToast();
+  const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
+  const {
+    isOnline,
+    queuedSales,
+    offlineTerminals,
+    offlineTerminalCount,
+    queuedCount: queuedOfflineCount,
+    failedCount: failedOfflineCount,
+  } = useOfflineQueueState(organization?.organizationId);
+
+  const handleManualSyncQueue = async () => {
+    const orgId = organization?.organizationId;
+    if (!orgId || syncingOfflineQueue) return;
+    setSyncingOfflineQueue(true);
+    try {
+      const res = await replayOfflineSalesQueue({
+        organizationId: orgId,
+        settingId: systemSettings?.settingId,
+      });
+      if (res.syncedCount > 0) {
+        notify('success', 'Offline Queue Synced', `${res.syncedCount} queued checkout(s) synced.`);
+      } else if (res.failedCount > 0) {
+        notify('error', 'Sync Needs Attention', `${res.failedCount} checkout(s) failed auto-sync.`);
+      }
+    } finally {
+      setSyncingOfflineQueue(false);
+    }
+  };
 
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
@@ -103,12 +134,36 @@ export function SalesPage() {
         breadcrumb="Operations / Sales Ledger"
         icon={<ReceiptText className="w-5 h-5" />}
         actions={
-          <StatusBadge tone="blue">
-            <span className="font-mono tabular-nums">
-              {filteredSales.length} receipt{filteredSales.length === 1 ? '' : 's'}
-            </span>
-          </StatusBadge>
+          <div className="flex flex-wrap items-center gap-2">
+            <OfflineConnectivityBadge
+              isOnline={isOnline}
+              queuedCount={queuedOfflineCount}
+              failedCount={failedOfflineCount}
+              offlineTerminalCount={offlineTerminalCount}
+              syncing={syncingOfflineQueue}
+              onSyncNow={() => void handleManualSyncQueue()}
+              showWhenOnline
+            />
+            <StatusBadge tone="blue">
+              <span className="font-mono tabular-nums">
+                {filteredSales.length} receipt{filteredSales.length === 1 ? '' : 's'}
+              </span>
+            </StatusBadge>
+          </div>
         }
+      />
+
+      <ShiftSyncVisibilityPanel
+        mode={isSuperAdmin ? 'admin' : 'cashier'}
+        isOnline={isOnline}
+        queuedSales={queuedSales}
+        offlineTerminals={offlineTerminals}
+        cashSessions={cashSessions}
+        branches={branches}
+        activeBranchId={activeBranchId}
+        currencySymbol={sym}
+        syncing={syncingOfflineQueue}
+        onSyncNow={() => void handleManualSyncQueue()}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">

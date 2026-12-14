@@ -34,6 +34,23 @@ export interface QueuedOfflineSale {
   lastError?: string;
 }
 
+export interface OfflineTerminalPresence {
+  tabId: string;
+  organizationId: string;
+  branchId: string;
+  branchCode?: string;
+  branchName?: string;
+  userId: string;
+  userName: string;
+  roleName?: string;
+  cashSessionId?: string;
+  terminalName?: string;
+  route?: string;
+  isOnline: boolean;
+  queuedCount: number;
+  updatedAtIso: string;
+}
+
 export interface CachedCatalogSnapshot {
   organizationId: string;
   branchId: string;
@@ -47,7 +64,15 @@ const QUEUE_KEY_PREFIX = 'skymaxpos_offline_sales_v1_';
 const LEGACY_QUEUE_KEY_PREFIX = 'sellar_offline_sales_v1_';
 const CATALOG_KEY_PREFIX = 'skymaxpos_offline_catalog_v1_';
 const LEGACY_CATALOG_KEY_PREFIX = 'sellar_offline_catalog_v1_';
+const TERMINALS_KEY_PREFIX = 'skymaxpos_offline_terminals_v1_';
+const TAB_ID_STORAGE_KEY = 'skymaxpos_terminal_tab_id_v1';
+const TERMINAL_PRESENCE_TTL_MS = 90_000;
+
 export const OFFLINE_QUEUE_UPDATED_EVENT = 'skymaxpos-offline-queue-updated';
+export const OFFLINE_BROADCAST_CHANNEL = 'skymaxpos_offline_sync_v1';
+
+let memoryTabId = '';
+let sharedBroadcastChannel: BroadcastChannel | null = null;
 
 function getStorage(): Storage | null {
   try {
@@ -60,9 +85,50 @@ function getStorage(): Storage | null {
   return null;
 }
 
-function emitQueueUpdated() {
+export function getOfflineBroadcastChannel(): BroadcastChannel | null {
+  if (typeof window === 'undefined' || typeof BroadcastChannel === 'undefined') {
+    return null;
+  }
+  try {
+    if (!sharedBroadcastChannel) {
+      sharedBroadcastChannel = new BroadcastChannel(OFFLINE_BROADCAST_CHANNEL);
+    }
+    return sharedBroadcastChannel;
+  } catch {
+    return null;
+  }
+}
+
+export function getOrCreateTabId(): string {
+  if (memoryTabId) return memoryTabId;
+  const fallback = `tab_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      const existing = window.sessionStorage.getItem(TAB_ID_STORAGE_KEY);
+      if (existing) {
+        memoryTabId = existing;
+        return existing;
+      }
+      window.sessionStorage.setItem(TAB_ID_STORAGE_KEY, fallback);
+    }
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
+  memoryTabId = fallback;
+  return fallback;
+}
+
+function emitQueueUpdated(organizationId?: string) {
   if (typeof window !== 'undefined') {
-    window.dispatchEvent(new CustomEvent(OFFLINE_QUEUE_UPDATED_EVENT));
+    window.dispatchEvent(new CustomEvent(OFFLINE_QUEUE_UPDATED_EVENT, { detail: { organizationId } }));
+  }
+  const channel = getOfflineBroadcastChannel();
+  if (channel) {
+    try {
+      channel.postMessage({ type: 'offline_sync_updated', organizationId, ts: Date.now() });
+    } catch {
+      // Ignore closed/blocked BroadcastChannel errors
+    }
   }
 }
 
@@ -85,12 +151,38 @@ export function getOfflineSalesQueue(organizationId: string): QueuedOfflineSale[
   }
 }
 
+export function getAllOfflineSalesQueues(): QueuedOfflineSale[] {
+  const storage = getStorage();
+  if (!storage) return [];
+  const results: QueuedOfflineSale[] = [];
+  const seenOrgIds = new Set<string>();
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (!key) continue;
+      let orgId = '';
+      if (key.startsWith(QUEUE_KEY_PREFIX)) {
+        orgId = key.slice(QUEUE_KEY_PREFIX.length);
+      } else if (key.startsWith(LEGACY_QUEUE_KEY_PREFIX)) {
+        orgId = key.slice(LEGACY_QUEUE_KEY_PREFIX.length);
+      }
+      if (orgId && !seenOrgIds.has(orgId)) {
+        seenOrgIds.add(orgId);
+        results.push(...getOfflineSalesQueue(orgId));
+      }
+    }
+  } catch {
+    return results;
+  }
+  return results;
+}
+
 function saveOfflineSalesQueue(organizationId: string, queue: QueuedOfflineSale[]) {
   const storage = getStorage();
   if (!storage || !organizationId) return;
   storage.setItem(`${QUEUE_KEY_PREFIX}${organizationId}`, JSON.stringify(queue));
   storage.removeItem(`${LEGACY_QUEUE_KEY_PREFIX}${organizationId}`);
-  emitQueueUpdated();
+  emitQueueUpdated(organizationId);
 }
 
 export function enqueueOfflineSale(sale: QueuedOfflineSale): QueuedOfflineSale[] {
@@ -125,6 +217,114 @@ export function removeOfflineSale(
   const next = current.filter((item) => item.queueId !== queueId);
   saveOfflineSalesQueue(organizationId, next);
   return next;
+}
+
+function readPresenceMap(storage: Storage, key: string): Record<string, OfflineTerminalPresence> {
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, OfflineTerminalPresence>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const now = Date.now();
+    const cleaned: Record<string, OfflineTerminalPresence> = {};
+    let changed = false;
+    for (const [tabId, entry] of Object.entries(parsed)) {
+      if (!entry || typeof entry !== 'object') {
+        changed = true;
+        continue;
+      }
+      const updatedMs = Date.parse(entry.updatedAtIso || '');
+      const isFresh = Number.isFinite(updatedMs) && now - updatedMs <= TERMINAL_PRESENCE_TTL_MS;
+      if (!isFresh || (entry.isOnline && (entry.queuedCount || 0) === 0)) {
+        changed = true;
+        continue;
+      }
+      cleaned[tabId] = entry;
+    }
+    if (changed) {
+      if (Object.keys(cleaned).length === 0) {
+        storage.removeItem(key);
+      } else {
+        storage.setItem(key, JSON.stringify(cleaned));
+      }
+    }
+    return cleaned;
+  } catch {
+    return {};
+  }
+}
+
+export function getOfflineTerminalPresences(organizationId?: string): OfflineTerminalPresence[] {
+  const storage = getStorage();
+  if (!storage) return [];
+  if (organizationId) {
+    const map = readPresenceMap(storage, `${TERMINALS_KEY_PREFIX}${organizationId}`);
+    return Object.values(map).sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso));
+  }
+  const all: OfflineTerminalPresence[] = [];
+  try {
+    for (let i = 0; i < storage.length; i++) {
+      const key = storage.key(i);
+      if (key && key.startsWith(TERMINALS_KEY_PREFIX)) {
+        const map = readPresenceMap(storage, key);
+        all.push(...Object.values(map));
+      }
+    }
+  } catch {
+    return all;
+  }
+  return all.sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso));
+}
+
+export function upsertOfflineTerminalPresence(
+  presence: Omit<OfflineTerminalPresence, 'tabId' | 'updatedAtIso'>
+): void {
+  const storage = getStorage();
+  if (!storage || !presence.organizationId) return;
+  const tabId = getOrCreateTabId();
+  const key = `${TERMINALS_KEY_PREFIX}${presence.organizationId}`;
+  const map = readPresenceMap(storage, key);
+
+  if (presence.isOnline && presence.queuedCount === 0) {
+    if (tabId in map) {
+      delete map[tabId];
+      if (Object.keys(map).length === 0) {
+        storage.removeItem(key);
+      } else {
+        storage.setItem(key, JSON.stringify(map));
+      }
+      emitQueueUpdated(presence.organizationId);
+    }
+    return;
+  }
+
+  map[tabId] = {
+    ...presence,
+    tabId,
+    updatedAtIso: new Date().toISOString(),
+  };
+  try {
+    storage.setItem(key, JSON.stringify(map));
+    emitQueueUpdated(presence.organizationId);
+  } catch {
+    // Ignore storage quota failures
+  }
+}
+
+export function clearOfflineTerminalPresence(organizationId: string, tabId?: string): void {
+  const storage = getStorage();
+  if (!storage || !organizationId) return;
+  const targetTabId = tabId || getOrCreateTabId();
+  const key = `${TERMINALS_KEY_PREFIX}${organizationId}`;
+  const map = readPresenceMap(storage, key);
+  if (!(targetTabId in map)) return;
+  delete map[targetTabId];
+  if (Object.keys(map).length === 0) {
+    storage.removeItem(key);
+  } else {
+    storage.setItem(key, JSON.stringify(map));
+  }
+  emitQueueUpdated(organizationId);
 }
 
 export function saveOfflineCatalog(snapshot: CachedCatalogSnapshot) {

@@ -1023,6 +1023,8 @@ export function DashboardPage() {
   const {
     isOnline,
     queuedSales,
+    offlineTerminals,
+    offlineTerminalCount,
     queuedCount: queuedOfflineCount,
     failedCount: failedOfflineCount,
   } = useOfflineQueueState(organization?.organizationId);
@@ -1078,6 +1080,7 @@ export function DashboardPage() {
                   isOnline={isOnline}
                   queuedCount={queuedOfflineCount}
                   failedCount={failedOfflineCount}
+                  offlineTerminalCount={offlineTerminalCount}
                   syncing={syncingOfflineQueue}
                   onSyncNow={() => void handleManualSyncQueue()}
                   showWhenOnline
@@ -1106,6 +1109,7 @@ export function DashboardPage() {
             mode="cashier"
             isOnline={isOnline}
             queuedSales={queuedSales}
+            offlineTerminals={offlineTerminals}
             cashSessions={cashSessions}
             branches={branches}
             activeBranchId={activeBranchId}
@@ -1556,6 +1560,7 @@ export function DashboardPage() {
                 isOnline={isOnline}
                 queuedCount={queuedOfflineCount}
                 failedCount={failedOfflineCount}
+                offlineTerminalCount={offlineTerminalCount}
                 syncing={syncingOfflineQueue}
                 onSyncNow={() => void handleManualSyncQueue()}
                 showWhenOnline
@@ -1578,10 +1583,12 @@ export function DashboardPage() {
           mode="admin"
           isOnline={isOnline}
           queuedSales={queuedSales}
+          offlineTerminals={offlineTerminals}
           cashSessions={scopedCashSessions}
           branches={dashboardScopeBranches}
           activeBranchId={activeBranchId}
           currencySymbol={sym}
+          currentUserId={userProfile?.uid}
           syncing={syncingOfflineQueue}
           onSyncNow={() => void handleManualSyncQueue()}
         />
@@ -1663,10 +1670,24 @@ export function DashboardPage() {
 
             {/* Right: Operational Approvals & Quick Action Links */}
             <div className="lg:col-span-4 space-y-2">
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-slate-200">Operational Queue</span>
-                <span className="font-mono text-[11px] text-sky-200">
-                  {pendingTotal > 0 ? `${pendingTotal} awaiting action` : 'All queues clear'}
+                <span
+                  className={`font-mono text-[11px] ${
+                    !isOnline || queuedOfflineCount > 0 || offlineTerminalCount > 0
+                      ? 'text-amber-300 font-semibold'
+                      : 'text-sky-200'
+                  }`}
+                >
+                  {!isOnline
+                    ? `Offline · ${queuedOfflineCount} queued`
+                    : offlineTerminalCount > 0
+                      ? `${offlineTerminalCount} shift offline · ${queuedOfflineCount} queued`
+                      : queuedOfflineCount > 0
+                        ? `${queuedOfflineCount} shift receipt(s) syncing`
+                        : pendingTotal > 0
+                          ? `${pendingTotal} awaiting action`
+                          : 'All queues clear'}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2">

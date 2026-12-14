@@ -163,6 +163,7 @@ export function PosTerminalPage() {
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
   const {
     isOnline,
+    offlineTerminalCount,
     queuedCount: queuedOfflineCount,
     failedCount: failedOfflineCount,
   } = useOfflineQueueState(organization?.organizationId);
@@ -2170,6 +2171,7 @@ export function PosTerminalPage() {
                 isOnline={isOnline}
                 queuedCount={queuedOfflineCount}
                 failedCount={failedOfflineCount}
+                offlineTerminalCount={offlineTerminalCount}
                 syncing={syncingOfflineQueue}
                 onSyncNow={() => void handleManualSyncQueue()}
                 compact

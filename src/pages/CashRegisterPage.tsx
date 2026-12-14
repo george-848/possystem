@@ -92,6 +92,8 @@ export function CashRegisterPage() {
   const {
     isOnline,
     queuedSales,
+    offlineTerminals,
+    offlineTerminalCount,
     queuedCount,
     failedCount,
     getShiftPendingCount,
@@ -433,6 +435,7 @@ export function CashRegisterPage() {
               isOnline={isOnline}
               queuedCount={queuedCount}
               failedCount={failedCount}
+              offlineTerminalCount={offlineTerminalCount}
               syncing={syncingOfflineQueue}
               onSyncNow={() => void handleManualSyncQueue()}
               showWhenOnline
@@ -467,6 +470,7 @@ export function CashRegisterPage() {
         mode={isOwnerOrSuperAdmin ? 'admin' : 'cashier'}
         isOnline={isOnline}
         queuedSales={queuedSales}
+        offlineTerminals={offlineTerminals}
         cashSessions={isOwnerOrSuperAdmin ? cashSessions : branchSessions}
         branches={
           authorizedBranches.length > 0
@@ -565,7 +569,14 @@ export function CashRegisterPage() {
                       {getShiftPendingCount(activeManagedSession)} Pending Sync
                     </span>
                   </StatusBadge>
-                ) : !isOnline ? (
+                ) : !isOnline ||
+                  offlineTerminals.some(
+                    (t) =>
+                      !t.isOnline &&
+                      (t.cashSessionId === activeManagedSession.sessionId ||
+                        (t.branchId === activeManagedSession.branchId &&
+                          t.userId === activeManagedSession.cashierId))
+                  ) ? (
                   <StatusBadge tone="warning">Offline · Not Up to Date</StatusBadge>
                 ) : (
                   <StatusBadge tone="success">OPEN · LIVE</StatusBadge>

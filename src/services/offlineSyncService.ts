@@ -1,4 +1,10 @@
-import { deleteField, doc, getDoc, serverTimestamp, updateDoc } from 'firebase/firestore';
+import {
+  deleteField,
+  doc,
+  getDocFromCache,
+  serverTimestamp,
+  updateDoc,
+} from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import {
   getOfflineSalesQueue,
@@ -18,10 +24,10 @@ export async function syncCashSessionOfflineMarker(params: {
   if (!params.sessionId || !auth.currentUser) return;
   try {
     const ref = doc(db, 'cashSessions', params.sessionId);
-    const snap = await getDoc(ref);
-    if (!snap.exists()) return;
-    const data = snap.data();
-    if (data.status !== 'open') return;
+    const cachedSnap = await getDocFromCache(ref).catch(() => null);
+    if (cachedSnap?.exists() && cachedSnap.data()?.status !== 'open') {
+      return;
+    }
 
     const safeCount = Math.max(0, Math.round(params.pendingCount));
     await updateDoc(ref, {
@@ -29,7 +35,7 @@ export async function syncCashSessionOfflineMarker(params: {
       updatedAt: serverTimestamp(),
     });
   } catch {
-    // Non-blocking telemetry marker; localStorage queue remains source of truth while offline.
+    // Non-blocking telemetry marker; localStorage queue & BroadcastChannel remain source of truth while offline.
   }
 }
 
@@ -99,7 +105,6 @@ export async function replayOfflineSalesQueue(params: {
         syncedCount += 1;
       } catch (err) {
         const msg = err instanceof Error ? err.message : 'Sync failed';
-        // If idempotency already recorded it on server, remove from local queue cleanly
         if (
           msg.toLowerCase().includes('idempotency') ||
           msg.toLowerCase().includes('duplicate transaction')
