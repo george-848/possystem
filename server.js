@@ -1106,7 +1106,7 @@ function attachRequestContext(req, res, next) {
   next();
 }
 var RATE_WINDOW_MS = 6e4;
-var RATE_MAX_REQUESTS = 180;
+var RATE_MAX_REQUESTS = 360;
 var RATE_CLEANUP_THRESHOLD = 1e3;
 var rateBuckets = /* @__PURE__ */ new Map();
 function apiRateLimiter(req, res, next) {
@@ -1430,6 +1430,168 @@ function calculateOrderTotals(items, orderDiscountMinor, defaultTaxRateBps, taxI
   };
 }
 
+// server/services/terminalPresenceServer.ts
+var TERMINAL_OFFLINE_THRESHOLD_MS = 14e3;
+var TERMINAL_DISCONNECT_GRACE_MS = 6e3;
+var TERMINAL_OFFLINE_RETENTION_MS = 4 * 60 * 6e4;
+var TERMINAL_QUEUE_RETENTION_MS = 24 * 60 * 6e4;
+var COLLECTION_NAME = "terminalHeartbeats";
+var memoryRegistry = /* @__PURE__ */ new Map();
+function makeDocId(organizationId, tabId) {
+  return `${organizationId}__${tabId}`;
+}
+function pruneAndEvaluateRecord(key, record, nowMs) {
+  if (record.status === "disconnecting") {
+    const discAge = nowMs - (record.disconnectingAtMs || record.updatedAtMs);
+    if (discAge > TERMINAL_DISCONNECT_GRACE_MS) {
+      memoryRegistry.delete(key);
+      return "delete";
+    }
+    return "keep";
+  }
+  const age = nowMs - record.lastSeenMs;
+  const maxRetention = record.queuedCount > 0 ? TERMINAL_QUEUE_RETENTION_MS : TERMINAL_OFFLINE_RETENTION_MS;
+  if (age > maxRetention) {
+    memoryRegistry.delete(key);
+    return "delete";
+  }
+  const isHeartbeatExpired = age > TERMINAL_OFFLINE_THRESHOLD_MS;
+  if ((record.status === "offline" || isHeartbeatExpired) && !record.offlineSinceMs) {
+    record.offlineSinceMs = record.status === "offline" ? record.lastSeenMs : record.lastSeenMs + TERMINAL_OFFLINE_THRESHOLD_MS;
+  }
+  return "keep";
+}
+function toPublicDto(record, nowMs) {
+  const heartbeatExpired = nowMs - record.lastSeenMs > TERMINAL_OFFLINE_THRESHOLD_MS;
+  const isOnline = record.status === "online" && !record.disconnectingAtMs && !heartbeatExpired;
+  const offlineSinceMs = !isOnline ? record.offlineSinceMs || (record.status === "offline" ? record.lastSeenMs : record.lastSeenMs + TERMINAL_OFFLINE_THRESHOLD_MS) : void 0;
+  return {
+    tabId: record.tabId,
+    organizationId: record.organizationId,
+    organizationName: record.organizationName,
+    branchId: record.branchId,
+    branchCode: record.branchCode,
+    branchName: record.branchName,
+    userId: record.userId,
+    userName: record.userName,
+    roleName: record.roleName,
+    cashSessionId: record.cashSessionId,
+    terminalName: record.terminalName,
+    route: record.route,
+    isOnline,
+    queuedCount: record.queuedCount,
+    lastSeenIso: new Date(record.lastSeenMs).toISOString(),
+    offlineSinceIso: offlineSinceMs ? new Date(offlineSinceMs).toISOString() : void 0,
+    updatedAtIso: new Date(record.updatedAtMs).toISOString(),
+    source: "remote"
+  };
+}
+function persistRecordBestEffort(docId, record) {
+  if (!adminDb || isAdminFirestoreUnavailable()) return;
+  try {
+    const ref = adminDb.collection(COLLECTION_NAME).doc(docId);
+    if (record === null) {
+      void withAdminTimeout(ref.delete(), 2e3).catch(() => {
+      });
+      return;
+    }
+    const cleanPayload = {};
+    for (const [k, v] of Object.entries(record)) {
+      if (v !== void 0) {
+        cleanPayload[k] = v;
+      }
+    }
+    void withAdminTimeout(ref.set(cleanPayload, { merge: false }), 2e3).catch(() => {
+    });
+  } catch {
+  }
+}
+async function recordTerminalHeartbeatServer(input, nowMs = Date.now()) {
+  const docId = makeDocId(input.organizationId, input.tabId);
+  if (input.status === "signed_out") {
+    memoryRegistry.delete(docId);
+    persistRecordBestEffort(docId, null);
+    return null;
+  }
+  const existing = memoryRegistry.get(docId);
+  if (input.status === "disconnecting") {
+    if (!existing) {
+      return null;
+    }
+    const updated = {
+      ...existing,
+      status: "disconnecting",
+      disconnectingAtMs: nowMs,
+      updatedAtMs: nowMs,
+      queuedCount: Math.max(0, Math.round(input.queuedCount || 0))
+    };
+    memoryRegistry.set(docId, updated);
+    persistRecordBestEffort(docId, updated);
+    return toPublicDto(updated, nowMs);
+  }
+  const isExplicitOffline = input.status === "offline";
+  const nextRecord = {
+    tabId: input.tabId,
+    organizationId: input.organizationId,
+    organizationName: input.organizationName?.trim() || existing?.organizationName,
+    branchId: input.branchId,
+    branchCode: input.branchCode?.trim() || existing?.branchCode,
+    branchName: input.branchName?.trim() || existing?.branchName,
+    userId: input.userId,
+    userName: input.userName?.trim() || existing?.userName || "Cashier",
+    roleName: input.roleName?.trim() || existing?.roleName,
+    cashSessionId: input.cashSessionId?.trim() || existing?.cashSessionId,
+    terminalName: input.terminalName?.trim() || existing?.terminalName || "POS Terminal",
+    route: input.route?.trim() || existing?.route,
+    status: isExplicitOffline ? "offline" : "online",
+    queuedCount: Math.max(0, Math.round(input.queuedCount || 0)),
+    lastSeenMs: isExplicitOffline ? existing?.lastSeenMs || nowMs : nowMs,
+    disconnectingAtMs: void 0,
+    offlineSinceMs: isExplicitOffline ? existing?.offlineSinceMs || nowMs : void 0,
+    updatedAtMs: nowMs
+  };
+  memoryRegistry.set(docId, nextRecord);
+  persistRecordBestEffort(docId, nextRecord);
+  return toPublicDto(nextRecord, nowMs);
+}
+async function listTerminalStatusesServer(options, nowMs = Date.now()) {
+  if (adminDb && !isAdminFirestoreUnavailable()) {
+    try {
+      const q = !options.includeAllOrgs && options.organizationId ? adminDb.collection(COLLECTION_NAME).where("organizationId", "==", options.organizationId) : adminDb.collection(COLLECTION_NAME);
+      const snap = await withAdminTimeout(q.get(), 1800);
+      for (const docSnap of snap.docs) {
+        const remote = docSnap.data();
+        if (!remote || !remote.organizationId || !remote.tabId) continue;
+        const local = memoryRegistry.get(docSnap.id);
+        if (!local || (remote.updatedAtMs || 0) > (local.updatedAtMs || 0)) {
+          memoryRegistry.set(docSnap.id, remote);
+        }
+      }
+    } catch {
+    }
+  }
+  const results = [];
+  for (const [key, record] of memoryRegistry.entries()) {
+    const verdict = pruneAndEvaluateRecord(key, record, nowMs);
+    if (verdict === "delete") {
+      persistRecordBestEffort(key, null);
+      continue;
+    }
+    if (!options.includeAllOrgs && record.organizationId !== options.organizationId) {
+      continue;
+    }
+    if (record.status === "disconnecting") {
+      continue;
+    }
+    results.push(toPublicDto(record, nowMs));
+  }
+  return results.sort((a, b) => {
+    if (a.isOnline !== b.isOnline) return a.isOnline ? 1 : -1;
+    if (a.queuedCount !== b.queuedCount) return b.queuedCount - a.queuedCount;
+    return b.updatedAtIso.localeCompare(a.updatedAtIso);
+  });
+}
+
 // server/validation/schemas.ts
 import { z } from "zod";
 var ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
@@ -1700,6 +1862,21 @@ var PublicStorefrontOrderSchema = z.object({
       quantity: z.number().int().min(1).max(500)
     })
   ).min(1).max(50)
+});
+var TerminalHeartbeatSchema = z.object({
+  tabId: z.string().trim().min(4).max(128).regex(/^[a-zA-Z0-9_.\-]+$/),
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  organizationName: z.string().trim().max(160).optional(),
+  branchId: z.string().trim().min(1).max(128).regex(ID_REGEX),
+  branchCode: z.string().trim().max(32).optional(),
+  branchName: z.string().trim().max(160).optional(),
+  userName: z.string().trim().max(160).optional(),
+  roleName: z.string().trim().max(120).optional(),
+  cashSessionId: z.string().trim().max(128).regex(ID_REGEX).optional(),
+  terminalName: z.string().trim().max(120).optional(),
+  route: z.string().trim().max(160).optional(),
+  status: z.enum(["online", "offline", "disconnecting", "signed_out"]),
+  queuedCount: z.number().int().min(0).max(1e4).default(0)
 });
 
 // server/routes/billingApi.ts
@@ -5203,6 +5380,91 @@ apiRouter.post("/auth/verify", requireFirebaseAuth, (req, res) => {
     requestId: req.requestId
   });
 });
+apiRouter.post(
+  "/pos/terminal-heartbeat",
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req, res) => {
+    const parsed = TerminalHeartbeatSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid terminal heartbeat payload.",
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+      res.status(403).json({
+        error: "Cross-tenant terminal heartbeat denied.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const terminal = await recordTerminalHeartbeatServer({
+      ...parsed.data,
+      userId: req.authUser.uid,
+      userName: parsed.data.userName || req.authUser?.email || "Staff"
+    });
+    res.json({
+      ok: true,
+      terminal,
+      serverTimeIso: (/* @__PURE__ */ new Date()).toISOString(),
+      requestId: req.requestId
+    });
+  }
+);
+var authorizeTerminalStatusRead = async (req, res, next) => {
+  if (String(req.query.includeAllOrgs) === "true") {
+    await requirePlatformAdmin(req, res, next);
+    return;
+  }
+  await requireTenantAccess({ allowStarterFallback: true })(req, res, next);
+};
+apiRouter.get(
+  "/pos/terminal-status",
+  requireFirebaseAuth,
+  authorizeTerminalStatusRead,
+  async (req, res) => {
+    const includeAllOrgs = String(req.query.includeAllOrgs) === "true";
+    const requestedOrgId = typeof req.query.organizationId === "string" ? req.query.organizationId.trim() : "";
+    if (!includeAllOrgs) {
+      const targetOrgId = req.tenantContext?.tenantId || requestedOrgId;
+      if (!targetOrgId) {
+        res.status(400).json({
+          error: "organizationId is required.",
+          requestId: req.requestId
+        });
+        return;
+      }
+      if (req.tenantContext && requestedOrgId && req.tenantContext.tenantId !== requestedOrgId) {
+        res.status(403).json({
+          error: "Cross-tenant terminal status access denied.",
+          requestId: req.requestId
+        });
+        return;
+      }
+      const terminals2 = await listTerminalStatusesServer({
+        organizationId: targetOrgId,
+        includeAllOrgs: false
+      });
+      res.json({
+        terminals: terminals2,
+        serverTimeIso: (/* @__PURE__ */ new Date()).toISOString(),
+        requestId: req.requestId
+      });
+      return;
+    }
+    const terminals = await listTerminalStatusesServer({
+      includeAllOrgs: true
+    });
+    res.json({
+      terminals,
+      serverTimeIso: (/* @__PURE__ */ new Date()).toISOString(),
+      requestId: req.requestId
+    });
+  }
+);
 apiRouter.post(
   "/pos/verify-checkout",
   requireFirebaseAuth,

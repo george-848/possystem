@@ -46,7 +46,7 @@ export function attachRequestContext(
 }
 
 const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQUESTS = 180;
+const RATE_MAX_REQUESTS = 360;
 const RATE_CLEANUP_THRESHOLD = 1000;
 const rateBuckets = new Map<string, { count: number; resetAt: number }>();
 

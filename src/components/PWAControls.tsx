@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Download, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useEntitlements } from '../contexts/EntitlementContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
@@ -38,22 +39,43 @@ export function OfflineSyncBanner({
 }: {
   syncing?: boolean;
 }) {
-  const { userProfile, organization } = useAuth();
+  const { userProfile, organization, isSuperAdmin, hasPermission } = useAuth();
+  const { isPlatformAdmin } = useEntitlements();
   const orgId = organization?.organizationId || userProfile?.organizationId || '';
+  const canViewOrgOfflineTerminals =
+    isSuperAdmin || isPlatformAdmin || hasPermission('cashSessions.approve');
   const {
     isOnline,
     queuedCount,
+    offlineTerminals,
     offlineTerminalCount,
     shiftGroups,
     branchGroups,
-  } = useOfflineQueueState(orgId || undefined, { includeAllOrgs: !orgId });
+  } = useOfflineQueueState(orgId || undefined, {
+    includeAllOrgs: isPlatformAdmin && !orgId,
+    includeRemoteTerminals: canViewOrgOfflineTerminals,
+  });
 
   if (isOnline && queuedCount === 0 && offlineTerminalCount === 0) return null;
+
+  const offlineOnlyTerminals = offlineTerminals.filter((t) => !t.isOnline);
+  const offlineBranchSummary =
+    offlineOnlyTerminals.length > 0
+      ? ` (${Array.from(
+          new Set(
+            offlineOnlyTerminals.map(
+              (t) => `${t.branchName || t.branchCode || t.branchId} · ${t.userName || 'Cashier'}`
+            )
+          )
+        )
+          .slice(0, 3)
+          .join(', ')}${offlineOnlyTerminals.length > 3 ? ` +${offlineOnlyTerminals.length - 3} more` : ''})`
+      : '';
 
   const shiftContextNote =
     shiftGroups.length > 0
       ? ` (${shiftGroups.length} cashier shift${shiftGroups.length === 1 ? '' : 's'} across ${Math.max(1, branchGroups.length)} branch${branchGroups.length === 1 ? '' : 'es'} waiting to sync)`
-      : '';
+      : offlineBranchSummary;
 
   const showOfflineVisual = !isOnline || offlineTerminalCount > 0;
 

@@ -103,6 +103,7 @@ export default function PlatformAdminPage() {
     queuedSales,
     offlineTerminals,
     offlineTerminalCount,
+    localQueuedCount,
     queuedCount: queuedOfflineCount,
     failedCount: failedOfflineCount,
   } = useOfflineQueueState(undefined, { includeAllOrgs: true });
@@ -563,7 +564,7 @@ export default function PlatformAdminPage() {
               failedCount={failedOfflineCount}
               offlineTerminalCount={offlineTerminalCount}
               syncing={syncingOfflineQueue}
-              onSyncNow={() => void handleManualSyncQueue()}
+              onSyncNow={localQueuedCount > 0 ? () => void handleManualSyncQueue() : undefined}
               showWhenOnline
             />
             <button

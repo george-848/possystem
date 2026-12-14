@@ -4,10 +4,12 @@ import {
   getOfflineBroadcastChannel,
   getOfflineSalesQueue,
   getOfflineTerminalPresences,
+  getOrCreateTabId,
   OFFLINE_QUEUE_UPDATED_EVENT,
   type OfflineTerminalPresence,
   type QueuedOfflineSale,
 } from '../lib/offlineQueue';
+import { subscribeRemoteTerminalStatuses } from '../services/terminalPresenceService';
 import type { CashSession } from '../types/pos';
 import { useOnlineStatus } from './useOnlineStatus';
 
@@ -41,33 +43,35 @@ export interface BranchOfflineGroup {
 
 export function useOfflineQueueState(
   organizationId?: string,
-  options?: { includeAllOrgs?: boolean }
+  options?: { includeAllOrgs?: boolean; includeRemoteTerminals?: boolean }
 ) {
   const isOnline = useOnlineStatus();
   const includeAllOrgs = Boolean(options?.includeAllOrgs);
+  const includeRemoteTerminals = options?.includeRemoteTerminals !== false;
 
   const readQueuedSales = useCallback((): QueuedOfflineSale[] => {
     if (includeAllOrgs) return getAllOfflineSalesQueues();
     return organizationId ? getOfflineSalesQueue(organizationId) : [];
   }, [includeAllOrgs, organizationId]);
 
-  const readOfflineTerminals = useCallback((): OfflineTerminalPresence[] => {
+  const readLocalTerminals = useCallback((): OfflineTerminalPresence[] => {
     const list = includeAllOrgs
       ? getOfflineTerminalPresences()
       : organizationId
         ? getOfflineTerminalPresences(organizationId)
         : [];
-    return list;
+    return list.map((item) => ({ ...item, source: 'local' as const }));
   }, [includeAllOrgs, organizationId]);
 
   const [queuedSales, setQueuedSales] = useState<QueuedOfflineSale[]>(readQueuedSales);
-  const [offlineTerminals, setOfflineTerminals] =
-    useState<OfflineTerminalPresence[]>(readOfflineTerminals);
+  const [localTerminals, setLocalTerminals] =
+    useState<OfflineTerminalPresence[]>(readLocalTerminals);
+  const [remoteTerminals, setRemoteTerminals] = useState<OfflineTerminalPresence[]>([]);
 
   const refresh = useCallback(() => {
     setQueuedSales(readQueuedSales());
-    setOfflineTerminals(readOfflineTerminals());
-  }, [readQueuedSales, readOfflineTerminals]);
+    setLocalTerminals(readLocalTerminals());
+  }, [readQueuedSales, readLocalTerminals]);
 
   useEffect(() => {
     refresh();
@@ -96,15 +100,95 @@ export function useOfflineQueueState(
   }, [refresh]);
 
   useEffect(() => {
-    if (offlineTerminals.length === 0) return;
+    if (!includeRemoteTerminals) {
+      setRemoteTerminals([]);
+      return;
+    }
+    return subscribeRemoteTerminalStatuses(
+      { organizationId, includeAllOrgs },
+      (list) => {
+        setRemoteTerminals(list);
+      }
+    );
+  }, [organizationId, includeAllOrgs, includeRemoteTerminals]);
+
+  useEffect(() => {
+    if (localTerminals.length === 0) return;
     const timer = window.setInterval(refresh, 20000);
     return () => window.clearInterval(timer);
-  }, [offlineTerminals.length, refresh]);
+  }, [localTerminals.length, refresh]);
 
-  const offlineOnlyTerminals = useMemo(
-    () => offlineTerminals.filter((t) => !t.isOnline),
-    [offlineTerminals]
+  const myTabId = useMemo(() => getOrCreateTabId(), []);
+
+  const mergedTerminals = useMemo(() => {
+    const byTab = new Map<string, OfflineTerminalPresence>();
+
+    for (const remote of remoteTerminals) {
+      // Never mark the current browser tab as offline if its own network monitor is online
+      const effectiveIsOnline =
+        remote.tabId === myTabId && isOnline ? true : remote.isOnline;
+      byTab.set(remote.tabId, {
+        ...remote,
+        isOnline: effectiveIsOnline,
+        source: 'remote',
+      });
+    }
+
+    for (const local of localTerminals) {
+      const existing = byTab.get(local.tabId);
+      if (existing) {
+        const effectiveIsOnline =
+          local.tabId === myTabId
+            ? isOnline
+            : local.isOnline && existing.isOnline;
+        byTab.set(local.tabId, {
+          ...existing,
+          ...local,
+          isOnline: effectiveIsOnline,
+          queuedCount: Math.max(local.queuedCount || 0, existing.queuedCount || 0),
+          organizationName: local.organizationName || existing.organizationName,
+          lastSeenIso: existing.lastSeenIso || local.lastSeenIso,
+          offlineSinceIso: existing.offlineSinceIso || local.offlineSinceIso,
+          source: 'local',
+        });
+      } else {
+        byTab.set(local.tabId, { ...local, source: 'local' });
+      }
+    }
+
+    return Array.from(byTab.values()).sort((a, b) =>
+      b.updatedAtIso.localeCompare(a.updatedAtIso)
+    );
+  }, [remoteTerminals, localTerminals, myTabId, isOnline]);
+
+  // Terminals that are offline OR remote terminals that reconnected and still hold queued receipts
+  const affectedTerminals = useMemo(
+    () =>
+      mergedTerminals.filter(
+        (t) => !t.isOnline || (t.source === 'remote' && (t.queuedCount || 0) > 0)
+      ),
+    [mergedTerminals]
   );
+
+  const offlineTerminalCount = useMemo(
+    () => affectedTerminals.filter((t) => !t.isOnline).length,
+    [affectedTerminals]
+  );
+
+  const localTabIds = useMemo(
+    () => new Set([myTabId, ...localTerminals.map((t) => t.tabId)]),
+    [myTabId, localTerminals]
+  );
+
+  const remoteQueuedCount = useMemo(() => {
+    let total = 0;
+    for (const t of affectedTerminals) {
+      if (t.source === 'remote' && !localTabIds.has(t.tabId)) {
+        total += Math.max(0, t.queuedCount || 0);
+      }
+    }
+    return total;
+  }, [affectedTerminals, localTabIds]);
 
   const summary = useMemo(() => {
     let pendingCount = 0;
@@ -204,15 +288,16 @@ export function useOfflineQueueState(
       .sort((a, b) => b.count - a.count);
 
     return {
-      queuedCount: queuedSales.length,
-      pendingCount,
+      localQueuedCount: queuedSales.length,
+      queuedCount: queuedSales.length + remoteQueuedCount,
+      pendingCount: pendingCount + remoteQueuedCount,
       syncingCount,
       failedCount,
       queuedTotalMinor,
       shiftGroups,
       branchGroups,
     };
-  }, [queuedSales]);
+  }, [queuedSales, remoteQueuedCount]);
 
   const getShiftPendingCount = useCallback(
     (session: CashSession): number => {
@@ -223,19 +308,28 @@ export function useOfflineQueueState(
             item.branchId === session.branchId &&
             item.cashierId === session.cashierId)
       ).length;
-      const remoteCount = Math.max(0, Number(session.offlinePendingCount || 0));
-      return Math.max(localCount, remoteCount);
+      const remoteTermCount = affectedTerminals
+        .filter(
+          (t) =>
+            t.cashSessionId === session.sessionId ||
+            (!t.cashSessionId &&
+              t.branchId === session.branchId &&
+              t.userId === session.cashierId)
+        )
+        .reduce((max, t) => Math.max(max, t.queuedCount || 0), 0);
+      const remoteSessionCount = Math.max(0, Number(session.offlinePendingCount || 0));
+      return Math.max(localCount, remoteSessionCount, remoteTermCount);
     },
-    [queuedSales]
+    [queuedSales, affectedTerminals]
   );
 
   return {
     isOnline,
     queuedSales,
-    offlineTerminals: offlineOnlyTerminals,
-    offlineTerminalCount: offlineOnlyTerminals.length,
+    offlineTerminals: affectedTerminals,
+    offlineTerminalCount,
     hasOfflineActivity:
-      !isOnline || queuedSales.length > 0 || offlineOnlyTerminals.length > 0,
+      !isOnline || summary.queuedCount > 0 || affectedTerminals.length > 0,
     ...summary,
     getShiftPendingCount,
     refresh,

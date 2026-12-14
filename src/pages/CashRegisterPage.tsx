@@ -89,15 +89,19 @@ export function CashRegisterPage() {
   const { memberships } = useEntitlements();
   const { notify } = useToast();
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
+  const canApprove = hasPermission('cashSessions.approve');
   const {
     isOnline,
     queuedSales,
     offlineTerminals,
     offlineTerminalCount,
+    localQueuedCount,
     queuedCount,
     failedCount,
     getShiftPendingCount,
-  } = useOfflineQueueState(organization?.organizationId);
+  } = useOfflineQueueState(organization?.organizationId, {
+    includeRemoteTerminals: canApprove,
+  });
 
   const handleManualSyncQueue = async () => {
     const orgId = organization?.organizationId;
@@ -176,7 +180,6 @@ export function CashRegisterPage() {
   };
   const canOpen = hasPermission('cashSessions.open');
   const canClose = hasPermission('cashSessions.close');
-  const canApprove = hasPermission('cashSessions.approve');
   const canCreateExpense = hasPermission('expenses.create');
   const canApproveExpense = hasPermission('expenses.approve');
   const isOwnerOrSuperAdmin = useMemo(
@@ -437,7 +440,7 @@ export function CashRegisterPage() {
               failedCount={failedCount}
               offlineTerminalCount={offlineTerminalCount}
               syncing={syncingOfflineQueue}
-              onSyncNow={() => void handleManualSyncQueue()}
+              onSyncNow={localQueuedCount > 0 ? () => void handleManualSyncQueue() : undefined}
               showWhenOnline
             />
             {isOwnerOrSuperAdmin && openBranchSessions.length > 1 && (

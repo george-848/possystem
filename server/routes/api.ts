@@ -1,17 +1,23 @@
 import crypto from 'crypto';
-import { Router, type Response } from 'express';
+import { type NextFunction, Router, type Response } from 'express';
 import { calculateOrderTotals } from '../../src/lib/money.ts';
 import {
   type AuthenticatedRequest,
   requireFeature,
   requireFirebaseAuth,
+  requirePlatformAdmin,
   requireTenantAccess,
 } from '../middleware/auth.ts';
 import { enforceQuotaServer } from '../services/entitlementServer.ts';
 import {
+  listTerminalStatusesServer,
+  recordTerminalHeartbeatServer,
+} from '../services/terminalPresenceServer.ts';
+import {
   CheckoutVerifySchema,
   CsvExportSchema,
   InvitationEmailSchema,
+  TerminalHeartbeatSchema,
 } from '../validation/schemas.ts';
 import { billingRouter } from './billingApi.ts';
 import { extensionsRouter } from './extensionsApi.ts';
@@ -41,6 +47,114 @@ apiRouter.post('/auth/verify', requireFirebaseAuth, (req: AuthenticatedRequest, 
     requestId: req.requestId,
   });
 });
+
+apiRouter.post(
+  '/pos/terminal-heartbeat',
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = TerminalHeartbeatSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Invalid terminal heartbeat payload.',
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    if (
+      req.tenantContext &&
+      req.tenantContext.tenantId !== parsed.data.organizationId
+    ) {
+      res.status(403).json({
+        error: 'Cross-tenant terminal heartbeat denied.',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    const terminal = await recordTerminalHeartbeatServer({
+      ...parsed.data,
+      userId: req.authUser!.uid,
+      userName: parsed.data.userName || req.authUser?.email || 'Staff',
+    });
+
+    res.json({
+      ok: true,
+      terminal,
+      serverTimeIso: new Date().toISOString(),
+      requestId: req.requestId,
+    });
+  }
+);
+
+const authorizeTerminalStatusRead = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  if (String(req.query.includeAllOrgs) === 'true') {
+    await requirePlatformAdmin(req, res, next);
+    return;
+  }
+  await requireTenantAccess({ allowStarterFallback: true })(req, res, next);
+};
+
+apiRouter.get(
+  '/pos/terminal-status',
+  requireFirebaseAuth,
+  authorizeTerminalStatusRead,
+  async (req: AuthenticatedRequest, res: Response) => {
+    const includeAllOrgs = String(req.query.includeAllOrgs) === 'true';
+    const requestedOrgId =
+      typeof req.query.organizationId === 'string'
+        ? req.query.organizationId.trim()
+        : '';
+
+    if (!includeAllOrgs) {
+      const targetOrgId = req.tenantContext?.tenantId || requestedOrgId;
+      if (!targetOrgId) {
+        res.status(400).json({
+          error: 'organizationId is required.',
+          requestId: req.requestId,
+        });
+        return;
+      }
+      if (
+        req.tenantContext &&
+        requestedOrgId &&
+        req.tenantContext.tenantId !== requestedOrgId
+      ) {
+        res.status(403).json({
+          error: 'Cross-tenant terminal status access denied.',
+          requestId: req.requestId,
+        });
+        return;
+      }
+
+      const terminals = await listTerminalStatusesServer({
+        organizationId: targetOrgId,
+        includeAllOrgs: false,
+      });
+      res.json({
+        terminals,
+        serverTimeIso: new Date().toISOString(),
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    const terminals = await listTerminalStatusesServer({
+      includeAllOrgs: true,
+    });
+    res.json({
+      terminals,
+      serverTimeIso: new Date().toISOString(),
+      requestId: req.requestId,
+    });
+  }
+);
 
 apiRouter.post(
   '/pos/verify-checkout',

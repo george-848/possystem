@@ -219,6 +219,7 @@ export default function ReportsPage() {
     queuedSales,
     offlineTerminals,
     offlineTerminalCount,
+    localQueuedCount,
     queuedCount: queuedOfflineCount,
     failedCount: failedOfflineCount,
   } = useOfflineQueueState(organization?.organizationId);
@@ -1797,7 +1798,7 @@ export default function ReportsPage() {
                 failedCount={failedOfflineCount}
                 offlineTerminalCount={offlineTerminalCount}
                 syncing={syncingOfflineQueue}
-                onSyncNow={() => void handleManualSyncQueue()}
+                onSyncNow={localQueuedCount > 0 ? () => void handleManualSyncQueue() : undefined}
                 showWhenOnline
               />
               <button

@@ -1025,9 +1025,12 @@ export function DashboardPage() {
     queuedSales,
     offlineTerminals,
     offlineTerminalCount,
+    localQueuedCount,
     queuedCount: queuedOfflineCount,
     failedCount: failedOfflineCount,
-  } = useOfflineQueueState(organization?.organizationId);
+  } = useOfflineQueueState(organization?.organizationId, {
+    includeRemoteTerminals: !isCashierOnly,
+  });
 
   const handleManualSyncQueue = async () => {
     const orgId = organization?.organizationId;
@@ -1082,7 +1085,7 @@ export function DashboardPage() {
                   failedCount={failedOfflineCount}
                   offlineTerminalCount={offlineTerminalCount}
                   syncing={syncingOfflineQueue}
-                  onSyncNow={() => void handleManualSyncQueue()}
+                  onSyncNow={localQueuedCount > 0 ? () => void handleManualSyncQueue() : undefined}
                   showWhenOnline
                 />
                 <Link
@@ -1562,7 +1565,7 @@ export function DashboardPage() {
                 failedCount={failedOfflineCount}
                 offlineTerminalCount={offlineTerminalCount}
                 syncing={syncingOfflineQueue}
-                onSyncNow={() => void handleManualSyncQueue()}
+                onSyncNow={localQueuedCount > 0 ? () => void handleManualSyncQueue() : undefined}
                 showWhenOnline
               />
 

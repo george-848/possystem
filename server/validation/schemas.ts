@@ -329,3 +329,20 @@ export const PublicStorefrontOrderSchema = z.object({
     .max(50),
 });
 
+export const TerminalHeartbeatSchema = z.object({
+  tabId: z.string().trim().min(4).max(128).regex(/^[a-zA-Z0-9_.\-]+$/),
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  organizationName: z.string().trim().max(160).optional(),
+  branchId: z.string().trim().min(1).max(128).regex(ID_REGEX),
+  branchCode: z.string().trim().max(32).optional(),
+  branchName: z.string().trim().max(160).optional(),
+  userName: z.string().trim().max(160).optional(),
+  roleName: z.string().trim().max(120).optional(),
+  cashSessionId: z.string().trim().max(128).regex(ID_REGEX).optional(),
+  terminalName: z.string().trim().max(120).optional(),
+  route: z.string().trim().max(160).optional(),
+  status: z.enum(['online', 'offline', 'disconnecting', 'signed_out']),
+  queuedCount: z.number().int().min(0).max(10000).default(0),
+});
+
+

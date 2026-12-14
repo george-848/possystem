@@ -37,6 +37,7 @@ export interface QueuedOfflineSale {
 export interface OfflineTerminalPresence {
   tabId: string;
   organizationId: string;
+  organizationName?: string;
   branchId: string;
   branchCode?: string;
   branchName?: string;
@@ -48,7 +49,10 @@ export interface OfflineTerminalPresence {
   route?: string;
   isOnline: boolean;
   queuedCount: number;
+  lastSeenIso?: string;
+  offlineSinceIso?: string;
   updatedAtIso: string;
+  source?: 'local' | 'remote';
 }
 
 export interface CachedCatalogSnapshot {

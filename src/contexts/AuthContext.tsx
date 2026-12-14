@@ -49,6 +49,7 @@ import {
   claimInvitationForCurrentUser,
   recordUserLastLogin,
 } from '../services/rbacService';
+import { reportTerminalSignedOut } from '../services/terminalPresenceService';
 import type {
   Branch,
   Invitation,
@@ -516,6 +517,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(async () => {
     setGmailAccessToken(null);
+    await reportTerminalSignedOut(organization?.organizationId || userProfile?.organizationId);
     try {
       window.sessionStorage.removeItem('pos_owner_auth_intent');
       window.sessionStorage.removeItem('pos_verified_owner_uid');
@@ -524,7 +526,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Ignore storage errors
     }
     await signOut(auth);
-  }, []);
+  }, [organization?.organizationId, userProfile?.organizationId]);
 
   const isBootstrapEmail = useMemo(
     () => (firebaseUser?.email || '').toLowerCase() === BOOTSTRAP_EMAIL,

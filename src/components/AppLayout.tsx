@@ -55,6 +55,11 @@ import {
   migrateOrganizationLegacyBrand,
 } from '../services/brandMigrationService';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
+import {
+  reportTerminalSignedOut,
+  sendTerminalDisconnectKeepalive,
+  syncTerminalHeartbeat,
+} from '../services/terminalPresenceService';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   const {
@@ -119,13 +124,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const profileRef = useRef<HTMLDivElement>(null);
 
   const activeOrgId = organization?.organizationId || userProfile?.organizationId || '';
+  const canViewOrgOfflineTerminals =
+    isSuperAdmin || isPlatformAdmin || hasPermission('cashSessions.approve');
   const {
     isOnline,
+    localQueuedCount,
     queuedCount: queuedOfflineCount,
     failedCount: failedOfflineCount,
     offlineTerminalCount,
   } = useOfflineQueueState(activeOrgId || undefined, {
     includeAllOrgs: isPlatformAdmin && !activeOrgId,
+    includeRemoteTerminals: canViewOrgOfflineTerminals,
   });
 
   useEffect(() => {
@@ -196,7 +205,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     }
   }, [activeOrgId, systemSettings?.settingId, notify]);
 
-  // Publish this browser tab's offline terminal/shift presence across tabs & Admin views
+  // Publish this terminal/shift presence across browser tabs AND to the server for remote Admin visibility
   const myOpenCashSessionId = useMemo(() => {
     if (!userProfile?.uid || !activeBranchId) return undefined;
     return cashSessions.find(
@@ -213,9 +222,27 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       (q) => q.cashierId === userProfile.uid
     ).length;
 
+    const isPosOrRegisterRoute =
+      location.pathname.startsWith('/pos') ||
+      location.pathname.startsWith('/cash-register');
+    const isShiftOrBranchTerminal =
+      !isSuperAdmin ||
+      Boolean(myOpenCashSessionId) ||
+      myLocalQueuedCount > 0 ||
+      isPosOrRegisterRoute;
+
+    const terminalLabel = location.pathname.startsWith('/pos')
+      ? 'POS Terminal'
+      : location.pathname.startsWith('/cash-register')
+        ? 'Cash Register'
+        : myOpenCashSessionId
+          ? 'Active Cashier Shift'
+          : 'Branch Terminal';
+
     const publishPresence = () => {
       upsertOfflineTerminalPresence({
         organizationId: activeOrgId,
+        organizationName: organization?.businessName,
         branchId: activeBranchId || userProfile.defaultBranchId || 'HQ',
         branchCode: activeBranch?.branchCode,
         branchName: activeBranch?.branchName,
@@ -223,22 +250,47 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         userName: userProfile.fullName || userProfile.email || 'Staff',
         roleName: userRole?.name,
         cashSessionId: myOpenCashSessionId,
-        terminalName: location.pathname.startsWith('/pos') ? 'POS Terminal' : 'Staff Console',
+        terminalName: terminalLabel,
         route: location.pathname,
         isOnline,
         queuedCount: myLocalQueuedCount,
       });
+
+      if (isOnline && isShiftOrBranchTerminal) {
+        void syncTerminalHeartbeat({
+          organizationId: activeOrgId,
+          organizationName: organization?.businessName,
+          branchId: activeBranchId || userProfile.defaultBranchId || 'HQ',
+          branchCode: activeBranch?.branchCode,
+          branchName: activeBranch?.branchName,
+          userName: userProfile.fullName || userProfile.email || 'Staff',
+          roleName: userRole?.name,
+          cashSessionId: myOpenCashSessionId,
+          terminalName: terminalLabel,
+          route: location.pathname,
+          status: 'online',
+          queuedCount: myLocalQueuedCount,
+        });
+      }
     };
+
+    if (!isShiftOrBranchTerminal && isOnline) {
+      void reportTerminalSignedOut(activeOrgId);
+    }
 
     publishPresence();
 
+    const heartbeatIntervalMs = isOnline ? 6000 : 15000;
     const heartbeatId =
-      !isOnline || myLocalQueuedCount > 0
-        ? window.setInterval(publishPresence, 15000)
+      isShiftOrBranchTerminal || !isOnline || myLocalQueuedCount > 0
+        ? window.setInterval(publishPresence, heartbeatIntervalMs)
         : null;
 
     const handleCleanup = () => {
-      clearOfflineTerminalPresence(activeOrgId);
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        clearOfflineTerminalPresence(activeOrgId);
+        sendTerminalDisconnectKeepalive();
+      }
     };
     window.addEventListener('pagehide', handleCleanup);
     window.addEventListener('beforeunload', handleCleanup);
@@ -250,6 +302,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     };
   }, [
     activeOrgId,
+    organization?.businessName,
     activeBranchId,
     activeBranch?.branchCode,
     activeBranch?.branchName,
@@ -258,6 +311,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     userProfile?.fullName,
     userProfile?.email,
     userRole?.name,
+    isSuperAdmin,
     myOpenCashSessionId,
     location.pathname,
     isOnline,
@@ -965,7 +1019,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 failedCount={failedOfflineCount}
                 offlineTerminalCount={offlineTerminalCount}
                 syncing={syncingOfflineQueue}
-                onSyncNow={() => void handleSyncOfflineQueue()}
+                onSyncNow={localQueuedCount > 0 ? () => void handleSyncOfflineQueue() : undefined}
                 compact
                 showWhenOnline={false}
               />

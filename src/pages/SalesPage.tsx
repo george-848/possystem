@@ -20,18 +20,30 @@ import { fetchSaleItems } from '../services/posService';
 import type { Sale, SaleItem } from '../types/pos';
 
 export function SalesPage() {
-  const { organization, branches, activeBranchId, isSuperAdmin, systemSettings } = useAuth();
+  const {
+    userProfile,
+    organization,
+    branches,
+    activeBranchId,
+    isSuperAdmin,
+    hasPermission,
+    systemSettings,
+  } = useAuth();
   const { sales, cashSessions } = useData();
   const { notify } = useToast();
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
+  const canViewOrgOffline = isSuperAdmin || hasPermission('cashSessions.approve');
   const {
     isOnline,
     queuedSales,
     offlineTerminals,
     offlineTerminalCount,
+    localQueuedCount,
     queuedCount: queuedOfflineCount,
     failedCount: failedOfflineCount,
-  } = useOfflineQueueState(organization?.organizationId);
+  } = useOfflineQueueState(organization?.organizationId, {
+    includeRemoteTerminals: canViewOrgOffline,
+  });
 
   const handleManualSyncQueue = async () => {
     const orgId = organization?.organizationId;
@@ -141,7 +153,7 @@ export function SalesPage() {
               failedCount={failedOfflineCount}
               offlineTerminalCount={offlineTerminalCount}
               syncing={syncingOfflineQueue}
-              onSyncNow={() => void handleManualSyncQueue()}
+              onSyncNow={localQueuedCount > 0 ? () => void handleManualSyncQueue() : undefined}
               showWhenOnline
             />
             <StatusBadge tone="blue">
@@ -154,7 +166,7 @@ export function SalesPage() {
       />
 
       <ShiftSyncVisibilityPanel
-        mode={isSuperAdmin ? 'admin' : 'cashier'}
+        mode={canViewOrgOffline ? 'admin' : 'cashier'}
         isOnline={isOnline}
         queuedSales={queuedSales}
         offlineTerminals={offlineTerminals}
@@ -162,6 +174,7 @@ export function SalesPage() {
         branches={branches}
         activeBranchId={activeBranchId}
         currencySymbol={sym}
+        currentUserId={userProfile?.uid}
         syncing={syncingOfflineQueue}
         onSyncNow={() => void handleManualSyncQueue()}
       />

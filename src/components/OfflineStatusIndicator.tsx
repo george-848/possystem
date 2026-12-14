@@ -170,6 +170,7 @@ export function OfflineConnectivityBadge({
 interface ShiftSyncRow {
   key: string;
   sessionId?: string;
+  organizationName?: string;
   branchId: string;
   branchCode: string;
   branchName: string;
@@ -247,12 +248,17 @@ export function ShiftSyncVisibilityPanel({
           )
         : cashSessions;
 
-    const scopedOfflineTerminals =
+    const scopedAffectedTerminals =
       mode === 'cashier' && currentUserId
         ? offlineTerminals.filter(
-            (t) => !t.isOnline && (t.userId === currentUserId || !t.userId)
+            (t) =>
+              (!t.isOnline || (t.queuedCount || 0) > 0) &&
+              (t.userId === currentUserId || !t.userId)
           )
-        : offlineTerminals.filter((t) => !t.isOnline);
+        : offlineTerminals.filter((t) => !t.isOnline || (t.queuedCount || 0) > 0);
+    const scopedOfflineTerminalsCount = scopedAffectedTerminals.filter(
+      (t) => !t.isOnline
+    ).length;
 
     const rowMap = new Map<string, ShiftSyncRow>();
 
@@ -284,9 +290,11 @@ export function ShiftSyncVisibilityPanel({
       });
     }
 
-    // Merge cross-tab offline cashier / branch terminal presences
-    for (const term of scopedOfflineTerminals) {
+    // Merge cross-tab & cross-device offline or syncing cashier / branch terminal presences
+    for (const term of scopedAffectedTerminals) {
       const br = branchById.get(term.branchId);
+      const termIsOffline = !term.isOnline;
+      const activityIso = term.lastSeenIso || term.updatedAtIso;
       let existingRow: ShiftSyncRow | undefined = term.cashSessionId
         ? rowMap.get(term.cashSessionId)
         : undefined;
@@ -301,16 +309,21 @@ export function ShiftSyncVisibilityPanel({
       }
 
       if (existingRow) {
-        existingRow.isTerminalOffline = true;
+        if (termIsOffline) existingRow.isTerminalOffline = true;
+        if (!existingRow.organizationName && term.organizationName) {
+          existingRow.organizationName = term.organizationName;
+        }
         existingRow.pendingCount = Math.max(existingRow.pendingCount, term.queuedCount || 0);
         if (
-          term.updatedAtIso &&
-          (!existingRow.lastActivityIso || term.updatedAtIso > existingRow.lastActivityIso)
+          activityIso &&
+          (!existingRow.lastActivityIso || activityIso > existingRow.lastActivityIso)
         ) {
-          existingRow.lastActivityIso = term.updatedAtIso;
+          existingRow.lastActivityIso = activityIso;
         }
-        if (existingRow.pendingCount === 0) {
+        if (termIsOffline && existingRow.pendingCount === 0) {
           existingRow.reasonLabel = `${term.terminalName || 'Terminal'} is offline — live visibility paused`;
+        } else if (!termIsOffline && (term.queuedCount || 0) > 0) {
+          existingRow.reasonLabel = `${term.terminalName || 'Terminal'} reconnected — syncing ${term.queuedCount} queued receipt(s)`;
         }
         continue;
       }
@@ -326,11 +339,12 @@ export function ShiftSyncVisibilityPanel({
       const rowKey =
         matchedSession?.sessionId ||
         term.cashSessionId ||
-        `${term.branchId}::${term.userId || term.tabId}`;
+        `${term.organizationId}::${term.branchId}::${term.userId || term.tabId}`;
 
       rowMap.set(rowKey, {
         key: rowKey,
         sessionId: matchedSession?.sessionId || term.cashSessionId,
+        organizationName: term.organizationName,
         branchId: term.branchId || 'HQ',
         branchCode: term.branchCode || br?.branchCode || 'BR',
         branchName: term.branchName || br?.branchName || term.branchId || 'Active Branch',
@@ -340,9 +354,11 @@ export function ShiftSyncVisibilityPanel({
         pendingCount: Math.max(0, term.queuedCount || 0),
         failedCount: 0,
         queuedTotalMinor: 0,
-        isTerminalOffline: true,
-        lastActivityIso: term.updatedAtIso,
-        reasonLabel: `${term.terminalName || 'Terminal'} is offline — live visibility paused`,
+        isTerminalOffline: termIsOffline,
+        lastActivityIso: activityIso,
+        reasonLabel: termIsOffline
+          ? `${term.terminalName || 'Terminal'} is offline — live visibility paused`
+          : `${term.terminalName || 'Terminal'} reconnected — syncing ${term.queuedCount} queued receipt(s)`,
       });
     }
 
@@ -465,7 +481,7 @@ export function ShiftSyncVisibilityPanel({
     return {
       shiftRows,
       branchSummaries,
-      offlineTerminalsCount: scopedOfflineTerminals.length,
+      offlineTerminalsCount: scopedOfflineTerminalsCount,
       totalPendingCount: Math.max(totalPendingCount, totalLocalQueueCount),
       totalLocalQueueCount,
       totalQueuedMinor,
@@ -612,8 +628,13 @@ export function ShiftSyncVisibilityPanel({
                       <p className="text-xs font-bold text-[#172033] dark:text-white truncate">
                         {row.cashierName}
                       </p>
+                      {mode === 'admin' && row.organizationName && (
+                        <span className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#475569] dark:text-slate-300">
+                          {row.organizationName}
+                        </span>
+                      )}
                       <span className="text-[10.5px] font-mono font-semibold text-[#64748B] dark:text-slate-400">
-                        {row.branchCode}
+                        {row.branchCode} · {row.branchName}
                       </span>
                       <StatusBadge
                         tone={
@@ -631,7 +652,7 @@ export function ShiftSyncVisibilityPanel({
                           : row.sessionStatus === 'local'
                             ? row.isTerminalOffline
                               ? 'Terminal Offline'
-                              : 'Terminal Shift'
+                              : 'Syncing Shift'
                             : 'Closed Shift'}
                       </StatusBadge>
                     </div>
@@ -640,7 +661,7 @@ export function ShiftSyncVisibilityPanel({
                     </p>
                     {row.lastActivityIso && (
                       <p className="text-[10.5px] font-mono text-[#64748B] dark:text-slate-400 mt-0.5">
-                        Last update: {formatDateTime(row.lastActivityIso)}
+                        Last seen online: {formatDateTime(row.lastActivityIso)}
                       </p>
                     )}
                   </div>

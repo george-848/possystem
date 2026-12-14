@@ -166,7 +166,9 @@ export function PosTerminalPage() {
     offlineTerminalCount,
     queuedCount: queuedOfflineCount,
     failedCount: failedOfflineCount,
-  } = useOfflineQueueState(organization?.organizationId);
+  } = useOfflineQueueState(organization?.organizationId, {
+    includeRemoteTerminals: false,
+  });
 
   const handleManualSyncQueue = useCallback(async () => {
     const orgId = organization?.organizationId;
