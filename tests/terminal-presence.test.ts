@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
 import {
+  evaluateTrackedTerminals,
+  makeHeartbeatDocId,
+  mergeRemoteTerminalLists,
+  reconcileTrackedHeartbeat,
+  TERMINAL_CLIENT_OFFLINE_THRESHOLD_MS,
+} from '../server/../src/services/terminalPresenceEvaluator.ts';
+import {
   listTerminalStatusesServer,
   recordTerminalHeartbeatServer,
   resetTerminalPresenceMemoryForTests,
@@ -138,6 +145,62 @@ async function runTerminalPresenceTests() {
     tOffline + 8001
   );
   assert.equal(betaAfterSignOut.length, 0);
+
+  // 7. Client Firestore evaluator tests (clock skew immunity + live offline transition)
+  const docId = makeHeartbeatDocId('org/alpha:1', 'tab_123');
+  assert.match(docId, /^[a-zA-Z0-9_-]{2,128}$/);
+
+  const baseDoc = {
+    heartbeatId: docId,
+    tabId: 'tab_123',
+    organizationId: 'org_alpha',
+    organizationName: 'Alpha Mart',
+    branchId: 'br_accra',
+    branchName: 'Accra Main',
+    userId: 'uid_cashier_1',
+    userName: 'Ama Cashier',
+    cashSessionId: 'cs_101',
+    status: 'online' as const,
+    queuedCount: 0,
+    updatedAtMs: t0,
+  };
+
+  // Even if server timestamp appears 5 minutes ahead of local clock, observedLiveAdvance eliminates skew
+  const s1 = reconcileTrackedHeartbeat(undefined, { ...baseDoc, updatedAtMs: t0 + 300_000 }, t0);
+  const s2 = reconcileTrackedHeartbeat(s1, { ...baseDoc, updatedAtMs: t0 + 307_000 }, t0 + 7_000);
+  assert.equal(s2.observedLiveAdvance, true);
+
+  const onlineEval = evaluateTrackedTerminals([s2], t0 + 14_000, 0);
+  assert.equal(onlineEval.length, 1);
+  assert.equal(onlineEval[0].isOnline, true);
+
+  // Once > TERMINAL_CLIENT_OFFLINE_THRESHOLD_MS passes without a new advance -> Offline!
+  const offlineEval = evaluateTrackedTerminals(
+    [s2],
+    t0 + 7_000 + TERMINAL_CLIENT_OFFLINE_THRESHOLD_MS + 1_000,
+    0
+  );
+  assert.equal(offlineEval.length, 1);
+  assert.equal(offlineEval[0].isOnline, false);
+  assert.equal(offlineEval[0].cashSessionId, 'cs_101');
+
+  // If terminal already stopped heartbeats 35s BEFORE Admin opened page, immediate Offline on load
+  const staleOnLoad = reconcileTrackedHeartbeat(
+    undefined,
+    { ...baseDoc, updatedAtMs: t0 - 35_000 },
+    t0
+  );
+  const staleEval = evaluateTrackedTerminals([staleOnLoad], t0, 0);
+  assert.equal(staleEval[0].isOnline, false);
+
+  // Merge Firestore + Express respects faster Express offline signal when no newer Firestore heartbeat exists
+  const merged = mergeRemoteTerminalLists(
+    [{ ...onlineEval[0], lastSeenIso: new Date(t0).toISOString(), updatedAtIso: new Date(t0).toISOString() }],
+    [{ ...onlineEval[0], isOnline: false, branchCode: 'ACC', lastSeenIso: new Date(t0).toISOString(), offlineSinceIso: new Date(t0 + 14_000).toISOString(), updatedAtIso: new Date(t0 + 15_000).toISOString() }]
+  );
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].isOnline, false);
+  assert.equal(merged[0].branchCode, 'ACC');
 
   console.log('ALL TERMINAL PRESENCE TESTS PASSED');
 }

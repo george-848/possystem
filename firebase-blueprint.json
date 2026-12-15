@@ -1504,6 +1504,27 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["promoId", "organizationId", "code", "discountType", "discountValue", "usedCount", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "TerminalHeartbeat": {
+      "title": "TerminalHeartbeat",
+      "description": "Real-time online/offline heartbeat state for POS and cashier branch terminals.",
+      "type": "object",
+      "properties": {
+        "heartbeatId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "tabId": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "organizationId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationName": { "type": "string", "maxLength": 160 },
+        "branchId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchName": { "type": "string", "maxLength": 160 },
+        "userId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "cashSessionId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["online", "offline", "disconnecting"] },
+        "queuedCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["heartbeatId", "tabId", "organizationId", "organizationName", "branchId", "branchName", "userId", "userName", "cashSessionId", "status", "queuedCount", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -1571,6 +1592,7 @@
     "/featureOverrides/{overrideId}": { "schema": { "$ref": "#/entities/FeatureOverride" }, "description": "Temporary tenant feature and quota overrides." },
     "/platformAdmins/{uid}": { "schema": { "$ref": "#/entities/PlatformAdmin" }, "description": "Authorized SaaS platform administrators." },
     "/platformAuditLogs/{logId}": { "schema": { "$ref": "#/entities/PlatformAuditLog" }, "description": "Immutable platform administration audit logs." },
-    "/supportTickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Tenant support tickets." }
+    "/supportTickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Tenant support tickets." },
+    "/terminalHeartbeats/{heartbeatId}": { "schema": { "$ref": "#/entities/TerminalHeartbeat" }, "description": "Real-time POS and cashier branch terminal connectivity heartbeats." }
   }
 }

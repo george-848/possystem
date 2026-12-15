@@ -90,6 +90,8 @@ export function CashRegisterPage() {
   const { notify } = useToast();
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
   const canApprove = hasPermission('cashSessions.approve');
+  const canViewOrgOffline =
+    canApprove || hasPermission('sales.approve') || hasPermission('reports.view');
   const {
     isOnline,
     queuedSales,
@@ -100,7 +102,7 @@ export function CashRegisterPage() {
     failedCount,
     getShiftPendingCount,
   } = useOfflineQueueState(organization?.organizationId, {
-    includeRemoteTerminals: canApprove,
+    includeRemoteTerminals: canViewOrgOffline,
   });
 
   const handleManualSyncQueue = async () => {

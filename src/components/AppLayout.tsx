@@ -125,7 +125,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   const activeOrgId = organization?.organizationId || userProfile?.organizationId || '';
   const canViewOrgOfflineTerminals =
-    isSuperAdmin || isPlatformAdmin || hasPermission('cashSessions.approve');
+    isSuperAdmin ||
+    isPlatformAdmin ||
+    hasPermission('cashSessions.approve') ||
+    hasPermission('sales.approve') ||
+    hasPermission('reports.view');
   const {
     isOnline,
     localQueuedCount,
@@ -280,7 +284,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
     publishPresence();
 
-    const heartbeatIntervalMs = isOnline ? 6000 : 15000;
+    const heartbeatIntervalMs = isOnline ? 7000 : 15000;
     const heartbeatId =
       isShiftOrBranchTerminal || !isOnline || myLocalQueuedCount > 0
         ? window.setInterval(publishPresence, heartbeatIntervalMs)
@@ -315,7 +319,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     myOpenCashSessionId,
     location.pathname,
     isOnline,
-    queuedOfflineCount,
+    localQueuedCount,
   ]);
 
   useEffect(() => {

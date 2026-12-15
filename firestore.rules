@@ -159,11 +159,11 @@ service cloud.firestore {
     }
 
     function checkTenantOperationalDoc(tenant) {
+      let subId = tenant.get('subscriptionId', '');
       return tenant.status == 'active' && (
-        !('subscriptionId' in tenant) ||
-        !(tenant.subscriptionId is string && tenant.subscriptionId.size() >= 2) ||
-        !exists(subscriptionPath(tenant.subscriptionId)) ||
-        get(subscriptionPath(tenant.subscriptionId)).data.status in ['trial', 'active', 'grace_period', 'past_due']
+        subId.size() < 2 ||
+        !exists(subscriptionPath(subId)) ||
+        get(subscriptionPath(subId)).data.status in ['trial', 'active', 'grace_period', 'past_due']
       );
     }
 
@@ -679,6 +679,22 @@ service cloud.firestore {
         data.discountsMinor is int && data.discountsMinor >= 0 &&
         data.refundsMinor is int && data.refundsMinor >= 0 &&
         data.expensesMinor is int && data.expensesMinor >= 0;
+    }
+
+    function isValidTerminalHeartbeat(data) {
+      return data.keys().hasAll(['heartbeatId', 'tabId', 'organizationId', 'organizationName', 'branchId', 'branchName', 'userId', 'userName', 'cashSessionId', 'status', 'queuedCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['heartbeatId', 'tabId', 'organizationId', 'organizationName', 'branchId', 'branchName', 'userId', 'userName', 'cashSessionId', 'status', 'queuedCount', 'createdAt', 'updatedAt']) &&
+        isValidId(data.heartbeatId) &&
+        isRefId(data.tabId) &&
+        isRefId(data.organizationId) &&
+        data.organizationName is string && data.organizationName.size() <= 160 &&
+        isRefId(data.branchId) &&
+        data.branchName is string && data.branchName.size() <= 160 &&
+        isRefId(data.userId) &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 160 &&
+        data.cashSessionId is string && data.cashSessionId.size() <= 128 &&
+        data.status in ['online', 'offline', 'disconnecting'] &&
+        data.queuedCount is int && data.queuedCount >= 0 && data.queuedCount <= 10000;
     }
 
     function isValidSystemSettings(data) {
@@ -1199,18 +1215,12 @@ service cloud.firestore {
           ) ||
           (
             request.auth.uid == userId &&
-            existing().accountStatus == 'active' &&
-            isValidMembershipSwitch(incoming(), userId) &&
+            (
+              (existing().accountStatus == 'active' && isValidMembershipSwitch(incoming(), userId)) ||
+              (isBootstrapOrgOwner(incoming().organizationId) && incoming().accountStatus == 'active')
+            ) &&
             incoming().grantedPermissions.size() == 0 &&
             incoming().deniedPermissions.size() == 0 &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['organizationId', 'roleId', 'branchIds', 'defaultBranchId', 'grantedPermissions', 'deniedPermissions', 'lastLogin', 'updatedAt'])
-          ) ||
-          (
-            isBootstrapOrgOwner(incoming().organizationId) &&
-            request.auth.uid == userId &&
-            incoming().grantedPermissions.size() == 0 &&
-            incoming().deniedPermissions.size() == 0 &&
-            incoming().accountStatus == 'active' &&
             incoming().diff(existing()).affectedKeys().hasOnly(['organizationId', 'roleId', 'branchIds', 'defaultBranchId', 'grantedPermissions', 'deniedPermissions', 'lastLogin', 'updatedAt'])
           ) ||
           (
@@ -1508,20 +1518,19 @@ service cloud.firestore {
     match /suppliers/{supplierId} {
       allow get: if isOrgMember(existing().organizationId);
       allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
-      allow create: if isValidId(supplierId) && isValidSupplier(incoming()) &&
+      allow create, update: if isValidId(supplierId) && isValidSupplier(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'suppliers.manage') &&
         incoming().supplierId == supplierId &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(supplierId) && isValidSupplier(incoming()) &&
-        isTenantOperational(existing().organizationId) &&
-        hasPermission(existing().organizationId, 'suppliers.manage') &&
-        incoming().supplierId == existing().supplierId &&
-        incoming().organizationId == existing().organizationId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'contactPerson', 'phone', 'email', 'address', 'taxId', 'status', 'updatedAt']);
+        incoming().updatedAt == request.time && (
+          (resource == null && incoming().createdAt == request.time) ||
+          (
+            resource != null &&
+            incoming().organizationId == existing().organizationId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'contactPerson', 'phone', 'email', 'address', 'taxId', 'status', 'updatedAt'])
+          )
+        );
       allow delete: if isTenantOperational(existing().organizationId) &&
         existing().status == 'inactive' &&
         hasPermission(existing().organizationId, 'suppliers.manage');
@@ -1737,10 +1746,7 @@ service cloud.firestore {
         allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
         allow create: if isValidId(sessionId) && isValidId(transactionId) && isValidCashSessionTx(incoming()) &&
           isTenantOperational(incoming().organizationId) &&
-          (
-            hasBranchAccess(incoming().organizationId, incoming().branchId) ||
-            isSuperAdminOrOwner(incoming().organizationId)
-          ) &&
+          hasBranchAccess(incoming().organizationId, incoming().branchId) &&
           get(/databases/$(database)/documents/cashSessions/$(sessionId)).data.status == 'open' &&
           incoming().sessionId == sessionId &&
           incoming().transactionId == transactionId &&
@@ -2134,20 +2140,19 @@ service cloud.firestore {
 
     match /accountingAccounts/{accountId} {
       allow read: if hasPermission(existing().organizationId, 'accounting.view');
-      allow create: if isValidId(accountId) && isValidAccountingAccount(incoming()) &&
+      allow create, update: if isValidId(accountId) && isValidAccountingAccount(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'accounting.manage') &&
         incoming().accountId == accountId &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(accountId) && isValidAccountingAccount(incoming()) &&
-        isTenantOperational(existing().organizationId) &&
-        hasPermission(existing().organizationId, 'accounting.manage') &&
-        incoming().accountId == existing().accountId &&
-        incoming().organizationId == existing().organizationId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'subType', 'description', 'isActive', 'openingBalanceMinor', 'updatedAt']);
+        incoming().updatedAt == request.time && (
+          (resource == null && incoming().createdAt == request.time) ||
+          (
+            resource != null &&
+            incoming().organizationId == existing().organizationId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'subType', 'description', 'isActive', 'openingBalanceMinor', 'updatedAt'])
+          )
+        );
       allow delete: if false;
     }
 
@@ -2183,21 +2188,19 @@ service cloud.firestore {
 
     match /employees/{employeeId} {
       allow read: if hasPermission(existing().organizationId, 'hr.view');
-      allow create: if isValidId(employeeId) && isValidEmployee(incoming()) &&
+      allow create, update: if isValidId(employeeId) && isValidEmployee(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'hr.manage') &&
         incoming().employeeId == employeeId &&
-        incoming().createdBy == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(employeeId) && isValidEmployee(incoming()) &&
-        isTenantOperational(existing().organizationId) &&
-        hasPermission(existing().organizationId, 'hr.manage') &&
-        incoming().employeeId == existing().employeeId &&
-        incoming().organizationId == existing().organizationId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['branchId', 'fullName', 'email', 'phone', 'department', 'jobTitle', 'employmentType', 'basicSalaryMinor', 'allowancesMinor', 'ssnitNumber', 'tinNumber', 'bankName', 'bankAccountNumber', 'momoNumber', 'status', 'updatedAt']);
+        incoming().updatedAt == request.time && (
+          (resource == null && incoming().createdBy == request.auth.uid && incoming().createdAt == request.time) ||
+          (
+            resource != null &&
+            incoming().organizationId == existing().organizationId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['branchId', 'fullName', 'email', 'phone', 'department', 'jobTitle', 'employmentType', 'basicSalaryMinor', 'allowancesMinor', 'ssnitNumber', 'tinNumber', 'bankName', 'bankAccountNumber', 'momoNumber', 'status', 'updatedAt'])
+          )
+        );
       allow delete: if false;
     }
 
@@ -2243,21 +2246,19 @@ service cloud.firestore {
 
     match /fixedAssets/{assetId} {
       allow read: if hasPermission(existing().organizationId, 'assets.view');
-      allow create: if isValidId(assetId) && isValidFixedAsset(incoming()) &&
+      allow create, update: if isValidId(assetId) && isValidFixedAsset(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'assets.manage') &&
         incoming().assetId == assetId &&
-        incoming().createdBy == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(assetId) && isValidFixedAsset(incoming()) &&
-        isTenantOperational(existing().organizationId) &&
-        hasPermission(existing().organizationId, 'assets.manage') &&
-        incoming().assetId == existing().assetId &&
-        incoming().organizationId == existing().organizationId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['branchId', 'name', 'category', 'salvageValueMinor', 'usefulLifeMonths', 'depreciationMethod', 'accumulatedDepreciationMinor', 'lastDepreciationMonth', 'assignedTo', 'status', 'updatedAt']);
+        incoming().updatedAt == request.time && (
+          (resource == null && incoming().createdBy == request.auth.uid && incoming().createdAt == request.time) ||
+          (
+            resource != null &&
+            incoming().organizationId == existing().organizationId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['branchId', 'name', 'category', 'salvageValueMinor', 'usefulLifeMonths', 'depreciationMethod', 'accumulatedDepreciationMinor', 'lastDepreciationMonth', 'assignedTo', 'status', 'updatedAt'])
+          )
+        );
       allow delete: if false;
     }
 
@@ -2301,22 +2302,20 @@ service cloud.firestore {
 
     match /crmLeads/{leadId} {
       allow read: if hasPermission(existing().organizationId, 'crm.view');
-      allow create: if isValidId(leadId) && isValidCrmLead(incoming()) &&
+      allow create, update: if isValidId(leadId) && isValidCrmLead(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasPermission(incoming().organizationId, 'crm.manage') &&
         incoming().leadId == leadId &&
-        incoming().createdBy == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(leadId) && isValidCrmLead(incoming()) &&
-        isTenantOperational(existing().organizationId) &&
-        hasPermission(existing().organizationId, 'crm.manage') &&
-        incoming().leadId == existing().leadId &&
-        incoming().organizationId == existing().organizationId &&
-        incoming().branchId == existing().branchId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'companyName', 'phone', 'email', 'source', 'stage', 'estimatedValueMinor', 'notes', 'assignedToName', 'convertedCustomerId', 'updatedAt']);
+        incoming().updatedAt == request.time && (
+          (resource == null && incoming().createdBy == request.auth.uid && incoming().createdAt == request.time) ||
+          (
+            resource != null &&
+            incoming().organizationId == existing().organizationId &&
+            incoming().branchId == existing().branchId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'companyName', 'phone', 'email', 'source', 'stage', 'estimatedValueMinor', 'notes', 'assignedToName', 'convertedCustomerId', 'updatedAt'])
+          )
+        );
       allow delete: if false;
     }
 
@@ -2343,21 +2342,19 @@ service cloud.firestore {
     match /manufacturingBoms/{bomId} {
       allow get: if isOrgMember(existing().organizationId);
       allow list: if hasUserProfile() && (existing().organizationId == currentUser().organizationId);
-      allow create: if isValidId(bomId) && isValidManufacturingBom(incoming()) &&
+      allow create, update: if isValidId(bomId) && isValidManufacturingBom(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
         hasAnyPermission(incoming().organizationId, ['manufacturing.manage', 'inventory.bom.manage']) &&
         incoming().bomId == bomId &&
-        incoming().createdBy == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(bomId) && isValidManufacturingBom(incoming()) &&
-        isTenantOperational(existing().organizationId) &&
-        hasAnyPermission(existing().organizationId, ['manufacturing.manage', 'inventory.bom.manage']) &&
-        incoming().bomId == existing().bomId &&
-        incoming().organizationId == existing().organizationId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['outputUnitCode', 'workflowType', 'version', 'effectiveDate', 'isDefault', 'batchYieldQuantity', 'overheadCostMinor', 'components', 'estimatedUnitCostMinor', 'notes', 'status', 'updatedAt']);
+        incoming().updatedAt == request.time && (
+          (resource == null && incoming().createdBy == request.auth.uid && incoming().createdAt == request.time) ||
+          (
+            resource != null &&
+            incoming().organizationId == existing().organizationId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['outputUnitCode', 'workflowType', 'version', 'effectiveDate', 'isDefault', 'batchYieldQuantity', 'overheadCostMinor', 'components', 'estimatedUnitCostMinor', 'notes', 'status', 'updatedAt'])
+          )
+        );
       allow delete: if isTenantOperational(existing().organizationId) &&
         existing().status == 'inactive' &&
         hasAnyPermission(existing().organizationId, ['manufacturing.manage', 'inventory.bom.manage']);
@@ -2638,23 +2635,25 @@ service cloud.firestore {
     match /quotations/{quotationId} {
       allow get: if isValidId(quotationId) && hasBranchAccess(existing().organizationId, existing().branchId);
       allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId;
-      allow create: if isValidId(quotationId) && isValidQuotation(incoming()) &&
+      allow create, update: if isValidId(quotationId) && isValidQuotation(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
-        hasBranchPermission(incoming().organizationId, incoming().branchId, 'sales.create') &&
         incoming().quotationId == quotationId &&
-        incoming().createdBy == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(quotationId) && isValidQuotation(incoming()) &&
-        isTenantOperational(existing().organizationId) &&
-        hasAnyBranchPermission(existing().organizationId, existing().branchId, ['sales.create', 'sales.approve', 'sales.edit']) &&
-        incoming().quotationId == existing().quotationId &&
-        incoming().organizationId == existing().organizationId &&
-        incoming().branchId == existing().branchId &&
-        incoming().createdBy == existing().createdBy &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'validUntil', 'items', 'subtotalMinor', 'discountMinor', 'taxMinor', 'totalMinor', 'convertedSaleId', 'priceTier', 'customerId', 'customerName', 'customerPhone', 'customerEmail', 'updatedAt']);
+        incoming().updatedAt == request.time && (
+          (
+            resource == null &&
+            hasBranchPermission(incoming().organizationId, incoming().branchId, 'sales.create') &&
+            incoming().createdBy == request.auth.uid &&
+            incoming().createdAt == request.time
+          ) || (
+            resource != null &&
+            hasAnyBranchPermission(existing().organizationId, existing().branchId, ['sales.create', 'sales.approve', 'sales.edit']) &&
+            incoming().organizationId == existing().organizationId &&
+            incoming().branchId == existing().branchId &&
+            incoming().createdBy == existing().createdBy &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'validUntil', 'items', 'subtotalMinor', 'discountMinor', 'taxMinor', 'totalMinor', 'convertedSaleId', 'priceTier', 'customerId', 'customerName', 'customerPhone', 'customerEmail', 'updatedAt'])
+          )
+        );
       allow delete: if false;
     }
 
@@ -2674,28 +2673,30 @@ service cloud.firestore {
     match /giftCards/{giftCardId} {
       allow get: if isOrgMember(existing().organizationId);
       allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId;
-      allow create: if isValidId(giftCardId) && isValidGiftCard(incoming()) &&
+      allow create, update: if isValidId(giftCardId) && isValidGiftCard(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
-        hasAnyPermission(incoming().organizationId, ['sales.create', 'sales.approve', 'customers.edit', 'settings.manage']) &&
         incoming().giftCardId == giftCardId &&
-        incoming().createdBy == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(giftCardId) && isValidGiftCard(incoming()) &&
-        isTenantOperational(existing().organizationId) &&
-        incoming().giftCardId == existing().giftCardId &&
-        incoming().organizationId == existing().organizationId &&
-        incoming().code == existing().code &&
-        incoming().createdBy == existing().createdBy &&
-        incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
           (
-            hasPermission(existing().organizationId, 'sales.create') &&
-            incoming().currentBalanceMinor <= existing().currentBalanceMinor &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['currentBalanceMinor', 'status', 'lastUsedAt', 'updatedAt'])
+            resource == null &&
+            hasAnyPermission(incoming().organizationId, ['sales.create', 'sales.approve', 'customers.edit', 'settings.manage']) &&
+            incoming().createdBy == request.auth.uid &&
+            incoming().createdAt == request.time
           ) || (
-            hasAnyPermission(existing().organizationId, ['sales.approve', 'customers.edit', 'settings.manage']) &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['currentBalanceMinor', 'status', 'expiryDate', 'notes', 'issuedToCustomerId', 'issuedToCustomerName', 'updatedAt'])
+            resource != null &&
+            incoming().organizationId == existing().organizationId &&
+            incoming().code == existing().code &&
+            incoming().createdBy == existing().createdBy &&
+            incoming().createdAt == existing().createdAt && (
+              (
+                hasPermission(existing().organizationId, 'sales.create') &&
+                incoming().currentBalanceMinor <= existing().currentBalanceMinor &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['currentBalanceMinor', 'status', 'lastUsedAt', 'updatedAt'])
+              ) || (
+                hasAnyPermission(existing().organizationId, ['sales.approve', 'customers.edit', 'settings.manage']) &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['currentBalanceMinor', 'status', 'expiryDate', 'notes', 'issuedToCustomerId', 'issuedToCustomerName', 'updatedAt'])
+              )
+            )
           )
         );
       allow delete: if isTenantOperational(existing().organizationId) &&
@@ -2723,33 +2724,56 @@ service cloud.firestore {
     match /promoCodes/{promoId} {
       allow get: if isOrgMember(existing().organizationId);
       allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId;
-      allow create: if isValidId(promoId) && isValidPromoCode(incoming()) &&
+      allow create, update: if isValidId(promoId) && isValidPromoCode(incoming()) &&
         isTenantOperational(incoming().organizationId) &&
-        hasAnyPermission(incoming().organizationId, ['sales.approve', 'settings.manage', 'products.edit']) &&
         incoming().promoId == promoId &&
-        incoming().createdBy == request.auth.uid &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(promoId) && isValidPromoCode(incoming()) &&
-        isTenantOperational(existing().organizationId) &&
-        incoming().promoId == existing().promoId &&
-        incoming().organizationId == existing().organizationId &&
-        incoming().code == existing().code &&
-        incoming().createdBy == existing().createdBy &&
-        incoming().createdAt == existing().createdAt &&
         incoming().updatedAt == request.time && (
           (
-            hasPermission(existing().organizationId, 'sales.create') &&
-            incoming().usedCount == existing().usedCount + 1 &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'updatedAt'])
+            resource == null &&
+            hasAnyPermission(incoming().organizationId, ['sales.approve', 'settings.manage', 'products.edit']) &&
+            incoming().createdBy == request.auth.uid &&
+            incoming().createdAt == request.time
           ) || (
-            hasAnyPermission(existing().organizationId, ['sales.approve', 'settings.manage', 'products.edit']) &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['description', 'discountType', 'discountValue', 'minSpendMinor', 'maxDiscountMinor', 'maxUses', 'startsAt', 'endsAt', 'status', 'updatedAt'])
+            resource != null &&
+            incoming().organizationId == existing().organizationId &&
+            incoming().code == existing().code &&
+            incoming().createdBy == existing().createdBy &&
+            incoming().createdAt == existing().createdAt && (
+              (
+                hasPermission(existing().organizationId, 'sales.create') &&
+                incoming().usedCount == existing().usedCount + 1 &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['usedCount', 'updatedAt'])
+              ) || (
+                hasAnyPermission(existing().organizationId, ['sales.approve', 'settings.manage', 'products.edit']) &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['description', 'discountType', 'discountValue', 'minSpendMinor', 'maxDiscountMinor', 'maxUses', 'startsAt', 'endsAt', 'status', 'updatedAt'])
+              )
+            )
           )
         );
       allow delete: if isTenantOperational(existing().organizationId) &&
         existing().status == 'inactive' &&
         hasAnyPermission(existing().organizationId, ['sales.approve', 'settings.manage', 'products.edit']);
+    }
+
+    match /terminalHeartbeats/{heartbeatId} {
+      allow get: if isValidId(heartbeatId) && isOrgMember(existing().organizationId);
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId;
+      allow create, update: if isValidId(heartbeatId) && isValidTerminalHeartbeat(incoming()) &&
+        isOrgMember(incoming().organizationId) &&
+        incoming().heartbeatId == heartbeatId &&
+        incoming().userId == request.auth.uid &&
+        incoming().updatedAt == request.time && (
+          (resource == null && incoming().createdAt == request.time) ||
+          (
+            resource != null &&
+            existing().userId == request.auth.uid &&
+            incoming().tabId == existing().tabId &&
+            incoming().organizationId == existing().organizationId &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['organizationName', 'branchId', 'branchName', 'userName', 'cashSessionId', 'status', 'queuedCount', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(heartbeatId) && isSignedIn() && existing().userId == request.auth.uid;
     }
   }
 }

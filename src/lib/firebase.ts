@@ -28,9 +28,10 @@ const provisionerApp =
   getApps().find((a) => a.name === 'staff_provisioner') ||
   initializeApp(firebaseConfig, 'staff_provisioner');
 
-const configuredFirestoreDatabaseId =
+export const FIRESTORE_DATABASE_ID =
   (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId?.trim() ||
   'ai-studio-c407e108-91a5-4af6-afa9-6e7048272a3f';
+const configuredFirestoreDatabaseId = FIRESTORE_DATABASE_ID;
 
 export const db = (() => {
   try {

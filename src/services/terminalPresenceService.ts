@@ -1,10 +1,32 @@
-import { auth } from '../lib/firebase';
+import {
+  collection,
+  deleteDoc,
+  doc,
+  onSnapshot,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  type Unsubscribe,
+} from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
+import { auth, db, FIRESTORE_DATABASE_ID } from '../lib/firebase';
 import {
   clearOfflineTerminalPresence,
   getOrCreateTabId,
   type OfflineTerminalPresence,
 } from '../lib/offlineQueue';
 import { apiRequest } from './auditService';
+import {
+  evaluateTrackedTerminals,
+  makeHeartbeatDocId,
+  mergeRemoteTerminalLists,
+  reconcileTrackedHeartbeat,
+  type RemoteTerminalDocInput,
+  type TrackedHeartbeatState,
+} from './terminalPresenceEvaluator';
 
 export interface TerminalHeartbeatPayload {
   organizationId: string;
@@ -26,20 +48,30 @@ interface TerminalStatusApiResponse {
   serverTimeIso?: string;
 }
 
-interface ScopePoller {
+interface ScopeSubscriber {
   scopeKey: string;
   organizationId?: string;
   includeAllOrgs: boolean;
   listeners: Set<(terminals: OfflineTerminalPresence[]) => void>;
-  latestTerminals: OfflineTerminalPresence[];
-  timerId: number | null;
-  inFlight: boolean;
+  trackedDocs: Map<string, TrackedHeartbeatState>;
+  expressTerminals: OfflineTerminalPresence[];
+  latestMerged: OfflineTerminalPresence[];
+  lastEmittedSignature: string;
+  serverClockOffsetMs: number;
+  firestoreUnsub: Unsubscribe | null;
+  evalTimerId: number | null;
+  expressTimerId: number | null;
+  expressInFlight: boolean;
   onOnline: () => void;
   onVisible: () => void;
 }
 
-const POLL_INTERVAL_MS = 4_000;
-const scopePollers = new Map<string, ScopePoller>();
+const EVAL_TICK_MS = 2_000;
+const EXPRESS_POLL_INTERVAL_MS = 6_000;
+const COLLECTION_NAME = 'terminalHeartbeats';
+
+const scopeSubscribers = new Map<string, ScopeSubscriber>();
+const createdHeartbeatIds = new Set<string>();
 
 let cachedIdToken: string | null = null;
 let lastHeartbeatContext: Omit<TerminalHeartbeatPayload, 'status' | 'queuedCount'> | null = null;
@@ -56,6 +88,96 @@ async function refreshCachedToken(): Promise<string | null> {
     return token;
   } catch {
     return cachedIdToken;
+  }
+}
+
+function timestampToMs(val: unknown): number | null {
+  if (!val) return null;
+  if (val instanceof Timestamp) return val.toMillis();
+  if (typeof val === 'object' && val !== null && 'toMillis' in val && typeof (val as { toMillis: unknown }).toMillis === 'function') {
+    try {
+      return Number((val as { toMillis: () => number }).toMillis());
+    } catch {
+      return null;
+    }
+  }
+  if (typeof val === 'object' && val !== null && 'seconds' in val) {
+    const sec = Number((val as { seconds?: unknown }).seconds);
+    if (Number.isFinite(sec)) return sec * 1000;
+  }
+  if (val instanceof Date) return val.getTime();
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const ms = Date.parse(val);
+    return Number.isFinite(ms) ? ms : null;
+  }
+  return null;
+}
+
+function isNotFoundFirestoreError(err: unknown): boolean {
+  const code =
+    typeof err === 'object' && err !== null && 'code' in err
+      ? String((err as { code?: unknown }).code || '').toLowerCase()
+      : '';
+  const msg =
+    err instanceof Error ? err.message.toLowerCase() : String(err || '').toLowerCase();
+  return (
+    code === 'not-found' ||
+    code === 'firestore/not-found' ||
+    msg.includes('no document to update') ||
+    msg.includes('not-found')
+  );
+}
+
+async function writeFirestoreHeartbeat(payload: TerminalHeartbeatPayload): Promise<void> {
+  const user = auth.currentUser;
+  if (!user || !payload.organizationId) return;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+  const tabId = getOrCreateTabId();
+  const docId = makeHeartbeatDocId(payload.organizationId, tabId);
+  const docRef = doc(db, COLLECTION_NAME, docId);
+
+  const safeUserName =
+    (payload.userName || user.displayName || user.email || 'Cashier').trim().slice(0, 160) ||
+    'Cashier';
+  const safeStatus: 'online' | 'offline' | 'disconnecting' =
+    payload.status === 'offline'
+      ? 'offline'
+      : payload.status === 'disconnecting'
+        ? 'disconnecting'
+        : 'online';
+
+  const mutableFields = {
+    organizationName: (payload.organizationName || '').trim().slice(0, 160),
+    branchId: (payload.branchId || 'HQ').trim().slice(0, 128) || 'HQ',
+    branchName: (payload.branchName || '').trim().slice(0, 160),
+    userName: safeUserName,
+    cashSessionId: (payload.cashSessionId || '').trim().slice(0, 128),
+    status: safeStatus,
+    queuedCount: Math.min(10_000, Math.max(0, Math.round(payload.queuedCount || 0))),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    await updateDoc(docRef, mutableFields);
+    createdHeartbeatIds.add(docId);
+  } catch (err) {
+    if (!createdHeartbeatIds.has(docId) || isNotFoundFirestoreError(err)) {
+      try {
+        await setDoc(docRef, {
+          heartbeatId: docId,
+          tabId: tabId.slice(0, 128),
+          organizationId: payload.organizationId,
+          userId: user.uid,
+          ...mutableFields,
+          createdAt: serverTimestamp(),
+        });
+        createdHeartbeatIds.add(docId);
+      } catch {
+        // Transient network / permission cut during sign-out or offline transition
+      }
+    }
   }
 }
 
@@ -81,18 +203,17 @@ export async function syncTerminalHeartbeat(
 
   await refreshCachedToken();
 
-  try {
-    await apiRequest('/api/pos/terminal-heartbeat', {
+  await Promise.allSettled([
+    writeFirestoreHeartbeat(payload),
+    apiRequest('/api/pos/terminal-heartbeat', {
       method: 'POST',
       timeoutMs: 4500,
       body: JSON.stringify({
         tabId,
         ...payload,
       }),
-    });
-  } catch {
-    // Heartbeat failures are expected during transient network cuts; server timeout detects disconnection.
-  }
+    }),
+  ]);
 }
 
 export function sendTerminalDisconnectKeepalive(): void {
@@ -101,6 +222,25 @@ export function sendTerminalDisconnectKeepalive(): void {
   if (!lastHeartbeatContext || !cachedIdToken) return;
 
   const tabId = getOrCreateTabId();
+  const docId = makeHeartbeatDocId(lastHeartbeatContext.organizationId, tabId);
+  const firestoreRestUrl = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    firebaseConfig.projectId
+  )}/databases/${encodeURIComponent(FIRESTORE_DATABASE_ID)}/documents/${COLLECTION_NAME}/${encodeURIComponent(
+    docId
+  )}`;
+
+  try {
+    void fetch(firestoreRestUrl, {
+      method: 'DELETE',
+      keepalive: true,
+      headers: {
+        Authorization: `Bearer ${cachedIdToken}`,
+      },
+    }).catch(() => {});
+  } catch {
+    // Ignore keepalive unload errors
+  }
+
   try {
     void fetch('/api/pos/terminal-heartbeat', {
       method: 'POST',
@@ -139,6 +279,9 @@ export async function reportTerminalSignedOut(organizationId?: string): Promise<
   }
 
   const tabId = getOrCreateTabId();
+  const docId = makeHeartbeatDocId(orgId, tabId);
+  createdHeartbeatIds.delete(docId);
+
   const body = JSON.stringify({
     tabId,
     organizationId: orgId,
@@ -156,12 +299,18 @@ export async function reportTerminalSignedOut(organizationId?: string): Promise<
   });
 
   try {
-    await apiRequest('/api/pos/terminal-heartbeat', {
-      method: 'POST',
-      keepalive: true,
-      timeoutMs: 1200,
-      body,
-    });
+    await Promise.race([
+      Promise.allSettled([
+        deleteDoc(doc(db, COLLECTION_NAME, docId)).catch(() => {}),
+        apiRequest('/api/pos/terminal-heartbeat', {
+          method: 'POST',
+          keepalive: true,
+          timeoutMs: 1200,
+          body,
+        }).catch(() => {}),
+      ]),
+      new Promise<void>((resolve) => setTimeout(resolve, 1200)),
+    ]);
   } catch {
     // Never block sign-out flow
   } finally {
@@ -170,20 +319,48 @@ export async function reportTerminalSignedOut(organizationId?: string): Promise<
   }
 }
 
-async function pollScope(poller: ScopePoller): Promise<void> {
-  if (poller.inFlight) return;
+function buildEmissionSignature(list: OfflineTerminalPresence[]): string {
+  return list
+    .map(
+      (t) =>
+        `${t.organizationId}:${t.tabId}:${t.isOnline ? '1' : '0'}:${t.queuedCount}:${t.branchId}:${t.cashSessionId || ''}:${t.lastSeenIso || ''}`
+    )
+    .join('|');
+}
+
+function evaluateAndEmit(sub: ScopeSubscriber, force = false): void {
+  const localNowMs = Date.now();
+  const firestoreEvaluated = evaluateTrackedTerminals(
+    sub.trackedDocs.values(),
+    localNowMs,
+    sub.serverClockOffsetMs
+  );
+  const merged = mergeRemoteTerminalLists(firestoreEvaluated, sub.expressTerminals);
+  const sig = buildEmissionSignature(merged);
+  if (!force && sig === sub.lastEmittedSignature) {
+    return;
+  }
+  sub.lastEmittedSignature = sig;
+  sub.latestMerged = merged;
+  for (const listener of sub.listeners) {
+    listener(merged);
+  }
+}
+
+async function pollExpressScope(sub: ScopeSubscriber): Promise<void> {
+  if (sub.expressInFlight) return;
   if (!auth.currentUser) return;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-  if (!poller.includeAllOrgs && !poller.organizationId) return;
+  if (!sub.includeAllOrgs && !sub.organizationId) return;
 
-  poller.inFlight = true;
+  sub.expressInFlight = true;
   try {
     await refreshCachedToken();
     const params = new URLSearchParams();
-    if (poller.includeAllOrgs) {
+    if (sub.includeAllOrgs) {
       params.set('includeAllOrgs', 'true');
-    } else if (poller.organizationId) {
-      params.set('organizationId', poller.organizationId);
+    } else if (sub.organizationId) {
+      params.set('organizationId', sub.organizationId);
     }
 
     const res = await apiRequest<TerminalStatusApiResponse>(
@@ -194,19 +371,118 @@ async function pollScope(poller: ScopePoller): Promise<void> {
       }
     );
 
+    if (res?.serverTimeIso) {
+      const serverMs = Date.parse(res.serverTimeIso);
+      if (Number.isFinite(serverMs)) {
+        sub.serverClockOffsetMs = serverMs - Date.now();
+      }
+    }
+
     const list = Array.isArray(res?.terminals) ? res.terminals : [];
-    poller.latestTerminals = list.map((t) => ({
+    sub.expressTerminals = list.map((t) => ({
       ...t,
       source: 'remote',
     }));
-    for (const listener of poller.listeners) {
-      listener(poller.latestTerminals);
-    }
+    evaluateAndEmit(sub);
   } catch {
-    // Keep last snapshot cleanly without breaking UI during transient disconnects
+    // Express poll is a secondary channel; Firestore onSnapshot handles multi-instance visibility
   } finally {
-    poller.inFlight = false;
+    sub.expressInFlight = false;
   }
+}
+
+function attachFirestoreListener(sub: ScopeSubscriber): void {
+  if (sub.firestoreUnsub) {
+    sub.firestoreUnsub();
+    sub.firestoreUnsub = null;
+  }
+  if (!auth.currentUser) return;
+  if (!sub.includeAllOrgs && !sub.organizationId) return;
+
+  const targetQuery = sub.includeAllOrgs
+    ? collection(db, COLLECTION_NAME)
+    : query(
+        collection(db, COLLECTION_NAME),
+        where('organizationId', '==', sub.organizationId)
+      );
+
+  sub.firestoreUnsub = onSnapshot(
+    targetQuery,
+    (snap) => {
+      const localNowMs = Date.now();
+      const seenDocIds = new Set<string>();
+
+      for (const docSnap of snap.docs) {
+        const raw = docSnap.data() as Record<string, unknown>;
+        const orgId = typeof raw.organizationId === 'string' ? raw.organizationId : '';
+        const tabId = typeof raw.tabId === 'string' ? raw.tabId : '';
+        const userId = typeof raw.userId === 'string' ? raw.userId : '';
+        const branchId = typeof raw.branchId === 'string' ? raw.branchId : '';
+        if (!orgId || !tabId || !userId || !branchId) continue;
+
+        const updatedAtMs =
+          timestampToMs(raw.updatedAt) ??
+          (docSnap.metadata.hasPendingWrites ? localNowMs : null);
+        if (updatedAtMs === null) continue;
+
+        seenDocIds.add(docSnap.id);
+
+        const rawStatus = raw.status;
+        const status: 'online' | 'offline' | 'disconnecting' =
+          rawStatus === 'offline'
+            ? 'offline'
+            : rawStatus === 'disconnecting'
+              ? 'disconnecting'
+              : 'online';
+
+        const parsedDoc: RemoteTerminalDocInput = {
+          heartbeatId: typeof raw.heartbeatId === 'string' ? raw.heartbeatId : docSnap.id,
+          tabId,
+          organizationId: orgId,
+          organizationName:
+            typeof raw.organizationName === 'string' && raw.organizationName.trim()
+              ? raw.organizationName.trim()
+              : undefined,
+          branchId,
+          branchName:
+            typeof raw.branchName === 'string' && raw.branchName.trim()
+              ? raw.branchName.trim()
+              : undefined,
+          userId,
+          userName:
+            typeof raw.userName === 'string' && raw.userName.trim()
+              ? raw.userName.trim()
+              : 'Cashier',
+          cashSessionId:
+            typeof raw.cashSessionId === 'string' && raw.cashSessionId.trim()
+              ? raw.cashSessionId.trim()
+              : undefined,
+          status,
+          queuedCount: Number.isFinite(Number(raw.queuedCount))
+            ? Math.max(0, Math.round(Number(raw.queuedCount)))
+            : 0,
+          updatedAtMs,
+        };
+
+        const prev = sub.trackedDocs.get(docSnap.id);
+        sub.trackedDocs.set(
+          docSnap.id,
+          reconcileTrackedHeartbeat(prev, parsedDoc, localNowMs)
+        );
+      }
+
+      for (const existingId of Array.from(sub.trackedDocs.keys())) {
+        if (!seenDocIds.has(existingId)) {
+          sub.trackedDocs.delete(existingId);
+        }
+      }
+
+      evaluateAndEmit(sub);
+    },
+    () => {
+      // Permission or offline snapshot errors fall back to Express / local state cleanly
+    }
+  );
 }
 
 export function subscribeRemoteTerminalStatuses(
@@ -222,59 +498,81 @@ export function subscribeRemoteTerminalStatuses(
   }
 
   const scopeKey = includeAllOrgs ? 'all_orgs' : `org:${organizationId}`;
-  let poller = scopePollers.get(scopeKey);
+  let sub = scopeSubscribers.get(scopeKey);
 
-  if (!poller) {
-    const newPoller: ScopePoller = {
+  if (!sub) {
+    const newSub: ScopeSubscriber = {
       scopeKey,
       organizationId: organizationId || undefined,
       includeAllOrgs,
       listeners: new Set(),
-      latestTerminals: [],
-      timerId: null,
-      inFlight: false,
+      trackedDocs: new Map(),
+      expressTerminals: [],
+      latestMerged: [],
+      lastEmittedSignature: '',
+      serverClockOffsetMs: 0,
+      firestoreUnsub: null,
+      evalTimerId: null,
+      expressTimerId: null,
+      expressInFlight: false,
       onOnline: () => {
-        void pollScope(newPoller);
+        evaluateAndEmit(newSub, true);
+        void pollExpressScope(newSub);
       },
       onVisible: () => {
         if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
-          void pollScope(newPoller);
+          evaluateAndEmit(newSub, true);
+          void pollExpressScope(newSub);
         }
       },
     };
 
+    attachFirestoreListener(newSub);
+
     if (typeof window !== 'undefined') {
-      newPoller.timerId = window.setInterval(() => {
+      newSub.evalTimerId = window.setInterval(() => {
+        evaluateAndEmit(newSub);
+      }, EVAL_TICK_MS);
+
+      newSub.expressTimerId = window.setInterval(() => {
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
           return;
         }
-        void pollScope(newPoller);
-      }, POLL_INTERVAL_MS);
-      window.addEventListener('online', newPoller.onOnline);
-      document.addEventListener('visibilitychange', newPoller.onVisible);
+        void pollExpressScope(newSub);
+      }, EXPRESS_POLL_INTERVAL_MS);
+
+      window.addEventListener('online', newSub.onOnline);
+      document.addEventListener('visibilitychange', newSub.onVisible);
     }
 
-    scopePollers.set(scopeKey, newPoller);
-    poller = newPoller;
-    void pollScope(poller);
+    scopeSubscribers.set(scopeKey, newSub);
+    sub = newSub;
+    void pollExpressScope(sub);
   }
 
-  poller.listeners.add(listener);
-  listener(poller.latestTerminals);
+  sub.listeners.add(listener);
+  listener(sub.latestMerged);
 
   return () => {
-    const active = scopePollers.get(scopeKey);
+    const active = scopeSubscribers.get(scopeKey);
     if (!active) return;
     active.listeners.delete(listener);
     if (active.listeners.size === 0) {
-      if (active.timerId !== null && typeof window !== 'undefined') {
-        window.clearInterval(active.timerId);
+      if (active.firestoreUnsub) {
+        active.firestoreUnsub();
+        active.firestoreUnsub = null;
+      }
+      if (active.evalTimerId !== null && typeof window !== 'undefined') {
+        window.clearInterval(active.evalTimerId);
+      }
+      if (active.expressTimerId !== null && typeof window !== 'undefined') {
+        window.clearInterval(active.expressTimerId);
       }
       if (typeof window !== 'undefined') {
         window.removeEventListener('online', active.onOnline);
         document.removeEventListener('visibilitychange', active.onVisible);
       }
-      scopePollers.delete(scopeKey);
+      scopeSubscribers.delete(scopeKey);
     }
   };
 }

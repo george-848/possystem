@@ -32,7 +32,11 @@ export function SalesPage() {
   const { sales, cashSessions } = useData();
   const { notify } = useToast();
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
-  const canViewOrgOffline = isSuperAdmin || hasPermission('cashSessions.approve');
+  const canViewOrgOffline =
+    isSuperAdmin ||
+    hasPermission('cashSessions.approve') ||
+    hasPermission('sales.approve') ||
+    hasPermission('reports.view');
   const {
     isOnline,
     queuedSales,

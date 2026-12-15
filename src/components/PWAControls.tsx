@@ -43,7 +43,11 @@ export function OfflineSyncBanner({
   const { isPlatformAdmin } = useEntitlements();
   const orgId = organization?.organizationId || userProfile?.organizationId || '';
   const canViewOrgOfflineTerminals =
-    isSuperAdmin || isPlatformAdmin || hasPermission('cashSessions.approve');
+    isSuperAdmin ||
+    isPlatformAdmin ||
+    hasPermission('cashSessions.approve') ||
+    hasPermission('sales.approve') ||
+    hasPermission('reports.view');
   const {
     isOnline,
     queuedCount,
