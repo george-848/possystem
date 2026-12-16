@@ -21,8 +21,42 @@ export type PrintPaperPreset =
   | 'letter_portrait'
   | 'letter_landscape';
 
+export interface ProductionOrderPrintData {
+  orderNumber: string;
+  createdAtLabel: string;
+  updatedAtLabel?: string;
+  outputProductName: string;
+  outputSku?: string;
+  unitCode: string;
+  bomVersion?: number;
+  workflowTypeLabel: string;
+  batchYieldQuantity: number;
+  batchesMultiplier: number;
+  status: string;
+  stageLabel: string;
+  stepIndex: number;
+  totalSteps: number;
+  progressPercent: number;
+  stages: Array<{
+    key: string;
+    label: string;
+    shortLabel: string;
+    stepNumber: number;
+    state: 'done' | 'current' | 'upcoming' | 'cancelled';
+  }>;
+  plannedQuantity: number;
+  producedQuantity: number;
+  wastageQuantity: number;
+  materialCostFormatted: string;
+  overheadCostFormatted: string;
+  totalCostFormatted: string;
+  batchNumber?: string;
+  expiryDate?: string;
+  notes?: string;
+}
+
 export interface PrintDocumentPayload {
-  kind: 'receipt' | 'report' | 'purchase_order' | 'barcode_labels';
+  kind: 'receipt' | 'report' | 'purchase_order' | 'production_order' | 'barcode_labels';
   title: string;
   subtitle?: string;
   organizationName: string;
@@ -35,6 +69,7 @@ export interface PrintDocumentPayload {
     sale: Sale;
     items: SaleItem[];
   };
+  productionOrderData?: ProductionOrderPrintData;
   tableData?: {
     filename: string;
     headers: string[];
@@ -70,6 +105,12 @@ const PAPER_OPTIONS_BY_KIND: Record<
     { value: 'letter_landscape', label: 'Letter Landscape', pageCss: 'letter landscape' },
   ],
   purchase_order: [
+    { value: 'a4_portrait', label: 'A4 Portrait', pageCss: 'A4 portrait' },
+    { value: 'a4_landscape', label: 'A4 Landscape', pageCss: 'A4 landscape' },
+    { value: 'letter_portrait', label: 'Letter Portrait', pageCss: 'letter portrait' },
+    { value: 'letter_landscape', label: 'Letter Landscape', pageCss: 'letter landscape' },
+  ],
+  production_order: [
     { value: 'a4_portrait', label: 'A4 Portrait', pageCss: 'A4 portrait' },
     { value: 'a4_landscape', label: 'A4 Landscape', pageCss: 'A4 landscape' },
     { value: 'letter_portrait', label: 'Letter Portrait', pageCss: 'letter portrait' },
@@ -344,6 +385,211 @@ function TabularDocumentSheet({
   );
 }
 
+function ProductionOrderSheet({
+  doc,
+  data,
+  monochrome,
+}: {
+  doc: PrintDocumentPayload;
+  data: ProductionOrderPrintData;
+  monochrome: boolean;
+}) {
+  const headers = doc.tableData?.headers || [];
+  const rows = doc.tableData?.rows || [];
+  const isCancelled = data.status === 'cancelled';
+
+  return (
+    <div
+      className={`mx-auto bg-white p-6 text-xs space-y-4 ${
+        monochrome ? 'text-black grayscale' : 'text-slate-900'
+      }`}
+    >
+      {/* Document Header */}
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-300 pb-3">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-wide text-blue-700">
+            {doc.organizationName} · Manufacturing Job Sheet
+          </p>
+          <h3 className="text-base font-bold text-slate-950 mt-0.5">
+            Production Order {data.orderNumber}
+          </h3>
+          <p className="text-[11px] text-slate-600 mt-0.5">
+            Output: <strong className="text-slate-900">{data.outputProductName}</strong>
+            {data.outputSku ? ` (${data.outputSku})` : ''} · BOM v{data.bomVersion || 1} (
+            {data.workflowTypeLabel})
+          </p>
+        </div>
+        <div className="text-right text-[11px] text-slate-600 font-mono">
+          {doc.branchLabel && <p className="font-semibold text-slate-800">{doc.branchLabel}</p>}
+          <p>Created: {data.createdAtLabel}</p>
+          <p>Printed: {new Date().toLocaleString()}</p>
+        </div>
+      </div>
+
+      {/* Stage Progress Pipeline */}
+      <div className="border border-slate-200 rounded-lg p-3 bg-slate-50/70 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+              Production Stage &amp; Progress
+            </p>
+            <p className="text-xs font-bold text-slate-950 mt-0.5">
+              {isCancelled
+                ? 'Order Cancelled'
+                : `Stage ${data.stepIndex} of ${data.totalSteps}: ${data.stageLabel}`}
+            </p>
+          </div>
+          <span
+            className={`px-2.5 py-1 rounded border text-[11px] font-mono font-bold ${
+              isCancelled
+                ? 'border-rose-300 bg-rose-50 text-rose-800'
+                : data.status === 'completed'
+                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                  : 'border-blue-300 bg-blue-50 text-blue-800'
+            }`}
+          >
+            {isCancelled ? 'CANCELLED' : `${data.progressPercent}% COMPLETE`}
+          </span>
+        </div>
+
+        {/* Progress Bar */}
+        <div className="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+          <div
+            className={`h-full ${
+              isCancelled
+                ? 'bg-rose-500'
+                : data.status === 'completed'
+                  ? 'bg-emerald-600'
+                  : 'bg-blue-600'
+            }`}
+            style={{ width: `${isCancelled ? 100 : data.progressPercent}%` }}
+          />
+        </div>
+
+        {/* 6-Stage Pipeline Grid */}
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-1">
+          {data.stages.map((st) => {
+            const boxStyle =
+              st.state === 'done'
+                ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                : st.state === 'current'
+                  ? 'border-blue-500 bg-blue-50 text-blue-950 ring-1 ring-blue-300'
+                  : st.state === 'cancelled'
+                    ? 'border-slate-200 bg-slate-100 text-slate-400'
+                    : 'border-slate-200 bg-white text-slate-500';
+            return (
+              <div key={st.key} className={`rounded border px-2 py-1.5 ${boxStyle}`}>
+                <p className="text-[9.5px] font-mono font-semibold">
+                  {st.state === 'done' ? '[✓]' : st.state === 'current' ? '[▶]' : `[${st.stepNumber}]`} Step {st.stepNumber}
+                </p>
+                <p className="text-[10.5px] font-bold leading-tight mt-0.5">{st.shortLabel}</p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Quantities, Batch Traceability & Cost Summary */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        <div className="border border-slate-200 rounded-lg px-3 py-2">
+          <p className="text-[10px] text-slate-500">Planned Output</p>
+          <p className="text-xs font-bold font-mono tabular-nums text-slate-950 mt-0.5">
+            {data.plannedQuantity} {data.unitCode}
+          </p>
+          <p className="text-[10px] text-slate-500 font-mono">
+            {data.batchesMultiplier}× batch (yield {data.batchYieldQuantity})
+          </p>
+        </div>
+        <div className="border border-slate-200 rounded-lg px-3 py-2">
+          <p className="text-[10px] text-slate-500">Produced / Wastage</p>
+          <p className="text-xs font-bold font-mono tabular-nums text-slate-950 mt-0.5">
+            {data.producedQuantity} / {data.wastageQuantity} {data.unitCode}
+          </p>
+          <p className="text-[10px] text-slate-500">
+            {data.status === 'completed' ? 'Posted to stock' : 'Pending completion'}
+          </p>
+        </div>
+        <div className="border border-slate-200 rounded-lg px-3 py-2">
+          <p className="text-[10px] text-slate-500">Batch / Expiry</p>
+          <p className="text-xs font-bold font-mono text-slate-950 mt-0.5">
+            {data.batchNumber || 'Unassigned'}
+          </p>
+          <p className="text-[10px] text-slate-500 font-mono">
+            Exp: {data.expiryDate || '—'}
+          </p>
+        </div>
+        <div className="border border-slate-200 rounded-lg px-3 py-2">
+          <p className="text-[10px] text-slate-500">Estimated / Actual Cost</p>
+          <p className="text-xs font-bold font-mono tabular-nums text-slate-950 mt-0.5">
+            {data.totalCostFormatted}
+          </p>
+          <p className="text-[10px] text-slate-500 font-mono">
+            Mat {data.materialCostFormatted} · OH {data.overheadCostFormatted}
+          </p>
+        </div>
+      </div>
+
+      {data.notes && (
+        <div className="border border-slate-200 rounded-lg px-3 py-2 bg-slate-50/50 text-[11px]">
+          <span className="font-semibold text-slate-700">Order Notes: </span>
+          <span className="text-slate-600">{data.notes}</span>
+        </div>
+      )}
+
+      {/* Recipe Components Required */}
+      <div>
+        <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+          Bill of Materials Components Breakdown
+        </p>
+        <table className="w-full text-left border-collapse border border-slate-200">
+          <thead>
+            <tr className="bg-slate-900 text-white text-[11px]">
+              {headers.map((h) => (
+                <th
+                  key={h}
+                  className="py-2 px-2.5 font-semibold border-r border-slate-700 last:border-r-0"
+                >
+                  {h}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-200 text-[11px]">
+            {rows.map((row, rIdx) => (
+              <tr key={rIdx} className={rIdx % 2 === 1 ? 'bg-slate-50/70' : 'bg-white'}>
+                {row.map((cell, cIdx) => (
+                  <td
+                    key={cIdx}
+                    className="py-1.5 px-2.5 border-r border-slate-100 last:border-r-0 font-mono"
+                  >
+                    {String(cell ?? '')}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Floor Sign-Off Strip */}
+      <div className="grid grid-cols-3 gap-4 pt-4 border-t border-slate-200 text-[10.5px] text-slate-600">
+        <div>
+          <p className="font-semibold text-slate-700">Prepared / Planned By</p>
+          <div className="mt-5 border-b border-slate-400" />
+        </div>
+        <div>
+          <p className="font-semibold text-slate-700">Approved By</p>
+          <div className="mt-5 border-b border-slate-400" />
+        </div>
+        <div>
+          <p className="font-semibold text-slate-700">Production Supervisor / QC</p>
+          <div className="mt-5 border-b border-slate-400" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptionsModalProps) {
   const { notify } = useToast();
   const [paperPreset, setPaperPreset] = useState<PrintPaperPreset>('a4_portrait');
@@ -492,6 +738,15 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
           organization={doc.barcodeData.organization}
           items={doc.barcodeData.items}
           config={doc.barcodeData.config}
+          monochrome={monochrome}
+        />
+      );
+    }
+    if (doc.kind === 'production_order' && doc.productionOrderData) {
+      return (
+        <ProductionOrderSheet
+          doc={doc}
+          data={doc.productionOrderData}
           monochrome={monochrome}
         />
       );

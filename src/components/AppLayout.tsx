@@ -42,6 +42,7 @@ import {
 import { sanitizeImageSrc } from '../lib/url';
 import { ROUTE_FEATURE_REQUIREMENTS } from '../lib/entitlements';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
+import { getEffectiveOnlineStatus } from '../hooks/useOnlineStatus';
 import { formatDateTime, formatMoney } from '../lib/money';
 import {
   clearOfflineTerminalPresence,
@@ -56,7 +57,6 @@ import {
 } from '../services/brandMigrationService';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import {
-  reportTerminalSignedOut,
   sendTerminalDisconnectKeepalive,
   syncTerminalHeartbeat,
 } from '../services/terminalPresenceService';
@@ -226,22 +226,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       (q) => q.cashierId === userProfile.uid
     ).length;
 
-    const isPosOrRegisterRoute =
-      location.pathname.startsWith('/pos') ||
-      location.pathname.startsWith('/cash-register');
-    const isShiftOrBranchTerminal =
-      !isSuperAdmin ||
-      Boolean(myOpenCashSessionId) ||
-      myLocalQueuedCount > 0 ||
-      isPosOrRegisterRoute;
-
     const terminalLabel = location.pathname.startsWith('/pos')
       ? 'POS Terminal'
       : location.pathname.startsWith('/cash-register')
         ? 'Cash Register'
         : myOpenCashSessionId
           ? 'Active Cashier Shift'
-          : 'Branch Terminal';
+          : isSuperAdmin
+            ? 'Admin / Branch Terminal'
+            : 'Branch Terminal';
 
     const publishPresence = () => {
       upsertOfflineTerminalPresence({
@@ -260,7 +253,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         queuedCount: myLocalQueuedCount,
       });
 
-      if (isOnline && isShiftOrBranchTerminal) {
+      if (isOnline) {
         void syncTerminalHeartbeat({
           organizationId: activeOrgId,
           organizationName: organization?.businessName,
@@ -278,20 +271,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       }
     };
 
-    if (!isShiftOrBranchTerminal && isOnline) {
-      void reportTerminalSignedOut(activeOrgId);
-    }
-
     publishPresence();
 
     const heartbeatIntervalMs = isOnline ? 7000 : 15000;
-    const heartbeatId =
-      isShiftOrBranchTerminal || !isOnline || myLocalQueuedCount > 0
-        ? window.setInterval(publishPresence, heartbeatIntervalMs)
-        : null;
+    const heartbeatId = window.setInterval(publishPresence, heartbeatIntervalMs);
 
     const handleCleanup = () => {
-      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      if (getEffectiveOnlineStatus()) {
         clearOfflineTerminalPresence(activeOrgId);
         sendTerminalDisconnectKeepalive();
       }
@@ -300,7 +286,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     window.addEventListener('beforeunload', handleCleanup);
 
     return () => {
-      if (heartbeatId !== null) window.clearInterval(heartbeatId);
+      window.clearInterval(heartbeatId);
       window.removeEventListener('pagehide', handleCleanup);
       window.removeEventListener('beforeunload', handleCleanup);
     };
@@ -348,7 +334,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             stopPolling();
             return;
           }
-          if (navigator.onLine !== false) {
+          if (getEffectiveOnlineStatus()) {
             void handleSyncOfflineQueue();
           }
         }, 8000);
@@ -357,7 +343,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
     const triggerAutoSync = () => {
       ensurePollingWhileQueued();
-      if (navigator.onLine !== false && getOfflineSalesQueue(orgId).length > 0) {
+      if (getEffectiveOnlineStatus() && getOfflineSalesQueue(orgId).length > 0) {
         void handleSyncOfflineQueue();
       }
     };
@@ -924,9 +910,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
 
             {/* Right: Search, Branch Selector, Notifications, Help, Theme, User Profile */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
               {/* Global Search */}
-              <div className="relative hidden md:block w-52 lg:w-64 group">
+              <div className="relative hidden md:block w-40 lg:w-44 xl:w-56 group">
                 <Search className="w-3.5 h-3.5 text-[#64748B] dark:text-slate-400 group-focus-within:text-[#2563EB] dark:group-focus-within:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
                 <input
                   type="text"
@@ -993,7 +979,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   aria-label="Active Branch"
                   value={activeBranchId}
                   onChange={(e) => void handleBranchSwitch(e.target.value)}
-                  className="hidden sm:block px-2.5 py-1.5 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] max-w-[170px] truncate"
+                  className="hidden sm:block px-2.5 py-1.5 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] max-w-[128px] xl:max-w-[165px] truncate"
                 >
                   {authorizedBranches.map((b) => (
                     <option key={b.branchId} value={b.branchId} className="bg-white dark:bg-slate-900">

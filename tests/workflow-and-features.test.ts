@@ -23,9 +23,16 @@ import {
   type CustomerDisplayPayload,
 } from '../src/lib/customerDisplayChannel.ts';
 import { evaluatePromoDiscount } from '../src/lib/promoMath.ts';
+import {
+  buildProductionOrderPrintPayload,
+  buildProductionSchedulePrintPayload,
+  getProductionStageMeta,
+} from '../src/lib/productionPrint.ts';
 import type {
   Customer,
+  ManufacturingBom,
   Organization,
+  ProductionRun,
   PromoCode,
   Purchase,
   Sale,
@@ -406,6 +413,92 @@ function runWorkflowAndFeatureTests() {
   assert.ok(received);
   assert.equal((received as CustomerDisplayPayload).items.length, 1);
   unsub();
+
+  // 5. Printable Production Order Stages & Progress
+  const plannedMeta = getProductionStageMeta('planned');
+  assert.equal(plannedMeta.stepIndex, 4);
+  assert.equal(plannedMeta.totalSteps, 6);
+  assert.equal(plannedMeta.progressPercent, 65);
+  assert.equal(plannedMeta.steps.length, 6);
+  assert.equal(plannedMeta.steps.filter((s) => s.state === 'done').length, 3);
+  assert.equal(plannedMeta.steps.find((s) => s.key === 'planned')?.state, 'current');
+
+  const cancelledMeta = getProductionStageMeta('cancelled');
+  assert.equal(cancelledMeta.progressPercent, 0);
+  assert.ok(cancelledMeta.steps.every((s) => s.state === 'cancelled'));
+
+  const bom: ManufacturingBom = {
+    bomId: 'bom_bread',
+    organizationId: 'org_1',
+    outputProductId: 'prod_bread',
+    outputProductName: 'Butter Bread Loaf',
+    outputSku: 'BRD-01',
+    outputUnitCode: 'LOAF',
+    workflowType: 'production_bom',
+    version: 2,
+    batchYieldQuantity: 10,
+    overheadCostMinor: 2500,
+    estimatedUnitCostMinor: 1250,
+    status: 'active',
+    createdBy: 'u1',
+    components: [
+      {
+        productId: 'comp_flour',
+        productName: 'Baking Flour',
+        sku: 'FLR-01',
+        unitCode: 'KG',
+        conversionFactor: 1,
+        quantityPerUnit: 4,
+        unitCostMinor: 2500,
+      },
+    ],
+  };
+
+  const order: ProductionRun = {
+    runId: 'run_1',
+    runNumber: 'PRD-TEST-1',
+    organizationId: 'org_1',
+    branchId: 'br_1',
+    bomId: 'bom_bread',
+    outputProductId: 'prod_bread',
+    outputProductName: 'Butter Bread Loaf',
+    plannedQuantity: 20, // 2 batches
+    quantityProduced: 0,
+    wastageQuantity: 0,
+    unitCode: 'LOAF',
+    materialCostMinor: 20000,
+    overheadCostMinor: 5000,
+    totalCostMinor: 25000,
+    batchNumber: 'LOT-2026-B1',
+    expiryDate: '2026-12-30',
+    notes: 'Morning bake shift',
+    status: 'in_progress',
+    performedBy: 'u1',
+  };
+
+  const singleDoc = buildProductionOrderPrintPayload({
+    run: order,
+    bom,
+    organizationName: org.businessName,
+    currencySymbol: org.currencySymbol,
+    branchLabel: 'ACC — Accra Main',
+  });
+  assert.equal(singleDoc.kind, 'production_order');
+  assert.equal(singleDoc.productionOrderData?.progressPercent, 85);
+  assert.equal(singleDoc.productionOrderData?.batchesMultiplier, 2);
+  assert.equal(singleDoc.tableData?.rows[0][3], '8 KG');
+
+  const scheduleDoc = buildProductionSchedulePrintPayload({
+    runs: [order],
+    boms: [bom],
+    organizationName: org.businessName,
+    currencySymbol: org.currencySymbol,
+    branchLabel: 'ACC — Accra Main',
+  });
+  assert.equal(scheduleDoc.kind, 'report');
+  assert.equal(scheduleDoc.tableData?.rows.length, 1);
+  assert.equal(scheduleDoc.tableData?.rows[0][2], 'In Progress');
+  assert.equal(scheduleDoc.tableData?.rows[0][3], '5/6 (85%)');
 
   console.log('ALL WORKFLOW & FEATURE TESTS PASSED');
 }

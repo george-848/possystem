@@ -6,6 +6,10 @@ import {
   arrayUnion,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import {
+  reportConnectivityFailure,
+  reportConnectivitySuccess,
+} from '../hooks/useOnlineStatus';
 import type { AppNotification } from '../types/pos';
 
 export function makeId(prefix: string): string {
@@ -104,10 +108,14 @@ export async function apiRequest<T>(
     });
   } catch (err) {
     if (timedOut) {
+      reportConnectivityFailure();
       throw new ApiRequestError(`Request timed out after ${timeoutMs}ms (${path})`, {
         status: 504,
         isFallbackEligible: true,
       });
+    }
+    if (!callerSignal?.aborted) {
+      reportConnectivityFailure();
     }
     throw err;
   } finally {
@@ -141,9 +149,11 @@ export async function apiRequest<T>(
     });
   }
   if (contentType.includes('application/json')) {
+    reportConnectivitySuccess();
     return (await res.json()) as T;
   }
   if (contentType.includes('text/csv') || contentType.includes('text/plain')) {
+    reportConnectivitySuccess();
     return (await res.text()) as unknown as T;
   }
   markBackendIamUnavailable();

@@ -14,11 +14,17 @@ import {
 import firebaseConfig from '../../firebase-applet-config.json';
 import { auth, db, FIRESTORE_DATABASE_ID } from '../lib/firebase';
 import {
+  getEffectiveOnlineStatus,
+  getServerClockOffsetMs,
+  reportConnectivityFailure,
+  reportConnectivitySuccess,
+} from '../hooks/useOnlineStatus';
+import {
   clearOfflineTerminalPresence,
   getOrCreateTabId,
   type OfflineTerminalPresence,
 } from '../lib/offlineQueue';
-import { apiRequest } from './auditService';
+import { ApiRequestError, apiRequest } from './auditService';
 import {
   evaluateTrackedTerminals,
   makeHeartbeatDocId,
@@ -132,7 +138,7 @@ function isNotFoundFirestoreError(err: unknown): boolean {
 async function writeFirestoreHeartbeat(payload: TerminalHeartbeatPayload): Promise<void> {
   const user = auth.currentUser;
   if (!user || !payload.organizationId) return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (!getEffectiveOnlineStatus()) return;
 
   const tabId = getOrCreateTabId();
   const docId = makeHeartbeatDocId(payload.organizationId, tabId);
@@ -185,7 +191,7 @@ export async function syncTerminalHeartbeat(
   payload: TerminalHeartbeatPayload
 ): Promise<void> {
   if (!auth.currentUser || !payload.organizationId) return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (!getEffectiveOnlineStatus()) return;
 
   const tabId = getOrCreateTabId();
   lastHeartbeatContext = {
@@ -203,7 +209,7 @@ export async function syncTerminalHeartbeat(
 
   await refreshCachedToken();
 
-  await Promise.allSettled([
+  const [, apiRes] = await Promise.allSettled([
     writeFirestoreHeartbeat(payload),
     apiRequest('/api/pos/terminal-heartbeat', {
       method: 'POST',
@@ -214,11 +220,20 @@ export async function syncTerminalHeartbeat(
       }),
     }),
   ]);
+
+  if (apiRes.status === 'fulfilled') {
+    reportConnectivitySuccess();
+  } else if (
+    apiRes.reason instanceof TypeError ||
+    (apiRes.reason instanceof ApiRequestError && apiRes.reason.status === 504)
+  ) {
+    reportConnectivityFailure();
+  }
 }
 
 export function sendTerminalDisconnectKeepalive(): void {
   if (typeof window === 'undefined' || typeof fetch !== 'function') return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (!getEffectiveOnlineStatus()) return;
   if (!lastHeartbeatContext || !cachedIdToken) return;
 
   const tabId = getOrCreateTabId();
@@ -272,7 +287,7 @@ export async function reportTerminalSignedOut(organizationId?: string): Promise<
     cachedIdToken = null;
     return;
   }
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  if (!getEffectiveOnlineStatus()) {
     lastHeartbeatContext = null;
     cachedIdToken = null;
     return;
@@ -330,10 +345,11 @@ function buildEmissionSignature(list: OfflineTerminalPresence[]): string {
 
 function evaluateAndEmit(sub: ScopeSubscriber, force = false): void {
   const localNowMs = Date.now();
+  const effectiveOffsetMs = sub.serverClockOffsetMs || getServerClockOffsetMs();
   const firestoreEvaluated = evaluateTrackedTerminals(
     sub.trackedDocs.values(),
     localNowMs,
-    sub.serverClockOffsetMs
+    effectiveOffsetMs
   );
   const merged = mergeRemoteTerminalLists(firestoreEvaluated, sub.expressTerminals);
   const sig = buildEmissionSignature(merged);
@@ -350,7 +366,7 @@ function evaluateAndEmit(sub: ScopeSubscriber, force = false): void {
 async function pollExpressScope(sub: ScopeSubscriber): Promise<void> {
   if (sub.expressInFlight) return;
   if (!auth.currentUser) return;
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+  if (!getEffectiveOnlineStatus()) return;
   if (!sub.includeAllOrgs && !sub.organizationId) return;
 
   sub.expressInFlight = true;
@@ -372,6 +388,7 @@ async function pollExpressScope(sub: ScopeSubscriber): Promise<void> {
     );
 
     if (res?.serverTimeIso) {
+      reportConnectivitySuccess(res.serverTimeIso);
       const serverMs = Date.parse(res.serverTimeIso);
       if (Number.isFinite(serverMs)) {
         sub.serverClockOffsetMs = serverMs - Date.now();
@@ -422,6 +439,7 @@ function attachFirestoreListener(sub: ScopeSubscriber): void {
 
         const updatedAtMs =
           timestampToMs(raw.updatedAt) ??
+          timestampToMs(raw.updatedAtMs) ??
           (docSnap.metadata.hasPendingWrites ? localNowMs : null);
         if (updatedAtMs === null) continue;
 
@@ -444,6 +462,10 @@ function attachFirestoreListener(sub: ScopeSubscriber): void {
               ? raw.organizationName.trim()
               : undefined,
           branchId,
+          branchCode:
+            typeof raw.branchCode === 'string' && raw.branchCode.trim()
+              ? raw.branchCode.trim()
+              : undefined,
           branchName:
             typeof raw.branchName === 'string' && raw.branchName.trim()
               ? raw.branchName.trim()
@@ -456,6 +478,10 @@ function attachFirestoreListener(sub: ScopeSubscriber): void {
           cashSessionId:
             typeof raw.cashSessionId === 'string' && raw.cashSessionId.trim()
               ? raw.cashSessionId.trim()
+              : undefined,
+          terminalName:
+            typeof raw.terminalName === 'string' && raw.terminalName.trim()
+              ? raw.terminalName.trim()
               : undefined,
           status,
           queuedCount: Number.isFinite(Number(raw.queuedCount))

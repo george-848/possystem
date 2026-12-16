@@ -7,6 +7,10 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import {
+  getEffectiveOnlineStatus,
+  probeConnectivityNow,
+} from '../hooks/useOnlineStatus';
+import {
   getOfflineSalesQueue,
   markOfflineSaleStatus,
   removeOfflineSale,
@@ -40,26 +44,10 @@ export async function syncCashSessionOfflineMarker(params: {
 }
 
 async function isServerReachable(): Promise<boolean> {
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-    return false;
+  if (!getEffectiveOnlineStatus()) {
+    return probeConnectivityNow({ force: true });
   }
-  if (typeof fetch !== 'function') {
-    return true;
-  }
-  const controller = new AbortController();
-  const timer = globalThis.setTimeout(() => controller.abort(), 4000);
-  try {
-    await fetch('/api/health', {
-      method: 'GET',
-      cache: 'no-store',
-      signal: controller.signal,
-    });
-    return true;
-  } catch {
-    return false;
-  } finally {
-    globalThis.clearTimeout(timer);
-  }
+  return probeConnectivityNow();
 }
 
 export async function replayOfflineSalesQueue(params: {

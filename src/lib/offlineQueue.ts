@@ -1,3 +1,4 @@
+import { getEffectiveOnlineStatus } from '../hooks/useOnlineStatus';
 import type { BranchInventory, Category, Product, SinglePaymentMethod } from '../types/pos';
 
 export interface OfflineCartLine {
@@ -367,6 +368,7 @@ export function loadOfflineCatalog(
 }
 
 export function shouldQueueOfflineError(err: unknown): boolean {
+  if (!getEffectiveOnlineStatus()) return true;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
 
   const rawMsg =

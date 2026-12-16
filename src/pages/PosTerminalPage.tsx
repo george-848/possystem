@@ -495,7 +495,7 @@ export function PosTerminalPage() {
 
   useEffect(() => {
     if (!organization?.organizationId || !activeBranchId) return;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    if (!isOnline) return;
     if (products.length === 0 && branchInventory.length === 0) return;
     saveOfflineCatalog({
       organizationId: organization.organizationId,
@@ -505,7 +505,7 @@ export function PosTerminalPage() {
       categories,
       inventory: branchInventory.filter((i) => i.branchId === activeBranchId),
     });
-  }, [organization?.organizationId, activeBranchId, products, categories, branchInventory]);
+  }, [organization?.organizationId, activeBranchId, isOnline, products, categories, branchInventory]);
 
   const cachedOfflineCatalog = useMemo(() => {
     if (!organization?.organizationId || !activeBranchId) return null;
@@ -1915,7 +1915,7 @@ export function PosTerminalPage() {
     setProcessingSale(true);
     let timeoutId: number | undefined;
     try {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (!isOnline) {
         if (usesOnlineOnlyFeatures) {
           notify(
             'error',

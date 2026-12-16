@@ -202,6 +202,49 @@ async function runTerminalPresenceTests() {
   assert.equal(merged[0].isOnline, false);
   assert.equal(merged[0].branchCode, 'ACC');
 
+  // 8. Laptop Admin / Branch Terminal presence on non-POS route goes offline when heartbeat expires
+  await recordTerminalHeartbeatServer(
+    {
+      tabId: 'tab_laptop_admin',
+      organizationId: 'org_alpha',
+      organizationName: 'Alpha Mart',
+      branchId: 'br_accra',
+      branchCode: 'ACC',
+      branchName: 'Accra Main',
+      userId: 'uid_admin_laptop',
+      userName: 'Kwame Admin',
+      roleName: 'Super Admin',
+      terminalName: 'Admin / Branch Terminal',
+      route: '/dashboard',
+      status: 'online',
+      queuedCount: 0,
+    },
+    t0
+  );
+  const laptopOfflineList = await listTerminalStatusesServer(
+    { organizationId: 'org_alpha' },
+    t0 + TERMINAL_OFFLINE_THRESHOLD_MS + 1000
+  );
+  assert.equal(laptopOfflineList.length, 1);
+  assert.equal(laptopOfflineList[0].tabId, 'tab_laptop_admin');
+  assert.equal(laptopOfflineList[0].terminalName, 'Admin / Branch Terminal');
+  assert.equal(laptopOfflineList[0].isOnline, false);
+
+  // 9. Laptop whose local clock lags 60s behind server still detects stale terminal immediately via serverClockOffsetMs
+  const laggedLaptopLocalNow = t0 - 60_000;
+  const serverClockOffsetMs = 60_000;
+  const staleForLaggedLaptop = reconcileTrackedHeartbeat(
+    undefined,
+    { ...baseDoc, updatedAtMs: t0 - 30_000 },
+    laggedLaptopLocalNow
+  );
+  const skewedEval = evaluateTrackedTerminals(
+    [staleForLaggedLaptop],
+    laggedLaptopLocalNow,
+    serverClockOffsetMs
+  );
+  assert.equal(skewedEval[0].isOnline, false);
+
   console.log('ALL TERMINAL PRESENCE TESTS PASSED');
 }
 

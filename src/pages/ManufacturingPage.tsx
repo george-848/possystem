@@ -9,12 +9,14 @@ import {
   Factory,
   Play,
   Plus,
+  Printer,
   Send,
   Trash2,
   X,
   XCircle,
 } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { PrintOptionsModal, type PrintDocumentPayload } from '../components/PrintOptionsModal';
 import { KpiCard, PageHeader, StatusBadge } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
@@ -26,6 +28,11 @@ import {
   roundStockQty,
 } from '../lib/inventoryEngineMath';
 import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
+import {
+  buildProductionOrderPrintPayload,
+  buildProductionSchedulePrintPayload,
+  getProductionStageMeta,
+} from '../lib/productionPrint';
 import {
   createManufacturingBom,
   createProductionOrder,
@@ -51,13 +58,17 @@ interface BomDraftRow {
 }
 
 export default function ManufacturingPage() {
-  const { organization, activeBranchId, hasPermission } = useAuth();
+  const { organization, activeBranchId, activeBranch, authorizedBranches, hasPermission } = useAuth();
   const { manufacturingBoms, productionRuns, products, branchInventory } = useData();
   const { notify } = useToast();
 
   const sym = organization?.currencySymbol || 'GH₵';
   const canManage = hasPermission('manufacturing.manage');
   const [tab, setTab] = useState<'boms' | 'runs'>('boms');
+  const [printOpen, setPrintOpen] = useState(false);
+  const [printDoc, setPrintDoc] = useState<PrintDocumentPayload | null>(null);
+  const [pendingPrintRunId, setPendingPrintRunId] = useState<string | null>(null);
+  const printOnCreateRef = React.useRef(false);
 
   // BOM Create / Edit Modal state
   const [bomModalOpen, setBomModalOpen] = useState(false);
@@ -438,7 +449,9 @@ export default function ManufacturingPage() {
           'Raw materials deducted and finished stock received into branch inventory.'
         );
       } else {
-        await createProductionOrder({
+        const printRequested = printOnCreateRef.current;
+        printOnCreateRef.current = false;
+        const createdRunId = await createProductionOrder({
           organizationId: organization.organizationId,
           branchId: activeBranchId,
           bomId: selectedBomId,
@@ -454,9 +467,13 @@ export default function ManufacturingPage() {
           `Production order scheduled (${initialOrderStatus.replace(/_/g, ' ')}). Raw materials will be deducted upon completion.`
         );
         setTab('runs');
+        if (printRequested && createdRunId) {
+          setPendingPrintRunId(createdRunId);
+        }
       }
       setRunModalOpen(false);
     } catch (err) {
+      printOnCreateRef.current = false;
       notify(
         'error',
         runMode === 'execute_now' ? 'Production Blocked' : 'Order Creation Failed',
@@ -562,6 +579,63 @@ export default function ManufacturingPage() {
     () => manufacturingBoms.filter((b) => b.status === 'active').length,
     [manufacturingBoms]
   );
+
+  const bomMap = useMemo(
+    () => new Map(manufacturingBoms.map((b) => [b.bomId, b])),
+    [manufacturingBoms]
+  );
+
+  const branchLabelById = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const b of authorizedBranches) {
+      map.set(b.branchId, `${b.branchCode} — ${b.branchName}`);
+    }
+    if (activeBranch) {
+      map.set(activeBranch.branchId, `${activeBranch.branchCode} — ${activeBranch.branchName}`);
+    }
+    return map;
+  }, [authorizedBranches, activeBranch]);
+
+  const handlePrintProductionOrder = React.useCallback(
+    (run: ProductionRun) => {
+      if (!organization) return;
+      const payload = buildProductionOrderPrintPayload({
+        run,
+        bom: bomMap.get(run.bomId),
+        organizationName: organization.businessName,
+        currencySymbol: sym,
+        branchLabel: branchLabelById.get(run.branchId) || run.branchId,
+      });
+      setPrintDoc(payload);
+      setPrintOpen(true);
+    },
+    [organization, bomMap, sym, branchLabelById]
+  );
+
+  const handlePrintOrdersSchedule = () => {
+    if (!organization) return;
+    const branchLabel = activeBranch
+      ? `${activeBranch.branchCode} — ${activeBranch.branchName}`
+      : undefined;
+    const payload = buildProductionSchedulePrintPayload({
+      runs: productionRuns,
+      boms: manufacturingBoms,
+      organizationName: organization.businessName,
+      currencySymbol: sym,
+      branchLabel,
+    });
+    setPrintDoc(payload);
+    setPrintOpen(true);
+  };
+
+  React.useEffect(() => {
+    if (!pendingPrintRunId) return;
+    const found = productionRuns.find((r) => r.runId === pendingPrintRunId);
+    if (found) {
+      setPendingPrintRunId(null);
+      handlePrintProductionOrder(found);
+    }
+  }, [pendingPrintRunId, productionRuns, handlePrintProductionOrder]);
 
   const runStatusTone = (
     status?: ProductionRunStatus
@@ -824,30 +898,50 @@ export default function ManufacturingPage() {
 
       {tab === 'runs' && (
         <div className="api-glass-card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip">
+            <div>
+              <h3 className="text-xs font-bold text-[#172033] dark:text-white">
+                Production Orders, Stages &amp; Progress
+              </h3>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                Print individual job cards with stage progress or print the full schedule
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={productionRuns.length === 0}
+              onClick={handlePrintOrdersSchedule}
+              className="api-pill-btn inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#172033] dark:text-white disabled:opacity-40 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+              Print Orders &amp; Progress
+            </button>
+          </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="api-glass-header-strip border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 uppercase">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Order / Run #</th>
                   <th className="px-4 py-3 font-semibold">Finished Product</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Stage &amp; Progress</th>
                   <th className="px-4 py-3 font-semibold text-right">Planned / Produced</th>
                   <th className="px-4 py-3 font-semibold text-right">Wastage</th>
                   <th className="px-4 py-3 font-semibold text-right">Total Cost</th>
                   <th className="px-4 py-3 font-semibold">Batch / Expiry</th>
-                  {canManage && <th className="px-4 py-3 font-semibold text-right">Workflow</th>}
+                  <th className="px-4 py-3 font-semibold text-right">Actions &amp; Workflow</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                 {productionRuns.length === 0 ? (
                   <tr>
-                    <td colSpan={canManage ? 8 : 7} className="px-4 py-10 text-center text-slate-600 dark:text-slate-400">
+                    <td colSpan={8} className="px-4 py-10 text-center text-slate-600 dark:text-slate-400">
                       No production orders or runs recorded yet.
                     </td>
                   </tr>
                 ) : (
                   productionRuns.map((run) => {
                     const effectiveStatus: ProductionRunStatus = run.status || 'completed';
+                    const stageMeta = getProductionStageMeta(effectiveStatus);
                     const isBusy = transitioningId === run.runId;
                     return (
                       <tr key={run.runId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
@@ -869,10 +963,35 @@ export default function ManufacturingPage() {
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-4 py-3 min-w-[165px]">
                           <StatusBadge tone={runStatusTone(effectiveStatus)} className="capitalize">
                             {effectiveStatus.replace(/_/g, ' ')}
                           </StatusBadge>
+                          <div className="mt-1.5 space-y-1">
+                            <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all ${
+                                  effectiveStatus === 'cancelled'
+                                    ? 'bg-rose-500'
+                                    : effectiveStatus === 'completed'
+                                      ? 'bg-emerald-500'
+                                      : 'bg-[#2563EB]'
+                                }`}
+                                style={{
+                                  width: `${
+                                    effectiveStatus === 'cancelled'
+                                      ? 100
+                                      : stageMeta.progressPercent
+                                  }%`,
+                                }}
+                              />
+                            </div>
+                            <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                              {effectiveStatus === 'cancelled'
+                                ? 'Cancelled'
+                                : `Stage ${stageMeta.stepIndex}/${stageMeta.totalSteps} · ${stageMeta.progressPercent}%`}
+                            </p>
+                          </div>
                         </td>
                         <td className="px-4 py-3 text-right font-mono tabular-nums">
                           {effectiveStatus === 'completed' ? (
@@ -902,50 +1021,61 @@ export default function ManufacturingPage() {
                         <td className="px-4 py-3 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                           {run.batchNumber ? `${run.batchNumber}${run.expiryDate ? ` (${run.expiryDate})` : ''}` : '—'}
                         </td>
-                        {canManage && (
-                          <td className="px-4 py-3 text-right">
-                            <div className="inline-flex items-center gap-1 flex-wrap justify-end">
-                              {effectiveStatus === 'draft' && (
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => void handleOrderTransition(run, 'pending_approval')}
-                                  className="api-pill-btn inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold cursor-pointer"
-                                >
-                                  <Send className="w-3 h-3 text-[#2563EB]" /> Submit
-                                </button>
-                              )}
-                              {effectiveStatus === 'pending_approval' && (
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => void handleOrderTransition(run, 'approved')}
-                                  className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
-                                >
-                                  Approve
-                                </button>
-                              )}
-                              {(effectiveStatus === 'approved' || effectiveStatus === 'draft') && (
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => void handleOrderTransition(run, 'planned')}
-                                  className="api-pill-btn px-2 py-1 text-[11px] font-semibold cursor-pointer"
-                                >
-                                  Plan
-                                </button>
-                              )}
-                              {effectiveStatus === 'planned' && (
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => void handleOrderTransition(run, 'in_progress')}
-                                  className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold cursor-pointer"
-                                >
-                                  Start
-                                </button>
-                              )}
-                              {(effectiveStatus === 'planned' || effectiveStatus === 'in_progress' || effectiveStatus === 'approved') && (
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1 flex-wrap justify-end">
+                            <button
+                              type="button"
+                              onClick={() => handlePrintProductionOrder(run)}
+                              className="api-pill-btn inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold text-[#172033] dark:text-slate-100 cursor-pointer"
+                              title="Print Production Order, Stages & Progress"
+                            >
+                              <Printer className="w-3 h-3 text-[#2563EB] dark:text-blue-400" />
+                              Print
+                            </button>
+                            {canManage && effectiveStatus === 'draft' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleOrderTransition(run, 'pending_approval')}
+                                className="api-pill-btn inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold cursor-pointer"
+                              >
+                                <Send className="w-3 h-3 text-[#2563EB]" /> Submit
+                              </button>
+                            )}
+                            {canManage && effectiveStatus === 'pending_approval' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleOrderTransition(run, 'approved')}
+                                className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
+                              >
+                                Approve
+                              </button>
+                            )}
+                            {canManage && (effectiveStatus === 'approved' || effectiveStatus === 'draft') && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleOrderTransition(run, 'planned')}
+                                className="api-pill-btn px-2 py-1 text-[11px] font-semibold cursor-pointer"
+                              >
+                                Plan
+                              </button>
+                            )}
+                            {canManage && effectiveStatus === 'planned' && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => void handleOrderTransition(run, 'in_progress')}
+                                className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold cursor-pointer"
+                              >
+                                Start
+                              </button>
+                            )}
+                            {canManage &&
+                              (effectiveStatus === 'planned' ||
+                                effectiveStatus === 'in_progress' ||
+                                effectiveStatus === 'approved') && (
                                 <button
                                   type="button"
                                   disabled={isBusy}
@@ -955,7 +1085,9 @@ export default function ManufacturingPage() {
                                   <CheckCircle2 className="w-3 h-3" /> Complete
                                 </button>
                               )}
-                              {effectiveStatus !== 'completed' && effectiveStatus !== 'cancelled' && (
+                            {canManage &&
+                              effectiveStatus !== 'completed' &&
+                              effectiveStatus !== 'cancelled' && (
                                 <button
                                   type="button"
                                   disabled={isBusy}
@@ -966,9 +1098,8 @@ export default function ManufacturingPage() {
                                   <XCircle className="w-3.5 h-3.5" />
                                 </button>
                               )}
-                            </div>
-                          </td>
-                        )}
+                          </div>
+                        </td>
                       </tr>
                     );
                   })
@@ -1446,7 +1577,7 @@ export default function ManufacturingPage() {
                   ? 'Raw materials remain untouched until the production order is marked Completed.'
                   : 'Immediately deducts raw materials and registers an active FEFO batch if Batch # & Expiry Date are provided.'}
               </p>
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
+              <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setRunModalOpen(false)}
@@ -1454,9 +1585,25 @@ export default function ManufacturingPage() {
                 >
                   Cancel
                 </button>
+                {runMode === 'order' && (
+                  <button
+                    type="submit"
+                    disabled={runningProd}
+                    onClick={() => {
+                      printOnCreateRef.current = true;
+                    }}
+                    className="api-pill-btn inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold text-[#172033] dark:text-white disabled:opacity-50 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                    Create &amp; Print
+                  </button>
+                )}
                 <button
                   type="submit"
                   disabled={runningProd}
+                  onClick={() => {
+                    printOnCreateRef.current = false;
+                  }}
                   className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {runningProd
@@ -1600,6 +1747,12 @@ export default function ManufacturingPage() {
         onCancel={() => {
           if (!deletingBom) setDeleteBomTarget(null);
         }}
+      />
+
+      <PrintOptionsModal
+        open={printOpen}
+        onClose={() => setPrintOpen(false)}
+        document={printDoc}
       />
     </div>
   );

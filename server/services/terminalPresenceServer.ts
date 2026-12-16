@@ -1,3 +1,4 @@
+import { Timestamp } from 'firebase-admin/firestore';
 import {
   adminDb,
   isAdminFirestoreUnavailable,
@@ -164,13 +165,16 @@ function persistRecordBestEffort(
       void withAdminTimeout(ref.delete(), 2000).catch(() => {});
       return;
     }
-    const cleanPayload: Record<string, unknown> = {};
+    const cleanPayload: Record<string, unknown> = {
+      heartbeatId: docId,
+      updatedAt: Timestamp.fromMillis(record.updatedAtMs),
+    };
     for (const [k, v] of Object.entries(record)) {
       if (v !== undefined) {
         cleanPayload[k] = v;
       }
     }
-    void withAdminTimeout(ref.set(cleanPayload, { merge: false }), 2000).catch(() => {});
+    void withAdminTimeout(ref.set(cleanPayload, { merge: true }), 2000).catch(() => {});
   } catch {
     // Best-effort Firestore mirror; in-memory registry stays authoritative when Admin SDK IAM is unavailable.
   }
