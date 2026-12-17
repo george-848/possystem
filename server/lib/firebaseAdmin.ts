@@ -101,7 +101,10 @@ export function getDeploymentRuntimeConfig(): DeploymentRuntimeConfig {
       process.env.PAYSTACK_WEBHOOK_SECRET?.trim() ||
         process.env.PAYSTACK_SECRET_KEY?.trim()
     ),
-    emailConfigured: Boolean(process.env.RESEND_API_KEY?.trim()),
+    emailConfigured: Boolean(
+      (process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim()) ||
+        process.env.RESEND_API_KEY?.trim()
+    ),
   };
 }
 

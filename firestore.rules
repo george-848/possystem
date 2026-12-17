@@ -2867,5 +2867,13 @@ service cloud.firestore {
         );
       allow delete: if isValidId(heartbeatId) && isSignedIn() && existing().userId == request.auth.uid;
     }
+
+    match /authOtpChallenges/{challengeId} {
+      allow read, write: if false;
+    }
+
+    match /authTrustedDevices/{trustId} {
+      allow read, write: if false;
+    }
   }
 }

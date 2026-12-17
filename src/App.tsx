@@ -179,12 +179,16 @@ function AppRoutes() {
     userRole,
     pendingInvitation,
     isBootstrapEmail,
+    googleOtpChecking,
+    googleOtpRequired,
   } = useAuth();
   const { deploymentMode } = useEntitlements();
 
   const isAuthenticatedActive = Boolean(
     authReady &&
       firebaseUser &&
+      !googleOtpChecking &&
+      !googleOtpRequired &&
       !loadingProfile &&
       !loadingRole &&
       userProfile?.accountStatus === 'active' &&
@@ -196,7 +200,7 @@ function AppRoutes() {
     return scheduleCoreRoutePrefetch();
   }, [isAuthenticatedActive]);
 
-  if (!authReady || (firebaseUser && (loadingProfile || loadingRole))) {
+  if (!authReady || (firebaseUser && (googleOtpChecking || loadingProfile || loadingRole))) {
     const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
     if (currentPath.startsWith('/shop/')) {
       return (
@@ -209,25 +213,29 @@ function AppRoutes() {
     }
     const prepTitle = !authReady
       ? 'Connecting to SkymaxPOS'
-      : loadingProfile
-        ? 'Signing in to workspace'
-        : 'Preparing your workspace';
+      : googleOtpChecking
+        ? 'Verifying trusted device'
+        : loadingProfile
+          ? 'Signing in to workspace'
+          : 'Preparing your workspace';
     const prepSubtitle = !authReady
       ? 'Restoring your active session...'
-      : loadingProfile
-        ? 'Verifying account profile and organization membership...'
-        : 'Loading branch permissions, register controls, and ledger setup...';
+      : googleOtpChecking
+        ? 'Checking 3-day trusted device verification status...'
+        : loadingProfile
+          ? 'Verifying account profile and organization membership...'
+          : 'Loading branch permissions, register controls, and ledger setup...';
     return <WorkspacePrepScreen title={prepTitle} subtitle={prepSubtitle} />;
   }
 
-  // Unauthenticated routes
-  if (!firebaseUser) {
+  // Unauthenticated routes OR Google OTP verification pending
+  if (!firebaseUser || googleOtpRequired) {
     return (
       <Suspense fallback={<WorkspacePrepScreen title="Loading page" subtitle="Preparing sign-in screen..." />}>
         <Routes>
           <Route path="/shop/:orgId" element={<PublicShopPage />} />
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          {!firebaseUser && <Route path="/forgot-password" element={<ForgotPasswordPage />} />}
           <Route path="*" element={<RedirectToLoginWithSearch />} />
         </Routes>
       </Suspense>

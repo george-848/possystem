@@ -19,13 +19,16 @@ import {
   InvitationEmailSchema,
   TerminalHeartbeatSchema,
 } from '../validation/schemas.ts';
+import { escapeHtml, isEmailProviderConfigured, sendEmail } from '../lib/mailer.ts';
 import { billingRouter } from './billingApi.ts';
 import { extensionsRouter } from './extensionsApi.ts';
+import { otpRouter } from './otpApi.ts';
 import { platformAdminRouter } from './platformAdminApi.ts';
 import { saasRouter } from './saasApi.ts';
 
 export const apiRouter = Router();
 
+apiRouter.use(otpRouter);
 apiRouter.use(saasRouter);
 apiRouter.use(billingRouter);
 apiRouter.use(platformAdminRouter);
@@ -311,14 +314,6 @@ apiRouter.get('/system/architecture', requireFirebaseAuth, (req: AuthenticatedRe
   });
 });
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 apiRouter.post(
   '/invitations/send-email',
@@ -371,11 +366,7 @@ apiRouter.post(
       return;
     }
 
-    const resendApiKey = process.env.RESEND_API_KEY?.trim();
-    const emailFrom =
-      process.env.EMAIL_FROM?.trim() || `${organizationName} <onboarding@resend.dev>`;
-
-    if (!resendApiKey) {
+    if (!isEmailProviderConfigured()) {
       res.json({
         emailed: false,
         reason: 'email_provider_not_configured',
@@ -400,26 +391,27 @@ apiRouter.post(
           <p style="font-size:13px;color:#475569;">Sign in using your verified email address (<strong>${escapeHtml(recipientEmail)}</strong>) to activate your account.</p>
         </div>
       `;
+      const text = [
+        `You're invited to ${organizationName}`,
+        '',
+        `Hello ${recipientName},`,
+        `Role: ${roleName}`,
+        `Branch Access: ${branchSummary}`,
+        `Accept Staff Invitation: ${safeUrl}`,
+      ].join('\n');
 
-      const resendRes = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: emailFrom,
-          to: [recipientEmail],
-          subject: `Staff Invitation: Join ${organizationName} on Multi-Branch POS System`,
-          html,
-        }),
+      const delivery = await sendEmail({
+        to: recipientEmail,
+        subject: `Staff Invitation: Join ${organizationName} on Multi-Branch POS System`,
+        html,
+        text,
+        fromName: organizationName,
       });
 
-      if (!resendRes.ok) {
-        const errText = await resendRes.text().catch(() => resendRes.statusText);
+      if (!delivery.emailed) {
         res.json({
           emailed: false,
-          reason: `Email provider rejected request (${resendRes.status}): ${errText.slice(0, 180)}`,
+          reason: delivery.reason || 'Email provider failed to send invitation.',
           requestId: req.requestId,
         });
         return;
@@ -427,7 +419,7 @@ apiRouter.post(
 
       res.json({
         emailed: true,
-        provider: 'resend',
+        provider: delivery.provider,
         requestId: req.requestId,
       });
     } catch (err) {

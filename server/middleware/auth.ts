@@ -23,6 +23,7 @@ export interface AuthenticatedRequest extends Request {
     uid: string;
     email?: string;
     emailVerified: boolean;
+    signInProvider?: string;
   };
   tenantContext?: VerifiedTenantMember;
   platformAdmin?: {
@@ -127,6 +128,7 @@ export async function requireFirebaseAuth(
       uid: decoded.uid,
       email: decoded.email,
       emailVerified: Boolean(decoded.email_verified),
+      signInProvider: typeof signInProvider === 'string' ? signInProvider : undefined,
     };
     next();
   } catch {

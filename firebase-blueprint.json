@@ -1628,6 +1628,37 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["heartbeatId", "tabId", "organizationId", "organizationName", "branchId", "branchName", "userId", "userName", "cashSessionId", "status", "queuedCount", "createdAt", "updatedAt"]
+    },
+    "AuthOtpChallenge": {
+      "title": "AuthOtpChallenge",
+      "description": "Server-only hashed 6-digit email OTP verification challenge for Google Auth and password reset.",
+      "type": "object",
+      "properties": {
+        "challengeId": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "scope": { "type": "string", "enum": ["google_auth", "password_reset"] },
+        "subjectKey": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "otpHash": { "type": "string", "maxLength": 128 },
+        "attempts": { "type": "number" },
+        "maxAttempts": { "type": "number" },
+        "cooldownUntilMs": { "type": "number" },
+        "expiresAtMs": { "type": "number" },
+        "createdAtMs": { "type": "number" }
+      },
+      "required": ["challengeId", "scope", "subjectKey", "email", "otpHash", "attempts", "maxAttempts", "cooldownUntilMs", "expiresAtMs", "createdAtMs"]
+    },
+    "AuthTrustedDevice": {
+      "title": "AuthTrustedDevice",
+      "description": "Server-only 3-day trusted device record for Google Sign-In/Sign-Up OTP bypass.",
+      "type": "object",
+      "properties": {
+        "trustId": { "type": "string", "minLength": 2, "maxLength": 260 },
+        "uid": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "deviceIdHash": { "type": "string", "maxLength": 128 },
+        "trustedAtMs": { "type": "number" },
+        "expiresAtMs": { "type": "number" }
+      },
+      "required": ["trustId", "uid", "deviceIdHash", "trustedAtMs", "expiresAtMs"]
     }
   },
   "firestore": {
@@ -1698,6 +1729,8 @@
     "/platformAdmins/{uid}": { "schema": { "$ref": "#/entities/PlatformAdmin" }, "description": "Authorized SaaS platform administrators." },
     "/platformAuditLogs/{logId}": { "schema": { "$ref": "#/entities/PlatformAuditLog" }, "description": "Immutable platform administration audit logs." },
     "/supportTickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Tenant support tickets." },
-    "/terminalHeartbeats/{heartbeatId}": { "schema": { "$ref": "#/entities/TerminalHeartbeat" }, "description": "Real-time POS and cashier branch terminal connectivity heartbeats." }
+    "/terminalHeartbeats/{heartbeatId}": { "schema": { "$ref": "#/entities/TerminalHeartbeat" }, "description": "Real-time POS and cashier branch terminal connectivity heartbeats." },
+    "/authOtpChallenges/{challengeId}": { "schema": { "$ref": "#/entities/AuthOtpChallenge" }, "description": "Server-only email OTP challenge hashes." },
+    "/authTrustedDevices/{trustId}": { "schema": { "$ref": "#/entities/AuthTrustedDevice" }, "description": "Server-only 3-day Google auth trusted device records." }
   }
 }

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, MotionConfig } from 'motion/react';
 import {
@@ -8,10 +8,13 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
+  KeyRound,
   Lock,
   Mail,
   MailCheck,
+  RefreshCw,
   ShieldAlert,
+  ShieldCheck,
   User,
 } from 'lucide-react';
 import supermarketPosBackdrop from '../assets/images/supermarket_pos_warehouse_1796215878412.jpg';
@@ -19,6 +22,7 @@ import { AuthWorkspaceBackdrop } from '../components/AuthWorkspaceBackdrop';
 import { CORP_EASE } from '../components/AnalyticsPrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { OtpApiError } from '../lib/otpAuthClient';
 
 const AUTH_INTENT_STORAGE_KEY = 'pos_owner_auth_intent';
 
@@ -51,6 +55,13 @@ export function LoginPage() {
     pendingInvitation,
     hasExistingRegistration,
     acceptPendingInvitation,
+    googleOtpChecking,
+    googleOtpRequired,
+    googleOtpEmailConfigured,
+    googleOtpMaskedEmail,
+    sendGoogleOtp,
+    verifyGoogleOtp,
+    recheckGoogleOtpStatus,
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
@@ -73,15 +84,101 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [backdropFailed, setBackdropFailed] = useState(false);
 
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+  const [otpStatusError, setOtpStatusError] = useState('');
+  const [otpSentAtLeastOnce, setOtpSentAtLeastOnce] = useState(false);
+  const autoSentOtpUidRef = useRef<string | null>(null);
+
   const isUnregisteredSignedIn = Boolean(
     firebaseUser &&
+      !googleOtpChecking &&
+      !googleOtpRequired &&
       !loadingProfile &&
       !pendingInvitation &&
       userProfile?.accountStatus !== 'suspended' &&
       (!userProfile || !userRole)
   );
 
-  // Once a registering owner has no existing org, advance smoothly to /setup
+  // Cooldown timer for Google OTP resend
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [otpCooldown]);
+
+  const dispatchGoogleOtp = useCallback(
+    async (isAuto: boolean) => {
+      setOtpSending(true);
+      setOtpStatusError('');
+      try {
+        const res = await sendGoogleOtp(authIntent === 'register' ? 'signup' : 'signin');
+        setOtpCooldown(res.cooldownSeconds || 60);
+        setOtpSentAtLeastOnce(true);
+        if (!isAuto) {
+          notify(
+            'success',
+            'Verification Code Sent',
+            `A new 6-digit code was sent to ${res.maskedEmail}.`
+          );
+        }
+      } catch (err) {
+        if (err instanceof OtpApiError && err.code === 'otp_cooldown') {
+          setOtpCooldown(err.retryAfterSeconds || 60);
+          setOtpSentAtLeastOnce(true);
+          return;
+        }
+        const message =
+          err instanceof Error ? err.message : 'Could not send email verification code.';
+        setOtpStatusError(message);
+        if (!isAuto) {
+          notify('error', 'Could Not Send Code', message);
+        }
+      } finally {
+        setOtpSending(false);
+      }
+    },
+    [authIntent, notify, sendGoogleOtp]
+  );
+
+  // Automatically email a 6-digit OTP once when a Google sign-in/sign-up arrives on an untrusted device
+  useEffect(() => {
+    if (!firebaseUser || !googleOtpRequired || googleOtpChecking) {
+      if (!firebaseUser) {
+        autoSentOtpUidRef.current = null;
+        setOtpCode('');
+        setOtpCooldown(0);
+        setOtpStatusError('');
+        setOtpSentAtLeastOnce(false);
+      }
+      return;
+    }
+
+    if (!googleOtpEmailConfigured) {
+      setOtpStatusError(
+        'Gmail SMTP email delivery is not configured on the server yet. Set SMTP_USER and SMTP_PASS environment variables.'
+      );
+      return;
+    }
+
+    if (autoSentOtpUidRef.current === firebaseUser.uid) {
+      return;
+    }
+    autoSentOtpUidRef.current = firebaseUser.uid;
+    void dispatchGoogleOtp(true);
+  }, [
+    dispatchGoogleOtp,
+    firebaseUser,
+    googleOtpChecking,
+    googleOtpEmailConfigured,
+    googleOtpRequired,
+  ]);
+
+  // Once a registering owner passes Google OTP and has no existing org, advance smoothly to /setup
   useEffect(() => {
     if (
       authIntent === 'register' &&
@@ -199,28 +296,59 @@ export function LoginPage() {
     }
   };
 
+  const handleVerifyGoogleOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (otpCode.trim().length !== 6) {
+      notify('error', 'Invalid Code', 'Enter the 6-digit code from your email.');
+      return;
+    }
+    setOtpVerifying(true);
+    setOtpStatusError('');
+    try {
+      await verifyGoogleOtp(otpCode);
+      notify(
+        'success',
+        'Device Verified',
+        'Google authentication verified. This device will be remembered for 3 days.'
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Unable to verify verification code.';
+      setOtpStatusError(message);
+      notify('error', 'Verification Failed', message);
+    } finally {
+      setOtpVerifying(false);
+    }
+  };
+
   const panelTitle = firebaseUser
-    ? pendingInvitation
-      ? 'Activate Staff Workspace'
-      : userProfile?.accountStatus === 'suspended'
-        ? 'Account Access Restricted'
-        : authIntent === 'register' && !hasExistingRegistration
-          ? 'Account Ready'
-          : hasExistingRegistration
-            ? 'Workspace Registration Check'
-            : 'No Registered Business Found'
+    ? googleOtpRequired
+      ? authIntent === 'register'
+        ? 'Verify Google Registration'
+        : 'Verify Your Google Sign-In'
+      : pendingInvitation
+        ? 'Activate Staff Workspace'
+        : userProfile?.accountStatus === 'suspended'
+          ? 'Account Access Restricted'
+          : authIntent === 'register' && !hasExistingRegistration
+            ? 'Account Ready'
+            : hasExistingRegistration
+              ? 'Workspace Registration Check'
+              : 'No Registered Business Found'
     : authMode === 'signup'
       ? 'Create Owner Account'
       : 'Welcome back';
 
   const panelSubtitle = firebaseUser
-    ? pendingInvitation
-      ? 'Confirm your branch invitation below to enter the POS console.'
-      : userProfile?.accountStatus === 'suspended'
-        ? 'Your organization administrator has paused access for this profile.'
-        : authIntent === 'register' && !hasExistingRegistration
-          ? 'Your account is ready. Continue to configure your business workspace.'
-          : 'We checked our registry for this account and found no active store profile.'
+    ? googleOtpRequired
+      ? `Enter the 6-digit verification code sent to ${googleOtpMaskedEmail || firebaseUser.email || 'your email'}.`
+      : pendingInvitation
+        ? 'Confirm your branch invitation below to enter the POS console.'
+        : userProfile?.accountStatus === 'suspended'
+          ? 'Your organization administrator has paused access for this profile.'
+          : authIntent === 'register' && !hasExistingRegistration
+            ? 'Your account is ready. Continue to configure your business workspace.'
+            : 'We checked our registry for this account and found no active store profile.'
     : authMode === 'signup'
       ? 'Create your owner account with email or Google, then configure your retail branches.'
       : 'Sign in to access your point of sale, stock ledger, and branch reports.';
@@ -353,8 +481,107 @@ export function LoginPage() {
               </p>
             </div>
 
+            {/* Google Email OTP Verification Gate (Untrusted or >3 Days Old Device) */}
+            {firebaseUser && googleOtpRequired && (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 flex items-start gap-3">
+                  <ShieldCheck className="w-5 h-5 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-sm font-semibold text-[#172033] dark:text-white">
+                      {otpSentAtLeastOnce ? 'Check your email inbox' : 'Two-step email verification'}
+                    </p>
+                    <p className="text-xs text-[#475569] dark:text-slate-300 mt-1 leading-relaxed">
+                      We require a one-time email code when signing in with Google from an untrusted
+                      device. After verification, this device is remembered for{' '}
+                      <strong className="text-[#172033] dark:text-white">3 days</strong>.
+                    </p>
+                  </div>
+                </div>
+
+                {otpStatusError && (
+                  <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 text-[#DC2626] dark:text-red-400 shrink-0 mt-0.5" />
+                    <p className="text-xs text-red-800 dark:text-red-200 leading-relaxed">
+                      {otpStatusError}
+                    </p>
+                  </div>
+                )}
+
+                <form onSubmit={(e) => void handleVerifyGoogleOtp(e)} className="space-y-3.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
+                      6-Digit Verification Code
+                    </label>
+                    <div className="relative">
+                      <KeyRound className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        maxLength={6}
+                        required
+                        autoFocus
+                        value={otpCode}
+                        onChange={(e) =>
+                          setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                        }
+                        placeholder="000000"
+                        className="w-full min-h-[46px] pl-10 pr-4 py-2 text-lg font-mono font-bold tracking-[0.35em] bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 placeholder:tracking-[0.25em] focus:outline-none focus:border-[#2563EB]"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={otpVerifying || otpCode.length !== 6}
+                    className="inline-flex items-center justify-center gap-2 w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <span>
+                      {otpVerifying ? 'Verifying Code...' : 'Verify & Trust Device for 3 Days'}
+                    </span>
+                    {!otpVerifying && <ArrowRight className="w-4 h-4" />}
+                  </button>
+                </form>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={otpSending || otpCooldown > 0}
+                    onClick={() => void dispatchGoogleOtp(false)}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[40px] py-2 px-3 api-pill-btn text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-50 whitespace-nowrap"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${otpSending ? 'animate-spin' : ''}`} />
+                    <span>
+                      {otpSending
+                        ? 'Sending...'
+                        : otpCooldown > 0
+                          ? `Resend in ${otpCooldown}s`
+                          : 'Resend Code'}
+                    </span>
+                  </button>
+                  {!googleOtpEmailConfigured && (
+                    <button
+                      type="button"
+                      onClick={() => void recheckGoogleOtpStatus()}
+                      className="inline-flex items-center justify-center min-h-[40px] py-2 px-3 api-pill-btn text-xs font-semibold text-[#2563EB] dark:text-blue-300 whitespace-nowrap"
+                    >
+                      Retry Check
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void logout()}
+                  className="w-full min-h-[40px] py-2 px-4 api-pill-btn text-xs font-medium text-[#64748B] dark:text-slate-300 whitespace-nowrap"
+                >
+                  Sign Out &amp; Use Another Account
+                </button>
+              </div>
+            )}
+
             {/* Pending Staff Invitation Claim */}
-            {firebaseUser && pendingInvitation && (
+            {firebaseUser && !googleOtpRequired && !googleOtpChecking && pendingInvitation && (
               <div className="space-y-4">
                 <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60">
                   <p className="text-sm font-semibold text-[#2563EB] dark:text-blue-200">
@@ -385,7 +612,7 @@ export function LoginPage() {
             )}
 
             {/* Suspended Account Guard */}
-            {firebaseUser && userProfile?.accountStatus === 'suspended' && (
+            {firebaseUser && !googleOtpRequired && !googleOtpChecking && userProfile?.accountStatus === 'suspended' && (
               <div className="space-y-4">
                 <div className="p-4 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex items-start gap-3">
                   <ShieldAlert className="w-5 h-5 text-[#DC2626] dark:text-red-400 shrink-0 mt-0.5" />
@@ -411,6 +638,8 @@ export function LoginPage() {
 
             {/* Signed-In User Without Active Workspace Profile */}
             {firebaseUser &&
+              !googleOtpRequired &&
+              !googleOtpChecking &&
               !pendingInvitation &&
               userProfile?.accountStatus !== 'suspended' &&
               (!userProfile || !userRole) && (

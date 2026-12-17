@@ -1,31 +1,152 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Building2, Mail, MailCheck } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowLeft,
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Lock,
+  Mail,
+  MailCheck,
+  RefreshCw,
+} from 'lucide-react';
 import supermarketPosBackdrop from '../assets/images/supermarket_pos_warehouse_1796215878412.jpg';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import {
+  confirmPasswordResetOtp,
+  OtpApiError,
+  sendPasswordResetOtp,
+} from '../lib/otpAuthClient';
 
 export function ForgotPasswordPage() {
   const { requestPasswordReset } = useAuth();
   const { notify } = useToast();
+
+  const [step, setStep] = useState<'request' | 'verify' | 'done' | 'fallback_link'>('request');
   const [email, setEmail] = useState('');
-  const [sent, setSent] = useState(false);
+  const [maskedEmail, setMaskedEmail] = useState('');
+  const [challengeToken, setChallengeToken] = useState<string | undefined>(undefined);
+  const [code, setCode] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [fallbackAvailable, setFallbackAvailable] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const [backdropFailed, setBackdropFailed] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = window.setInterval(() => {
+      setCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [cooldown]);
+
+  const handleRequestOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setSubmitting(true);
+    setErrorMessage('');
+    try {
+      const res = await sendPasswordResetOtp(email);
+      setChallengeToken(res.challengeToken);
+      setMaskedEmail(res.maskedEmail || email.trim());
+      setCooldown(res.cooldownSeconds || 60);
+      setStep('verify');
+      notify(
+        'success',
+        'Reset Code Sent',
+        `Check ${res.maskedEmail || email.trim()} for your 6-digit reset code.`
+      );
+    } catch (err) {
+      if (err instanceof OtpApiError) {
+        if (err.code === 'otp_cooldown') {
+          setCooldown(err.retryAfterSeconds || 60);
+          setStep('verify');
+          return;
+        }
+        if (
+          err.code === 'email_provider_not_configured' ||
+          err.code === 'firebase_auth_admin_required'
+        ) {
+          setFallbackAvailable(true);
+        }
+      }
+      const message =
+        err instanceof Error ? err.message : 'Could not send verification code.';
+      setErrorMessage(message);
+      notify('error', 'Reset Request Failed', message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleConfirmReset = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage('');
+    if (code.trim().length !== 6) {
+      setErrorMessage('Enter the 6-digit verification code sent to your email.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setErrorMessage('New password must be at least 8 characters long.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErrorMessage('Passwords do not match.');
+      return;
+    }
+
     setSubmitting(true);
     try {
+      await confirmPasswordResetOtp({
+        email,
+        code: code.trim(),
+        newPassword,
+        challengeToken,
+      });
+      setStep('done');
+      notify(
+        'success',
+        'Password Reset Complete',
+        'You can now sign in with your new password.'
+      );
+    } catch (err) {
+      if (err instanceof OtpApiError && err.code === 'firebase_auth_admin_required') {
+        setFallbackAvailable(true);
+      }
+      const message =
+        err instanceof Error ? err.message : 'Could not reset password.';
+      setErrorMessage(message);
+      notify('error', 'Password Reset Failed', message);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleFirebaseResetLinkFallback = async () => {
+    if (!email.trim()) {
+      setErrorMessage('Enter your email address first.');
+      return;
+    }
+    setSubmitting(true);
+    setErrorMessage('');
+    try {
       await requestPasswordReset(email);
-      setSent(true);
+      setStep('fallback_link');
       notify('success', 'Reset Link Sent', 'Check your inbox for password reset instructions.');
     } catch (err) {
-      notify(
-        'error',
-        'Reset Request Failed',
-        err instanceof Error ? err.message : 'Could not send password reset email.'
-      );
+      const message =
+        err instanceof Error ? err.message : 'Could not send Firebase reset link.';
+      setErrorMessage(message);
+      notify('error', 'Reset Failed', message);
     } finally {
       setSubmitting(false);
     }
@@ -57,26 +178,45 @@ export function ForgotPasswordPage() {
             <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center">
               <Building2 className="w-3.5 h-3.5 enterprise-swing" />
             </span>
-            <span>POINT OF SALE</span>
+            <span>SkymaxPOS</span>
           </div>
         </div>
 
         <h1 className="text-xl font-bold text-[#172033] dark:text-white tracking-tight">
-          Reset Account Password
+          {step === 'done' ? 'Password Updated' : 'Reset Account Password'}
         </h1>
         <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1.5 mb-5 leading-relaxed">
-          Enter your registered staff email address to receive a Firebase password reset link.
+          {step === 'request'
+            ? 'Enter your registered email address to receive a 6-digit OTP verification code.'
+            : step === 'verify'
+              ? `Enter the 6-digit code sent to ${maskedEmail || email} and choose a new password.`
+              : step === 'done'
+                ? 'Your account password has been updated securely.'
+                : 'A standard password reset link has been emailed to your inbox.'}
         </p>
 
-        {sent ? (
-          <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 flex items-start gap-3">
-            <MailCheck className="w-5 h-5 text-[#0D9488] dark:text-teal-400 shrink-0 mt-0.5 enterprise-swing" />
-            <div className="text-xs text-[#172033] dark:text-slate-200 leading-relaxed">
-              Password reset instructions have been dispatched to <strong>{email}</strong>.
+        {errorMessage && (
+          <div className="mb-4 p-3.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex items-start gap-2.5">
+            <AlertCircle className="w-4 h-4 text-[#DC2626] dark:text-red-400 shrink-0 mt-0.5" />
+            <div className="text-xs text-red-800 dark:text-red-200 leading-relaxed space-y-2">
+              <p>{errorMessage}</p>
+              {fallbackAvailable && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleFirebaseResetLinkFallback()}
+                  className="inline-flex items-center gap-1.5 font-semibold text-[#2563EB] dark:text-blue-300 hover:underline"
+                >
+                  <span>Send Firebase reset link instead</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
-        ) : (
-          <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        )}
+
+        {step === 'request' && (
+          <form onSubmit={(e) => void handleRequestOtp(e)} className="space-y-4">
             <div>
               <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1.5">
                 Email Address
@@ -89,18 +229,174 @@ export function ForgotPasswordPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="staff@company.com"
-                  className="w-full min-h-[40px] pl-10 pr-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+                  className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
                 />
               </div>
             </div>
             <button
               type="submit"
               disabled={submitting}
-              className="w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center justify-center gap-2 w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
             >
-              {submitting ? 'Sending Reset Link...' : 'Send Password Reset Email'}
+              <span>{submitting ? 'Sending Reset Code...' : 'Send 6-Digit Reset Code'}</span>
+              {!submitting && <ArrowRight className="w-4 h-4" />}
             </button>
           </form>
+        )}
+
+        {step === 'verify' && (
+          <form onSubmit={(e) => void handleConfirmReset(e)} className="space-y-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                6-Digit Verification Code
+              </label>
+              <div className="relative">
+                <KeyRound className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  required
+                  autoFocus
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                  placeholder="000000"
+                  className="w-full min-h-[44px] pl-10 pr-3.5 py-2 text-base font-mono font-bold tracking-[0.35em] border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 placeholder:tracking-[0.25em] focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                New Password{' '}
+                <span className="font-normal text-[#64748B] dark:text-slate-400">
+                  (min. 8 characters)
+                </span>
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type={showNewPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full min-h-[42px] pl-10 pr-10 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((p) => !p)}
+                  aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#64748B] dark:text-slate-400"
+                >
+                  {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                Confirm New Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter new password"
+                  className={`w-full min-h-[42px] pl-10 pr-10 py-2 text-sm border rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none ${
+                    confirmPassword.length > 0 && newPassword !== confirmPassword
+                      ? 'border-[#DC2626] dark:border-red-500'
+                      : confirmPassword.length > 0 && newPassword === confirmPassword
+                        ? 'border-[#16A34A] dark:border-emerald-400'
+                        : 'border-[#E2E8F0] dark:border-slate-700 focus:border-[#2563EB]'
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((p) => !p)}
+                  aria-label={showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#64748B] dark:text-slate-400"
+                >
+                  {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting || code.length !== 6}
+              className="inline-flex items-center justify-center gap-2 w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
+            >
+              <span>{submitting ? 'Updating Password...' : 'Verify Code & Reset Password'}</span>
+              {!submitting && <ArrowRight className="w-4 h-4" />}
+            </button>
+
+            <div className="flex items-center justify-between pt-1">
+              <button
+                type="button"
+                disabled={submitting || cooldown > 0}
+                onClick={() => void handleRequestOtp()}
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline disabled:opacity-50"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>{cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend Code'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep('request');
+                  setCode('');
+                  setErrorMessage('');
+                }}
+                className="text-xs font-medium text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white"
+              >
+                Change Email
+              </button>
+            </div>
+          </form>
+        )}
+
+        {step === 'done' && (
+          <div className="space-y-4">
+            <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-start gap-3">
+              <CheckCircle2 className="w-5 h-5 text-[#16A34A] dark:text-emerald-400 shrink-0 mt-0.5" />
+              <div className="text-xs text-[#172033] dark:text-slate-200 leading-relaxed">
+                Password updated for <strong>{email}</strong>. Sign in using your new password.
+              </div>
+            </div>
+            <Link
+              to="/login"
+              className="inline-flex items-center justify-center gap-2 w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors whitespace-nowrap"
+            >
+              <span>Continue to Sign In</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        )}
+
+        {step === 'fallback_link' && (
+          <div className="space-y-4">
+            <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 flex items-start gap-3">
+              <MailCheck className="w-5 h-5 text-[#0D9488] dark:text-teal-400 shrink-0 mt-0.5 enterprise-swing" />
+              <div className="text-xs text-[#172033] dark:text-slate-200 leading-relaxed">
+                Password reset instructions have been dispatched to <strong>{email}</strong>.
+              </div>
+            </div>
+            <Link
+              to="/login"
+              className="inline-flex items-center justify-center gap-2 w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors whitespace-nowrap"
+            >
+              <span>Back to Sign In</span>
+            </Link>
+          </div>
         )}
       </div>
     </div>

@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict';
+import {
+  buildGoogleOtpEmail,
+  buildPasswordResetOtpEmail,
+  escapeHtml,
+  isEmailProviderConfigured,
+} from '../server/lib/mailer.ts';
+import {
+  clearOtpChallenge,
+  createTrustProof,
+  generateSixDigitOtp,
+  grantTrustedDevice,
+  hashOtpCode,
+  isTrustedDeviceActive,
+  issueOtpChallenge,
+  maskEmailAddress,
+  OTP_MAX_ATTEMPTS,
+  OTP_RESEND_COOLDOWN_MS,
+  OTP_TTL_MS,
+  TRUSTED_DEVICE_TTL_MS,
+  verifyOtpChallenge,
+  verifyOtpHash,
+  verifyTrustProof,
+} from '../server/lib/otpService.ts';
+
+async function runTests() {
+  // 1. OTP format & timing-safe HMAC verification
+  const code = generateSixDigitOtp();
+  assert.match(code, /^\d{6}$/, 'OTP must be a 6-digit string');
+  const hash = hashOtpCode(code, 'salt_123');
+  assert.notEqual(hash, code, 'Stored OTP hash must not equal plaintext code');
+  assert.equal(verifyOtpHash(code, 'salt_123', hash), true);
+  assert.equal(verifyOtpHash('000000', 'salt_123', hash), false);
+  assert.equal(verifyOtpHash(code, 'other_salt', hash), false);
+
+  // 2. Cooldown enforcement, verification & single-use replay rejection
+  const t0 = 1_700_000_000_000;
+  const uid = `test_uid_${Date.now()}`;
+  const issued = await issueOtpChallenge({
+    scope: 'google_auth',
+    subjectKey: uid,
+    email: 'cashier@example.com',
+    nowMs: t0,
+  });
+  assert.equal(issued.allowed, true);
+  if (!issued.allowed) throw new Error('Expected OTP issue to succeed');
+
+  const tooSoon = await issueOtpChallenge({
+    scope: 'google_auth',
+    subjectKey: uid,
+    email: 'cashier@example.com',
+    nowMs: t0 + 10_000,
+  });
+  assert.equal(tooSoon.allowed, false, 'Immediate resend should hit cooldown');
+  if (tooSoon.allowed) throw new Error('Expected cooldown rejection');
+  assert.ok(tooSoon.retryAfterSeconds >= 49);
+
+  // Clear challenge simulates email delivery failure cleanup
+  await clearOtpChallenge('google_auth', uid);
+  const afterClear = await issueOtpChallenge({
+    scope: 'google_auth',
+    subjectKey: uid,
+    email: 'cashier@example.com',
+    nowMs: t0 + 11_000,
+  });
+  assert.equal(afterClear.allowed, true, 'Cleared challenge allows immediate retry');
+  if (!afterClear.allowed) throw new Error('Expected OTP reissue after clear');
+
+  // Wrong code reduces remaining attempts & locks after 5 attempts
+  for (let i = 1; i <= OTP_MAX_ATTEMPTS; i++) {
+    const wrong = await verifyOtpChallenge({
+      scope: 'google_auth',
+      subjectKey: uid,
+      code: '999999',
+      challengeToken: afterClear.challengeToken,
+      nowMs: t0 + 15_000 + i,
+    });
+    assert.equal(wrong.ok, false);
+    if (wrong.ok) throw new Error('Wrong code must fail');
+    assert.equal(wrong.attemptsRemaining, OTP_MAX_ATTEMPTS - i);
+  }
+
+  const lockedOut = await verifyOtpChallenge({
+    scope: 'google_auth',
+    subjectKey: uid,
+    code: afterClear.code,
+    challengeToken: afterClear.challengeToken,
+    nowMs: t0 + 25_000,
+  });
+  assert.equal(lockedOut.ok, false);
+  if (!lockedOut.ok) {
+    assert.equal(lockedOut.code, 'too_many_attempts');
+  }
+
+  // Expiry enforcement
+  const expiredIssued = await issueOtpChallenge({
+    scope: 'password_reset',
+    subjectKey: 'reset@example.com',
+    email: 'reset@example.com',
+    nowMs: t0 + OTP_RESEND_COOLDOWN_MS + 1000,
+  });
+  assert.equal(expiredIssued.allowed, true);
+  if (!expiredIssued.allowed) throw new Error('Expected reset OTP issue');
+
+  const afterExpiry = await verifyOtpChallenge({
+    scope: 'password_reset',
+    subjectKey: 'reset@example.com',
+    code: expiredIssued.code,
+    challengeToken: expiredIssued.challengeToken,
+    nowMs: t0 + OTP_RESEND_COOLDOWN_MS + OTP_TTL_MS + 2000,
+  });
+  assert.equal(afterExpiry.ok, false);
+  if (!afterExpiry.ok) {
+    assert.equal(afterExpiry.code, 'challenge_expired');
+  }
+
+  // Valid password reset verification + replay protection
+  const validReset = await issueOtpChallenge({
+    scope: 'password_reset',
+    subjectKey: 'valid-reset@example.com',
+    email: 'valid-reset@example.com',
+    nowMs: t0,
+  });
+  assert.equal(validReset.allowed, true);
+  if (!validReset.allowed) throw new Error('Expected reset OTP issue');
+
+  const firstVerify = await verifyOtpChallenge({
+    scope: 'password_reset',
+    subjectKey: 'valid-reset@example.com',
+    code: validReset.code,
+    challengeToken: validReset.challengeToken,
+    nowMs: t0 + 5_000,
+  });
+  assert.equal(firstVerify.ok, true);
+
+  const replayVerify = await verifyOtpChallenge({
+    scope: 'password_reset',
+    subjectKey: 'valid-reset@example.com',
+    code: validReset.code,
+    challengeToken: validReset.challengeToken,
+    nowMs: t0 + 6_000,
+  });
+  assert.equal(replayVerify.ok, false, 'Consumed OTP code/token must not replay');
+
+  // 3. 3-day trusted device proof & TTL checks
+  assert.equal(TRUSTED_DEVICE_TTL_MS, 3 * 24 * 60 * 60 * 1000);
+  const deviceId = 'dev_test_station_01';
+  const trustGrant = await grantTrustedDevice({
+    uid: 'user_google_1',
+    deviceId,
+    nowMs: t0,
+  });
+  assert.equal(trustGrant.trustedUntil, t0 + TRUSTED_DEVICE_TTL_MS);
+
+  const verifiedNow = verifyTrustProof(trustGrant.trustProof, 'user_google_1', deviceId, t0 + 1000);
+  assert.equal(verifiedNow.valid, true);
+
+  const verifiedDay2 = verifyTrustProof(
+    trustGrant.trustProof,
+    'user_google_1',
+    deviceId,
+    t0 + 2 * 24 * 60 * 60 * 1000
+  );
+  assert.equal(verifiedDay2.valid, true);
+
+  const expiredDay3 = verifyTrustProof(
+    trustGrant.trustProof,
+    'user_google_1',
+    deviceId,
+    t0 + TRUSTED_DEVICE_TTL_MS + 1
+  );
+  assert.equal(expiredDay3.valid, false, 'Trusted device proof must expire after 3 days');
+
+  const wrongUser = verifyTrustProof(trustGrant.trustProof, 'other_user', deviceId, t0 + 1000);
+  assert.equal(wrongUser.valid, false, 'Trust proof must not validate for another user');
+
+  const wrongDevice = verifyTrustProof(trustGrant.trustProof, 'user_google_1', 'other_device', t0 + 1000);
+  assert.equal(wrongDevice.valid, false, 'Trust proof must not validate for another device');
+
+  const activeCheck = await isTrustedDeviceActive({
+    uid: 'user_google_1',
+    deviceId,
+    trustProof: trustGrant.trustProof,
+    nowMs: t0 + 60_000,
+  });
+  assert.equal(activeCheck.trusted, true);
+
+  const expiredCheck = await isTrustedDeviceActive({
+    uid: 'user_google_1',
+    deviceId,
+    trustProof: trustGrant.trustProof,
+    nowMs: t0 + TRUSTED_DEVICE_TTL_MS + 500,
+  });
+  assert.equal(expiredCheck.trusted, false);
+
+  // Proof-only verification still works on stateless/restarted servers
+  const standaloneProof = createTrustProof({
+    uid: 'stateless_uid',
+    deviceId: 'dev_stateless_123',
+    issuedAtMs: t0,
+  });
+  const statelessActive = await isTrustedDeviceActive({
+    uid: 'stateless_uid',
+    deviceId: 'dev_stateless_123',
+    trustProof: standaloneProof.token,
+    nowMs: t0 + 1000,
+  });
+  assert.equal(statelessActive.trusted, true);
+
+  // 4. Email provider configuration & HTML escaping checks
+  const prevSmtpUser = process.env.SMTP_USER;
+  const prevSmtpPass = process.env.SMTP_PASS;
+  const prevResend = process.env.RESEND_API_KEY;
+  try {
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASS;
+    delete process.env.RESEND_API_KEY;
+    assert.equal(isEmailProviderConfigured(), false);
+
+    process.env.SMTP_USER = 'owner@gmail.com';
+    process.env.SMTP_PASS = 'abcd efgh ijkl mnop';
+    assert.equal(isEmailProviderConfigured(), true);
+  } finally {
+    if (prevSmtpUser === undefined) delete process.env.SMTP_USER;
+    else process.env.SMTP_USER = prevSmtpUser;
+    if (prevSmtpPass === undefined) delete process.env.SMTP_PASS;
+    else process.env.SMTP_PASS = prevSmtpPass;
+    if (prevResend === undefined) delete process.env.RESEND_API_KEY;
+    else process.env.RESEND_API_KEY = prevResend;
+  }
+
+  assert.equal(maskEmailAddress('kwame.mensah@gmail.com'), 'kw***h@gmail.com');
+  assert.equal(escapeHtml('<script>alert("x")</script>'), '&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;');
+
+  const googleEmail = buildGoogleOtpEmail({
+    recipientEmail: 'user+<tag>@gmail.com',
+    code: '482910',
+    expiresInMinutes: 10,
+    purpose: 'signin',
+  });
+  assert.ok(googleEmail.subject.includes('482910'));
+  assert.ok(googleEmail.html.includes('user+&lt;tag&gt;@gmail.com'));
+  assert.ok(googleEmail.html.includes('3 days'));
+
+  const resetEmail = buildPasswordResetOtpEmail({
+    recipientEmail: 'staff@company.com',
+    code: '739104',
+    expiresInMinutes: 10,
+  });
+  assert.ok(resetEmail.subject.includes('739104'));
+  assert.ok(resetEmail.html.includes('staff@company.com'));
+
+  console.log('All OTP auth & 3-day trusted device tests passed.');
+}
+
+void runTests().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

@@ -351,4 +351,33 @@ export const TerminalHeartbeatSchema = z.object({
   queuedCount: z.number().int().min(0).max(10000).default(0),
 });
 
+const DEVICE_ID_REGEX = /^[a-zA-Z0-9_.\-]{8,128}$/;
+
+export const GoogleOtpStatusSchema = z.object({
+  deviceId: z.string().trim().regex(DEVICE_ID_REGEX, 'Invalid device identifier.'),
+  trustProof: z.string().trim().max(1024).optional(),
+});
+
+export const GoogleOtpSendSchema = z.object({
+  deviceId: z.string().trim().regex(DEVICE_ID_REGEX, 'Invalid device identifier.'),
+  purpose: z.enum(['signin', 'signup']).default('signin'),
+});
+
+export const GoogleOtpVerifySchema = z.object({
+  deviceId: z.string().trim().regex(DEVICE_ID_REGEX, 'Invalid device identifier.'),
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit verification code.'),
+  challengeToken: z.string().trim().max(1024).optional(),
+  trustDevice: z.boolean().optional().default(true),
+});
+
+export const PasswordResetOtpSendSchema = z.object({
+  email: z.string().trim().email().max(160),
+});
+
+export const PasswordResetOtpConfirmSchema = z.object({
+  email: z.string().trim().email().max(160),
+  code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit verification code.'),
+  newPassword: z.string().min(8, 'Password must be at least 8 characters.').max(128),
+  challengeToken: z.string().trim().max(1024).optional(),
+});
 
