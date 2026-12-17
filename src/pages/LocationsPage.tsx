@@ -35,7 +35,7 @@ import {
   isWarehouseLocationType,
   PRESET_LOCATION_TYPES,
 } from '../lib/multiLocationInventory';
-import { roundStockQty } from '../lib/inventoryEngineMath';
+import { normalizeProduct, roundStockQty } from '../lib/inventoryEngineMath';
 import {
   addCustomLocationType,
   adjustLocationInventory,
@@ -289,19 +289,26 @@ export default function LocationsPage() {
       .filter((li) => li.locationId === selectedLocation.locationId)
       .map((li) => {
         const prod = productsById.get(li.productId);
-        const qty = roundStockQty(Number(li.quantityOnHand || 0), 4);
-        const avail = roundStockQty(Number(li.availableQuantity ?? qty), 4);
-        const reserved = roundStockQty(Number(li.reservedQuantity || 0), 4);
-        const inTransit = roundStockQty(Number(li.inTransitQuantity || 0), 4);
-        const damaged = roundStockQty(Number(li.damagedQuantity || 0), 4);
-        const reorder = Number(li.reorderLevel ?? prod?.minimumStock ?? 0);
+        const isTracked = prod ? normalizeProduct(prod).trackInventory : true;
+        const qty = isTracked ? roundStockQty(Number(li.quantityOnHand || 0), 4) : 0;
+        const avail = isTracked ? roundStockQty(Number(li.availableQuantity ?? qty), 4) : 0;
+        const reserved = isTracked ? roundStockQty(Number(li.reservedQuantity || 0), 4) : 0;
+        const inTransit = isTracked ? roundStockQty(Number(li.inTransitQuantity || 0), 4) : 0;
+        const damaged = isTracked ? roundStockQty(Number(li.damagedQuantity || 0), 4) : 0;
+        const reorder = isTracked ? Number(li.reorderLevel ?? prod?.minimumStock ?? 0) : 0;
         const cost = Number(li.costPriceMinor ?? prod?.costPriceMinor ?? 0);
-        const valueMinor = Math.max(0, Math.round(qty * cost));
-        const health: 'healthy' | 'low' | 'out' =
-          qty <= 0 ? 'out' : reorder > 0 && qty <= reorder ? 'low' : 'healthy';
+        const valueMinor = isTracked ? Math.max(0, Math.round(qty * cost)) : 0;
+        const health: 'healthy' | 'low' | 'out' | 'untracked' = !isTracked
+          ? 'untracked'
+          : qty <= 0
+            ? 'out'
+            : reorder > 0 && qty <= reorder
+              ? 'low'
+              : 'healthy';
 
         return {
           ...li,
+          isTracked,
           productName: prod?.name || li.productId,
           sku: prod?.sku || li.sku || '—',
           baseUnit: prod?.baseUnit || prod?.unit || 'PCS',
@@ -966,40 +973,48 @@ export default function LocationsPage() {
                           <td className="py-2.5 px-3">
                             <StatusBadge
                               tone={
-                                row.health === 'out'
-                                  ? 'danger'
-                                  : row.health === 'low'
-                                    ? 'warning'
-                                    : 'success'
+                                row.health === 'untracked'
+                                  ? 'neutral'
+                                  : row.health === 'out'
+                                    ? 'danger'
+                                    : row.health === 'low'
+                                      ? 'warning'
+                                      : 'success'
                               }
                             >
-                              {row.health === 'out'
-                                ? 'Out of Stock'
-                                : row.health === 'low'
-                                  ? `Low (≤ ${row.reorder})`
-                                  : 'Healthy'}
+                              {row.health === 'untracked'
+                                ? 'Untracked'
+                                : row.health === 'out'
+                                  ? 'Out of Stock'
+                                  : row.health === 'low'
+                                    ? `Low (≤ ${row.reorder})`
+                                    : 'Healthy'}
                             </StatusBadge>
                           </td>
                           {canAdjust && (
                             <td className="py-2.5 px-4 text-right">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setAdjustTarget({
-                                    productId: row.productId,
-                                    productName: row.productName,
-                                    sku: row.sku,
-                                    currentQty: row.qty,
-                                    baseUnit: row.baseUnit,
-                                  });
-                                  setAdjustMode('add');
-                                  setAdjustQty('1');
-                                  setAdjustReason('');
-                                }}
-                                className="px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:border-blue-500 text-[11px] font-semibold"
-                              >
-                                Adjust
-                              </button>
+                              {row.isTracked ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAdjustTarget({
+                                      productId: row.productId,
+                                      productName: row.productName,
+                                      sku: row.sku,
+                                      currentQty: row.qty,
+                                      baseUnit: row.baseUnit,
+                                    });
+                                    setAdjustMode('add');
+                                    setAdjustQty('1');
+                                    setAdjustReason('');
+                                  }}
+                                  className="px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:border-blue-500 text-[11px] font-semibold"
+                                >
+                                  Adjust
+                                </button>
+                              ) : (
+                                <span className="text-[11px] text-slate-400">—</span>
+                              )}
                             </td>
                           )}
                         </tr>

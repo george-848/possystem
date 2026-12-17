@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { convertToBaseQty } from '../src/lib/inventoryEngineMath.ts';
+import { computeBranchLowStockAlerts } from '../src/lib/inventoryAlerts.ts';
+import { buildOwnerDailyDigest } from '../src/lib/ownerDigest.ts';
 import {
   buildBranchConsolidatedReport,
   buildInterLocationTransferReport,
@@ -10,6 +12,7 @@ import {
   canUserAccessLocation,
   computeConsolidatedBranchStock,
   computeInTransitRows,
+  computeLocationMetrics,
   generateLocationCode,
   hasLocationPermission,
   validateTransferRequest,
@@ -770,6 +773,117 @@ function runMultiLocationInventoryTests() {
   assert.equal(perfRows[0].locationId, 'loc_acc_wh');
   assert.equal(perfRows[0].stockValueMinor, 240 * 500);
   assert.equal(perfRows[0].movementCount, 1);
+
+  // 9. Untracked products & services must NEVER generate inventory alerts or out-of-stock statuses
+  const untrackedSellable: Product = {
+    productId: 'prod_untracked_item',
+    organizationId: 'org_abc',
+    name: 'Custom Gift Wrap',
+    sku: 'WRAP-01',
+    itemType: 'sellable',
+    trackInventory: false,
+    canSell: true,
+    costPriceMinor: 100,
+    sellingPriceMinor: 500,
+    taxCategory: 'standard',
+    minimumStock: 25,
+    status: 'active',
+  };
+  const serviceItem: Product = {
+    productId: 'prod_delivery_svc',
+    organizationId: 'org_abc',
+    name: 'Express Delivery Fee',
+    sku: 'SVC-DEL',
+    itemType: 'service',
+    trackInventory: false,
+    canSell: true,
+    costPriceMinor: 0,
+    sellingPriceMinor: 2500,
+    taxCategory: 'exempt',
+    minimumStock: 10,
+    status: 'active',
+  };
+
+  const untrackedBranchInv: BranchInventory[] = [
+    {
+      inventoryId: 'br_accra_prod_untracked_item',
+      organizationId: 'org_abc',
+      branchId: 'br_accra',
+      productId: 'prod_untracked_item',
+      quantityAvailable: 0,
+      reorderLevel: 25,
+      costPriceMinor: 100,
+      sellingPriceMinor: 500,
+    },
+    {
+      inventoryId: 'br_accra_prod_delivery_svc',
+      organizationId: 'org_abc',
+      branchId: 'br_accra',
+      productId: 'prod_delivery_svc',
+      quantityAvailable: 0,
+      reorderLevel: 10,
+      costPriceMinor: 0,
+      sellingPriceMinor: 2500,
+    },
+  ];
+
+  const untrackedLocInv: LocationInventory[] = [
+    {
+      locationInventoryId: 'loc_acc_ret_prod_untracked_item',
+      organizationId: 'org_abc',
+      branchId: 'br_accra',
+      locationId: 'loc_acc_ret',
+      productId: 'prod_untracked_item',
+      quantityOnHand: 0,
+      reservedQuantity: 0,
+      availableQuantity: 0,
+      damagedQuantity: 0,
+      inTransitQuantity: 0,
+      expiredQuantity: 0,
+      reorderLevel: 25,
+      costPriceMinor: 100,
+      sellingPriceMinor: 500,
+    },
+  ];
+
+  const alertsForUntracked = computeBranchLowStockAlerts({
+    products: [untrackedSellable, serviceItem],
+    branchInventory: untrackedBranchInv,
+    branches,
+  });
+  assert.equal(alertsForUntracked.length, 0);
+
+  const digestForUntracked = buildOwnerDailyDigest({
+    organizationName: org1.businessName,
+    branchName: 'All Branches',
+    currencySymbol: org1.currencySymbol,
+    sales: [],
+    expenses: [],
+    refunds: [],
+    branchInventory: untrackedBranchInv,
+    products: [untrackedSellable, serviceItem],
+    cashSessions: [],
+  });
+  assert.equal(digestForUntracked.lowStockCount, 0);
+  assert.equal(digestForUntracked.outOfStockCount, 0);
+
+  const locMetricsForUntracked = computeLocationMetrics({
+    location: accraRetail,
+    branches,
+    products: [untrackedSellable, serviceItem],
+    locationInventory: untrackedLocInv,
+  });
+  assert.equal(locMetricsForUntracked.lowStockCount, 0);
+  assert.equal(locMetricsForUntracked.outOfStockCount, 0);
+
+  const locStockRowsForUntracked = buildLocationStockReport({
+    locations: [accraRetail],
+    branches,
+    products: [untrackedSellable],
+    locationInventory: untrackedLocInv,
+  });
+  assert.equal(locStockRowsForUntracked.length, 1);
+  assert.equal(locStockRowsForUntracked[0].stockStatus, 'untracked');
 
   console.log('ALL MULTI-LOCATION INVENTORY TESTS PASSED');
 }

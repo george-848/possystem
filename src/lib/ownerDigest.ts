@@ -1,4 +1,5 @@
 import { formatMoney, getDateKey, timestampToDate } from './money';
+import { normalizeProduct } from './inventoryEngineMath';
 import type { OperationalAnomaly } from './anomalyDetector';
 import type { BranchInventory, CashSession, Expense, Product, Refund, Sale } from '../types/pos';
 
@@ -76,7 +77,11 @@ export function buildOwnerDailyDigest(params: {
     )
     .reduce((s, c) => s + (c.differenceMinor || 0), 0);
 
-  const activeProdIds = new Set(params.products.filter((p) => p.status === 'active').map((p) => p.productId));
+  const activeProdIds = new Set(
+    params.products
+      .filter((p) => p.status === 'active' && normalizeProduct(p).trackInventory)
+      .map((p) => p.productId)
+  );
   let lowStockCount = 0;
   let outOfStockCount = 0;
   for (const inv of params.branchInventory) {

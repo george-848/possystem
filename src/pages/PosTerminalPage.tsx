@@ -2638,7 +2638,9 @@ export function PosTerminalPage() {
                       }`}
                     >
                       {!avail.trackStock
-                        ? 'Service'
+                        ? norm.itemType === 'service'
+                          ? 'Service'
+                          : 'Untracked'
                         : avail.hasRecord
                           ? `${avail.availableBaseQty} ${norm.baseUnit}`
                           : '0'}
@@ -2752,7 +2754,9 @@ export function PosTerminalPage() {
                       }`}
                     >
                       {!avail.trackStock
-                        ? 'Service'
+                        ? norm.itemType === 'service'
+                          ? 'Service'
+                          : 'Untracked'
                         : avail.hasRecord
                           ? `${avail.availableBaseQty} ${norm.baseUnit}`
                           : 'Unstocked'}

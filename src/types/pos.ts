@@ -1237,6 +1237,7 @@ export interface StorefrontCatalogItem {
   categoryName?: string;
   sellingPriceMinor: number;
   availableQty: number;
+  trackInventory?: boolean;
 }
 
 export interface StorefrontConfig {

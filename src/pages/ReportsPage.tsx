@@ -433,7 +433,7 @@ export default function ReportsPage() {
     return branchInventory.filter((inv) => {
       if (branchFilter !== 'all' && inv.branchId !== branchFilter) return false;
       const prod = productMap.get(inv.productId);
-      if (!prod) return false;
+      if (!prod || !normalizeProduct(prod).trackInventory) return false;
       if (categoryFilter !== 'all' && prod.categoryId !== categoryFilter) return false;
       if (statusFilter === 'healthy_completed' && inv.quantityAvailable <= inv.reorderLevel) {
         return false;
@@ -3258,11 +3258,12 @@ export default function ReportsPage() {
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-xs">
                   {filteredInventory.slice(0, 120).map((inv) => {
                     const prod = productMap.get(inv.productId);
+                    const isTracked = prod ? normalizeProduct(prod).trackInventory : true;
                     const costVal = Math.max(0, inv.quantityAvailable) * inv.costPriceMinor;
                     const retailVal = Math.max(0, inv.quantityAvailable) * inv.sellingPriceMinor;
                     const profitVal = retailVal - costVal;
-                    const isOut = inv.quantityAvailable <= 0;
-                    const isLow = inv.quantityAvailable <= inv.reorderLevel;
+                    const isOut = isTracked && inv.quantityAvailable <= 0;
+                    const isLow = isTracked && inv.quantityAvailable <= inv.reorderLevel;
 
                     return (
                       <tr key={inv.inventoryId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
@@ -3277,19 +3278,21 @@ export default function ReportsPage() {
                           )}
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
-                          {inv.quantityAvailable} / {inv.reorderLevel}
+                          {isTracked ? `${inv.quantityAvailable} / ${inv.reorderLevel}` : 'Untracked'}
                         </td>
                         <td className="py-2.5 px-4">
                           <span
                             className={`font-semibold ${
-                              isOut
-                                ? 'text-rose-700 dark:text-rose-400'
-                                : isLow
-                                  ? 'text-amber-700 dark:text-amber-400'
-                                  : 'text-emerald-700 dark:text-emerald-400'
+                              !isTracked
+                                ? 'text-slate-600 dark:text-slate-300'
+                                : isOut
+                                  ? 'text-rose-700 dark:text-rose-400'
+                                  : isLow
+                                    ? 'text-amber-700 dark:text-amber-400'
+                                    : 'text-emerald-700 dark:text-emerald-400'
                             }`}
                           >
-                            {isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'Healthy'}
+                            {!isTracked ? 'Untracked' : isOut ? 'Out of Stock' : isLow ? 'Low Stock' : 'Healthy'}
                           </span>
                         </td>
                         <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">

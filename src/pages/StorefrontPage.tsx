@@ -14,6 +14,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
+import { normalizeProduct } from '../lib/inventoryEngineMath';
 import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
 import {
   buildStorefrontOrderWhatsAppMessage,
@@ -81,13 +82,15 @@ export default function StorefrontPage() {
       .filter((p) => isProductAvailableAtBranch(p, branchId))
       .map((p) => {
         const inv = invMap.get(p.productId);
+        const norm = normalizeProduct(p);
         return {
           productId: p.productId,
           name: p.name,
           sku: p.sku,
           categoryName: p.categoryId ? categoryMap.get(p.categoryId) : undefined,
           sellingPriceMinor: inv?.sellingPriceMinor ?? p.sellingPriceMinor,
-          availableQty: Math.max(0, inv?.quantityAvailable ?? 0),
+          availableQty: norm.trackInventory ? Math.max(0, inv?.quantityAvailable ?? 0) : 9999,
+          trackInventory: norm.trackInventory,
         };
       });
   };

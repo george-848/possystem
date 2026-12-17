@@ -11,7 +11,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
-import { roundStockQty } from '../lib/inventoryEngineMath';
+import { normalizeProduct, roundStockQty } from '../lib/inventoryEngineMath';
 import {
   buildLocationMigrationPlan,
   generateLocationCode,
@@ -516,6 +516,7 @@ export async function adjustLocationInventory(params: {
     let finalNewLocQty = 0;
     let finalReorder = params.reorderLevel ?? 5;
     let prevLocQty = 0;
+    let isTrackedProduct = true;
 
     await runTransaction(db, async (tx) => {
       const orgRef = doc(db, 'organizations', params.organizationId);
@@ -541,6 +542,7 @@ export async function adjustLocationInventory(params: {
 
       const allowNegative = Boolean(orgSnap.data().allowNegativeInventory);
       const prodData = prodSnap.exists() ? (prodSnap.data() as Product) : null;
+      isTrackedProduct = prodData ? normalizeProduct(prodData).trackInventory : true;
 
       prevLocQty = locInvSnap.exists()
         ? roundStockQty(Number(locInvSnap.data().quantityOnHand || 0))
@@ -700,7 +702,7 @@ export async function adjustLocationInventory(params: {
       );
     });
 
-    if (finalNewLocQty <= finalReorder) {
+    if (isTrackedProduct && finalNewLocQty <= finalReorder) {
       void createNotification({
         organizationId: params.organizationId,
         branchId: params.branchId,

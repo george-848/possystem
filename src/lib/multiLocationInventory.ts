@@ -13,7 +13,7 @@ import type {
   TransferType,
   UserProfile,
 } from '../types/pos';
-import { convertToBaseQty, roundStockQty } from './inventoryEngineMath';
+import { convertToBaseQty, normalizeProduct, roundStockQty } from './inventoryEngineMath';
 
 export interface PresetLocationTypeMeta {
   value: PresetLocationType;
@@ -568,22 +568,25 @@ export function computeLocationMetrics(params: {
   for (const row of rows) {
     distinctProductIds.add(row.productId);
     const prod = productById.get(row.productId);
+    const isTracked = prod ? normalizeProduct(prod).trackInventory : true;
     const qty = Number(row.quantityOnHand || 0);
     const cost = Number(row.costPriceMinor ?? prod?.costPriceMinor ?? 0);
     const sell = Number(row.sellingPriceMinor ?? prod?.sellingPriceMinor ?? 0);
     const reorder = Number(row.reorderLevel ?? prod?.minimumStock ?? 0);
 
-    totalOnHandQty = roundStockQty(totalOnHandQty + qty, 4);
-    totalDamagedQty = roundStockQty(totalDamagedQty + Number(row.damagedQuantity || 0), 4);
-    totalInTransitQty = roundStockQty(totalInTransitQty + Number(row.inTransitQuantity || 0), 4);
-    if (qty > 0) {
-      totalStockValueMinor += Math.round(qty * cost);
-      totalRetailValueMinor += Math.round(qty * sell);
-    }
-    if (qty <= 0) {
-      outOfStockCount += 1;
-    } else if (reorder > 0 && qty <= reorder) {
-      lowStockCount += 1;
+    if (isTracked) {
+      totalOnHandQty = roundStockQty(totalOnHandQty + qty, 4);
+      totalDamagedQty = roundStockQty(totalDamagedQty + Number(row.damagedQuantity || 0), 4);
+      totalInTransitQty = roundStockQty(totalInTransitQty + Number(row.inTransitQuantity || 0), 4);
+      if (qty > 0) {
+        totalStockValueMinor += Math.round(qty * cost);
+        totalRetailValueMinor += Math.round(qty * sell);
+      }
+      if (qty <= 0) {
+        outOfStockCount += 1;
+      } else if (reorder > 0 && qty <= reorder) {
+        lowStockCount += 1;
+      }
     }
   }
 
@@ -724,7 +727,7 @@ export interface LocationStockReportRow {
   costPriceMinor: number;
   sellingPriceMinor: number;
   stockValueMinor: number;
-  stockStatus: 'healthy' | 'low' | 'out';
+  stockStatus: 'healthy' | 'low' | 'out' | 'untracked';
 }
 
 export function buildLocationStockReport(params: {
@@ -753,12 +756,18 @@ export function buildLocationStockReport(params: {
       const loc = locMap.get(li.locationId);
       const branch = branchMap.get(li.branchId);
       const prod = prodMap.get(li.productId);
-      const qty = roundStockQty(Number(li.quantityOnHand || 0), 4);
-      const reorder = Number(li.reorderLevel ?? prod?.minimumStock ?? 0);
+      const isTracked = prod ? normalizeProduct(prod).trackInventory : true;
+      const qty = isTracked ? roundStockQty(Number(li.quantityOnHand || 0), 4) : 0;
+      const reorder = isTracked ? Number(li.reorderLevel ?? prod?.minimumStock ?? 0) : 0;
       const cost = Number(li.costPriceMinor ?? prod?.costPriceMinor ?? 0);
       const sell = Number(li.sellingPriceMinor ?? prod?.sellingPriceMinor ?? 0);
-      const stockStatus: 'healthy' | 'low' | 'out' =
-        qty <= 0 ? 'out' : reorder > 0 && qty <= reorder ? 'low' : 'healthy';
+      const stockStatus: 'healthy' | 'low' | 'out' | 'untracked' = !isTracked
+        ? 'untracked'
+        : qty <= 0
+          ? 'out'
+          : reorder > 0 && qty <= reorder
+            ? 'low'
+            : 'healthy';
 
       return {
         locationId: li.locationId,

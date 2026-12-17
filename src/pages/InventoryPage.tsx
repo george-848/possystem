@@ -1027,7 +1027,13 @@ export function InventoryPage() {
     ];
 
     const rows = currentBranchStock.map((row) => {
-      const status = row.isOut ? 'Out of Stock' : row.isLow ? 'Low Stock' : 'In Stock';
+      const status = !row.norm.trackInventory
+        ? 'Untracked'
+        : row.isOut
+          ? 'Out of Stock'
+          : row.isLow
+            ? 'Low Stock'
+            : 'In Stock';
       return [
         branchCode,
         branchName,
@@ -1037,8 +1043,8 @@ export function InventoryPage() {
         row.product.barcode || '',
         categoryMap.get(row.product.categoryId || '') || '',
         row.product.unit || 'pcs',
-        row.qty,
-        row.reorder,
+        row.norm.trackInventory ? row.qty : 'Untracked',
+        row.norm.trackInventory ? row.reorder : '—',
         status,
         (row.costMinor / 100).toFixed(2),
         (row.sellMinor / 100).toFixed(2),

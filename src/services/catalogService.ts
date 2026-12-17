@@ -16,6 +16,7 @@ import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { sanitizeOptionalImageUrl } from '../lib/url';
 import {
   getProductCapabilityDefaults,
+  normalizeProduct,
   normalizeProductNameKey,
   normalizeUomCode,
   roundStockQty,
@@ -904,6 +905,7 @@ export async function adjustBranchInventory(params: {
     let finalNewQty = 0;
     let finalReorder = params.reorderLevel ?? 5;
     let prevQty = 0;
+    let isTrackedProduct = true;
 
     await runTransaction(db, async (tx) => {
       const orgRef = doc(db, 'organizations', params.organizationId);
@@ -928,6 +930,7 @@ export async function adjustBranchInventory(params: {
         params.locationName?.trim() ||
         (locSnap.exists() ? String(locSnap.data()?.name || effectiveLocId) : undefined);
       const prodData = prodSnap.exists() ? (prodSnap.data() as Product) : null;
+      isTrackedProduct = prodData ? normalizeProduct(prodData).trackInventory : true;
 
       prevQty = invSnap.exists() ? roundStockQty(Number(invSnap.data().quantityAvailable || 0)) : 0;
       const locExists = locSnap.exists();
@@ -1088,7 +1091,7 @@ export async function adjustBranchInventory(params: {
       );
     });
 
-    if (finalNewQty <= finalReorder) {
+    if (isTrackedProduct && finalNewQty <= finalReorder) {
       void createNotification({
         organizationId: params.organizationId,
         branchId: params.branchId,
@@ -1273,6 +1276,7 @@ export async function bulkAdjustBranchInventory(params: {
             prevLocQty,
             newLocQty,
             locDelta,
+            isTracked: prodData ? normalizeProduct(prodData).trackInventory : true,
             sku: prodData?.sku || item.sku,
             finalReorder,
             costPriceMinor,
@@ -1382,7 +1386,7 @@ export async function bulkAdjustBranchInventory(params: {
           );
 
           chunkSummaries.push(`${row.item.sku || row.item.productName}: ${row.prevQty}->${row.newQty}`);
-          if (row.newQty <= row.finalReorder) {
+          if (row.isTracked && row.newQty <= row.finalReorder) {
             chunkLowAlerts.push({
               productName: row.item.productName,
               newQty: row.newQty,

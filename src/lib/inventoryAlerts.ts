@@ -1,4 +1,5 @@
 import { isProductAvailableAtBranch } from './barcode';
+import { normalizeProduct } from './inventoryEngineMath';
 import type { Branch, BranchInventory, Product } from '../types/pos';
 
 export type LowStockSeverity = 'out_of_stock' | 'critical' | 'at_threshold';
@@ -55,6 +56,7 @@ export function computeBranchLowStockAlerts(params: {
 
   for (const branch of activeBranches) {
     for (const product of products) {
+      if (!normalizeProduct(product).trackInventory) continue;
       if (!isProductAvailableAtBranch(product, branch.branchId)) continue;
 
       const inv = invByComposite.get(`${branch.branchId}__${product.productId}`);

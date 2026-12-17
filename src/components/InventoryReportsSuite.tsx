@@ -1335,7 +1335,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
       const rows = filtered.map((row) => {
         totalOnHand = roundStockQty(totalOnHand + Math.max(0, row.quantityOnHand), 4);
         totalValueMinor += row.stockValueMinor;
-        if (row.stockStatus !== 'healthy') alertCount += 1;
+        if (row.stockStatus === 'low' || row.stockStatus === 'out') alertCount += 1;
         return [
           row.branchName,
           `${row.locationCode} · ${row.locationName}`,
@@ -1349,11 +1349,13 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
           row.damagedQuantity,
           row.reorderLevel,
           formatMoney(row.stockValueMinor, currency),
-          row.stockStatus === 'out'
-            ? 'Out of Stock'
-            : row.stockStatus === 'low'
-              ? 'Low Stock'
-              : 'Healthy',
+          row.stockStatus === 'untracked'
+            ? 'Untracked'
+            : row.stockStatus === 'out'
+              ? 'Out of Stock'
+              : row.stockStatus === 'low'
+                ? 'Low Stock'
+                : 'Healthy',
         ];
       });
 

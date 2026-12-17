@@ -207,7 +207,8 @@ export default function PublicShopPage() {
     setCart((prev) => {
       const existing = prev[item.productId];
       const currentQty = existing ? existing.quantity : 0;
-      const maxQty = item.availableQty > 0 ? item.availableQty : 999;
+      const isTracked = item.trackInventory !== false;
+      const maxQty = isTracked ? (item.availableQty > 0 ? item.availableQty : 999) : 999;
       const nextQty = Math.min(maxQty, currentQty + delta);
       if (nextQty <= 0) {
         const clone = { ...prev };
@@ -463,7 +464,8 @@ export default function PublicShopPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
               {filteredCatalog.map((item) => {
                 const inCart = cart[item.productId]?.quantity || 0;
-                const outOfStock = item.availableQty <= 0;
+                const isTracked = item.trackInventory !== false;
+                const outOfStock = isTracked && item.availableQty <= 0;
                 return (
                   <div
                     key={item.productId}
@@ -472,12 +474,14 @@ export default function PublicShopPage() {
                     <div className="flex items-center justify-between gap-2">
                       <span
                         className={`text-[11px] font-mono font-semibold tabular-nums px-2.5 py-0.5 rounded-full ${
-                          outOfStock
-                            ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
-                            : 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300'
+                          !isTracked
+                            ? 'bg-indigo-100 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
+                            : outOfStock
+                              ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
+                              : 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300'
                         }`}
                       >
-                        {outOfStock ? 'Out of stock' : `${item.availableQty} in stock`}
+                        {!isTracked ? 'Available' : outOfStock ? 'Out of stock' : `${item.availableQty} in stock`}
                       </span>
                       <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#E2E8F0] dark:bg-slate-800 text-slate-800 dark:text-slate-300">
                         {item.categoryName || 'Catalog'}
@@ -518,7 +522,7 @@ export default function PublicShopPage() {
                           <button
                             type="button"
                             onClick={() => updateCartQty(item, 1)}
-                            disabled={inCart >= item.availableQty}
+                            disabled={isTracked && inCart >= item.availableQty}
                             className="w-7 h-7 rounded-lg inline-flex items-center justify-center hover:bg-[#EFF6FF] dark:hover:bg-slate-800 disabled:opacity-40"
                             aria-label="Increase quantity"
                           >
