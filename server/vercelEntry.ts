@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { createApiApp } from '../server/createApiApp.ts';
+import { createApiApp } from './createApiApp.ts';
 
 const app = createApiApp();
 

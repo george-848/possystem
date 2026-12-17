@@ -152,7 +152,16 @@ export function markAdminFirestoreUnavailable(ttlMs = 5 * 60_000): void {
 }
 
 export function isAdminFirestoreUnavailable(): boolean {
-  return !adminDb || Date.now() < adminFirestoreUnavailableUntil;
+  if (!adminDb || Date.now() < adminFirestoreUnavailableUntil) {
+    return true;
+  }
+  if (
+    Boolean(process.env.VERCEL) &&
+    !process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim()
+  ) {
+    return true;
+  }
+  return false;
 }
 
 export async function withAdminTimeout<T>(

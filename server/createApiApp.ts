@@ -1,5 +1,9 @@
-import express, { type Express } from 'express';
-import { apiRateLimiter, attachRequestContext } from './middleware/auth.ts';
+import express, { type Express, type NextFunction, type Response } from 'express';
+import {
+  apiRateLimiter,
+  attachRequestContext,
+  type AuthenticatedRequest,
+} from './middleware/auth.ts';
 import { apiRouter } from './routes/api.ts';
 
 export function createApiApp(): Express {
@@ -20,5 +24,29 @@ export function createApiApp(): Express {
       error: `API route not found: ${req.method} ${req.originalUrl}`,
     });
   });
+  app.use(
+    (
+      err: unknown,
+      req: AuthenticatedRequest,
+      res: Response,
+      _next: NextFunction
+    ) => {
+      const status =
+        typeof err === 'object' &&
+        err !== null &&
+        'status' in err &&
+        typeof (err as { status?: unknown }).status === 'number'
+          ? (err as { status: number }).status
+          : 500;
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unexpected server error.';
+      res.status(status >= 400 && status < 600 ? status : 500).json({
+        error: message,
+        requestId: req.requestId,
+      });
+    }
+  );
   return app;
 }

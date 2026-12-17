@@ -1,0 +1,6932 @@
+// server/vercelEntry.ts
+import "dotenv/config";
+
+// server/createApiApp.ts
+import express from "express";
+
+// server/middleware/auth.ts
+import crypto2 from "crypto";
+
+// server/lib/firebaseAdmin.ts
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+import { getApp, getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
+function loadFirebaseAppletConfig() {
+  const candidates = [
+    path.resolve(process.cwd(), "firebase-applet-config.json"),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../firebase-applet-config.json")
+  ];
+  for (const configPath of candidates) {
+    try {
+      if (fs.existsSync(configPath)) {
+        return JSON.parse(fs.readFileSync(configPath, "utf8"));
+      }
+    } catch {
+    }
+  }
+  return {};
+}
+var fileConfig = loadFirebaseAppletConfig();
+var rawProjectId = process.env.FIREBASE_PROJECT_ID?.trim() || fileConfig.projectId?.trim() || "";
+var rawDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || fileConfig.firestoreDatabaseId?.trim() || "ai-studio-c407e108-91a5-4af6-afa9-6e7048272a3f";
+var hasValidProjectId = Boolean(rawProjectId) && rawProjectId !== "remixed-project-id";
+var hasValidDatabaseId = rawDatabaseId !== "remixed-firestore-database-id";
+var firebaseProjectId = hasValidProjectId ? rawProjectId : null;
+var firestoreDatabaseId = hasValidDatabaseId && rawDatabaseId ? rawDatabaseId : "(default)";
+var adminApp = firebaseProjectId ? getApps().length > 0 ? getApp() : initializeApp({ projectId: firebaseProjectId }) : null;
+var adminDb = adminApp ? firestoreDatabaseId && firestoreDatabaseId !== "(default)" ? getFirestore(adminApp, firestoreDatabaseId) : getFirestore(adminApp) : null;
+function getAdminAuth() {
+  return adminApp ? getAuth(adminApp) : null;
+}
+var DEFAULT_PLATFORM_ADMINS = ["appiahkubi848@gmail.com"];
+function getConfiguredPlatformAdminEmails() {
+  const envEmails = (process.env.PLATFORM_ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return /* @__PURE__ */ new Set([
+    ...DEFAULT_PLATFORM_ADMINS.map((e) => e.toLowerCase()),
+    ...envEmails
+  ]);
+}
+function isConfiguredPlatformAdminEmail(email) {
+  if (!email) return false;
+  return getConfiguredPlatformAdminEmails().has(email.trim().toLowerCase());
+}
+function getDeploymentRuntimeConfig() {
+  const mode = process.env.DEPLOYMENT_MODE?.trim().toLowerCase() === "dedicated" ? "dedicated" : "shared";
+  const dedicatedTenantId = process.env.DEDICATED_TENANT_ID?.trim() || null;
+  return {
+    deploymentMode: mode,
+    dedicatedTenantId,
+    projectId: firebaseProjectId,
+    firestoreDatabaseId,
+    paystackConfigured: Boolean(process.env.PAYSTACK_SECRET_KEY?.trim()),
+    paystackWebhookConfigured: Boolean(
+      process.env.PAYSTACK_WEBHOOK_SECRET?.trim() || process.env.PAYSTACK_SECRET_KEY?.trim()
+    ),
+    emailConfigured: Boolean(
+      process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim() || process.env.RESEND_API_KEY?.trim()
+    )
+  };
+}
+var adminFirestoreUnavailableUntil = 0;
+function isAdminFirestorePermissionError(err) {
+  if (!err || typeof err !== "object") return false;
+  const anyErr = err;
+  const code = anyErr.code;
+  const message = String(anyErr.message || "").toLowerCase();
+  const details = String(anyErr.details || "").toLowerCase();
+  return code === 7 || code === 4 || code === 14 || code === 16 || code === "permission-denied" || code === "PERMISSION_DENIED" || code === "DEADLINE_EXCEEDED" || code === "UNAVAILABLE" || code === "UNAUTHENTICATED" || code === "admin_sdk_iam_required" || message.includes("permission_denied") || message.includes("missing or insufficient permissions") || message.includes("could not load the default credentials") || message.includes("default credentials") || message.includes("unable to detect a project id") || message.includes("failed to fetch a valid google oauth2 access token") || message.includes("deadline exceeded") || message.includes("admin firestore timeout") || details.includes("permission_denied");
+}
+function markAdminFirestoreUnavailable(ttlMs = 5 * 6e4) {
+  adminFirestoreUnavailableUntil = Date.now() + ttlMs;
+}
+function isAdminFirestoreUnavailable() {
+  if (!adminDb || Date.now() < adminFirestoreUnavailableUntil) {
+    return true;
+  }
+  if (Boolean(process.env.VERCEL) && !process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim()) {
+    return true;
+  }
+  return false;
+}
+async function withAdminTimeout(operation, timeoutMs = 2500) {
+  if (isAdminFirestoreUnavailable()) {
+    const err = new Error("Server Firestore IAM access is unavailable.");
+    err.code = "admin_sdk_iam_required";
+    throw err;
+  }
+  let timer = null;
+  try {
+    return await Promise.race([
+      operation,
+      new Promise((_resolve, reject) => {
+        timer = setTimeout(() => {
+          markAdminFirestoreUnavailable();
+          const err = new Error("Admin Firestore timeout exceeded.");
+          err.code = "admin_sdk_iam_required";
+          reject(err);
+        }, timeoutMs);
+      })
+    ]);
+  } catch (err) {
+    if (isAdminFirestorePermissionError(err)) {
+      markAdminFirestoreUnavailable();
+    }
+    throw err;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+// server/services/entitlementServer.ts
+import crypto from "crypto";
+import { FieldValue } from "firebase-admin/firestore";
+
+// src/lib/entitlements.ts
+var FEATURE_CATALOG = [
+  {
+    key: "basic_pos",
+    label: "Fast POS Checkout & Multi-Payment Register",
+    description: "Sub-3s checkout, 1D/2D barcode scanning, Cash/MoMo/Card/Split payments, thermal & WhatsApp-ready receipts, and cash register shifts.",
+    minimumPlan: "starter"
+  },
+  {
+    key: "basic_reports",
+    label: "Sales, Profit, Stock & Customer Reports",
+    description: "Unlimited products & invoices, expiry/stock tracking, basic user roles, CSV exports, and WhatsApp & email support.",
+    minimumPlan: "starter"
+  },
+  {
+    key: "multi_branch",
+    label: "Multi-Branch Management & Comparison",
+    description: "Create, manage, and compare performance across multiple business locations.",
+    minimumPlan: "professional"
+  },
+  {
+    key: "stock_transfers",
+    label: "Inter-Branch Stock Transfers",
+    description: "Dispatch, track, and receive stock movements seamlessly between branches.",
+    minimumPlan: "professional"
+  },
+  {
+    key: "advanced_inventory",
+    label: "Low-Stock Alerts, Cycle Counts & Bulk Import",
+    description: "Automated low-stock alerts, bulk CSV/Excel catalog import, barcode printing, and barcode cycle count stocktakes with supervisor approval.",
+    minimumPlan: "professional"
+  },
+  {
+    key: "purchasing",
+    label: "Suppliers, Purchase Orders & Expense Tracking",
+    description: "Supplier directory, PO approvals, goods receiving workflows, and branch expense tracking.",
+    minimumPlan: "professional"
+  },
+  {
+    key: "loyalty_credit",
+    label: "Loyalty Points & Customer Credit Accounts",
+    description: "Customer loyalty points earn/redeem rules, credit limits, pay-later sales, and credit repayment ledgers.",
+    minimumPlan: "professional"
+  },
+  {
+    key: "advanced_analytics",
+    label: "Advanced Reporting & Analytics Dashboard",
+    description: "Branch comparison charts, COGS/margin reports, category trends, and multi-format PDF exports.",
+    minimumPlan: "professional"
+  },
+  {
+    key: "advanced_permissions",
+    label: "User Roles & Granular Permissions",
+    description: "Configurable role presets and per-staff permission grant/deny overrides.",
+    minimumPlan: "professional"
+  },
+  {
+    key: "audit_logs",
+    label: "Activity & Compliance Audit Logs",
+    description: "Full security and operational activity log with user attribution and compliance export.",
+    minimumPlan: "professional"
+  },
+  {
+    key: "multi_business",
+    label: "Multi-Business Operations Support",
+    description: "Create and switch between multiple distinct businesses under one owner workspace.",
+    minimumPlan: "business"
+  },
+  {
+    key: "warehouse_management",
+    label: "Warehouse & Multi-Store Replenishment",
+    description: "Centralized warehouse stock controls and high-volume multi-store replenishment.",
+    minimumPlan: "business"
+  },
+  {
+    key: "wholesale_pricing",
+    label: "Wholesale & Tiered Pricing",
+    description: "Product wholesale pricing, wholesale customer account tiers, and POS retail/wholesale price switching.",
+    minimumPlan: "business"
+  },
+  {
+    key: "custom_branding",
+    label: "Custom Invoice/Receipt Templates & Branding",
+    description: "Custom receipt templates, domain branding, and tailored white-label business presentation.",
+    minimumPlan: "business"
+  },
+  {
+    key: "custom_reports",
+    label: "Custom Report Builder & Financial P&L",
+    description: "Custom report views, consolidated profit & loss reporting, and dedicated success manager.",
+    minimumPlan: "business"
+  },
+  {
+    key: "accounting_hr_assets",
+    label: "Accounting, HR/Payroll & Asset Modules",
+    description: "Enterprise suite entitlements for double-entry accounting, automated ledger journal sync, HR/payroll, and fixed asset tracking.",
+    minimumPlan: "enterprise"
+  },
+  {
+    key: "online_storefront",
+    label: "1 Integrated Online Storefront",
+    description: "Sync catalog items and stock levels with an online customer storefront.",
+    minimumPlan: "enterprise"
+  },
+  {
+    key: "custom_integrations",
+    label: "Custom Roles & ERP/Webhook Integrations",
+    description: "API integrations, webhooks, custom role policies, and external ERP sync.",
+    minimumPlan: "enterprise"
+  },
+  {
+    key: "priority_support",
+    label: "24/7 Phone Support, Onboarding & Training",
+    description: "Round-the-clock phone support, staff training, and assisted onboarding.",
+    minimumPlan: "enterprise"
+  },
+  {
+    key: "crm_manufacturing",
+    label: "CRM, Manufacturing & Custom Modules",
+    description: "Specialized CRM pipelines, production/BOM modules, and custom software development.",
+    minimumPlan: "tailored"
+  },
+  {
+    key: "advanced_security",
+    label: "On-Premise / Dedicated Cloud & SLA Guarantees",
+    description: "On-premise or dedicated cloud isolation with contractual uptime SLA guarantees.",
+    minimumPlan: "tailored"
+  }
+];
+var ALL_FEATURE_KEYS = FEATURE_CATALOG.map((f) => f.key);
+function buildFeatureMap(enabled) {
+  const set = new Set(enabled);
+  return ALL_FEATURE_KEYS.reduce(
+    (acc, key) => {
+      acc[key] = set.has(key);
+      return acc;
+    },
+    {}
+  );
+}
+var STARTER_FEATURES = ["basic_pos", "basic_reports"];
+var PROFESSIONAL_FEATURES = [
+  ...STARTER_FEATURES,
+  "multi_branch",
+  "stock_transfers",
+  "advanced_inventory",
+  "purchasing",
+  "loyalty_credit",
+  "advanced_analytics",
+  "advanced_permissions",
+  "audit_logs"
+];
+var BUSINESS_FEATURES = [
+  ...PROFESSIONAL_FEATURES,
+  "multi_business",
+  "warehouse_management",
+  "wholesale_pricing",
+  "custom_branding",
+  "custom_reports"
+];
+var ENTERPRISE_FEATURES = [
+  ...BUSINESS_FEATURES,
+  "accounting_hr_assets",
+  "online_storefront",
+  "custom_integrations",
+  "priority_support"
+];
+var DEFAULT_SAAS_PLANS = [
+  {
+    planId: "starter",
+    name: "Starter",
+    tagline: "For single-location shops & boutiques",
+    description: "1 location, up to 5 users, unlimited products & invoices, no per-terminal fees, fast offline-ready POS, and daily profit reports.",
+    currency: "GHS",
+    monthlyPriceMinor: 9900,
+    // GH₵99.00 / mo
+    annualPriceMinor: 1e5,
+    // GH₵1,000.00 / yr (~2 months free)
+    trialDays: 14,
+    gracePeriodDays: 5,
+    limits: {
+      maxBranches: 1,
+      maxTerminals: null,
+      maxStaff: 5,
+      maxProducts: null
+    },
+    features: buildFeatureMap(STARTER_FEATURES),
+    isCustomPricing: false,
+    sortOrder: 1,
+    status: "active"
+  },
+  {
+    planId: "professional",
+    name: "Professional",
+    tagline: "For growing multi-branch shops & teams",
+    description: "Up to 3 locations, 15 users, stock transfers, cycle counts, loyalty & credit accounts, suppliers & POs, advanced analytics, roles & activity logs.",
+    currency: "GHS",
+    monthlyPriceMinor: 15e3,
+    // GH₵150.00 / mo
+    annualPriceMinor: 15e4,
+    // GH₵1,500.00 / yr (~2 months free)
+    trialDays: 14,
+    gracePeriodDays: 7,
+    limits: {
+      maxBranches: 3,
+      maxTerminals: null,
+      maxStaff: 15,
+      maxProducts: null
+    },
+    features: buildFeatureMap(PROFESSIONAL_FEATURES),
+    isCustomPricing: false,
+    sortOrder: 2,
+    status: "active"
+  },
+  {
+    planId: "business",
+    name: "Business",
+    tagline: "For multi-branch operations & wholesale",
+    description: "Up to 5 locations, 25 users, wholesale pricing tiers, multi-business support, warehouse controls, custom branding & custom reports.",
+    currency: "GHS",
+    monthlyPriceMinor: 25e3,
+    // GH₵250.00 / mo
+    annualPriceMinor: 25e4,
+    // GH₵2,500.00 / yr (~2 months free)
+    trialDays: 14,
+    gracePeriodDays: 7,
+    limits: {
+      maxBranches: 5,
+      maxTerminals: null,
+      maxStaff: 25,
+      maxProducts: null
+    },
+    features: buildFeatureMap(BUSINESS_FEATURES),
+    isCustomPricing: false,
+    sortOrder: 3,
+    status: "active"
+  },
+  {
+    planId: "enterprise",
+    name: "Enterprise",
+    tagline: "For large businesses & multi-department chains",
+    description: "Up to 10 locations, 50 users, Double-Entry Accounting & Auto-Sync, HR & Payroll, Asset Management, 1 Online Storefront, ERP webhooks & 24/7 support.",
+    currency: "GHS",
+    monthlyPriceMinor: 5e4,
+    // GH₵500.00 / mo
+    annualPriceMinor: 5e5,
+    // GH₵5,000.00 / yr (~2 months free)
+    trialDays: 14,
+    gracePeriodDays: 14,
+    limits: {
+      maxBranches: 10,
+      maxTerminals: null,
+      maxStaff: 50,
+      maxProducts: null
+    },
+    features: buildFeatureMap(ENTERPRISE_FEATURES),
+    isCustomPricing: false,
+    sortOrder: 4,
+    status: "active"
+  },
+  {
+    planId: "tailored",
+    name: "Tailored",
+    tagline: "Custom enterprise software & dedicated deployment",
+    description: "Unlimited locations & users, CRM & Manufacturing modules, custom development, on-premise or dedicated cloud hosting & guaranteed SLA.",
+    currency: "GHS",
+    monthlyPriceMinor: 0,
+    annualPriceMinor: 0,
+    trialDays: 14,
+    gracePeriodDays: 14,
+    limits: {
+      maxBranches: null,
+      maxTerminals: null,
+      maxStaff: null,
+      maxProducts: null
+    },
+    features: buildFeatureMap(ALL_FEATURE_KEYS),
+    isCustomPricing: true,
+    sortOrder: 5,
+    status: "active"
+  }
+];
+var DEFAULT_PLAN_MAP = new Map(
+  DEFAULT_SAAS_PLANS.map((p) => [p.planId, p])
+);
+var LEGACY_PLAN_ID_MAP = {
+  solo: "starter",
+  growth: "professional",
+  business_plus: "business"
+};
+var RETIRED_LEGACY_PLAN_IDS = new Set(Object.keys(LEGACY_PLAN_ID_MAP));
+function normalizePlanId(planId) {
+  if (!planId) return "starter";
+  return LEGACY_PLAN_ID_MAP[planId] || planId;
+}
+function isLegacyUnmigratedEnterpriseDoc(plan, allLoaded) {
+  return plan.planId === "enterprise" && plan.monthlyPriceMinor === 249900 && plan.isCustomPricing === true && !allLoaded.some((p) => p.planId === "tailored");
+}
+function mergePlansWithDefaults(firestorePlans) {
+  const byId = new Map(
+    DEFAULT_SAAS_PLANS.map((p) => [p.planId, p])
+  );
+  for (const plan of firestorePlans) {
+    if (!plan?.planId || RETIRED_LEGACY_PLAN_IDS.has(plan.planId)) continue;
+    if (isLegacyUnmigratedEnterpriseDoc(plan, firestorePlans)) continue;
+    const base = byId.get(plan.planId);
+    byId.set(
+      plan.planId,
+      base ? {
+        ...base,
+        ...plan,
+        limits: { ...base.limits, ...plan.limits || {} },
+        features: { ...base.features, ...plan.features || {} }
+      } : plan
+    );
+  }
+  return Array.from(byId.values()).sort((a, b) => a.sortOrder - b.sortOrder);
+}
+function getPlanById(planId, plans) {
+  const normalized = normalizePlanId(planId);
+  if (plans && plans.length > 0 && planId) {
+    const exact = plans.find((p) => p.planId === planId && !RETIRED_LEGACY_PLAN_IDS.has(p.planId));
+    if (exact) return exact;
+    const mapped = plans.find((p) => p.planId === normalized);
+    if (mapped) return mapped;
+  }
+  if (DEFAULT_PLAN_MAP.has(normalized)) {
+    return DEFAULT_PLAN_MAP.get(normalized);
+  }
+  return DEFAULT_SAAS_PLANS[0];
+}
+function getPlanPriceMinor(plan, billingCycle) {
+  return billingCycle === "annual" ? plan.annualPriceMinor : plan.monthlyPriceMinor;
+}
+function parseIsoTime(value) {
+  if (!value) return null;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) ? ms : null;
+}
+function resolveSubscriptionLifecycle(subscription, plan, nowMs = Date.now()) {
+  if (!subscription) {
+    return {
+      effectiveStatus: "expired",
+      inTrial: false,
+      inGracePeriod: false,
+      daysRemaining: 0,
+      graceDaysRemaining: 0,
+      renewalWarning: true
+    };
+  }
+  if (subscription.status === "suspended") {
+    return {
+      effectiveStatus: "suspended",
+      inTrial: false,
+      inGracePeriod: false,
+      daysRemaining: null,
+      graceDaysRemaining: null,
+      renewalWarning: true
+    };
+  }
+  if (subscription.status === "cancelled") {
+    const endMs = parseIsoTime(subscription.currentPeriodEnd);
+    if (endMs !== null && nowMs <= endMs) {
+      const daysLeft2 = Math.max(0, Math.ceil((endMs - nowMs) / 864e5));
+      return {
+        effectiveStatus: "active",
+        inTrial: false,
+        inGracePeriod: false,
+        daysRemaining: daysLeft2,
+        graceDaysRemaining: null,
+        renewalWarning: daysLeft2 <= 7
+      };
+    }
+    return {
+      effectiveStatus: "expired",
+      inTrial: false,
+      inGracePeriod: false,
+      daysRemaining: 0,
+      graceDaysRemaining: 0,
+      renewalWarning: true
+    };
+  }
+  if (subscription.status === "trial") {
+    const trialEndMs = parseIsoTime(subscription.trialEndsAt) ?? parseIsoTime(subscription.currentPeriodEnd);
+    if (trialEndMs !== null && nowMs > trialEndMs) {
+      const graceEndMs2 = parseIsoTime(subscription.gracePeriodEndsAt) ?? trialEndMs + Math.max(0, plan.gracePeriodDays) * 864e5;
+      if (nowMs <= graceEndMs2) {
+        const graceDays = Math.max(0, Math.ceil((graceEndMs2 - nowMs) / 864e5));
+        return {
+          effectiveStatus: "grace_period",
+          inTrial: false,
+          inGracePeriod: true,
+          daysRemaining: 0,
+          graceDaysRemaining: graceDays,
+          renewalWarning: true
+        };
+      }
+      return {
+        effectiveStatus: "expired",
+        inTrial: false,
+        inGracePeriod: false,
+        daysRemaining: 0,
+        graceDaysRemaining: 0,
+        renewalWarning: true
+      };
+    }
+    const daysLeft2 = trialEndMs !== null ? Math.max(0, Math.ceil((trialEndMs - nowMs) / 864e5)) : null;
+    return {
+      effectiveStatus: "trial",
+      inTrial: true,
+      inGracePeriod: false,
+      daysRemaining: daysLeft2,
+      graceDaysRemaining: null,
+      renewalWarning: daysLeft2 !== null && daysLeft2 <= 3
+    };
+  }
+  const periodEndMs = parseIsoTime(subscription.currentPeriodEnd);
+  const graceEndMs = parseIsoTime(subscription.gracePeriodEndsAt) ?? (periodEndMs !== null ? periodEndMs + Math.max(0, plan.gracePeriodDays) * 864e5 : null);
+  if (subscription.status === "grace_period" || subscription.status === "past_due") {
+    if (graceEndMs !== null && nowMs <= graceEndMs) {
+      const graceDays = Math.max(0, Math.ceil((graceEndMs - nowMs) / 864e5));
+      return {
+        effectiveStatus: "grace_period",
+        inTrial: false,
+        inGracePeriod: true,
+        daysRemaining: 0,
+        graceDaysRemaining: graceDays,
+        renewalWarning: true
+      };
+    }
+    return {
+      effectiveStatus: "expired",
+      inTrial: false,
+      inGracePeriod: false,
+      daysRemaining: 0,
+      graceDaysRemaining: 0,
+      renewalWarning: true
+    };
+  }
+  if (subscription.status === "expired") {
+    return {
+      effectiveStatus: "expired",
+      inTrial: false,
+      inGracePeriod: false,
+      daysRemaining: 0,
+      graceDaysRemaining: 0,
+      renewalWarning: true
+    };
+  }
+  if (periodEndMs !== null && nowMs > periodEndMs) {
+    if (graceEndMs !== null && nowMs <= graceEndMs) {
+      const graceDays = Math.max(0, Math.ceil((graceEndMs - nowMs) / 864e5));
+      return {
+        effectiveStatus: "grace_period",
+        inTrial: false,
+        inGracePeriod: true,
+        daysRemaining: 0,
+        graceDaysRemaining: graceDays,
+        renewalWarning: true
+      };
+    }
+    return {
+      effectiveStatus: "expired",
+      inTrial: false,
+      inGracePeriod: false,
+      daysRemaining: 0,
+      graceDaysRemaining: 0,
+      renewalWarning: true
+    };
+  }
+  const daysLeft = periodEndMs !== null ? Math.max(0, Math.ceil((periodEndMs - nowMs) / 864e5)) : null;
+  return {
+    effectiveStatus: "active",
+    inTrial: false,
+    inGracePeriod: false,
+    daysRemaining: daysLeft,
+    graceDaysRemaining: null,
+    renewalWarning: daysLeft !== null && daysLeft <= 7
+  };
+}
+function buildQuotaEvaluation(resource, used, limit, fairUseCap) {
+  const effectiveCap = limit ?? fairUseCap ?? null;
+  const remaining = effectiveCap === null ? null : Math.max(0, effectiveCap - used);
+  const exceeded = effectiveCap !== null && used > effectiveCap;
+  const atLimit = effectiveCap !== null && used >= effectiveCap;
+  return {
+    resource,
+    used,
+    limit,
+    effectiveCap,
+    remaining,
+    exceeded,
+    atLimit
+  };
+}
+function evaluateTenantEntitlements(params) {
+  const nowMs = params.nowMs ?? Date.now();
+  const tenantId = params.tenant?.tenantId || params.subscription?.tenantId || "";
+  const plan = params.plan;
+  const usage = {
+    tenantId,
+    branchCount: Math.max(0, params.usage?.branchCount ?? 0),
+    terminalCount: Math.max(0, params.usage?.terminalCount ?? 0),
+    staffCount: Math.max(0, params.usage?.staffCount ?? 0),
+    productCount: Math.max(0, params.usage?.productCount ?? 0)
+  };
+  const activeOverrides = (params.overrides || []).filter((ov) => {
+    if (ov.status !== "active") return false;
+    const expMs = parseIsoTime(ov.expiresAt);
+    return expMs === null || expMs > nowMs;
+  });
+  const lifecycle = resolveSubscriptionLifecycle(params.subscription, plan, nowMs);
+  let effectiveStatus = lifecycle.effectiveStatus;
+  let blockingReason = null;
+  if (params.tenant?.status === "suspended") {
+    effectiveStatus = "suspended";
+    blockingReason = params.tenant.suspensionReason || "This business tenant has been suspended by the platform administrator.";
+  } else if (effectiveStatus === "suspended") {
+    blockingReason = "Subscription is suspended. Contact platform support or renew billing.";
+  } else if (effectiveStatus === "expired") {
+    blockingReason = "Subscription has expired. Renew or upgrade your plan to resume operations.";
+  }
+  const isOperational = effectiveStatus === "trial" || effectiveStatus === "active" || effectiveStatus === "grace_period";
+  const isReadOnly = !isOperational;
+  const features = { ...plan.features };
+  const limits = {
+    ...plan.limits,
+    ...params.subscription?.customLimits || {}
+  };
+  for (const ov of activeOverrides) {
+    if (ov.featureKey && typeof ov.enabled === "boolean") {
+      features[ov.featureKey] = ov.enabled;
+    }
+    if (ov.limitOverrides) {
+      if (ov.limitOverrides.maxBranches !== void 0) {
+        limits.maxBranches = ov.limitOverrides.maxBranches;
+      }
+      if (ov.limitOverrides.maxTerminals !== void 0) {
+        limits.maxTerminals = ov.limitOverrides.maxTerminals;
+      }
+      if (ov.limitOverrides.maxStaff !== void 0) {
+        limits.maxStaff = ov.limitOverrides.maxStaff;
+      }
+      if (ov.limitOverrides.maxProducts !== void 0) {
+        limits.maxProducts = ov.limitOverrides.maxProducts;
+      }
+      if (ov.limitOverrides.fairUseProductCap !== void 0) {
+        limits.fairUseProductCap = ov.limitOverrides.fairUseProductCap;
+      }
+    }
+  }
+  if (!isOperational) {
+    for (const key of ALL_FEATURE_KEYS) {
+      features[key] = false;
+    }
+  }
+  const quotas = {
+    branches: buildQuotaEvaluation("branches", usage.branchCount, limits.maxBranches),
+    terminals: buildQuotaEvaluation("terminals", usage.terminalCount, limits.maxTerminals),
+    staff: buildQuotaEvaluation("staff", usage.staffCount, limits.maxStaff),
+    products: buildQuotaEvaluation(
+      "products",
+      usage.productCount,
+      limits.maxProducts,
+      limits.fairUseProductCap
+    )
+  };
+  return {
+    tenantId,
+    plan,
+    subscriptionStatus: params.subscription?.status || "expired",
+    effectiveStatus,
+    billingCycle: params.subscription?.billingCycle || "monthly",
+    isOperational,
+    isReadOnly,
+    inGracePeriod: lifecycle.inGracePeriod,
+    inTrial: lifecycle.inTrial,
+    daysRemaining: lifecycle.daysRemaining,
+    graceDaysRemaining: lifecycle.graceDaysRemaining,
+    renewalWarning: lifecycle.renewalWarning,
+    features,
+    activeOverrides,
+    limits,
+    usage,
+    quotas,
+    blockingReason
+  };
+}
+function checkFeatureAccess(entitlements, feature) {
+  if (!entitlements.isOperational) {
+    return {
+      allowed: false,
+      reason: entitlements.blockingReason || "Subscription is inactive. Renew your plan to access this feature."
+    };
+  }
+  if (entitlements.features[feature]) {
+    return { allowed: true };
+  }
+  const def = FEATURE_CATALOG.find((f) => f.key === feature);
+  const minPlanName = def ? getPlanById(def.minimumPlan).name : "Professional";
+  return {
+    allowed: false,
+    minimumPlan: def?.minimumPlan,
+    reason: `${def?.label || feature} requires the ${minPlanName} plan or higher.`
+  };
+}
+function checkQuotaAllowance(entitlements, resource, increment = 1) {
+  if (!entitlements.isOperational) {
+    return {
+      allowed: false,
+      used: entitlements.quotas[resource].used,
+      cap: entitlements.quotas[resource].effectiveCap,
+      reason: entitlements.blockingReason || "Subscription is inactive. Renew your plan before adding new records."
+    };
+  }
+  const q = entitlements.quotas[resource];
+  if (q.effectiveCap === null) {
+    return { allowed: true, used: q.used, cap: null };
+  }
+  if (q.used + increment > q.effectiveCap) {
+    const labelMap = {
+      branches: "branches",
+      terminals: "POS terminals",
+      staff: "staff accounts",
+      products: "products"
+    };
+    return {
+      allowed: false,
+      used: q.used,
+      cap: q.effectiveCap,
+      reason: `Plan limit reached: your ${entitlements.plan.name} plan allows up to ${q.effectiveCap.toLocaleString()} ${labelMap[resource]} (currently ${q.used.toLocaleString()}). Upgrade your subscription to add more.`
+    };
+  }
+  return { allowed: true, used: q.used, cap: q.effectiveCap };
+}
+function evaluatePlanChangeCompatibility(params) {
+  const warnings = [];
+  const { targetPlan, usage } = params;
+  if (targetPlan.limits.maxBranches !== null && usage.branchCount > targetPlan.limits.maxBranches) {
+    warnings.push(
+      `You currently have ${usage.branchCount} branches, exceeding ${targetPlan.name}'s limit of ${targetPlan.limits.maxBranches}.`
+    );
+  }
+  if (targetPlan.limits.maxTerminals !== null && usage.terminalCount > targetPlan.limits.maxTerminals) {
+    warnings.push(
+      `You currently have ${usage.terminalCount} POS terminals, exceeding ${targetPlan.name}'s limit of ${targetPlan.limits.maxTerminals}.`
+    );
+  }
+  if (targetPlan.limits.maxStaff !== null && usage.staffCount > targetPlan.limits.maxStaff) {
+    warnings.push(
+      `You currently have ${usage.staffCount} staff accounts, exceeding ${targetPlan.name}'s limit of ${targetPlan.limits.maxStaff}.`
+    );
+  }
+  const prodCap = targetPlan.limits.maxProducts ?? targetPlan.limits.fairUseProductCap ?? null;
+  if (prodCap !== null && usage.productCount > prodCap) {
+    warnings.push(
+      `You currently have ${usage.productCount.toLocaleString()} products, exceeding ${targetPlan.name}'s cap of ${prodCap.toLocaleString()}.`
+    );
+  }
+  return {
+    compatible: warnings.length === 0,
+    warnings
+  };
+}
+
+// server/services/entitlementServer.ts
+function makeServerId(prefix) {
+  return `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+}
+async function verifyTenantMembershipServer(uid, requestedTenantId) {
+  if (!adminDb) {
+    throw new Error("ADMIN_DB_UNAVAILABLE");
+  }
+  const deployment = getDeploymentRuntimeConfig();
+  if (deployment.deploymentMode === "dedicated" && deployment.dedicatedTenantId && requestedTenantId && requestedTenantId !== deployment.dedicatedTenantId) {
+    throw new Error("DEDICATED_TENANT_MISMATCH");
+  }
+  const userSnap = await adminDb.collection("users").doc(uid).get();
+  const userDoc = userSnap.exists ? userSnap.data() : null;
+  let resolvedTenantId = requestedTenantId?.trim() || userDoc?.organizationId || "";
+  if (deployment.deploymentMode === "dedicated" && deployment.dedicatedTenantId && !resolvedTenantId) {
+    resolvedTenantId = deployment.dedicatedTenantId;
+  }
+  if (!resolvedTenantId) {
+    throw new Error("NO_TENANT_MEMBERSHIP");
+  }
+  const membershipId = `${resolvedTenantId}_${uid}`;
+  const membershipSnap = await adminDb.collection("tenantMemberships").doc(membershipId).get();
+  const membership = membershipSnap.exists ? membershipSnap.data() : null;
+  const hasUserFallback = Boolean(userDoc) && userDoc.organizationId === resolvedTenantId && userDoc.accountStatus === "active";
+  const hasMembership = Boolean(membership) && membership.status === "active";
+  if (!hasMembership && !hasUserFallback) {
+    throw new Error("TENANT_ACCESS_DENIED");
+  }
+  if (userDoc && userDoc.organizationId === resolvedTenantId && userDoc.accountStatus !== "active") {
+    throw new Error("USER_SUSPENDED");
+  }
+  const roleId = membership?.roleId || userDoc.roleId;
+  const branchIds = membership?.branchIds || userDoc?.branchIds || [];
+  const defaultBranchId = membership?.defaultBranchId || userDoc?.defaultBranchId || branchIds[0] || "";
+  const roleSnap = await adminDb.collection("roles").doc(roleId).get();
+  const roleDoc = roleSnap.exists ? roleSnap.data() : null;
+  const isOrgSuperAdmin = Boolean(roleDoc?.isActive && roleDoc?.scope === "organization");
+  const permissions = new Set(roleDoc?.isActive ? roleDoc.permissions || [] : []);
+  if (userDoc && userDoc.organizationId === resolvedTenantId) {
+    for (const p of userDoc.grantedPermissions || []) permissions.add(p);
+    for (const p of userDoc.deniedPermissions || []) permissions.delete(p);
+  }
+  return {
+    tenantId: resolvedTenantId,
+    uid,
+    email: membership?.email || userDoc?.email || "",
+    fullName: membership?.fullName || userDoc?.fullName || "Staff Member",
+    roleId,
+    branchIds,
+    defaultBranchId,
+    isOwner: Boolean(membership?.isOwner),
+    isOrgSuperAdmin,
+    permissions
+  };
+}
+var plansSeededPromise = null;
+var cachedPlans = null;
+async function ensureDefaultPlansSeeded() {
+  if (!adminDb) return DEFAULT_SAAS_PLANS;
+  if (cachedPlans && Date.now() < cachedPlans.expiresAt) {
+    return cachedPlans.data;
+  }
+  const plansCol = adminDb.collection("plans");
+  const existingSnap = await plansCol.get();
+  if (existingSnap.empty) {
+    if (!plansSeededPromise) {
+      plansSeededPromise = (async () => {
+        const batch = adminDb.batch();
+        for (const plan of DEFAULT_SAAS_PLANS) {
+          batch.set(plansCol.doc(plan.planId), {
+            ...plan,
+            updatedAt: FieldValue.serverTimestamp()
+          });
+        }
+        await batch.commit();
+      })().finally(() => {
+        plansSeededPromise = null;
+      });
+    }
+    await plansSeededPromise;
+    return DEFAULT_SAAS_PLANS;
+  }
+  const loaded = existingSnap.docs.map((d) => d.data());
+  const existingIds = new Set(loaded.map((p) => p.planId));
+  const needsWrite = DEFAULT_SAAS_PLANS.filter(
+    (p) => !existingIds.has(p.planId) || loaded.some(
+      (lp) => lp.planId === p.planId && isLegacyUnmigratedEnterpriseDoc(lp, loaded)
+    )
+  );
+  const legacyToArchive = loaded.filter(
+    (p) => RETIRED_LEGACY_PLAN_IDS.has(p.planId) && p.status !== "archived"
+  );
+  if (needsWrite.length > 0 || legacyToArchive.length > 0) {
+    const batch = adminDb.batch();
+    for (const p of needsWrite) {
+      batch.set(plansCol.doc(p.planId), {
+        ...p,
+        updatedAt: FieldValue.serverTimestamp()
+      });
+    }
+    for (const oldPlan of legacyToArchive) {
+      batch.set(
+        plansCol.doc(oldPlan.planId),
+        {
+          status: "archived",
+          updatedAt: FieldValue.serverTimestamp()
+        },
+        { merge: true }
+      );
+    }
+    await batch.commit();
+  }
+  const merged = mergePlansWithDefaults(loaded);
+  cachedPlans = { data: merged, expiresAt: Date.now() + 5 * 6e4 };
+  return merged;
+}
+async function computeLiveTenantUsage(tenantId) {
+  if (!adminDb) {
+    return { tenantId, branchCount: 0, terminalCount: 0, staffCount: 0, productCount: 0 };
+  }
+  const [branchesSnap, terminalsSnap, membershipsSnap, usersSnap, productsSnap] = await Promise.all([
+    adminDb.collection("branches").where("organizationId", "==", tenantId).where("status", "==", "active").get(),
+    adminDb.collection("terminals").where("organizationId", "==", tenantId).where("status", "==", "active").get(),
+    adminDb.collection("tenantMemberships").where("tenantId", "==", tenantId).where("status", "==", "active").get(),
+    adminDb.collection("users").where("organizationId", "==", tenantId).where("accountStatus", "==", "active").get(),
+    adminDb.collection("products").where("organizationId", "==", tenantId).where("status", "==", "active").get()
+  ]);
+  const activeStaffUids = /* @__PURE__ */ new Set();
+  for (const d of membershipsSnap.docs) {
+    const m = d.data();
+    activeStaffUids.add(m.uid);
+  }
+  for (const d of usersSnap.docs) {
+    const u = d.data();
+    activeStaffUids.add(u.uid);
+  }
+  const usage = {
+    tenantId,
+    branchCount: branchesSnap.size,
+    terminalCount: terminalsSnap.size,
+    staffCount: activeStaffUids.size,
+    productCount: productsSnap.size
+  };
+  void adminDb.collection("usageTracking").doc(tenantId).set(
+    {
+      ...usage,
+      updatedAt: FieldValue.serverTimestamp()
+    },
+    { merge: true }
+  ).catch(() => {
+  });
+  return usage;
+}
+async function ensureLegacyTenantShadow(tenantId) {
+  if (!adminDb) return { tenant: null, subscription: null };
+  const tenantSnap = await adminDb.collection("tenants").doc(tenantId).get();
+  if (tenantSnap.exists) {
+    const tenant2 = tenantSnap.data();
+    const subSnap = await adminDb.collection("subscriptions").doc(tenant2.subscriptionId).get();
+    return {
+      tenant: tenant2,
+      subscription: subSnap.exists ? subSnap.data() : null
+    };
+  }
+  const orgSnap = await adminDb.collection("organizations").doc(tenantId).get();
+  if (!orgSnap.exists) return { tenant: null, subscription: null };
+  const org = orgSnap.data();
+  const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+  const trialEndIso = new Date(Date.now() + 14 * 864e5).toISOString();
+  const subscriptionId = makeServerId("sub");
+  const tenant = {
+    tenantId,
+    organizationId: tenantId,
+    businessName: org.businessName,
+    ownerUid: org.ownerUid,
+    ownerEmail: org.email || "",
+    contactPhone: org.phone || "",
+    country: org.country || "Ghana",
+    currency: org.currency || "GHS",
+    currencySymbol: org.currencySymbol || "GH\u20B5",
+    status: org.status || "active",
+    currentPlanId: "professional",
+    subscriptionId,
+    deploymentMode: getDeploymentRuntimeConfig().deploymentMode
+  };
+  const subscription = {
+    subscriptionId,
+    tenantId,
+    planId: "professional",
+    billingCycle: "monthly",
+    status: "trial",
+    trialEndsAt: trialEndIso,
+    currentPeriodStart: nowIso,
+    currentPeriodEnd: trialEndIso,
+    paymentProvider: "trial"
+  };
+  const batch = adminDb.batch();
+  batch.set(adminDb.collection("tenants").doc(tenantId), {
+    ...tenant,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp()
+  });
+  batch.set(adminDb.collection("subscriptions").doc(subscriptionId), {
+    ...subscription,
+    createdAt: FieldValue.serverTimestamp(),
+    updatedAt: FieldValue.serverTimestamp()
+  });
+  const ownerSnap = await adminDb.collection("users").doc(org.ownerUid).get();
+  if (ownerSnap.exists) {
+    const owner = ownerSnap.data();
+    const membershipId = `${tenantId}_${owner.uid}`;
+    batch.set(adminDb.collection("tenantMemberships").doc(membershipId), {
+      membershipId,
+      tenantId,
+      uid: owner.uid,
+      email: owner.email,
+      fullName: owner.fullName,
+      roleId: owner.roleId,
+      branchIds: owner.branchIds || [],
+      defaultBranchId: owner.defaultBranchId || "",
+      isOwner: true,
+      status: "active",
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()
+    });
+  }
+  await batch.commit();
+  return { tenant, subscription };
+}
+async function getEffectiveEntitlementsForTenant(tenantId) {
+  if (!adminDb) {
+    throw new Error("ADMIN_DB_UNAVAILABLE");
+  }
+  const [plans, { tenant, subscription }, overridesSnap, usage] = await Promise.all([
+    ensureDefaultPlansSeeded(),
+    ensureLegacyTenantShadow(tenantId),
+    adminDb.collection("featureOverrides").where("tenantId", "==", tenantId).where("status", "==", "active").get(),
+    computeLiveTenantUsage(tenantId)
+  ]);
+  const plan = getPlanById(subscription?.planId || tenant?.currentPlanId, plans);
+  const overrides = overridesSnap.docs.map((d) => d.data());
+  if (subscription) {
+    const lifecycle = resolveSubscriptionLifecycle(subscription, plan);
+    if (lifecycle.effectiveStatus !== subscription.status && (lifecycle.effectiveStatus === "grace_period" || lifecycle.effectiveStatus === "expired")) {
+      await adminDb.collection("subscriptions").doc(subscription.subscriptionId).update({
+        status: lifecycle.effectiveStatus,
+        ...lifecycle.effectiveStatus === "grace_period" && !subscription.gracePeriodEndsAt ? {
+          gracePeriodEndsAt: new Date(
+            Date.now() + plan.gracePeriodDays * 864e5
+          ).toISOString()
+        } : {},
+        updatedAt: FieldValue.serverTimestamp()
+      });
+      subscription.status = lifecycle.effectiveStatus;
+    }
+  }
+  return evaluateTenantEntitlements({
+    tenant: tenant || {
+      tenantId,
+      status: "active",
+      currentPlanId: plan.planId
+    },
+    subscription,
+    plan,
+    overrides,
+    usage
+  });
+}
+async function enforceFeatureAccessServer(tenantId, feature) {
+  const entitlements = await getEffectiveEntitlementsForTenant(tenantId);
+  const check = checkFeatureAccess(entitlements, feature);
+  if (!check.allowed) {
+    return {
+      allowed: false,
+      statusCode: entitlements.isOperational ? 403 : 402,
+      reason: check.reason,
+      entitlements
+    };
+  }
+  return { allowed: true, statusCode: 200, entitlements };
+}
+async function enforceQuotaServer(tenantId, resource, increment = 1) {
+  const entitlements = await getEffectiveEntitlementsForTenant(tenantId);
+  const check = checkQuotaAllowance(entitlements, resource, increment);
+  if (!check.allowed) {
+    return {
+      allowed: false,
+      statusCode: entitlements.isOperational ? 403 : 402,
+      reason: check.reason,
+      entitlements
+    };
+  }
+  return { allowed: true, statusCode: 200, entitlements };
+}
+async function writePlatformAuditLog(params) {
+  if (!adminDb) return;
+  try {
+    const logId = makeServerId("pal");
+    const docData = {
+      logId,
+      actorUid: params.actorUid,
+      ...params.actorEmail ? { actorEmail: params.actorEmail } : {},
+      ...params.targetTenantId ? { targetTenantId: params.targetTenantId } : {},
+      action: params.action.slice(0, 80),
+      resourceType: params.resourceType.slice(0, 80),
+      resourceId: params.resourceId.slice(0, 128),
+      details: params.details.slice(0, 1e3)
+    };
+    await adminDb.collection("platformAuditLogs").doc(logId).set({
+      ...docData,
+      createdAt: FieldValue.serverTimestamp()
+    });
+  } catch (err) {
+    if (!isAdminFirestorePermissionError(err)) {
+      console.error("Failed to write platform audit log:", err);
+    }
+  }
+}
+
+// server/middleware/auth.ts
+function attachRequestContext(req, res, next) {
+  const requestId = req.headers["x-request-id"] || crypto2.randomUUID();
+  req.requestId = requestId;
+  res.setHeader("X-Request-Id", requestId);
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+}
+var RATE_WINDOW_MS = 6e4;
+var RATE_MAX_REQUESTS = 360;
+var RATE_CLEANUP_THRESHOLD = 1e3;
+var rateBuckets = /* @__PURE__ */ new Map();
+function apiRateLimiter(req, res, next) {
+  const key = req.ip || "unknown";
+  const now = Date.now();
+  if (rateBuckets.size > RATE_CLEANUP_THRESHOLD) {
+    for (const [entryKey, entryBucket] of rateBuckets.entries()) {
+      if (now > entryBucket.resetAt) {
+        rateBuckets.delete(entryKey);
+      }
+    }
+  }
+  const bucket = rateBuckets.get(key);
+  if (!bucket || now > bucket.resetAt) {
+    rateBuckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    next();
+    return;
+  }
+  if (bucket.count >= RATE_MAX_REQUESTS) {
+    res.status(429).json({
+      error: "Too many requests. Please slow down and try again shortly.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  bucket.count += 1;
+  next();
+}
+async function requireFirebaseAuth(req, res, next) {
+  const adminAuth = getAdminAuth();
+  if (!adminAuth) {
+    res.status(503).json({
+      error: "Firebase authentication service is not configured.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith("Bearer ")) {
+    res.status(401).json({
+      error: "Missing Authorization Bearer token.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const token = header.slice("Bearer ".length).trim();
+  if (!token) {
+    res.status(401).json({
+      error: "Empty authentication token.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  try {
+    const decoded = await adminAuth.verifyIdToken(token);
+    const signInProvider = decoded.firebase?.sign_in_provider;
+    if (!decoded.email_verified && signInProvider !== "password") {
+      res.status(403).json({
+        error: "Verified email address is required.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    req.authUser = {
+      uid: decoded.uid,
+      email: decoded.email,
+      emailVerified: Boolean(decoded.email_verified),
+      signInProvider: typeof signInProvider === "string" ? signInProvider : void 0
+    };
+    next();
+  } catch {
+    res.status(401).json({
+      error: "Invalid or expired authentication token.",
+      requestId: req.requestId
+    });
+  }
+}
+function extractRequestedTenantId(req) {
+  const bodyTenant = typeof req.body?.organizationId === "string" ? req.body.organizationId : typeof req.body?.tenantId === "string" ? req.body.tenantId : void 0;
+  const queryTenant = typeof req.query?.organizationId === "string" ? req.query.organizationId : typeof req.query?.tenantId === "string" ? req.query.tenantId : void 0;
+  const headerTenant = typeof req.headers["x-tenant-id"] === "string" ? req.headers["x-tenant-id"] : void 0;
+  return (bodyTenant || queryTenant || headerTenant)?.trim() || void 0;
+}
+function requireTenantAccess(options) {
+  return async (req, res, next) => {
+    if (!req.authUser) {
+      res.status(401).json({ error: "Authentication required.", requestId: req.requestId });
+      return;
+    }
+    if (isAdminFirestoreUnavailable()) {
+      if (options?.allowStarterFallback) {
+        next();
+        return;
+      }
+      res.status(503).json({
+        error: "Server-side Firestore IAM access is not enabled on this project yet. Grant roles/datastore.user to enable server enforcement.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const requestedTenantId = extractRequestedTenantId(req);
+    try {
+      const membership = await withAdminTimeout(
+        verifyTenantMembershipServer(req.authUser.uid, requestedTenantId),
+        2500
+      );
+      if (options?.permission && !membership.isOrgSuperAdmin && !membership.permissions.has(options.permission)) {
+        res.status(403).json({
+          error: `Permission denied: requires ${options.permission}.`,
+          requestId: req.requestId
+        });
+        return;
+      }
+      req.tenantContext = membership;
+      next();
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "";
+      if (msg === "DEDICATED_TENANT_MISMATCH") {
+        res.status(403).json({
+          error: "This dedicated deployment serves a single isolated tenant.",
+          requestId: req.requestId
+        });
+        return;
+      }
+      if (msg === "TENANT_ACCESS_DENIED" || msg === "NO_TENANT_MEMBERSHIP" || msg === "USER_SUSPENDED") {
+        res.status(403).json({
+          error: "Cross-tenant access denied: active tenant membership not found.",
+          code: msg,
+          requestId: req.requestId
+        });
+        return;
+      }
+      if (msg === "ADMIN_DB_UNAVAILABLE" || isAdminFirestorePermissionError(err)) {
+        if (options?.allowStarterFallback) {
+          next();
+          return;
+        }
+        res.status(503).json({
+          error: "Server-side Firestore IAM access is not enabled on this project yet. Grant roles/datastore.user to enable server enforcement.",
+          code: "admin_sdk_iam_required",
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.status(500).json({
+        error: "Unable to verify tenant membership.",
+        requestId: req.requestId
+      });
+    }
+  };
+}
+function requireFeature(featureKey, options) {
+  return async (req, res, next) => {
+    const tenantId = req.tenantContext?.tenantId;
+    if (!tenantId) {
+      if (options?.allowStarterFallback) {
+        next();
+        return;
+      }
+      res.status(403).json({
+        error: "Verified tenant context is required.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    try {
+      const check = await withAdminTimeout(
+        enforceFeatureAccessServer(tenantId, featureKey),
+        2500
+      );
+      if (!check.allowed) {
+        res.status(check.statusCode).json({
+          error: check.reason || `Feature ${featureKey} is not enabled on your plan.`,
+          code: "feature_entitlement_blocked",
+          featureKey,
+          planId: check.entitlements.plan.planId,
+          effectiveStatus: check.entitlements.effectiveStatus,
+          requestId: req.requestId
+        });
+        return;
+      }
+      next();
+    } catch (err) {
+      if (isAdminFirestorePermissionError(err) && options?.allowStarterFallback) {
+        next();
+        return;
+      }
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to evaluate subscription feature entitlement.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "entitlement_error",
+        requestId: req.requestId
+      });
+    }
+  };
+}
+function requireQuotaAvailable(resourceKey) {
+  return async (req, res, next) => {
+    const tenantId = req.tenantContext?.tenantId;
+    if (!tenantId) {
+      res.status(403).json({ error: "Verified tenant context is required.", requestId: req.requestId });
+      return;
+    }
+    try {
+      const check = await withAdminTimeout(
+        enforceQuotaServer(tenantId, resourceKey, 1),
+        2500
+      );
+      if (!check.allowed) {
+        res.status(check.statusCode).json({
+          error: check.reason || `Plan quota limit reached for ${resourceKey}.`,
+          code: "quota_limit_reached",
+          quotaResource: resourceKey,
+          planId: check.entitlements.plan.planId,
+          requestId: req.requestId
+        });
+        return;
+      }
+      next();
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to evaluate subscription quota.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "quota_error",
+        requestId: req.requestId
+      });
+    }
+  };
+}
+async function requirePlatformAdmin(req, res, next) {
+  if (!req.authUser) {
+    res.status(401).json({ error: "Authentication required.", requestId: req.requestId });
+    return;
+  }
+  if (!req.authUser.emailVerified) {
+    res.status(403).json({
+      error: "Verified email required for Platform Super Admin operations.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  if (isConfiguredPlatformAdminEmail(req.authUser.email)) {
+    req.platformAdmin = {
+      uid: req.authUser.uid,
+      email: req.authUser.email || "",
+      role: "platform_owner"
+    };
+    next();
+    return;
+  }
+  if (!adminDb) {
+    res.status(403).json({
+      error: "Platform Super Admin privileges required.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  try {
+    const snap = await withAdminTimeout(
+      adminDb.collection("platformAdmins").doc(req.authUser.uid).get(),
+      2500
+    );
+    if (snap.exists) {
+      const admin = snap.data();
+      if (admin.isActive) {
+        req.platformAdmin = {
+          uid: req.authUser.uid,
+          email: admin.email || req.authUser.email || "",
+          role: admin.role
+        };
+        next();
+        return;
+      }
+    }
+    res.status(403).json({
+      error: "Unauthorized: Platform Super Admin access required.",
+      requestId: req.requestId
+    });
+  } catch (err) {
+    res.status(isAdminFirestorePermissionError(err) ? 503 : 403).json({
+      error: isAdminFirestorePermissionError(err) ? "Platform Super Admin verification requires server Firestore IAM permissions." : "Unauthorized: Platform Super Admin access required.",
+      code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "forbidden",
+      requestId: req.requestId
+    });
+  }
+}
+
+// server/routes/api.ts
+import crypto7 from "crypto";
+import { Router as Router6 } from "express";
+
+// src/lib/money.ts
+function calculateOrderTotals(items, orderDiscountMinor, defaultTaxRateBps, taxIncludedInPrice = false) {
+  let subtotalMinor = 0;
+  let lineDiscountsMinor = 0;
+  let cogsMinor = 0;
+  let taxableBaseMinor = 0;
+  for (const item of items) {
+    const grossMinor = Math.max(0, Math.round(item.unitPriceMinor * item.quantity));
+    const clampedDiscount = Math.min(grossMinor, Math.max(0, Math.round(item.discountMinor)));
+    const netAfterLineDiscount = grossMinor - clampedDiscount;
+    subtotalMinor += grossMinor;
+    lineDiscountsMinor += clampedDiscount;
+    cogsMinor += Math.max(0, Math.round(item.costPriceMinor * item.quantity));
+    if (item.taxCategory === "standard") {
+      taxableBaseMinor += netAfterLineDiscount;
+    }
+  }
+  const afterLineDiscounts = Math.max(0, subtotalMinor - lineDiscountsMinor);
+  const safeOrderDiscount = Math.min(afterLineDiscounts, Math.max(0, Math.round(orderDiscountMinor)));
+  const discountRatio = afterLineDiscounts > 0 ? (afterLineDiscounts - safeOrderDiscount) / afterLineDiscounts : 1;
+  const adjustedTaxableBase = Math.round(taxableBaseMinor * discountRatio);
+  const rateBps = Math.max(0, defaultTaxRateBps);
+  const taxMinor = rateBps === 0 ? 0 : taxIncludedInPrice ? Math.round(adjustedTaxableBase * rateBps / (1e4 + rateBps)) : Math.round(adjustedTaxableBase * rateBps / 1e4);
+  const totalDiscountMinor = lineDiscountsMinor + safeOrderDiscount;
+  const totalMinor = taxIncludedInPrice ? Math.max(0, subtotalMinor - totalDiscountMinor) : Math.max(0, subtotalMinor - totalDiscountMinor + taxMinor);
+  return {
+    subtotalMinor,
+    discountMinor: totalDiscountMinor,
+    taxMinor,
+    totalMinor,
+    cogsMinor
+  };
+}
+
+// server/services/terminalPresenceServer.ts
+import { Timestamp } from "firebase-admin/firestore";
+var TERMINAL_OFFLINE_THRESHOLD_MS = 14e3;
+var TERMINAL_DISCONNECT_GRACE_MS = 6e3;
+var TERMINAL_OFFLINE_RETENTION_MS = 4 * 60 * 6e4;
+var TERMINAL_QUEUE_RETENTION_MS = 24 * 60 * 6e4;
+var COLLECTION_NAME = "terminalHeartbeats";
+var memoryRegistry = /* @__PURE__ */ new Map();
+function makeDocId(organizationId, tabId) {
+  return `${organizationId}__${tabId}`;
+}
+function pruneAndEvaluateRecord(key, record, nowMs) {
+  if (record.status === "disconnecting") {
+    const discAge = nowMs - (record.disconnectingAtMs || record.updatedAtMs);
+    if (discAge > TERMINAL_DISCONNECT_GRACE_MS) {
+      memoryRegistry.delete(key);
+      return "delete";
+    }
+    return "keep";
+  }
+  const age = nowMs - record.lastSeenMs;
+  const maxRetention = record.queuedCount > 0 ? TERMINAL_QUEUE_RETENTION_MS : TERMINAL_OFFLINE_RETENTION_MS;
+  if (age > maxRetention) {
+    memoryRegistry.delete(key);
+    return "delete";
+  }
+  const isHeartbeatExpired = age > TERMINAL_OFFLINE_THRESHOLD_MS;
+  if ((record.status === "offline" || isHeartbeatExpired) && !record.offlineSinceMs) {
+    record.offlineSinceMs = record.status === "offline" ? record.lastSeenMs : record.lastSeenMs + TERMINAL_OFFLINE_THRESHOLD_MS;
+  }
+  return "keep";
+}
+function toPublicDto(record, nowMs) {
+  const heartbeatExpired = nowMs - record.lastSeenMs > TERMINAL_OFFLINE_THRESHOLD_MS;
+  const isOnline = record.status === "online" && !record.disconnectingAtMs && !heartbeatExpired;
+  const offlineSinceMs = !isOnline ? record.offlineSinceMs || (record.status === "offline" ? record.lastSeenMs : record.lastSeenMs + TERMINAL_OFFLINE_THRESHOLD_MS) : void 0;
+  return {
+    tabId: record.tabId,
+    organizationId: record.organizationId,
+    organizationName: record.organizationName,
+    branchId: record.branchId,
+    branchCode: record.branchCode,
+    branchName: record.branchName,
+    userId: record.userId,
+    userName: record.userName,
+    roleName: record.roleName,
+    cashSessionId: record.cashSessionId,
+    terminalName: record.terminalName,
+    route: record.route,
+    isOnline,
+    queuedCount: record.queuedCount,
+    lastSeenIso: new Date(record.lastSeenMs).toISOString(),
+    offlineSinceIso: offlineSinceMs ? new Date(offlineSinceMs).toISOString() : void 0,
+    updatedAtIso: new Date(record.updatedAtMs).toISOString(),
+    source: "remote"
+  };
+}
+function persistRecordBestEffort(docId, record) {
+  if (!adminDb || isAdminFirestoreUnavailable()) return;
+  try {
+    const ref = adminDb.collection(COLLECTION_NAME).doc(docId);
+    if (record === null) {
+      void withAdminTimeout(ref.delete(), 2e3).catch(() => {
+      });
+      return;
+    }
+    const cleanPayload = {
+      heartbeatId: docId,
+      updatedAt: Timestamp.fromMillis(record.updatedAtMs)
+    };
+    for (const [k, v] of Object.entries(record)) {
+      if (v !== void 0) {
+        cleanPayload[k] = v;
+      }
+    }
+    void withAdminTimeout(ref.set(cleanPayload, { merge: true }), 2e3).catch(() => {
+    });
+  } catch {
+  }
+}
+async function recordTerminalHeartbeatServer(input, nowMs = Date.now()) {
+  const docId = makeDocId(input.organizationId, input.tabId);
+  if (input.status === "signed_out") {
+    memoryRegistry.delete(docId);
+    persistRecordBestEffort(docId, null);
+    return null;
+  }
+  const existing = memoryRegistry.get(docId);
+  if (input.status === "disconnecting") {
+    if (!existing) {
+      return null;
+    }
+    const updated = {
+      ...existing,
+      status: "disconnecting",
+      disconnectingAtMs: nowMs,
+      updatedAtMs: nowMs,
+      queuedCount: Math.max(0, Math.round(input.queuedCount || 0))
+    };
+    memoryRegistry.set(docId, updated);
+    persistRecordBestEffort(docId, updated);
+    return toPublicDto(updated, nowMs);
+  }
+  const isExplicitOffline = input.status === "offline";
+  const nextRecord = {
+    tabId: input.tabId,
+    organizationId: input.organizationId,
+    organizationName: input.organizationName?.trim() || existing?.organizationName,
+    branchId: input.branchId,
+    branchCode: input.branchCode?.trim() || existing?.branchCode,
+    branchName: input.branchName?.trim() || existing?.branchName,
+    userId: input.userId,
+    userName: input.userName?.trim() || existing?.userName || "Cashier",
+    roleName: input.roleName?.trim() || existing?.roleName,
+    cashSessionId: input.cashSessionId?.trim() || existing?.cashSessionId,
+    terminalName: input.terminalName?.trim() || existing?.terminalName || "POS Terminal",
+    route: input.route?.trim() || existing?.route,
+    status: isExplicitOffline ? "offline" : "online",
+    queuedCount: Math.max(0, Math.round(input.queuedCount || 0)),
+    lastSeenMs: isExplicitOffline ? existing?.lastSeenMs || nowMs : nowMs,
+    disconnectingAtMs: void 0,
+    offlineSinceMs: isExplicitOffline ? existing?.offlineSinceMs || nowMs : void 0,
+    updatedAtMs: nowMs
+  };
+  memoryRegistry.set(docId, nextRecord);
+  persistRecordBestEffort(docId, nextRecord);
+  return toPublicDto(nextRecord, nowMs);
+}
+async function listTerminalStatusesServer(options, nowMs = Date.now()) {
+  if (adminDb && !isAdminFirestoreUnavailable()) {
+    try {
+      const q = !options.includeAllOrgs && options.organizationId ? adminDb.collection(COLLECTION_NAME).where("organizationId", "==", options.organizationId) : adminDb.collection(COLLECTION_NAME);
+      const snap = await withAdminTimeout(q.get(), 1800);
+      for (const docSnap of snap.docs) {
+        const remote = docSnap.data();
+        if (!remote || !remote.organizationId || !remote.tabId) continue;
+        const local = memoryRegistry.get(docSnap.id);
+        if (!local || (remote.updatedAtMs || 0) > (local.updatedAtMs || 0)) {
+          memoryRegistry.set(docSnap.id, remote);
+        }
+      }
+    } catch {
+    }
+  }
+  const results = [];
+  for (const [key, record] of memoryRegistry.entries()) {
+    const verdict = pruneAndEvaluateRecord(key, record, nowMs);
+    if (verdict === "delete") {
+      persistRecordBestEffort(key, null);
+      continue;
+    }
+    if (!options.includeAllOrgs && record.organizationId !== options.organizationId) {
+      continue;
+    }
+    if (record.status === "disconnecting") {
+      continue;
+    }
+    results.push(toPublicDto(record, nowMs));
+  }
+  return results.sort((a, b) => {
+    if (a.isOnline !== b.isOnline) return a.isOnline ? 1 : -1;
+    if (a.queuedCount !== b.queuedCount) return b.queuedCount - a.queuedCount;
+    return b.updatedAtIso.localeCompare(a.updatedAtIso);
+  });
+}
+
+// server/validation/schemas.ts
+import { z } from "zod";
+var ID_REGEX = /^[a-zA-Z0-9_\-]+$/;
+function isHttpOrHttpsUrl(value) {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+var FeatureKeySchema = z.enum([
+  "basic_pos",
+  "basic_reports",
+  "multi_branch",
+  "stock_transfers",
+  "advanced_inventory",
+  "purchasing",
+  "loyalty_credit",
+  "advanced_analytics",
+  "advanced_permissions",
+  "audit_logs",
+  "multi_business",
+  "warehouse_management",
+  "wholesale_pricing",
+  "custom_branding",
+  "custom_reports",
+  "accounting_hr_assets",
+  "online_storefront",
+  "custom_integrations",
+  "priority_support",
+  "crm_manufacturing",
+  "advanced_security"
+]);
+var QuotaResourceSchema = z.enum(["branches", "terminals", "staff", "products"]);
+var BillingCycleSchema = z.enum(["monthly", "annual"]);
+var PlanIdSchema = z.string().min(2).max(64).regex(ID_REGEX);
+var CheckoutVerifySchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  branchId: z.string().min(2).max(128).regex(ID_REGEX),
+  locationId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  locationName: z.string().trim().max(160).optional(),
+  terminalId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  defaultTaxRateBps: z.number().int().min(0).max(5e3),
+  taxIncludedInPrice: z.boolean().optional(),
+  orderDiscountMinor: z.number().int().min(0),
+  loyaltyDiscountMinor: z.number().int().min(0).optional().default(0),
+  storeCreditUsedMinor: z.number().int().min(0).optional().default(0),
+  allowCreditSale: z.boolean().optional().default(false),
+  items: z.array(
+    z.object({
+      productId: z.string().min(2).max(128),
+      quantity: z.number().positive().max(1e5),
+      unitPriceMinor: z.number().int().min(0),
+      costPriceMinor: z.number().int().min(0),
+      discountMinor: z.number().int().min(0),
+      taxCategory: z.enum(["standard", "exempt", "zero"])
+    })
+  ).min(1).max(200),
+  payments: z.array(
+    z.object({
+      method: z.enum(["cash", "mobile_money", "card", "bank_transfer", "store_credit"]),
+      amountMinor: z.number().int().min(0),
+      reference: z.string().max(120).optional()
+    })
+  ).min(0).max(6)
+});
+var CsvExportSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  filename: z.string().min(1).max(80).regex(ID_REGEX),
+  headers: z.array(z.string().max(120)).min(1).max(40),
+  rows: z.array(z.array(z.union([z.string(), z.number(), z.boolean(), z.null()])).max(40)).max(5e3)
+});
+var InvitationEmailSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  invitationId: z.string().min(2).max(128),
+  recipientEmail: z.string().email().max(160),
+  recipientName: z.string().min(2).max(160),
+  organizationName: z.string().min(1).max(160),
+  roleName: z.string().min(1).max(100),
+  branchSummary: z.string().min(1).max(300),
+  inviteUrl: z.string().url().max(500).refine(isHttpOrHttpsUrl, "Invite URL must use http:// or https://.")
+});
+var TenantRegisterSchema = z.object({
+  businessName: z.string().trim().min(2).max(160),
+  registrationNumber: z.string().trim().max(80).optional(),
+  email: z.string().trim().email().max(160).optional(),
+  phone: z.string().trim().max(40).optional(),
+  address: z.string().trim().max(300).optional(),
+  country: z.string().trim().min(2).max(80).default("Ghana"),
+  currency: z.string().trim().min(3).max(8).default("GHS"),
+  currencySymbol: z.string().trim().min(1).max(8).default("GH\u20B5"),
+  timezone: z.string().trim().min(2).max(80).default("Africa/Accra"),
+  defaultTaxRateBps: z.number().int().min(0).max(5e3).default(1500),
+  taxLabel: z.string().trim().max(40).optional(),
+  branchName: z.string().trim().min(2).max(160),
+  branchCity: z.string().trim().max(100).optional(),
+  branchRegion: z.string().trim().max(100).optional(),
+  branchAddress: z.string().trim().max(300).optional(),
+  branchPhone: z.string().trim().max(40).optional(),
+  planId: z.enum(["starter", "professional", "business", "enterprise", "solo", "growth"]).default("starter"),
+  seedStarterCategories: z.boolean().default(true)
+});
+var EntitlementCheckSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  featureKey: FeatureKeySchema.optional(),
+  quotaResource: QuotaResourceSchema.optional(),
+  increment: z.number().int().min(1).max(1e3).default(1)
+});
+var TerminalCreateSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  branchId: z.string().min(2).max(128).regex(ID_REGEX),
+  terminalCode: z.string().trim().min(2).max(40).optional(),
+  name: z.string().trim().min(2).max(120),
+  deviceLabel: z.string().trim().max(120).optional(),
+  defaultLocationId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  defaultLocationName: z.string().trim().max(160).optional()
+});
+var TerminalUpdateSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  name: z.string().trim().min(2).max(120).optional(),
+  deviceLabel: z.string().trim().max(120).optional(),
+  defaultLocationId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  defaultLocationName: z.string().trim().max(160).optional(),
+  status: z.enum(["active", "suspended"]).optional()
+});
+var PaystackCheckoutSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  planId: PlanIdSchema,
+  billingCycle: BillingCycleSchema,
+  channel: z.enum(["card", "mobile_money", "bank_transfer"]).default("mobile_money"),
+  mobileMoneyNetwork: z.enum(["mtn", "telecel", "airteltigo", "unknown"]).optional(),
+  callbackUrl: z.string().url().max(500).refine(isHttpOrHttpsUrl, "Callback URL must use http:// or https://.").optional()
+});
+var PaystackVerifySchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  reference: z.string().trim().min(4).max(128)
+});
+var PlanChangeSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  targetPlanId: PlanIdSchema,
+  targetBillingCycle: BillingCycleSchema,
+  immediate: z.boolean().default(false)
+});
+var SupportTicketCreateSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  subject: z.string().trim().min(2).max(160),
+  category: z.enum(["billing", "technical", "entitlements", "onboarding", "other"]),
+  priority: z.enum(["low", "medium", "high", "urgent"]).default("medium"),
+  message: z.string().trim().min(2).max(2e3)
+});
+var AdminTenantCreateSchema = z.object({
+  businessName: z.string().trim().min(2).max(160),
+  ownerEmail: z.string().trim().email().max(160),
+  ownerName: z.string().trim().min(2).max(160).optional(),
+  ownerUid: z.string().trim().min(2).max(128).regex(ID_REGEX).optional(),
+  contactPhone: z.string().trim().max(40).optional(),
+  country: z.string().trim().min(2).max(80).default("Ghana"),
+  currency: z.string().trim().min(3).max(8).default("GHS"),
+  currencySymbol: z.string().trim().min(1).max(8).default("GH\u20B5"),
+  planId: PlanIdSchema.default("starter"),
+  billingCycle: BillingCycleSchema.default("monthly"),
+  status: z.enum(["trial", "active"]).default("trial"),
+  deploymentMode: z.enum(["shared", "dedicated"]).default("shared")
+});
+var AdminTenantStatusSchema = z.object({
+  status: z.enum(["active", "suspended"]),
+  reason: z.string().trim().max(300).optional()
+});
+var AdminAssignPlanSchema = z.object({
+  planId: PlanIdSchema,
+  billingCycle: BillingCycleSchema,
+  status: z.enum(["trial", "active", "grace_period", "past_due", "expired", "suspended", "cancelled"]),
+  periodDays: z.number().int().min(1).max(1095).optional(),
+  customLimits: z.object({
+    maxBranches: z.number().int().min(1).nullable().optional(),
+    maxTerminals: z.number().int().min(1).nullable().optional(),
+    maxStaff: z.number().int().min(1).nullable().optional(),
+    maxProducts: z.number().int().min(1).nullable().optional(),
+    fairUseProductCap: z.number().int().min(1).optional()
+  }).optional()
+});
+var AdminPlanUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(80).optional(),
+  tagline: z.string().trim().max(160).optional(),
+  description: z.string().trim().max(500).optional(),
+  monthlyPriceMinor: z.number().int().min(0).optional(),
+  annualPriceMinor: z.number().int().min(0).optional(),
+  trialDays: z.number().int().min(0).max(90).optional(),
+  gracePeriodDays: z.number().int().min(0).max(60).optional(),
+  isCustomPricing: z.boolean().optional(),
+  status: z.enum(["active", "archived"]).optional(),
+  limits: z.object({
+    maxBranches: z.number().int().min(1).nullable(),
+    maxTerminals: z.number().int().min(1).nullable(),
+    maxStaff: z.number().int().min(1).nullable(),
+    maxProducts: z.number().int().min(1).nullable(),
+    fairUseProductCap: z.number().int().min(1).optional()
+  }).optional(),
+  features: z.record(FeatureKeySchema, z.boolean()).optional()
+});
+var AdminOverrideCreateSchema = z.object({
+  tenantId: z.string().min(2).max(128).regex(ID_REGEX),
+  featureKey: FeatureKeySchema.optional(),
+  enabled: z.boolean().optional(),
+  limitOverrides: z.object({
+    maxBranches: z.number().int().min(1).nullable().optional(),
+    maxTerminals: z.number().int().min(1).nullable().optional(),
+    maxStaff: z.number().int().min(1).nullable().optional(),
+    maxProducts: z.number().int().min(1).nullable().optional(),
+    fairUseProductCap: z.number().int().min(1).optional()
+  }).optional(),
+  reason: z.string().trim().min(2).max(300),
+  durationDays: z.number().int().min(1).max(365).default(14)
+});
+var AdminTicketUpdateSchema = z.object({
+  status: z.enum(["open", "in_progress", "resolved", "closed"]).optional(),
+  priority: z.enum(["low", "medium", "high", "urgent"]).optional(),
+  adminNotes: z.string().trim().max(2e3).optional()
+});
+var AdminTenantUpdateSchema = z.object({
+  businessName: z.string().trim().min(2).max(160).optional(),
+  ownerEmail: z.string().trim().email().max(160).optional(),
+  contactPhone: z.string().trim().max(40).optional(),
+  country: z.string().trim().min(2).max(80).optional(),
+  currency: z.string().trim().min(3).max(8).optional(),
+  currencySymbol: z.string().trim().min(1).max(8).optional(),
+  timezone: z.string().trim().min(2).max(80).optional(),
+  defaultTaxRateBps: z.number().int().min(0).max(5e3).optional(),
+  taxLabel: z.string().trim().max(40).optional(),
+  registrationNumber: z.string().trim().max(80).optional(),
+  address: z.string().trim().max(300).optional(),
+  allowNegativeInventory: z.boolean().optional(),
+  status: z.enum(["active", "suspended"]).optional(),
+  suspensionReason: z.string().trim().max(300).optional(),
+  deploymentMode: z.enum(["shared", "dedicated"]).optional(),
+  customDomain: z.string().trim().max(160).optional(),
+  branding: z.object({
+    primaryColor: z.string().trim().max(32).optional(),
+    logoUrl: z.string().trim().max(65536).optional(),
+    receiptTagline: z.string().trim().max(200).optional()
+  }).optional()
+});
+var AdminTenantCleanSchema = z.object({
+  scope: z.enum(["operational", "all_data"]),
+  confirmText: z.string().trim().min(1).max(160).optional()
+});
+var AdminDatabaseCleanSchema = z.object({
+  mode: z.enum(["orphans_and_stale", "operational_all_tenants", "full_wipe"]),
+  preserveTenantId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  confirmPhrase: z.string().trim().min(1).max(80).optional()
+});
+var WhatsAppDispatchSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  recipientPhone: z.string().trim().min(7).max(30),
+  message: z.string().trim().min(1).max(3e3)
+});
+var WebhookTestSchema = z.object({
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  targetUrl: z.string().trim().url().max(500).refine(isHttpOrHttpsUrl, "Webhook URL must use http:// or https://."),
+  event: z.string().trim().min(2).max(80).default("sale.completed"),
+  payload: z.record(z.string(), z.unknown()).optional()
+});
+var PublicStorefrontOrderSchema = z.object({
+  customerName: z.string().trim().min(2).max(120),
+  customerPhone: z.string().trim().min(7).max(32),
+  customerEmail: z.string().trim().email().max(160).optional().or(z.literal("")),
+  fulfillmentType: z.enum(["pickup", "delivery"]),
+  deliveryAddress: z.string().trim().max(300).optional(),
+  notes: z.string().trim().max(500).optional(),
+  items: z.array(
+    z.object({
+      productId: z.string().min(1).max(128),
+      quantity: z.number().int().min(1).max(500)
+    })
+  ).min(1).max(50)
+});
+var TerminalHeartbeatSchema = z.object({
+  tabId: z.string().trim().min(4).max(128).regex(/^[a-zA-Z0-9_.\-]+$/),
+  organizationId: z.string().min(2).max(128).regex(ID_REGEX),
+  organizationName: z.string().trim().max(160).optional(),
+  branchId: z.string().trim().min(1).max(128).regex(ID_REGEX),
+  branchCode: z.string().trim().max(32).optional(),
+  branchName: z.string().trim().max(160).optional(),
+  userName: z.string().trim().max(160).optional(),
+  roleName: z.string().trim().max(120).optional(),
+  cashSessionId: z.string().trim().max(128).regex(ID_REGEX).optional(),
+  terminalName: z.string().trim().max(120).optional(),
+  route: z.string().trim().max(160).optional(),
+  status: z.enum(["online", "offline", "disconnecting", "signed_out"]),
+  queuedCount: z.number().int().min(0).max(1e4).default(0)
+});
+var DEVICE_ID_REGEX = /^[a-zA-Z0-9_.\-]{8,128}$/;
+var GoogleOtpStatusSchema = z.object({
+  deviceId: z.string().trim().regex(DEVICE_ID_REGEX, "Invalid device identifier."),
+  trustProof: z.string().trim().max(1024).optional()
+});
+var GoogleOtpSendSchema = z.object({
+  deviceId: z.string().trim().regex(DEVICE_ID_REGEX, "Invalid device identifier."),
+  purpose: z.enum(["signin", "signup"]).default("signin")
+});
+var GoogleOtpVerifySchema = z.object({
+  deviceId: z.string().trim().regex(DEVICE_ID_REGEX, "Invalid device identifier."),
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit verification code."),
+  challengeToken: z.string().trim().max(1024).optional(),
+  trustDevice: z.boolean().optional().default(true)
+});
+var PasswordResetOtpSendSchema = z.object({
+  email: z.string().trim().email().max(160)
+});
+var PasswordResetOtpConfirmSchema = z.object({
+  email: z.string().trim().email().max(160),
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit verification code."),
+  newPassword: z.string().min(8, "Password must be at least 8 characters.").max(128),
+  challengeToken: z.string().trim().max(1024).optional()
+});
+
+// server/lib/mailer.ts
+import crypto3 from "crypto";
+import nodemailer from "nodemailer";
+var cachedTransportKey = "";
+var cachedTransporter = null;
+function escapeHtml(value) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function getSmtpConfig() {
+  const user = process.env.SMTP_USER?.trim() || "";
+  const rawPass = process.env.SMTP_PASS?.trim() || "";
+  if (!user || !rawPass) {
+    return null;
+  }
+  const host = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
+  const portRaw = Number(process.env.SMTP_PORT?.trim() || "465");
+  const port = Number.isFinite(portRaw) && portRaw > 0 ? portRaw : 465;
+  const secure = process.env.SMTP_SECURE !== void 0 ? process.env.SMTP_SECURE.trim().toLowerCase() === "true" : port === 465;
+  const pass = rawPass.replace(/\s+/g, "");
+  const fromAddress = process.env.EMAIL_FROM?.trim() || user;
+  return {
+    host,
+    port,
+    secure,
+    user,
+    pass,
+    fromAddress
+  };
+}
+function isSmtpConfigured() {
+  return getSmtpConfig() !== null;
+}
+function isResendConfigured() {
+  return Boolean(process.env.RESEND_API_KEY?.trim());
+}
+function isEmailProviderConfigured() {
+  return isSmtpConfigured() || isResendConfigured();
+}
+function getOrCreateSmtpTransporter(cfg) {
+  const passFingerprint = crypto3.createHash("sha256").update(cfg.pass).digest("hex").slice(0, 12);
+  const key = `${cfg.host}:${cfg.port}:${cfg.secure}:${cfg.user}:${passFingerprint}`;
+  if (cachedTransporter && cachedTransportKey === key) {
+    return cachedTransporter;
+  }
+  cachedTransporter = nodemailer.createTransport({
+    host: cfg.host,
+    port: cfg.port,
+    secure: cfg.secure,
+    auth: {
+      user: cfg.user,
+      pass: cfg.pass
+    },
+    connectionTimeout: 1e4,
+    greetingTimeout: 1e4,
+    socketTimeout: 15e3
+  });
+  cachedTransportKey = key;
+  return cachedTransporter;
+}
+async function sendEmail(input) {
+  const smtp = getSmtpConfig();
+  if (smtp) {
+    try {
+      const transporter = getOrCreateSmtpTransporter(smtp);
+      const fromHeader = input.fromName ? `"${input.fromName.replace(/["\r\n]/g, "")}" <${smtp.user}>` : smtp.fromAddress;
+      await transporter.sendMail({
+        from: fromHeader,
+        to: input.to,
+        subject: input.subject,
+        text: input.text,
+        html: input.html
+      });
+      return { emailed: true, provider: "smtp" };
+    } catch (err) {
+      return {
+        emailed: false,
+        reason: err instanceof Error ? err.message : "SMTP delivery failed."
+      };
+    }
+  }
+  const resendApiKey = process.env.RESEND_API_KEY?.trim();
+  if (!resendApiKey) {
+    return { emailed: false, reason: "email_provider_not_configured" };
+  }
+  try {
+    const emailFrom = process.env.EMAIL_FROM?.trim() || `${input.fromName || "SkymaxPOS"} <onboarding@resend.dev>`;
+    const resendRes = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from: emailFrom,
+        to: [input.to],
+        subject: input.subject,
+        html: input.html,
+        text: input.text
+      })
+    });
+    if (!resendRes.ok) {
+      const errText = await resendRes.text().catch(() => resendRes.statusText);
+      return {
+        emailed: false,
+        reason: `Email provider rejected request (${resendRes.status}): ${errText.slice(0, 180)}`
+      };
+    }
+    return { emailed: true, provider: "resend" };
+  } catch (err) {
+    return {
+      emailed: false,
+      reason: err instanceof Error ? err.message : "Unable to reach email provider."
+    };
+  }
+}
+function buildGoogleOtpEmail(params) {
+  const actionLabel = params.purpose === "signup" ? "Google Account Registration" : "Google Sign-In Verification";
+  const subject = `${params.code} is your SkymaxPOS ${actionLabel} code`;
+  const html = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:540px;margin:0 auto;padding:28px;background:#f8fafc;border-radius:12px;border:1px solid #e2e8f0;color:#0f172a;">
+      <div style="margin-bottom:20px;">
+        <span style="display:inline-block;background:#1e3a8a;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:5px 10px;border-radius:6px;text-transform:uppercase;">SkymaxPOS Security</span>
+      </div>
+      <h2 style="margin:0 0 10px;font-size:20px;color:#0f172a;">Verify your ${escapeHtml(actionLabel)}</h2>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#334155;">
+        Enter this 6-digit verification code for <strong>${escapeHtml(params.recipientEmail)}</strong> to finish signing in. This device will be remembered for 3 days after verification.
+      </p>
+      <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:18px 20px;text-align:center;margin:20px 0;">
+        <span style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#1d4ed8;">${escapeHtml(params.code)}</span>
+      </div>
+      <p style="margin:0 0 8px;font-size:13px;color:#475569;">
+        This code expires in <strong>${params.expiresInMinutes} minutes</strong> and can only be used once.
+      </p>
+      <p style="margin:0;font-size:12px;color:#64748b;">
+        If you did not try to sign in with Google, someone may have initiated a login attempt. You can safely ignore this message and review your Google account security.
+      </p>
+    </div>
+  `;
+  const text = [
+    `SkymaxPOS Security - ${actionLabel}`,
+    "",
+    `Your 6-digit verification code for ${params.recipientEmail} is: ${params.code}`,
+    "",
+    `This code expires in ${params.expiresInMinutes} minutes and remembers your trusted device for 3 days.`,
+    "If you did not initiate this request, you can ignore this email."
+  ].join("\n");
+  return { subject, html, text };
+}
+function buildPasswordResetOtpEmail(params) {
+  const subject = `${params.code} is your SkymaxPOS password reset code`;
+  const html = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:540px;margin:0 auto;padding:28px;background:#f8fafc;border-radius:12px;border:1px solid #e2e8f0;color:#0f172a;">
+      <div style="margin-bottom:20px;">
+        <span style="display:inline-block;background:#1e3a8a;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:5px 10px;border-radius:6px;text-transform:uppercase;">SkymaxPOS Password Reset</span>
+      </div>
+      <h2 style="margin:0 0 10px;font-size:20px;color:#0f172a;">Reset your account password</h2>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#334155;">
+        Use the 6-digit verification code below to reset the password for <strong>${escapeHtml(params.recipientEmail)}</strong>.
+      </p>
+      <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:18px 20px;text-align:center;margin:20px 0;">
+        <span style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#1d4ed8;">${escapeHtml(params.code)}</span>
+      </div>
+      <p style="margin:0 0 8px;font-size:13px;color:#475569;">
+        This code expires in <strong>${params.expiresInMinutes} minutes</strong> and never share it with anyone.
+      </p>
+      <p style="margin:0;font-size:12px;color:#64748b;">
+        If you did not request a password reset, you can safely ignore this message. Your password will remain unchanged.
+      </p>
+    </div>
+  `;
+  const text = [
+    "SkymaxPOS Password Reset",
+    "",
+    `Your 6-digit password reset verification code for ${params.recipientEmail} is: ${params.code}`,
+    "",
+    `This code expires in ${params.expiresInMinutes} minutes. Never share this code with anyone.`,
+    "If you did not request a password reset, ignore this message."
+  ].join("\n");
+  return { subject, html, text };
+}
+
+// server/routes/billingApi.ts
+import { Router } from "express";
+import { FieldValue as FieldValue2 } from "firebase-admin/firestore";
+
+// server/lib/paystack.ts
+import crypto4 from "crypto";
+function getPaystackSecretKey() {
+  return process.env.PAYSTACK_SECRET_KEY?.trim() || "";
+}
+function getPaystackWebhookSecret() {
+  return process.env.PAYSTACK_WEBHOOK_SECRET?.trim() || getPaystackSecretKey();
+}
+function isPaystackConfigured() {
+  return Boolean(getPaystackSecretKey());
+}
+function verifyPaystackWebhookSignature(rawBody, signatureHeader, secret = getPaystackWebhookSecret()) {
+  if (!secret || !signatureHeader) return false;
+  const computedHex = crypto4.createHmac("sha512", secret).update(rawBody).digest("hex");
+  const expectedBuf = Buffer.from(computedHex, "utf8");
+  const providedBuf = Buffer.from(signatureHeader.trim().toLowerCase(), "utf8");
+  if (expectedBuf.length !== providedBuf.length) {
+    return false;
+  }
+  return crypto4.timingSafeEqual(expectedBuf, providedBuf);
+}
+function mapCheckoutChannelToPaystack(channel) {
+  if (channel === "mobile_money") return ["mobile_money"];
+  if (channel === "bank_transfer") return ["bank", "bank_transfer"];
+  return ["card"];
+}
+async function initializePaystackTransaction(params) {
+  const secretKey = getPaystackSecretKey();
+  if (!secretKey) {
+    throw new Error("PAYSTACK_NOT_CONFIGURED");
+  }
+  const res = await fetch("https://api.paystack.co/transaction/initialize", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${secretKey}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      email: params.email,
+      amount: params.amountMinor,
+      currency: params.currency,
+      reference: params.reference,
+      channels: params.channels,
+      ...params.callbackUrl ? { callback_url: params.callbackUrl } : {},
+      metadata: params.metadata
+    })
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok || !payload.status || !payload.data) {
+    throw new Error(payload.message || `Paystack initialization failed (${res.status}).`);
+  }
+  let parsedAuthUrl;
+  try {
+    parsedAuthUrl = new URL(payload.data.authorization_url);
+  } catch {
+    throw new Error("Paystack returned an invalid authorization URL.");
+  }
+  if (parsedAuthUrl.protocol !== "https:") {
+    throw new Error("Paystack authorization URL must use HTTPS.");
+  }
+  return payload.data;
+}
+async function verifyPaystackTransaction(reference) {
+  const secretKey = getPaystackSecretKey();
+  if (!secretKey) {
+    throw new Error("PAYSTACK_NOT_CONFIGURED");
+  }
+  const res = await fetch(
+    `https://api.paystack.co/transaction/verify/${encodeURIComponent(reference)}`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${secretKey}`
+      }
+    }
+  );
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok || !payload.status || !payload.data) {
+    throw new Error(payload.message || `Paystack verification failed (${res.status}).`);
+  }
+  return payload.data;
+}
+
+// server/routes/billingApi.ts
+var billingRouter = Router();
+function addBillingPeriodIso(startMs, cycle) {
+  const days = cycle === "annual" ? 365 : 30;
+  return new Date(startMs + days * 864e5).toISOString();
+}
+async function activatePaidSubscriptionFromPayment(params) {
+  if (!adminDb) {
+    throw new Error("ADMIN_DB_UNAVAILABLE");
+  }
+  const { payment } = params;
+  const paymentRef = adminDb.collection("subscriptionPayments").doc(payment.paymentId);
+  const subRef = adminDb.collection("subscriptions").doc(payment.subscriptionId);
+  const tenantRef = adminDb.collection("tenants").doc(payment.tenantId);
+  let alreadyProcessed = false;
+  let nextPeriodEnd = addBillingPeriodIso(Date.now(), payment.billingCycle);
+  await adminDb.runTransaction(async (tx) => {
+    const [paySnap, subSnap, tenantSnap] = await Promise.all([
+      tx.get(paymentRef),
+      tx.get(subRef),
+      tx.get(tenantRef)
+    ]);
+    if (paySnap.exists && paySnap.data()?.status === "succeeded") {
+      alreadyProcessed = true;
+      if (subSnap.exists && subSnap.data()?.currentPeriodEnd) {
+        nextPeriodEnd = String(subSnap.data().currentPeriodEnd);
+      }
+      return;
+    }
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    let periodBaseMs = nowMs;
+    if (subSnap.exists) {
+      const subData = subSnap.data();
+      const existingEndMs = Date.parse(subData.currentPeriodEnd || "");
+      if (subData.status === "active" && subData.planId === payment.planId && Number.isFinite(existingEndMs) && existingEndMs > nowMs) {
+        periodBaseMs = existingEndMs;
+      }
+    }
+    nextPeriodEnd = addBillingPeriodIso(periodBaseMs, payment.billingCycle);
+    tx.set(
+      paymentRef,
+      {
+        status: "succeeded",
+        ...params.paystackTransactionId ? { paystackTransactionId: params.paystackTransactionId } : {},
+        verifiedAt: nowIso,
+        updatedAt: FieldValue2.serverTimestamp()
+      },
+      { merge: true }
+    );
+    tx.set(
+      subRef,
+      {
+        subscriptionId: payment.subscriptionId,
+        tenantId: payment.tenantId,
+        planId: payment.planId,
+        billingCycle: payment.billingCycle,
+        status: "active",
+        currentPeriodStart: nowIso,
+        currentPeriodEnd: nextPeriodEnd,
+        gracePeriodEndsAt: FieldValue2.delete(),
+        pendingPlanId: FieldValue2.delete(),
+        pendingBillingCycle: FieldValue2.delete(),
+        cancelAtPeriodEnd: false,
+        paymentProvider: "paystack",
+        ...params.customerCode ? { paystackCustomerCode: params.customerCode } : {},
+        lastPaymentReference: payment.reference,
+        lastPaymentStatus: "succeeded",
+        updatedAt: FieldValue2.serverTimestamp()
+      },
+      { merge: true }
+    );
+    if (tenantSnap.exists) {
+      tx.update(tenantRef, {
+        currentPlanId: payment.planId,
+        subscriptionId: payment.subscriptionId,
+        status: "active",
+        updatedAt: FieldValue2.serverTimestamp()
+      });
+    }
+  });
+  if (!alreadyProcessed) {
+    const notifId = makeServerId("notif");
+    await Promise.allSettled([
+      adminDb.collection("notifications").doc(notifId).set({
+        notificationId: notifId,
+        organizationId: payment.tenantId,
+        type: "system_alert",
+        title: "Subscription Activated",
+        message: `Your ${payment.planId.toUpperCase()} (${payment.billingCycle}) subscription payment (${payment.reference}) was verified and activated through ${nextPeriodEnd.slice(0, 10)}.`,
+        readBy: [],
+        createdAt: FieldValue2.serverTimestamp()
+      }),
+      writePlatformAuditLog({
+        actorUid: params.actorUid || payment.initiatedBy || "paystack_webhook",
+        actorEmail: params.actorEmail,
+        targetTenantId: payment.tenantId,
+        action: "billing.payment_succeeded",
+        resourceType: "subscriptionPayment",
+        resourceId: payment.paymentId,
+        details: `Verified Paystack ${payment.channel} payment ${payment.reference} (${payment.currency} ${(payment.amountMinor / 100).toFixed(2)}) -> plan ${payment.planId} (${payment.billingCycle})`
+      })
+    ]);
+  }
+  return { alreadyProcessed, periodEnd: nextPeriodEnd };
+}
+async function handleFailedSubscriptionPayment(params) {
+  if (!adminDb) return;
+  const nowMs = Date.now();
+  const plans = await ensureDefaultPlansSeeded();
+  const plan = getPlanById(params.payment.planId, plans);
+  const graceEndsIso = new Date(
+    nowMs + Math.max(1, plan.gracePeriodDays) * 864e5
+  ).toISOString();
+  await adminDb.collection("subscriptionPayments").doc(params.payment.paymentId).set(
+    {
+      status: "failed",
+      failureReason: params.reason.slice(0, 300),
+      updatedAt: FieldValue2.serverTimestamp()
+    },
+    { merge: true }
+  );
+  const subRef = adminDb.collection("subscriptions").doc(params.payment.subscriptionId);
+  const subSnap = await subRef.get();
+  if (subSnap.exists) {
+    const subData = subSnap.data();
+    const nextStatus = subData.status === "active" || subData.status === "past_due" ? "grace_period" : subData.status;
+    await subRef.update({
+      status: nextStatus,
+      lastPaymentReference: params.payment.reference,
+      lastPaymentStatus: "failed",
+      ...nextStatus === "grace_period" ? { gracePeriodEndsAt: graceEndsIso } : {},
+      updatedAt: FieldValue2.serverTimestamp()
+    });
+  }
+  const notifId = makeServerId("notif");
+  await Promise.allSettled([
+    adminDb.collection("notifications").doc(notifId).set({
+      notificationId: notifId,
+      organizationId: params.payment.tenantId,
+      type: "system_alert",
+      title: "Subscription Payment Failed",
+      message: `Payment ${params.payment.reference} failed (${params.reason}). Please retry payment before your grace period ends.`,
+      readBy: [],
+      createdAt: FieldValue2.serverTimestamp()
+    }),
+    writePlatformAuditLog({
+      actorUid: "paystack_webhook",
+      targetTenantId: params.payment.tenantId,
+      action: "billing.payment_failed",
+      resourceType: "subscriptionPayment",
+      resourceId: params.payment.paymentId,
+      details: `Payment ${params.payment.reference} failed: ${params.reason}`
+    })
+  ]);
+}
+billingRouter.post(
+  "/billing/webhooks/paystack",
+  async (req, res) => {
+    const signature = typeof req.headers["x-paystack-signature"] === "string" ? req.headers["x-paystack-signature"] : void 0;
+    const secret = getPaystackWebhookSecret();
+    if (!Buffer.isBuffer(req.rawBody)) {
+      res.status(400).json({
+        error: "Raw webhook request body is required for signature verification.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!verifyPaystackWebhookSignature(req.rawBody, signature, secret)) {
+      res.status(401).json({
+        error: "Invalid Paystack webhook signature.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!adminDb) {
+      res.status(503).json({ error: "Database unavailable.", requestId: req.requestId });
+      return;
+    }
+    const event = req.body;
+    const eventName = event?.event || "";
+    const data = event?.data;
+    const reference = data?.reference?.trim();
+    if (!reference) {
+      res.status(200).json({ received: true, ignored: "missing_reference" });
+      return;
+    }
+    try {
+      const snap = await adminDb.collection("subscriptionPayments").where("reference", "==", reference).limit(1).get();
+      let payment = snap.empty ? null : snap.docs[0].data();
+      if (!payment && data?.metadata?.paymentId) {
+        const docSnap = await adminDb.collection("subscriptionPayments").doc(String(data.metadata.paymentId)).get();
+        if (docSnap.exists) payment = docSnap.data();
+      }
+      if (!payment) {
+        res.status(200).json({ received: true, ignored: "unknown_payment_reference" });
+        return;
+      }
+      if (eventName === "charge.success") {
+        const paidAmountMinor = Number(data?.amount || 0);
+        const expectedCurrency = (payment.currency || "GHS").toUpperCase();
+        const paidCurrency = String(data?.currency || "").toUpperCase();
+        if (paidAmountMinor < payment.amountMinor) {
+          await handleFailedSubscriptionPayment({
+            payment,
+            reason: `Underpayment received (${paidAmountMinor} vs expected ${payment.amountMinor}).`
+          });
+          res.status(200).json({ received: true, status: "amount_mismatch" });
+          return;
+        }
+        if (paidCurrency && paidCurrency !== expectedCurrency) {
+          await handleFailedSubscriptionPayment({
+            payment,
+            reason: `Currency mismatch received (${paidCurrency} vs expected ${expectedCurrency}).`
+          });
+          res.status(200).json({ received: true, status: "currency_mismatch" });
+          return;
+        }
+        await activatePaidSubscriptionFromPayment({
+          payment,
+          paystackTransactionId: data?.id ? String(data.id) : void 0,
+          customerCode: data?.customer?.customer_code
+        });
+        res.status(200).json({ received: true, activated: true });
+        return;
+      }
+      if (eventName === "charge.failed" || eventName === "invoice.payment_failed") {
+        await handleFailedSubscriptionPayment({
+          payment,
+          reason: data?.gateway_response || eventName
+        });
+        res.status(200).json({ received: true, recordedFailure: true });
+        return;
+      }
+      res.status(200).json({ received: true, event: eventName });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: err instanceof Error ? err.message : "Webhook processing failed.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+billingRouter.post(
+  "/billing/checkout",
+  requireFirebaseAuth,
+  requireTenantAccess({ permission: "settings.manage" }),
+  async (req, res) => {
+    const parsed = PaystackCheckoutSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid billing checkout request.",
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!adminDb || !req.authUser || !req.tenantContext) {
+      res.status(503).json({ error: "Database unavailable.", requestId: req.requestId });
+      return;
+    }
+    if (!isPaystackConfigured()) {
+      res.status(503).json({
+        error: "Paystack secret key is not configured on this server. Set PAYSTACK_SECRET_KEY in environment variables or ask your Platform Super Admin to assign/activate your plan.",
+        code: "paystack_not_configured",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const { planId, billingCycle, channel, mobileMoneyNetwork, callbackUrl } = parsed.data;
+    const tenantId = req.tenantContext.tenantId;
+    try {
+      const [plans, entitlements, tenantSnap] = await Promise.all([
+        ensureDefaultPlansSeeded(),
+        getEffectiveEntitlementsForTenant(tenantId),
+        adminDb.collection("tenants").doc(tenantId).get()
+      ]);
+      const targetPlan = getPlanById(planId, plans);
+      const tenant = tenantSnap.data();
+      const amountMinor = getPlanPriceMinor(targetPlan, billingCycle);
+      if (amountMinor <= 0) {
+        res.status(400).json({
+          error: `${targetPlan.name} uses custom enterprise invoicing. Please open a billing support ticket or contact platform administration.`,
+          requestId: req.requestId
+        });
+        return;
+      }
+      const compatibility = evaluatePlanChangeCompatibility({
+        targetPlan,
+        usage: entitlements.usage
+      });
+      if (!compatibility.compatible) {
+        res.status(409).json({
+          error: compatibility.warnings[0],
+          warnings: compatibility.warnings,
+          requestId: req.requestId
+        });
+        return;
+      }
+      const paymentId = makeServerId("spay");
+      const reference = `POS-${tenantId.slice(-6).toUpperCase()}-${Date.now().toString(36).toUpperCase()}`;
+      const subscriptionId = tenant?.subscriptionId || makeServerId("sub");
+      const payerEmail = req.authUser.email || tenant?.ownerEmail || `${req.authUser.uid}@tenant.local`;
+      const paymentRecord = {
+        paymentId,
+        tenantId,
+        subscriptionId,
+        planId: targetPlan.planId,
+        billingCycle,
+        amountMinor,
+        currency: targetPlan.currency || "GHS",
+        provider: "paystack",
+        channel,
+        ...channel === "mobile_money" && mobileMoneyNetwork ? { mobileMoneyNetwork } : {},
+        reference,
+        status: "pending",
+        initiatedBy: req.authUser.uid
+      };
+      await adminDb.collection("subscriptionPayments").doc(paymentId).set({
+        ...paymentRecord,
+        createdAt: FieldValue2.serverTimestamp(),
+        updatedAt: FieldValue2.serverTimestamp()
+      });
+      const initData = await initializePaystackTransaction({
+        email: payerEmail,
+        amountMinor,
+        currency: targetPlan.currency || "GHS",
+        reference,
+        callbackUrl,
+        channels: mapCheckoutChannelToPaystack(channel),
+        metadata: {
+          tenantId,
+          subscriptionId,
+          paymentId,
+          planId: targetPlan.planId,
+          billingCycle,
+          channel,
+          ...mobileMoneyNetwork ? { mobileMoneyNetwork } : {}
+        }
+      });
+      await writePlatformAuditLog({
+        actorUid: req.authUser.uid,
+        actorEmail: req.authUser.email,
+        targetTenantId: tenantId,
+        action: "billing.checkout_initialized",
+        resourceType: "subscriptionPayment",
+        resourceId: paymentId,
+        details: `Initialized Paystack ${channel} checkout for ${targetPlan.name} (${billingCycle}), ref=${reference}`
+      });
+      res.status(201).json({
+        paymentId,
+        reference: initData.reference,
+        authorizationUrl: initData.authorization_url,
+        accessCode: initData.access_code,
+        amountMinor,
+        currency: targetPlan.currency || "GHS",
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: err instanceof Error ? err.message : "Unable to initialize Paystack checkout.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "checkout_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+billingRouter.post(
+  "/billing/verify",
+  requireFirebaseAuth,
+  requireTenantAccess({ permission: "settings.manage" }),
+  async (req, res) => {
+    const parsed = PaystackVerifySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid verification payload.", requestId: req.requestId });
+      return;
+    }
+    if (!adminDb || !req.tenantContext || !req.authUser) {
+      res.status(503).json({ error: "Database unavailable.", requestId: req.requestId });
+      return;
+    }
+    if (!getPaystackSecretKey()) {
+      res.status(503).json({
+        error: "Paystack verification is unavailable without PAYSTACK_SECRET_KEY.",
+        code: "paystack_not_configured",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const tenantId = req.tenantContext.tenantId;
+    const { reference } = parsed.data;
+    try {
+      const snap = await adminDb.collection("subscriptionPayments").where("reference", "==", reference).where("tenantId", "==", tenantId).limit(1).get();
+      if (snap.empty) {
+        res.status(404).json({
+          error: "No payment record matching this reference for your business.",
+          requestId: req.requestId
+        });
+        return;
+      }
+      const payment = snap.docs[0].data();
+      const verified = await verifyPaystackTransaction(reference);
+      if (verified.status !== "success") {
+        await handleFailedSubscriptionPayment({
+          payment,
+          reason: `Paystack status: ${verified.status}`
+        });
+        res.status(402).json({
+          verified: false,
+          status: verified.status,
+          error: `Payment was not completed (Paystack status: ${verified.status}).`,
+          requestId: req.requestId
+        });
+        return;
+      }
+      const expectedCurrency = (payment.currency || "GHS").toUpperCase();
+      const verifiedCurrency = String(verified.currency || "").toUpperCase();
+      if (Number(verified.amount || 0) < payment.amountMinor) {
+        res.status(402).json({
+          verified: false,
+          error: "Verified amount does not cover the subscription price.",
+          requestId: req.requestId
+        });
+        return;
+      }
+      if (verifiedCurrency && verifiedCurrency !== expectedCurrency) {
+        res.status(402).json({
+          verified: false,
+          error: `Verified currency (${verifiedCurrency}) does not match expected currency (${expectedCurrency}).`,
+          requestId: req.requestId
+        });
+        return;
+      }
+      const result = await activatePaidSubscriptionFromPayment({
+        payment,
+        paystackTransactionId: verified.id ? String(verified.id) : void 0,
+        customerCode: verified.customer?.customer_code,
+        actorUid: req.authUser.uid,
+        actorEmail: req.authUser.email
+      });
+      res.json({
+        verified: true,
+        alreadyProcessed: result.alreadyProcessed,
+        periodEnd: result.periodEnd,
+        planId: payment.planId,
+        billingCycle: payment.billingCycle,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: err instanceof Error ? err.message : "Unable to verify Paystack transaction.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+billingRouter.post(
+  "/billing/change-plan",
+  requireFirebaseAuth,
+  requireTenantAccess({ permission: "settings.manage" }),
+  async (req, res) => {
+    const parsed = PlanChangeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid plan change payload.", requestId: req.requestId });
+      return;
+    }
+    if (!adminDb || !req.tenantContext || !req.authUser) {
+      res.status(503).json({ error: "Database unavailable.", requestId: req.requestId });
+      return;
+    }
+    const tenantId = req.tenantContext.tenantId;
+    const { targetPlanId, targetBillingCycle, immediate } = parsed.data;
+    try {
+      const [plans, entitlements, tenantSnap] = await Promise.all([
+        ensureDefaultPlansSeeded(),
+        getEffectiveEntitlementsForTenant(tenantId),
+        adminDb.collection("tenants").doc(tenantId).get()
+      ]);
+      const targetPlan = getPlanById(targetPlanId, plans);
+      const currentPlan = entitlements.plan;
+      const tenant = tenantSnap.data();
+      if (!tenant?.subscriptionId) {
+        res.status(404).json({ error: "Tenant subscription record not found.", requestId: req.requestId });
+        return;
+      }
+      const compatibility = evaluatePlanChangeCompatibility({
+        targetPlan,
+        usage: entitlements.usage
+      });
+      if (!compatibility.compatible) {
+        res.status(409).json({
+          error: compatibility.warnings[0],
+          warnings: compatibility.warnings,
+          requestId: req.requestId
+        });
+        return;
+      }
+      const subRef = adminDb.collection("subscriptions").doc(tenant.subscriptionId);
+      const isUpgrade = targetPlan.sortOrder > currentPlan.sortOrder;
+      const isDowngrade = targetPlan.sortOrder < currentPlan.sortOrder;
+      if (isUpgrade && entitlements.effectiveStatus === "active") {
+        res.status(402).json({
+          requiresPayment: true,
+          error: `Upgrading from ${currentPlan.name} to ${targetPlan.name} requires Paystack payment confirmation.`,
+          amountMinor: getPlanPriceMinor(targetPlan, targetBillingCycle),
+          requestId: req.requestId
+        });
+        return;
+      }
+      if (entitlements.effectiveStatus === "trial" && !targetPlan.isCustomPricing && getPlanPriceMinor(targetPlan, targetBillingCycle) > 0) {
+        await Promise.all([
+          subRef.update({
+            planId: targetPlan.planId,
+            billingCycle: targetBillingCycle,
+            pendingPlanId: FieldValue2.delete(),
+            pendingBillingCycle: FieldValue2.delete(),
+            updatedAt: FieldValue2.serverTimestamp()
+          }),
+          adminDb.collection("tenants").doc(tenantId).update({
+            currentPlanId: targetPlan.planId,
+            updatedAt: FieldValue2.serverTimestamp()
+          })
+        ]);
+        res.json({
+          changed: true,
+          immediate: true,
+          planId: targetPlan.planId,
+          billingCycle: targetBillingCycle,
+          requestId: req.requestId
+        });
+        return;
+      }
+      if (isDowngrade && !immediate && entitlements.effectiveStatus === "active") {
+        await subRef.update({
+          pendingPlanId: targetPlan.planId,
+          pendingBillingCycle: targetBillingCycle,
+          updatedAt: FieldValue2.serverTimestamp()
+        });
+        await writePlatformAuditLog({
+          actorUid: req.authUser.uid,
+          actorEmail: req.authUser.email,
+          targetTenantId: tenantId,
+          action: "billing.downgrade_scheduled",
+          resourceType: "subscription",
+          resourceId: tenant.subscriptionId,
+          details: `Scheduled downgrade from ${currentPlan.name} to ${targetPlan.name} (${targetBillingCycle}) at period end.`
+        });
+        res.json({
+          changed: true,
+          scheduledForPeriodEnd: true,
+          pendingPlanId: targetPlan.planId,
+          pendingBillingCycle: targetBillingCycle,
+          requestId: req.requestId
+        });
+        return;
+      }
+      if (isDowngrade && immediate && entitlements.effectiveStatus === "active") {
+        await Promise.all([
+          subRef.update({
+            planId: targetPlan.planId,
+            billingCycle: targetBillingCycle,
+            pendingPlanId: FieldValue2.delete(),
+            pendingBillingCycle: FieldValue2.delete(),
+            updatedAt: FieldValue2.serverTimestamp()
+          }),
+          adminDb.collection("tenants").doc(tenantId).update({
+            currentPlanId: targetPlan.planId,
+            updatedAt: FieldValue2.serverTimestamp()
+          })
+        ]);
+        res.json({
+          changed: true,
+          immediate: true,
+          planId: targetPlan.planId,
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.status(402).json({
+        requiresPayment: true,
+        error: `Please complete checkout to activate ${targetPlan.name}.`,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: err instanceof Error ? err.message : "Unable to process plan change.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+billingRouter.get(
+  "/billing/history",
+  requireFirebaseAuth,
+  requireTenantAccess(),
+  async (req, res) => {
+    if (!adminDb || !req.tenantContext) {
+      res.status(503).json({ error: "Database unavailable.", requestId: req.requestId });
+      return;
+    }
+    const tenantId = req.tenantContext.tenantId;
+    try {
+      const [paymentsSnap, ticketsSnap] = await Promise.all([
+        adminDb.collection("subscriptionPayments").where("tenantId", "==", tenantId).get(),
+        adminDb.collection("supportTickets").where("tenantId", "==", tenantId).get()
+      ]);
+      const payments = paymentsSnap.docs.map((d) => d.data());
+      const tickets = ticketsSnap.docs.map((d) => d.data());
+      res.json({
+        payments,
+        tickets,
+        paystackConfigured: isPaystackConfigured(),
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to load billing history.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "billing_history_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+billingRouter.post(
+  "/billing/support-tickets",
+  requireFirebaseAuth,
+  requireTenantAccess(),
+  async (req, res) => {
+    const parsed = SupportTicketCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid support ticket payload.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!adminDb || !req.tenantContext || !req.authUser) {
+      res.status(503).json({ error: "Database unavailable.", requestId: req.requestId });
+      return;
+    }
+    const tenantId = req.tenantContext.tenantId;
+    try {
+      const tenantSnap = await adminDb.collection("tenants").doc(tenantId).get();
+      const tenantName = String(tenantSnap.data()?.businessName || tenantId);
+      const ticketId = makeServerId("tkt");
+      const ticket = {
+        ticketId,
+        tenantId,
+        tenantName,
+        subject: parsed.data.subject,
+        category: parsed.data.category,
+        priority: parsed.data.priority,
+        status: "open",
+        message: parsed.data.message,
+        createdBy: req.authUser.uid,
+        ...req.authUser.email ? { createdByEmail: req.authUser.email } : {}
+      };
+      await adminDb.collection("supportTickets").doc(ticketId).set({
+        ...ticket,
+        createdAt: FieldValue2.serverTimestamp(),
+        updatedAt: FieldValue2.serverTimestamp()
+      });
+      await writePlatformAuditLog({
+        actorUid: req.authUser.uid,
+        actorEmail: req.authUser.email,
+        targetTenantId: tenantId,
+        action: "support.ticket_created",
+        resourceType: "supportTicket",
+        resourceId: ticketId,
+        details: `Ticket "${parsed.data.subject}" (${parsed.data.priority}) opened`
+      });
+      res.status(201).json({ ticket, requestId: req.requestId });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to submit support ticket.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "ticket_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+
+// server/routes/extensionsApi.ts
+import crypto5 from "crypto";
+import net from "net";
+import { Router as Router2 } from "express";
+import { FieldValue as FieldValue3 } from "firebase-admin/firestore";
+
+// src/lib/whatsapp.ts
+function sanitizeWhatsAppPhone(rawPhone, defaultCountryCode = "233") {
+  if (!rawPhone) return "";
+  let digits = rawPhone.replace(/\D/g, "");
+  if (!digits) return "";
+  const cc = defaultCountryCode.replace(/\D/g, "") || "233";
+  if (digits.startsWith("00")) {
+    digits = digits.slice(2);
+  } else if (digits.startsWith("0") && digits.length >= 9 && digits.length <= 10) {
+    digits = `${cc}${digits.slice(1)}`;
+  }
+  return digits.length >= 9 && digits.length <= 15 ? digits : "";
+}
+function buildWhatsAppUrl(phoneDigits, message) {
+  const encoded = encodeURIComponent(message);
+  if (!phoneDigits) {
+    return `https://wa.me/?text=${encoded}`;
+  }
+  return `https://wa.me/${phoneDigits}?text=${encoded}`;
+}
+
+// server/routes/extensionsApi.ts
+var extensionsRouter = Router2();
+function isBlockedPrivateIp(ip) {
+  if (net.isIPv4(ip)) {
+    const parts = ip.split(".").map(Number);
+    const [a, b] = parts;
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  if (net.isIPv6(ip)) {
+    const lower = ip.toLowerCase();
+    if (lower === "::1" || lower === "::" || lower.startsWith("fc") || lower.startsWith("fd") || lower.startsWith("fe80:")) {
+      return true;
+    }
+  }
+  return false;
+}
+function assertSafeOutboundWebhookUrl(rawUrl) {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+    throw new Error("Only HTTP/HTTPS webhook destinations are allowed.");
+  }
+  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (hostname === "localhost" || hostname === "metadata.google.internal" || hostname.endsWith(".local") || hostname.endsWith(".internal")) {
+    throw new Error("Private or internal webhook hostnames are blocked.");
+  }
+  if (net.isIP(hostname) && isBlockedPrivateIp(hostname)) {
+    throw new Error("Private or loopback IP webhook targets are blocked.");
+  }
+  return parsed;
+}
+extensionsRouter.post(
+  "/integrations/whatsapp-notify",
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  requireFeature("basic_pos", { allowStarterFallback: true }),
+  async (req, res) => {
+    const parsed = WhatsAppDispatchSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid WhatsApp notification payload.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const { organizationId, recipientPhone, message } = parsed.data;
+    if (req.tenantContext && req.tenantContext.tenantId !== organizationId) {
+      res.status(403).json({
+        error: "Cross-tenant WhatsApp dispatch denied.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const digits = sanitizeWhatsAppPhone(recipientPhone);
+    const waUrl = buildWhatsAppUrl(digits, message);
+    const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+    if (!token || !phoneNumberId || !digits) {
+      res.json({
+        dispatched: false,
+        mode: "wa_me_fallback",
+        waUrl,
+        requestId: req.requestId
+      });
+      return;
+    }
+    try {
+      const response = await fetch(
+        `https://graph.facebook.com/v20.0/${encodeURIComponent(phoneNumberId)}/messages`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            messaging_product: "whatsapp",
+            to: digits,
+            type: "text",
+            text: { body: message }
+          }),
+          signal: AbortSignal.timeout(7e3)
+        }
+      );
+      if (!response.ok) {
+        const errBody = await response.text().catch(() => response.statusText);
+        res.json({
+          dispatched: false,
+          mode: "wa_me_fallback",
+          waUrl,
+          providerError: errBody.slice(0, 200),
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.json({
+        dispatched: true,
+        mode: "cloud_api",
+        waUrl,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.json({
+        dispatched: false,
+        mode: "wa_me_fallback",
+        waUrl,
+        providerError: err instanceof Error ? err.message : "Network error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+extensionsRouter.post(
+  "/integrations/webhooks/test",
+  requireFirebaseAuth,
+  requireTenantAccess({ permission: "integrations.manage", allowStarterFallback: true }),
+  requireFeature("custom_integrations", { allowStarterFallback: true }),
+  async (req, res) => {
+    const parsed = WebhookTestSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid webhook test request.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const { organizationId, targetUrl, event, payload } = parsed.data;
+    if (req.tenantContext && req.tenantContext.tenantId !== organizationId) {
+      res.status(403).json({
+        error: "Cross-tenant webhook dispatch denied.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    let safeUrl;
+    try {
+      safeUrl = assertSafeOutboundWebhookUrl(targetUrl);
+    } catch (err) {
+      res.status(400).json({
+        error: err instanceof Error ? err.message : "Blocked webhook destination.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const envelope = {
+      event,
+      organizationId,
+      deliveredAt: (/* @__PURE__ */ new Date()).toISOString(),
+      test: true,
+      data: payload || {
+        sampleSaleNumber: "TXN-TEST-001",
+        totalMinor: 12500,
+        currency: "GHS"
+      }
+    };
+    const bodyString = JSON.stringify(envelope);
+    const signingSecret = process.env.WEBHOOK_SIGNING_SECRET?.trim() || "skymaxpos-dev-webhook-key";
+    const signature = crypto5.createHmac("sha256", signingSecret).update(bodyString).digest("hex");
+    try {
+      const response = await fetch(safeUrl.toString(), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-SkymaxPOS-Event": event,
+          "X-SkymaxPOS-Signature": `sha256=${signature}`
+        },
+        body: bodyString,
+        signal: AbortSignal.timeout(7e3)
+      });
+      const responseText = await response.text().catch(() => "");
+      res.json({
+        delivered: response.ok,
+        httpStatus: response.status,
+        responsePreview: responseText.slice(0, 240),
+        signaturePreview: `sha256=${signature.slice(0, 12)}...`,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.json({
+        delivered: false,
+        httpStatus: 0,
+        responsePreview: err instanceof Error ? err.message : "Failed to reach webhook target.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+extensionsRouter.get("/public/shop/:orgId", async (req, res) => {
+  const orgId = req.params.orgId?.trim();
+  if (!orgId || !/^[a-zA-Z0-9_\-]+$/.test(orgId)) {
+    res.status(400).json({ error: "Invalid shop identifier.", requestId: req.requestId });
+    return;
+  }
+  if (!adminDb) {
+    res.status(503).json({
+      error: "Admin database unavailable; use client storefront lookup.",
+      code: "admin_sdk_iam_required",
+      requestId: req.requestId
+    });
+    return;
+  }
+  try {
+    const configSnap = await adminDb.collection("storefrontConfigs").doc(orgId).get();
+    if (!configSnap.exists) {
+      res.status(404).json({ error: "Online storefront not found.", requestId: req.requestId });
+      return;
+    }
+    const config = configSnap.data();
+    if (!config.isPublished) {
+      res.status(404).json({ error: "This storefront is currently offline.", requestId: req.requestId });
+      return;
+    }
+    res.json({
+      storefront: {
+        organizationId: config.organizationId,
+        storeName: config.storeName,
+        tagline: config.tagline || "",
+        primaryColor: config.primaryColor,
+        whatsappOrderPhone: config.whatsappOrderPhone,
+        deliveryFeeMinor: config.deliveryFeeMinor,
+        pickupEnabled: config.pickupEnabled,
+        deliveryEnabled: config.deliveryEnabled,
+        defaultBranchId: config.defaultBranchId,
+        publishedCatalog: config.publishedCatalog || []
+      },
+      requestId: req.requestId
+    });
+  } catch (err) {
+    if (isAdminFirestorePermissionError(err)) {
+      res.status(503).json({
+        error: "Starter IAM fallback required.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    res.status(500).json({
+      error: "Unable to load storefront.",
+      requestId: req.requestId
+    });
+  }
+});
+extensionsRouter.post("/public/shop/:orgId/orders", async (req, res) => {
+  const orgId = req.params.orgId?.trim();
+  if (!orgId || !/^[a-zA-Z0-9_\-]+$/.test(orgId)) {
+    res.status(400).json({ error: "Invalid shop identifier.", requestId: req.requestId });
+    return;
+  }
+  const parsed = PublicStorefrontOrderSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Invalid storefront order details.",
+      issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+      requestId: req.requestId
+    });
+    return;
+  }
+  if (!adminDb) {
+    res.status(503).json({
+      error: "Starter IAM fallback required.",
+      code: "admin_sdk_iam_required",
+      requestId: req.requestId
+    });
+    return;
+  }
+  try {
+    const configSnap = await adminDb.collection("storefrontConfigs").doc(orgId).get();
+    if (!configSnap.exists) {
+      res.status(404).json({ error: "Storefront not found.", requestId: req.requestId });
+      return;
+    }
+    const config = configSnap.data();
+    if (!config.isPublished) {
+      res.status(403).json({ error: "Storefront is not accepting orders.", requestId: req.requestId });
+      return;
+    }
+    const catalogMap = new Map(
+      (config.publishedCatalog || []).map((item) => [item.productId, item])
+    );
+    const orderItems = [];
+    let subtotalMinor = 0;
+    for (const reqItem of parsed.data.items) {
+      const catItem = catalogMap.get(reqItem.productId);
+      if (!catItem) {
+        res.status(400).json({
+          error: `Product ${reqItem.productId} is not available on this storefront.`,
+          requestId: req.requestId
+        });
+        return;
+      }
+      const lineTotalMinor = catItem.sellingPriceMinor * reqItem.quantity;
+      subtotalMinor += lineTotalMinor;
+      orderItems.push({
+        productId: catItem.productId,
+        productName: catItem.name,
+        sku: catItem.sku || "",
+        quantity: reqItem.quantity,
+        unitPriceMinor: catItem.sellingPriceMinor,
+        lineTotalMinor
+      });
+    }
+    const deliveryFeeMinor = parsed.data.fulfillmentType === "delivery" ? Math.max(0, config.deliveryFeeMinor || 0) : 0;
+    const totalMinor = subtotalMinor + deliveryFeeMinor;
+    const orderId = crypto5.randomUUID();
+    const orderNumber = `ORD-${Date.now().toString(36).toUpperCase()}`;
+    await adminDb.collection("storefrontOrders").doc(orderId).set({
+      orderId,
+      orderNumber,
+      organizationId: orgId,
+      branchId: config.defaultBranchId,
+      customerName: parsed.data.customerName,
+      customerPhone: parsed.data.customerPhone,
+      customerEmail: parsed.data.customerEmail || "",
+      fulfillmentType: parsed.data.fulfillmentType,
+      deliveryAddress: parsed.data.deliveryAddress || "",
+      notes: parsed.data.notes || "",
+      items: orderItems,
+      subtotalMinor,
+      deliveryFeeMinor,
+      totalMinor,
+      status: "pending",
+      createdAt: FieldValue3.serverTimestamp(),
+      updatedAt: FieldValue3.serverTimestamp()
+    });
+    res.status(201).json({
+      orderId,
+      orderNumber,
+      totalMinor,
+      requestId: req.requestId
+    });
+  } catch (err) {
+    if (isAdminFirestorePermissionError(err)) {
+      res.status(503).json({
+        error: "Starter IAM fallback required.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    res.status(500).json({
+      error: "Unable to submit storefront order.",
+      requestId: req.requestId
+    });
+  }
+});
+
+// server/routes/otpApi.ts
+import { Router as Router3 } from "express";
+
+// server/lib/otpService.ts
+import crypto6 from "crypto";
+var OTP_TTL_MS = 10 * 60 * 1e3;
+var OTP_RESEND_COOLDOWN_MS = 60 * 1e3;
+var OTP_MAX_ATTEMPTS = 5;
+var TRUSTED_DEVICE_TTL_MS = 3 * 24 * 60 * 60 * 1e3;
+var ephemeralSigningKey = null;
+function getOtpSigningKey() {
+  const configured = process.env.OTP_SIGNING_SECRET?.trim() || process.env.WEBHOOK_SIGNING_SECRET?.trim();
+  if (configured) return configured;
+  if (!ephemeralSigningKey) {
+    ephemeralSigningKey = crypto6.randomBytes(32);
+  }
+  return ephemeralSigningKey;
+}
+var inMemoryChallenges = /* @__PURE__ */ new Map();
+var inMemoryTrustedDevices = /* @__PURE__ */ new Map();
+var consumedChallengeIds = /* @__PURE__ */ new Map();
+function pruneMemoryCaches(nowMs = Date.now()) {
+  if (inMemoryChallenges.size > 500) {
+    for (const [k, v] of inMemoryChallenges.entries()) {
+      if (nowMs > v.expiresAtMs + 6e4) {
+        inMemoryChallenges.delete(k);
+      }
+    }
+  }
+  if (inMemoryTrustedDevices.size > 1e3) {
+    for (const [k, v] of inMemoryTrustedDevices.entries()) {
+      if (nowMs > v.expiresAtMs) {
+        inMemoryTrustedDevices.delete(k);
+      }
+    }
+  }
+  if (consumedChallengeIds.size > 1e3) {
+    for (const [k, exp] of consumedChallengeIds.entries()) {
+      if (nowMs > exp) {
+        consumedChallengeIds.delete(k);
+      }
+    }
+  }
+}
+function generateSixDigitOtp() {
+  return String(crypto6.randomInt(1e5, 1e6));
+}
+function hashOtpCode(code, salt) {
+  return crypto6.createHmac("sha256", getOtpSigningKey()).update(`${salt}:${code.trim()}`).digest("hex");
+}
+function verifyOtpHash(code, salt, expectedHex) {
+  const candidateHex = hashOtpCode(code, salt);
+  const a = Buffer.from(candidateHex, "hex");
+  const b = Buffer.from(expectedHex, "hex");
+  if (a.length === 0 || a.length !== b.length) return false;
+  return crypto6.timingSafeEqual(a, b);
+}
+function hashIdentifier(raw) {
+  return crypto6.createHash("sha256").update(raw.trim()).digest("hex");
+}
+function maskEmailAddress(email) {
+  const trimmed = email.trim();
+  const atIndex = trimmed.indexOf("@");
+  if (atIndex <= 0) return "***";
+  const local = trimmed.slice(0, atIndex);
+  const domain = trimmed.slice(atIndex + 1);
+  if (local.length <= 2) {
+    return `${local[0]}***@${domain}`;
+  }
+  return `${local.slice(0, 2)}***${local.slice(-1)}@${domain}`;
+}
+function signPayload(payloadObj) {
+  const body = Buffer.from(JSON.stringify(payloadObj), "utf8").toString("base64url");
+  const sig = crypto6.createHmac("sha256", getOtpSigningKey()).update(body).digest("base64url");
+  return `${body}.${sig}`;
+}
+function verifySignedPayload(token) {
+  if (!token || typeof token !== "string") return null;
+  const dotIdx = token.indexOf(".");
+  if (dotIdx <= 0 || dotIdx === token.length - 1) return null;
+  const body = token.slice(0, dotIdx);
+  const sig = token.slice(dotIdx + 1);
+  const expectedSig = crypto6.createHmac("sha256", getOtpSigningKey()).update(body).digest("base64url");
+  const sigBuf = Buffer.from(sig, "utf8");
+  const expectedBuf = Buffer.from(expectedSig, "utf8");
+  if (sigBuf.length === 0 || sigBuf.length !== expectedBuf.length) {
+    return null;
+  }
+  if (!crypto6.timingSafeEqual(sigBuf, expectedBuf)) {
+    return null;
+  }
+  try {
+    return JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+function createTrustProof(params) {
+  const issuedAtMs = params.issuedAtMs ?? Date.now();
+  const expiresAtMs = params.expiresAtMs ?? issuedAtMs + TRUSTED_DEVICE_TTL_MS;
+  const payload = {
+    uid: params.uid,
+    dh: hashIdentifier(params.deviceId),
+    iat: issuedAtMs,
+    exp: expiresAtMs
+  };
+  return {
+    token: signPayload(payload),
+    issuedAtMs,
+    expiresAtMs
+  };
+}
+function verifyTrustProof(token, expectedUid, expectedDeviceId, nowMs = Date.now()) {
+  if (!token) return { valid: false };
+  const payload = verifySignedPayload(token);
+  if (!payload) return { valid: false };
+  if (payload.uid !== expectedUid) return { valid: false };
+  if (payload.dh !== hashIdentifier(expectedDeviceId)) return { valid: false };
+  if (!Number.isFinite(payload.exp) || nowMs >= payload.exp) {
+    return { valid: false };
+  }
+  return {
+    valid: true,
+    issuedAtMs: payload.iat,
+    expiresAtMs: payload.exp
+  };
+}
+function getChallengeDocId(scope, subjectKey) {
+  const prefix = scope === "google_auth" ? "google" : "reset";
+  return `${prefix}_${hashIdentifier(subjectKey)}`;
+}
+function getTrustedDeviceDocId(uid, deviceId) {
+  return `${uid}_${hashIdentifier(deviceId)}`;
+}
+async function readChallengeRecord(docId) {
+  const mem = inMemoryChallenges.get(docId);
+  if (adminDb && !isAdminFirestoreUnavailable()) {
+    try {
+      const snap = await withAdminTimeout(
+        adminDb.collection("authOtpChallenges").doc(docId).get(),
+        2500
+      );
+      if (snap.exists) {
+        return snap.data();
+      }
+      return mem || null;
+    } catch (err) {
+      if (!isAdminFirestorePermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+  return mem || null;
+}
+async function writeChallengeRecord(docId, record) {
+  inMemoryChallenges.set(docId, record);
+  if (adminDb && !isAdminFirestoreUnavailable()) {
+    try {
+      await withAdminTimeout(
+        adminDb.collection("authOtpChallenges").doc(docId).set(record),
+        2500
+      );
+    } catch (err) {
+      if (!isAdminFirestorePermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+}
+async function deleteChallengeRecord(docId) {
+  inMemoryChallenges.delete(docId);
+  if (adminDb && !isAdminFirestoreUnavailable()) {
+    try {
+      await withAdminTimeout(
+        adminDb.collection("authOtpChallenges").doc(docId).delete(),
+        2500
+      );
+    } catch (err) {
+      if (!isAdminFirestorePermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+}
+async function clearOtpChallenge(scope, subjectKey) {
+  const docId = getChallengeDocId(scope, subjectKey);
+  await deleteChallengeRecord(docId);
+}
+async function isTrustedDeviceActive(params) {
+  const nowMs = params.nowMs ?? Date.now();
+  pruneMemoryCaches(nowMs);
+  const trustDocId = getTrustedDeviceDocId(params.uid, params.deviceId);
+  if (adminDb && !isAdminFirestoreUnavailable()) {
+    try {
+      const snap = await withAdminTimeout(
+        adminDb.collection("authTrustedDevices").doc(trustDocId).get(),
+        2500
+      );
+      if (snap.exists) {
+        const data = snap.data();
+        if (data.uid === params.uid && data.deviceIdHash === hashIdentifier(params.deviceId) && Number.isFinite(data.expiresAtMs) && nowMs < data.expiresAtMs) {
+          inMemoryTrustedDevices.set(trustDocId, data);
+          return { trusted: true, trustedUntil: data.expiresAtMs };
+        }
+        return { trusted: false, trustedUntil: null };
+      }
+    } catch (err) {
+      if (!isAdminFirestorePermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+  const mem = inMemoryTrustedDevices.get(trustDocId);
+  if (mem && nowMs < mem.expiresAtMs) {
+    return { trusted: true, trustedUntil: mem.expiresAtMs };
+  }
+  const verifiedProof = verifyTrustProof(
+    params.trustProof,
+    params.uid,
+    params.deviceId,
+    nowMs
+  );
+  if (verifiedProof.valid && verifiedProof.expiresAtMs) {
+    return { trusted: true, trustedUntil: verifiedProof.expiresAtMs };
+  }
+  return { trusted: false, trustedUntil: null };
+}
+async function grantTrustedDevice(params) {
+  const nowMs = params.nowMs ?? Date.now();
+  const expiresAtMs = nowMs + TRUSTED_DEVICE_TTL_MS;
+  const trustId = getTrustedDeviceDocId(params.uid, params.deviceId);
+  const record = {
+    trustId,
+    uid: params.uid,
+    deviceIdHash: hashIdentifier(params.deviceId),
+    trustedAtMs: nowMs,
+    expiresAtMs
+  };
+  inMemoryTrustedDevices.set(trustId, record);
+  if (adminDb && !isAdminFirestoreUnavailable()) {
+    try {
+      await withAdminTimeout(
+        adminDb.collection("authTrustedDevices").doc(trustId).set(record),
+        2500
+      );
+    } catch (err) {
+      if (!isAdminFirestorePermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+  const { token: trustProof } = createTrustProof({
+    uid: params.uid,
+    deviceId: params.deviceId,
+    issuedAtMs: nowMs,
+    expiresAtMs
+  });
+  return { trustedUntil: expiresAtMs, trustProof };
+}
+async function issueOtpChallenge(params) {
+  const nowMs = params.nowMs ?? Date.now();
+  pruneMemoryCaches(nowMs);
+  const docId = getChallengeDocId(params.scope, params.subjectKey);
+  const existing = await readChallengeRecord(docId);
+  if (existing && nowMs < existing.cooldownUntilMs && nowMs < existing.expiresAtMs) {
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((existing.cooldownUntilMs - nowMs) / 1e3)
+    );
+    return { allowed: false, retryAfterSeconds };
+  }
+  const code = generateSixDigitOtp();
+  const challengeId = crypto6.randomUUID();
+  const otpHash = hashOtpCode(code, challengeId);
+  const expiresAtMs = nowMs + OTP_TTL_MS;
+  const cooldownUntilMs = nowMs + OTP_RESEND_COOLDOWN_MS;
+  const record = {
+    challengeId,
+    scope: params.scope,
+    subjectKey: params.subjectKey,
+    email: params.email.trim().toLowerCase(),
+    otpHash,
+    attempts: 0,
+    maxAttempts: OTP_MAX_ATTEMPTS,
+    cooldownUntilMs,
+    expiresAtMs,
+    createdAtMs: nowMs
+  };
+  await writeChallengeRecord(docId, record);
+  const challengeToken = signPayload({
+    cid: challengeId,
+    sc: params.scope,
+    sub: params.subjectKey,
+    h: otpHash,
+    exp: expiresAtMs
+  });
+  return {
+    allowed: true,
+    code,
+    challengeToken,
+    expiresInMinutes: Math.round(OTP_TTL_MS / 6e4),
+    cooldownSeconds: Math.round(OTP_RESEND_COOLDOWN_MS / 1e3)
+  };
+}
+async function verifyOtpChallenge(params) {
+  const nowMs = params.nowMs ?? Date.now();
+  pruneMemoryCaches(nowMs);
+  const docId = getChallengeDocId(params.scope, params.subjectKey);
+  let record = await readChallengeRecord(docId);
+  if (!record && params.challengeToken) {
+    const tokenPayload = verifySignedPayload(params.challengeToken);
+    if (tokenPayload && tokenPayload.sc === params.scope && tokenPayload.sub === params.subjectKey && !consumedChallengeIds.has(tokenPayload.cid)) {
+      record = {
+        challengeId: tokenPayload.cid,
+        scope: tokenPayload.sc,
+        subjectKey: tokenPayload.sub,
+        email: "",
+        otpHash: tokenPayload.h,
+        attempts: 0,
+        maxAttempts: OTP_MAX_ATTEMPTS,
+        cooldownUntilMs: nowMs,
+        expiresAtMs: tokenPayload.exp,
+        createdAtMs: nowMs
+      };
+    }
+  }
+  if (!record || consumedChallengeIds.has(record.challengeId)) {
+    return {
+      ok: false,
+      code: "challenge_not_found",
+      message: "Verification code not found or already used. Request a new code."
+    };
+  }
+  if (nowMs > record.expiresAtMs) {
+    await deleteChallengeRecord(docId);
+    return {
+      ok: false,
+      code: "challenge_expired",
+      message: "This verification code has expired. Request a new 6-digit code."
+    };
+  }
+  if (record.attempts >= record.maxAttempts) {
+    return {
+      ok: false,
+      code: "too_many_attempts",
+      message: "Too many incorrect attempts. Request a new verification code.",
+      attemptsRemaining: 0
+    };
+  }
+  const matches = verifyOtpHash(params.code, record.challengeId, record.otpHash);
+  if (!matches) {
+    const nextAttempts = record.attempts + 1;
+    const updated = { ...record, attempts: nextAttempts };
+    await writeChallengeRecord(docId, updated);
+    const remaining = Math.max(0, record.maxAttempts - nextAttempts);
+    return {
+      ok: false,
+      code: remaining === 0 ? "too_many_attempts" : "invalid_code",
+      message: remaining === 0 ? "Too many incorrect attempts. Request a new verification code." : `Invalid verification code. ${remaining} attempt(s) remaining.`,
+      attemptsRemaining: remaining
+    };
+  }
+  consumedChallengeIds.set(record.challengeId, record.expiresAtMs + 6e4);
+  await deleteChallengeRecord(docId);
+  return { ok: true };
+}
+
+// server/routes/otpApi.ts
+var otpRouter = Router3();
+var AUTH_OTP_WINDOW_MS = 10 * 60 * 1e3;
+var AUTH_OTP_MAX_ATTEMPTS = 25;
+var authOtpBuckets = /* @__PURE__ */ new Map();
+function authOtpRateLimiter(req, res, next) {
+  const key = `${req.ip || "unknown"}:${req.path}`;
+  const now = Date.now();
+  if (authOtpBuckets.size > 1e3) {
+    for (const [entryKey, bucket] of authOtpBuckets.entries()) {
+      if (now > bucket.resetAt) {
+        authOtpBuckets.delete(entryKey);
+      }
+    }
+  }
+  const existing = authOtpBuckets.get(key);
+  if (!existing || now > existing.resetAt) {
+    authOtpBuckets.set(key, { count: 1, resetAt: now + AUTH_OTP_WINDOW_MS });
+    next();
+    return;
+  }
+  if (existing.count >= AUTH_OTP_MAX_ATTEMPTS) {
+    res.status(429).json({
+      error: "Too many verification attempts. Please wait a few minutes before trying again.",
+      code: "rate_limited",
+      requestId: req.requestId
+    });
+    return;
+  }
+  existing.count += 1;
+  next();
+}
+function isFirebaseAuthIamError(err) {
+  if (!err || typeof err !== "object") return false;
+  const anyErr = err;
+  const code = String(anyErr.code || "").toLowerCase();
+  const msg = String(anyErr.message || "").toLowerCase();
+  return code.includes("insufficient-permission") || code.includes("permission-denied") || code.includes("invalid-credential") || msg.includes("insufficient permission") || msg.includes("permission_denied") || msg.includes("could not load the default credentials") || msg.includes("default credentials") || msg.includes("access token") || msg.includes("metadata");
+}
+otpRouter.post(
+  "/auth/google-otp/status",
+  requireFirebaseAuth,
+  async (req, res) => {
+    const parsed = GoogleOtpStatusSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid device verification check payload.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const provider = req.authUser?.signInProvider || "unknown";
+    const emailConfigured = isEmailProviderConfigured();
+    const maskedEmail = req.authUser?.email ? maskEmailAddress(req.authUser.email) : void 0;
+    if (provider !== "google.com") {
+      res.json({
+        otpRequired: false,
+        trusted: true,
+        trustedUntil: null,
+        provider,
+        maskedEmail,
+        emailConfigured,
+        requestId: req.requestId
+      });
+      return;
+    }
+    try {
+      const trust = await isTrustedDeviceActive({
+        uid: req.authUser.uid,
+        deviceId: parsed.data.deviceId,
+        trustProof: parsed.data.trustProof
+      });
+      res.json({
+        otpRequired: !trust.trusted,
+        trusted: trust.trusted,
+        trustedUntil: trust.trustedUntil,
+        provider,
+        maskedEmail,
+        emailConfigured,
+        requestId: req.requestId
+      });
+    } catch {
+      res.status(500).json({
+        error: "Unable to check trusted device status.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+otpRouter.post(
+  "/auth/google-otp/send",
+  requireFirebaseAuth,
+  authOtpRateLimiter,
+  async (req, res) => {
+    const parsed = GoogleOtpSendSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid OTP request payload.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (req.authUser?.signInProvider !== "google.com") {
+      res.status(400).json({
+        error: "Email OTP verification applies only to Google Sign-In and Sign-Up.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const recipientEmail = req.authUser.email?.trim();
+    if (!recipientEmail) {
+      res.status(400).json({
+        error: "No email address is associated with this Google account.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!isEmailProviderConfigured()) {
+      res.status(503).json({
+        error: "Gmail SMTP email delivery is not configured on the server yet. Set SMTP_USER and SMTP_PASS in environment variables.",
+        code: "email_provider_not_configured",
+        requestId: req.requestId
+      });
+      return;
+    }
+    try {
+      const challenge = await issueOtpChallenge({
+        scope: "google_auth",
+        subjectKey: req.authUser.uid,
+        email: recipientEmail
+      });
+      if (!challenge.allowed) {
+        res.status(429).json({
+          error: `Please wait ${challenge.retryAfterSeconds}s before requesting a new verification code.`,
+          code: "otp_cooldown",
+          retryAfterSeconds: challenge.retryAfterSeconds,
+          requestId: req.requestId
+        });
+        return;
+      }
+      const emailContent = buildGoogleOtpEmail({
+        recipientEmail,
+        code: challenge.code,
+        expiresInMinutes: challenge.expiresInMinutes,
+        purpose: parsed.data.purpose
+      });
+      const sendResult = await sendEmail({
+        to: recipientEmail,
+        subject: emailContent.subject,
+        html: emailContent.html,
+        text: emailContent.text,
+        fromName: "SkymaxPOS Security"
+      });
+      if (!sendResult.emailed) {
+        await clearOtpChallenge("google_auth", req.authUser.uid);
+        res.status(502).json({
+          error: sendResult.reason || "Failed to deliver verification email via SMTP.",
+          code: "email_delivery_failed",
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.json({
+        sent: true,
+        challengeToken: challenge.challengeToken,
+        expiresInMinutes: challenge.expiresInMinutes,
+        cooldownSeconds: challenge.cooldownSeconds,
+        maskedEmail: maskEmailAddress(recipientEmail),
+        provider: sendResult.provider,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Unable to send verification code.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+otpRouter.post(
+  "/auth/google-otp/verify",
+  requireFirebaseAuth,
+  authOtpRateLimiter,
+  async (req, res) => {
+    const parsed = GoogleOtpVerifySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: parsed.error.issues[0]?.message || "Enter a valid 6-digit verification code.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (req.authUser?.signInProvider !== "google.com") {
+      res.status(400).json({
+        error: "Email OTP verification applies only to Google Sign-In and Sign-Up.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    try {
+      const verification = await verifyOtpChallenge({
+        scope: "google_auth",
+        subjectKey: req.authUser.uid,
+        code: parsed.data.code,
+        challengeToken: parsed.data.challengeToken
+      });
+      if (!verification.ok) {
+        res.status(verification.code === "too_many_attempts" ? 429 : 400).json({
+          error: verification.message,
+          code: verification.code,
+          attemptsRemaining: verification.attemptsRemaining,
+          requestId: req.requestId
+        });
+        return;
+      }
+      const trust = await grantTrustedDevice({
+        uid: req.authUser.uid,
+        deviceId: parsed.data.deviceId
+      });
+      res.json({
+        verified: true,
+        trusted: true,
+        trustedUntil: trust.trustedUntil,
+        trustProof: trust.trustProof,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Unable to verify verification code.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+otpRouter.post(
+  "/auth/password-reset/send",
+  authOtpRateLimiter,
+  async (req, res) => {
+    const parsed = PasswordResetOtpSendSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Enter a valid email address.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!isEmailProviderConfigured()) {
+      res.status(503).json({
+        error: "Gmail SMTP email delivery is not configured on the server yet. Set SMTP_USER and SMTP_PASS, or use the Firebase reset link option.",
+        code: "email_provider_not_configured",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const adminAuth = getAdminAuth();
+    if (!adminAuth) {
+      res.status(503).json({
+        error: "Firebase authentication service is not configured.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const normalizedEmail = parsed.data.email.trim().toLowerCase();
+    const maskedEmail = maskEmailAddress(normalizedEmail);
+    try {
+      try {
+        await adminAuth.getUserByEmail(normalizedEmail);
+      } catch (lookupErr) {
+        const errCode = typeof lookupErr === "object" && lookupErr !== null && "code" in lookupErr ? String(lookupErr.code) : "";
+        if (errCode === "auth/user-not-found") {
+          res.json({
+            sent: true,
+            expiresInMinutes: 10,
+            cooldownSeconds: 60,
+            maskedEmail,
+            requestId: req.requestId
+          });
+          return;
+        }
+        if (isFirebaseAuthIamError(lookupErr)) {
+          res.status(503).json({
+            error: "OTP password reset requires Firebase Auth Admin permissions on the server. Use the Firebase reset link option below instead.",
+            code: "firebase_auth_admin_required",
+            requestId: req.requestId
+          });
+          return;
+        }
+        throw lookupErr;
+      }
+      const challenge = await issueOtpChallenge({
+        scope: "password_reset",
+        subjectKey: normalizedEmail,
+        email: normalizedEmail
+      });
+      if (!challenge.allowed) {
+        res.status(429).json({
+          error: `Please wait ${challenge.retryAfterSeconds}s before requesting another reset code.`,
+          code: "otp_cooldown",
+          retryAfterSeconds: challenge.retryAfterSeconds,
+          requestId: req.requestId
+        });
+        return;
+      }
+      const emailContent = buildPasswordResetOtpEmail({
+        recipientEmail: normalizedEmail,
+        code: challenge.code,
+        expiresInMinutes: challenge.expiresInMinutes
+      });
+      const sendResult = await sendEmail({
+        to: normalizedEmail,
+        subject: emailContent.subject,
+        html: emailContent.html,
+        text: emailContent.text,
+        fromName: "SkymaxPOS Security"
+      });
+      if (!sendResult.emailed) {
+        await clearOtpChallenge("password_reset", normalizedEmail);
+        res.status(502).json({
+          error: sendResult.reason || "Failed to send password reset code via SMTP.",
+          code: "email_delivery_failed",
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.json({
+        sent: true,
+        challengeToken: challenge.challengeToken,
+        expiresInMinutes: challenge.expiresInMinutes,
+        cooldownSeconds: challenge.cooldownSeconds,
+        maskedEmail,
+        provider: sendResult.provider,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Unable to process password reset request.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+otpRouter.post(
+  "/auth/password-reset/confirm",
+  authOtpRateLimiter,
+  async (req, res) => {
+    const parsed = PasswordResetOtpConfirmSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: parsed.error.issues[0]?.message || "Check your verification code and new password.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const adminAuth = getAdminAuth();
+    if (!adminAuth) {
+      res.status(503).json({
+        error: "Firebase authentication service is not configured.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const normalizedEmail = parsed.data.email.trim().toLowerCase();
+    try {
+      let userRecord;
+      try {
+        userRecord = await adminAuth.getUserByEmail(normalizedEmail);
+      } catch (lookupErr) {
+        const errCode = typeof lookupErr === "object" && lookupErr !== null && "code" in lookupErr ? String(lookupErr.code) : "";
+        if (errCode === "auth/user-not-found") {
+          res.status(400).json({
+            error: "Verification code is invalid or expired.",
+            code: "invalid_code",
+            requestId: req.requestId
+          });
+          return;
+        }
+        if (isFirebaseAuthIamError(lookupErr)) {
+          res.status(503).json({
+            error: "OTP password reset requires Firebase Auth Admin permissions on the server. Use the Firebase reset link option instead.",
+            code: "firebase_auth_admin_required",
+            requestId: req.requestId
+          });
+          return;
+        }
+        throw lookupErr;
+      }
+      const verification = await verifyOtpChallenge({
+        scope: "password_reset",
+        subjectKey: normalizedEmail,
+        code: parsed.data.code,
+        challengeToken: parsed.data.challengeToken
+      });
+      if (!verification.ok) {
+        res.status(verification.code === "too_many_attempts" ? 429 : 400).json({
+          error: verification.message,
+          code: verification.code,
+          attemptsRemaining: verification.attemptsRemaining,
+          requestId: req.requestId
+        });
+        return;
+      }
+      try {
+        await adminAuth.updateUser(userRecord.uid, {
+          password: parsed.data.newPassword
+        });
+      } catch (updateErr) {
+        if (isFirebaseAuthIamError(updateErr)) {
+          res.status(503).json({
+            error: "Password update requires Firebase Auth Admin permissions on the server. Use the Firebase reset link option instead.",
+            code: "firebase_auth_admin_required",
+            requestId: req.requestId
+          });
+          return;
+        }
+        throw updateErr;
+      }
+      res.json({
+        reset: true,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Unable to reset password.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+
+// server/routes/platformAdminApi.ts
+import { Router as Router4 } from "express";
+import { FieldValue as FieldValue4 } from "firebase-admin/firestore";
+
+// src/lib/permissions.ts
+var PERMISSION_CATALOG = [
+  { id: "dashboard.view", module: "Dashboard", action: "View", label: "View Dashboard", description: "Access role-specific KPI dashboard" },
+  { id: "sales.view", module: "POS & Sales", action: "View", label: "View Sales", description: "Inspect sales history and receipts" },
+  { id: "sales.create", module: "POS & Sales", action: "Create", label: "Create POS Sales", description: "Process checkout transactions at POS" },
+  { id: "sales.edit", module: "POS & Sales", action: "Edit", label: "Apply Discounts", description: "Apply authorized line or cart discounts" },
+  { id: "sales.wholesale", module: "POS & Sales", action: "Manage", label: "Wholesale Price Tier", description: "Manually switch POS orders to wholesale pricing tier" },
+  { id: "sales.credit", module: "POS & Sales", action: "Manage", label: "Customer Credit Sales", description: "Sell on credit / pay-later up to customer credit limits" },
+  { id: "sales.cancel", module: "POS & Sales", action: "Delete", label: "Cancel Sales", description: "Void unposted or pending sales" },
+  { id: "sales.refund", module: "POS & Sales", action: "Create", label: "Request Refunds", description: "Submit customer return and refund requests" },
+  { id: "sales.approve", module: "POS & Sales", action: "Approve", label: "Approve Refunds", description: "Approve and process refund requests" },
+  { id: "sales.export", module: "POS & Sales", action: "Export", label: "Export Sales", description: "Export sales records to CSV/PDF" },
+  { id: "products.view", module: "Products", action: "View", label: "View Products", description: "View central product catalog" },
+  { id: "products.create", module: "Products", action: "Create", label: "Create Products", description: "Add new products and categories" },
+  { id: "products.edit", module: "Products", action: "Edit", label: "Edit Products", description: "Modify product pricing and details" },
+  { id: "products.delete", module: "Products", action: "Delete", label: "Archive Products", description: "Archive inactive products" },
+  { id: "inventory.view", module: "Inventory", action: "View", label: "View Inventory", description: "View branch stock levels and movements" },
+  { id: "inventory.stocktake", module: "Inventory", action: "Create", label: "Perform Cycle Counts", description: "Run barcode cycle counts and submit stocktakes for approval" },
+  { id: "inventory.adjust", module: "Inventory", action: "Edit", label: "Adjust Stock", description: "Perform direct stock additions, reductions, and write-offs" },
+  { id: "inventory.consumables.issue", module: "Inventory", action: "Create", label: "Issue Consumables & Internal Stock", description: "Record opening stock, internal issuance, consumption, damaged/expired non-sellable stock" },
+  { id: "inventory.convert", module: "Inventory", action: "Manage", label: "Convert & Repack Stock", description: "Execute carton breaking, bulk repacking, and stock transformation" },
+  { id: "inventory.uom.manage", module: "Inventory", action: "Manage", label: "Manage Units of Measure", description: "Configure organization units of measurement and conversion rules" },
+  { id: "inventory.bom.manage", module: "Inventory", action: "Manage", label: "Manage BOMs & Recipes", description: "Create and edit Bills of Materials and POS sale recipes" },
+  { id: "inventory.bundles.manage", module: "Inventory", action: "Manage", label: "Manage Product Bundles", description: "Create and configure product bundles and kits" },
+  { id: "inventory.transfer", module: "Inventory", action: "Create", label: "Stock Transfers", description: "Create, dispatch, and receive inter-branch stock transfers" },
+  { id: "inventory.transfer.intra", module: "Inventory", action: "Create", label: "Intra-Branch Transfers", description: "Create and submit internal location-to-location transfers within a branch" },
+  { id: "inventory.transfer.approve", module: "Inventory", action: "Approve", label: "Approve Location Transfers", description: "Approve or reject intra-branch and inter-branch transfer requests" },
+  { id: "inventory.transfer.dispatch", module: "Inventory", action: "Manage", label: "Dispatch Transfers", description: "Dispatch approved stock transfers into transit" },
+  { id: "inventory.transfer.receive", module: "Inventory", action: "Manage", label: "Receive Transfers", description: "Confirm received, damaged, and missing quantities at destination location" },
+  { id: "inventory.discrepancy.resolve", module: "Inventory", action: "Approve", label: "Resolve Transfer Discrepancies", description: "Resolve partial receipts, damaged transit stock, or missing inventory variances" },
+  { id: "inventory.approve", module: "Inventory", action: "Approve", label: "Approve Transfers & Stocktakes", description: "Approve or reject stock transfer requests, issuances, and cycle count variances" },
+  { id: "inventory.export", module: "Inventory", action: "Export", label: "Export Inventory", description: "Export inventory valuation and movement reports" },
+  { id: "inventory.reports.export", module: "Inventory", action: "Export", label: "Export Advanced Inventory Reports", description: "Export multi-UOM, BOM, bundle, and ledger CSV/Excel reports" },
+  { id: "locations.view", module: "Warehouses & Locations", action: "View", label: "View Warehouses & Locations", description: "View branch warehouses, stockrooms, sales floors, and location stock" },
+  { id: "locations.manage", module: "Warehouses & Locations", action: "Manage", label: "Manage Warehouses & Locations", description: "Create, edit, activate, or deactivate inventory locations and custom types" },
+  { id: "locations.permissions", module: "Warehouses & Locations", action: "Manage", label: "Configure Location Permissions", description: "Assign managers, staff access, and location-specific permissions" },
+  { id: "pos.location.override", module: "POS & Sales", action: "Manage", label: "Override POS Selling Location", description: "Switch active selling location on a POS terminal at checkout" },
+  { id: "purchases.view", module: "Purchases", action: "View", label: "View Purchases", description: "View branch purchase orders and invoices" },
+  { id: "purchases.create", module: "Purchases", action: "Create", label: "Create Purchases", description: "Create and submit purchase orders" },
+  { id: "purchases.approve", module: "Purchases", action: "Approve", label: "Approve & Receive POs", description: "Approve purchase orders and receive goods into stock" },
+  { id: "suppliers.view", module: "Suppliers", action: "View", label: "View Suppliers", description: "View supplier directory" },
+  { id: "suppliers.manage", module: "Suppliers", action: "Manage", label: "Manage Suppliers", description: "Create and update supplier profiles" },
+  { id: "customers.view", module: "Customers", action: "View", label: "View Customers", description: "View customer profiles and purchase history" },
+  { id: "customers.create", module: "Customers", action: "Create", label: "Create Customers", description: "Register new retail customers" },
+  { id: "customers.edit", module: "Customers", action: "Edit", label: "Edit Customers", description: "Edit customer contact details" },
+  { id: "customers.delete", module: "Customers", action: "Delete", label: "Delete Customers", description: "Remove inactive customer records" },
+  { id: "expenses.view", module: "Expenses", action: "View", label: "View Expenses", description: "View branch expense records" },
+  { id: "expenses.create", module: "Expenses", action: "Create", label: "Submit Expenses", description: "Record branch operating expenses" },
+  { id: "expenses.approve", module: "Expenses", action: "Approve", label: "Approve Expenses", description: "Approve or reject expense submissions" },
+  { id: "cashSessions.view", module: "Cash Register", action: "View", label: "View Cash Sessions", description: "View cash register shift logs" },
+  { id: "cashSessions.open", module: "Cash Register", action: "Create", label: "Open Cash Session", description: "Open a new cashier shift with opening float" },
+  { id: "cashSessions.close", module: "Cash Register", action: "Edit", label: "Close Cash Session", description: "Count drawer and close an open shift" },
+  { id: "cashSessions.approve", module: "Cash Register", action: "Approve", label: "Approve Cash Sessions", description: "Sign off closed shifts and discrepancies" },
+  { id: "reports.view", module: "Reports", action: "View", label: "View Reports", description: "Access sales, inventory, and financial reports" },
+  { id: "reports.export", module: "Reports", action: "Export", label: "Export Reports", description: "Download CSV/PDF and print reports" },
+  { id: "users.view", module: "User Management", action: "View", label: "View Users", description: "View staff accounts and login history" },
+  { id: "users.create", module: "User Management", action: "Create", label: "Invite Users", description: "Send staff invitations with role/branch assignments" },
+  { id: "users.edit", module: "User Management", action: "Edit", label: "Edit Users", description: "Edit user branch assignments and roles" },
+  { id: "users.suspend", module: "User Management", action: "Manage", label: "Suspend/Activate Users", description: "Suspend or reactivate user accounts" },
+  { id: "users.manage", module: "User Management", action: "Manage", label: "Manage Permission Overrides", description: "Apply individual user permission overrides" },
+  { id: "branches.view", module: "Branches", action: "View", label: "View Branches", description: "View branch details and comparison metrics" },
+  { id: "branches.create", module: "Branches", action: "Create", label: "Create Branches", description: "Register new retail branches" },
+  { id: "branches.edit", module: "Branches", action: "Edit", label: "Edit Branches", description: "Update branch profile and hours" },
+  { id: "branches.manage", module: "Branches", action: "Manage", label: "Activate/Suspend Branches", description: "Suspend or reactivate branch operations" },
+  { id: "roles.view", module: "Access Policies", action: "View", label: "View Roles & Matrix", description: "View RBAC roles and permission assignments" },
+  { id: "roles.create", module: "Access Policies", action: "Create", label: "Create Roles", description: "Create custom administrator-defined roles" },
+  { id: "roles.edit", module: "Access Policies", action: "Edit", label: "Edit Role Permissions", description: "Modify permissions assigned to roles" },
+  { id: "roles.delete", module: "Access Policies", action: "Delete", label: "Delete Roles", description: "Delete unused custom roles" },
+  { id: "roles.manage", module: "Access Policies", action: "Manage", label: "Toggle Role Status", description: "Activate or deactivate roles" },
+  { id: "settings.view", module: "Settings", action: "View", label: "View Settings", description: "View organization and receipt policies" },
+  { id: "settings.manage", module: "Settings", action: "Manage", label: "Manage Settings", description: "Update tax, currency, receipt, and approval settings" },
+  { id: "auditLogs.view", module: "Audit & Security", action: "View", label: "View Audit Logs", description: "Inspect security and operational audit trail" },
+  { id: "accounting.view", module: "Accounting", action: "View", label: "View Accounting", description: "Inspect Chart of Accounts, Journal Entries, and Financial Statements" },
+  { id: "accounting.manage", module: "Accounting", action: "Manage", label: "Manage Accounting", description: "Create accounts, post manual journals, and reconcile bank statements" },
+  { id: "hr.view", module: "HR & Payroll", action: "View", label: "View HR & Payroll", description: "View employee directory, leave requests, and payroll runs" },
+  { id: "hr.manage", module: "HR & Payroll", action: "Manage", label: "Manage Employees & Leave", description: "Add/update employees, leave approvals, and draft monthly payroll" },
+  { id: "payroll.approve", module: "HR & Payroll", action: "Approve", label: "Approve & Pay Payroll", description: "Approve statutory PAYE/SSNIT payroll runs and mark salaries paid" },
+  { id: "assets.view", module: "Fixed Assets", action: "View", label: "View Fixed Assets", description: "View fixed asset register and depreciation schedule" },
+  { id: "assets.manage", module: "Fixed Assets", action: "Manage", label: "Manage Fixed Assets", description: "Register assets, run depreciation, and dispose of assets" },
+  { id: "storefront.view", module: "Online Storefront", action: "View", label: "View Storefront & Orders", description: "View storefront configuration and online customer orders" },
+  { id: "storefront.manage", module: "Online Storefront", action: "Manage", label: "Manage Storefront", description: "Publish online shop catalog and fulfill customer orders" },
+  { id: "crm.view", module: "CRM & Pipeline", action: "View", label: "View CRM & Quotes", description: "Inspect sales pipeline leads and quotations" },
+  { id: "crm.manage", module: "CRM & Pipeline", action: "Manage", label: "Manage CRM & Quotes", description: "Create/advance leads, generate quotes, and convert leads to customers" },
+  { id: "manufacturing.view", module: "Manufacturing", action: "View", label: "View BOM & Production", description: "Inspect Bills of Materials and production run logs" },
+  { id: "manufacturing.manage", module: "Manufacturing", action: "Manage", label: "Manage Production Runs", description: "Create BOM recipes and execute stock production runs" },
+  { id: "integrations.view", module: "Webhooks & ERP", action: "View", label: "View Webhooks & ERP", description: "Inspect outbound webhook endpoints and delivery logs" },
+  { id: "integrations.manage", module: "Webhooks & ERP", action: "Manage", label: "Manage Webhooks & ERP", description: "Configure webhook endpoints and test ERP event delivery" }
+];
+var ALL_PERMISSION_IDS = PERMISSION_CATALOG.map((p) => p.id);
+var DEFAULT_ROLE_PRESETS = [
+  {
+    roleId: "role_super_admin",
+    name: "Super Admin",
+    description: "Head Office administrator with unrestricted organization-wide control across all branches and policies.",
+    scope: "organization",
+    permissions: ALL_PERMISSION_IDS
+  },
+  {
+    roleId: "role_branch_admin",
+    name: "Branch Administrator",
+    description: "Manages assigned branch operations, staff, inventory, purchasing, and branch reporting.",
+    scope: "branch",
+    permissions: [
+      "dashboard.view",
+      "sales.view",
+      "sales.create",
+      "sales.edit",
+      "sales.wholesale",
+      "sales.credit",
+      "sales.cancel",
+      "sales.refund",
+      "sales.approve",
+      "sales.export",
+      "products.view",
+      "products.create",
+      "products.edit",
+      "inventory.view",
+      "inventory.stocktake",
+      "inventory.adjust",
+      "inventory.consumables.issue",
+      "inventory.convert",
+      "inventory.uom.manage",
+      "inventory.bom.manage",
+      "inventory.bundles.manage",
+      "inventory.transfer",
+      "inventory.transfer.intra",
+      "inventory.transfer.approve",
+      "inventory.transfer.dispatch",
+      "inventory.transfer.receive",
+      "inventory.discrepancy.resolve",
+      "inventory.approve",
+      "inventory.export",
+      "inventory.reports.export",
+      "locations.view",
+      "locations.manage",
+      "locations.permissions",
+      "pos.location.override",
+      "purchases.view",
+      "purchases.create",
+      "purchases.approve",
+      "suppliers.view",
+      "suppliers.manage",
+      "customers.view",
+      "customers.create",
+      "customers.edit",
+      "expenses.view",
+      "expenses.create",
+      "expenses.approve",
+      "cashSessions.view",
+      "cashSessions.open",
+      "cashSessions.close",
+      "cashSessions.approve",
+      "reports.view",
+      "reports.export",
+      "users.view",
+      "users.create",
+      "users.edit",
+      "users.suspend",
+      "branches.view",
+      "settings.view",
+      "accounting.view",
+      "hr.view",
+      "hr.manage",
+      "assets.view",
+      "assets.manage",
+      "storefront.view",
+      "storefront.manage",
+      "crm.view",
+      "crm.manage",
+      "manufacturing.view",
+      "manufacturing.manage"
+    ]
+  },
+  {
+    roleId: "role_supervisor",
+    name: "Supervisor",
+    description: "Oversees daily floor operations, cashier shifts, wholesale & credit overrides, refund/stocktake approvals, and branch expenses.",
+    scope: "branch",
+    permissions: [
+      "dashboard.view",
+      "sales.view",
+      "sales.create",
+      "sales.edit",
+      "sales.wholesale",
+      "sales.credit",
+      "sales.refund",
+      "sales.approve",
+      "sales.export",
+      "pos.location.override",
+      "products.view",
+      "inventory.view",
+      "inventory.stocktake",
+      "inventory.adjust",
+      "inventory.consumables.issue",
+      "inventory.convert",
+      "inventory.transfer",
+      "inventory.transfer.intra",
+      "inventory.transfer.approve",
+      "inventory.transfer.dispatch",
+      "inventory.transfer.receive",
+      "inventory.discrepancy.resolve",
+      "inventory.approve",
+      "inventory.export",
+      "inventory.reports.export",
+      "locations.view",
+      "locations.manage",
+      "purchases.view",
+      "purchases.create",
+      "suppliers.view",
+      "customers.view",
+      "customers.create",
+      "customers.edit",
+      "expenses.view",
+      "expenses.create",
+      "expenses.approve",
+      "cashSessions.view",
+      "cashSessions.open",
+      "cashSessions.close",
+      "cashSessions.approve",
+      "reports.view",
+      "branches.view",
+      "storefront.view",
+      "storefront.manage",
+      "crm.view",
+      "crm.manage",
+      "manufacturing.view"
+    ]
+  },
+  {
+    roleId: "role_cashier",
+    name: "Cashier",
+    description: "Processes retail POS sales, capped discounts, loyalty/store-credit redemptions, credit repayments, and personal cash register shifts.",
+    scope: "branch",
+    permissions: [
+      "dashboard.view",
+      "sales.view",
+      "sales.create",
+      "sales.edit",
+      "sales.refund",
+      "products.view",
+      "inventory.view",
+      "customers.view",
+      "customers.create",
+      "expenses.view",
+      "expenses.create",
+      "cashSessions.view",
+      "cashSessions.open",
+      "cashSessions.close"
+    ]
+  }
+];
+
+// src/lib/receiptConfig.ts
+var DEFAULT_RECEIPT_VISIBLE_FIELDS = [
+  "logo",
+  "branchInfo",
+  "receiptHeader",
+  "date",
+  "cashier",
+  "customer",
+  "itemBreakdown",
+  "discount",
+  "tax",
+  "paymentMethod",
+  "returnPolicy",
+  "receiptFooter"
+];
+
+// src/lib/tenantCollections.ts
+var PARENT_SUBCOLLECTIONS = {
+  sales: "items",
+  purchases: "items",
+  stockTransfers: "items",
+  refunds: "items",
+  cashSessions: "transactions"
+};
+var TENANT_OPERATIONAL_ORG_COLLECTIONS = [
+  "sales",
+  "payments",
+  "refunds",
+  "purchases",
+  "suppliers",
+  "customers",
+  "customerCreditPayments",
+  "cashSessions",
+  "expenses",
+  "stockMovements",
+  "stockBatches",
+  "stockTransfers",
+  "stocktakes",
+  "branchDailySummaries",
+  "notifications",
+  "auditLogs",
+  "idempotencyKeys",
+  "accountingAccounts",
+  "journalEntries",
+  "bankReconciliations",
+  "employees",
+  "leaveRequests",
+  "payrollRuns",
+  "fixedAssets",
+  "storefrontOrders",
+  "crmLeads",
+  "crmQuotes",
+  "productionRuns",
+  "customReports",
+  "webhookDeliveries"
+];
+var TENANT_CATALOG_ORG_COLLECTIONS = [
+  "categories",
+  "products",
+  "branchInventory",
+  "inventoryLocations",
+  "locationInventory",
+  "manufacturingBoms",
+  "storefrontConfigs",
+  "webhookEndpoints"
+];
+var TENANT_IDENTITY_ORG_COLLECTIONS = [
+  "branches",
+  "terminals",
+  "roles",
+  "permissions",
+  "systemSettings",
+  "invitations"
+];
+var TENANT_SAAS_TENANTID_COLLECTIONS = [
+  "tenantMemberships",
+  "subscriptions",
+  "subscriptionPayments",
+  "featureOverrides",
+  "supportTickets"
+];
+
+// server/routes/platformAdminApi.ts
+var platformAdminRouter = Router4();
+platformAdminRouter.use("/platform", requireFirebaseAuth, requirePlatformAdmin);
+platformAdminRouter.get(
+  "/platform/overview",
+  async (req, res) => {
+    if (!adminDb) {
+      res.status(503).json({
+        error: "Database unavailable.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    try {
+      const [
+        plans,
+        tenantsSnap,
+        subsSnap,
+        usageSnap,
+        paymentsSnap,
+        overridesSnap,
+        ticketsSnap,
+        logsSnap
+      ] = await Promise.all([
+        ensureDefaultPlansSeeded(),
+        adminDb.collection("tenants").get(),
+        adminDb.collection("subscriptions").get(),
+        adminDb.collection("usageTracking").get(),
+        adminDb.collection("subscriptionPayments").get(),
+        adminDb.collection("featureOverrides").get(),
+        adminDb.collection("supportTickets").get(),
+        adminDb.collection("platformAuditLogs").limit(100).get()
+      ]);
+      const tenants = tenantsSnap.docs.map((d) => d.data());
+      const subscriptions = subsSnap.docs.map((d) => d.data());
+      const usages = usageSnap.docs.map((d) => d.data());
+      const payments = paymentsSnap.docs.map((d) => d.data());
+      const overrides = overridesSnap.docs.map((d) => d.data());
+      const tickets = ticketsSnap.docs.map((d) => d.data());
+      const auditLogs = logsSnap.docs.map((d) => d.data());
+      const subMap = new Map(subscriptions.map((s) => [s.subscriptionId, s]));
+      let mrrMinor = 0;
+      let totalRevenueMinor = 0;
+      let activePaidCount = 0;
+      let trialCount = 0;
+      let graceOrExpiredCount = 0;
+      let suspendedCount = 0;
+      for (const t of tenants) {
+        const sub = subMap.get(t.subscriptionId) || null;
+        const plan = getPlanById(sub?.planId || t.currentPlanId, plans);
+        const lifecycle = resolveSubscriptionLifecycle(sub, plan);
+        if (t.status === "suspended" || lifecycle.effectiveStatus === "suspended") {
+          suspendedCount += 1;
+        } else if (lifecycle.effectiveStatus === "active") {
+          activePaidCount += 1;
+          const monthlyEq = sub?.billingCycle === "annual" ? Math.round(plan.annualPriceMinor / 12) : plan.monthlyPriceMinor;
+          mrrMinor += monthlyEq;
+        } else if (lifecycle.effectiveStatus === "trial") {
+          trialCount += 1;
+        } else if (lifecycle.effectiveStatus === "grace_period" || lifecycle.effectiveStatus === "expired") {
+          graceOrExpiredCount += 1;
+        }
+      }
+      for (const p of payments) {
+        if (p.status === "succeeded") {
+          totalRevenueMinor += p.amountMinor;
+        }
+      }
+      res.json({
+        metrics: {
+          totalTenants: tenants.length,
+          activePaidCount,
+          trialCount,
+          graceOrExpiredCount,
+          suspendedCount,
+          mrrMinor,
+          arrMinor: mrrMinor * 12,
+          totalRevenueMinor,
+          openTicketsCount: tickets.filter(
+            (tk) => tk.status === "open" || tk.status === "in_progress"
+          ).length
+        },
+        plans,
+        tenants,
+        subscriptions,
+        usages,
+        payments,
+        overrides,
+        tickets,
+        auditLogs,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: err instanceof Error ? err.message : "Unable to load platform overview.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "platform_overview_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+platformAdminRouter.post(
+  "/platform/tenants",
+  async (req, res) => {
+    const parsed = AdminTenantCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid tenant creation payload.",
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: "Database unavailable.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const input = parsed.data;
+    const organizationId = makeServerId("org");
+    const branchId = makeServerId("br");
+    const terminalId = makeServerId("term");
+    const settingId = makeServerId("set");
+    const subscriptionId = makeServerId("sub");
+    const ownerUid = input.ownerUid || makeServerId("owner");
+    const ownerEmail = input.ownerEmail.trim().toLowerCase();
+    const superAdminRoleId = `${organizationId}_role_super_admin`;
+    try {
+      const plans = await ensureDefaultPlansSeeded();
+      const selectedPlan = getPlanById(input.planId, plans);
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const periodDays = input.status === "trial" ? selectedPlan.trialDays || 14 : input.billingCycle === "annual" ? 365 : 30;
+      const periodEndIso = new Date(nowMs + periodDays * 864e5).toISOString();
+      const batch = adminDb.batch();
+      batch.set(adminDb.collection("organizations").doc(organizationId), {
+        organizationId,
+        businessName: input.businessName,
+        email: ownerEmail,
+        ...input.contactPhone ? { phone: input.contactPhone } : {},
+        country: input.country,
+        currency: input.currency.toUpperCase(),
+        currencySymbol: input.currencySymbol,
+        timezone: "Africa/Accra",
+        defaultTaxRateBps: 1500,
+        taxLabel: "VAT",
+        allowNegativeInventory: false,
+        status: "active",
+        ownerUid,
+        createdAt: FieldValue4.serverTimestamp(),
+        updatedAt: FieldValue4.serverTimestamp()
+      });
+      batch.set(adminDb.collection("tenants").doc(organizationId), {
+        tenantId: organizationId,
+        organizationId,
+        businessName: input.businessName,
+        ownerUid,
+        ownerEmail,
+        ...input.contactPhone ? { contactPhone: input.contactPhone } : {},
+        country: input.country,
+        currency: input.currency.toUpperCase(),
+        currencySymbol: input.currencySymbol,
+        status: "active",
+        currentPlanId: selectedPlan.planId,
+        subscriptionId,
+        deploymentMode: input.deploymentMode,
+        createdAt: FieldValue4.serverTimestamp(),
+        updatedAt: FieldValue4.serverTimestamp()
+      });
+      batch.set(adminDb.collection("subscriptions").doc(subscriptionId), {
+        subscriptionId,
+        tenantId: organizationId,
+        planId: selectedPlan.planId,
+        billingCycle: input.billingCycle,
+        status: input.status,
+        ...input.status === "trial" ? { trialEndsAt: periodEndIso } : {},
+        currentPeriodStart: nowIso,
+        currentPeriodEnd: periodEndIso,
+        paymentProvider: input.status === "trial" ? "trial" : "manual",
+        assignedBy: req.platformAdmin.uid,
+        createdAt: FieldValue4.serverTimestamp(),
+        updatedAt: FieldValue4.serverTimestamp()
+      });
+      for (const preset of DEFAULT_ROLE_PRESETS) {
+        const scopedRoleId = `${organizationId}_${preset.roleId}`;
+        batch.set(adminDb.collection("roles").doc(scopedRoleId), {
+          roleId: scopedRoleId,
+          organizationId,
+          name: preset.name,
+          description: preset.description,
+          scope: preset.scope,
+          permissions: preset.permissions,
+          isSystem: true,
+          isActive: true,
+          createdAt: FieldValue4.serverTimestamp(),
+          updatedAt: FieldValue4.serverTimestamp()
+        });
+      }
+      for (const perm of PERMISSION_CATALOG) {
+        batch.set(
+          adminDb.collection("permissions").doc(`${organizationId}_${perm.id.replace(/\./g, "_")}`),
+          {
+            permissionId: perm.id,
+            organizationId,
+            module: perm.module,
+            action: perm.action,
+            label: perm.label,
+            description: perm.description
+          }
+        );
+      }
+      batch.set(adminDb.collection("branches").doc(branchId), {
+        branchId,
+        organizationId,
+        branchCode: "BR-001",
+        branchName: `${input.businessName} \u2014 Head Office`,
+        country: input.country,
+        email: ownerEmail,
+        managerName: input.ownerName || ownerEmail.split("@")[0],
+        status: "active",
+        createdAt: FieldValue4.serverTimestamp(),
+        updatedAt: FieldValue4.serverTimestamp()
+      });
+      batch.set(adminDb.collection("terminals").doc(terminalId), {
+        terminalId,
+        organizationId,
+        branchId,
+        terminalCode: "POS-01",
+        name: "Front Counter Register 1",
+        status: "active",
+        createdBy: req.platformAdmin.uid,
+        createdAt: FieldValue4.serverTimestamp(),
+        updatedAt: FieldValue4.serverTimestamp()
+      });
+      batch.set(adminDb.collection("systemSettings").doc(settingId), {
+        settingId,
+        organizationId,
+        receiptHeader: `${input.businessName} \u2014 Official Retail Receipt`,
+        receiptFooter: "Thank you for your patronage.",
+        receiptVisibleFields: DEFAULT_RECEIPT_VISIBLE_FIELDS,
+        supportedPaymentMethods: ["cash", "mobile_money", "card", "bank_transfer"],
+        maxCashierDiscountPct: 10,
+        expenseApprovalLimitMinor: 5e4,
+        refundWindowDays: 7,
+        lowStockNotificationsEnabled: true,
+        updatedAt: FieldValue4.serverTimestamp()
+      });
+      if (input.ownerUid) {
+        const fullName = input.ownerName || ownerEmail.split("@")[0] || "Business Owner";
+        batch.set(adminDb.collection("tenantMemberships").doc(`${organizationId}_${ownerUid}`), {
+          membershipId: `${organizationId}_${ownerUid}`,
+          tenantId: organizationId,
+          uid: ownerUid,
+          email: ownerEmail,
+          fullName,
+          roleId: superAdminRoleId,
+          branchIds: [branchId],
+          defaultBranchId: branchId,
+          isOwner: true,
+          status: "active",
+          createdAt: FieldValue4.serverTimestamp(),
+          updatedAt: FieldValue4.serverTimestamp()
+        });
+      } else {
+        const invitationId = makeServerId("inv");
+        batch.set(adminDb.collection("invitations").doc(invitationId), {
+          invitationId,
+          organizationId,
+          email: ownerEmail,
+          fullName: input.ownerName || ownerEmail.split("@")[0] || "Business Owner",
+          roleId: superAdminRoleId,
+          branchIds: [branchId],
+          defaultBranchId: branchId,
+          status: "pending",
+          invitedBy: req.platformAdmin.uid,
+          createdAt: FieldValue4.serverTimestamp(),
+          updatedAt: FieldValue4.serverTimestamp()
+        });
+      }
+      batch.set(adminDb.collection("usageTracking").doc(organizationId), {
+        tenantId: organizationId,
+        branchCount: 1,
+        terminalCount: 1,
+        staffCount: input.ownerUid ? 1 : 0,
+        productCount: 0,
+        updatedAt: FieldValue4.serverTimestamp()
+      });
+      await batch.commit();
+      await writePlatformAuditLog({
+        actorUid: req.platformAdmin.uid,
+        actorEmail: req.platformAdmin.email,
+        targetTenantId: organizationId,
+        action: "platform.tenant_created",
+        resourceType: "tenant",
+        resourceId: organizationId,
+        details: `Platform admin registered tenant "${input.businessName}" (${ownerEmail}) on ${selectedPlan.name} (${input.status})`
+      });
+      res.status(201).json({
+        tenantId: organizationId,
+        subscriptionId,
+        branchId,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: err instanceof Error ? err.message : "Failed to create tenant.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "tenant_create_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+var handleTenantStatusUpdate = async (req, res) => {
+  const parsed = AdminTenantStatusSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid status payload.", requestId: req.requestId });
+    return;
+  }
+  if (!adminDb || !req.platformAdmin) {
+    res.status(503).json({
+      error: "Database unavailable.",
+      code: "admin_sdk_iam_required",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const tenantIdParsed = PlanIdSchema.safeParse(String(req.params.tenantId || ""));
+  if (!tenantIdParsed.success) {
+    res.status(400).json({ error: "Invalid tenant ID.", requestId: req.requestId });
+    return;
+  }
+  const tenantId = tenantIdParsed.data;
+  const { status, reason } = parsed.data;
+  try {
+    const tenantRef = adminDb.collection("tenants").doc(tenantId);
+    const tenantSnap = await tenantRef.get();
+    if (!tenantSnap.exists) {
+      res.status(404).json({ error: "Tenant not found.", requestId: req.requestId });
+      return;
+    }
+    const tenant = tenantSnap.data();
+    const batch = adminDb.batch();
+    batch.update(tenantRef, {
+      status,
+      ...status === "suspended" ? { suspensionReason: reason || "Suspended by Platform Administrator." } : { suspensionReason: FieldValue4.delete() },
+      updatedAt: FieldValue4.serverTimestamp()
+    });
+    batch.update(adminDb.collection("organizations").doc(tenantId), {
+      status,
+      updatedAt: FieldValue4.serverTimestamp()
+    });
+    if (tenant.subscriptionId) {
+      batch.update(adminDb.collection("subscriptions").doc(tenant.subscriptionId), {
+        status: status === "suspended" ? "suspended" : "active",
+        updatedAt: FieldValue4.serverTimestamp()
+      });
+    }
+    await batch.commit();
+    await writePlatformAuditLog({
+      actorUid: req.platformAdmin.uid,
+      actorEmail: req.platformAdmin.email,
+      targetTenantId: tenantId,
+      action: `platform.tenant_${status}`,
+      resourceType: "tenant",
+      resourceId: tenantId,
+      details: `Set tenant ${tenantId} status to ${status}${reason ? ` (${reason})` : ""}`
+    });
+    res.json({ updated: true, tenantId, status, requestId: req.requestId });
+  } catch (err) {
+    res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+      error: "Unable to update tenant status.",
+      code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "tenant_status_error",
+      requestId: req.requestId
+    });
+  }
+};
+platformAdminRouter.patch("/platform/tenants/:tenantId/status", handleTenantStatusUpdate);
+platformAdminRouter.post("/platform/tenants/:tenantId/status", handleTenantStatusUpdate);
+platformAdminRouter.post(
+  "/platform/tenants/:tenantId/subscription",
+  async (req, res) => {
+    const parsed = AdminAssignPlanSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid subscription assignment payload.",
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: "Database unavailable.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const tenantIdParsed = PlanIdSchema.safeParse(String(req.params.tenantId || ""));
+    if (!tenantIdParsed.success) {
+      res.status(400).json({ error: "Invalid tenant ID.", requestId: req.requestId });
+      return;
+    }
+    const tenantId = tenantIdParsed.data;
+    const { planId, billingCycle, status, periodDays, customLimits } = parsed.data;
+    try {
+      const [plans, tenantSnap] = await Promise.all([
+        ensureDefaultPlansSeeded(),
+        adminDb.collection("tenants").doc(tenantId).get()
+      ]);
+      if (!tenantSnap.exists) {
+        res.status(404).json({ error: "Tenant not found.", requestId: req.requestId });
+        return;
+      }
+      const tenant = tenantSnap.data();
+      const plan = getPlanById(planId, plans);
+      const subscriptionId = tenant.subscriptionId || makeServerId("sub");
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const days = periodDays ?? (status === "trial" ? plan.trialDays || 14 : billingCycle === "annual" ? 365 : 30);
+      const endIso = new Date(nowMs + days * 864e5).toISOString();
+      const batch = adminDb.batch();
+      batch.set(
+        adminDb.collection("subscriptions").doc(subscriptionId),
+        {
+          subscriptionId,
+          tenantId,
+          planId: plan.planId,
+          billingCycle,
+          status,
+          ...status === "trial" ? { trialEndsAt: endIso } : {},
+          currentPeriodStart: nowIso,
+          currentPeriodEnd: endIso,
+          ...status === "active" || status === "trial" ? { gracePeriodEndsAt: FieldValue4.delete() } : {},
+          ...customLimits ? { customLimits } : {},
+          paymentProvider: status === "trial" ? "trial" : "manual",
+          assignedBy: req.platformAdmin.uid,
+          updatedAt: FieldValue4.serverTimestamp()
+        },
+        { merge: true }
+      );
+      batch.update(adminDb.collection("tenants").doc(tenantId), {
+        currentPlanId: plan.planId,
+        subscriptionId,
+        status: status === "suspended" ? "suspended" : "active",
+        updatedAt: FieldValue4.serverTimestamp()
+      });
+      await batch.commit();
+      await writePlatformAuditLog({
+        actorUid: req.platformAdmin.uid,
+        actorEmail: req.platformAdmin.email,
+        targetTenantId: tenantId,
+        action: "platform.subscription_assigned",
+        resourceType: "subscription",
+        resourceId: subscriptionId,
+        details: `Assigned ${plan.name} (${billingCycle}, ${status}) for ${days} days`
+      });
+      res.json({
+        updated: true,
+        tenantId,
+        subscriptionId,
+        planId: plan.planId,
+        status,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to assign tenant subscription.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "assign_sub_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+var handlePlanConfigUpdate = async (req, res) => {
+  const parsed = AdminPlanUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Invalid plan configuration payload.",
+      issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+      requestId: req.requestId
+    });
+    return;
+  }
+  if (!adminDb || !req.platformAdmin) {
+    res.status(503).json({
+      error: "Database unavailable.",
+      code: "admin_sdk_iam_required",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const planIdParsed = PlanIdSchema.safeParse(String(req.params.planId || ""));
+  if (!planIdParsed.success) {
+    res.status(400).json({ error: "Invalid plan ID.", requestId: req.requestId });
+    return;
+  }
+  const planId = planIdParsed.data;
+  try {
+    const plans = await ensureDefaultPlansSeeded();
+    const existing = plans.find((p) => p.planId === planId);
+    if (!existing) {
+      res.status(404).json({ error: "Subscription plan not found.", requestId: req.requestId });
+      return;
+    }
+    const updatedPlan = {
+      ...existing,
+      ...parsed.data,
+      planId: existing.planId,
+      limits: parsed.data.limits ? {
+        maxBranches: parsed.data.limits.maxBranches,
+        maxTerminals: parsed.data.limits.maxTerminals,
+        maxStaff: parsed.data.limits.maxStaff,
+        maxProducts: parsed.data.limits.maxProducts,
+        ...parsed.data.limits.fairUseProductCap !== void 0 ? { fairUseProductCap: parsed.data.limits.fairUseProductCap } : {}
+      } : existing.limits,
+      features: parsed.data.features ? { ...existing.features, ...parsed.data.features } : existing.features
+    };
+    await adminDb.collection("plans").doc(planId).set(
+      {
+        ...updatedPlan,
+        updatedAt: FieldValue4.serverTimestamp()
+      },
+      { merge: true }
+    );
+    await writePlatformAuditLog({
+      actorUid: req.platformAdmin.uid,
+      actorEmail: req.platformAdmin.email,
+      action: "platform.plan_configured",
+      resourceType: "plan",
+      resourceId: planId,
+      details: `Updated plan ${updatedPlan.name} (monthly=${updatedPlan.monthlyPriceMinor}, annual=${updatedPlan.annualPriceMinor})`
+    });
+    res.json({ plan: updatedPlan, requestId: req.requestId });
+  } catch (err) {
+    res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+      error: "Unable to update subscription plan.",
+      code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "plan_update_error",
+      requestId: req.requestId
+    });
+  }
+};
+platformAdminRouter.put("/platform/plans/:planId", handlePlanConfigUpdate);
+platformAdminRouter.post("/platform/plans/:planId", handlePlanConfigUpdate);
+platformAdminRouter.post(
+  "/platform/overrides",
+  async (req, res) => {
+    const parsed = AdminOverrideCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid override payload.",
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: "Database unavailable.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const input = parsed.data;
+    const overrideId = makeServerId("ovr");
+    const expiresAt = new Date(Date.now() + input.durationDays * 864e5).toISOString();
+    const overrideDoc = {
+      overrideId,
+      tenantId: input.tenantId,
+      ...input.featureKey ? { featureKey: input.featureKey } : {},
+      ...input.enabled !== void 0 ? { enabled: input.enabled } : {},
+      ...input.limitOverrides ? { limitOverrides: input.limitOverrides } : {},
+      reason: input.reason,
+      expiresAt,
+      status: "active",
+      grantedBy: req.platformAdmin.uid,
+      grantedByEmail: req.platformAdmin.email
+    };
+    try {
+      await adminDb.collection("featureOverrides").doc(overrideId).set({
+        ...overrideDoc,
+        createdAt: FieldValue4.serverTimestamp(),
+        updatedAt: FieldValue4.serverTimestamp()
+      });
+      await writePlatformAuditLog({
+        actorUid: req.platformAdmin.uid,
+        actorEmail: req.platformAdmin.email,
+        targetTenantId: input.tenantId,
+        action: "platform.override_granted",
+        resourceType: "featureOverride",
+        resourceId: overrideId,
+        details: `Granted temporary override (${input.featureKey || "limits"}) for ${input.durationDays} days: ${input.reason}`
+      });
+      res.status(201).json({ override: overrideDoc, requestId: req.requestId });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to grant feature override.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "override_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+var handleOverrideRevoke = async (req, res) => {
+  if (!adminDb || !req.platformAdmin) {
+    res.status(503).json({
+      error: "Database unavailable.",
+      code: "admin_sdk_iam_required",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const overrideIdParsed = PlanIdSchema.safeParse(String(req.params.overrideId || ""));
+  if (!overrideIdParsed.success) {
+    res.status(400).json({ error: "Invalid override ID.", requestId: req.requestId });
+    return;
+  }
+  const overrideId = overrideIdParsed.data;
+  try {
+    const ref = adminDb.collection("featureOverrides").doc(overrideId);
+    const snap = await ref.get();
+    if (!snap.exists) {
+      res.status(404).json({ error: "Override not found.", requestId: req.requestId });
+      return;
+    }
+    const data = snap.data();
+    await ref.update({
+      status: "revoked",
+      updatedAt: FieldValue4.serverTimestamp()
+    });
+    await writePlatformAuditLog({
+      actorUid: req.platformAdmin.uid,
+      actorEmail: req.platformAdmin.email,
+      targetTenantId: data.tenantId,
+      action: "platform.override_revoked",
+      resourceType: "featureOverride",
+      resourceId: overrideId,
+      details: `Revoked override ${overrideId}`
+    });
+    res.json({ revoked: true, overrideId, requestId: req.requestId });
+  } catch (err) {
+    res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+      error: "Unable to revoke override.",
+      requestId: req.requestId
+    });
+  }
+};
+platformAdminRouter.patch("/platform/overrides/:overrideId/revoke", handleOverrideRevoke);
+platformAdminRouter.post("/platform/overrides/:overrideId/revoke", handleOverrideRevoke);
+var handleTicketUpdate = async (req, res) => {
+  const parsed = AdminTicketUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid ticket update payload.", requestId: req.requestId });
+    return;
+  }
+  if (!adminDb || !req.platformAdmin) {
+    res.status(503).json({
+      error: "Database unavailable.",
+      code: "admin_sdk_iam_required",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const ticketIdParsed = PlanIdSchema.safeParse(String(req.params.ticketId || ""));
+  if (!ticketIdParsed.success) {
+    res.status(400).json({ error: "Invalid ticket ID.", requestId: req.requestId });
+    return;
+  }
+  const ticketId = ticketIdParsed.data;
+  try {
+    const ref = adminDb.collection("supportTickets").doc(ticketId);
+    const snap = await ref.get();
+    if (!snap.exists) {
+      res.status(404).json({ error: "Support ticket not found.", requestId: req.requestId });
+      return;
+    }
+    const ticket = snap.data();
+    await ref.update({
+      ...parsed.data.status ? { status: parsed.data.status } : {},
+      ...parsed.data.priority ? { priority: parsed.data.priority } : {},
+      ...parsed.data.adminNotes !== void 0 ? { adminNotes: parsed.data.adminNotes } : {},
+      assignedTo: req.platformAdmin.email || req.platformAdmin.uid,
+      updatedAt: FieldValue4.serverTimestamp()
+    });
+    await writePlatformAuditLog({
+      actorUid: req.platformAdmin.uid,
+      actorEmail: req.platformAdmin.email,
+      targetTenantId: ticket.tenantId,
+      action: "platform.ticket_updated",
+      resourceType: "supportTicket",
+      resourceId: ticketId,
+      details: `Updated ticket ${ticketId}: ${Object.keys(parsed.data).join(", ")}`
+    });
+    res.json({ updated: true, ticketId, requestId: req.requestId });
+  } catch (err) {
+    res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+      error: "Unable to update support ticket.",
+      requestId: req.requestId
+    });
+  }
+};
+platformAdminRouter.patch("/platform/support-tickets/:ticketId", handleTicketUpdate);
+platformAdminRouter.post("/platform/support-tickets/:ticketId", handleTicketUpdate);
+platformAdminRouter.post(
+  "/platform/renewals/sweep",
+  async (req, res) => {
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: "Database unavailable.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    try {
+      const [plans, subsSnap] = await Promise.all([
+        ensureDefaultPlansSeeded(),
+        adminDb.collection("subscriptions").get()
+      ]);
+      const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+      const todayKey = nowIso.slice(0, 10);
+      let transitioned = 0;
+      let remindersSent = 0;
+      for (const d of subsSnap.docs) {
+        const sub = d.data();
+        const plan = getPlanById(sub.planId, plans);
+        const lifecycle = resolveSubscriptionLifecycle(sub, plan);
+        if (lifecycle.effectiveStatus !== sub.status) {
+          await d.ref.update({
+            status: lifecycle.effectiveStatus,
+            ...lifecycle.effectiveStatus === "grace_period" && !sub.gracePeriodEndsAt ? {
+              gracePeriodEndsAt: new Date(
+                Date.now() + plan.gracePeriodDays * 864e5
+              ).toISOString()
+            } : {},
+            updatedAt: FieldValue4.serverTimestamp()
+          });
+          transitioned += 1;
+        }
+        if (lifecycle.renewalWarning && (!sub.lastRenewalReminderAt || !sub.lastRenewalReminderAt.startsWith(todayKey))) {
+          const notifId = makeServerId("notif");
+          await adminDb.collection("notifications").doc(notifId).set({
+            notificationId: notifId,
+            organizationId: sub.tenantId,
+            type: "system_alert",
+            title: lifecycle.effectiveStatus === "grace_period" ? "Urgent: Subscription Payment Grace Period" : lifecycle.effectiveStatus === "expired" ? "Subscription Expired \u2014 Renewal Required" : `Renewal Reminder: ${plan.name} Plan`,
+            message: lifecycle.effectiveStatus === "expired" ? `Your ${plan.name} subscription has expired. Renew via Paystack / Mobile Money to resume POS operations.` : lifecycle.inGracePeriod ? `Grace period active (${lifecycle.graceDaysRemaining ?? 0} day(s) remaining). Complete payment in Plan & Billing.` : `Your ${plan.name} period renews in ${lifecycle.daysRemaining ?? 0} day(s).`,
+            readBy: [],
+            createdAt: FieldValue4.serverTimestamp()
+          });
+          await d.ref.update({
+            lastRenewalReminderAt: nowIso,
+            updatedAt: FieldValue4.serverTimestamp()
+          });
+          remindersSent += 1;
+        }
+      }
+      await writePlatformAuditLog({
+        actorUid: req.platformAdmin.uid,
+        actorEmail: req.platformAdmin.email,
+        action: "platform.renewals_swept",
+        resourceType: "subscription",
+        resourceId: todayKey,
+        details: `Renewal sweep processed ${subsSnap.size} subscriptions: ${transitioned} status transition(s), ${remindersSent} reminder(s).`
+      });
+      res.json({
+        processed: subsSnap.size,
+        transitioned,
+        remindersSent,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to sweep subscription renewals.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+async function commitAdminDeletes(refs) {
+  if (!adminDb || refs.length === 0) return 0;
+  let deleted = 0;
+  for (let i = 0; i < refs.length; i += 400) {
+    const chunk = refs.slice(i, i + 400);
+    const batch = adminDb.batch();
+    for (const ref of chunk) {
+      batch.delete(ref);
+    }
+    await batch.commit();
+    deleted += chunk.length;
+  }
+  return deleted;
+}
+async function deleteAdminCollectionDocs(params) {
+  if (!adminDb) return 0;
+  const colRef = adminDb.collection(params.collectionName);
+  const snap = params.filterField && params.filterValue ? await colRef.where(params.filterField, "==", params.filterValue).get() : await colRef.get();
+  const targetDocs = snap.docs.filter((d) => {
+    if (!params.preserveTenantId) return true;
+    const data = d.data();
+    const scopeVal = params.tenantScopeField ? data[params.tenantScopeField] : void 0;
+    return scopeVal !== params.preserveTenantId && d.id !== params.preserveTenantId;
+  });
+  if (targetDocs.length === 0) return 0;
+  let deleted = 0;
+  const subColName = PARENT_SUBCOLLECTIONS[params.collectionName];
+  if (subColName) {
+    const subRefs = [];
+    for (const parentDoc of targetDocs) {
+      const subSnap = await parentDoc.ref.collection(subColName).get();
+      for (const sd of subSnap.docs) {
+        subRefs.push(sd.ref);
+      }
+    }
+    deleted += await commitAdminDeletes(subRefs);
+  }
+  deleted += await commitAdminDeletes(targetDocs.map((d) => d.ref));
+  return deleted;
+}
+platformAdminRouter.get(
+  "/platform/tenants/:tenantId/inspection",
+  async (req, res) => {
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: "Database unavailable.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const tenantIdParsed = PlanIdSchema.safeParse(String(req.params.tenantId || ""));
+    if (!tenantIdParsed.success) {
+      res.status(400).json({ error: "Invalid tenant ID.", requestId: req.requestId });
+      return;
+    }
+    const tenantId = tenantIdParsed.data;
+    try {
+      const [tenantSnap, orgSnap] = await Promise.all([
+        adminDb.collection("tenants").doc(tenantId).get(),
+        adminDb.collection("organizations").doc(tenantId).get()
+      ]);
+      const breakdown = {};
+      let operational = 0;
+      let catalog = 0;
+      let identity = 0;
+      let saas = 0;
+      const countGroup = async (cols, field) => {
+        let sum = 0;
+        const snaps = await Promise.all(
+          cols.map(async (c) => ({
+            col: c,
+            snap: await adminDb.collection(c).where(field, "==", tenantId).count().get()
+          }))
+        );
+        for (const item of snaps) {
+          const count = item.snap.data().count;
+          if (count > 0) breakdown[item.col] = count;
+          sum += count;
+        }
+        return sum;
+      };
+      const [opCount, catCount, idCount, saasCount, usersSnap] = await Promise.all([
+        countGroup(TENANT_OPERATIONAL_ORG_COLLECTIONS, "organizationId"),
+        countGroup(TENANT_CATALOG_ORG_COLLECTIONS, "organizationId"),
+        countGroup(TENANT_IDENTITY_ORG_COLLECTIONS, "organizationId"),
+        countGroup(TENANT_SAAS_TENANTID_COLLECTIONS, "tenantId"),
+        adminDb.collection("users").where("organizationId", "==", tenantId).count().get()
+      ]);
+      operational = opCount;
+      catalog = catCount;
+      identity = idCount;
+      saas = saasCount;
+      const users = usersSnap.data().count;
+      if (users > 0) breakdown.users = users;
+      res.json({
+        tenant: tenantSnap.exists ? tenantSnap.data() : null,
+        organization: orgSnap.exists ? orgSnap.data() : null,
+        counts: {
+          operational,
+          catalog,
+          identity,
+          saas,
+          users,
+          total: operational + catalog + identity + saas + users,
+          breakdown
+        },
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to inspect tenant records.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "inspect_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+var handleTenantEdit = async (req, res) => {
+  const parsed = AdminTenantUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Invalid tenant update payload.",
+      issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+      requestId: req.requestId
+    });
+    return;
+  }
+  if (!adminDb || !req.platformAdmin) {
+    res.status(503).json({
+      error: "Database unavailable.",
+      code: "admin_sdk_iam_required",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const tenantIdParsed = PlanIdSchema.safeParse(String(req.params.tenantId || ""));
+  if (!tenantIdParsed.success) {
+    res.status(400).json({ error: "Invalid tenant ID.", requestId: req.requestId });
+    return;
+  }
+  const tenantId = tenantIdParsed.data;
+  const input = parsed.data;
+  try {
+    const tenantRef = adminDb.collection("tenants").doc(tenantId);
+    const orgRef = adminDb.collection("organizations").doc(tenantId);
+    const [tenantSnap, orgSnap] = await Promise.all([tenantRef.get(), orgRef.get()]);
+    if (!tenantSnap.exists && !orgSnap.exists) {
+      res.status(404).json({ error: "Tenant not found.", requestId: req.requestId });
+      return;
+    }
+    const batch = adminDb.batch();
+    if (tenantSnap.exists) {
+      const tenantUpdate = {
+        updatedAt: FieldValue4.serverTimestamp()
+      };
+      if (input.businessName !== void 0) tenantUpdate.businessName = input.businessName;
+      if (input.ownerEmail !== void 0) tenantUpdate.ownerEmail = input.ownerEmail.toLowerCase();
+      if (input.contactPhone !== void 0) {
+        tenantUpdate.contactPhone = input.contactPhone || FieldValue4.delete();
+      }
+      if (input.country !== void 0) tenantUpdate.country = input.country;
+      if (input.currency !== void 0) tenantUpdate.currency = input.currency.toUpperCase();
+      if (input.currencySymbol !== void 0) tenantUpdate.currencySymbol = input.currencySymbol;
+      if (input.status !== void 0) {
+        tenantUpdate.status = input.status;
+        tenantUpdate.suspensionReason = input.status === "suspended" ? input.suspensionReason || "Suspended by Platform Administrator." : FieldValue4.delete();
+      } else if (input.suspensionReason !== void 0) {
+        tenantUpdate.suspensionReason = input.suspensionReason || FieldValue4.delete();
+      }
+      if (input.deploymentMode !== void 0) tenantUpdate.deploymentMode = input.deploymentMode;
+      if (input.customDomain !== void 0) {
+        tenantUpdate.customDomain = input.customDomain || FieldValue4.delete();
+      }
+      if (input.branding !== void 0) {
+        const currentBranding = tenantSnap.data().branding || {};
+        tenantUpdate.branding = {
+          ...currentBranding,
+          ...input.branding.primaryColor !== void 0 ? { primaryColor: input.branding.primaryColor } : {},
+          ...input.branding.logoUrl !== void 0 ? { logoUrl: input.branding.logoUrl } : {},
+          ...input.branding.receiptTagline !== void 0 ? { receiptTagline: input.branding.receiptTagline } : {}
+        };
+      }
+      batch.update(tenantRef, tenantUpdate);
+    }
+    if (orgSnap.exists) {
+      const orgUpdate = {
+        updatedAt: FieldValue4.serverTimestamp()
+      };
+      if (input.businessName !== void 0) orgUpdate.businessName = input.businessName;
+      if (input.ownerEmail !== void 0) orgUpdate.email = input.ownerEmail.toLowerCase();
+      if (input.contactPhone !== void 0) {
+        orgUpdate.phone = input.contactPhone || FieldValue4.delete();
+      }
+      if (input.registrationNumber !== void 0) {
+        orgUpdate.registrationNumber = input.registrationNumber || FieldValue4.delete();
+      }
+      if (input.address !== void 0) {
+        orgUpdate.address = input.address || FieldValue4.delete();
+      }
+      if (input.country !== void 0) orgUpdate.country = input.country;
+      if (input.currency !== void 0) orgUpdate.currency = input.currency.toUpperCase();
+      if (input.currencySymbol !== void 0) orgUpdate.currencySymbol = input.currencySymbol;
+      if (input.timezone !== void 0) orgUpdate.timezone = input.timezone;
+      if (input.defaultTaxRateBps !== void 0) {
+        orgUpdate.defaultTaxRateBps = input.defaultTaxRateBps;
+      }
+      if (input.taxLabel !== void 0) {
+        orgUpdate.taxLabel = input.taxLabel || FieldValue4.delete();
+      }
+      if (input.allowNegativeInventory !== void 0) {
+        orgUpdate.allowNegativeInventory = input.allowNegativeInventory;
+      }
+      if (input.status !== void 0) orgUpdate.status = input.status;
+      batch.update(orgRef, orgUpdate);
+    }
+    await batch.commit();
+    await writePlatformAuditLog({
+      actorUid: req.platformAdmin.uid,
+      actorEmail: req.platformAdmin.email,
+      targetTenantId: tenantId,
+      action: "platform.tenant_edited",
+      resourceType: "tenant",
+      resourceId: tenantId,
+      details: `Updated tenant details (${Object.keys(input).join(", ")})`
+    });
+    res.json({ updated: true, tenantId, requestId: req.requestId });
+  } catch (err) {
+    res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+      error: "Unable to update tenant details.",
+      code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "tenant_edit_error",
+      requestId: req.requestId
+    });
+  }
+};
+platformAdminRouter.patch("/platform/tenants/:tenantId", handleTenantEdit);
+platformAdminRouter.post("/platform/tenants/:tenantId/edit", handleTenantEdit);
+platformAdminRouter.post(
+  "/platform/tenants/:tenantId/clean-data",
+  async (req, res) => {
+    const parsed = AdminTenantCleanSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid tenant clean payload.",
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: "Database unavailable.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const tenantIdParsed = PlanIdSchema.safeParse(String(req.params.tenantId || ""));
+    if (!tenantIdParsed.success) {
+      res.status(400).json({ error: "Invalid tenant ID.", requestId: req.requestId });
+      return;
+    }
+    const tenantId = tenantIdParsed.data;
+    const { scope } = parsed.data;
+    try {
+      const collections = scope === "all_data" ? [...TENANT_OPERATIONAL_ORG_COLLECTIONS, ...TENANT_CATALOG_ORG_COLLECTIONS] : [...TENANT_OPERATIONAL_ORG_COLLECTIONS];
+      let deletedDocs = 0;
+      let collectionsAffected = 0;
+      for (const col of collections) {
+        const count = await deleteAdminCollectionDocs({
+          collectionName: col,
+          filterField: "organizationId",
+          filterValue: tenantId
+        });
+        if (count > 0) collectionsAffected += 1;
+        deletedDocs += count;
+      }
+      if (scope === "all_data") {
+        const usageRef = adminDb.collection("usageTracking").doc(tenantId);
+        const usageSnap = await usageRef.get();
+        if (usageSnap.exists) {
+          await usageRef.update({
+            productCount: 0,
+            updatedAt: FieldValue4.serverTimestamp()
+          });
+        }
+      }
+      await writePlatformAuditLog({
+        actorUid: req.platformAdmin.uid,
+        actorEmail: req.platformAdmin.email,
+        targetTenantId: tenantId,
+        action: "platform.tenant_data_cleaned",
+        resourceType: "tenant",
+        resourceId: tenantId,
+        details: `Cleaned tenant data (${scope}) \u2014 removed ${deletedDocs} document(s) across ${collectionsAffected} collection(s).`
+      });
+      res.json({
+        deletedDocs,
+        collectionsAffected,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to clean tenant data.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "tenant_clean_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+var handleDeleteTenant = async (req, res) => {
+  if (!adminDb || !req.platformAdmin) {
+    res.status(503).json({
+      error: "Database unavailable.",
+      code: "admin_sdk_iam_required",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const tenantIdParsed = PlanIdSchema.safeParse(String(req.params.tenantId || ""));
+  if (!tenantIdParsed.success) {
+    res.status(400).json({ error: "Invalid tenant ID.", requestId: req.requestId });
+    return;
+  }
+  const tenantId = tenantIdParsed.data;
+  try {
+    let deletedDocs = 0;
+    let collectionsAffected = 0;
+    let reassignedUsers = 0;
+    let deletedUsers = 0;
+    for (const col of [
+      ...TENANT_OPERATIONAL_ORG_COLLECTIONS,
+      ...TENANT_CATALOG_ORG_COLLECTIONS,
+      ...TENANT_IDENTITY_ORG_COLLECTIONS
+    ]) {
+      const count = await deleteAdminCollectionDocs({
+        collectionName: col,
+        filterField: "organizationId",
+        filterValue: tenantId
+      });
+      if (count > 0) collectionsAffected += 1;
+      deletedDocs += count;
+    }
+    for (const col of TENANT_SAAS_TENANTID_COLLECTIONS) {
+      const count = await deleteAdminCollectionDocs({
+        collectionName: col,
+        filterField: "tenantId",
+        filterValue: tenantId
+      });
+      if (count > 0) collectionsAffected += 1;
+      deletedDocs += count;
+    }
+    const usersSnap = await adminDb.collection("users").where("organizationId", "==", tenantId).get();
+    for (const userDoc of usersSnap.docs) {
+      const userData = userDoc.data();
+      const otherMembershipsSnap = await adminDb.collection("tenantMemberships").where("uid", "==", userData.uid).get();
+      const fallbackMembership = otherMembershipsSnap.docs.map((m) => m.data()).find((m) => m.tenantId !== tenantId && m.status === "active");
+      if (fallbackMembership) {
+        await userDoc.ref.update({
+          organizationId: fallbackMembership.tenantId,
+          roleId: fallbackMembership.roleId,
+          branchIds: fallbackMembership.branchIds,
+          defaultBranchId: fallbackMembership.defaultBranchId,
+          updatedAt: FieldValue4.serverTimestamp()
+        });
+        reassignedUsers += 1;
+      } else {
+        await userDoc.ref.delete();
+        deletedUsers += 1;
+        deletedDocs += 1;
+      }
+    }
+    const rootRefs = [
+      adminDb.collection("usageTracking").doc(tenantId),
+      adminDb.collection("organizations").doc(tenantId),
+      adminDb.collection("tenants").doc(tenantId)
+    ];
+    for (const r of rootRefs) {
+      const snap = await r.get();
+      if (snap.exists) {
+        await r.delete();
+        deletedDocs += 1;
+        collectionsAffected += 1;
+      }
+    }
+    await writePlatformAuditLog({
+      actorUid: req.platformAdmin.uid,
+      actorEmail: req.platformAdmin.email,
+      targetTenantId: tenantId,
+      action: "platform.tenant_deleted",
+      resourceType: "tenant",
+      resourceId: tenantId,
+      details: `Permanently deleted tenant ${tenantId} (${deletedDocs} docs removed, ${reassignedUsers} users reassigned, ${deletedUsers} users removed).`
+    });
+    res.json({
+      deletedDocs,
+      reassignedUsers,
+      deletedUsers,
+      collectionsAffected,
+      requestId: req.requestId
+    });
+  } catch (err) {
+    res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+      error: "Unable to delete tenant.",
+      code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "tenant_delete_error",
+      requestId: req.requestId
+    });
+  }
+};
+platformAdminRouter.delete("/platform/tenants/:tenantId", handleDeleteTenant);
+platformAdminRouter.post("/platform/tenants/:tenantId/delete", handleDeleteTenant);
+platformAdminRouter.get(
+  "/platform/database/stats",
+  async (req, res) => {
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: "Database unavailable.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    try {
+      const [
+        tenantsSnap,
+        orgsSnap,
+        usersSnap,
+        productsSnap,
+        salesSnap,
+        auditSnap,
+        platformAuditSnap,
+        subsSnap
+      ] = await Promise.all([
+        adminDb.collection("tenants").get(),
+        adminDb.collection("organizations").count().get(),
+        adminDb.collection("users").count().get(),
+        adminDb.collection("products").get(),
+        adminDb.collection("sales").get(),
+        adminDb.collection("auditLogs").count().get(),
+        adminDb.collection("platformAuditLogs").count().get(),
+        adminDb.collection("subscriptions").get()
+      ]);
+      const validOrgIds = new Set(tenantsSnap.docs.map((d) => d.id));
+      let orphanedDocs = 0;
+      for (const p of productsSnap.docs) {
+        if (!validOrgIds.has(String(p.get("organizationId") || ""))) orphanedDocs += 1;
+      }
+      for (const s of salesSnap.docs) {
+        if (!validOrgIds.has(String(s.get("organizationId") || ""))) orphanedDocs += 1;
+      }
+      for (const sub of subsSnap.docs) {
+        if (!validOrgIds.has(String(sub.get("tenantId") || ""))) orphanedDocs += 1;
+      }
+      const counts = {
+        tenants: tenantsSnap.size,
+        organizations: orgsSnap.data().count,
+        users: usersSnap.data().count,
+        products: productsSnap.size,
+        sales: salesSnap.size,
+        auditLogs: auditSnap.data().count,
+        platformAuditLogs: platformAuditSnap.data().count,
+        orphanedDocs,
+        totalEstimatedDocs: tenantsSnap.size + orgsSnap.data().count + usersSnap.data().count + productsSnap.size + salesSnap.size + auditSnap.data().count + platformAuditSnap.data().count + subsSnap.size
+      };
+      res.json({ stats: counts, requestId: req.requestId });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to load database stats.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "db_stats_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+platformAdminRouter.post(
+  "/platform/database/clean",
+  async (req, res) => {
+    const parsed = AdminDatabaseCleanSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid database cleanup payload.",
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: "Database unavailable.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const { mode, preserveTenantId } = parsed.data;
+    try {
+      let deletedDocs = 0;
+      let collectionsAffected = 0;
+      if (mode === "orphans_and_stale") {
+        const [tenantsSnap, orgsSnap] = await Promise.all([
+          adminDb.collection("tenants").get(),
+          adminDb.collection("organizations").get()
+        ]);
+        const validIds = /* @__PURE__ */ new Set([
+          ...tenantsSnap.docs.map((d) => d.id),
+          ...orgsSnap.docs.map((d) => d.id)
+        ]);
+        for (const col of [
+          ...TENANT_OPERATIONAL_ORG_COLLECTIONS,
+          ...TENANT_CATALOG_ORG_COLLECTIONS,
+          ...TENANT_IDENTITY_ORG_COLLECTIONS
+        ]) {
+          const snap = await adminDb.collection(col).get();
+          const orphanRefs = snap.docs.filter((d) => !validIds.has(String(d.get("organizationId") || ""))).map((d) => d.ref);
+          if (orphanRefs.length > 0) {
+            const subColName = PARENT_SUBCOLLECTIONS[col];
+            if (subColName) {
+              for (const ref of orphanRefs) {
+                const subSnap = await ref.collection(subColName).get();
+                deletedDocs += await commitAdminDeletes(subSnap.docs.map((sd) => sd.ref));
+              }
+            }
+            deletedDocs += await commitAdminDeletes(orphanRefs);
+            collectionsAffected += 1;
+          }
+        }
+        for (const col of TENANT_SAAS_TENANTID_COLLECTIONS) {
+          const snap = await adminDb.collection(col).get();
+          const orphanRefs = snap.docs.filter((d) => !validIds.has(String(d.get("tenantId") || ""))).map((d) => d.ref);
+          if (orphanRefs.length > 0) {
+            deletedDocs += await commitAdminDeletes(orphanRefs);
+            collectionsAffected += 1;
+          }
+        }
+        for (const col of ["idempotencyKeys", "notifications", "webhookDeliveries"]) {
+          const removed = await deleteAdminCollectionDocs({ collectionName: col });
+          if (removed > 0) {
+            deletedDocs += removed;
+            collectionsAffected += 1;
+          }
+        }
+      } else if (mode === "operational_all_tenants") {
+        for (const col of TENANT_OPERATIONAL_ORG_COLLECTIONS) {
+          const removed = await deleteAdminCollectionDocs({
+            collectionName: col,
+            preserveTenantId,
+            tenantScopeField: "organizationId"
+          });
+          if (removed > 0) {
+            deletedDocs += removed;
+            collectionsAffected += 1;
+          }
+        }
+      } else if (mode === "full_wipe") {
+        const allOrgScoped = [
+          ...TENANT_OPERATIONAL_ORG_COLLECTIONS,
+          ...TENANT_CATALOG_ORG_COLLECTIONS,
+          ...TENANT_IDENTITY_ORG_COLLECTIONS
+        ];
+        for (const col of allOrgScoped) {
+          const removed = await deleteAdminCollectionDocs({
+            collectionName: col,
+            preserveTenantId,
+            tenantScopeField: "organizationId"
+          });
+          if (removed > 0) {
+            deletedDocs += removed;
+            collectionsAffected += 1;
+          }
+        }
+        for (const col of TENANT_SAAS_TENANTID_COLLECTIONS) {
+          const removed = await deleteAdminCollectionDocs({
+            collectionName: col,
+            preserveTenantId,
+            tenantScopeField: "tenantId"
+          });
+          if (removed > 0) {
+            deletedDocs += removed;
+            collectionsAffected += 1;
+          }
+        }
+        for (const col of ["usageTracking", "organizations", "tenants", "users", "platformAuditLogs"]) {
+          const snap = await adminDb.collection(col).get();
+          const refs = snap.docs.filter((d) => {
+            if (!preserveTenantId) return true;
+            const data = d.data();
+            if (col === "users") {
+              return data.organizationId !== preserveTenantId;
+            }
+            return d.id !== preserveTenantId && data.tenantId !== preserveTenantId && data.organizationId !== preserveTenantId;
+          }).map((d) => d.ref);
+          if (refs.length > 0) {
+            deletedDocs += await commitAdminDeletes(refs);
+            collectionsAffected += 1;
+          }
+        }
+      }
+      await writePlatformAuditLog({
+        actorUid: req.platformAdmin.uid,
+        actorEmail: req.platformAdmin.email,
+        targetTenantId: preserveTenantId,
+        action: "platform.database_cleaned",
+        resourceType: "database",
+        resourceId: mode,
+        details: `Database clean (${mode}${preserveTenantId ? `, preserved ${preserveTenantId}` : ""}) removed ${deletedDocs} document(s) across ${collectionsAffected} collection(s).`
+      });
+      res.json({
+        deletedDocs,
+        collectionsAffected,
+        ...preserveTenantId ? { preservedTenantId: preserveTenantId } : {},
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to clean platform database.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "db_clean_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+
+// server/routes/saasApi.ts
+import { Router as Router5 } from "express";
+import { FieldValue as FieldValue5 } from "firebase-admin/firestore";
+
+// src/lib/multiLocationInventory.ts
+var PRESET_LOCATION_TYPES = [
+  {
+    value: "main_warehouse",
+    label: "Main Warehouse",
+    shortTag: "WH-MAIN",
+    isWarehouse: true,
+    defaultSellable: true,
+    defaultCodePrefix: "WH"
+  },
+  {
+    value: "secondary_warehouse",
+    label: "Secondary Warehouse",
+    shortTag: "WH-SEC",
+    isWarehouse: true,
+    defaultSellable: false,
+    defaultCodePrefix: "WHS"
+  },
+  {
+    value: "distribution_centre",
+    label: "Distribution Centre",
+    shortTag: "DC",
+    isWarehouse: true,
+    defaultSellable: false,
+    defaultCodePrefix: "DC"
+  },
+  {
+    value: "retail_store",
+    label: "Retail Store",
+    shortTag: "RET",
+    isWarehouse: false,
+    defaultSellable: true,
+    defaultCodePrefix: "RET"
+  },
+  {
+    value: "sales_floor",
+    label: "Sales Floor",
+    shortTag: "FLR",
+    isWarehouse: false,
+    defaultSellable: true,
+    defaultCodePrefix: "FLR"
+  },
+  {
+    value: "stockroom",
+    label: "Stockroom",
+    shortTag: "STK",
+    isWarehouse: false,
+    defaultSellable: false,
+    defaultCodePrefix: "STK"
+  },
+  {
+    value: "cold_room",
+    label: "Cold Room",
+    shortTag: "CLD",
+    isWarehouse: false,
+    defaultSellable: false,
+    defaultCodePrefix: "CLD"
+  },
+  {
+    value: "storage_room",
+    label: "Storage Room",
+    shortTag: "STR",
+    isWarehouse: false,
+    defaultSellable: false,
+    defaultCodePrefix: "STR"
+  },
+  {
+    value: "other",
+    label: "Other / Custom",
+    shortTag: "OTH",
+    isWarehouse: false,
+    defaultSellable: false,
+    defaultCodePrefix: "LOC"
+  }
+];
+function getDefaultLocationId(branchId) {
+  const safe = branchId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 96);
+  return `loc_${safe}_default`;
+}
+function generateLocationCode(branchCode, locationType, existingCodes) {
+  const prefixBranch = (branchCode || "BR").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "BR";
+  const typeMeta = PRESET_LOCATION_TYPES.find((t) => t.value === locationType);
+  const typePrefix = typeMeta?.defaultCodePrefix || "LOC";
+  const normalizedSet = new Set(existingCodes.map((c) => c.trim().toUpperCase()));
+  for (let i = 1; i <= 999; i += 1) {
+    const candidate = `${prefixBranch}-${typePrefix}-${String(i).padStart(2, "0")}`;
+    if (!normalizedSet.has(candidate)) {
+      return candidate;
+    }
+  }
+  return `${prefixBranch}-${typePrefix}-${Date.now().toString(36).toUpperCase().slice(-4)}`;
+}
+
+// server/routes/saasApi.ts
+var saasRouter = Router5();
+saasRouter.get("/system/deployment-mode", (req, res) => {
+  const cfg = getDeploymentRuntimeConfig();
+  res.json({
+    deploymentMode: cfg.deploymentMode,
+    dedicatedTenantId: cfg.dedicatedTenantId,
+    paystackConfigured: cfg.paystackConfigured,
+    emailConfigured: cfg.emailConfigured,
+    requestId: req.requestId
+  });
+});
+saasRouter.post(
+  "/tenants/register",
+  requireFirebaseAuth,
+  async (req, res) => {
+    const parsed = TenantRegisterSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid tenant registration payload.",
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!adminDb || !req.authUser || isAdminFirestoreUnavailable()) {
+      res.status(503).json({
+        error: "Server database access is unavailable.",
+        code: "admin_sdk_iam_required",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const deployment = getDeploymentRuntimeConfig();
+    if (deployment.deploymentMode === "dedicated" && deployment.dedicatedTenantId) {
+      res.status(403).json({
+        error: "Self-service multi-tenant registration is disabled on dedicated single-tenant deployments.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const input = parsed.data;
+    const uid = req.authUser.uid;
+    const authEmailLower = (req.authUser.email || "").trim().toLowerCase();
+    const ownerEmail = input.email?.trim() || req.authUser.email || "";
+    try {
+      const [paSnap, existingUserSnap] = await withAdminTimeout(
+        Promise.all([
+          !isConfiguredPlatformAdminEmail(req.authUser.email) && req.authUser.emailVerified ? adminDb.collection("platformAdmins").doc(uid).get() : Promise.resolve(null),
+          adminDb.collection("users").doc(uid).get()
+        ]),
+        2500
+      );
+      let isPlatformAdminCaller = req.authUser.emailVerified && isConfiguredPlatformAdminEmail(req.authUser.email);
+      if (!isPlatformAdminCaller && paSnap?.exists && paSnap.data()?.isActive === true) {
+        isPlatformAdminCaller = true;
+      }
+      if (!isPlatformAdminCaller) {
+        if (existingUserSnap.exists) {
+          const userData = existingUserSnap.data();
+          let isAuthorizedOwner = false;
+          if (userData.accountStatus === "active" && userData.roleId) {
+            const roleSnap = await withAdminTimeout(
+              adminDb.collection("roles").doc(userData.roleId).get(),
+              2500
+            );
+            const roleData = roleSnap.exists ? roleSnap.data() : null;
+            if (roleData?.scope === "organization" && roleData.isActive === true) {
+              isAuthorizedOwner = true;
+            }
+          }
+          if (!isAuthorizedOwner) {
+            const ownerMemberships = await withAdminTimeout(
+              adminDb.collection("tenantMemberships").where("uid", "==", uid).where("status", "==", "active").where("isOwner", "==", true).limit(1).get(),
+              2500
+            );
+            if (!ownerMemberships.empty) {
+              isAuthorizedOwner = true;
+            }
+          }
+          if (!isAuthorizedOwner) {
+            res.status(403).json({
+              error: "Only Business Owners (Super Admins) or Platform Administrators can create a new business.",
+              requestId: req.requestId
+            });
+            return;
+          }
+        } else if (authEmailLower) {
+          const pendingInvites = await withAdminTimeout(
+            adminDb.collection("invitations").where("email", "==", authEmailLower).where("status", "==", "pending").limit(1).get(),
+            2500
+          );
+          if (!pendingInvites.empty) {
+            res.status(403).json({
+              error: "Invited staff accounts cannot create a separate business. Accept your staff invitation to continue.",
+              requestId: req.requestId
+            });
+            return;
+          }
+        }
+      }
+    } catch (authErr) {
+      if (isAdminFirestorePermissionError(authErr)) {
+        res.status(503).json({
+          error: "Server database access is unavailable.",
+          code: "admin_sdk_iam_required",
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.status(500).json({
+        error: "Unable to verify business creation authorization.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const organizationId = makeServerId("org");
+    const branchId = makeServerId("br");
+    const terminalId = makeServerId("term");
+    const settingId = makeServerId("set");
+    const subscriptionId = makeServerId("sub");
+    const membershipId = `${organizationId}_${uid}`;
+    const superAdminRoleId = `${organizationId}_role_super_admin`;
+    try {
+      const plans = await ensureDefaultPlansSeeded();
+      const selectedPlan = getPlanById(input.planId, plans);
+      const nowMs = Date.now();
+      const nowIso = new Date(nowMs).toISOString();
+      const trialDays = selectedPlan.trialDays > 0 ? selectedPlan.trialDays : 14;
+      const trialEndsAt = new Date(nowMs + trialDays * 864e5).toISOString();
+      const batch = adminDb.batch();
+      batch.set(adminDb.collection("organizations").doc(organizationId), {
+        organizationId,
+        businessName: input.businessName,
+        ...input.registrationNumber ? { registrationNumber: input.registrationNumber } : {},
+        ...ownerEmail ? { email: ownerEmail } : {},
+        ...input.phone ? { phone: input.phone } : {},
+        ...input.address ? { address: input.address } : {},
+        country: input.country,
+        currency: input.currency.toUpperCase(),
+        currencySymbol: input.currencySymbol,
+        timezone: input.timezone,
+        defaultTaxRateBps: input.defaultTaxRateBps,
+        taxLabel: input.taxLabel || "VAT",
+        allowNegativeInventory: false,
+        status: "active",
+        ownerUid: uid,
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
+      });
+      batch.set(adminDb.collection("tenants").doc(organizationId), {
+        tenantId: organizationId,
+        organizationId,
+        businessName: input.businessName,
+        ownerUid: uid,
+        ownerEmail: ownerEmail || `${uid}@tenant.local`,
+        ...input.phone ? { contactPhone: input.phone } : {},
+        country: input.country,
+        currency: input.currency.toUpperCase(),
+        currencySymbol: input.currencySymbol,
+        status: "active",
+        currentPlanId: selectedPlan.planId,
+        subscriptionId,
+        deploymentMode: "shared",
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
+      });
+      batch.set(adminDb.collection("subscriptions").doc(subscriptionId), {
+        subscriptionId,
+        tenantId: organizationId,
+        planId: selectedPlan.planId,
+        billingCycle: "monthly",
+        status: "trial",
+        trialEndsAt,
+        currentPeriodStart: nowIso,
+        currentPeriodEnd: trialEndsAt,
+        paymentProvider: "trial",
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
+      });
+      for (const preset of DEFAULT_ROLE_PRESETS) {
+        const scopedRoleId = `${organizationId}_${preset.roleId}`;
+        batch.set(adminDb.collection("roles").doc(scopedRoleId), {
+          roleId: scopedRoleId,
+          organizationId,
+          name: preset.name,
+          description: preset.description,
+          scope: preset.scope,
+          permissions: preset.permissions,
+          isSystem: true,
+          isActive: true,
+          createdAt: FieldValue5.serverTimestamp(),
+          updatedAt: FieldValue5.serverTimestamp()
+        });
+      }
+      for (const perm of PERMISSION_CATALOG) {
+        const permDocId = `${organizationId}_${perm.id.replace(/\./g, "_")}`;
+        batch.set(adminDb.collection("permissions").doc(permDocId), {
+          permissionId: perm.id,
+          organizationId,
+          module: perm.module,
+          action: perm.action,
+          label: perm.label,
+          description: perm.description
+        });
+      }
+      batch.set(adminDb.collection("branches").doc(branchId), {
+        branchId,
+        organizationId,
+        branchCode: "BR-001",
+        branchName: input.branchName,
+        ...input.branchAddress || input.address ? { address: input.branchAddress || input.address } : {},
+        city: input.branchCity || "Accra",
+        region: input.branchRegion || "Greater Accra",
+        country: input.country,
+        ...input.branchPhone || input.phone ? { contactNumber: input.branchPhone || input.phone } : {},
+        ...ownerEmail ? { email: ownerEmail } : {},
+        managerName: "Business Owner",
+        operatingHours: "Mon\u2013Sat 08:00\u201320:00",
+        status: "active",
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
+      });
+      const defaultLocationId = getDefaultLocationId(branchId);
+      const defaultLocationCode = generateLocationCode("BR-001", "main_warehouse", []);
+      batch.set(adminDb.collection("inventoryLocations").doc(defaultLocationId), {
+        locationId: defaultLocationId,
+        organizationId,
+        branchId,
+        name: "Main Warehouse",
+        code: defaultLocationCode,
+        locationType: "main_warehouse",
+        isDefault: true,
+        isSellableLocation: true,
+        allowNegativeStock: false,
+        description: `Primary default inventory warehouse for ${input.branchName}`,
+        ...input.branchAddress || input.address ? { address: input.branchAddress || input.address } : {},
+        managerName: "Business Owner",
+        assignedUserIds: [],
+        locationPermissions: {},
+        status: "active",
+        createdBy: uid,
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
+      });
+      batch.set(adminDb.collection("terminals").doc(terminalId), {
+        terminalId,
+        organizationId,
+        branchId,
+        terminalCode: "POS-01",
+        name: "Front Counter Register 1",
+        deviceLabel: "Primary Web Counter",
+        defaultLocationId,
+        defaultLocationName: "Main Warehouse",
+        status: "active",
+        createdBy: uid,
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
+      });
+      batch.set(adminDb.collection("systemSettings").doc(settingId), {
+        settingId,
+        organizationId,
+        receiptHeader: `${input.businessName} \u2014 Official Retail Receipt`,
+        receiptFooter: "Thank you for shopping with us! Goods sold in good condition are returnable per policy.",
+        returnPolicy: "Returns accepted within 7 days with original receipt and unopened packaging.",
+        receiptVisibleFields: DEFAULT_RECEIPT_VISIBLE_FIELDS,
+        supportedPaymentMethods: ["cash", "mobile_money", "card", "bank_transfer"],
+        maxCashierDiscountPct: 10,
+        expenseApprovalLimitMinor: 5e4,
+        refundWindowDays: 7,
+        lowStockNotificationsEnabled: true,
+        taxIncludedInPrice: false,
+        updatedAt: FieldValue5.serverTimestamp()
+      });
+      const fullName = ownerEmail.split("@")[0] || "Business Owner";
+      batch.set(adminDb.collection("tenantMemberships").doc(membershipId), {
+        membershipId,
+        tenantId: organizationId,
+        uid,
+        email: ownerEmail,
+        fullName,
+        roleId: superAdminRoleId,
+        branchIds: [branchId],
+        defaultBranchId: branchId,
+        isOwner: true,
+        status: "active",
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
+      });
+      batch.set(adminDb.collection("users").doc(uid), {
+        uid,
+        fullName,
+        email: ownerEmail,
+        ...input.phone ? { phone: input.phone } : {},
+        organizationId,
+        branchIds: [branchId],
+        defaultBranchId: branchId,
+        roleId: superAdminRoleId,
+        grantedPermissions: [],
+        deniedPermissions: [],
+        accountStatus: "active",
+        lastLogin: FieldValue5.serverTimestamp(),
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
+      });
+      const usage = {
+        tenantId: organizationId,
+        branchCount: 1,
+        terminalCount: 1,
+        staffCount: 1,
+        productCount: 0
+      };
+      batch.set(adminDb.collection("usageTracking").doc(organizationId), {
+        ...usage,
+        updatedAt: FieldValue5.serverTimestamp()
+      });
+      if (input.seedStarterCategories) {
+        const starterCats = [
+          "Beverages & Drinks",
+          "Groceries & Pantry",
+          "Electronics & Accessories",
+          "Personal Care",
+          "Household Supplies"
+        ];
+        for (const name of starterCats) {
+          const categoryId = makeServerId("cat");
+          batch.set(adminDb.collection("categories").doc(categoryId), {
+            categoryId,
+            organizationId,
+            name,
+            description: `${name} retail category`,
+            status: "active",
+            createdAt: FieldValue5.serverTimestamp(),
+            updatedAt: FieldValue5.serverTimestamp()
+          });
+        }
+      }
+      const logId = makeServerId("log");
+      batch.set(adminDb.collection("auditLogs").doc(logId), {
+        logId,
+        userId: uid,
+        userEmail: ownerEmail,
+        organizationId,
+        branchId,
+        action: "tenant.register",
+        resourceType: "tenant",
+        resourceId: organizationId,
+        requestId: req.requestId,
+        details: `Registered tenant "${input.businessName}" on ${selectedPlan.name} (${trialDays}-day trial)`,
+        createdAt: FieldValue5.serverTimestamp()
+      });
+      await withAdminTimeout(batch.commit(), 4e3);
+      void writePlatformAuditLog({
+        actorUid: uid,
+        actorEmail: ownerEmail,
+        targetTenantId: organizationId,
+        action: "tenant.self_register",
+        resourceType: "tenant",
+        resourceId: organizationId,
+        details: `New tenant "${input.businessName}" registered with ${selectedPlan.name} trial.`
+      }).catch(() => {
+      });
+      res.status(201).json({
+        tenantId: organizationId,
+        organizationId,
+        branchId,
+        terminalId,
+        subscriptionId,
+        planId: selectedPlan.planId,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      if (isAdminFirestorePermissionError(err)) {
+        res.status(503).json({
+          error: "Server Firestore IAM permissions are required for server-side registration.",
+          code: "admin_sdk_iam_required",
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Failed to register retail business.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+saasRouter.get(
+  "/entitlements/me",
+  requireFirebaseAuth,
+  requireTenantAccess(),
+  async (req, res) => {
+    try {
+      const tenantId = req.tenantContext.tenantId;
+      const [entitlements, plans] = await Promise.all([
+        getEffectiveEntitlementsForTenant(tenantId),
+        ensureDefaultPlansSeeded()
+      ]);
+      res.json({
+        tenantId,
+        entitlements,
+        plans,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      if (isAdminFirestorePermissionError(err)) {
+        res.status(503).json({
+          error: "Server entitlement evaluation requires Firestore IAM.",
+          code: "admin_sdk_iam_required",
+          fallbackPlans: DEFAULT_SAAS_PLANS,
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Unable to load tenant entitlements.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+saasRouter.post(
+  "/entitlements/enforce",
+  requireFirebaseAuth,
+  requireTenantAccess(),
+  async (req, res) => {
+    const parsed = EntitlementCheckSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid entitlement enforcement payload.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const { featureKey, quotaResource, increment } = parsed.data;
+    const tenantId = req.tenantContext.tenantId;
+    try {
+      let entitlements = await getEffectiveEntitlementsForTenant(tenantId);
+      if (!entitlements.isOperational) {
+        res.status(402).json({
+          allowed: false,
+          code: "subscription_inactive",
+          error: entitlements.blockingReason || "Subscription is inactive.",
+          entitlements,
+          requestId: req.requestId
+        });
+        return;
+      }
+      if (featureKey) {
+        const featureRes = await enforceFeatureAccessServer(tenantId, featureKey);
+        entitlements = featureRes.entitlements;
+        if (!featureRes.allowed) {
+          res.status(featureRes.statusCode).json({
+            allowed: false,
+            code: "feature_entitlement_blocked",
+            error: featureRes.reason,
+            entitlements,
+            requestId: req.requestId
+          });
+          return;
+        }
+      }
+      if (quotaResource) {
+        const quotaRes = await enforceQuotaServer(tenantId, quotaResource, increment);
+        entitlements = quotaRes.entitlements;
+        if (!quotaRes.allowed) {
+          res.status(quotaRes.statusCode).json({
+            allowed: false,
+            code: "quota_limit_reached",
+            error: quotaRes.reason,
+            entitlements,
+            requestId: req.requestId
+          });
+          return;
+        }
+      }
+      res.json({
+        allowed: true,
+        entitlements,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to enforce entitlements.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "entitlement_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+saasRouter.get(
+  "/terminals",
+  requireFirebaseAuth,
+  requireTenantAccess(),
+  async (req, res) => {
+    if (!adminDb) {
+      res.status(503).json({ error: "Database unavailable.", requestId: req.requestId });
+      return;
+    }
+    try {
+      const tenantId = req.tenantContext.tenantId;
+      const snap = await adminDb.collection("terminals").where("organizationId", "==", tenantId).get();
+      const terminals = snap.docs.map((d) => d.data());
+      res.json({ terminals, requestId: req.requestId });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: "Unable to list POS terminals.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "terminals_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+saasRouter.post(
+  "/terminals",
+  requireFirebaseAuth,
+  requireTenantAccess({ permission: "branches.manage" }),
+  requireQuotaAvailable("terminals"),
+  async (req, res) => {
+    const parsed = TerminalCreateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid POS terminal payload.",
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!adminDb || !req.authUser) {
+      res.status(503).json({ error: "Database unavailable.", requestId: req.requestId });
+      return;
+    }
+    const tenantId = req.tenantContext.tenantId;
+    const {
+      branchId,
+      name,
+      deviceLabel,
+      terminalCode,
+      defaultLocationId,
+      defaultLocationName
+    } = parsed.data;
+    try {
+      const branchSnap = await adminDb.collection("branches").doc(branchId).get();
+      if (!branchSnap.exists || branchSnap.data()?.organizationId !== tenantId) {
+        res.status(403).json({
+          error: "Target branch does not belong to your organization.",
+          requestId: req.requestId
+        });
+        return;
+      }
+      const existingSnap = await adminDb.collection("terminals").where("organizationId", "==", tenantId).get();
+      const terminalId = makeServerId("term");
+      const code = terminalCode || `POS-${String(existingSnap.size + 1).padStart(2, "0")}`;
+      const docData = {
+        terminalId,
+        organizationId: tenantId,
+        branchId,
+        terminalCode: code,
+        name,
+        ...deviceLabel ? { deviceLabel } : {},
+        ...defaultLocationId ? { defaultLocationId } : {},
+        ...defaultLocationName ? { defaultLocationName } : {},
+        status: "active",
+        createdBy: req.authUser.uid
+      };
+      await adminDb.collection("terminals").doc(terminalId).set({
+        ...docData,
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
+      });
+      await computeLiveTenantUsage(tenantId);
+      res.status(201).json({ terminal: docData, requestId: req.requestId });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: err instanceof Error ? err.message : "Unable to register POS terminal.",
+        code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "terminal_create_error",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+var handleTerminalUpdate = async (req, res) => {
+  const parsed = TerminalUpdateSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Invalid terminal update payload.", requestId: req.requestId });
+    return;
+  }
+  if (!adminDb) {
+    res.status(503).json({
+      error: "Database unavailable.",
+      code: "admin_sdk_iam_required",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const terminalIdParsed = PlanIdSchema.safeParse(String(req.params.terminalId || ""));
+  if (!terminalIdParsed.success) {
+    res.status(400).json({ error: "Invalid terminal ID.", requestId: req.requestId });
+    return;
+  }
+  const terminalId = terminalIdParsed.data;
+  const tenantId = req.tenantContext.tenantId;
+  try {
+    const ref = adminDb.collection("terminals").doc(terminalId);
+    const snap = await ref.get();
+    if (!snap.exists || snap.data()?.organizationId !== tenantId) {
+      res.status(404).json({ error: "POS terminal not found for your tenant.", requestId: req.requestId });
+      return;
+    }
+    if (parsed.data.status === "active" && snap.data()?.status === "suspended") {
+      const quota = await enforceQuotaServer(tenantId, "terminals", 1);
+      if (!quota.allowed) {
+        res.status(quota.statusCode).json({
+          error: quota.reason,
+          code: "quota_limit_reached",
+          requestId: req.requestId
+        });
+        return;
+      }
+    }
+    await ref.update({
+      ...parsed.data.name ? { name: parsed.data.name } : {},
+      ...parsed.data.deviceLabel !== void 0 ? { deviceLabel: parsed.data.deviceLabel } : {},
+      ...parsed.data.defaultLocationId !== void 0 ? { defaultLocationId: parsed.data.defaultLocationId } : {},
+      ...parsed.data.defaultLocationName !== void 0 ? { defaultLocationName: parsed.data.defaultLocationName } : {},
+      ...parsed.data.status ? { status: parsed.data.status } : {},
+      updatedAt: FieldValue5.serverTimestamp()
+    });
+    await computeLiveTenantUsage(tenantId);
+    res.json({ updated: true, terminalId, requestId: req.requestId });
+  } catch (err) {
+    res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+      error: "Unable to update POS terminal.",
+      code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "terminal_update_error",
+      requestId: req.requestId
+    });
+  }
+};
+saasRouter.patch(
+  "/terminals/:terminalId",
+  requireFirebaseAuth,
+  requireTenantAccess({ permission: "branches.manage" }),
+  handleTerminalUpdate
+);
+saasRouter.post(
+  "/terminals/:terminalId",
+  requireFirebaseAuth,
+  requireTenantAccess({ permission: "branches.manage" }),
+  handleTerminalUpdate
+);
+
+// server/routes/api.ts
+var apiRouter = Router6();
+apiRouter.use(otpRouter);
+apiRouter.use(saasRouter);
+apiRouter.use(billingRouter);
+apiRouter.use(platformAdminRouter);
+apiRouter.use(extensionsRouter);
+apiRouter.get("/health", (req, res) => {
+  res.json({
+    status: "ok",
+    service: "multibranch-pos-saas-api",
+    timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+    requestId: req.requestId
+  });
+});
+apiRouter.post("/auth/verify", requireFirebaseAuth, (req, res) => {
+  res.json({
+    verified: true,
+    user: req.authUser,
+    requestId: req.requestId
+  });
+});
+apiRouter.post(
+  "/pos/terminal-heartbeat",
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req, res) => {
+    const parsed = TerminalHeartbeatSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid terminal heartbeat payload.",
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+      res.status(403).json({
+        error: "Cross-tenant terminal heartbeat denied.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const terminal = await recordTerminalHeartbeatServer({
+      ...parsed.data,
+      userId: req.authUser.uid,
+      userName: parsed.data.userName || req.authUser?.email || "Staff"
+    });
+    res.json({
+      ok: true,
+      terminal,
+      serverTimeIso: (/* @__PURE__ */ new Date()).toISOString(),
+      requestId: req.requestId
+    });
+  }
+);
+var authorizeTerminalStatusRead = async (req, res, next) => {
+  if (String(req.query.includeAllOrgs) === "true") {
+    await requirePlatformAdmin(req, res, next);
+    return;
+  }
+  await requireTenantAccess({ allowStarterFallback: true })(req, res, next);
+};
+apiRouter.get(
+  "/pos/terminal-status",
+  requireFirebaseAuth,
+  authorizeTerminalStatusRead,
+  async (req, res) => {
+    const includeAllOrgs = String(req.query.includeAllOrgs) === "true";
+    const requestedOrgId = typeof req.query.organizationId === "string" ? req.query.organizationId.trim() : "";
+    if (!includeAllOrgs) {
+      const targetOrgId = req.tenantContext?.tenantId || requestedOrgId;
+      if (!targetOrgId) {
+        res.status(400).json({
+          error: "organizationId is required.",
+          requestId: req.requestId
+        });
+        return;
+      }
+      if (req.tenantContext && requestedOrgId && req.tenantContext.tenantId !== requestedOrgId) {
+        res.status(403).json({
+          error: "Cross-tenant terminal status access denied.",
+          requestId: req.requestId
+        });
+        return;
+      }
+      const terminals2 = await listTerminalStatusesServer({
+        organizationId: targetOrgId,
+        includeAllOrgs: false
+      });
+      res.json({
+        terminals: terminals2,
+        serverTimeIso: (/* @__PURE__ */ new Date()).toISOString(),
+        requestId: req.requestId
+      });
+      return;
+    }
+    const terminals = await listTerminalStatusesServer({
+      includeAllOrgs: true
+    });
+    res.json({
+      terminals,
+      serverTimeIso: (/* @__PURE__ */ new Date()).toISOString(),
+      requestId: req.requestId
+    });
+  }
+);
+apiRouter.post(
+  "/pos/verify-checkout",
+  requireFirebaseAuth,
+  requireTenantAccess({ permission: "sales.create", allowStarterFallback: true }),
+  requireFeature("basic_pos", { allowStarterFallback: true }),
+  (req, res) => {
+    const parsed = CheckoutVerifySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid checkout payload.",
+        issues: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
+        requestId: req.requestId
+      });
+      return;
+    }
+    const {
+      organizationId,
+      branchId,
+      items,
+      orderDiscountMinor,
+      loyaltyDiscountMinor,
+      storeCreditUsedMinor,
+      allowCreditSale,
+      defaultTaxRateBps,
+      taxIncludedInPrice,
+      payments
+    } = parsed.data;
+    if (req.tenantContext) {
+      if (req.tenantContext.tenantId !== organizationId) {
+        res.status(403).json({
+          error: "Cross-tenant POS checkout denied.",
+          requestId: req.requestId
+        });
+        return;
+      }
+      if (!req.tenantContext.isOrgSuperAdmin && !req.tenantContext.branchIds.includes(branchId)) {
+        res.status(403).json({
+          error: "You are not assigned to this retail branch.",
+          requestId: req.requestId
+        });
+        return;
+      }
+    }
+    const totals = calculateOrderTotals(
+      items,
+      orderDiscountMinor,
+      defaultTaxRateBps,
+      Boolean(taxIncludedInPrice)
+    );
+    const totalPaidMinor = payments.reduce((sum, p) => sum + p.amountMinor, 0);
+    const paymentStoreCreditMinor = payments.filter((p) => p.method === "store_credit").reduce((sum, p) => sum + p.amountMinor, 0);
+    const extraStoreCreditMinor = paymentStoreCreditMinor > 0 ? 0 : storeCreditUsedMinor || 0;
+    const totalSettledMinor = totalPaidMinor + (loyaltyDiscountMinor || 0) + extraStoreCreditMinor;
+    if (!allowCreditSale && totalSettledMinor < totals.totalMinor) {
+      res.status(422).json({
+        error: "Total payment tendered is less than the calculated grand total.",
+        totals,
+        totalPaidMinor: totalSettledMinor,
+        requestId: req.requestId
+      });
+      return;
+    }
+    const now = /* @__PURE__ */ new Date();
+    const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(
+      now.getDate()
+    ).padStart(2, "0")}`;
+    const randomSuffix = crypto7.randomBytes(3).toString("hex").toUpperCase();
+    const transactionNumber = `TXN-${datePart}-${randomSuffix}`;
+    const changeMinor = Math.max(0, totalSettledMinor - totals.totalMinor);
+    const creditBalanceMinor = allowCreditSale ? Math.max(0, totals.totalMinor - totalSettledMinor) : 0;
+    res.json({
+      verified: true,
+      transactionNumber,
+      totals,
+      totalPaidMinor: totalSettledMinor,
+      creditBalanceMinor,
+      changeMinor,
+      paymentIntegrationNote: "Cash payments settle immediately; Mobile Money, Card, Bank Transfer, Store Credit, and Customer Credit are logged on the ledger.",
+      requestId: req.requestId
+    });
+  }
+);
+function sanitizeCsvCell(value) {
+  if (value === null || value === void 0) return "";
+  let str = String(value);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+apiRouter.post(
+  "/reports/export-csv",
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  requireFeature("basic_reports", { allowStarterFallback: true }),
+  (req, res) => {
+    const parsed = CsvExportSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid export dataset.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const { filename, headers, rows } = parsed.data;
+    const lines = [
+      headers.map(sanitizeCsvCell).join(","),
+      ...rows.map((row) => row.map(sanitizeCsvCell).join(","))
+    ];
+    const csv = lines.join("\r\n");
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}.csv"`);
+    res.send(csv);
+  }
+);
+apiRouter.get("/system/architecture", requireFirebaseAuth, (req, res) => {
+  res.json({
+    requestId: req.requestId,
+    architecture: {
+      database: "Cloud Firestore (Multi-Tenant SaaS Isolation + Hardened firestore.rules)",
+      authentication: "Firebase Authentication (Verified identity tokens + Express RBAC/Tenant Middleware)",
+      monetaryModel: "Integer minor currency units (GHS / GH\u20B5 pesewas)",
+      stages: [
+        { stage: 1, name: "Multi-Tenant Schema, Firestore Security Rules & Entitlement Engine", status: "completed" },
+        { stage: 2, name: "Backend Tenant Verification, Feature Enforcement & POS Terminals", status: "completed" },
+        { stage: 3, name: "Self-Service Tenant Onboarding & UI Entitlement Gating", status: "completed" },
+        { stage: 4, name: "Paystack & Ghanaian Mobile Money Subscription Billing", status: "completed" },
+        { stage: 5, name: "Platform Super Admin Dashboard & Dedicated Deployment Config", status: "completed" }
+      ]
+    }
+  });
+});
+apiRouter.post(
+  "/invitations/send-email",
+  requireFirebaseAuth,
+  requireTenantAccess({ permission: "users.create", allowStarterFallback: true }),
+  async (req, res) => {
+    const parsed = InvitationEmailSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid invitation email payload.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (req.tenantContext) {
+      try {
+        const quota = await enforceQuotaServer(req.tenantContext.tenantId, "staff", 1);
+        if (!quota.allowed) {
+          res.status(quota.statusCode).json({
+            error: quota.reason,
+            code: "quota_limit_reached",
+            requestId: req.requestId
+          });
+          return;
+        }
+      } catch {
+      }
+    }
+    const {
+      recipientEmail,
+      recipientName,
+      organizationName,
+      roleName,
+      branchSummary,
+      inviteUrl
+    } = parsed.data;
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(inviteUrl);
+      if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
+        res.status(400).json({ error: "Invalid invite URL protocol.", requestId: req.requestId });
+        return;
+      }
+    } catch {
+      res.status(400).json({ error: "Invalid invite URL.", requestId: req.requestId });
+      return;
+    }
+    if (!isEmailProviderConfigured()) {
+      res.json({
+        emailed: false,
+        reason: "email_provider_not_configured",
+        requestId: req.requestId
+      });
+      return;
+    }
+    try {
+      const safeUrl = parsedUrl.toString();
+      const html = `
+        <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;">
+          <h2 style="margin:0 0 12px;">You're invited to ${escapeHtml(organizationName)}</h2>
+          <p>Hello ${escapeHtml(recipientName)},</p>
+          <p>An administrator has invited you to join <strong>${escapeHtml(organizationName)}</strong> on Multi-Branch POS System.</p>
+          <p><strong>Role:</strong> ${escapeHtml(roleName)}<br/><strong>Branch Access:</strong> ${escapeHtml(branchSummary)}</p>
+          <p style="margin:24px 0;">
+            <a href="${escapeHtml(safeUrl)}" style="background:#059669;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
+              Accept Staff Invitation
+            </a>
+          </p>
+          <p style="font-size:13px;color:#475569;">Sign in using your verified email address (<strong>${escapeHtml(recipientEmail)}</strong>) to activate your account.</p>
+        </div>
+      `;
+      const text = [
+        `You're invited to ${organizationName}`,
+        "",
+        `Hello ${recipientName},`,
+        `Role: ${roleName}`,
+        `Branch Access: ${branchSummary}`,
+        `Accept Staff Invitation: ${safeUrl}`
+      ].join("\n");
+      const delivery = await sendEmail({
+        to: recipientEmail,
+        subject: `Staff Invitation: Join ${organizationName} on Multi-Branch POS System`,
+        html,
+        text,
+        fromName: organizationName
+      });
+      if (!delivery.emailed) {
+        res.json({
+          emailed: false,
+          reason: delivery.reason || "Email provider failed to send invitation.",
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.json({
+        emailed: true,
+        provider: delivery.provider,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.json({
+        emailed: false,
+        reason: err instanceof Error ? err.message : "Unable to reach email provider.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+
+// server/createApiApp.ts
+function createApiApp() {
+  const app2 = express();
+  app2.set("trust proxy", 1);
+  app2.use(
+    express.json({
+      limit: "1mb",
+      verify: (req, _res, buf) => {
+        req.rawBody = buf;
+      }
+    })
+  );
+  app2.use(attachRequestContext);
+  app2.use("/api", apiRateLimiter, apiRouter);
+  app2.use("/api", (req, res) => {
+    res.status(404).json({
+      error: `API route not found: ${req.method} ${req.originalUrl}`
+    });
+  });
+  app2.use(
+    (err, req, res, _next) => {
+      const status = typeof err === "object" && err !== null && "status" in err && typeof err.status === "number" ? err.status : 500;
+      const message = err instanceof Error && err.message ? err.message : "Unexpected server error.";
+      res.status(status >= 400 && status < 600 ? status : 500).json({
+        error: message,
+        requestId: req.requestId
+      });
+    }
+  );
+  return app2;
+}
+
+// server/vercelEntry.ts
+var app = createApiApp();
+var vercelEntry_default = app;
+export {
+  vercelEntry_default as default
+};
