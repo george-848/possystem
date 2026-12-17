@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
@@ -10,13 +11,20 @@ interface FirebaseAppletConfig {
 }
 
 function loadFirebaseAppletConfig(): FirebaseAppletConfig {
-  try {
-    const configPath = path.resolve(process.cwd(), 'firebase-applet-config.json');
-    if (!fs.existsSync(configPath)) return {};
-    return JSON.parse(fs.readFileSync(configPath, 'utf8')) as FirebaseAppletConfig;
-  } catch {
-    return {};
+  const candidates = [
+    path.resolve(process.cwd(), 'firebase-applet-config.json'),
+    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../firebase-applet-config.json'),
+  ];
+  for (const configPath of candidates) {
+    try {
+      if (fs.existsSync(configPath)) {
+        return JSON.parse(fs.readFileSync(configPath, 'utf8')) as FirebaseAppletConfig;
+      }
+    } catch {
+      // Try next candidate
+    }
   }
+  return {};
 }
 
 const fileConfig = loadFirebaseAppletConfig();
@@ -130,6 +138,9 @@ export function isAdminFirestorePermissionError(err: unknown): boolean {
     message.includes('permission_denied') ||
     message.includes('missing or insufficient permissions') ||
     message.includes('could not load the default credentials') ||
+    message.includes('default credentials') ||
+    message.includes('unable to detect a project id') ||
+    message.includes('failed to fetch a valid google oauth2 access token') ||
     message.includes('deadline exceeded') ||
     message.includes('admin firestore timeout') ||
     details.includes('permission_denied')

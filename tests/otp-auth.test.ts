@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import vercelApiApp from '../api/index.ts';
 import {
   buildGoogleOtpEmail,
   buildPasswordResetOtpEmail,
@@ -249,6 +252,35 @@ async function runTests() {
   });
   assert.ok(resetEmail.subject.includes('739104'));
   assert.ok(resetEmail.html.includes('staff@company.com'));
+
+  // 5. Vercel / Express API handler route resolution checks (must never 404)
+  const srv = http.createServer(vercelApiApp);
+  await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', () => resolve()));
+  try {
+    const port = (srv.address() as AddressInfo).port;
+    const baseUrl = `http://127.0.0.1:${port}`;
+
+    const healthRes = await fetch(`${baseUrl}/api/health`);
+    assert.equal(healthRes.status, 200);
+    const healthJson = (await healthRes.json()) as { status: string };
+    assert.equal(healthJson.status, 'ok');
+
+    const statusRes = await fetch(`${baseUrl}/api/auth/google-otp/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId: 'dev_test_station_01' }),
+    });
+    assert.equal(statusRes.status, 401, 'Protected Google OTP status endpoint must return 401 without token, not 404');
+
+    const resetRes = await fetch(`${baseUrl}/api/auth/password-reset/send`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'not-an-email' }),
+    });
+    assert.equal(resetRes.status, 400, 'Password reset OTP route must validate payload and return 400, not 404');
+  } finally {
+    await new Promise<void>((resolve) => srv.close(() => resolve()));
+  }
 
   console.log('All OTP auth & 3-day trusted device tests passed.');
 }

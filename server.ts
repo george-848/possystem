@@ -4,31 +4,13 @@ import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
-import { apiRateLimiter, attachRequestContext } from './server/middleware/auth.ts';
-import { apiRouter } from './server/routes/api.ts';
+import { createApiApp } from './server/createApiApp.ts';
 
 async function startServer() {
-  const app = express();
+  const app = createApiApp();
   const httpServer = http.createServer(app);
   const port = Number(process.env.PORT) || 3000;
   const isProd = process.env.NODE_ENV === 'production';
-
-  app.set('trust proxy', 1);
-  app.use(
-    express.json({
-      limit: '1mb',
-      verify: (req, _res, buf) => {
-        (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
-      },
-    })
-  );
-  app.use(attachRequestContext);
-  app.use('/api', apiRateLimiter, apiRouter);
-  app.use('/api', (req, res) => {
-    res.status(404).json({
-      error: `API route not found: ${req.method} ${req.originalUrl}`,
-    });
-  });
 
   if (!isProd) {
     if (process.env.DISABLE_HMR === 'true') {

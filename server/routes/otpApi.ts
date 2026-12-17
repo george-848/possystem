@@ -69,9 +69,13 @@ function isFirebaseAuthIamError(err: unknown): boolean {
   return (
     code.includes('insufficient-permission') ||
     code.includes('permission-denied') ||
+    code.includes('invalid-credential') ||
     msg.includes('insufficient permission') ||
     msg.includes('permission_denied') ||
-    msg.includes('could not load the default credentials')
+    msg.includes('could not load the default credentials') ||
+    msg.includes('default credentials') ||
+    msg.includes('access token') ||
+    msg.includes('metadata')
   );
 }
 
