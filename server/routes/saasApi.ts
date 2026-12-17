@@ -3,6 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { DEFAULT_ROLE_PRESETS, PERMISSION_CATALOG } from '../../src/lib/permissions.ts';
 import { DEFAULT_RECEIPT_VISIBLE_FIELDS } from '../../src/lib/receiptConfig.ts';
 import { DEFAULT_SAAS_PLANS, getPlanById } from '../../src/lib/entitlements.ts';
+import { generateLocationCode, getDefaultLocationId } from '../../src/lib/multiLocationInventory.ts';
 import type { PosTerminal, UsageTracking } from '../../src/types/pos.ts';
 import {
   adminDb,
@@ -308,6 +309,32 @@ saasRouter.post(
         updatedAt: FieldValue.serverTimestamp(),
       });
 
+      // 6b. Default Main Warehouse Location
+      const defaultLocationId = getDefaultLocationId(branchId);
+      const defaultLocationCode = generateLocationCode('BR-001', 'main_warehouse', []);
+      batch.set(adminDb.collection('inventoryLocations').doc(defaultLocationId), {
+        locationId: defaultLocationId,
+        organizationId,
+        branchId,
+        name: 'Main Warehouse',
+        code: defaultLocationCode,
+        locationType: 'main_warehouse',
+        isDefault: true,
+        isSellableLocation: true,
+        allowNegativeStock: false,
+        description: `Primary default inventory warehouse for ${input.branchName}`,
+        ...(input.branchAddress || input.address
+          ? { address: input.branchAddress || input.address }
+          : {}),
+        managerName: 'Business Owner',
+        assignedUserIds: [],
+        locationPermissions: {},
+        status: 'active',
+        createdBy: uid,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+
       // 7. Primary POS Terminal
       batch.set(adminDb.collection('terminals').doc(terminalId), {
         terminalId,
@@ -316,6 +343,8 @@ saasRouter.post(
         terminalCode: 'POS-01',
         name: 'Front Counter Register 1',
         deviceLabel: 'Primary Web Counter',
+        defaultLocationId,
+        defaultLocationName: 'Main Warehouse',
         status: 'active',
         createdBy: uid,
         createdAt: FieldValue.serverTimestamp(),
@@ -622,7 +651,14 @@ saasRouter.post(
     }
 
     const tenantId = req.tenantContext!.tenantId;
-    const { branchId, name, deviceLabel, terminalCode } = parsed.data;
+    const {
+      branchId,
+      name,
+      deviceLabel,
+      terminalCode,
+      defaultLocationId,
+      defaultLocationName,
+    } = parsed.data;
 
     try {
       const branchSnap = await adminDb.collection('branches').doc(branchId).get();
@@ -650,6 +686,8 @@ saasRouter.post(
         terminalCode: code,
         name,
         ...(deviceLabel ? { deviceLabel } : {}),
+        ...(defaultLocationId ? { defaultLocationId } : {}),
+        ...(defaultLocationName ? { defaultLocationName } : {}),
         status: 'active',
         createdBy: req.authUser.uid,
       };
@@ -719,6 +757,12 @@ const handleTerminalUpdate = async (req: AuthenticatedRequest, res: Response) =>
     await ref.update({
       ...(parsed.data.name ? { name: parsed.data.name } : {}),
       ...(parsed.data.deviceLabel !== undefined ? { deviceLabel: parsed.data.deviceLabel } : {}),
+      ...(parsed.data.defaultLocationId !== undefined
+        ? { defaultLocationId: parsed.data.defaultLocationId }
+        : {}),
+      ...(parsed.data.defaultLocationName !== undefined
+        ? { defaultLocationName: parsed.data.defaultLocationName }
+        : {}),
       ...(parsed.data.status ? { status: parsed.data.status } : {}),
       updatedAt: FieldValue.serverTimestamp(),
     });

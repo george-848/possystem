@@ -45,6 +45,8 @@ export const TENANT_CATALOG_ORG_COLLECTIONS = [
   'categories',
   'products',
   'branchInventory',
+  'inventoryLocations',
+  'locationInventory',
   'manufacturingBoms',
   'storefrontConfigs',
   'webhookEndpoints',

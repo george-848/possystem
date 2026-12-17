@@ -106,7 +106,7 @@ function buildDraftLineFromProduct(prod: Product): DraftLine {
 
 export default function PurchasesPage() {
   const { organization, authorizedBranches, activeBranchId, hasPermission } = useAuth();
-  const { purchases, suppliers, products } = useData();
+  const { purchases, suppliers, products, inventoryLocations } = useData();
   const { notify } = useToast();
 
   const location = useLocation();
@@ -126,6 +126,7 @@ export default function PurchasesPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [poBranchId, setPoBranchId] = useState(activeBranchId);
+  const [poLocationId, setPoLocationId] = useState('');
   const [supplierId, setSupplierId] = useState('');
   const [invoiceNumber, setInvoiceNumber] = useState('');
   const [paymentTermsDays, setPaymentTermsDays] = useState<number>(30);
@@ -142,6 +143,7 @@ export default function PurchasesPage() {
   const [detailItems, setDetailItems] = useState<PurchaseItem[]>([]);
   const [loadingItems, setLoadingItems] = useState(false);
   const [receiveModalPo, setReceiveModalPo] = useState<Purchase | null>(null);
+  const [receiveLocationId, setReceiveLocationId] = useState('');
   const [receiveLines, setReceiveLines] = useState<ReceiveLineDraft[]>([]);
   const [loadingReceiveItems, setLoadingReceiveItems] = useState(false);
   const [landedCostStr, setLandedCostStr] = useState('0.00');
@@ -274,9 +276,19 @@ export default function PurchasesPage() {
     canManageSuppliers,
   ]);
 
+  const resolveDefaultReceiveLocationId = (branchId: string) => {
+    const locs = inventoryLocations.filter((l) => l.branchId === branchId && l.status === 'active');
+    const preferred =
+      locs.find((l) => l.locationType === 'main_warehouse') ||
+      locs.find((l) => l.isDefault) ||
+      locs[0];
+    return preferred?.locationId || '';
+  };
+
   const openCreateModal = () => {
     const targetBranch = activeBranchId || authorizedBranches[0]?.branchId || '';
     setPoBranchId(targetBranch);
+    setPoLocationId(resolveDefaultReceiveLocationId(targetBranch));
     setSupplierId(activeSuppliers[0]?.supplierId || '');
     setInvoiceNumber('');
     setPaymentTermsDays(30);
@@ -389,11 +401,17 @@ export default function PurchasesPage() {
       }
     }
 
+    const destLocObj = poLocationId
+      ? inventoryLocations.find((l) => l.locationId === poLocationId)
+      : undefined;
+
     setSubmitting(true);
     try {
       await createPurchaseOrder({
         organizationId: organization.organizationId,
         branchId: poBranchId,
+        destinationLocationId: destLocObj?.locationId || undefined,
+        destinationLocationName: destLocObj?.name || undefined,
         supplierId: sup.supplierId,
         supplierName: sup.name,
         invoiceNumber: invoiceNumber.trim() || undefined,
@@ -442,6 +460,9 @@ export default function PurchasesPage() {
   const openReceiveModal = async (po: Purchase) => {
     if (!organization) return;
     setReceiveModalPo(po);
+    setReceiveLocationId(
+      po.destinationLocationId || resolveDefaultReceiveLocationId(po.branchId)
+    );
     setLandedCostStr('0.00');
     setLoadingReceiveItems(true);
     try {
@@ -488,6 +509,10 @@ export default function PurchasesPage() {
       return;
     }
 
+    const recLocObj = receiveLocationId
+      ? inventoryLocations.find((l) => l.locationId === receiveLocationId)
+      : undefined;
+
     setSubmitting(true);
     try {
       await updatePurchaseWorkflow({
@@ -495,6 +520,8 @@ export default function PurchasesPage() {
         organizationId: organization.organizationId,
         branchId: receiveModalPo.branchId,
         action: 'receive',
+        destinationLocationId: recLocObj?.locationId || undefined,
+        destinationLocationName: recLocObj?.name || undefined,
         landedCostMinor: Math.max(0, toMinorUnits(landedCostStr)),
         receivedItems,
       });
@@ -813,7 +840,12 @@ export default function PurchasesPage() {
                         </p>
                       </td>
                       <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-slate-200">
-                        {branchMap.get(po.branchId) || po.branchId}
+                        <div>{branchMap.get(po.branchId) || po.branchId}</div>
+                        {po.destinationLocationName && (
+                          <div className="text-[11px] text-[#0D9488] dark:text-teal-400 font-medium">
+                            Loc: {po.destinationLocationName}
+                          </div>
+                        )}
                       </td>
                       <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
                         {formatMoney(po.totalMinor, currency)}
@@ -949,6 +981,7 @@ export default function PurchasesPage() {
                     onChange={(e) => {
                       const nextBranch = e.target.value;
                       setPoBranchId(nextBranch);
+                      setPoLocationId(resolveDefaultReceiveLocationId(nextBranch));
                       const allowedIds = new Set(
                         products
                           .filter((p) => isProductAvailableAtBranch(p, nextBranch) && normalizeProduct(p).canPurchase)
@@ -963,6 +996,25 @@ export default function PurchasesPage() {
                         {b.branchCode} — {b.branchName}
                       </option>
                     ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                    Receiving Warehouse / Location
+                  </label>
+                  <select
+                    value={poLocationId}
+                    onChange={(e) => setPoLocationId(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  >
+                    <option value="">Default Branch Location</option>
+                    {inventoryLocations
+                      .filter((l) => l.branchId === poBranchId && l.status === 'active')
+                      .map((loc) => (
+                        <option key={loc.locationId} value={loc.locationId}>
+                          {loc.code} — {loc.name}
+                        </option>
+                      ))}
                   </select>
                 </div>
                 <div>
@@ -1548,18 +1600,39 @@ export default function PurchasesPage() {
                   </table>
                 </div>
 
-                <div className="max-w-xs">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                    Freight / Landed Cost for This Receipt ({currency})
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={landedCostStr}
-                    onChange={(e) => setLandedCostStr(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                      Receiving Warehouse / Location *
+                    </label>
+                    <select
+                      value={receiveLocationId}
+                      onChange={(e) => setReceiveLocationId(e.target.value)}
+                      className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    >
+                      <option value="">Default Branch Location</option>
+                      {inventoryLocations
+                        .filter((l) => l.branchId === receiveModalPo.branchId && l.status === 'active')
+                        .map((loc) => (
+                          <option key={loc.locationId} value={loc.locationId}>
+                            {loc.code} — {loc.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                      Freight / Landed Cost for This Receipt ({currency})
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={landedCostStr}
+                      onChange={(e) => setLandedCostStr(e.target.value)}
+                      className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
                 </div>
               </>
             )}

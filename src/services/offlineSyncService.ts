@@ -137,6 +137,9 @@ async function syncSingleQueuedSale(item: QueuedOfflineSale, settingId?: string)
   await processPosSale({
     organizationId: item.organizationId,
     branchId: item.branchId,
+    locationId: item.locationId,
+    locationName: item.locationName,
+    terminalId: item.terminalId,
     settingId,
     cashierName: item.cashierName,
     cashSessionId: item.cashSessionId,

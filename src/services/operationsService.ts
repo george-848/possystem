@@ -27,16 +27,22 @@ import {
   normalizeProductNameKey,
   resolveDestinationBranchProduct,
 } from '../lib/transferLocations';
+import {
+  getDefaultLocationId,
+  getLocationInventoryDocId,
+} from '../lib/multiLocationInventory';
 import type {
   BranchInventory,
   CashDenominationEntry,
   ExpenseApprovalStatus,
   ExpensePaymentSource,
+  InventoryLocation,
   PriceTier,
   Product,
   Purchase,
   PurchaseItem,
   SinglePaymentMethod,
+  StockTransfer,
   Supplier,
   TransferItem,
 } from '../types/pos';
@@ -405,6 +411,8 @@ export async function deleteInactiveSupplier(params: {
 export async function createPurchaseOrder(params: {
   organizationId: string;
   branchId: string;
+  destinationLocationId?: string;
+  destinationLocationName?: string;
   supplierId: string;
   supplierName: string;
   invoiceNumber?: string;
@@ -462,6 +470,8 @@ export async function createPurchaseOrder(params: {
         purchaseNumber,
         organizationId: params.organizationId,
         branchId: params.branchId,
+        destinationLocationId: params.destinationLocationId?.trim() || undefined,
+        destinationLocationName: params.destinationLocationName?.trim().slice(0, 160) || undefined,
         supplierId: params.supplierId,
         supplierName: params.supplierName,
         invoiceNumber: params.invoiceNumber?.trim(),
@@ -550,6 +560,8 @@ export async function updatePurchaseWorkflow(params: {
   action: 'submit' | 'approve' | 'reject' | 'receive' | 'record_payment';
   paidMinor?: number;
   landedCostMinor?: number;
+  destinationLocationId?: string;
+  destinationLocationName?: string;
   receivedItems?: Array<{ itemId: string; receiveNowQty: number }>;
 }): Promise<void> {
   const currentUser = auth.currentUser;
@@ -589,8 +601,17 @@ export async function updatePurchaseWorkflow(params: {
     }
   }
 
-  // Receive Goods atomically into branchInventory (supports partial PO receiving & backorders)
-  const poItems = await fetchPurchaseItems(params.purchaseId, params.organizationId);
+  // Receive Goods atomically into locationInventory & consolidated branchInventory
+  const [poItems, prePoSnap] = await Promise.all([
+    fetchPurchaseItems(params.purchaseId, params.organizationId),
+    getDoc(doc(db, 'purchases', params.purchaseId)),
+  ]);
+  const prePoDestLocId = prePoSnap.exists()
+    ? String(prePoSnap.data()?.destinationLocationId || '').trim()
+    : '';
+  const resolvedDestLocId =
+    params.destinationLocationId?.trim() || prePoDestLocId || getDefaultLocationId(params.branchId);
+
   const requestedQtyByItemId = new Map<string, number>();
   const hasExplicitLineQuantities = Array.isArray(params.receivedItems) && params.receivedItems.length > 0;
   if (hasExplicitLineQuantities) {
@@ -629,18 +650,24 @@ export async function updatePurchaseWorkflow(params: {
     let nextPoStatus: 'received' | 'partially_received' = 'received';
     await runTransaction(db, async (tx) => {
       const poRef = doc(db, 'purchases', params.purchaseId);
+      const locRef = doc(db, 'inventoryLocations', resolvedDestLocId);
       const poItemRefs = linePlans.map((l) =>
         doc(db, 'purchases', params.purchaseId, 'items', l.item.itemId)
       );
       const invRefs = linePlans.map((l) =>
         doc(db, 'branchInventory', `${params.branchId}_${l.item.productId}`)
       );
+      const locInvRefs = linePlans.map((l) =>
+        doc(db, 'locationInventory', getLocationInventoryDocId(resolvedDestLocId, l.item.productId))
+      );
       const prodRefs = linePlans.map((l) => doc(db, 'products', l.item.productId));
 
-      const [poSnap, ...otherSnaps] = await Promise.all([
+      const [poSnap, locSnap, ...otherSnaps] = await Promise.all([
         tx.get(poRef),
+        tx.get(locRef),
         ...poItemRefs.map((r) => tx.get(r)),
         ...invRefs.map((r) => tx.get(r)),
+        ...locInvRefs.map((r) => tx.get(r)),
         ...prodRefs.map((r) => tx.get(r)),
       ]);
 
@@ -650,9 +677,24 @@ export async function updatePurchaseWorkflow(params: {
         throw new Error('Only approved or partially received purchase orders can be received.');
       }
 
+      const locData = locSnap.exists() ? (locSnap.data() as InventoryLocation) : null;
+      if (locData) {
+        if (locData.organizationId !== params.organizationId || locData.branchId !== params.branchId) {
+          throw new Error('Receiving warehouse location does not belong to this branch.');
+        }
+        if (locData.status !== 'active') {
+          throw new Error(`Receiving location "${locData.name}" is inactive.`);
+        }
+      }
+      const resolvedDestLocName =
+        params.destinationLocationName?.trim() ||
+        locData?.name ||
+        (typeof po.destinationLocationName === 'string' ? po.destinationLocationName : undefined);
+
       const poItemSnaps = otherSnaps.slice(0, linePlans.length);
       const invSnaps = otherSnaps.slice(linePlans.length, linePlans.length * 2);
-      const prodSnaps = otherSnaps.slice(linePlans.length * 2);
+      const locInvSnaps = otherSnaps.slice(linePlans.length * 2, linePlans.length * 3);
+      const prodSnaps = otherSnaps.slice(linePlans.length * 3);
 
       let allLinesCompleted = true;
 
@@ -683,6 +725,7 @@ export async function updatePurchaseWorkflow(params: {
         });
 
         const invSnap = invSnaps[i];
+        const locInvSnap = locInvSnaps[i];
         const prodSnap = prodSnaps[i];
         const prod = prodSnap.exists() ? (prodSnap.data() as Product) : null;
         const normProd = prod ? normalizeProduct(prod) : null;
@@ -737,6 +780,60 @@ export async function updatePurchaseWorkflow(params: {
           });
         }
 
+        let prevLocQty = prevQty;
+        let newLocQty = newQty;
+        if (locData) {
+          prevLocQty = locInvSnap.exists()
+            ? roundStockQty(Number(locInvSnap.data().quantityOnHand || 0))
+            : 0;
+          newLocQty = roundStockQty(prevLocQty + baseAddQty);
+          const reservedQty = locInvSnap.exists()
+            ? Math.max(0, roundStockQty(Number(locInvSnap.data().reservedQuantity || 0)))
+            : 0;
+          const availLocQty = roundStockQty(newLocQty - reservedQty);
+          const locCostMinor = computeWeightedAverageCostMinor({
+            existingQty: prevLocQty,
+            existingUnitCostMinor: locInvSnap.exists()
+              ? Number(locInvSnap.data().costPriceMinor || 0)
+              : Number(prod?.costPriceMinor ?? 0),
+            receivedBaseQty: baseAddQty,
+            totalReceivedCostMinor: totalLineReceivedCostMinor,
+          });
+          if (locInvSnap.exists()) {
+            tx.update(locInvRefs[i], {
+              quantityOnHand: newLocQty,
+              availableQuantity: availLocQty,
+              costPriceMinor: locCostMinor,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            tx.set(
+              locInvRefs[i],
+              cleanOptional({
+                locationInventoryId: getLocationInventoryDocId(resolvedDestLocId, item.productId),
+                organizationId: params.organizationId,
+                branchId: params.branchId,
+                locationId: resolvedDestLocId,
+                productId: item.productId,
+                sku: prod?.sku || undefined,
+                quantityOnHand: newLocQty,
+                reservedQuantity: 0,
+                availableQuantity: availLocQty,
+                damagedQuantity: 0,
+                inTransitQuantity: 0,
+                expiredQuantity: 0,
+                reorderLevel: Number(prod?.minimumStock ?? 5),
+                costPriceMinor: locCostMinor,
+                sellingPriceMinor:
+                  prod && prod.sellingPriceMinor !== undefined
+                    ? Number(prod.sellingPriceMinor)
+                    : locCostMinor,
+                updatedAt: serverTimestamp(),
+              })
+            );
+          }
+        }
+
         const movementId = makeId('mov');
         const partialNote =
           newReceivedTotal < roundStockQty(freshPoItem.quantity)
@@ -748,11 +845,14 @@ export async function updatePurchaseWorkflow(params: {
             movementId,
             organizationId: params.organizationId,
             branchId: params.branchId,
+            locationId: locData ? resolvedDestLocId : undefined,
+            locationName: resolvedDestLocName,
+            destinationLocationId: locData ? resolvedDestLocId : undefined,
             productId: item.productId,
             movementType: 'purchase_receipt',
             quantity: baseAddQty,
-            previousQuantity: prevQty,
-            newQuantity: newQty,
+            previousQuantity: locData ? prevLocQty : prevQty,
+            newQuantity: locData ? newLocQty : newQty,
             enteredQuantity: receiveNowQty,
             enteredUnit: item.unitCode || normProd?.baseUnit || 'PCS',
             baseUnit: normProd?.baseUnit || 'PCS',
@@ -763,8 +863,8 @@ export async function updatePurchaseWorkflow(params: {
             referenceNumber: po.purchaseNumber,
             reason:
               safeLandedCost > 0
-                ? `Goods received for ${po.purchaseNumber} (${receiveNowQty} ${item.unitCode || normProd?.baseUnit || 'PCS'}${partialNote}, incl. landed cost)`
-                : `Goods received for ${po.purchaseNumber} (${receiveNowQty} ${item.unitCode || normProd?.baseUnit || 'PCS'}${partialNote})`,
+                ? `Goods received for ${po.purchaseNumber}${resolvedDestLocName ? ` @ ${resolvedDestLocName}` : ''} (${receiveNowQty} ${item.unitCode || normProd?.baseUnit || 'PCS'}${partialNote}, incl. landed cost)`.slice(0, 300)
+                : `Goods received for ${po.purchaseNumber}${resolvedDestLocName ? ` @ ${resolvedDestLocName}` : ''} (${receiveNowQty} ${item.unitCode || normProd?.baseUnit || 'PCS'}${partialNote})`.slice(0, 300),
             status: 'posted',
             performedBy: currentUser.uid,
             createdAt: serverTimestamp(),
@@ -773,12 +873,17 @@ export async function updatePurchaseWorkflow(params: {
       }
 
       nextPoStatus = allLinesCompleted ? 'received' : 'partially_received';
-      tx.update(poRef, {
-        status: nextPoStatus,
-        landedCostMinor: Number(po.landedCostMinor || 0) + safeLandedCost,
-        receivedBy: currentUser.uid,
-        updatedAt: serverTimestamp(),
-      });
+      tx.update(
+        poRef,
+        cleanOptional({
+          status: nextPoStatus,
+          landedCostMinor: Number(po.landedCostMinor || 0) + safeLandedCost,
+          destinationLocationId: locData ? resolvedDestLocId : undefined,
+          destinationLocationName: resolvedDestLocName,
+          receivedBy: currentUser.uid,
+          updatedAt: serverTimestamp(),
+        })
+      );
     });
 
     void createNotification({
@@ -804,7 +909,7 @@ export async function updatePurchaseWorkflow(params: {
       details: `Received ${totalReceiveNow} units (${nextPoStatus}) into branch ${params.branchId}${safeLandedCost > 0 ? ` with landedCostMinor=${safeLandedCost}` : ''}`,
     });
   } catch (error) {
-    if (error instanceof Error && error.message.includes('Quantity')) {
+    if (error instanceof Error && (error.message.includes('Quantity') || error.message.includes('location'))) {
       throw error;
     }
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -812,18 +917,26 @@ export async function updatePurchaseWorkflow(params: {
 }
 
 // ============================================================================
-// INTER-BRANCH STOCK TRANSFERS
+// INTER-BRANCH & INTRA-BRANCH STOCK TRANSFERS
 // ============================================================================
 export async function createStockTransfer(params: {
   organizationId: string;
+  transferType?: 'inter_branch' | 'intra_branch';
   sourceBranchId: string;
   destinationBranchId: string;
+  sourceLocationId?: string;
+  destinationLocationId?: string;
+  sourceLocationCode?: string;
+  destinationLocationCode?: string;
   sourceLocation?: string;
   destinationLocation?: string;
   currentTransitLocation?: string;
   dispatchCarrier?: string;
+  transferDate?: string;
+  expectedArrivalDate?: string;
   estimatedArrival?: string;
   notes?: string;
+  idempotencyKey?: string;
   submitForApproval: boolean;
   items: Array<{
     productId: string;
@@ -832,31 +945,118 @@ export async function createStockTransfer(params: {
     unitName?: string;
     conversionFactor?: number;
     requestedQuantity: number;
+    sourceLocationId?: string;
+    destinationLocationId?: string;
     sourceLocation?: string;
     destinationLocation?: string;
   }>;
 }): Promise<string> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
-  if (params.sourceBranchId === params.destinationBranchId) {
-    throw new Error('Source and destination branches must be different.');
-  }
   if (params.items.length === 0) throw new Error('Select at least one product to transfer.');
+
+  const resolvedType: 'inter_branch' | 'intra_branch' =
+    params.transferType === 'intra_branch' ||
+    (params.sourceBranchId === params.destinationBranchId &&
+      Boolean(params.sourceLocationId) &&
+      Boolean(params.destinationLocationId))
+      ? 'intra_branch'
+      : 'inter_branch';
+
+  if (resolvedType === 'intra_branch') {
+    if (params.sourceBranchId !== params.destinationBranchId) {
+      throw new Error('Intra-branch transfers require source and destination locations in the same branch.');
+    }
+    if (!params.sourceLocationId || !params.destinationLocationId) {
+      throw new Error('Select both source and destination warehouse locations.');
+    }
+    if (params.sourceLocationId === params.destinationLocationId) {
+      throw new Error('Source and destination locations cannot be the same.');
+    }
+  } else if (params.sourceBranchId === params.destinationBranchId) {
+    throw new Error('Inter-branch transfers require different branches. Use Intra-Branch for locations in the same branch.');
+  }
 
   await enforceServerEntitlement({
     organizationId: params.organizationId,
     featureKey: 'stock_transfers',
   });
 
+  if (params.idempotencyKey?.trim()) {
+    const existingSnap = await getDocs(
+      query(
+        collection(db, 'stockTransfers'),
+        where('organizationId', '==', params.organizationId),
+        where('idempotencyKey', '==', params.idempotencyKey.trim())
+      )
+    );
+    if (!existingSnap.empty) {
+      return existingSnap.docs[0].id;
+    }
+  }
+
+  let resolvedSrcLocName = params.sourceLocation?.trim().slice(0, 120) || undefined;
+  let resolvedDestLocName = params.destinationLocation?.trim().slice(0, 120) || undefined;
+  let resolvedSrcLocCode = params.sourceLocationCode?.trim().slice(0, 40) || undefined;
+  let resolvedDestLocCode = params.destinationLocationCode?.trim().slice(0, 40) || undefined;
+
+  if (params.sourceLocationId || params.destinationLocationId) {
+    const [srcLocSnap, destLocSnap] = await Promise.all([
+      params.sourceLocationId
+        ? getDoc(doc(db, 'inventoryLocations', params.sourceLocationId))
+        : Promise.resolve(null),
+      params.destinationLocationId
+        ? getDoc(doc(db, 'inventoryLocations', params.destinationLocationId))
+        : Promise.resolve(null),
+    ]);
+
+    if (params.sourceLocationId) {
+      if (!srcLocSnap || !srcLocSnap.exists()) {
+        throw new Error('Source inventory location was not found.');
+      }
+      const sLoc = srcLocSnap.data() as InventoryLocation;
+      if (sLoc.organizationId !== params.organizationId) {
+        throw new Error('Cross-organization stock transfers are strictly prohibited.');
+      }
+      if (sLoc.branchId !== params.sourceBranchId) {
+        throw new Error('Source location does not belong to the selected source branch.');
+      }
+      if (sLoc.status !== 'active') {
+        throw new Error(`Source location "${sLoc.name}" is inactive.`);
+      }
+      resolvedSrcLocName = resolvedSrcLocName || sLoc.name.slice(0, 120);
+      resolvedSrcLocCode = resolvedSrcLocCode || sLoc.code.slice(0, 40);
+    }
+
+    if (params.destinationLocationId) {
+      if (!destLocSnap || !destLocSnap.exists()) {
+        throw new Error('Destination inventory location was not found.');
+      }
+      const dLoc = destLocSnap.data() as InventoryLocation;
+      if (dLoc.organizationId !== params.organizationId) {
+        throw new Error('Cross-organization stock transfers are strictly prohibited.');
+      }
+      if (dLoc.branchId !== params.destinationBranchId) {
+        throw new Error('Destination location does not belong to the selected destination branch.');
+      }
+      if (dLoc.status !== 'active') {
+        throw new Error(`Destination location "${dLoc.name}" is inactive.`);
+      }
+      resolvedDestLocName = resolvedDestLocName || dLoc.name.slice(0, 120);
+      resolvedDestLocCode = resolvedDestLocCode || dLoc.code.slice(0, 40);
+    }
+  }
+
   const transferId = makeId('trf');
-  const transferNumber = `TRF-${getDateKey().replace(/-/g, '')}-${transferId.slice(-5).toUpperCase()}`;
+  const prefix = resolvedType === 'intra_branch' ? 'ITR' : 'TRF';
+  const transferNumber = `${prefix}-${getDateKey().replace(/-/g, '')}-${transferId.slice(-5).toUpperCase()}`;
   const path = `stockTransfers/${transferId}`;
 
-  const sourceLoc = params.sourceLocation?.trim().slice(0, 120) || undefined;
-  const destLoc = params.destinationLocation?.trim().slice(0, 120) || undefined;
   const transitLoc = params.currentTransitLocation?.trim().slice(0, 160) || undefined;
   const carrier = params.dispatchCarrier?.trim().slice(0, 120) || undefined;
-  const eta = params.estimatedArrival?.trim().slice(0, 64) || undefined;
+  const expectedArrivalDate = params.expectedArrivalDate?.trim().slice(0, 32) || undefined;
+  const eta = params.estimatedArrival?.trim().slice(0, 64) || expectedArrivalDate || undefined;
+  const transferDate = params.transferDate?.trim().slice(0, 32) || getDateKey();
 
   try {
     const batch = writeBatch(db);
@@ -866,14 +1066,23 @@ export async function createStockTransfer(params: {
         transferId,
         transferNumber,
         organizationId: params.organizationId,
+        transferType: resolvedType,
         sourceBranchId: params.sourceBranchId,
         destinationBranchId: params.destinationBranchId,
-        sourceLocation: sourceLoc,
-        destinationLocation: destLoc,
+        sourceLocationId: params.sourceLocationId?.trim() || undefined,
+        destinationLocationId: params.destinationLocationId?.trim() || undefined,
+        sourceLocationCode: resolvedSrcLocCode,
+        destinationLocationCode: resolvedDestLocCode,
+        sourceLocation: resolvedSrcLocName,
+        destinationLocation: resolvedDestLocName,
         currentTransitLocation: transitLoc,
         dispatchCarrier: carrier,
+        transferDate,
+        expectedArrivalDate,
         estimatedArrival: eta,
         status: params.submitForApproval ? 'pending_approval' : 'draft',
+        discrepancyStatus: 'none',
+        idempotencyKey: params.idempotencyKey?.trim() || undefined,
         notes: params.notes?.trim().slice(0, 400),
         requestedBy: currentUser.uid,
         createdAt: serverTimestamp(),
@@ -883,6 +1092,11 @@ export async function createStockTransfer(params: {
 
     for (const item of params.items) {
       const itemId = makeId('tri');
+      const factor =
+        item.conversionFactor && item.conversionFactor > 0
+          ? roundStockQty(item.conversionFactor)
+          : 1;
+      const reqQty = roundStockQty(item.requestedQuantity);
       batch.set(
         doc(db, 'stockTransfers', transferId, 'items', itemId),
         cleanOptional({
@@ -893,38 +1107,46 @@ export async function createStockTransfer(params: {
           productName: item.productName,
           unitCode: item.unitCode ? normalizeUomCode(item.unitCode) : undefined,
           unitName: item.unitName?.trim() || undefined,
-          conversionFactor:
-            item.conversionFactor && item.conversionFactor > 0
-              ? roundStockQty(item.conversionFactor)
-              : 1,
-          sourceLocation: (item.sourceLocation || sourceLoc)?.trim().slice(0, 80) || undefined,
-          destinationLocation: (item.destinationLocation || destLoc)?.trim().slice(0, 80) || undefined,
-          requestedQuantity: roundStockQty(item.requestedQuantity),
+          conversionFactor: factor,
+          sourceLocationId: (item.sourceLocationId || params.sourceLocationId)?.trim() || undefined,
+          destinationLocationId:
+            (item.destinationLocationId || params.destinationLocationId)?.trim() || undefined,
+          sourceLocation: (item.sourceLocation || resolvedSrcLocName)?.trim().slice(0, 120) || undefined,
+          destinationLocation:
+            (item.destinationLocation || resolvedDestLocName)?.trim().slice(0, 120) || undefined,
+          requestedQuantity: reqQty,
           receivedQuantity: 0,
           damagedQuantity: 0,
+          missingQuantity: 0,
+          inTransitQuantity: 0,
+          baseRequestedQty: roundStockQty(reqQty * factor),
+          baseReceivedQty: 0,
         })
       );
     }
 
     await batch.commit();
 
-    const routeDesc = `${sourceLoc ? `${params.sourceBranchId} (${sourceLoc})` : params.sourceBranchId} -> ${destLoc ? `${params.destinationBranchId} (${destLoc})` : params.destinationBranchId}`;
+    const routeDesc = `${resolvedSrcLocName || params.sourceBranchId} -> ${resolvedDestLocName || params.destinationBranchId}`;
 
     void createNotification({
       organizationId: params.organizationId,
       branchId: params.destinationBranchId,
       type: 'stock_transfer',
-      title: `New Stock Transfer ${transferNumber}`,
+      title:
+        resolvedType === 'intra_branch'
+          ? `New Internal Transfer ${transferNumber}`
+          : `New Stock Transfer ${transferNumber}`,
       message: `Transfer request created: ${routeDesc}.`,
     });
 
     void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.sourceBranchId,
-      action: 'transfer.create',
+      action: resolvedType === 'intra_branch' ? 'transfer.create_intra' : 'transfer.create',
       resourceType: 'stockTransfer',
       resourceId: transferId,
-      details: `Created transfer ${transferNumber} (${routeDesc})`,
+      details: `Created ${resolvedType} transfer ${transferNumber} (${routeDesc})`,
     });
 
     return transferId;
@@ -957,14 +1179,18 @@ export async function transitionStockTransfer(params: {
   action: 'submit' | 'approve' | 'reject' | 'cancel' | 'dispatch' | 'update_location' | 'receive';
   sourceLocation?: string;
   destinationLocation?: string;
+  destinationLocationId?: string;
   currentTransitLocation?: string;
   dispatchCarrier?: string;
   estimatedArrival?: string;
+  rejectionReason?: string;
+  discrepancyNotes?: string;
   notes?: string;
   receipts?: Array<{
     itemId: string;
     receivedQuantity: number;
     damagedQuantity: number;
+    missingQuantity?: number;
     destinationLocation?: string;
   }>;
 }): Promise<void> {
@@ -979,24 +1205,66 @@ export async function transitionStockTransfer(params: {
       reject: 'rejected',
       cancel: 'cancelled',
     };
+    const trimmedReason = params.rejectionReason?.trim().slice(0, 400);
+    if (params.action === 'reject' && !trimmedReason) {
+      throw new Error('Please provide a reason for rejecting this transfer.');
+    }
+
     try {
-      const updates: Record<string, unknown> = {
-        status: statusMap[params.action],
-        updatedAt: serverTimestamp(),
-      };
-      if (params.action === 'approve' || params.action === 'reject') {
-        updates.approvedBy = currentUser.uid;
-      }
-      await updateDoc(doc(db, 'stockTransfers', params.transferId), updates);
+      await runTransaction(db, async (tx) => {
+        const trfRef = doc(db, 'stockTransfers', params.transferId);
+        const trfSnap = await tx.get(trfRef);
+        if (!trfSnap.exists()) throw new Error('Stock transfer not found.');
+        const trf = trfSnap.data() as StockTransfer;
+
+        if (params.action === 'submit' && trf.status !== 'draft') {
+          throw new Error('Only draft transfers can be submitted for approval.');
+        }
+        if (params.action === 'approve' && trf.status !== 'pending_approval' && trf.status !== 'draft') {
+          throw new Error('Only draft or pending transfers can be approved.');
+        }
+        if (params.action === 'reject' && trf.status !== 'pending_approval' && trf.status !== 'draft') {
+          throw new Error('Only draft or pending transfers can be rejected.');
+        }
+        if (
+          params.action === 'cancel' &&
+          ['dispatched', 'in_transit', 'partially_received', 'received', 'completed', 'cancelled'].includes(
+            trf.status
+          )
+        ) {
+          throw new Error(`Cannot cancel a transfer that is already ${trf.status.replace('_', ' ')}.`);
+        }
+
+        const updates: Record<string, unknown> = {
+          status: statusMap[params.action],
+          updatedAt: serverTimestamp(),
+        };
+        if (params.action === 'approve' || params.action === 'reject') {
+          updates.approvedBy = currentUser.uid;
+        }
+        if (params.action === 'reject' && trimmedReason) {
+          updates.rejectionReason = trimmedReason;
+        }
+        tx.update(trfRef, updates);
+      });
+
       void recordAuditLog({
         organizationId: params.organizationId,
         action: `transfer.${params.action}`,
         resourceType: 'stockTransfer',
         resourceId: params.transferId,
-        details: `Stock transfer ${params.transferId} -> ${statusMap[params.action]}`,
+        details: `Stock transfer ${params.transferId} -> ${statusMap[params.action]}${trimmedReason ? ` (${trimmedReason})` : ''}`,
       });
       return;
     } catch (error) {
+      if (
+        error instanceof Error &&
+        (error.message.includes('Only ') ||
+          error.message.includes('Cannot cancel') ||
+          error.message.includes('reason'))
+      ) {
+        throw error;
+      }
       handleFirestoreError(error, OperationType.UPDATE, path);
     }
   }
@@ -1029,11 +1297,11 @@ export async function transitionStockTransfer(params: {
   const items = await fetchTransferItems(params.transferId, params.organizationId);
   let orgActiveProducts: Product[] = [];
   let destBranchInventory: BranchInventory[] = [];
+  let preTrfData: StockTransfer | null = null;
   if (params.action === 'receive') {
     const preTrfSnap = await getDoc(doc(db, 'stockTransfers', params.transferId));
-    const preDestBranchId = preTrfSnap.exists()
-      ? (preTrfSnap.data().destinationBranchId as string | undefined)
-      : undefined;
+    preTrfData = preTrfSnap.exists() ? (preTrfSnap.data() as StockTransfer) : null;
+    const preDestBranchId = preTrfData?.destinationBranchId;
     const [prodListSnap, destInvListSnap] = await Promise.all([
       getDocs(
         query(
@@ -1063,28 +1331,52 @@ export async function transitionStockTransfer(params: {
       const trfRef = doc(db, 'stockTransfers', params.transferId);
       const trfSnap = await tx.get(trfRef);
       if (!trfSnap.exists()) throw new Error('Stock transfer not found.');
-      const trf = trfSnap.data();
+      const trf = trfSnap.data() as StockTransfer;
 
       if (params.action === 'dispatch') {
         if (trf.status !== 'approved') {
           throw new Error('Only approved transfers can be dispatched.');
         }
+        const resolvedSourceLocId =
+          (typeof trf.sourceLocationId === 'string' && trf.sourceLocationId.trim()) ||
+          getDefaultLocationId(trf.sourceBranchId);
         const orgRef = doc(db, 'organizations', params.organizationId);
+        const srcLocRef = doc(db, 'inventoryLocations', resolvedSourceLocId);
         const invRefs = items.map((it) =>
           doc(db, 'branchInventory', `${trf.sourceBranchId}_${it.productId}`)
         );
+        const srcLocInvRefs = items.map((it) =>
+          doc(db, 'locationInventory', getLocationInventoryDocId(resolvedSourceLocId, it.productId))
+        );
         const prodRefs = items.map((it) => doc(db, 'products', it.productId));
-        const [orgSnap, ...restSnaps] = await Promise.all([
+
+        const [orgSnap, srcLocSnap, ...restSnaps] = await Promise.all([
           tx.get(orgRef),
+          tx.get(srcLocRef),
           ...invRefs.map((r) => tx.get(r)),
+          ...srcLocInvRefs.map((r) => tx.get(r)),
           ...prodRefs.map((r) => tx.get(r)),
         ]);
         const invSnaps = restSnaps.slice(0, items.length);
-        const prodSnaps = restSnaps.slice(items.length);
+        const srcLocInvSnaps = restSnaps.slice(items.length, items.length * 2);
+        const prodSnaps = restSnaps.slice(items.length * 2);
         const allowNegative = Boolean(orgSnap.data()?.allowNegativeInventory);
+        const srcLocData = srcLocSnap.exists() ? (srcLocSnap.data() as InventoryLocation) : null;
+        if (srcLocData) {
+          if (
+            srcLocData.organizationId !== params.organizationId ||
+            srcLocData.branchId !== trf.sourceBranchId
+          ) {
+            throw new Error('Source location does not belong to the source branch.');
+          }
+          if (srcLocData.status !== 'active') {
+            throw new Error(`Source location "${srcLocData.name}" is inactive.`);
+          }
+        }
 
         const resolvedSourceLoc =
           params.sourceLocation?.trim().slice(0, 120) ||
+          srcLocData?.name?.slice(0, 120) ||
           (typeof trf.sourceLocation === 'string' ? trf.sourceLocation : undefined);
         const resolvedTransit =
           params.currentTransitLocation?.trim().slice(0, 160) ||
@@ -1095,6 +1387,7 @@ export async function transitionStockTransfer(params: {
         const resolvedEta =
           params.estimatedArrival?.trim().slice(0, 64) ||
           (typeof trf.estimatedArrival === 'string' ? trf.estimatedArrival : undefined);
+        const dispatchedAtIso = new Date().toISOString();
 
         for (let i = 0; i < items.length; i++) {
           const item = items[i];
@@ -1102,10 +1395,11 @@ export async function transitionStockTransfer(params: {
           const enteredReqQty = roundStockQty(Number(item.requestedQuantity || 0));
           const reqBaseQty = roundStockQty(enteredReqQty * factor);
           const invSnap = invSnaps[i];
+          const srcLocInvSnap = srcLocInvSnaps[i];
           const prod = prodSnaps[i].exists() ? (prodSnaps[i].data() as Product) : null;
           const normProd = prod ? normalizeProduct(prod) : null;
           if (normProd && !normProd.allowBranchTransfer) {
-            throw new Error(`Item "${item.productName}" is configured to disallow branch transfers.`);
+            throw new Error(`Item "${item.productName}" is configured to disallow transfers.`);
           }
 
           const prevQty = invSnap.exists()
@@ -1117,6 +1411,54 @@ export async function transitionStockTransfer(params: {
               `Insufficient source branch stock for ${item.productName} (available ${prevQty}, requested ${reqBaseQty}).`
             );
           }
+
+          let prevLocQty = prevQty;
+          let newLocQty = newQty;
+          if (srcLocData) {
+            prevLocQty = srcLocInvSnap.exists()
+              ? roundStockQty(Number(srcLocInvSnap.data().quantityOnHand || 0))
+              : 0;
+            newLocQty = roundStockQty(prevLocQty - reqBaseQty);
+            if (!allowNegative && !srcLocData.allowNegativeStock && newLocQty < 0) {
+              throw new Error(
+                `Insufficient stock at ${srcLocData.name} for ${item.productName} (available ${prevLocQty}, requested ${reqBaseQty}).`
+              );
+            }
+            const reservedQty = srcLocInvSnap.exists()
+              ? Math.max(0, roundStockQty(Number(srcLocInvSnap.data().reservedQuantity || 0)))
+              : 0;
+            const availQty = roundStockQty(newLocQty - reservedQty);
+            if (srcLocInvSnap.exists()) {
+              tx.update(srcLocInvRefs[i], {
+                quantityOnHand: newLocQty,
+                availableQuantity: availQty,
+                updatedAt: serverTimestamp(),
+              });
+            } else {
+              tx.set(
+                srcLocInvRefs[i],
+                cleanOptional({
+                  locationInventoryId: getLocationInventoryDocId(resolvedSourceLocId, item.productId),
+                  organizationId: params.organizationId,
+                  branchId: trf.sourceBranchId,
+                  locationId: resolvedSourceLocId,
+                  productId: item.productId,
+                  sku: prod?.sku || undefined,
+                  quantityOnHand: newLocQty,
+                  reservedQuantity: 0,
+                  availableQuantity: availQty,
+                  damagedQuantity: 0,
+                  inTransitQuantity: 0,
+                  expiredQuantity: 0,
+                  reorderLevel: Math.max(0, roundStockQty(Number(prod?.minimumStock ?? 5))),
+                  costPriceMinor: Math.max(0, Math.round(Number(prod?.costPriceMinor ?? 0))),
+                  sellingPriceMinor: Math.max(0, Math.round(Number(prod?.sellingPriceMinor ?? 0))),
+                  updatedAt: serverTimestamp(),
+                })
+              );
+            }
+          }
+
           if (invSnap.exists()) {
             tx.update(invRefs[i], {
               quantityAvailable: newQty,
@@ -1138,6 +1480,11 @@ export async function transitionStockTransfer(params: {
               })
             );
           }
+
+          tx.update(doc(db, 'stockTransfers', params.transferId, 'items', item.itemId), {
+            inTransitQuantity: reqBaseQty,
+          });
+
           const movementId = makeId('mov');
           const reasonSuffix = resolvedSourceLoc ? ` from ${resolvedSourceLoc}` : '';
           tx.set(
@@ -1146,11 +1493,15 @@ export async function transitionStockTransfer(params: {
               movementId,
               organizationId: params.organizationId,
               branchId: trf.sourceBranchId,
+              locationId: srcLocData ? resolvedSourceLocId : undefined,
+              locationName: resolvedSourceLoc,
+              sourceLocationId: srcLocData ? resolvedSourceLocId : undefined,
+              destinationLocationId: trf.destinationLocationId || undefined,
               productId: item.productId,
               movementType: 'transfer_out',
               quantity: -reqBaseQty,
-              previousQuantity: prevQty,
-              newQuantity: newQty,
+              previousQuantity: srcLocData ? prevLocQty : prevQty,
+              newQuantity: srcLocData ? newLocQty : newQty,
               enteredQuantity: enteredReqQty,
               enteredUnit: item.unitCode || normProd?.baseUnit || 'PCS',
               baseUnit: normProd?.baseUnit || 'PCS',
@@ -1169,8 +1520,9 @@ export async function transitionStockTransfer(params: {
         tx.update(
           trfRef,
           cleanOptional({
-            status: 'dispatched',
+            status: 'in_transit',
             dispatchedBy: currentUser.uid,
+            dispatchedAt: dispatchedAtIso,
             sourceLocation: resolvedSourceLoc,
             currentTransitLocation: resolvedTransit,
             dispatchCarrier: resolvedCarrier,
@@ -1187,18 +1539,26 @@ export async function transitionStockTransfer(params: {
           trf.status !== 'in_transit' &&
           trf.status !== 'partially_received'
         ) {
-          throw new Error('Transfer must be dispatched before confirming receipt.');
+          throw new Error('Transfer must be in transit before confirming receipt.');
         }
 
+        const resolvedDestLocId =
+          params.destinationLocationId?.trim() ||
+          (typeof trf.destinationLocationId === 'string' && trf.destinationLocationId.trim()) ||
+          getDefaultLocationId(trf.destinationBranchId);
+
+        const isIntraBranch = trf.transferType === 'intra_branch' || trf.sourceBranchId === trf.destinationBranchId;
         const orgActiveProductById = new Map(orgActiveProducts.map((p) => [p.productId, p]));
         const resolutions = items.map((it) =>
-          resolveDestinationBranchProduct({
-            sourceProductId: it.productId,
-            sourceProductName: it.productName,
-            destinationBranchId: trf.destinationBranchId,
-            products: orgActiveProducts,
-            branchInventory: destBranchInventory,
-          })
+          isIntraBranch
+            ? { targetProductId: it.productId, matchType: 'exact_id' as const }
+            : resolveDestinationBranchProduct({
+                sourceProductId: it.productId,
+                sourceProductName: it.productName,
+                destinationBranchId: trf.destinationBranchId,
+                products: orgActiveProducts,
+                branchInventory: destBranchInventory,
+              })
         );
 
         const newBranchProductIdByKey = new Map<string, string>();
@@ -1227,25 +1587,52 @@ export async function transitionStockTransfer(params: {
           new Set([...items.map((it) => it.productId), ...uniqueExistingDestProductIds])
         );
 
+        const destLocRef = doc(db, 'inventoryLocations', resolvedDestLocId);
         const destInvRefByProdId = new Map(
           Array.from(new Set(effectiveTargetProductIds)).map((pid) => [
             pid,
             doc(db, 'branchInventory', `${trf.destinationBranchId}_${pid}`),
           ])
         );
+        const destLocInvRefByProdId = new Map(
+          Array.from(new Set(effectiveTargetProductIds)).map((pid) => [
+            pid,
+            doc(db, 'locationInventory', getLocationInventoryDocId(resolvedDestLocId, pid)),
+          ])
+        );
         const prodRefById = new Map(
           uniqueExistingProductIds.map((pid) => [pid, doc(db, 'products', pid)])
         );
 
-        const [destInvSnapsArr, prodSnapsArr] = await Promise.all([
+        const [destLocSnap, destInvSnapsArr, destLocInvSnapsArr, prodSnapsArr] = await Promise.all([
+          tx.get(destLocRef),
           Promise.all(
             uniqueExistingDestProductIds.map((pid) => tx.get(destInvRefByProdId.get(pid)!))
+          ),
+          Promise.all(
+            uniqueExistingDestProductIds.map((pid) => tx.get(destLocInvRefByProdId.get(pid)!))
           ),
           Promise.all(uniqueExistingProductIds.map((pid) => tx.get(prodRefById.get(pid)!))),
         ]);
 
+        const destLocData = destLocSnap.exists() ? (destLocSnap.data() as InventoryLocation) : null;
+        if (destLocData) {
+          if (
+            destLocData.organizationId !== params.organizationId ||
+            destLocData.branchId !== trf.destinationBranchId
+          ) {
+            throw new Error('Destination location does not belong to the receiving branch.');
+          }
+          if (destLocData.status !== 'active') {
+            throw new Error(`Destination location "${destLocData.name}" is inactive.`);
+          }
+        }
+
         const destInvSnapByProdId = new Map(
           uniqueExistingDestProductIds.map((pid, idx) => [pid, destInvSnapsArr[idx]])
+        );
+        const destLocInvSnapByProdId = new Map(
+          uniqueExistingDestProductIds.map((pid, idx) => [pid, destLocInvSnapsArr[idx]])
         );
         const prodSnapById = new Map(
           uniqueExistingProductIds.map((pid, idx) => [pid, prodSnapsArr[idx]])
@@ -1253,14 +1640,27 @@ export async function transitionStockTransfer(params: {
 
         const resolvedHeaderDestLoc =
           params.destinationLocation?.trim().slice(0, 120) ||
+          destLocData?.name?.slice(0, 120) ||
           (typeof trf.destinationLocation === 'string' ? trf.destinationLocation : undefined);
 
         let allFullyReceived = true;
+        let hasAnyDiscrepancy = false;
         let totalProcessedNow = 0;
         const runningQtyByDestProdId = new Map<string, number>();
+        const runningLocQtyByDestProdId = new Map<string, number>();
         const pendingDestWrites = new Map<
           string,
           { exists: boolean; newQty: number; putAwayBin?: string; prodData: Record<string, unknown> | null }
+        >();
+        const pendingDestLocWrites = new Map<
+          string,
+          {
+            exists: boolean;
+            newQty: number;
+            reservedQty: number;
+            putAwayBin?: string;
+            prodData: Record<string, unknown> | null;
+          }
         >();
         const createdBranchProductIds = new Set<string>();
 
@@ -1272,7 +1672,11 @@ export async function transitionStockTransfer(params: {
           const factor = item.conversionFactor && item.conversionFactor > 0 ? item.conversionFactor : 1;
           const prevRec = Math.max(0, roundStockQty(Number(item.receivedQuantity || 0)));
           const prevDmg = Math.max(0, roundStockQty(Number(item.damagedQuantity || 0)));
-          const remainingQty = Math.max(0, roundStockQty(item.requestedQuantity - prevRec - prevDmg));
+          const prevMiss = Math.max(0, roundStockQty(Number(item.missingQuantity || 0)));
+          const remainingQty = Math.max(
+            0,
+            roundStockQty(item.requestedQuantity - prevRec - prevDmg - prevMiss)
+          );
 
           const recEntry = params.receipts?.find((r) => r.itemId === item.itemId);
           const recQty = Math.max(
@@ -1280,30 +1684,42 @@ export async function transitionStockTransfer(params: {
             roundStockQty(recEntry ? recEntry.receivedQuantity : remainingQty)
           );
           const dmgQty = Math.max(0, roundStockQty(recEntry ? recEntry.damagedQuantity : 0));
+          const missQty = Math.max(0, roundStockQty(recEntry?.missingQuantity ?? 0));
 
-          if (roundStockQty(recQty + dmgQty) > roundStockQty(remainingQty + 0.0001)) {
+          if (roundStockQty(recQty + dmgQty + missQty) > roundStockQty(remainingQty + 0.0001)) {
             throw new Error(
-              `${item.productName}: receipt (${recQty}) + damaged (${dmgQty}) exceeds remaining dispatched quantity (${remainingQty}).`
+              `${item.productName}: received (${recQty}) + damaged (${dmgQty}) + missing (${missQty}) exceeds remaining dispatched quantity (${remainingQty}).`
             );
           }
 
-          totalProcessedNow += recQty + dmgQty;
+          totalProcessedNow += recQty + dmgQty + missQty;
           const totalRec = roundStockQty(prevRec + recQty);
           const totalDmg = roundStockQty(prevDmg + dmgQty);
+          const totalMiss = roundStockQty(prevMiss + missQty);
           const recBaseQty = roundStockQty(recQty * factor);
+          const remainingAfter = Math.max(
+            0,
+            roundStockQty(item.requestedQuantity - totalRec - totalDmg - totalMiss)
+          );
+          const remainingInTransitBaseQty = roundStockQty(remainingAfter * factor);
 
           const putAwayBin =
             recEntry?.destinationLocation?.trim().slice(0, 80) ||
             item.destinationLocation?.trim().slice(0, 80) ||
             resolvedHeaderDestLoc?.slice(0, 80);
 
-          if (roundStockQty(totalRec + totalDmg) < roundStockQty(item.requestedQuantity)) {
+          if (remainingAfter > 0.0001) {
             allFullyReceived = false;
+          }
+          if (totalDmg > 0 || totalMiss > 0 || remainingAfter > 0.0001) {
+            hasAnyDiscrepancy = true;
           }
 
           if (recQty > 0) {
             const destSnap = destInvSnapByProdId.get(targetProductId);
             const destExists = Boolean(destSnap?.exists());
+            const destLocInvSnap = destLocInvSnapByProdId.get(targetProductId);
+            const destLocInvExists = Boolean(destLocInvSnap?.exists());
             const targetProdSnap = prodSnapById.get(targetProductId);
             const sourceProdSnap = prodSnapById.get(item.productId);
             const targetProdData = targetProdSnap?.exists() ? targetProdSnap.data() : null;
@@ -1325,9 +1741,27 @@ export async function transitionStockTransfer(params: {
               prodData: effectiveProdData || null,
             });
 
-            // When a transferred item does not yet exist in the receiving branch,
-            // create a branch-marked product strictly for destinationBranchId
-            // instead of marking the source product across multiple branches.
+            let baseLocQty = baseQty;
+            let newLocQty = newQty;
+            if (destLocData) {
+              baseLocQty = runningLocQtyByDestProdId.has(targetProductId)
+                ? runningLocQtyByDestProdId.get(targetProductId)!
+                : destLocInvExists
+                  ? roundStockQty(Number(destLocInvSnap?.data()?.quantityOnHand || 0))
+                  : 0;
+              newLocQty = roundStockQty(baseLocQty + recBaseQty);
+              runningLocQtyByDestProdId.set(targetProductId, newLocQty);
+              pendingDestLocWrites.set(targetProductId, {
+                exists: destLocInvExists,
+                newQty: newLocQty,
+                reservedQty: destLocInvExists
+                  ? Math.max(0, roundStockQty(Number(destLocInvSnap?.data()?.reservedQuantity || 0)))
+                  : 0,
+                putAwayBin: putAwayBin || pendingDestLocWrites.get(targetProductId)?.putAwayBin,
+                prodData: effectiveProdData || null,
+              });
+            }
+
             if (isNewBranchProduct && !createdBranchProductIds.has(targetProductId)) {
               createdBranchProductIds.add(targetProductId);
               const trimOpt = (val: unknown, maxLen: number): string | undefined => {
@@ -1434,7 +1868,7 @@ export async function transitionStockTransfer(params: {
             const movementId = makeId('mov');
             const binNote = putAwayBin ? ` -> ${putAwayBin}` : '';
             const matchNote =
-              resolution.matchType === 'matched_by_name' && resolution.matchedProduct
+              'matchedProduct' in resolution && resolution.matchedProduct
                 ? ` -> matched existing "${resolution.matchedProduct.name}"`
                 : isNewBranchProduct
                   ? ' -> created product for receiving branch'
@@ -1445,18 +1879,22 @@ export async function transitionStockTransfer(params: {
                 movementId,
                 organizationId: params.organizationId,
                 branchId: trf.destinationBranchId,
+                locationId: destLocData ? resolvedDestLocId : undefined,
+                locationName: resolvedHeaderDestLoc,
+                sourceLocationId: trf.sourceLocationId || undefined,
+                destinationLocationId: destLocData ? resolvedDestLocId : undefined,
                 productId: targetProductId,
                 movementType: 'transfer_in',
-                quantity: roundStockQty(recQty * factor),
-                previousQuantity: baseQty,
-                newQuantity: roundStockQty(baseQty + recQty * factor),
+                quantity: recBaseQty,
+                previousQuantity: destLocData ? baseLocQty : baseQty,
+                newQuantity: destLocData ? newLocQty : newQty,
                 enteredQuantity: recQty,
                 enteredUnit: item.unitCode || undefined,
                 conversionFactor: factor,
                 referenceType: 'stockTransfer',
                 referenceId: params.transferId,
                 referenceNumber: trf.transferNumber,
-                reason: `Received transfer ${trf.transferNumber}${binNote}${matchNote} (damaged/shortage: ${dmgQty})`.slice(
+                reason: `Received transfer ${trf.transferNumber}${binNote}${matchNote}${dmgQty > 0 || missQty > 0 ? ` (damaged: ${dmgQty}, missing: ${missQty})` : ''}`.slice(
                   0,
                   300
                 ),
@@ -1467,12 +1905,21 @@ export async function transitionStockTransfer(params: {
             );
           }
 
-          if (recQty > 0 || dmgQty > 0 || (putAwayBin && putAwayBin !== item.destinationLocation)) {
+          if (
+            recQty > 0 ||
+            dmgQty > 0 ||
+            missQty > 0 ||
+            (putAwayBin && putAwayBin !== item.destinationLocation) ||
+            item.inTransitQuantity !== remainingInTransitBaseQty
+          ) {
             tx.update(
               doc(db, 'stockTransfers', params.transferId, 'items', item.itemId),
               cleanOptional({
                 receivedQuantity: totalRec,
                 damagedQuantity: totalDmg,
+                missingQuantity: totalMiss,
+                baseReceivedQty: roundStockQty(totalRec * factor),
+                inTransitQuantity: remainingInTransitBaseQty,
                 destinationLocation: putAwayBin || undefined,
               })
             );
@@ -1480,7 +1927,7 @@ export async function transitionStockTransfer(params: {
         }
 
         if (totalProcessedNow <= 0) {
-          throw new Error('Enter at least 1 received or damaged unit to confirm receipt.');
+          throw new Error('Enter at least 1 received, damaged, or missing unit to confirm receipt.');
         }
 
         for (const [targetProductId, writeInfo] of pendingDestWrites.entries()) {
@@ -1519,17 +1966,80 @@ export async function transitionStockTransfer(params: {
           }
         }
 
-        const deliveryStatusLabel = allFullyReceived ? 'Delivered' : 'Partially Delivered';
-        const finalTransit = `${deliveryStatusLabel} · ${resolvedHeaderDestLoc || 'Destination Branch'}`.slice(
+        if (destLocData) {
+          for (const [targetProductId, locWrite] of pendingDestLocWrites.entries()) {
+            const destLocInvRef = destLocInvRefByProdId.get(targetProductId)!;
+            const availQty = roundStockQty(locWrite.newQty - locWrite.reservedQty);
+            if (locWrite.exists) {
+              tx.update(
+                destLocInvRef,
+                cleanOptional({
+                  quantityOnHand: locWrite.newQty,
+                  availableQuantity: availQty,
+                  binLabel: locWrite.putAwayBin || undefined,
+                  updatedAt: serverTimestamp(),
+                })
+              );
+            } else {
+              tx.set(
+                destLocInvRef,
+                cleanOptional({
+                  locationInventoryId: getLocationInventoryDocId(resolvedDestLocId, targetProductId),
+                  organizationId: params.organizationId,
+                  branchId: trf.destinationBranchId,
+                  locationId: resolvedDestLocId,
+                  productId: targetProductId,
+                  sku:
+                    typeof locWrite.prodData?.sku === 'string'
+                      ? locWrite.prodData.sku.slice(0, 64)
+                      : undefined,
+                  quantityOnHand: locWrite.newQty,
+                  reservedQuantity: 0,
+                  availableQuantity: availQty,
+                  damagedQuantity: 0,
+                  inTransitQuantity: 0,
+                  expiredQuantity: 0,
+                  reorderLevel: Math.max(
+                    0,
+                    Math.round(Number(locWrite.prodData?.minimumStock ?? 5))
+                  ),
+                  costPriceMinor: Math.max(
+                    0,
+                    Math.round(Number(locWrite.prodData?.costPriceMinor ?? 0))
+                  ),
+                  sellingPriceMinor: Math.max(
+                    0,
+                    Math.round(Number(locWrite.prodData?.sellingPriceMinor ?? 0))
+                  ),
+                  binLabel: locWrite.putAwayBin || undefined,
+                  updatedAt: serverTimestamp(),
+                })
+              );
+            }
+          }
+        }
+
+        const isCleanComplete = allFullyReceived && !hasAnyDiscrepancy;
+        const deliveryStatusLabel = isCleanComplete ? 'Completed' : 'Partially Received';
+        const finalTransit = `${deliveryStatusLabel} · ${resolvedHeaderDestLoc || 'Destination Location'}`.slice(
           0,
           160
         );
+        const nowIso = new Date().toISOString();
 
         tx.update(
           trfRef,
           cleanOptional({
-            status: allFullyReceived ? 'received' : 'partially_received',
+            status: isCleanComplete ? 'completed' : 'partially_received',
             receivedBy: currentUser.uid,
+            receivedAt: nowIso,
+            completedBy: isCleanComplete ? currentUser.uid : undefined,
+            completedAt: isCleanComplete ? nowIso : undefined,
+            discrepancyStatus: isCleanComplete ? 'none' : 'open',
+            discrepancyNotes:
+              !isCleanComplete && (params.discrepancyNotes?.trim() || params.notes?.trim())
+                ? (params.discrepancyNotes?.trim() || params.notes?.trim() || '').slice(0, 400)
+                : undefined,
             destinationLocation: resolvedHeaderDestLoc,
             currentTransitLocation: finalTransit,
             updatedAt: serverTimestamp(),
@@ -1546,9 +2056,196 @@ export async function transitionStockTransfer(params: {
       details: `Executed ${params.action} on transfer ${params.transferId}`,
     });
   } catch (error) {
-    if (error instanceof Error && error.message.includes('Insufficient source branch stock')) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('Insufficient') ||
+        error.message.includes('Transfer must') ||
+        error.message.includes('location'))
+    ) {
       throw error;
     }
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function resolveTransferDiscrepancy(params: {
+  transferId: string;
+  organizationId: string;
+  action: 'write_off' | 'return_to_source' | 'accept_variance';
+  notes?: string;
+}): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Authentication required.');
+  const path = `stockTransfers/${params.transferId}`;
+  const items = await fetchTransferItems(params.transferId, params.organizationId);
+
+  try {
+    await runTransaction(db, async (tx) => {
+      const trfRef = doc(db, 'stockTransfers', params.transferId);
+      const trfSnap = await tx.get(trfRef);
+      if (!trfSnap.exists()) throw new Error('Stock transfer not found.');
+      const trf = trfSnap.data() as StockTransfer;
+      if (trf.organizationId !== params.organizationId) {
+        throw new Error('Transfer does not belong to this organization.');
+      }
+      if (trf.status !== 'partially_received' && trf.status !== 'received') {
+        throw new Error('Only partially received or open-discrepancy transfers can be resolved.');
+      }
+
+      const resolvedSourceLocId =
+        (typeof trf.sourceLocationId === 'string' && trf.sourceLocationId.trim()) ||
+        getDefaultLocationId(trf.sourceBranchId);
+
+      const srcLocRef = doc(db, 'inventoryLocations', resolvedSourceLocId);
+      const srcInvRefs = items.map((it) =>
+        doc(db, 'branchInventory', `${trf.sourceBranchId}_${it.productId}`)
+      );
+      const srcLocInvRefs = items.map((it) =>
+        doc(db, 'locationInventory', getLocationInventoryDocId(resolvedSourceLocId, it.productId))
+      );
+
+      const [srcLocSnap, ...otherSnaps] = await Promise.all([
+        tx.get(srcLocRef),
+        ...srcInvRefs.map((r) => tx.get(r)),
+        ...srcLocInvRefs.map((r) => tx.get(r)),
+      ]);
+      const srcInvSnaps = otherSnaps.slice(0, items.length);
+      const srcLocInvSnaps = otherSnaps.slice(items.length);
+      const srcLocData = srcLocSnap.exists() ? (srcLocSnap.data() as InventoryLocation) : null;
+
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        const factor = item.conversionFactor && item.conversionFactor > 0 ? item.conversionFactor : 1;
+        const reqBase = roundStockQty((item.requestedQuantity || 0) * factor);
+        const recBase = roundStockQty((item.receivedQuantity || 0) * factor);
+        const varianceBase = Math.max(0, roundStockQty(reqBase - recBase));
+
+        if (varianceBase > 0 && params.action === 'return_to_source') {
+          const srcInvSnap = srcInvSnaps[i];
+          const prevBranchQty = srcInvSnap.exists()
+            ? roundStockQty(Number(srcInvSnap.data().quantityAvailable || 0))
+            : 0;
+          const nextBranchQty = roundStockQty(prevBranchQty + varianceBase);
+          if (srcInvSnap.exists()) {
+            tx.update(srcInvRefs[i], {
+              quantityAvailable: nextBranchQty,
+              updatedAt: serverTimestamp(),
+            });
+          }
+
+          let prevLocQty = prevBranchQty;
+          let nextLocQty = nextBranchQty;
+          if (srcLocData) {
+            const srcLocInvSnap = srcLocInvSnaps[i];
+            prevLocQty = srcLocInvSnap.exists()
+              ? roundStockQty(Number(srcLocInvSnap.data().quantityOnHand || 0))
+              : 0;
+            nextLocQty = roundStockQty(prevLocQty + varianceBase);
+            const reservedQty = srcLocInvSnap.exists()
+              ? Math.max(0, roundStockQty(Number(srcLocInvSnap.data().reservedQuantity || 0)))
+              : 0;
+            if (srcLocInvSnap.exists()) {
+              tx.update(srcLocInvRefs[i], {
+                quantityOnHand: nextLocQty,
+                availableQuantity: roundStockQty(nextLocQty - reservedQty),
+                updatedAt: serverTimestamp(),
+              });
+            }
+          }
+
+          const movementId = makeId('mov');
+          tx.set(
+            doc(db, 'stockMovements', movementId),
+            cleanOptional({
+              movementId,
+              organizationId: params.organizationId,
+              branchId: trf.sourceBranchId,
+              locationId: srcLocData ? resolvedSourceLocId : undefined,
+              locationName: srcLocData?.name || trf.sourceLocation,
+              destinationLocationId: srcLocData ? resolvedSourceLocId : undefined,
+              productId: item.productId,
+              movementType: 'transfer_return',
+              quantity: varianceBase,
+              previousQuantity: srcLocData ? prevLocQty : prevBranchQty,
+              newQuantity: srcLocData ? nextLocQty : nextBranchQty,
+              baseUnit: item.unitCode || 'PCS',
+              conversionFactor: factor,
+              referenceType: 'stockTransfer',
+              referenceId: params.transferId,
+              referenceNumber: trf.transferNumber,
+              reason: `Discrepancy returned to source (${trf.transferNumber})${params.notes ? `: ${params.notes}` : ''}`.slice(0, 300),
+              status: 'posted',
+              performedBy: currentUser.uid,
+              createdAt: serverTimestamp(),
+            })
+          );
+        } else if (varianceBase > 0) {
+          const srcLocInvSnap = srcLocInvSnaps[i];
+          const srcInvSnap = srcInvSnaps[i];
+          const currQty = srcLocInvSnap?.exists()
+            ? roundStockQty(Number(srcLocInvSnap.data().quantityOnHand || 0))
+            : srcInvSnap?.exists()
+              ? roundStockQty(Number(srcInvSnap.data().quantityAvailable || 0))
+              : 0;
+          const movementId = makeId('mov');
+          tx.set(
+            doc(db, 'stockMovements', movementId),
+            cleanOptional({
+              movementId,
+              organizationId: params.organizationId,
+              branchId: trf.destinationBranchId,
+              locationId: trf.destinationLocationId || undefined,
+              locationName: trf.destinationLocation || undefined,
+              productId: item.productId,
+              movementType: 'transfer_discrepancy_writeoff',
+              quantity: 0,
+              previousQuantity: currQty,
+              newQuantity: currQty,
+              baseUnit: item.unitCode || 'PCS',
+              conversionFactor: factor,
+              referenceType: 'stockTransfer',
+              referenceId: params.transferId,
+              referenceNumber: trf.transferNumber,
+              reason: `${params.action === 'write_off' ? 'Written off' : 'Variance accepted'} for ${trf.transferNumber} (${varianceBase} base)${params.notes ? `: ${params.notes}` : ''}`.slice(0, 300),
+              status: 'posted',
+              performedBy: currentUser.uid,
+              createdAt: serverTimestamp(),
+            })
+          );
+        }
+
+        if ((item.inTransitQuantity || 0) !== 0) {
+          tx.update(doc(db, 'stockTransfers', params.transferId, 'items', item.itemId), {
+            inTransitQuantity: 0,
+          });
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      tx.update(
+        trfRef,
+        cleanOptional({
+          status: 'completed',
+          discrepancyStatus: 'resolved',
+          discrepancyResolutionAction: params.action,
+          discrepancyResolvedBy: currentUser.uid,
+          discrepancyResolvedAt: nowIso,
+          discrepancyNotes: params.notes?.trim().slice(0, 400) || trf.discrepancyNotes,
+          completedBy: currentUser.uid,
+          completedAt: nowIso,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    });
+
+    void recordAuditLog({
+      organizationId: params.organizationId,
+      action: 'transfer.resolve_discrepancy',
+      resourceType: 'stockTransfer',
+      resourceId: params.transferId,
+      details: `Resolved discrepancy on transfer ${params.transferId} via ${params.action}`,
+    });
+  } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }
 }

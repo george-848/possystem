@@ -15,6 +15,8 @@ import {
 import { StatusBadge } from './ui/EnterprisePrimitives';
 import type {
   BranchInventory,
+  InventoryLocation,
+  LocationInventory,
   Product,
   StockConversion,
   StockConversionLineItem,
@@ -33,6 +35,9 @@ interface StockConversionsTabProps {
   currencySymbol: string;
   products: Product[];
   branchInventory: BranchInventory[];
+  inventoryLocations?: InventoryLocation[];
+  locationInventory?: LocationInventory[];
+  selectedLocationId?: string;
   stockConversions: StockConversion[];
   search: string;
   canConvert: boolean;
@@ -45,6 +50,9 @@ export function StockConversionsTab({
   currencySymbol,
   products,
   branchInventory,
+  inventoryLocations = [],
+  locationInventory: _locationInventory = [],
+  selectedLocationId = 'all',
   stockConversions,
   search,
   canConvert,
@@ -52,6 +60,7 @@ export function StockConversionsTab({
 }: StockConversionsTabProps) {
   const { notify } = useToast();
   const [showModal, setShowModal] = useState(false);
+  const [locationId, setLocationId] = useState('');
   const [conversionType, setConversionType] = useState<StockConversionType>('carton_break');
   const [sourceDrafts, setSourceDrafts] = useState<DraftLine[]>([]);
   const [targetDrafts, setTargetDrafts] = useState<DraftLine[]>([]);
@@ -62,6 +71,16 @@ export function StockConversionsTab({
   const [requireApproval, setRequireApproval] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [decidingId, setDecidingId] = useState<string | null>(null);
+
+  const activeLocations = useMemo(
+    () => inventoryLocations.filter((l) => l.branchId === branchId && l.status === 'active'),
+    [inventoryLocations, branchId]
+  );
+
+  const defaultLocation = useMemo(
+    () => activeLocations.find((l) => l.isDefault) || activeLocations[0] || null,
+    [activeLocations]
+  );
 
   const productMap = useMemo(
     () => new Map(products.map((p) => [p.productId, p])),
@@ -93,18 +112,27 @@ export function StockConversionsTab({
     const q = search.trim().toLowerCase();
     return stockConversions.filter((c) => {
       if (c.branchId !== branchId) return false;
+      if (selectedLocationId !== 'all' && c.locationId && c.locationId !== selectedLocationId) {
+        return false;
+      }
       if (!q) return true;
       return (
         c.referenceNumber.toLowerCase().includes(q) ||
         c.conversionType.toLowerCase().includes(q) ||
+        (c.locationName && c.locationName.toLowerCase().includes(q)) ||
         c.sourceItems.some((s) => s.productName.toLowerCase().includes(q)) ||
         c.targetItems.some((t) => t.productName.toLowerCase().includes(q)) ||
         (c.notes && c.notes.toLowerCase().includes(q))
       );
     });
-  }, [stockConversions, branchId, search]);
+  }, [stockConversions, branchId, selectedLocationId, search]);
 
   const openModal = () => {
+    const preferredLoc =
+      selectedLocationId !== 'all' && activeLocations.some((l) => l.locationId === selectedLocationId)
+        ? selectedLocationId
+        : defaultLocation?.locationId || '';
+    setLocationId(preferredLoc);
     const multiUnitProd = trackedProducts.find((p) => normalizeProduct(p).units.length > 1) || trackedProducts[0];
     if (multiUnitProd) {
       const norm = normalizeProduct(multiUnitProd);
@@ -174,9 +202,12 @@ export function StockConversionsTab({
       const wastage = Math.max(0, roundStockQty(Number.parseFloat(wastageStr || '0') || 0));
       const conversionCostMinor = Math.max(0, toMinorUnits(conversionCostStr || '0'));
 
+      const chosenLoc = activeLocations.find((l) => l.locationId === locationId) || defaultLocation;
       await executeStockConversion({
         organizationId,
         branchId,
+        locationId: chosenLoc?.locationId || undefined,
+        locationName: chosenLoc?.name || undefined,
         conversionType,
         sourceItems,
         targetItems,
@@ -442,6 +473,7 @@ export function StockConversionsTab({
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
                       {formatDateTime(cnv.createdAt)}
+                      {cnv.locationName ? ` · ${cnv.locationName}` : ''}
                     </p>
                   </td>
                   <td className="px-4 py-2.5 capitalize font-semibold text-slate-700 dark:text-slate-300">
@@ -554,6 +586,25 @@ export function StockConversionsTab({
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {activeLocations.length > 0 && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Warehouse / Inventory Location
+                </label>
+                <select
+                  value={locationId || defaultLocation?.locationId || ''}
+                  onChange={(e) => setLocationId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                >
+                  {activeLocations.map((loc) => (
+                    <option key={loc.locationId} value={loc.locationId}>
+                      {loc.name} ({loc.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>

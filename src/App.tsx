@@ -39,6 +39,7 @@ const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
 const InventoryPage = lazy(() =>
   import('./pages/InventoryPage').then((m) => ({ default: m.InventoryPage }))
 );
+const LocationsPage = lazy(() => import('./pages/LocationsPage'));
 const SalesPage = lazy(() =>
   import('./pages/SalesPage').then((m) => ({ default: m.SalesPage }))
 );
@@ -325,6 +326,22 @@ function AppRoutes() {
                 element={
                   <PermissionRoute permission="inventory.view">
                     <InventoryPage />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/locations"
+                element={
+                  <PermissionRoute permission="locations.view">
+                    <LocationsPage />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/locations/:locationId"
+                element={
+                  <PermissionRoute permission="locations.view">
+                    <LocationsPage />
                   </PermissionRoute>
                 }
               />

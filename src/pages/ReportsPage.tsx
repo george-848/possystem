@@ -195,6 +195,8 @@ export default function ReportsPage() {
     products,
     categories,
     branchInventory,
+    inventoryLocations,
+    locationInventory,
     stockMovements,
     stockConsumptions,
     stockConversions,
@@ -266,6 +268,7 @@ export default function ReportsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [exporting, setExporting] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
+  const [suitePrintDoc, setSuitePrintDoc] = useState<PrintDocumentPayload | null>(null);
   const [overviewChartMode, setOverviewChartMode] = useState<'flow' | 'swing' | 'margin'>('flow');
 
   // Custom Report Builder state
@@ -3209,6 +3212,8 @@ export default function ReportsPage() {
             products={products}
             categories={categories}
             branchInventory={branchInventory}
+            inventoryLocations={inventoryLocations}
+            locationInventory={locationInventory}
             stockMovements={stockMovements}
             stockConsumptions={stockConsumptions}
             stockConversions={stockConversions}
@@ -3220,6 +3225,12 @@ export default function ReportsPage() {
             users={users}
             productSalesVelocity={productSalesVelocity}
             slowMovingInventory={slowMovingInventory}
+            onPrintReport={(doc) =>
+              setSuitePrintDoc({
+                ...doc,
+                organizationName: organization?.businessName || 'SkymaxPOS',
+              })
+            }
           />
 
           <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
@@ -4261,9 +4272,12 @@ export default function ReportsPage() {
       )}
 
       <PrintOptionsModal
-        open={printOpen}
-        onClose={() => setPrintOpen(false)}
-        document={printOpen ? buildReportDocument() : null}
+        open={printOpen || Boolean(suitePrintDoc)}
+        onClose={() => {
+          setPrintOpen(false);
+          setSuitePrintDoc(null);
+        }}
+        document={suitePrintDoc || (printOpen ? buildReportDocument() : null)}
       />
     </div>
     </MotionConfig>

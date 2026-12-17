@@ -1,7 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeftRight,
   ArrowRight,
+  Building2,
   CheckCircle2,
   Eye,
   MapPin,
@@ -12,8 +14,10 @@ import {
   RotateCcw,
   Search,
   Send,
+  ShieldAlert,
   Trash2,
   Truck,
+  Warehouse,
   X,
   XCircle,
 } from 'lucide-react';
@@ -29,6 +33,13 @@ import {
 } from '../lib/inventoryEngineMath';
 import { formatDateTime } from '../lib/money';
 import {
+  canUserAccessLocation,
+  computeInTransitRows,
+  getLocationStockQuantity,
+  hasLocationPermission,
+  validateTransferRequest,
+} from '../lib/multiLocationInventory';
+import {
   buildTransferRouteSummary,
   filterStockTransfersByLocation,
   formatBranchAddressSummary,
@@ -39,6 +50,7 @@ import {
 import {
   createStockTransfer,
   fetchTransferItems,
+  resolveTransferDiscrepancy,
   transitionStockTransfer,
 } from '../services/operationsService';
 import {
@@ -47,7 +59,24 @@ import {
   StatusBadge,
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
-import type { Branch, BranchInventory, Product, StockTransfer, TransferItem } from '../types/pos';
+import type {
+  Branch,
+  BranchInventory,
+  InventoryLocation,
+  Product,
+  StockTransfer,
+  TransferItem,
+  TransferType,
+} from '../types/pos';
+
+type TransfersViewTab =
+  | 'all'
+  | 'intra_branch'
+  | 'inter_branch'
+  | 'pending_approval'
+  | 'in_transit'
+  | 'discrepancies'
+  | 'completed';
 
 interface DraftTransferLine {
   productId: string;
@@ -75,40 +104,75 @@ function buildDraftTransferLine(prod: Product, defaultQty?: number): DraftTransf
   };
 }
 
+function getTodayDateString(): string {
+  const d = new Date();
+  return d.toISOString().slice(0, 10);
+}
+
 const TRANSIT_CHECKPOINT_PRESETS = [
   'Picked & Packed at Origin',
-  'Departed Origin Branch',
+  'Departed Origin Location',
+  'In Transit — Internal Corridor',
   'In Transit — Regional Highway',
   'Arrived at Transit Hub',
-  'Out for Final Delivery',
   'Arrived at Destination Gate',
 ];
 
 export default function TransfersPage() {
-  const { organization, branches, authorizedBranches, activeBranchId, hasPermission, canAccessBranch } = useAuth();
-  const { stockTransfers, products, branchInventory } = useData();
+  const {
+    userProfile,
+    userRole,
+    organization,
+    branches,
+    authorizedBranches,
+    activeBranchId,
+    hasPermission,
+    canAccessBranch,
+  } = useAuth();
+  const {
+    stockTransfers,
+    products,
+    branchInventory,
+    inventoryLocations,
+    locationInventory,
+  } = useData();
   const { notify } = useToast();
 
   const canTransfer = hasPermission('inventory.transfer');
   const canApprove = hasPermission('inventory.approve');
 
-  // Location & status filters
+  // Active tab & filters
+  const [activeTab, setActiveTab] = useState<TransfersViewTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [branchFilter, setBranchFilter] = useState('all');
+  const [locationFilter, setLocationFilter] = useState('all');
   const [directionFilter, setDirectionFilter] = useState<TransferDirectionFilter>('all');
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
+  // Cached transfer items for In-Transit & Discrepancy reporting
+  const [transferItemsByTransferId, setTransferItemsByTransferId] = useState<
+    Record<string, TransferItem[]>
+  >({});
+  const [loadingTransitItems, setLoadingTransitItems] = useState(false);
+
   // Create modal state
   const [createOpen, setCreateOpen] = useState(false);
+  const [transferType, setTransferType] = useState<TransferType>('intra_branch');
   const [sourceBranchId, setSourceBranchId] = useState(activeBranchId);
   const [destinationBranchId, setDestinationBranchId] = useState('');
+  const [sourceLocationId, setSourceLocationId] = useState('');
+  const [destinationLocationId, setDestinationLocationId] = useState('');
   const [sourceLocation, setSourceLocation] = useState('');
   const [destinationLocation, setDestinationLocation] = useState('');
+  const [transferDate, setTransferDate] = useState(getTodayDateString());
+  const [expectedArrivalDate, setExpectedArrivalDate] = useState('');
   const [dispatchCarrier, setDispatchCarrier] = useState('');
   const [estimatedArrival, setEstimatedArrival] = useState('');
   const [notes, setNotes] = useState('');
+  const [productSearch, setProductSearch] = useState('');
+  const [idempotencyKey, setIdempotencyKey] = useState('');
   const [lines, setLines] = useState<DraftTransferLine[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
@@ -118,13 +182,33 @@ export default function TransfersPage() {
   const [transferItems, setTransferItems] = useState<TransferItem[]>([]);
   const [activeTransferItemId, setActiveTransferItemId] = useState<string | null>(null);
   const [receiveMode, setReceiveMode] = useState(false);
+  const [receiveDestLocationId, setReceiveDestLocationId] = useState('');
   const [receiveDestLocation, setReceiveDestLocation] = useState('');
+  const [discrepancyNotes, setDiscrepancyNotes] = useState('');
   const [receiptInputs, setReceiptInputs] = useState<
     Record<
       string,
-      { receivedQuantity: number; damagedQuantity: number; destinationLocation: string }
+      {
+        receivedQuantity: number;
+        damagedQuantity: number;
+        missingQuantity: number;
+        destinationLocation: string;
+      }
     >
   >({});
+
+  // Mandatory Reject Reason modal state
+  const [rejectModalTransfer, setRejectModalTransfer] = useState<StockTransfer | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
+
+  // Discrepancy Resolution modal state
+  const [discrepancyModalTransfer, setDiscrepancyModalTransfer] = useState<StockTransfer | null>(
+    null
+  );
+  const [discrepancyAction, setDiscrepancyAction] = useState<
+    'write_off' | 'return_to_source' | 'accept_variance'
+  >('accept_variance');
+  const [discrepancyResolveNotes, setDiscrepancyResolveNotes] = useState('');
 
   // Dispatch / Live Transit Location update modal state
   const [locationModalTransfer, setLocationModalTransfer] = useState<StockTransfer | null>(null);
@@ -154,6 +238,17 @@ export default function TransfersPage() {
     return map;
   }, [branches]);
 
+  const locationsById = useMemo(() => {
+    const map = new Map<string, InventoryLocation>();
+    for (const loc of inventoryLocations) map.set(loc.locationId, loc);
+    return map;
+  }, [inventoryLocations]);
+
+  const activeInventoryLocations = useMemo(
+    () => inventoryLocations.filter((l) => l.status === 'active'),
+    [inventoryLocations]
+  );
+
   const inventoryRecordMap = useMemo(() => {
     const map = new Map<string, BranchInventory>();
     for (const inv of branchInventory) {
@@ -168,6 +263,26 @@ export default function TransfersPage() {
     return map;
   }, [products]);
 
+  const resolveTransferType = (trf: StockTransfer): TransferType =>
+    trf.transferType ||
+    (trf.sourceBranchId === trf.destinationBranchId ? 'intra_branch' : 'inter_branch');
+
+  const resolveSourceLocationLabel = (trf: StockTransfer): string => {
+    if (trf.sourceLocationId) {
+      const loc = locationsById.get(trf.sourceLocationId);
+      if (loc) return `${loc.code} · ${loc.name}`;
+    }
+    return trf.sourceLocation?.trim() || 'Main Storage';
+  };
+
+  const resolveDestinationLocationLabel = (trf: StockTransfer): string => {
+    if (trf.destinationLocationId) {
+      const loc = locationsById.get(trf.destinationLocationId);
+      if (loc) return `${loc.code} · ${loc.name}`;
+    }
+    return trf.destinationLocation?.trim() || 'Receiving Dock';
+  };
+
   const sourceBranchObj = branchesById.get(sourceBranchId);
   const destinationBranchObj = branchesById.get(destinationBranchId);
   const sourceStorageZones = useMemo(
@@ -179,27 +294,223 @@ export default function TransfersPage() {
     [destinationBranchObj]
   );
 
+  const activeSourceLocations = useMemo(
+    () =>
+      activeInventoryLocations.filter(
+        (l) =>
+          l.branchId === sourceBranchId &&
+          (!userProfile || canUserAccessLocation(userProfile, userRole, l))
+      ),
+    [activeInventoryLocations, sourceBranchId, userProfile, userRole]
+  );
+
+  const activeDestinationLocations = useMemo(() => {
+    const targetBranchId = transferType === 'intra_branch' ? sourceBranchId : destinationBranchId;
+    return activeInventoryLocations.filter(
+      (l) =>
+        l.branchId === targetBranchId &&
+        (transferType !== 'intra_branch' || l.locationId !== sourceLocationId)
+    );
+  }, [
+    activeInventoryLocations,
+    transferType,
+    sourceBranchId,
+    destinationBranchId,
+    sourceLocationId,
+  ]);
+
+  const filterLocationOptions = useMemo(() => {
+    if (branchFilter === 'all') return inventoryLocations;
+    return inventoryLocations.filter((l) => l.branchId === branchFilter);
+  }, [inventoryLocations, branchFilter]);
+
   const activeProducts = useMemo(() => {
     const srcBranch = sourceBranchId || activeBranchId;
     return products.filter(
-      (p) => isProductAvailableAtBranch(p, srcBranch) && normalizeProduct(p).allowBranchTransfer
+      (p) =>
+        p.status === 'active' &&
+        isProductAvailableAtBranch(p, srcBranch) &&
+        normalizeProduct(p).allowBranchTransfer
     );
   }, [products, sourceBranchId, activeBranchId]);
 
-  const filteredTransfers = useMemo(
-    () =>
-      filterStockTransfersByLocation(stockTransfers, branchesById, {
-        statusFilter,
-        branchFilter,
-        direction: directionFilter,
-        searchQuery,
-      }),
-    [stockTransfers, branchesById, statusFilter, branchFilter, directionFilter, searchQuery]
-  );
+  const searchedProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return activeProducts;
+    return activeProducts.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        (p.barcode && p.barcode.toLowerCase().includes(q))
+    );
+  }, [activeProducts, productSearch]);
 
-  React.useEffect(() => {
+  const canCreateAnyTransfer = useMemo(() => {
+    const hasTwoActiveBranches = branches.filter((b) => b.status === 'active').length >= 2;
+    const branchHasTwoActiveLocations = authorizedBranches.some(
+      (b) => activeInventoryLocations.filter((l) => l.branchId === b.branchId).length >= 2
+    );
+    return hasTwoActiveBranches || branchHasTwoActiveLocations;
+  }, [branches, authorizedBranches, activeInventoryLocations]);
+
+  // Helper to get stock quantity at selected source location (with default fallback to legacy branchInventory)
+  const getSourceAvailableQty = (branchId: string, locId: string, prodId: string): number => {
+    if (locId) {
+      const hasExplicitLocRow = locationInventory.some(
+        (li) => li.locationId === locId && li.productId === prodId
+      );
+      if (hasExplicitLocRow) {
+        return getLocationStockQuantity({
+          locationId: locId,
+          productId: prodId,
+          locationInventory,
+        });
+      }
+      const loc = locationsById.get(locId);
+      if (loc?.isDefault) {
+        return inventoryRecordMap.get(`${branchId}_${prodId}`)?.quantityAvailable ?? 0;
+      }
+      return 0;
+    }
+    return inventoryRecordMap.get(`${branchId}_${prodId}`)?.quantityAvailable ?? 0;
+  };
+
+  // Load items for in-transit & open-discrepancy transfers when needed
+  useEffect(() => {
+    if (!organization) return;
+    if (activeTab !== 'in_transit' && activeTab !== 'discrepancies') return;
+
+    const relevantTransfers = stockTransfers.filter((trf) =>
+      activeTab === 'in_transit'
+        ? ['in_transit', 'dispatched', 'partially_received'].includes(trf.status)
+        : trf.status === 'partially_received' || trf.discrepancyStatus === 'open'
+    );
+
+    const missingIds = relevantTransfers
+      .map((t) => t.transferId)
+      .filter((id) => !transferItemsByTransferId[id]);
+
+    if (missingIds.length === 0) return;
+
+    let cancelled = false;
+    setLoadingTransitItems(true);
+    void Promise.all(
+      missingIds.map(async (id) => {
+        try {
+          const items = await fetchTransferItems(id, organization.organizationId);
+          return [id, items] as const;
+        } catch {
+          return [id, [] as TransferItem[]] as const;
+        }
+      })
+    ).then((results) => {
+      if (cancelled) return;
+      setTransferItemsByTransferId((prev) => {
+        const next = { ...prev };
+        for (const [id, items] of results) {
+          next[id] = [...items];
+        }
+        return next;
+      });
+      setLoadingTransitItems(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, organization, stockTransfers, transferItemsByTransferId]);
+
+  const inTransitRows = useMemo(() => {
+    const rows = computeInTransitRows({
+      transfers: stockTransfers,
+      transferItemsByTransferId,
+      branches,
+      locations: inventoryLocations,
+    });
+    const q = searchQuery.trim().toLowerCase();
+    return rows.filter((row) => {
+      if (
+        locationFilter !== 'all' &&
+        row.sourceLocationId !== locationFilter &&
+        row.destinationLocationId !== locationFilter
+      ) {
+        return false;
+      }
+      if (q) {
+        const hay = `${row.transferNumber} ${row.productName} ${row.sourceLocationName} ${row.destinationLocationName} ${row.branchName}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [stockTransfers, transferItemsByTransferId, branches, inventoryLocations, locationFilter, searchQuery]);
+
+  const discrepancyTransfers = useMemo(() => {
+    return stockTransfers.filter((trf) => {
+      const isDisc = trf.status === 'partially_received' || trf.discrepancyStatus === 'open';
+      if (!isDisc) return false;
+      if (
+        branchFilter !== 'all' &&
+        trf.sourceBranchId !== branchFilter &&
+        trf.destinationBranchId !== branchFilter
+      ) {
+        return false;
+      }
+      if (
+        locationFilter !== 'all' &&
+        trf.sourceLocationId !== locationFilter &&
+        trf.destinationLocationId !== locationFilter
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [stockTransfers, branchFilter, locationFilter]);
+
+  const filteredTransfers = useMemo(() => {
+    const base = filterStockTransfersByLocation(stockTransfers, branchesById, {
+      statusFilter,
+      branchFilter,
+      direction: directionFilter,
+      searchQuery,
+    });
+
+    return base.filter((trf) => {
+      const tType = resolveTransferType(trf);
+      if (activeTab === 'intra_branch' && tType !== 'intra_branch') return false;
+      if (activeTab === 'inter_branch' && tType !== 'inter_branch') return false;
+      if (activeTab === 'pending_approval' && trf.status !== 'pending_approval' && trf.status !== 'draft') {
+        return false;
+      }
+      if (
+        activeTab === 'completed' &&
+        trf.status !== 'received' &&
+        trf.status !== 'completed'
+      ) {
+        return false;
+      }
+      if (
+        locationFilter !== 'all' &&
+        trf.sourceLocationId !== locationFilter &&
+        trf.destinationLocationId !== locationFilter
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [
+    stockTransfers,
+    branchesById,
+    statusFilter,
+    branchFilter,
+    directionFilter,
+    searchQuery,
+    activeTab,
+    locationFilter,
+  ]);
+
+  useEffect(() => {
     setPage(1);
-  }, [searchQuery, branchFilter, directionFilter, statusFilter]);
+  }, [searchQuery, branchFilter, locationFilter, directionFilter, statusFilter, activeTab]);
 
   const paginatedTransfers = useMemo(() => {
     const start = (page - 1) * pageSize;
@@ -210,107 +521,229 @@ export default function TransfersPage() {
     let awaitingDispatch = 0;
     let inTransit = 0;
     let completed = 0;
-    for (const tr of stockTransfers) {
-      if (['draft', 'pending_approval', 'approved'].includes(tr.status)) {
+    let intraCount = 0;
+    let discrepancies = 0;
+    for (const trf of stockTransfers) {
+      if (resolveTransferType(trf) === 'intra_branch') intraCount += 1;
+      if (['draft', 'pending_approval', 'approved'].includes(trf.status)) {
         awaitingDispatch += 1;
       } else if (
-        tr.status === 'dispatched' ||
-        tr.status === 'in_transit' ||
-        tr.status === 'partially_received'
+        trf.status === 'dispatched' ||
+        trf.status === 'in_transit' ||
+        trf.status === 'partially_received'
       ) {
         inTransit += 1;
-      } else if (tr.status === 'received') {
+      } else if (trf.status === 'received' || trf.status === 'completed') {
         completed += 1;
+      }
+      if (trf.status === 'partially_received' || trf.discrepancyStatus === 'open') {
+        discrepancies += 1;
       }
     }
     return {
       total: stockTransfers.length,
+      intraCount,
       awaitingDispatch,
       inTransit,
       completed,
+      discrepancies,
     };
   }, [stockTransfers]);
+
+  const clientValidation = useMemo(() => {
+    if (!createOpen) return { valid: true, errors: [] };
+    const srcLoc = sourceLocationId ? locationsById.get(sourceLocationId) || null : null;
+    const dstLoc = destinationLocationId ? locationsById.get(destinationLocationId) || null : null;
+    const effectiveDestBranch = transferType === 'intra_branch' ? sourceBranchId : destinationBranchId;
+
+    return validateTransferRequest({
+      organization,
+      transferType,
+      sourceLocation: srcLoc,
+      destinationLocation: dstLoc,
+      sourceBranchId,
+      destinationBranchId: effectiveDestBranch,
+      items: lines.map((l) => ({
+        productId: l.productId,
+        productName: l.productName,
+        requestedQuantity: l.requestedQuantity,
+        unitCode: l.unitCode,
+        conversionFactor: l.conversionFactor,
+      })),
+      locationInventory,
+      branchInventory,
+    });
+  }, [
+    createOpen,
+    organization,
+    transferType,
+    sourceLocationId,
+    destinationLocationId,
+    sourceBranchId,
+    destinationBranchId,
+    lines,
+    locationsById,
+    locationInventory,
+    branchInventory,
+  ]);
 
   const hasActiveFilters =
     statusFilter !== 'all' ||
     branchFilter !== 'all' ||
+    locationFilter !== 'all' ||
     directionFilter !== 'all' ||
     searchQuery.trim().length > 0;
 
   const resetFilters = () => {
     setSearchQuery('');
     setBranchFilter('all');
+    setLocationFilter('all');
     setDirectionFilter('all');
     setStatusFilter('all');
   };
 
-  const openCreateModal = () => {
-    const src = activeBranchId || authorizedBranches[0]?.branchId || '';
-    const dst = branches.find((b) => b.branchId !== src && b.status === 'active')?.branchId || '';
-    const srcObj = branchesById.get(src);
-    const dstObj = branchesById.get(dst);
-    const srcZones = getBranchStorageLocations(srcObj);
-    const dstZones = getBranchStorageLocations(dstObj);
+  const initLocationsForType = (
+    nextType: TransferType,
+    srcBrId: string,
+    dstBrId: string
+  ) => {
+    const srcLocs = activeInventoryLocations.filter((l) => l.branchId === srcBrId);
+    const firstSrc = srcLocs[0];
+    setSourceLocationId(firstSrc?.locationId || '');
+    setSourceLocation(
+      firstSrc?.name || getBranchStorageLocations(branchesById.get(srcBrId))[0] || 'Main Warehouse'
+    );
 
+    if (nextType === 'intra_branch') {
+      const firstDst = srcLocs.find((l) => l.locationId !== firstSrc?.locationId) || null;
+      setDestinationLocationId(firstDst?.locationId || '');
+      setDestinationLocation(firstDst?.name || '');
+    } else {
+      const dstLocs = activeInventoryLocations.filter((l) => l.branchId === dstBrId);
+      const firstDst = dstLocs[0] || null;
+      setDestinationLocationId(firstDst?.locationId || '');
+      setDestinationLocation(
+        firstDst?.name ||
+          getBranchStorageLocations(branchesById.get(dstBrId))[0] ||
+          'Receiving Dock'
+      );
+    }
+  };
+
+  const openCreateModal = (preferredType?: TransferType) => {
+    const src = activeBranchId || authorizedBranches[0]?.branchId || '';
+    const srcBranchLocs = activeInventoryLocations.filter((l) => l.branchId === src);
+    const otherActiveBranch =
+      branches.find((b) => b.branchId !== src && b.status === 'active')?.branchId || '';
+    const defaultType: TransferType =
+      preferredType ||
+      (srcBranchLocs.length >= 2 || !otherActiveBranch ? 'intra_branch' : 'inter_branch');
+
+    const dst = defaultType === 'intra_branch' ? src : otherActiveBranch;
+
+    setTransferType(defaultType);
     setSourceBranchId(src);
     setDestinationBranchId(dst);
-    setSourceLocation(srcZones[0] || 'Main Sales Floor');
-    setDestinationLocation(dstZones[0] || 'Receiving Dock');
+    initLocationsForType(defaultType, src, dst);
+    setTransferDate(getTodayDateString());
+    setExpectedArrivalDate('');
     setDispatchCarrier('');
     setEstimatedArrival('');
     setNotes('');
+    setProductSearch('');
+    setIdempotencyKey(`trf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
+
     const p = products.find(
-      (prod) => isProductAvailableAtBranch(prod, src) && normalizeProduct(prod).allowBranchTransfer
+      (prod) =>
+        prod.status === 'active' &&
+        isProductAvailableAtBranch(prod, src) &&
+        normalizeProduct(prod).allowBranchTransfer
     );
-    setLines(p ? [buildDraftTransferLine(p)] : []);
+    setLines(p ? [buildDraftTransferLine(p, 1)] : []);
     setCreateOpen(true);
+  };
+
+  const handleTransferTypeChange = (nextType: TransferType) => {
+    setTransferType(nextType);
+    if (nextType === 'intra_branch') {
+      setDestinationBranchId(sourceBranchId);
+      initLocationsForType('intra_branch', sourceBranchId, sourceBranchId);
+    } else {
+      const nextDst =
+        destinationBranchId && destinationBranchId !== sourceBranchId
+          ? destinationBranchId
+          : branches.find((b) => b.branchId !== sourceBranchId && b.status === 'active')
+              ?.branchId || '';
+      setDestinationBranchId(nextDst);
+      initLocationsForType('inter_branch', sourceBranchId, nextDst);
+    }
   };
 
   const handleSourceBranchChange = (nextSrc: string) => {
     setSourceBranchId(nextSrc);
-    const zones = getBranchStorageLocations(branchesById.get(nextSrc));
-    setSourceLocation(zones[0] || '');
-    if (destinationBranchId === nextSrc) {
-      const nextDst =
+    let nextDst = destinationBranchId;
+    if (transferType === 'intra_branch') {
+      nextDst = nextSrc;
+      setDestinationBranchId(nextSrc);
+    } else if (destinationBranchId === nextSrc) {
+      nextDst =
         branches.find((b) => b.branchId !== nextSrc && b.status === 'active')?.branchId || '';
       setDestinationBranchId(nextDst);
-      setDestinationLocation(getBranchStorageLocations(branchesById.get(nextDst))[0] || '');
     }
+    initLocationsForType(transferType, nextSrc, nextDst);
   };
 
   const handleDestinationBranchChange = (nextDst: string) => {
     setDestinationBranchId(nextDst);
-    const zones = getBranchStorageLocations(branchesById.get(nextDst));
-    setDestinationLocation(zones[0] || '');
+    const dstLocs = activeInventoryLocations.filter((l) => l.branchId === nextDst);
+    const firstDst = dstLocs[0] || null;
+    setDestinationLocationId(firstDst?.locationId || '');
+    setDestinationLocation(
+      firstDst?.name || getBranchStorageLocations(branchesById.get(nextDst))[0] || ''
+    );
   };
 
   const handleCreateTransfer = async (submitForApproval: boolean) => {
     if (!organization) return;
-    if (!sourceBranchId || !destinationBranchId || sourceBranchId === destinationBranchId) {
-      notify('error', 'Invalid Branches', 'Source and destination branches must be different.');
+    const effectiveDestBranch =
+      transferType === 'intra_branch' ? sourceBranchId : destinationBranchId;
+
+    if (!clientValidation.valid) {
+      notify('error', 'Validation Failed', clientValidation.errors[0]);
       return;
     }
-    if (lines.length === 0) {
-      notify('error', 'Empty Transfer', 'Add at least one item to transfer.');
+
+    const srcLocObj = sourceLocationId ? locationsById.get(sourceLocationId) : undefined;
+    const dstLocObj = destinationLocationId ? locationsById.get(destinationLocationId) : undefined;
+
+    if (userProfile && srcLocObj && !hasLocationPermission(userProfile, userRole, srcLocObj, 'transfer')) {
+      notify(
+        'error',
+        'Location Access Denied',
+        `You do not have transfer permission for "${srcLocObj.name}".`
+      );
       return;
     }
-    for (const line of lines) {
-      if (!Number.isFinite(line.requestedQuantity) || line.requestedQuantity <= 0) {
-        notify('error', 'Invalid Quantity', `Enter a positive quantity for ${line.productName}.`);
-        return;
-      }
-    }
+
     setSubmitting(true);
     try {
       await createStockTransfer({
         organizationId: organization.organizationId,
+        transferType,
         sourceBranchId,
-        destinationBranchId,
-        sourceLocation: sourceLocation.trim() || undefined,
-        destinationLocation: destinationLocation.trim() || undefined,
+        destinationBranchId: effectiveDestBranch,
+        sourceLocationId: sourceLocationId || undefined,
+        destinationLocationId: destinationLocationId || undefined,
+        sourceLocationCode: srcLocObj?.code,
+        destinationLocationCode: dstLocObj?.code,
+        sourceLocation: srcLocObj?.name || sourceLocation.trim() || undefined,
+        destinationLocation: dstLocObj?.name || destinationLocation.trim() || undefined,
         dispatchCarrier: dispatchCarrier.trim() || undefined,
-        estimatedArrival: estimatedArrival.trim() || undefined,
+        transferDate: transferDate || undefined,
+        expectedArrivalDate: expectedArrivalDate || undefined,
+        estimatedArrival: estimatedArrival.trim() || expectedArrivalDate || undefined,
         notes: notes.trim() || undefined,
+        idempotencyKey: idempotencyKey || undefined,
         submitForApproval,
         items: lines.map((line) => {
           const invBin = inventoryRecordMap.get(
@@ -323,15 +756,19 @@ export default function TransfersPage() {
             unitName: line.unitName,
             conversionFactor: line.conversionFactor,
             requestedQuantity: roundStockQty(line.requestedQuantity),
-            sourceLocation: invBin || sourceLocation.trim() || undefined,
-            destinationLocation: destinationLocation.trim() || undefined,
+            sourceLocationId: sourceLocationId || undefined,
+            destinationLocationId: destinationLocationId || undefined,
+            sourceLocation: srcLocObj?.name || invBin || sourceLocation.trim() || undefined,
+            destinationLocation: dstLocObj?.name || destinationLocation.trim() || undefined,
           };
         }),
       });
       notify(
         'success',
         submitForApproval ? 'Transfer Submitted' : 'Transfer Draft Saved',
-        'Inter-branch stock transfer with location route recorded.'
+        transferType === 'intra_branch'
+          ? 'Internal location transfer recorded.'
+          : 'Inter-branch stock transfer recorded.'
       );
       setCreateOpen(false);
     } catch (err) {
@@ -350,25 +787,49 @@ export default function TransfersPage() {
     setSelectedTransferId(trf.transferId);
     setActiveTransfer(trf);
     setReceiveMode(startReceive);
+    setDiscrepancyNotes('');
+
+    const dstBranchLocs = activeInventoryLocations.filter(
+      (l) => l.branchId === trf.destinationBranchId
+    );
+    const matchedDstLoc =
+      (trf.destinationLocationId && locationsById.get(trf.destinationLocationId)) ||
+      dstBranchLocs[0] ||
+      null;
+    setReceiveDestLocationId(matchedDstLoc?.locationId || trf.destinationLocationId || '');
     const dstZones = getBranchStorageLocations(branchesById.get(trf.destinationBranchId));
-    const defaultDestLoc = trf.destinationLocation || dstZones[0] || '';
+    const defaultDestLoc =
+      matchedDstLoc?.name || trf.destinationLocation || dstZones[0] || '';
     setReceiveDestLocation(defaultDestLoc);
+
     try {
       const items = await fetchTransferItems(trf.transferId, organization.organizationId);
       setTransferItems(items);
+      setTransferItemsByTransferId((prev) => ({ ...prev, [trf.transferId]: items }));
       setActiveTransferItemId(items[0]?.itemId || null);
       const nextInputs: Record<
         string,
-        { receivedQuantity: number; damagedQuantity: number; destinationLocation: string }
+        {
+          receivedQuantity: number;
+          damagedQuantity: number;
+          missingQuantity: number;
+          destinationLocation: string;
+        }
       > = {};
       for (const it of items) {
         const remaining = Math.max(
           0,
-          it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0)
+          roundStockQty(
+            it.requestedQuantity -
+              (it.receivedQuantity || 0) -
+              (it.damagedQuantity || 0) -
+              (it.missingQuantity || 0)
+          )
         );
         nextInputs[it.itemId] = {
           receivedQuantity: remaining,
           damagedQuantity: 0,
+          missingQuantity: 0,
           destinationLocation: it.destinationLocation || defaultDestLoc,
         };
       }
@@ -385,18 +846,29 @@ export default function TransfersPage() {
     setSelectedTransferId(trf.transferId);
     const srcZones = getBranchStorageLocations(branchesById.get(trf.sourceBranchId));
     const dstZones = getBranchStorageLocations(branchesById.get(trf.destinationBranchId));
+    const srcLabel =
+      (trf.sourceLocationId && locationsById.get(trf.sourceLocationId)?.name) ||
+      trf.sourceLocation ||
+      srcZones[0] ||
+      '';
+    const dstLabel =
+      (trf.destinationLocationId && locationsById.get(trf.destinationLocationId)?.name) ||
+      trf.destinationLocation ||
+      dstZones[0] ||
+      '';
+
     setLocationModalTransfer(trf);
     setLocationModalMode(mode);
-    setLocFormSource(trf.sourceLocation || srcZones[0] || '');
-    setLocFormDest(trf.destinationLocation || dstZones[0] || '');
+    setLocFormSource(srcLabel);
+    setLocFormDest(dstLabel);
     setLocFormTransit(
       trf.currentTransitLocation ||
         (mode === 'dispatch'
-          ? `Departed ${branchNameMap.get(trf.sourceBranchId) || trf.sourceBranchId}`
+          ? `Dispatched from ${srcLabel || branchNameMap.get(trf.sourceBranchId) || trf.sourceBranchId}`
           : '')
     );
     setLocFormCarrier(trf.dispatchCarrier || '');
-    setLocFormEta(trf.estimatedArrival || '');
+    setLocFormEta(trf.estimatedArrival || trf.expectedArrivalDate || '');
     setLocFormNotes(trf.notes || '');
   };
 
@@ -420,7 +892,7 @@ export default function TransfersPage() {
         'success',
         locationModalMode === 'dispatch' ? 'Transfer Dispatched' : 'Transit Location Updated',
         locationModalMode === 'dispatch'
-          ? `${locationModalTransfer.transferNumber} dispatched from ${locFormSource || 'origin'}.`
+          ? `${locationModalTransfer.transferNumber} dispatched and source inventory moved to in-transit.`
           : `Updated transit checkpoint for ${locationModalTransfer.transferNumber}.`
       );
       setLocationModalTransfer(null);
@@ -437,18 +909,26 @@ export default function TransfersPage() {
 
   const handleTransition = async (
     trf: StockTransfer,
-    action: 'submit' | 'approve' | 'reject' | 'cancel'
+    action: 'submit' | 'approve' | 'reject' | 'cancel',
+    rejectionReasonText?: string
   ) => {
     if (!organization) return;
+    if (action === 'reject' && !rejectionReasonText?.trim()) {
+      setRejectModalTransfer(trf);
+      setRejectReason('');
+      return;
+    }
     setSubmitting(true);
     try {
       await transitionStockTransfer({
         transferId: trf.transferId,
         organizationId: organization.organizationId,
         action,
+        rejectionReason: rejectionReasonText?.trim() || undefined,
       });
       notify('success', 'Transfer Updated', `${trf.transferNumber} action: ${action}`);
       setActiveTransfer(null);
+      setRejectModalTransfer(null);
     } catch (err) {
       notify('error', 'Transfer Failed', err instanceof Error ? err.message : 'Transition error.');
     } finally {
@@ -459,33 +939,62 @@ export default function TransfersPage() {
   const handleConfirmReceive = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!organization || !activeTransfer) return;
+
+    const dstLocObj = receiveDestLocationId
+      ? locationsById.get(receiveDestLocationId)
+      : activeTransfer.destinationLocationId
+        ? locationsById.get(activeTransfer.destinationLocationId)
+        : undefined;
+
+    if (userProfile && dstLocObj && !hasLocationPermission(userProfile, userRole, dstLocObj, 'receive')) {
+      notify(
+        'error',
+        'Location Permission Denied',
+        `You do not have permission to receive inventory into "${dstLocObj.name}".`
+      );
+      return;
+    }
+
     let totalNow = 0;
     for (const it of transferItems) {
       const remaining = Math.max(
         0,
-        roundStockQty(it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0))
+        roundStockQty(
+          it.requestedQuantity -
+            (it.receivedQuantity || 0) -
+            (it.damagedQuantity || 0) -
+            (it.missingQuantity || 0)
+        )
       );
       const rec = receiptInputs[it.itemId] || {
         receivedQuantity: 0,
         damagedQuantity: 0,
+        missingQuantity: 0,
         destinationLocation: receiveDestLocation,
       };
-      if (rec.receivedQuantity < 0 || rec.damagedQuantity < 0) {
+      if (rec.receivedQuantity < 0 || rec.damagedQuantity < 0 || rec.missingQuantity < 0) {
         notify('error', 'Invalid Quantities', 'Quantities cannot be negative.');
         return;
       }
-      if (roundStockQty(rec.receivedQuantity + rec.damagedQuantity) > roundStockQty(remaining + 0.0001)) {
+      if (
+        roundStockQty(rec.receivedQuantity + rec.damagedQuantity + rec.missingQuantity) >
+        roundStockQty(remaining + 0.0001)
+      ) {
         notify(
           'error',
           'Quantity Exceeds Remaining',
-          `${it.productName}: received + damaged cannot exceed remaining quantity (${remaining}).`
+          `${it.productName}: received + damaged + missing cannot exceed remaining quantity (${remaining}).`
         );
         return;
       }
-      totalNow += rec.receivedQuantity + rec.damagedQuantity;
+      totalNow += rec.receivedQuantity + rec.damagedQuantity + rec.missingQuantity;
     }
     if (totalNow <= 0) {
-      notify('error', 'No Quantities Entered', 'Enter a positive received or damaged quantity to confirm receipt.');
+      notify(
+        'error',
+        'No Quantities Entered',
+        'Enter at least one received, damaged, or missing quantity to confirm receipt.'
+      );
       return;
     }
 
@@ -495,18 +1004,27 @@ export default function TransfersPage() {
         transferId: activeTransfer.transferId,
         organizationId: organization.organizationId,
         action: 'receive',
-        destinationLocation: receiveDestLocation.trim() || undefined,
+        destinationLocationId: receiveDestLocationId || undefined,
+        destinationLocation: dstLocObj?.name || receiveDestLocation.trim() || undefined,
+        discrepancyNotes: discrepancyNotes.trim() || undefined,
         receipts: transferItems.map((it) => {
           const remaining = Math.max(
             0,
-            it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0)
+            roundStockQty(
+              it.requestedQuantity -
+                (it.receivedQuantity || 0) -
+                (it.damagedQuantity || 0) -
+                (it.missingQuantity || 0)
+            )
           );
           return {
             itemId: it.itemId,
             receivedQuantity: receiptInputs[it.itemId]?.receivedQuantity ?? remaining,
             damagedQuantity: receiptInputs[it.itemId]?.damagedQuantity ?? 0,
+            missingQuantity: receiptInputs[it.itemId]?.missingQuantity ?? 0,
             destinationLocation:
               receiptInputs[it.itemId]?.destinationLocation?.trim() ||
+              dstLocObj?.name ||
               receiveDestLocation.trim() ||
               undefined,
           };
@@ -514,15 +1032,49 @@ export default function TransfersPage() {
       });
       notify(
         'success',
-        'Transfer Received',
-        `Destination stock and storage bins updated for ${activeTransfer.transferNumber}.`
+        'Transfer Receipt Recorded',
+        `Destination stock updated and reconciled for ${activeTransfer.transferNumber}.`
       );
       setActiveTransfer(null);
+      setTransferItemsByTransferId((prev) => {
+        const copy = { ...prev };
+        delete copy[activeTransfer.transferId];
+        return copy;
+      });
     } catch (err) {
       notify(
         'error',
         'Receive Failed',
         err instanceof Error ? err.message : 'Unable to receive transfer.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleResolveDiscrepancy = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!organization || !discrepancyModalTransfer) return;
+    setSubmitting(true);
+    try {
+      await resolveTransferDiscrepancy({
+        transferId: discrepancyModalTransfer.transferId,
+        organizationId: organization.organizationId,
+        action: discrepancyAction,
+        notes: discrepancyResolveNotes.trim() || undefined,
+      });
+      notify(
+        'success',
+        'Discrepancy Resolved',
+        `${discrepancyModalTransfer.transferNumber} variance resolved (${discrepancyAction.replace(/_/g, ' ')}).`
+      );
+      setDiscrepancyModalTransfer(null);
+      setDiscrepancyResolveNotes('');
+    } catch (err) {
+      notify(
+        'error',
+        'Resolution Failed',
+        err instanceof Error ? err.message : 'Unable to resolve discrepancy.'
       );
     } finally {
       setSubmitting(false);
@@ -536,49 +1088,55 @@ export default function TransfersPage() {
       const items =
         loadedItems || (await fetchTransferItems(trf.transferId, organization.organizationId));
       const route = buildTransferRouteSummary(trf, branchesById);
+      const tType = resolveTransferType(trf);
+      const srcLocName = resolveSourceLocationLabel(trf);
+      const dstLocName = resolveDestinationLocationLabel(trf);
+
       setWaybillDoc({
         kind: 'report',
-        title: `Stock Transfer Waybill — ${trf.transferNumber}`,
-        subtitle: `${route.originBranchLabel} → ${route.destinationBranchLabel} · ${formatDateTime(trf.createdAt)}`,
+        title: `${tType === 'intra_branch' ? 'Internal Location Transfer' : 'Stock Transfer'} Waybill — ${trf.transferNumber}`,
+        subtitle: `${srcLocName} → ${dstLocName} · ${formatDateTime(trf.createdAt)}`,
         organizationName: organization.businessName,
         branchLabel: `${route.originBranchLabel} (${route.originAddress})`,
         summaryItems: [
           {
+            label: 'Transfer Type',
+            value: tType === 'intra_branch' ? 'Intra-Branch (Internal)' : 'Inter-Branch',
+          },
+          {
             label: 'Origin Location',
-            value: `${route.originBranchLabel} · Zone: ${route.originZone}`,
+            value: `${route.originBranchLabel} · ${srcLocName}`,
           },
           {
             label: 'Destination Location',
-            value: `${route.destinationBranchLabel} · Put-Away: ${route.destinationZone}`,
-          },
-          {
-            label: 'Transit Checkpoint',
-            value: route.transitCheckpoint,
+            value: `${route.destinationBranchLabel} · ${dstLocName}`,
           },
           {
             label: 'Carrier / ETA',
-            value: `${route.carrier} · ETA: ${route.eta}`,
+            value: `${route.carrier} · ETA: ${trf.expectedArrivalDate || route.eta}`,
           },
         ],
         tableData: {
           filename: `transfer_waybill_${trf.transferNumber}`,
           headers: [
             'Product',
-            'Pick Bin (Origin)',
-            'Put-Away Bin (Dest)',
+            'Origin Location',
+            'Destination Location',
             'Requested',
             'Received',
             'Damaged',
+            'Missing',
           ],
           rows: items.map((it) => [
             it.productName,
-            it.sourceLocation || route.originZone,
-            it.destinationLocation || route.destinationZone,
+            it.sourceLocation || srcLocName,
+            it.destinationLocation || dstLocName,
             `${it.requestedQuantity} ${it.unitCode || ''}`.trim(),
             `${it.receivedQuantity} ${it.unitCode || ''}`.trim(),
             `${it.damagedQuantity} ${it.unitCode || ''}`.trim(),
+            `${it.missingQuantity || 0} ${it.unitCode || ''}`.trim(),
           ]),
-          footerNote: `Origin Address: ${route.originAddress} | Destination Address: ${route.destinationAddress}${trf.notes ? ` | Notes: ${trf.notes}` : ''}`,
+          footerNote: `Origin: ${route.originAddress} | Destination: ${route.destinationAddress}${trf.notes ? ` | Notes: ${trf.notes}` : ''}`,
         },
       });
       setWaybillOpen(true);
@@ -596,6 +1154,7 @@ export default function TransfersPage() {
   ): 'success' | 'blue' | 'warning' | 'danger' | 'neutral' => {
     switch (status) {
       case 'received':
+      case 'completed':
         return 'success';
       case 'dispatched':
       case 'in_transit':
@@ -617,31 +1176,56 @@ export default function TransfersPage() {
     [activeTransfer, branchesById]
   );
 
+  const tabItems: Array<{ id: TransfersViewTab; label: string; count?: number }> = [
+    { id: 'all', label: 'All Transfers', count: transferStats.total },
+    { id: 'intra_branch', label: 'Intra-Branch (Internal)', count: transferStats.intraCount },
+    {
+      id: 'inter_branch',
+      label: 'Inter-Branch',
+      count: transferStats.total - transferStats.intraCount,
+    },
+    { id: 'pending_approval', label: 'Pending Approval' },
+    { id: 'in_transit', label: 'Stock In Transit', count: transferStats.inTransit },
+    { id: 'discrepancies', label: 'Discrepancies', count: transferStats.discrepancies },
+    { id: 'completed', label: 'Completed', count: transferStats.completed },
+  ];
+
   return (
     <div className="space-y-4">
       <PageHeader
-        breadcrumb="Multi-Branch / Logistics"
-        title="Inter-Branch Stock Transfers"
-        subtitle="Track pick-up zones, live transit checkpoints, carriers, and destination put-away bins across branches."
+        breadcrumb="Inventory & Logistics"
+        title="Stock Transfers & In-Transit Tracking"
+        subtitle="Move stock cleanly between warehouses inside a branch or across branches with atomic inventory & in-transit accounting."
         icon={<ArrowLeftRight className="w-5 h-5" />}
         actions={
           canTransfer ? (
-            <button
-              type="button"
-              onClick={openCreateModal}
-              disabled={branches.length < 2 || activeProducts.length === 0}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              New Stock Transfer
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => openCreateModal('intra_branch')}
+                disabled={!canCreateAnyTransfer || activeProducts.length === 0}
+                className="api-pill-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap shrink-0 disabled:opacity-50"
+              >
+                <Warehouse className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+                Internal Location Transfer
+              </button>
+              <button
+                type="button"
+                onClick={() => openCreateModal()}
+                disabled={!canCreateAnyTransfer || activeProducts.length === 0}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                New Stock Transfer
+              </button>
+            </div>
           ) : undefined
         }
       />
 
-      {branches.length < 2 && (
+      {!canCreateAnyTransfer && (
         <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/70 rounded-xl p-3.5 text-xs text-amber-800 dark:text-amber-300">
-          Register at least two active branches in Administration &rarr; Branches to create inter-branch stock transfers.
+          Add at least two active locations within a branch (via Inventory &rarr; Warehouses &amp; Locations) or two active branches to create stock transfers.
         </div>
       )}
 
@@ -651,59 +1235,106 @@ export default function TransfersPage() {
           value={transferStats.total}
           icon={<ArrowLeftRight className="w-4 h-4" />}
           iconTone="navy"
-          subtitle="All recorded transfer routes"
+          subtitle={`${transferStats.intraCount} internal · ${transferStats.total - transferStats.intraCount} inter-branch`}
         />
         <KpiCard
           title="Pending / Staged"
           value={transferStats.awaitingDispatch}
           icon={<Send className="w-4 h-4" />}
           iconTone="warning"
-          subtitle="Draft, approval, or staged"
+          subtitle="Draft, awaiting approval, or staged"
         />
         <KpiCard
           title="In Transit"
           value={transferStats.inTransit}
           icon={<Truck className="w-4 h-4" />}
           iconTone="blue"
-          subtitle="Active dispatches & partial"
+          subtitle={`${transferStats.discrepancies} with open discrepancies`}
         />
         <KpiCard
           title="Completed Receipts"
           value={transferStats.completed}
           icon={<PackageCheck className="w-4 h-4" />}
           iconTone="success"
-          subtitle="Verified into destination bin"
+          subtitle="Verified into destination location"
         />
+      </div>
+
+      {/* View Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-2">
+        {tabItems.map((tab) => {
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
+                active
+                  ? 'bg-[#2563EB] text-white shadow-xs'
+                  : 'bg-[#F5F7FB] dark:bg-[#0B1320] text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono ${
+                    active
+                      ? 'bg-white/20 text-white'
+                      : 'bg-slate-200/80 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
       </div>
 
       {/* Location & Route Filter Toolbar */}
       <div className="api-glass-card p-3.5 space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2">
-          <div className="lg:col-span-5 relative">
+          <div className="lg:col-span-4 relative">
             <Search className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search transfer #, branch, city, zone/bin, checkpoint, carrier..."
+              placeholder="Search transfer #, product, location, carrier..."
               className="w-full pl-8 pr-3 py-2 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#172033]"
             />
           </div>
 
-          <div className="lg:col-span-3">
+          <div className="lg:col-span-2">
             <select
               value={branchFilter}
               onChange={(e) => {
                 setBranchFilter(e.target.value);
+                setLocationFilter('all');
                 if (e.target.value === 'all') setDirectionFilter('all');
               }}
               className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             >
-              <option value="all">All Branch Locations</option>
+              <option value="all">All Branches</option>
               {branches.map((b) => (
                 <option key={b.branchId} value={b.branchId}>
                   {b.branchCode} · {b.branchName}
-                  {b.city ? ` (${b.city})` : ''}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <select
+              value={locationFilter}
+              onChange={(e) => setLocationFilter(e.target.value)}
+              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            >
+              <option value="all">All Warehouses / Locations</option>
+              {filterLocationOptions.map((loc) => (
+                <option key={loc.locationId} value={loc.locationId}>
+                  {loc.code} · {loc.name}
                 </option>
               ))}
             </select>
@@ -732,10 +1363,11 @@ export default function TransfersPage() {
               <option value="draft">Draft</option>
               <option value="pending_approval">Pending Approval</option>
               <option value="approved">Approved</option>
-              <option value="dispatched">Dispatched (In Transit)</option>
               <option value="in_transit">In Transit</option>
+              <option value="dispatched">Dispatched</option>
               <option value="partially_received">Partially Received</option>
               <option value="received">Received</option>
+              <option value="completed">Completed</option>
               <option value="rejected">Rejected</option>
               <option value="cancelled">Cancelled</option>
             </select>
@@ -744,9 +1376,23 @@ export default function TransfersPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-400">
           <span>
-            Showing <strong className="font-mono text-[#172033] dark:text-slate-200">{filteredTransfers.length}</strong>{' '}
-            of <strong className="font-mono text-[#172033] dark:text-slate-200">{stockTransfers.length}</strong>{' '}
-            transfer route(s)
+            {activeTab === 'in_transit' ? (
+              <>
+                Showing <strong className="font-mono text-[#172033] dark:text-slate-200">{inTransitRows.length}</strong>{' '}
+                product line(s) currently in transit
+              </>
+            ) : activeTab === 'discrepancies' ? (
+              <>
+                Showing <strong className="font-mono text-[#172033] dark:text-slate-200">{discrepancyTransfers.length}</strong>{' '}
+                transfer(s) with open variances
+              </>
+            ) : (
+              <>
+                Showing <strong className="font-mono text-[#172033] dark:text-slate-200">{filteredTransfers.length}</strong>{' '}
+                of <strong className="font-mono text-[#172033] dark:text-slate-200">{stockTransfers.length}</strong>{' '}
+                transfer(s)
+              </>
+            )}
           </span>
           {hasActiveFilters && (
             <button
@@ -761,210 +1407,469 @@ export default function TransfersPage() {
         </div>
       </div>
 
-      {/* Transfers Table */}
-      <div className="api-glass-card overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
-                <th className="py-3 px-4">Transfer #</th>
-                <th className="py-3 px-4">Origin Location</th>
-                <th className="py-3 px-4">Transit &amp; Carrier</th>
-                <th className="py-3 px-4">Destination Location</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-sm">
-              {filteredTransfers.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-500 dark:text-slate-400">
-                    <ArrowLeftRight className="w-8 h-8 mx-auto text-[#0D9488] dark:text-teal-400 mb-2" />
-                    No stock transfers match the selected location filters.
-                  </td>
+      {/* Stock In Transit View */}
+      {activeTab === 'in_transit' ? (
+        <div className="api-glass-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <th className="py-3 px-4">Transfer # &amp; Type</th>
+                  <th className="py-3 px-4">Product</th>
+                  <th className="py-3 px-4">Source &rarr; Destination</th>
+                  <th className="py-3 px-4 text-right">Dispatched</th>
+                  <th className="py-3 px-4 text-right">Received</th>
+                  <th className="py-3 px-4 text-right">In Transit</th>
+                  <th className="py-3 px-4">ETA &amp; Status</th>
+                  <th className="py-3 px-4 text-right">Action</th>
                 </tr>
-              ) : (
-                paginatedTransfers.map((trf) => {
-                  const route = buildTransferRouteSummary(trf, branchesById);
-                  const isRowActive =
-                    activeTransfer?.transferId === trf.transferId ||
-                    locationModalTransfer?.transferId === trf.transferId ||
-                    selectedTransferId === trf.transferId;
-                  return (
-                    <tr
-                      key={trf.transferId}
-                      data-active={isRowActive ? 'true' : undefined}
-                      aria-selected={isRowActive}
-                      onClick={() => setSelectedTransferId(trf.transferId)}
-                      className="cursor-pointer transition-colors align-top"
-                    >
-                      <td className="py-3 px-4">
-                        <p className="font-mono font-semibold text-[#172033] dark:text-slate-100">
-                          {trf.transferNumber}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                          {formatDateTime(trf.createdAt)}
-                        </p>
-                        {trf.notes && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[180px] mt-0.5">
-                            {trf.notes}
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-xs">
+                {loadingTransitItems && inTransitRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-12 text-center text-slate-500 dark:text-slate-400">
+                      Loading in-transit inventory ledger...
+                    </td>
+                  </tr>
+                ) : inTransitRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-12 text-center text-slate-500 dark:text-slate-400">
+                      <Truck className="w-8 h-8 mx-auto text-[#2563EB] dark:text-blue-400 mb-2" />
+                      No stock is currently in transit for the selected filters.
+                    </td>
+                  </tr>
+                ) : (
+                  inTransitRows.map((row) => {
+                    const trf = stockTransfers.find((t) => t.transferId === row.transferId);
+                    return (
+                      <tr key={`${row.transferId}_${row.productId}`} className="align-middle">
+                        <td className="py-3 px-4">
+                          <p className="font-mono font-semibold text-[#172033] dark:text-slate-100">
+                            {row.transferNumber}
                           </p>
-                        )}
-                      </td>
-
-                      <td className="py-3 px-4">
-                        <p className="text-xs font-semibold text-[#172033] dark:text-slate-100">
-                          {route.originBranchLabel}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
-                          {route.originAddress}
-                        </p>
-                        <p className="text-[11px] text-slate-700 dark:text-slate-300 mt-0.5">
-                          Pick Zone: <span className="font-medium">{route.originZone}</span>
-                        </p>
-                      </td>
-
-                      <td className="py-3 px-4 max-w-[240px]">
-                        <p className="text-xs font-medium text-slate-800 dark:text-slate-200 flex items-start gap-1">
-                          <MapPin className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
-                          <span>{route.transitCheckpoint}</span>
-                        </p>
-                        {(trf.dispatchCarrier || trf.estimatedArrival) && (
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
-                            {trf.dispatchCarrier ? `Carrier: ${trf.dispatchCarrier}` : ''}
-                            {trf.dispatchCarrier && trf.estimatedArrival ? ' · ' : ''}
-                            {trf.estimatedArrival ? `ETA: ${trf.estimatedArrival}` : ''}
+                          <StatusBadge
+                            tone={row.transferType === 'intra_branch' ? 'teal' : 'blue'}
+                            className="mt-1"
+                          >
+                            {row.transferType === 'intra_branch' ? 'Internal' : 'Inter-Branch'}
+                          </StatusBadge>
+                        </td>
+                        <td className="py-3 px-4 font-semibold text-[#172033] dark:text-slate-100">
+                          {row.productName}
+                        </td>
+                        <td className="py-3 px-4">
+                          <p className="text-slate-700 dark:text-slate-200 font-medium">
+                            {row.sourceLocationName} &rarr; {row.destinationLocationName}
                           </p>
-                        )}
-                      </td>
-
-                      <td className="py-3 px-4">
-                        <p className="text-xs font-semibold text-[#172033] dark:text-slate-100">
-                          {route.destinationBranchLabel}
-                        </p>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[200px]">
-                          {route.destinationAddress}
-                        </p>
-                        <p className="text-[11px] text-slate-700 dark:text-slate-300 mt-0.5">
-                          Put-Away: <span className="font-medium">{route.destinationZone}</span>
-                        </p>
-                      </td>
-
-                      <td className="py-3 px-4">
-                        <StatusBadge tone={statusBadgeTone(trf.status)} className="capitalize">
-                          {trf.status.replace('_', ' ')}
-                        </StatusBadge>
-                      </td>
-
-                      <td className="py-3 px-4 text-right">
-                        <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {row.branchName}
+                          </p>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-slate-700 dark:text-slate-300">
+                          {row.dispatchedEnteredQty} {row.unitCode}
+                          <span className="block text-[10px] text-slate-500">
+                            ({row.dispatchedBaseQty} base)
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono text-emerald-700 dark:text-emerald-400">
+                          {row.receivedBaseQty}
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono font-bold text-[#2563EB] dark:text-blue-400">
+                          {row.inTransitBaseQty}
+                          {(row.damagedQty > 0 || row.missingQty > 0) && (
+                            <span className="block text-[10px] text-amber-600 dark:text-amber-400 font-normal">
+                              dmg {row.damagedQty} / miss {row.missingQty}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <StatusBadge tone={statusBadgeTone(row.status)} className="capitalize">
+                            {row.status.replace('_', ' ')}
+                          </StatusBadge>
+                          {row.expectedArrivalDate && (
+                            <p className="text-[11px] text-slate-500 font-mono mt-1">
+                              ETA: {row.expectedArrivalDate}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          {trf && canTransfer && canAccessBranch(trf.destinationBranchId) && (
+                            <button
+                              type="button"
+                              onClick={() => void openInspectModal(trf, true)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
+                            >
+                              <PackageCheck className="w-3.5 h-3.5" />
+                              Receive
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : activeTab === 'discrepancies' ? (
+        /* Open Discrepancies View */
+        <div className="api-glass-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <th className="py-3 px-4">Transfer #</th>
+                  <th className="py-3 px-4">Route</th>
+                  <th className="py-3 px-4">Discrepancy Notes</th>
+                  <th className="py-3 px-4">Item Variances</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-xs">
+                {discrepancyTransfers.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-12 text-center text-slate-500 dark:text-slate-400">
+                      <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-600 dark:text-emerald-400 mb-2" />
+                      All transfers are reconciled with no open stock discrepancies.
+                    </td>
+                  </tr>
+                ) : (
+                  discrepancyTransfers.map((trf) => {
+                    const items = transferItemsByTransferId[trf.transferId] || [];
+                    const variances = items.filter(
+                      (it) =>
+                        (it.damagedQuantity || 0) > 0 ||
+                        (it.missingQuantity || 0) > 0 ||
+                        it.requestedQuantity - (it.receivedQuantity || 0) > 0.0001
+                    );
+                    return (
+                      <tr key={trf.transferId} className="align-top">
+                        <td className="py-3 px-4">
+                          <p className="font-mono font-semibold text-[#172033] dark:text-slate-100">
+                            {trf.transferNumber}
+                          </p>
+                          <p className="text-[11px] text-slate-500 font-mono">
+                            {formatDateTime(trf.createdAt)}
+                          </p>
+                        </td>
+                        <td className="py-3 px-4">
+                          <p className="font-semibold text-[#172033] dark:text-slate-100">
+                            {resolveSourceLocationLabel(trf)} &rarr;{' '}
+                            {resolveDestinationLocationLabel(trf)}
+                          </p>
+                          <p className="text-[11px] text-slate-500">
+                            {branchNameMap.get(trf.sourceBranchId)}
+                            {trf.sourceBranchId !== trf.destinationBranchId
+                              ? ` → ${branchNameMap.get(trf.destinationBranchId)}`
+                              : ' (Intra-Branch)'}
+                          </p>
+                        </td>
+                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300 max-w-xs">
+                          {trf.discrepancyNotes || trf.notes || 'Short / damaged delivery reported'}
+                        </td>
+                        <td className="py-3 px-4">
+                          {variances.length === 0 ? (
+                            <span className="text-slate-400">Open transfer inspect to view</span>
+                          ) : (
+                            <ul className="space-y-0.5">
+                              {variances.map((it) => (
+                                <li key={it.itemId} className="font-mono text-[11px]">
+                                  {it.productName}: req {it.requestedQuantity}, rec{' '}
+                                  {it.receivedQuantity}
+                                  {it.damagedQuantity ? `, dmg ${it.damagedQuantity}` : ''}
+                                  {it.missingQuantity ? `, miss ${it.missingQuantity}` : ''}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <StatusBadge tone="warning" className="capitalize">
+                            {trf.status.replace('_', ' ')}
+                          </StatusBadge>
+                        </td>
+                        <td className="py-3 px-4 text-right space-x-1.5">
                           <button
                             type="button"
                             onClick={() => void openInspectModal(trf, false)}
-                            className="api-pill-btn p-1.5"
-                            title="Inspect transfer items & route"
+                            className="api-pill-btn px-2.5 py-1 text-xs font-semibold"
                           >
-                            <Eye className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                            Inspect
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleOpenWaybill(trf)}
-                            className="api-pill-btn p-1.5"
-                            title="Print transfer waybill / manifest"
-                          >
-                            <Printer className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
-                          </button>
-                          {trf.status === 'draft' && canTransfer && (
+                          {(canApprove || canTransfer) && (
                             <button
                               type="button"
-                              disabled={submitting}
-                              onClick={() => void handleTransition(trf, 'submit')}
-                              className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 whitespace-nowrap"
+                              onClick={() => {
+                                setDiscrepancyModalTransfer(trf);
+                                setDiscrepancyAction('accept_variance');
+                                setDiscrepancyResolveNotes('');
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
                             >
-                              Submit
+                              <AlertTriangle className="w-3 h-3" />
+                              Resolve Variance
                             </button>
                           )}
-                          {trf.status === 'pending_approval' && canApprove && (
-                            <>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        /* Transfers Table */
+        <div className="api-glass-card overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+                  <th className="py-3 px-4">Transfer # &amp; Type</th>
+                  <th className="py-3 px-4">Origin Location</th>
+                  <th className="py-3 px-4">Transit &amp; Carrier</th>
+                  <th className="py-3 px-4">Destination Location</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-sm">
+                {filteredTransfers.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-12 text-center text-slate-500 dark:text-slate-400">
+                      <ArrowLeftRight className="w-8 h-8 mx-auto text-[#0D9488] dark:text-teal-400 mb-2" />
+                      No stock transfers match the selected filters.
+                    </td>
+                  </tr>
+                ) : (
+                  paginatedTransfers.map((trf) => {
+                    const route = buildTransferRouteSummary(trf, branchesById);
+                    const tType = resolveTransferType(trf);
+                    const srcLocLabel = resolveSourceLocationLabel(trf);
+                    const dstLocLabel = resolveDestinationLocationLabel(trf);
+                    const isRowActive =
+                      activeTransfer?.transferId === trf.transferId ||
+                      locationModalTransfer?.transferId === trf.transferId ||
+                      selectedTransferId === trf.transferId;
+                    return (
+                      <tr
+                        key={trf.transferId}
+                        data-active={isRowActive ? 'true' : undefined}
+                        aria-selected={isRowActive}
+                        onClick={() => setSelectedTransferId(trf.transferId)}
+                        className="cursor-pointer transition-colors align-top"
+                      >
+                        <td className="py-3 px-4">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p className="font-mono font-semibold text-[#172033] dark:text-slate-100">
+                              {trf.transferNumber}
+                            </p>
+                            <StatusBadge tone={tType === 'intra_branch' ? 'teal' : 'blue'}>
+                              {tType === 'intra_branch' ? 'Internal' : 'Inter-Branch'}
+                            </StatusBadge>
+                          </div>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono mt-0.5">
+                            {trf.transferDate || formatDateTime(trf.createdAt)}
+                          </p>
+                          {trf.rejectionReason && trf.status === 'rejected' && (
+                            <p className="text-[11px] text-rose-600 dark:text-rose-400 truncate max-w-[200px] mt-0.5">
+                              Rejected: {trf.rejectionReason}
+                            </p>
+                          )}
+                          {trf.notes && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[180px] mt-0.5">
+                              {trf.notes}
+                            </p>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4">
+                          <p className="text-xs font-semibold text-[#172033] dark:text-slate-100">
+                            {srcLocLabel}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {route.originBranchLabel}
+                          </p>
+                        </td>
+
+                        <td className="py-3 px-4 max-w-[240px]">
+                          <p className="text-xs font-medium text-slate-800 dark:text-slate-200 flex items-start gap-1">
+                            <MapPin className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
+                            <span>{route.transitCheckpoint}</span>
+                          </p>
+                          {(trf.dispatchCarrier || trf.expectedArrivalDate || trf.estimatedArrival) && (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
+                              {trf.dispatchCarrier ? `Carrier: ${trf.dispatchCarrier}` : ''}
+                              {trf.dispatchCarrier && (trf.expectedArrivalDate || trf.estimatedArrival)
+                                ? ' · '
+                                : ''}
+                              {trf.expectedArrivalDate || trf.estimatedArrival
+                                ? `ETA: ${trf.expectedArrivalDate || trf.estimatedArrival}`
+                                : ''}
+                            </p>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4">
+                          <p className="text-xs font-semibold text-[#172033] dark:text-slate-100">
+                            {dstLocLabel}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            {route.destinationBranchLabel}
+                          </p>
+                        </td>
+
+                        <td className="py-3 px-4">
+                          <StatusBadge tone={statusBadgeTone(trf.status)} className="capitalize">
+                            {trf.status.replace('_', ' ')}
+                          </StatusBadge>
+                          {trf.discrepancyStatus === 'open' && (
+                            <span className="block mt-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                              Open Variance
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4 text-right">
+                          <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void openInspectModal(trf, false);
+                              }}
+                              className="api-pill-btn p-1.5"
+                              title="Inspect transfer items & route"
+                            >
+                              <Eye className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleOpenWaybill(trf);
+                              }}
+                              className="api-pill-btn p-1.5"
+                              title="Print transfer waybill / manifest"
+                            >
+                              <Printer className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                            </button>
+                            {trf.status === 'draft' && canTransfer && (
                               <button
                                 type="button"
                                 disabled={submitting}
-                                onClick={() => void handleTransition(trf, 'approve')}
-                                className="p-1.5 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white hover:from-emerald-700 hover:to-teal-700 shadow-sm shadow-emerald-600/20"
-                                title="Approve"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleTransition(trf, 'submit');
+                                }}
+                                className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 whitespace-nowrap"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5 enterprise-swing" />
+                                Submit
                               </button>
-                              <button
-                                type="button"
-                                disabled={submitting}
-                                onClick={() => void handleTransition(trf, 'reject')}
-                                className="p-1.5 rounded-xl bg-gradient-to-br from-rose-600 to-red-600 text-white hover:from-rose-700 hover:to-red-700 shadow-sm shadow-rose-600/20"
-                                title="Reject"
-                              >
-                                <XCircle className="w-3.5 h-3.5 enterprise-swing" />
-                              </button>
-                            </>
-                          )}
-                          {trf.status === 'approved' && canTransfer && canAccessBranch(trf.sourceBranchId) && (
-                            <button
-                              type="button"
-                              disabled={submitting}
-                              onClick={() => openLocationModal(trf, 'dispatch')}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 whitespace-nowrap"
-                            >
-                              <Send className="w-3 h-3 enterprise-swing" />
-                              Dispatch
-                            </button>
-                          )}
-                          {(trf.status === 'dispatched' ||
-                            trf.status === 'in_transit' ||
-                            trf.status === 'partially_received') &&
-                            canTransfer && (
+                            )}
+                            {trf.status === 'pending_approval' && canApprove && (
                               <>
                                 <button
                                   type="button"
                                   disabled={submitting}
-                                  onClick={() => openLocationModal(trf, 'update_location')}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-sky-200 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-xs font-semibold whitespace-nowrap"
-                                  title="Update live transit checkpoint & carrier"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleTransition(trf, 'approve');
+                                  }}
+                                  className="p-1.5 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white hover:from-emerald-700 hover:to-teal-700 shadow-sm shadow-emerald-600/20"
+                                  title="Approve"
                                 >
-                                  <Navigation className="w-3 h-3 text-sky-600 dark:text-sky-400 enterprise-swing" />
-                                  Track
+                                  <CheckCircle2 className="w-3.5 h-3.5 enterprise-swing" />
                                 </button>
-                                {canAccessBranch(trf.destinationBranchId) && (
-                                  <button
-                                    type="button"
-                                    onClick={() => void openInspectModal(trf, true)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 whitespace-nowrap"
-                                  >
-                                    <PackageCheck className="w-3.5 h-3.5 enterprise-swing" />
-                                    Receive
-                                  </button>
-                                )}
+                                <button
+                                  type="button"
+                                  disabled={submitting}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setRejectModalTransfer(trf);
+                                    setRejectReason('');
+                                  }}
+                                  className="p-1.5 rounded-xl bg-gradient-to-br from-rose-600 to-red-600 text-white hover:from-rose-700 hover:to-red-700 shadow-sm shadow-rose-600/20"
+                                  title="Reject"
+                                >
+                                  <XCircle className="w-3.5 h-3.5 enterprise-swing" />
+                                </button>
                               </>
                             )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+                            {trf.status === 'approved' &&
+                              canTransfer &&
+                              canAccessBranch(trf.sourceBranchId) && (
+                                <button
+                                  type="button"
+                                  disabled={submitting}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    openLocationModal(trf, 'dispatch');
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 whitespace-nowrap"
+                                >
+                                  <Send className="w-3 h-3 enterprise-swing" />
+                                  Dispatch
+                                </button>
+                              )}
+                            {(trf.status === 'dispatched' ||
+                              trf.status === 'in_transit' ||
+                              trf.status === 'partially_received') &&
+                              canTransfer && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={submitting}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      openLocationModal(trf, 'update_location');
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-sky-200 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-xs font-semibold whitespace-nowrap"
+                                    title="Update live transit checkpoint & carrier"
+                                  >
+                                    <Navigation className="w-3 h-3 text-sky-600 dark:text-sky-400 enterprise-swing" />
+                                    Track
+                                  </button>
+                                  {canAccessBranch(trf.destinationBranchId) && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        void openInspectModal(trf, true);
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 whitespace-nowrap"
+                                    >
+                                      <PackageCheck className="w-3.5 h-3.5 enterprise-swing" />
+                                      Receive
+                                    </button>
+                                  )}
+                                </>
+                              )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+          <TablePagination
+            page={page}
+            pageSize={pageSize}
+            totalItems={filteredTransfers.length}
+            onPageChange={setPage}
+          />
         </div>
-        <TablePagination
-          page={page}
-          pageSize={pageSize}
-          totalItems={filteredTransfers.length}
-          onPageChange={setPage}
-        />
-      </div>
+      )}
 
       {/* Create Transfer Modal */}
       {createOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
+          <div className="api-glass-card rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto my-auto">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3.5 mb-4">
               <div className="flex items-center gap-2.5">
                 <span className="api-medallion w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
@@ -972,10 +1877,14 @@ export default function TransfersPage() {
                 </span>
                 <div>
                   <h3 className="text-base font-bold text-[#172033] dark:text-white">
-                    Create Inter-Branch Stock Transfer
+                    {transferType === 'intra_branch'
+                      ? 'Create Internal Location Transfer (Intra-Branch)'
+                      : 'Create Inter-Branch Stock Transfer'}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Specify origin pick-up zone, destination put-away bin, and dispatch logistics.
+                    {transferType === 'intra_branch'
+                      ? 'Move inventory between warehouses, cold rooms, or retail stores inside the same branch.'
+                      : 'Transfer stock from a location in one branch to a receiving location in another branch.'}
                   </p>
                 </div>
               </div>
@@ -988,15 +1897,55 @@ export default function TransfersPage() {
               </button>
             </div>
 
+            {/* Transfer Type Switcher */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
+              <button
+                type="button"
+                onClick={() => handleTransferTypeChange('intra_branch')}
+                className={`p-3 rounded-xl border text-left transition-all ${
+                  transferType === 'intra_branch'
+                    ? 'border-[#0D9488] bg-teal-50/70 dark:bg-teal-950/30 ring-1 ring-[#0D9488]'
+                    : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
+                }`}
+              >
+                <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-white">
+                  <Warehouse className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
+                  Intra-Branch (Internal Location Transfer)
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                  Same branch &mdash; e.g., Main Warehouse &rarr; Retail Store or Cold Room.
+                </p>
+              </button>
+
+              <button
+                type="button"
+                disabled={branches.filter((b) => b.status === 'active').length < 2}
+                onClick={() => handleTransferTypeChange('inter_branch')}
+                className={`p-3 rounded-xl border text-left transition-all disabled:opacity-50 ${
+                  transferType === 'inter_branch'
+                    ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/30 ring-1 ring-[#2563EB]'
+                    : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
+                }`}
+              >
+                <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-white">
+                  <Building2 className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
+                  Inter-Branch Transfer
+                </div>
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
+                  Between two distinct branches &mdash; tracked via warehouse &amp; transit checkpoints.
+                </p>
+              </button>
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
               {/* Origin Card */}
               <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 bg-[#F5F7FB] dark:bg-[#0B1320] space-y-2.5">
                 <p className="text-xs font-semibold text-[#172033] dark:text-slate-200">
-                  Origin (Source Location)
+                  Origin (Source Branch &amp; Location)
                 </p>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Source Branch *
+                    {transferType === 'intra_branch' ? 'Branch *' : 'Source Branch *'}
                   </label>
                   <select
                     value={sourceBranchId}
@@ -1009,145 +1958,212 @@ export default function TransfersPage() {
                       </option>
                     ))}
                   </select>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                    {formatBranchAddressSummary(sourceBranchObj) || 'Branch address not configured'}
-                  </p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Pick-Up Storage Zone / Bin
+                    Source Warehouse / Location *
                   </label>
-                  <input
-                    type="text"
-                    list="create-source-zones"
-                    maxLength={120}
-                    value={sourceLocation}
-                    onChange={(e) => setSourceLocation(e.target.value)}
-                    placeholder="e.g., Main Warehouse · Bay 2"
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB]"
-                  />
-                  <datalist id="create-source-zones">
-                    {sourceStorageZones.map((zone) => (
-                      <option key={zone} value={zone} />
-                    ))}
-                  </datalist>
+                  <select
+                    value={sourceLocationId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setSourceLocationId(nextId);
+                      const locObj = locationsById.get(nextId);
+                      setSourceLocation(locObj?.name || '');
+                      if (transferType === 'intra_branch' && destinationLocationId === nextId) {
+                        const alt = activeSourceLocations.find((l) => l.locationId !== nextId);
+                        setDestinationLocationId(alt?.locationId || '');
+                        setDestinationLocation(alt?.name || '');
+                      }
+                    }}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  >
+                    {activeSourceLocations.length === 0 ? (
+                      <option value="">No active locations in this branch</option>
+                    ) : (
+                      activeSourceLocations.map((loc) => (
+                        <option key={loc.locationId} value={loc.locationId}>
+                          {loc.code} — {loc.name} ({loc.locationType.replace(/_/g, ' ')})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    {formatBranchAddressSummary(sourceBranchObj) || 'Branch address not configured'}
+                  </p>
                 </div>
               </div>
 
               {/* Destination Card */}
               <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 bg-[#F5F7FB] dark:bg-[#0B1320] space-y-2.5">
                 <p className="text-xs font-semibold text-[#172033] dark:text-slate-200">
-                  Destination (Receiving Location)
+                  Destination (Receiving Branch &amp; Location)
                 </p>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Destination Branch *
                   </label>
                   <select
-                    value={destinationBranchId}
+                    value={transferType === 'intra_branch' ? sourceBranchId : destinationBranchId}
+                    disabled={transferType === 'intra_branch'}
                     onChange={(e) => handleDestinationBranchChange(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 disabled:opacity-65 focus:outline-none focus:border-[#2563EB]"
                   >
-                    {branches
-                      .filter((b) => b.branchId !== sourceBranchId && b.status === 'active')
-                      .map((b) => (
-                        <option key={b.branchId} value={b.branchId}>
-                          {b.branchCode} — {b.branchName}
-                        </option>
-                      ))}
+                    {(transferType === 'intra_branch'
+                      ? branches.filter((b) => b.branchId === sourceBranchId)
+                      : branches.filter((b) => b.branchId !== sourceBranchId && b.status === 'active')
+                    ).map((b) => (
+                      <option key={b.branchId} value={b.branchId}>
+                        {b.branchCode} — {b.branchName}
+                      </option>
+                    ))}
                   </select>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                    {formatBranchAddressSummary(destinationBranchObj) ||
-                      'Branch address not configured'}
-                  </p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Target Put-Away Zone / Bin
+                    Destination Warehouse / Location *
                   </label>
-                  <input
-                    type="text"
-                    list="create-dest-zones"
-                    maxLength={120}
-                    value={destinationLocation}
-                    onChange={(e) => setDestinationLocation(e.target.value)}
-                    placeholder="e.g., Receiving Dock · Aisle B1"
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB]"
-                  />
-                  <datalist id="create-dest-zones">
-                    {destinationStorageZones.map((zone) => (
-                      <option key={zone} value={zone} />
-                    ))}
-                  </datalist>
+                  <select
+                    value={destinationLocationId}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      setDestinationLocationId(nextId);
+                      setDestinationLocation(locationsById.get(nextId)?.name || '');
+                    }}
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  >
+                    {activeDestinationLocations.length === 0 ? (
+                      <option value="">No eligible destination location</option>
+                    ) : (
+                      activeDestinationLocations.map((loc) => (
+                        <option key={loc.locationId} value={loc.locationId}>
+                          {loc.code} — {loc.name} ({loc.locationType.replace(/_/g, ' ')})
+                        </option>
+                      ))
+                    )}
+                  </select>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    {transferType === 'intra_branch'
+                      ? 'Same-branch transfer (source and destination cannot match)'
+                      : formatBranchAddressSummary(destinationBranchObj) ||
+                        'Branch address not configured'}
+                  </p>
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Carrier / Driver / Vehicle
+                  Transfer Date
+                </label>
+                <input
+                  type="date"
+                  value={transferDate}
+                  onChange={(e) => setTransferDate(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Expected Arrival Date
+                </label>
+                <input
+                  type="date"
+                  value={expectedArrivalDate}
+                  onChange={(e) => setExpectedArrivalDate(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Carrier / Handler
                 </label>
                 <input
                   type="text"
                   maxLength={120}
                   value={dispatchCarrier}
                   onChange={(e) => setDispatchCarrier(e.target.value)}
-                  placeholder="e.g., Internal Van #2 · Kojo"
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                  placeholder="e.g., Forklift / Van #2"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Estimated Arrival (ETA)
+                  Notes / Reason *
                 </label>
-                <input
-                  type="text"
-                  maxLength={64}
-                  value={estimatedArrival}
-                  onChange={(e) => setEstimatedArrival(e.target.value)}
-                  placeholder="e.g., Today 16:30"
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Notes</label>
                 <input
                   type="text"
                   maxLength={400}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Replenishment reason or manifest ref"
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                  placeholder="Replenishment or shelf restock"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
 
+            {!clientValidation.valid && (
+              <div className="mb-4 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/30 p-3 text-xs text-rose-800 dark:text-rose-300 space-y-1">
+                <div className="font-semibold flex items-center gap-1.5">
+                  <ShieldAlert className="w-4 h-4 shrink-0" />
+                  Transfer Validation Checks:
+                </div>
+                <ul className="list-disc pl-5 space-y-0.5">
+                  {clientValidation.errors.map((err, i) => (
+                    <li key={i}>{err}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl overflow-hidden mb-5">
-              <div className="api-glass-header-strip px-3.5 py-2.5 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#172033] dark:text-slate-200">Transfer Items</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const p = activeProducts[0];
-                    if (p) {
-                      setLines((prev) => [...prev, buildDraftTransferLine(p, 1)]);
-                    }
-                  }}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add Item
-                </button>
+              <div className="api-glass-header-strip px-3.5 py-2.5 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#172033] dark:text-slate-200">
+                  Transfer Items ({lines.length})
+                </span>
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-3 h-3 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={productSearch}
+                      onChange={(e) => setProductSearch(e.target.value)}
+                      placeholder="Filter product list..."
+                      className="pl-7 pr-2.5 py-1 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const usedIds = new Set(lines.map((l) => l.productId));
+                      const p =
+                        searchedProducts.find((sp) => !usedIds.has(sp.productId)) ||
+                        searchedProducts[0] ||
+                        activeProducts[0];
+                      if (p) {
+                        setLines((prev) => [...prev, buildDraftTransferLine(p, 1)]);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline whitespace-nowrap"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Add Item
+                  </button>
+                </div>
               </div>
               <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 bg-white dark:bg-[#111C2E]">
                 {lines.map((line, idx) => {
-                  const invRec = inventoryRecordMap.get(`${sourceBranchId}_${line.productId}`);
-                  const avail = invRec?.quantityAvailable ?? 0;
-                  const currentBin = invRec?.storageLocation;
+                  const avail = getSourceAvailableQty(
+                    sourceBranchId,
+                    sourceLocationId,
+                    line.productId
+                  );
                   const lineProd = productById.get(line.productId);
-                  const lineUnits = lineProd ? normalizeProduct(lineProd).units.filter((u) => u.isActive) : [];
+                  const lineUnits = lineProd
+                    ? normalizeProduct(lineProd).units.filter((u) => u.isActive)
+                    : [];
                   const baseTransferQty =
                     line.requestedQuantity > 0
                       ? convertToBaseQty(
@@ -1156,32 +2172,36 @@ export default function TransfersPage() {
                           line.allowDecimalQty
                         )
                       : 0;
-                  const destMatch = destinationBranchId
-                    ? resolveDestinationBranchProduct({
-                        sourceProductId: line.productId,
-                        sourceProductName: line.productName,
-                        destinationBranchId,
-                        products,
-                        branchInventory,
-                      })
-                    : null;
-                  const destQty = destMatch
-                    ? inventoryRecordMap.get(`${destinationBranchId}_${destMatch.targetProductId}`)
-                        ?.quantityAvailable ?? 0
+                  const remainingAfter = roundStockQty(avail - baseTransferQty, 4);
+                  const effectiveDestBranchId =
+                    transferType === 'intra_branch' ? sourceBranchId : destinationBranchId;
+                  const destQty = destinationLocationId
+                    ? getSourceAvailableQty(
+                        effectiveDestBranchId,
+                        destinationLocationId,
+                        line.productId
+                      )
                     : 0;
-                  const destBranchCode =
-                    branchesById.get(destinationBranchId)?.branchCode || 'Destination';
-                  const destBranchLabel =
-                    branchNameMap.get(destinationBranchId) || destBranchCode;
+                  const destMatch =
+                    transferType === 'inter_branch' && destinationBranchId
+                      ? resolveDestinationBranchProduct({
+                          sourceProductId: line.productId,
+                          sourceProductName: line.productName,
+                          destinationBranchId,
+                          products,
+                          branchInventory,
+                        })
+                      : null;
+
                   return (
                     <div key={idx} className="p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                       <div className="sm:col-span-5">
                         <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
-                          Item (Avail:{' '}
+                          Product (Available at source:{' '}
                           <span className="font-mono font-semibold text-[#172033] dark:text-slate-200">
                             {avail} {line.baseUnit}
                           </span>
-                          {currentBin ? ` · Bin: ${currentBin}` : ''})
+                          )
                         </label>
                         <select
                           value={line.productId}
@@ -1194,7 +2214,7 @@ export default function TransfersPage() {
                           }}
                           className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                         >
-                          {activeProducts.map((p) => (
+                          {searchedProducts.map((p) => (
                             <option key={p.productId} value={p.productId}>
                               {p.name} ({p.sku})
                             </option>
@@ -1203,7 +2223,7 @@ export default function TransfersPage() {
                       </div>
                       <div className="sm:col-span-3">
                         <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
-                          Transfer Unit
+                          Unit of Measure
                         </label>
                         <select
                           value={line.unitCode}
@@ -1227,7 +2247,7 @@ export default function TransfersPage() {
                         >
                           {lineUnits.map((u) => (
                             <option key={u.unitCode} value={u.unitCode}>
-                              {u.unitCode} (×{u.conversionFactor})
+                              {u.unitCode} (&times;{u.conversionFactor} {line.baseUnit})
                             </option>
                           ))}
                         </select>
@@ -1264,31 +2284,37 @@ export default function TransfersPage() {
                           type="button"
                           onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
                           className="p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
+                          title="Remove item"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
                       <p className="sm:col-span-12 text-[11px] text-slate-600 dark:text-slate-400">
-                        Base transfer: <strong className="font-mono">{baseTransferQty} {line.baseUnit}</strong>
-                        {baseTransferQty > avail && (
-                          <span className="ml-2 text-rose-600 dark:text-rose-400 font-semibold">
-                            (exceeds available {avail} {line.baseUnit})
-                          </span>
-                        )}
-                        {destMatch && (
+                        Equivalent base qty:{' '}
+                        <strong className="font-mono">
+                          {baseTransferQty} {line.baseUnit}
+                        </strong>
+                        {' · '}
+                        Remaining source stock after transfer:{' '}
+                        <strong
+                          className={`font-mono ${
+                            remainingAfter < 0
+                              ? 'text-rose-600 dark:text-rose-400'
+                              : 'text-emerald-700 dark:text-emerald-400'
+                          }`}
+                        >
+                          {remainingAfter} {line.baseUnit}
+                        </strong>
+                        {destinationLocationId && (
                           <>
                             {' · '}
-                            {destMatch.matchType === 'new_to_branch' ? (
-                              <>
-                                Not yet in <strong className="font-mono">{destBranchLabel}</strong> — will register product for{' '}
-                                <strong className="font-mono">{destBranchCode}</strong> (+{baseTransferQty} {line.baseUnit})
-                              </>
-                            ) : (
-                              <>
-                                Exists in <strong className="font-mono">{destBranchLabel}</strong> (stock:{' '}
-                                <strong className="font-mono">{destQty}</strong>) — adds +{baseTransferQty} {line.baseUnit}
-                              </>
-                            )}
+                            Destination current stock:{' '}
+                            <strong className="font-mono">
+                              {destQty} {line.baseUnit}
+                            </strong>
+                            {destMatch?.matchType === 'new_to_branch'
+                              ? ' (auto-registers in destination branch on receipt)'
+                              : ''}
                           </>
                         )}
                       </p>
@@ -1308,22 +2334,186 @@ export default function TransfersPage() {
               </button>
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || !clientValidation.valid}
                 onClick={() => void handleCreateTransfer(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-100"
+                className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-100 disabled:opacity-50"
               >
                 Save Draft
               </button>
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || !clientValidation.valid}
                 onClick={() => void handleCreateTransfer(true)}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
               >
                 Submit for Approval
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Mandatory Rejection Reason Modal */}
+      {rejectModalTransfer && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleTransition(rejectModalTransfer, 'reject', rejectReason);
+            }}
+            className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
+              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+                Reject Transfer — {rejectModalTransfer.transferNumber}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setRejectModalTransfer(null)}
+                className="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Mandatory Rejection Reason *
+              </label>
+              <textarea
+                rows={3}
+                required
+                maxLength={400}
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Explain why this transfer request is being rejected..."
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-rose-500"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setRejectModalTransfer(null)}
+                className="api-pill-btn px-4 py-2 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || !rejectReason.trim()}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                Confirm Rejection
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Resolve Discrepancy Modal */}
+      {discrepancyModalTransfer && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+          <form
+            onSubmit={(e) => void handleResolveDiscrepancy(e)}
+            className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4"
+          >
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+                  Resolve Discrepancy — {discrepancyModalTransfer.transferNumber}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {resolveSourceLocationLabel(discrepancyModalTransfer)} &rarr;{' '}
+                  {resolveDestinationLocationLabel(discrepancyModalTransfer)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDiscrepancyModalTransfer(null)}
+                className="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-white"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Resolution Action *
+              </label>
+              {(
+                [
+                  {
+                    value: 'accept_variance',
+                    title: 'Accept Variance & Complete Transfer',
+                    desc: 'Close out transfer with received quantities recorded and variance logged.',
+                  },
+                  {
+                    value: 'return_to_source',
+                    title: 'Return Unreceived Variance to Source Location',
+                    desc: 'Restore unreceived units back into the origin warehouse/location on-hand balance.',
+                  },
+                  {
+                    value: 'write_off',
+                    title: 'Write Off Missing / Damaged Variance',
+                    desc: 'Record shrinkage / transit loss movement and mark transfer completed.',
+                  },
+                ] as const
+              ).map((opt) => (
+                <label
+                  key={opt.value}
+                  className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer ${
+                    discrepancyAction === opt.value
+                      ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/30'
+                      : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="discrepancyAction"
+                    checked={discrepancyAction === opt.value}
+                    onChange={() => setDiscrepancyAction(opt.value)}
+                    className="mt-0.5"
+                  />
+                  <div>
+                    <p className="text-xs font-semibold text-[#172033] dark:text-white">
+                      {opt.title}
+                    </p>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{opt.desc}</p>
+                  </div>
+                </label>
+              ))}
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Resolution Notes
+              </label>
+              <input
+                type="text"
+                maxLength={300}
+                value={discrepancyResolveNotes}
+                onChange={(e) => setDiscrepancyResolveNotes(e.target.value)}
+                placeholder="Investigation outcome, claim reference, or supervisor sign-off"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setDiscrepancyModalTransfer(null)}
+                className="api-pill-btn px-4 py-2 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                {submitting ? 'Resolving...' : 'Confirm Resolution'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 
@@ -1342,12 +2532,12 @@ export default function TransfersPage() {
                 <div>
                   <h3 className="text-sm font-bold text-[#172033] dark:text-white">
                     {locationModalMode === 'dispatch'
-                      ? `Confirm Dispatch Location — ${locationModalTransfer.transferNumber}`
+                      ? `Confirm Dispatch — ${locationModalTransfer.transferNumber}`
                       : `Update Transit Location — ${locationModalTransfer.transferNumber}`}
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-400">
-                    {branchNameMap.get(locationModalTransfer.sourceBranchId)} &rarr;{' '}
-                    {branchNameMap.get(locationModalTransfer.destinationBranchId)}
+                    {resolveSourceLocationLabel(locationModalTransfer)} &rarr;{' '}
+                    {resolveDestinationLocationLabel(locationModalTransfer)}
                   </p>
                 </div>
               </div>
@@ -1363,14 +2553,16 @@ export default function TransfersPage() {
             {locationModalMode === 'dispatch' && (
               <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 rounded-xl px-3.5 py-2.5 text-xs text-blue-950 dark:text-blue-200">
                 Dispatching deducts stock from{' '}
-                <strong>{branchNameMap.get(locationModalTransfer.sourceBranchId)}</strong> and marks the shipment as In Transit.
+                <strong>{resolveSourceLocationLabel(locationModalTransfer)}</strong> and tracks those units as{' '}
+                <strong>Inventory In Transit</strong> until received at{' '}
+                <strong>{resolveDestinationLocationLabel(locationModalTransfer)}</strong>.
               </div>
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Origin Pick Zone / Bin
+                  Origin Pick Zone / Location
                 </label>
                 <input
                   type="text"
@@ -1383,7 +2575,7 @@ export default function TransfersPage() {
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Destination Put-Away Zone
+                  Destination Location / Put-Away
                 </label>
                 <input
                   type="text"
@@ -1397,7 +2589,7 @@ export default function TransfersPage() {
 
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Current Transit Checkpoint / Hub Location *
+                Current Transit Checkpoint *
               </label>
               <input
                 type="text"
@@ -1405,7 +2597,7 @@ export default function TransfersPage() {
                 maxLength={160}
                 value={locFormTransit}
                 onChange={(e) => setLocFormTransit(e.target.value)}
-                placeholder="e.g., Nkawkaw Transit Checkpoint · En Route to Kumasi"
+                placeholder="e.g., En route to Retail Store / Nkawkaw Transit Hub"
                 className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
               />
               <div className="flex flex-wrap gap-1.5 mt-2">
@@ -1425,14 +2617,14 @@ export default function TransfersPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Carrier / Driver / Vehicle
+                  Carrier / Handler
                 </label>
                 <input
                   type="text"
                   maxLength={120}
                   value={locFormCarrier}
                   onChange={(e) => setLocFormCarrier(e.target.value)}
-                  placeholder="Driver / Van / Waybill Ref"
+                  placeholder="Driver / Van / Staff Name"
                   className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
@@ -1482,7 +2674,7 @@ export default function TransfersPage() {
                 {submitting
                   ? 'Saving...'
                   : locationModalMode === 'dispatch'
-                    ? 'Confirm Dispatch & Deduct Stock'
+                    ? 'Confirm Dispatch & Deduct Source'
                     : 'Save Transit Location'}
               </button>
             </div>
@@ -1493,13 +2685,22 @@ export default function TransfersPage() {
       {/* Inspect / Receive Modal */}
       {activeTransfer && activeRouteSummary && (
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
+          <div className="api-glass-card rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
             <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3.5 mb-4">
               <div>
-                <h3 className="text-base font-bold text-[#172033] dark:text-white font-mono">
-                  {activeTransfer.transferNumber}
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-400">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-base font-bold text-[#172033] dark:text-white font-mono">
+                    {activeTransfer.transferNumber}
+                  </h3>
+                  <StatusBadge
+                    tone={resolveTransferType(activeTransfer) === 'intra_branch' ? 'teal' : 'blue'}
+                  >
+                    {resolveTransferType(activeTransfer) === 'intra_branch'
+                      ? 'Internal Location Transfer'
+                      : 'Inter-Branch Transfer'}
+                  </StatusBadge>
+                </div>
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                   Created {formatDateTime(activeTransfer.createdAt)}
                 </p>
               </div>
@@ -1522,16 +2723,13 @@ export default function TransfersPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 text-xs">
               <div>
                 <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                  1. Origin Pick-Up
+                  1. Origin Location
                 </p>
                 <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
-                  {activeRouteSummary.originBranchLabel}
+                  {resolveSourceLocationLabel(activeTransfer)}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {activeRouteSummary.originAddress}
-                </p>
-                <p className="text-[11px] text-slate-700 dark:text-slate-300 mt-1">
-                  Zone: <span className="font-semibold">{activeRouteSummary.originZone}</span>
+                  {activeRouteSummary.originBranchLabel}
                 </p>
               </div>
 
@@ -1544,62 +2742,72 @@ export default function TransfersPage() {
                   {activeRouteSummary.transitCheckpoint}
                 </p>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-mono">
-                  Carrier: {activeRouteSummary.carrier}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                  ETA: {activeRouteSummary.eta}
+                  Carrier: {activeRouteSummary.carrier} · ETA:{' '}
+                  {activeTransfer.expectedArrivalDate || activeRouteSummary.eta}
                 </p>
               </div>
 
               <div>
                 <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                  3. Destination Put-Away
+                  3. Destination Location
                 </p>
                 <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
-                  {activeRouteSummary.destinationBranchLabel}
+                  {resolveDestinationLocationLabel(activeTransfer)}
                 </p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {activeRouteSummary.destinationAddress}
-                </p>
-                <p className="text-[11px] text-slate-700 dark:text-slate-300 mt-1">
-                  Put-Away:{' '}
-                  <span className="font-semibold">{activeRouteSummary.destinationZone}</span>
+                  {activeRouteSummary.destinationBranchLabel}
                 </p>
               </div>
             </div>
 
             <form onSubmit={(e) => void handleConfirmReceive(e)}>
               {receiveMode && (
-                <div className="mb-4 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30">
-                  <label className="block text-xs font-semibold text-emerald-950 dark:text-emerald-300 mb-1">
-                    Confirm Destination Put-Away Storage Zone / Bin (Applied to Destination Inventory)
-                  </label>
-                  <input
-                    type="text"
-                    list="receive-dest-zones"
-                    maxLength={120}
-                    value={receiveDestLocation}
-                    onChange={(e) => {
-                      const nextVal = e.target.value;
-                      setReceiveDestLocation(nextVal);
-                      setReceiptInputs((prev) => {
-                        const updated = { ...prev };
-                        for (const id of Object.keys(updated)) {
-                          updated[id] = { ...updated[id], destinationLocation: nextVal };
+                <div className="mb-4 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-emerald-950 dark:text-emerald-300 mb-1">
+                      Receiving Warehouse / Location
+                    </label>
+                    <select
+                      value={receiveDestLocationId}
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setReceiveDestLocationId(nextId);
+                        const locName = locationsById.get(nextId)?.name || '';
+                        if (locName) {
+                          setReceiveDestLocation(locName);
+                          setReceiptInputs((prev) => {
+                            const updated = { ...prev };
+                            for (const id of Object.keys(updated)) {
+                              updated[id] = { ...updated[id], destinationLocation: locName };
+                            }
+                            return updated;
+                          });
                         }
-                        return updated;
-                      });
-                    }}
-                    placeholder="e.g., Main Sales Floor or Backroom Shelf C2"
-                    className="w-full px-3 py-2 text-sm border border-emerald-300 dark:border-emerald-800 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
-                  />
-                  <datalist id="receive-dest-zones">
-                    {getBranchStorageLocations(
-                      branchesById.get(activeTransfer.destinationBranchId)
-                    ).map((zone) => (
-                      <option key={zone} value={zone} />
-                    ))}
-                  </datalist>
+                      }}
+                      className="w-full px-3 py-2 text-sm border border-emerald-300 dark:border-emerald-800 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-emerald-600"
+                    >
+                      {activeInventoryLocations
+                        .filter((l) => l.branchId === activeTransfer.destinationBranchId)
+                        .map((loc) => (
+                          <option key={loc.locationId} value={loc.locationId}>
+                            {loc.code} — {loc.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-emerald-950 dark:text-emerald-300 mb-1">
+                      Discrepancy / Receiving Notes
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={discrepancyNotes}
+                      onChange={(e) => setDiscrepancyNotes(e.target.value)}
+                      placeholder="Optional note on shortages or damaged cartons"
+                      className="w-full px-3 py-2 text-sm border border-emerald-300 dark:border-emerald-800 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
+                    />
+                  </div>
                 </div>
               )}
 
@@ -1608,35 +2816,41 @@ export default function TransfersPage() {
                   <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 text-xs">
                     <tr>
                       <th className="py-2.5 px-3 font-semibold">Product</th>
-                      <th className="py-2.5 px-3 font-semibold">Origin Bin</th>
-                      <th className="py-2.5 px-3 font-semibold">Target Bin</th>
+                      <th className="py-2.5 px-3 font-semibold">Put-Away Bin</th>
                       <th className="py-2.5 px-3 font-semibold text-right">Dispatched</th>
                       <th className="py-2.5 px-3 font-semibold text-right">Received Good</th>
-                      <th className="py-2.5 px-3 font-semibold text-right">Damaged / Short</th>
+                      <th className="py-2.5 px-3 font-semibold text-right">Damaged</th>
+                      <th className="py-2.5 px-3 font-semibold text-right">Missing / Short</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-xs bg-white dark:bg-[#111C2E]">
                     {transferItems.map((it) => {
+                      const remaining = Math.max(
+                        0,
+                        roundStockQty(
+                          it.requestedQuantity -
+                            (it.receivedQuantity || 0) -
+                            (it.damagedQuantity || 0) -
+                            (it.missingQuantity || 0)
+                        )
+                      );
                       const input = receiptInputs[it.itemId] || {
                         receivedQuantity: it.receivedQuantity,
                         damagedQuantity: it.damagedQuantity,
+                        missingQuantity: it.missingQuantity || 0,
                         destinationLocation:
                           it.destinationLocation || activeRouteSummary.destinationZone,
                       };
-                      const destMatch = resolveDestinationBranchProduct({
-                        sourceProductId: it.productId,
-                        sourceProductName: it.productName,
-                        destinationBranchId: activeTransfer.destinationBranchId,
-                        products,
-                        branchInventory,
-                      });
-                      const destStock =
-                        inventoryRecordMap.get(
-                          `${activeTransfer.destinationBranchId}_${destMatch.targetProductId}`
-                        )?.quantityAvailable ?? 0;
-                      const destBranchCode =
-                        branchesById.get(activeTransfer.destinationBranchId)?.branchCode ||
-                        activeTransfer.destinationBranchId;
+                      const isIntra = resolveTransferType(activeTransfer) === 'intra_branch';
+                      const destMatch = isIntra
+                        ? null
+                        : resolveDestinationBranchProduct({
+                            sourceProductId: it.productId,
+                            sourceProductName: it.productName,
+                            destinationBranchId: activeTransfer.destinationBranchId,
+                            products,
+                            branchInventory,
+                          });
                       const isItemActive = activeTransferItemId === it.itemId;
                       return (
                         <tr
@@ -1650,16 +2864,11 @@ export default function TransfersPage() {
                         >
                           <td className="py-2.5 px-3 font-medium text-[#172033] dark:text-slate-100">
                             <div>{it.productName}</div>
-                            <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
-                              {destMatch.matchType === 'matched_by_name' && destMatch.matchedProduct
-                                ? `Adds to existing "${destMatch.matchedProduct.name}" in ${destBranchCode} (stock: ${destStock})`
-                                : destMatch.matchType === 'same_product'
-                                  ? `Adds to existing stock in ${destBranchCode} (stock: ${destStock})`
-                                  : `New to ${destBranchCode} — will register product for ${destBranchCode} on receipt`}
-                            </div>
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
-                            {it.sourceLocation || activeRouteSummary.originZone}
+                            {destMatch?.matchType === 'new_to_branch' && (
+                              <div className="text-[10px] font-normal text-blue-600 dark:text-blue-400">
+                                Will register product in receiving branch on receipt
+                              </div>
+                            )}
                           </td>
                           <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
                             {receiveMode ? (
@@ -1677,7 +2886,7 @@ export default function TransfersPage() {
                                     },
                                   }))
                                 }
-                                className="w-32 px-2 py-1 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                                className="w-28 px-2 py-1 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                               />
                             ) : (
                               it.destinationLocation || activeRouteSummary.destinationZone
@@ -1690,9 +2899,9 @@ export default function TransfersPage() {
                                 ({roundStockQty(it.requestedQuantity * (it.conversionFactor || 1))} base)
                               </span>
                             )}
-                            {receiveMode && (it.receivedQuantity > 0 || it.damagedQuantity > 0) && (
-                              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
-                                rem: {Math.max(0, roundStockQty(it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0)))}
+                            {receiveMode && remaining < it.requestedQuantity && (
+                              <span className="block text-[10px] text-amber-600 dark:text-amber-400">
+                                rem: {remaining}
                               </span>
                             )}
                           </td>
@@ -1702,7 +2911,7 @@ export default function TransfersPage() {
                                 type="number"
                                 min={0}
                                 step="0.01"
-                                max={Math.max(0, it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0))}
+                                max={remaining}
                                 value={input.receivedQuantity}
                                 onChange={(e) => {
                                   const parsed = Number.parseFloat(e.target.value);
@@ -1726,7 +2935,7 @@ export default function TransfersPage() {
                                 type="number"
                                 min={0}
                                 step="0.01"
-                                max={Math.max(0, it.requestedQuantity - (it.receivedQuantity || 0) - (it.damagedQuantity || 0))}
+                                max={remaining}
                                 value={input.damagedQuantity}
                                 onChange={(e) => {
                                   const parsed = Number.parseFloat(e.target.value);
@@ -1744,11 +2953,42 @@ export default function TransfersPage() {
                               `${it.damagedQuantity} ${it.unitCode || ''}`.trim()
                             )}
                           </td>
+                          <td className="py-2.5 px-3 text-right font-mono text-[#172033] dark:text-slate-100">
+                            {receiveMode ? (
+                              <input
+                                type="number"
+                                min={0}
+                                step="0.01"
+                                max={remaining}
+                                value={input.missingQuantity}
+                                onChange={(e) => {
+                                  const parsed = Number.parseFloat(e.target.value);
+                                  setReceiptInputs((prev) => ({
+                                    ...prev,
+                                    [it.itemId]: {
+                                      ...input,
+                                      missingQuantity: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
+                                    },
+                                  }));
+                                }}
+                                className="w-20 px-2 py-1 text-right border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                              />
+                            ) : (
+                              `${it.missingQuantity || 0} ${it.unitCode || ''}`.trim()
+                            )}
+                          </td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
+                <datalist id="receive-dest-zones">
+                  {getBranchStorageLocations(
+                    branchesById.get(activeTransfer.destinationBranchId)
+                  ).map((zone) => (
+                    <option key={zone} value={zone} />
+                  ))}
+                </datalist>
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
@@ -1760,7 +3000,8 @@ export default function TransfersPage() {
                   Close
                 </button>
                 {(activeTransfer.status === 'draft' ||
-                  activeTransfer.status === 'pending_approval') &&
+                  activeTransfer.status === 'pending_approval' ||
+                  activeTransfer.status === 'approved') &&
                   canTransfer && (
                     <button
                       type="button"
@@ -1795,7 +3036,7 @@ export default function TransfersPage() {
                     disabled={submitting}
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors"
                   >
-                    {submitting ? 'Receiving...' : 'Confirm Receipt Into Destination Stock'}
+                    {submitting ? 'Receiving...' : 'Confirm Receipt & Reconcile Stock'}
                   </button>
                 )}
               </div>

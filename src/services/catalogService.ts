@@ -32,6 +32,7 @@ import type {
 } from '../types/pos';
 import { cleanOptional, createNotification, makeId, recordAuditLog } from './auditService';
 import { enforceServerEntitlement } from './saasService';
+import { getDefaultLocationId, getLocationInventoryDocId } from '../lib/multiLocationInventory';
 
 export async function createCategory(
   organizationId: string,
@@ -194,6 +195,8 @@ export interface ProductInput {
   minimumStock: number;
   availableBranchIds?: string[];
   initialBranchId?: string;
+  initialLocationId?: string;
+  initialLocationName?: string;
   initialQuantity?: number;
 }
 
@@ -358,6 +361,21 @@ export async function createProduct(
       roundStockQty(Number.isFinite(input.initialQuantity) ? Number(input.initialQuantity) : 0)
     );
     if (canInitAtBranch && input.initialBranchId) {
+      const effectiveLocId = input.initialLocationId?.trim() || getDefaultLocationId(input.initialBranchId);
+      let effectiveLocName = input.initialLocationName?.trim() || undefined;
+      let locExists = false;
+      try {
+        const locSnap = await getDoc(doc(db, 'inventoryLocations', effectiveLocId));
+        if (locSnap.exists()) {
+          locExists = true;
+          if (!effectiveLocName) {
+            effectiveLocName = String(locSnap.data()?.name || '');
+          }
+        }
+      } catch {
+        locExists = false;
+      }
+
       const inventoryId = `${input.initialBranchId}_${productId}`;
       const movementId = makeId('mov');
       batch.set(
@@ -371,15 +389,43 @@ export async function createProduct(
           reorderLevel: safeMinStock,
           costPriceMinor: safeCostMinor,
           sellingPriceMinor: safeSellMinor,
+          storageLocation: effectiveLocName,
           updatedAt: serverTimestamp(),
         })
       );
+      if (locExists) {
+        const locInvId = getLocationInventoryDocId(effectiveLocId, productId);
+        batch.set(
+          doc(db, 'locationInventory', locInvId),
+          cleanOptional({
+            locationInventoryId: locInvId,
+            organizationId,
+            branchId: input.initialBranchId,
+            locationId: effectiveLocId,
+            productId,
+            sku: input.sku.trim().toUpperCase(),
+            quantityOnHand: safeInitialQty,
+            reservedQuantity: 0,
+            availableQuantity: safeInitialQty,
+            damagedQuantity: 0,
+            inTransitQuantity: 0,
+            expiredQuantity: 0,
+            reorderLevel: safeMinStock,
+            costPriceMinor: safeCostMinor,
+            sellingPriceMinor: safeSellMinor,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      }
       batch.set(
         doc(db, 'stockMovements', movementId),
         cleanOptional({
           movementId,
           organizationId,
           branchId: input.initialBranchId,
+          locationId: locExists ? effectiveLocId : undefined,
+          locationName: locExists ? effectiveLocName : undefined,
+          destinationLocationId: locExists ? effectiveLocId : undefined,
           productId,
           movementType: 'opening_stock',
           quantity: safeInitialQty,
@@ -829,6 +875,8 @@ export async function deleteArchivedProduct(params: {
 export async function adjustBranchInventory(params: {
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
   productId: string;
   productName: string;
   movementType: StockMovementType;
@@ -847,6 +895,8 @@ export async function adjustBranchInventory(params: {
   if (!currentUser) throw new Error('Authentication required.');
 
   const inventoryId = `${params.branchId}_${params.productId}`;
+  const effectiveLocId = params.locationId?.trim() || getDefaultLocationId(params.branchId);
+  const locInvId = getLocationInventoryDocId(effectiveLocId, params.productId);
   const movementId = makeId('mov');
   const path = `branchInventory/${inventoryId}`;
 
@@ -858,24 +908,51 @@ export async function adjustBranchInventory(params: {
     await runTransaction(db, async (tx) => {
       const orgRef = doc(db, 'organizations', params.organizationId);
       const invRef = doc(db, 'branchInventory', inventoryId);
+      const locRef = doc(db, 'inventoryLocations', effectiveLocId);
+      const locInvRef = doc(db, 'locationInventory', locInvId);
       const prodRef = doc(db, 'products', params.productId);
       const movRef = doc(db, 'stockMovements', movementId);
 
-      const [orgSnap, invSnap, prodSnap] = await Promise.all([
+      const [orgSnap, invSnap, locSnap, locInvSnap, prodSnap] = await Promise.all([
         tx.get(orgRef),
         tx.get(invRef),
+        tx.get(locRef),
+        tx.get(locInvRef),
         tx.get(prodRef),
       ]);
 
       if (!orgSnap.exists()) throw new Error('Organization not found.');
       const allowNegative = Boolean(orgSnap.data().allowNegativeInventory);
+      const locAllowNegative = Boolean(locSnap.exists() && locSnap.data()?.allowNegativeStock);
+      const resolvedLocName =
+        params.locationName?.trim() ||
+        (locSnap.exists() ? String(locSnap.data()?.name || effectiveLocId) : undefined);
       const prodData = prodSnap.exists() ? (prodSnap.data() as Product) : null;
 
       prevQty = invSnap.exists() ? roundStockQty(Number(invSnap.data().quantityAvailable || 0)) : 0;
-      const newQty =
+      const locExists = locSnap.exists();
+      const prevLocQty = locInvSnap.exists()
+        ? roundStockQty(Number(locInvSnap.data().quantityOnHand || 0))
+        : 0;
+
+      const newLocQty =
         params.setExactQuantity !== undefined
           ? roundStockQty(params.setExactQuantity)
-          : roundStockQty(prevQty + roundStockQty(params.quantityDelta));
+          : roundStockQty(prevLocQty + roundStockQty(params.quantityDelta));
+
+      if (locExists && !allowNegative && !locAllowNegative && newLocQty < 0) {
+        throw new Error(
+          `Negative stock prevented at ${resolvedLocName || effectiveLocId} for "${params.productName}". Available: ${prevLocQty}, attempted new balance: ${newLocQty}.`
+        );
+      }
+
+      const locDelta = roundStockQty(newLocQty - prevLocQty);
+      const newQty =
+        locExists && params.locationId
+          ? roundStockQty(prevQty + locDelta)
+          : params.setExactQuantity !== undefined
+            ? roundStockQty(params.setExactQuantity)
+            : roundStockQty(prevQty + roundStockQty(params.quantityDelta));
 
       if (!allowNegative && newQty < 0) {
         throw new Error(
@@ -933,18 +1010,63 @@ export async function adjustBranchInventory(params: {
         );
       }
 
-      const deltaQty = roundStockQty(newQty - prevQty);
+      if (locExists) {
+        const locReserved = locInvSnap.exists() ? Number(locInvSnap.data().reservedQuantity || 0) : 0;
+        const locAvailable = roundStockQty(newLocQty - locReserved);
+        if (locInvSnap.exists()) {
+          const locUpdatePayload: Record<string, unknown> = {
+            quantityOnHand: newLocQty,
+            availableQuantity: locAvailable,
+            reorderLevel: params.reorderLevel ?? Number(locInvSnap.data().reorderLevel ?? finalReorder),
+            costPriceMinor,
+            sellingPriceMinor,
+            updatedAt: serverTimestamp(),
+          };
+          if (normalizedStorageLocation !== undefined) {
+            locUpdatePayload.binLabel =
+              normalizedStorageLocation === '' ? deleteField() : normalizedStorageLocation;
+          }
+          tx.update(locInvRef, locUpdatePayload);
+        } else {
+          tx.set(
+            locInvRef,
+            cleanOptional({
+              locationInventoryId: locInvId,
+              organizationId: params.organizationId,
+              branchId: params.branchId,
+              locationId: effectiveLocId,
+              productId: params.productId,
+              sku: prodData?.sku,
+              quantityOnHand: newLocQty,
+              reservedQuantity: 0,
+              availableQuantity: locAvailable,
+              damagedQuantity: 0,
+              inTransitQuantity: 0,
+              expiredQuantity: 0,
+              reorderLevel: finalReorder,
+              costPriceMinor,
+              sellingPriceMinor,
+              binLabel: normalizedStorageLocation || undefined,
+              updatedAt: serverTimestamp(),
+            })
+          );
+        }
+      }
+
+      const deltaQty = locExists ? locDelta : roundStockQty(newQty - prevQty);
       tx.set(
         movRef,
         cleanOptional({
           movementId,
           organizationId: params.organizationId,
           branchId: params.branchId,
+          locationId: locExists ? effectiveLocId : undefined,
+          locationName: locExists ? resolvedLocName : undefined,
           productId: params.productId,
           movementType: params.movementType,
           quantity: deltaQty,
-          previousQuantity: prevQty,
-          newQuantity: newQty,
+          previousQuantity: locExists ? prevLocQty : prevQty,
+          newQuantity: locExists ? newLocQty : newQty,
           enteredQuantity:
             params.enteredQuantity !== undefined
               ? roundStockQty(params.enteredQuantity)
@@ -957,7 +1079,7 @@ export async function adjustBranchInventory(params: {
               : undefined,
           unitCostMinor: Math.max(0, Math.round(costPriceMinor)),
           referenceType: 'manual_adjustment',
-          referenceId: inventoryId,
+          referenceId: locExists ? locInvId : inventoryId,
           reason: params.reason?.trim() || 'Inventory adjustment',
           status: 'posted',
           performedBy: currentUser.uid,
@@ -985,7 +1107,10 @@ export async function adjustBranchInventory(params: {
       details: `${params.productName}: ${prevQty} -> ${finalNewQty} (${params.reason || params.movementType})`,
     });
   } catch (error) {
-    if (error instanceof Error && error.message.includes('Negative stock prevented')) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('Negative stock prevented') || error.message.includes('Insufficient stock'))
+    ) {
       throw error;
     }
     handleFirestoreError(error, OperationType.WRITE, path);
@@ -996,6 +1121,7 @@ export interface BulkStockAdjustmentItemInput {
   productId: string;
   productName: string;
   sku?: string;
+  locationId?: string;
   movementType: StockMovementType;
   quantityDelta: number;
   setExactQuantity?: number;
@@ -1014,6 +1140,8 @@ export interface BulkStockAdjustmentResult {
 export async function bulkAdjustBranchInventory(params: {
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
   items: BulkStockAdjustmentItemInput[];
   reason: string;
 }): Promise<BulkStockAdjustmentResult> {
@@ -1030,7 +1158,7 @@ export async function bulkAdjustBranchInventory(params: {
   const lowStockAlerts: Array<{ productName: string; newQty: number; reorder: number }> = [];
   const auditSummaries: string[] = [];
 
-  const CHUNK_SIZE = 20;
+  const CHUNK_SIZE = 15;
   for (let start = 0; start < params.items.length; start += CHUNK_SIZE) {
     const chunk = params.items.slice(start, start + CHUNK_SIZE);
     const chunkRefId = `${params.branchId}_${chunk[0].productId}`;
@@ -1045,29 +1173,68 @@ export async function bulkAdjustBranchInventory(params: {
           doc(db, 'branchInventory', `${params.branchId}_${item.productId}`)
         );
         const prodRefs = chunk.map((item) => doc(db, 'products', item.productId));
+        const itemLocIds = chunk.map(
+          (item) => item.locationId?.trim() || params.locationId?.trim() || getDefaultLocationId(params.branchId)
+        );
+        const uniqueLocIds = Array.from(new Set(itemLocIds));
+        const locRefs = uniqueLocIds.map((lid) => doc(db, 'inventoryLocations', lid));
+        const locInvRefs = chunk.map((item, idx) =>
+          doc(db, 'locationInventory', getLocationInventoryDocId(itemLocIds[idx], item.productId))
+        );
 
         const [orgSnap, ...otherSnaps] = await Promise.all([
           tx.get(orgRef),
           ...invRefs.map((r) => tx.get(r)),
           ...prodRefs.map((r) => tx.get(r)),
+          ...locRefs.map((r) => tx.get(r)),
+          ...locInvRefs.map((r) => tx.get(r)),
         ]);
 
         if (!orgSnap.exists()) throw new Error('Organization not found.');
         const allowNegative = Boolean(orgSnap.data().allowNegativeInventory);
         const invSnaps = otherSnaps.slice(0, chunk.length);
-        const prodSnaps = otherSnaps.slice(chunk.length);
+        const prodSnaps = otherSnaps.slice(chunk.length, chunk.length * 2);
+        const locSnaps = otherSnaps.slice(chunk.length * 2, chunk.length * 2 + uniqueLocIds.length);
+        const locInvSnaps = otherSnaps.slice(chunk.length * 2 + uniqueLocIds.length);
+        const locSnapMap = new Map(uniqueLocIds.map((lid, idx) => [lid, locSnaps[idx]]));
 
         const prepared = chunk.map((item, idx) => {
           const invSnap = invSnaps[idx];
           const prodSnap = prodSnaps[idx];
+          const effLocId = itemLocIds[idx];
+          const locSnap = locSnapMap.get(effLocId);
+          const locInvSnap = locInvSnaps[idx];
+          const locExists = Boolean(locSnap?.exists());
+          const locAllowNegative = Boolean(locSnap?.exists() && locSnap.data()?.allowNegativeStock);
+          const resolvedLocName =
+            params.locationName?.trim() ||
+            (locSnap?.exists() ? String(locSnap.data()?.name || effLocId) : undefined);
+
           const prodData = prodSnap.exists() ? (prodSnap.data() as Product) : null;
           const prevQty = invSnap.exists()
             ? roundStockQty(Number(invSnap.data().quantityAvailable || 0))
             : 0;
-          const newQty =
+          const prevLocQty = locInvSnap.exists()
+            ? roundStockQty(Number(locInvSnap.data().quantityOnHand || 0))
+            : 0;
+          const newLocQty =
             item.setExactQuantity !== undefined
               ? roundStockQty(item.setExactQuantity)
-              : roundStockQty(prevQty + roundStockQty(item.quantityDelta));
+              : roundStockQty(prevLocQty + roundStockQty(item.quantityDelta));
+
+          if (locExists && !allowNegative && !locAllowNegative && newLocQty < 0) {
+            throw new Error(
+              `Negative stock prevented at ${resolvedLocName || effLocId} for "${item.productName}" (current: ${prevLocQty}, attempted: ${newLocQty}).`
+            );
+          }
+
+          const locDelta = roundStockQty(newLocQty - prevLocQty);
+          const newQty =
+            locExists && (item.locationId || params.locationId)
+              ? roundStockQty(prevQty + locDelta)
+              : item.setExactQuantity !== undefined
+                ? roundStockQty(item.setExactQuantity)
+                : roundStockQty(prevQty + roundStockQty(item.quantityDelta));
 
           if (!allowNegative && newQty < 0) {
             throw new Error(
@@ -1097,6 +1264,16 @@ export async function bulkAdjustBranchInventory(params: {
             invExists: invSnap.exists(),
             prevQty,
             newQty,
+            effLocId,
+            resolvedLocName,
+            locExists,
+            locInvRef: locInvRefs[idx],
+            locInvExists: locInvSnap.exists(),
+            locReserved: locInvSnap.exists() ? Number(locInvSnap.data().reservedQuantity || 0) : 0,
+            prevLocQty,
+            newLocQty,
+            locDelta,
+            sku: prodData?.sku || item.sku,
             finalReorder,
             costPriceMinor,
             sellingPriceMinor,
@@ -1105,6 +1282,7 @@ export async function bulkAdjustBranchInventory(params: {
 
         for (const row of prepared) {
           const inventoryId = `${params.branchId}_${row.item.productId}`;
+          const locInvId = getLocationInventoryDocId(row.effLocId, row.item.productId);
           const normalizedLoc =
             row.item.storageLocation !== undefined
               ? row.item.storageLocation.trim().slice(0, 80)
@@ -1140,6 +1318,47 @@ export async function bulkAdjustBranchInventory(params: {
             );
           }
 
+          if (row.locExists) {
+            const locAvail = roundStockQty(row.newLocQty - row.locReserved);
+            if (row.locInvExists) {
+              const locUpd: Record<string, unknown> = {
+                quantityOnHand: row.newLocQty,
+                availableQuantity: locAvail,
+                reorderLevel: row.finalReorder,
+                costPriceMinor: row.costPriceMinor,
+                sellingPriceMinor: row.sellingPriceMinor,
+                updatedAt: serverTimestamp(),
+              };
+              if (normalizedLoc !== undefined) {
+                locUpd.binLabel = normalizedLoc === '' ? deleteField() : normalizedLoc;
+              }
+              tx.update(row.locInvRef, locUpd);
+            } else {
+              tx.set(
+                row.locInvRef,
+                cleanOptional({
+                  locationInventoryId: locInvId,
+                  organizationId: params.organizationId,
+                  branchId: params.branchId,
+                  locationId: row.effLocId,
+                  productId: row.item.productId,
+                  sku: row.sku,
+                  quantityOnHand: row.newLocQty,
+                  reservedQuantity: 0,
+                  availableQuantity: locAvail,
+                  damagedQuantity: 0,
+                  inTransitQuantity: 0,
+                  expiredQuantity: 0,
+                  reorderLevel: row.finalReorder,
+                  costPriceMinor: row.costPriceMinor,
+                  sellingPriceMinor: row.sellingPriceMinor,
+                  binLabel: normalizedLoc || undefined,
+                  updatedAt: serverTimestamp(),
+                })
+              );
+            }
+          }
+
           const movementId = makeId('mov');
           tx.set(
             doc(db, 'stockMovements', movementId),
@@ -1147,13 +1366,15 @@ export async function bulkAdjustBranchInventory(params: {
               movementId,
               organizationId: params.organizationId,
               branchId: params.branchId,
+              locationId: row.locExists ? row.effLocId : undefined,
+              locationName: row.locExists ? row.resolvedLocName : undefined,
               productId: row.item.productId,
               movementType: row.item.movementType,
-              quantity: row.newQty - row.prevQty,
-              previousQuantity: row.prevQty,
-              newQuantity: row.newQty,
+              quantity: row.locExists ? row.locDelta : row.newQty - row.prevQty,
+              previousQuantity: row.locExists ? row.prevLocQty : row.prevQty,
+              newQuantity: row.locExists ? row.newLocQty : row.newQty,
               referenceType: 'bulk_adjustment',
-              referenceId: inventoryId,
+              referenceId: row.locExists ? locInvId : inventoryId,
               reason: trimmedReason,
               performedBy: currentUser.uid,
               createdAt: serverTimestamp(),
@@ -1189,6 +1410,8 @@ export async function bulkAdjustBranchInventory(params: {
             await adjustBranchInventory({
               organizationId: params.organizationId,
               branchId: params.branchId,
+              locationId: singleItem.locationId || params.locationId,
+              locationName: params.locationName,
               productId: singleItem.productId,
               productName: singleItem.productName,
               movementType: singleItem.movementType,

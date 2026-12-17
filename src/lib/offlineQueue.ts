@@ -1,5 +1,12 @@
 import { getEffectiveOnlineStatus } from '../hooks/useOnlineStatus';
-import type { BranchInventory, Category, Product, SinglePaymentMethod } from '../types/pos';
+import type {
+  BranchInventory,
+  Category,
+  InventoryLocation,
+  LocationInventory,
+  Product,
+  SinglePaymentMethod,
+} from '../types/pos';
 
 export interface OfflineCartLine {
   productId: string;
@@ -20,6 +27,9 @@ export interface QueuedOfflineSale {
   idempotencyKey: string;
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
+  terminalId?: string;
   cashierId: string;
   cashierName: string;
   cashSessionId?: string;
@@ -63,6 +73,8 @@ export interface CachedCatalogSnapshot {
   products: Product[];
   categories: Category[];
   inventory: BranchInventory[];
+  locations?: InventoryLocation[];
+  locationInventory?: LocationInventory[];
 }
 
 const QUEUE_KEY_PREFIX = 'skymaxpos_offline_sales_v1_';

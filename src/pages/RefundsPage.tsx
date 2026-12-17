@@ -20,7 +20,7 @@ import type { RefundMethod, Sale, SaleItem } from '../types/pos';
 
 export function RefundsPage() {
   const { userProfile, organization, activeBranchId, hasPermission } = useAuth();
-  const { sales, refunds, cashSessions } = useData();
+  const { sales, refunds, cashSessions, inventoryLocations } = useData();
   const { notify } = useToast();
 
   const [showNew, setShowNew] = useState(false);
@@ -31,11 +31,27 @@ export function RefundsPage() {
   const [returnConditions, setReturnConditions] = useState<
     Record<string, 'restock' | 'damaged'>
   >({});
+  const [restockLocationId, setRestockLocationId] = useState('');
+  const [approveLocations, setApproveLocations] = useState<Record<string, string>>({});
   const [reason, setReason] = useState('');
   const [refundMethod, setRefundMethod] = useState<RefundMethod>('cash');
   const [submitting, setSubmitting] = useState(false);
   const [page, setPage] = useState(1);
   const pageSize = 20;
+
+  const activeBranchLocations = useMemo(
+    () => inventoryLocations.filter((l) => l.branchId === activeBranchId && l.status === 'active'),
+    [inventoryLocations, activeBranchId]
+  );
+
+  const defaultBranchLocation = useMemo(
+    () =>
+      activeBranchLocations.find((l) => l.isSellableLocation !== false) ||
+      activeBranchLocations.find((l) => l.isDefault) ||
+      activeBranchLocations[0] ||
+      null,
+    [activeBranchLocations]
+  );
 
   const sym = organization?.currencySymbol || 'GH₵';
   const canRequest = hasPermission('sales.refund');
@@ -95,6 +111,7 @@ export function RefundsPage() {
     const items = await fetchSaleItems(sale.saleId, organization.organizationId);
     setFoundSale(sale);
     setSaleItems(items);
+    setRestockLocationId(sale.locationId || defaultBranchLocation?.locationId || '');
     const qtyInit: Record<string, number> = {};
     const condInit: Record<string, 'restock' | 'damaged'> = {};
     for (const it of items) {
@@ -121,11 +138,16 @@ export function RefundsPage() {
       return;
     }
 
+    const selectedRestockLoc = activeBranchLocations.find(
+      (l) => l.locationId === restockLocationId
+    );
     setSubmitting(true);
     try {
       await createRefundRequest({
         organizationId: organization.organizationId,
         branchId: activeBranchId,
+        restockLocationId: selectedRestockLoc?.locationId || undefined,
+        restockLocationName: selectedRestockLoc?.name || undefined,
         sale: foundSale,
         reason,
         refundMethod,
@@ -143,20 +165,31 @@ export function RefundsPage() {
     }
   };
 
-  const handleDecision = async (refundId: string, decision: 'approve' | 'reject') => {
+  const handleDecision = async (
+    refundId: string,
+    decision: 'approve' | 'reject',
+    fallbackLocId?: string
+  ) => {
     if (!organization || !activeBranchId) return;
+    const chosenLocId =
+      approveLocations[refundId] || fallbackLocId || defaultBranchLocation?.locationId;
+    const chosenLoc = activeBranchLocations.find((l) => l.locationId === chosenLocId);
     try {
       await processRefundDecision({
         refundId,
         organizationId: organization.organizationId,
         branchId: activeBranchId,
         decision,
+        restockLocationId: chosenLoc?.locationId || undefined,
+        restockLocationName: chosenLoc?.name || undefined,
         activeCashSessionId: openSession?.sessionId,
       });
       notify(
         'success',
         decision === 'approve' ? 'Refund Processed' : 'Refund Rejected',
-        decision === 'approve' ? 'Inventory and cash totals updated atomically.' : undefined
+        decision === 'approve'
+          ? `Inventory (${chosenLoc?.name || 'branch'}) and cash totals updated atomically.`
+          : undefined
       );
     } catch (err) {
       notify('error', 'Approval Failed', err instanceof Error ? err.message : 'Failed');
@@ -232,8 +265,13 @@ export function RefundsPage() {
                   <td className="px-4 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-300">
                     {r.transactionNumber || r.saleId}
                   </td>
-                  <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300 max-w-xs truncate">
-                    {r.reason}
+                  <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300 max-w-xs">
+                    <div className="truncate">{r.reason}</div>
+                    {r.restockLocationName && (
+                      <div className="text-[11px] text-[#0D9488] dark:text-teal-400">
+                        Restock: {r.restockLocationName}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-xs capitalize text-slate-600 dark:text-slate-300">
                     {r.refundMethod.replace('_', ' ')}
@@ -259,10 +297,36 @@ export function RefundsPage() {
                   </td>
                   <td className="px-4 py-2.5 text-right">
                     {r.status === 'pending' && canApprove ? (
-                      <div className="inline-flex items-center gap-1.5">
+                      <div className="inline-flex items-center gap-1.5 flex-wrap justify-end">
+                        {activeBranchLocations.length > 0 && (
+                          <select
+                            value={
+                              approveLocations[r.refundId] ||
+                              r.restockLocationId ||
+                              defaultBranchLocation?.locationId ||
+                              ''
+                            }
+                            onChange={(e) =>
+                              setApproveLocations((prev) => ({
+                                ...prev,
+                                [r.refundId]: e.target.value,
+                              }))
+                            }
+                            title="Restock inventory location"
+                            className="px-2 py-1 text-[11px] border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-200"
+                          >
+                            {activeBranchLocations.map((loc) => (
+                              <option key={loc.locationId} value={loc.locationId}>
+                                {loc.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                         <button
                           type="button"
-                          onClick={() => void handleDecision(r.refundId, 'approve')}
+                          onClick={() =>
+                            void handleDecision(r.refundId, 'approve', r.restockLocationId)
+                          }
                           className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" />
@@ -270,7 +334,9 @@ export function RefundsPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => void handleDecision(r.refundId, 'reject')}
+                          onClick={() =>
+                            void handleDecision(r.refundId, 'reject', r.restockLocationId)
+                          }
                           className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-rose-700 dark:text-rose-400 whitespace-nowrap shrink-0 cursor-pointer"
                         >
                           Reject
@@ -411,7 +477,24 @@ export function RefundsPage() {
                   })}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                      Restock Location
+                    </label>
+                    <select
+                      value={restockLocationId}
+                      onChange={(e) => setRestockLocationId(e.target.value)}
+                      className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    >
+                      <option value="">Default Branch Location</option>
+                      {activeBranchLocations.map((loc) => (
+                        <option key={loc.locationId} value={loc.locationId}>
+                          {loc.code} — {loc.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                       Refund Method

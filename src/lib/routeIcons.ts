@@ -30,6 +30,7 @@ import {
   UserRound,
   Users,
   Wallet,
+  Warehouse,
   Webhook,
 } from 'lucide-react';
 
@@ -198,6 +199,7 @@ export const STANDARD_NAV_ITEMS: RouteNavConfig[] = [
   { to: '/products', label: 'Products & Catalog', icon: Package, permission: 'products.view', section: 'Catalog & Stock' },
   { to: '/categories', label: 'Categories', icon: Tags, permission: 'products.view', section: 'Catalog & Stock' },
   { to: '/inventory', label: 'Branch Inventory', icon: Boxes, permission: 'inventory.view', section: 'Catalog & Stock' },
+  { to: '/locations', label: 'Warehouses & Locations', icon: Warehouse, permission: 'locations.view', section: 'Catalog & Stock' },
   { to: '/transfers', label: 'Stock Transfers', icon: ArrowLeftRight, permission: 'inventory.transfer', section: 'Catalog & Stock' },
 
   // Transactions

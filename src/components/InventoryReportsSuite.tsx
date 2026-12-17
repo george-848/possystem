@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRightLeft,
   Boxes,
+  Building2,
   CheckCircle2,
   ClipboardCheck,
   Clock,
@@ -10,13 +11,17 @@ import {
   FileSpreadsheet,
   FlaskConical,
   Layers,
+  MapPin,
   Package,
   PackageOpen,
+  Printer,
   RefreshCw,
   Scissors,
   TrendingUp,
+  Warehouse,
 } from 'lucide-react';
 import writeXlsxFile, { type Sheet as WriteSheet, type SheetData } from 'write-excel-file/browser';
+import type { PrintDocumentPayload } from './PrintOptionsModal';
 import { useToast } from '../contexts/ToastContext';
 import { getBatchExpiryClassification } from '../lib/batchExpiry';
 import { downloadCsvFile } from '../lib/csv';
@@ -28,11 +33,21 @@ import {
   roundStockQty,
 } from '../lib/inventoryEngineMath';
 import { formatDateTime, formatMoney, getDateKey, timestampToDate } from '../lib/money';
+import {
+  buildBranchConsolidatedReport,
+  buildInterLocationTransferReport,
+  buildLocationMovementLedgerReport,
+  buildLocationPerformanceReport,
+  buildLocationStockReport,
+} from '../lib/multiLocationInventory';
+import { fetchTransferItems } from '../services/operationsService';
 import type {
   Branch,
   BranchInventory,
   Category,
+  InventoryLocation,
   ItemClassification,
+  LocationInventory,
   ManufacturingBom,
   Product,
   ProductionRun,
@@ -42,6 +57,7 @@ import type {
   StockMovement,
   StockTransfer,
   StocktakeSession,
+  TransferItem,
   UserProfile,
 } from '../types/pos';
 
@@ -59,7 +75,12 @@ export type InventoryReportId =
   | 'transfers'
   | 'batch_expiry'
   | 'velocity_vs_slow'
-  | 'stocktake_variance';
+  | 'stocktake_variance'
+  | 'location_stock'
+  | 'branch_consolidated'
+  | 'inter_location_transfers'
+  | 'location_movement_ledger'
+  | 'location_performance';
 
 interface ReportMeta {
   id: InventoryReportId;
@@ -168,6 +189,41 @@ const INVENTORY_REPORT_LIST: ReportMeta[] = [
     description: 'Physical cycle count expected vs counted quantities and value variance.',
     icon: ClipboardCheck,
   },
+  {
+    id: 'location_stock',
+    label: '15. Location Stock Levels',
+    shortLabel: 'Location Stock',
+    description: 'On-hand, available, in-transit, damaged & reorder levels by warehouse or location.',
+    icon: MapPin,
+  },
+  {
+    id: 'branch_consolidated',
+    label: '16. Consolidated Branch Stock',
+    shortLabel: 'Branch Consolidated',
+    description: 'Summed branch totals across warehouses, retail floors, and storage rooms.',
+    icon: Building2,
+  },
+  {
+    id: 'inter_location_transfers',
+    label: '17. Inter-Location Transfers',
+    shortLabel: 'Location Transfers',
+    description: 'Intra-branch and inter-branch transfer quantities, receipts, and discrepancies.',
+    icon: ArrowRightLeft,
+  },
+  {
+    id: 'location_movement_ledger',
+    label: '18. Location Movement Audit',
+    shortLabel: 'Location Ledger',
+    description: 'Granular stock movement ledger scoped to warehouse and inventory locations.',
+    icon: RefreshCw,
+  },
+  {
+    id: 'location_performance',
+    label: '19. Warehouse & Location Summary',
+    shortLabel: 'Location Summary',
+    description: 'Valuation, SKU coverage, low-stock exposure, and throughput per location.',
+    icon: Warehouse,
+  },
 ];
 
 interface ProductVelocityRow {
@@ -199,6 +255,8 @@ export interface InventoryReportsSuiteProps {
   canExport: boolean;
   range: { start: Date; end: Date };
   branchFilter: string;
+  locationFilter?: string;
+  onLocationFilterChange?: (locationId: string) => void;
   categoryFilter: string;
   staffFilter: string;
   searchQuery: string;
@@ -206,6 +264,9 @@ export interface InventoryReportsSuiteProps {
   products: Product[];
   categories: Category[];
   branchInventory: BranchInventory[];
+  inventoryLocations?: InventoryLocation[];
+  locationInventory?: LocationInventory[];
+  transferItemsByTransferId?: Record<string, TransferItem[]>;
   stockMovements: StockMovement[];
   stockConsumptions: StockConsumption[];
   stockConversions: StockConversion[];
@@ -217,6 +278,7 @@ export interface InventoryReportsSuiteProps {
   users: UserProfile[];
   productSalesVelocity: ProductVelocityRow[];
   slowMovingInventory: SlowMovingRow[];
+  onPrintReport?: (doc: PrintDocumentPayload) => void;
 }
 
 export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
@@ -226,6 +288,8 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
     canExport,
     range,
     branchFilter,
+    locationFilter: controlledLocationFilter,
+    onLocationFilterChange,
     categoryFilter,
     staffFilter,
     searchQuery,
@@ -233,6 +297,9 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
     products,
     categories,
     branchInventory,
+    inventoryLocations = [],
+    locationInventory = [],
+    transferItemsByTransferId: providedTransferItemsByTransferId,
     stockMovements,
     stockConsumptions,
     stockConversions,
@@ -244,12 +311,78 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
     users,
     productSalesVelocity,
     slowMovingInventory,
+    onPrintReport,
   } = props;
 
   const { notify } = useToast();
   const [activeReport, setActiveReport] = useState<InventoryReportId>('stock_on_hand');
   const [classificationFilter, setClassificationFilter] = useState<'all' | ItemClassification>('all');
+  const [internalLocationFilter, setInternalLocationFilter] = useState<string>('all');
+  const [loadedTransferItems, setLoadedTransferItems] = useState<Record<string, TransferItem[]>>({});
   const [exportingXlsx, setExportingXlsx] = useState(false);
+
+  const locationFilter = controlledLocationFilter ?? internalLocationFilter;
+  const setLocationFilter = (nextLocId: string) => {
+    if (onLocationFilterChange) {
+      onLocationFilterChange(nextLocId);
+    } else {
+      setInternalLocationFilter(nextLocId);
+    }
+  };
+
+  const accessibleLocations = useMemo(
+    () =>
+      inventoryLocations.filter(
+        (l) => branchFilter === 'all' || l.branchId === branchFilter
+      ),
+    [inventoryLocations, branchFilter]
+  );
+
+  useEffect(() => {
+    if (
+      locationFilter !== 'all' &&
+      !accessibleLocations.some((l) => l.locationId === locationFilter)
+    ) {
+      setLocationFilter('all');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [branchFilter, accessibleLocations]);
+
+  useEffect(() => {
+    if (activeReport !== 'inter_location_transfers' || providedTransferItemsByTransferId) return;
+    const candidates = stockTransfers
+      .filter((t) => !loadedTransferItems[t.transferId] && t.organizationId)
+      .slice(0, 40);
+    if (candidates.length === 0) return;
+
+    let cancelled = false;
+    void Promise.all(
+      candidates.map(async (tr) => {
+        try {
+          const items = await fetchTransferItems(tr.transferId, tr.organizationId);
+          return [tr.transferId, items] as const;
+        } catch {
+          return [tr.transferId, [] as TransferItem[]] as const;
+        }
+      })
+    ).then((entries) => {
+      if (cancelled) return;
+      setLoadedTransferItems((prev) => {
+        const next = { ...prev };
+        for (const [id, items] of entries) {
+          next[id] = items;
+        }
+        return next;
+      });
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeReport, stockTransfers, providedTransferItemsByTransferId, loadedTransferItems]);
+
+  const effectiveTransferItemsById =
+    providedTransferItemsByTransferId || loadedTransferItems;
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
@@ -1177,12 +1310,347 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
       };
     }
 
+    if (activeReport === 'location_stock') {
+      const baseRows = buildLocationStockReport({
+        locations: inventoryLocations,
+        branches: authorizedBranches,
+        products,
+        locationInventory,
+        branchFilter,
+        locationFilter,
+      });
+      const filtered = baseRows.filter((row) => {
+        const prod = productMap.get(row.productId);
+        if (prod && !matchesProductFilters(prod)) return false;
+        if (normalizedQuery) {
+          const hay = `${row.branchName} ${row.locationName} ${row.locationCode} ${row.productName} ${row.sku}`.toLowerCase();
+          if (!hay.includes(normalizedQuery)) return false;
+        }
+        return true;
+      });
+
+      let totalOnHand = 0;
+      let totalValueMinor = 0;
+      let alertCount = 0;
+      const rows = filtered.map((row) => {
+        totalOnHand = roundStockQty(totalOnHand + Math.max(0, row.quantityOnHand), 4);
+        totalValueMinor += row.stockValueMinor;
+        if (row.stockStatus !== 'healthy') alertCount += 1;
+        return [
+          row.branchName,
+          `${row.locationCode} · ${row.locationName}`,
+          row.locationType,
+          row.productName,
+          row.sku,
+          row.baseUnit,
+          row.quantityOnHand,
+          row.availableQuantity,
+          row.inTransitQuantity,
+          row.damagedQuantity,
+          row.reorderLevel,
+          formatMoney(row.stockValueMinor, currency),
+          row.stockStatus === 'out'
+            ? 'Out of Stock'
+            : row.stockStatus === 'low'
+              ? 'Low Stock'
+              : 'Healthy',
+        ];
+      });
+
+      return {
+        title: 'Multi-Location Inventory Balances',
+        filename: `report_location_stock_${getDateKey()}`,
+        headers: [
+          'Branch',
+          'Location',
+          'Location Type',
+          'Product',
+          'SKU',
+          'Base Unit',
+          'On Hand',
+          'Available',
+          'In Transit',
+          'Damaged',
+          'Reorder',
+          `Cost Value (${currencyCode})`,
+          'Status',
+        ],
+        numericCols: new Set([6, 7, 8, 9, 10, 11]),
+        rows,
+        summary: [
+          { label: 'Location SKU Rows', value: String(filtered.length) },
+          { label: 'Total On Hand', value: totalOnHand.toLocaleString() },
+          { label: 'Total Value', value: formatMoney(totalValueMinor, currency), tone: 'good' },
+          { label: 'Low / Out Alerts', value: String(alertCount), tone: alertCount > 0 ? 'warn' : 'good' },
+        ],
+      };
+    }
+
+    if (activeReport === 'branch_consolidated') {
+      const baseRows = buildBranchConsolidatedReport({
+        branches: authorizedBranches,
+        locations: inventoryLocations,
+        products,
+        locationInventory,
+        branchFilter,
+      });
+      const filtered = baseRows.filter((row) => {
+        const prod = productMap.get(row.productId);
+        if (prod && !matchesProductFilters(prod)) return false;
+        if (normalizedQuery) {
+          const hay = `${row.branchName} ${row.productName} ${row.sku} ${row.locationBreakdown}`.toLowerCase();
+          if (!hay.includes(normalizedQuery)) return false;
+        }
+        return true;
+      });
+
+      let totalOnHand = 0;
+      let totalInTransit = 0;
+      let totalValueMinor = 0;
+      const rows = filtered.map((row) => {
+        totalOnHand = roundStockQty(totalOnHand + row.totalOnHand, 4);
+        totalInTransit = roundStockQty(totalInTransit + row.totalInTransit, 4);
+        totalValueMinor += row.totalValueMinor;
+        return [
+          row.branchName,
+          row.productName,
+          row.sku,
+          row.locationCount,
+          row.locationBreakdown || '—',
+          row.totalOnHand,
+          row.totalInTransit,
+          row.totalDamaged,
+          formatMoney(row.totalValueMinor, currency),
+        ];
+      });
+
+      return {
+        title: 'Consolidated Branch Inventory (Across Locations)',
+        filename: `report_branch_consolidated_${getDateKey()}`,
+        headers: [
+          'Branch',
+          'Product',
+          'SKU',
+          'Locations',
+          'Location Breakdown',
+          'Total On Hand',
+          'Total In Transit',
+          'Total Damaged',
+          `Total Value (${currencyCode})`,
+        ],
+        numericCols: new Set([3, 5, 6, 7, 8]),
+        rows,
+        summary: [
+          { label: 'Consolidated SKUs', value: String(filtered.length) },
+          { label: 'Total On Hand', value: totalOnHand.toLocaleString() },
+          { label: 'In Transit', value: totalInTransit.toLocaleString(), tone: totalInTransit > 0 ? 'warn' : 'good' },
+          { label: 'Total Cost Value', value: formatMoney(totalValueMinor, currency), tone: 'good' },
+        ],
+      };
+    }
+
+    if (activeReport === 'inter_location_transfers') {
+      const transfersInRange = stockTransfers.filter((tr) => inRange(tr.createdAt));
+      const baseRows = buildInterLocationTransferReport({
+        transfers: transfersInRange,
+        transferItemsByTransferId: effectiveTransferItemsById,
+        branches: authorizedBranches,
+        locations: inventoryLocations,
+        branchFilter,
+        locationFilter,
+      });
+      const filtered = baseRows.filter((row) => {
+        if (!normalizedQuery) return true;
+        const hay = `${row.transferNumber} ${row.transferType} ${row.sourceBranchName} ${row.destinationBranchName} ${row.sourceLocationName} ${row.destinationLocationName} ${row.status}`.toLowerCase();
+        return hay.includes(normalizedQuery);
+      });
+
+      let totalVariance = 0;
+      let discrepancyCount = 0;
+      const rows = filtered.map((row) => {
+        totalVariance = roundStockQty(totalVariance + row.totalVarianceQty, 4);
+        if (row.discrepancyStatus !== 'none' || row.totalVarianceQty > 0) discrepancyCount += 1;
+        return [
+          row.transferNumber,
+          row.transferType === 'intra_branch' ? 'Intra-Branch' : 'Inter-Branch',
+          `${row.sourceBranchName} · ${row.sourceLocationName}`,
+          `${row.destinationBranchName} · ${row.destinationLocationName}`,
+          row.status.replace(/_/g, ' '),
+          row.discrepancyStatus.replace(/_/g, ' '),
+          row.itemCount,
+          row.totalRequestedBaseQty,
+          row.totalReceivedBaseQty,
+          row.totalVarianceQty,
+          row.transferDate || '—',
+        ];
+      });
+
+      return {
+        title: 'Intra-Branch & Inter-Location Stock Transfers',
+        filename: `report_location_transfers_${getDateKey()}`,
+        headers: [
+          'Transfer #',
+          'Transfer Scope',
+          'Source Location',
+          'Destination Location',
+          'Status',
+          'Discrepancy',
+          'Line Items',
+          'Requested Base Qty',
+          'Received Base Qty',
+          'Variance Qty',
+          'Transfer Date',
+        ],
+        numericCols: new Set([6, 7, 8, 9]),
+        rows,
+        summary: [
+          { label: 'Transfers Matched', value: String(filtered.length) },
+          { label: 'Discrepancies', value: String(discrepancyCount), tone: discrepancyCount > 0 ? 'warn' : 'good' },
+          { label: 'Variance Base Qty', value: totalVariance.toLocaleString(), tone: totalVariance > 0 ? 'warn' : 'good' },
+        ],
+      };
+    }
+
+    if (activeReport === 'location_movement_ledger') {
+      const movementsInRange = stockMovements.filter((m) => {
+        if (staffFilter !== 'all' && m.performedBy !== staffFilter) return false;
+        if (!inRange(m.createdAt)) return false;
+        const prod = productMap.get(m.productId);
+        return matchesProductFilters(prod);
+      });
+      const movById = new Map(movementsInRange.map((m) => [m.movementId, m]));
+      const baseRows = buildLocationMovementLedgerReport({
+        movements: movementsInRange,
+        branches: authorizedBranches,
+        locations: inventoryLocations,
+        products,
+        branchFilter,
+        locationFilter,
+      });
+      const filtered = baseRows.filter((row) => {
+        if (!normalizedQuery) return true;
+        const hay = `${row.branchName} ${row.locationName} ${row.productName} ${row.sku} ${row.movementType} ${row.referenceNumber} ${row.reason}`.toLowerCase();
+        return hay.includes(normalizedQuery);
+      });
+
+      let additions = 0;
+      let reductions = 0;
+      const rows = filtered.slice(0, 200).map((row) => {
+        if (row.quantity > 0) additions = roundStockQty(additions + row.quantity, 4);
+        else reductions = roundStockQty(reductions + Math.abs(row.quantity), 4);
+        const orig = movById.get(row.movementId);
+        return [
+          orig ? formatDateTime(orig.createdAt) : row.createdAt || '—',
+          row.branchName,
+          row.locationName,
+          `${row.productName} (${row.sku})`,
+          row.movementType.replace(/_/g, ' '),
+          `${row.quantity > 0 ? '+' : ''}${row.quantity}`,
+          `${row.previousQuantity} → ${row.newQuantity}`,
+          row.referenceNumber,
+          row.reason,
+        ];
+      });
+
+      return {
+        title: 'Location Stock Movement Ledger',
+        filename: `report_location_movements_${getDateKey()}`,
+        headers: [
+          'Timestamp',
+          'Branch',
+          'Location',
+          'Product',
+          'Movement Type',
+          'Base Delta',
+          'Prev → New',
+          'Ref #',
+          'Reason',
+        ],
+        numericCols: new Set([5]),
+        rows,
+        summary: [
+          { label: 'Location Events', value: String(filtered.length) },
+          { label: 'Total In (+)', value: `+${additions}`, tone: 'good' },
+          { label: 'Total Out (-)', value: `-${reductions}`, tone: 'warn' },
+        ],
+      };
+    }
+
+    if (activeReport === 'location_performance') {
+      const baseRows = buildLocationPerformanceReport({
+        locations: inventoryLocations,
+        branches: authorizedBranches,
+        products,
+        locationInventory,
+        movements: stockMovements,
+        branchFilter,
+      });
+      const filtered = baseRows.filter((row) => {
+        if (locationFilter !== 'all' && row.locationId !== locationFilter) return false;
+        if (normalizedQuery) {
+          const hay = `${row.locationName} ${row.locationCode} ${row.locationType} ${row.branchName}`.toLowerCase();
+          if (!hay.includes(normalizedQuery)) return false;
+        }
+        return true;
+      });
+
+      let totalCostMinor = 0;
+      let totalUnits = 0;
+      const rows = filtered.map((row) => {
+        totalCostMinor += row.stockValueMinor;
+        totalUnits = roundStockQty(totalUnits + row.totalOnHandQty, 4);
+        return [
+          row.locationName,
+          row.locationCode,
+          row.locationType,
+          row.branchName,
+          row.status,
+          row.distinctProducts,
+          row.totalOnHandQty,
+          row.totalInTransitQty,
+          row.totalDamagedQty,
+          formatMoney(row.stockValueMinor, currency),
+          formatMoney(row.retailValueMinor, currency),
+          `${row.lowStockCount} low / ${row.outOfStockCount} out`,
+          row.movementCount,
+        ];
+      });
+
+      return {
+        title: 'Warehouse & Inventory Location Performance',
+        filename: `report_location_performance_${getDateKey()}`,
+        headers: [
+          'Location',
+          'Code',
+          'Type',
+          'Branch',
+          'Status',
+          'SKUs',
+          'On Hand Qty',
+          'In Transit Qty',
+          'Damaged Qty',
+          `Cost Value (${currencyCode})`,
+          `Retail Value (${currencyCode})`,
+          'Stock Alerts',
+          'Movements',
+        ],
+        numericCols: new Set([5, 6, 7, 8, 9, 10, 12]),
+        rows,
+        summary: [
+          { label: 'Locations', value: String(filtered.length) },
+          { label: 'Total Units On Hand', value: totalUnits.toLocaleString() },
+          { label: 'Total Cost Valuation', value: formatMoney(totalCostMinor, currency), tone: 'good' },
+        ],
+      };
+    }
+
     // 14. stocktake_variance
     const filteredTakes = stocktakes.filter((st) => {
       if (branchFilter !== 'all' && st.branchId !== branchFilter) return false;
+      if (locationFilter !== 'all' && st.locationId !== locationFilter) return false;
       if (!inRange(st.createdAt)) return false;
       if (normalizedQuery) {
-        const hay = `${st.stocktakeNumber} ${st.notes || ''} ${st.status}`.toLowerCase();
+        const hay = `${st.stocktakeNumber} ${st.locationName || ''} ${st.notes || ''} ${st.status}`.toLowerCase();
         if (!hay.includes(normalizedQuery)) return false;
       }
       return true;
@@ -1232,8 +1700,13 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
     };
   }, [
     activeReport,
+    authorizedBranches,
     branchInventory,
+    inventoryLocations,
+    locationInventory,
+    effectiveTransferItemsById,
     branchFilter,
+    locationFilter,
     categoryFilter,
     classificationFilter,
     staffFilter,
@@ -1322,7 +1795,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
         <div>
           <h3 className="text-sm font-bold text-[#172033] dark:text-white flex items-center gap-2">
             <activeMeta.icon className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-            Inventory &amp; Catalog Intelligence Suite (14 Reports)
+            Inventory &amp; Catalog Intelligence Suite ({INVENTORY_REPORT_LIST.length} Reports)
           </h3>
           <p className="text-xs text-[#64748B] dark:text-slate-300 mt-0.5">
             {activeMeta.description}
@@ -1330,6 +1803,22 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {accessibleLocations.length > 0 && (
+            <select
+              value={locationFilter}
+              onChange={(e) => setLocationFilter(e.target.value)}
+              aria-label="Filter by inventory location"
+              className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            >
+              <option value="all">All Locations</option>
+              {accessibleLocations.map((loc) => (
+                <option key={loc.locationId} value={loc.locationId}>
+                  {loc.code} · {loc.name}
+                </option>
+              ))}
+            </select>
+          )}
+
           <select
             value={classificationFilter}
             onChange={(e) => setClassificationFilter(e.target.value as 'all' | ItemClassification)}
@@ -1344,6 +1833,39 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
             <option value="component">Components</option>
             <option value="service">Services</option>
           </select>
+
+          {onPrintReport && (
+            <button
+              type="button"
+              disabled={reportDataset.rows.length === 0}
+              onClick={() => {
+                const branchLabel =
+                  branchFilter === 'all'
+                    ? 'All Authorized Branches'
+                    : branchMap.get(branchFilter) || branchFilter;
+                onPrintReport({
+                  kind: 'report',
+                  title: reportDataset.title,
+                  subtitle: `Range: ${range.start.toLocaleDateString()} to ${range.end.toLocaleDateString()}`,
+                  organizationName: 'SkymaxPOS',
+                  branchLabel,
+                  summaryItems: reportDataset.summary.map((s) => ({
+                    label: s.label,
+                    value: s.value,
+                  })),
+                  tableData: {
+                    filename: reportDataset.filename,
+                    headers: reportDataset.headers,
+                    rows: reportDataset.rows,
+                  },
+                });
+              }}
+              className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-100 disabled:opacity-50"
+            >
+              <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+              Print
+            </button>
+          )}
 
           {canExport && (
             <>

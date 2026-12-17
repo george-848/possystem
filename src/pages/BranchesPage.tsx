@@ -21,7 +21,7 @@ import type { Branch } from '../types/pos';
 
 export default function BranchesPage() {
   const { organization, branches, hasPermission } = useAuth();
-  const { sales, branchInventory, products } = useData();
+  const { sales, branchInventory, products, inventoryLocations } = useData();
   const { terminals, checkQuota, checkFeature } = useEntitlements();
   const { notify } = useToast();
 
@@ -38,6 +38,7 @@ export default function BranchesPage() {
   const [terminalModalBranch, setTerminalModalBranch] = useState<Branch | null>(null);
   const [terminalName, setTerminalName] = useState('');
   const [terminalDeviceLabel, setTerminalDeviceLabel] = useState('');
+  const [terminalLocationId, setTerminalLocationId] = useState('');
 
   const [branchName, setBranchName] = useState('');
   const [address, setAddress] = useState('');
@@ -197,6 +198,7 @@ export default function BranchesPage() {
   const handleCreateTerminal = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!organization || !terminalModalBranch || terminalName.trim().length < 2) return;
+    const selectedLoc = inventoryLocations.find((l) => l.locationId === terminalLocationId);
     setSubmitting(true);
     try {
       await createPosTerminal({
@@ -204,12 +206,15 @@ export default function BranchesPage() {
         branchId: terminalModalBranch.branchId,
         name: terminalName.trim(),
         deviceLabel: terminalDeviceLabel.trim() || undefined,
+        defaultLocationId: selectedLoc?.locationId || undefined,
+        defaultLocationName: selectedLoc?.name || undefined,
         existingCount: terminals.length,
       });
       notify('success', 'POS Terminal Added', `${terminalName.trim()} registered on ${terminalModalBranch.branchCode}.`);
       setTerminalModalBranch(null);
       setTerminalName('');
       setTerminalDeviceLabel('');
+      setTerminalLocationId('');
     } catch (err) {
       notify('error', 'Terminal Registration Failed', err instanceof Error ? err.message : 'Unable to register terminal.');
     } finally {
@@ -229,6 +234,30 @@ export default function BranchesPage() {
       notify('info', 'Terminal Updated', `POS terminal marked ${nextStatus}.`);
     } catch (err) {
       notify('error', 'Update Failed', err instanceof Error ? err.message : 'Unable to update terminal.');
+    }
+  };
+
+  const handleChangeTerminalLocation = async (
+    terminal: { terminalId: string; status: 'active' | 'suspended' },
+    nextLocationId: string
+  ) => {
+    if (!organization) return;
+    const loc = inventoryLocations.find((l) => l.locationId === nextLocationId);
+    try {
+      await updatePosTerminalStatus({
+        organizationId: organization.organizationId,
+        terminalId: terminal.terminalId,
+        status: terminal.status,
+        defaultLocationId: loc?.locationId || '',
+        defaultLocationName: loc?.name || '',
+      });
+      notify(
+        'success',
+        'Terminal Location Updated',
+        loc ? `Terminal now sells from ${loc.name}.` : 'Terminal selling location cleared.'
+      );
+    } catch (err) {
+      notify('error', 'Update Failed', err instanceof Error ? err.message : 'Unable to update terminal location.');
     }
   };
 
@@ -423,6 +452,14 @@ export default function BranchesPage() {
                         setTerminalModalBranch(b);
                         setTerminalName('');
                         setTerminalDeviceLabel('');
+                        const branchLocs = inventoryLocations.filter(
+                          (l) => l.branchId === b.branchId && l.status === 'active'
+                        );
+                        const preferred =
+                          branchLocs.find((l) => l.isSellableLocation !== false) ||
+                          branchLocs.find((l) => l.isDefault) ||
+                          branchLocs[0];
+                        setTerminalLocationId(preferred?.locationId || '');
                       }}
                       className="text-[#2563EB] dark:text-blue-400 hover:underline font-semibold disabled:opacity-40"
                     >
@@ -433,30 +470,60 @@ export default function BranchesPage() {
                 <div className="space-y-1">
                   {terminals
                     .filter((t) => t.branchId === b.branchId)
-                    .map((t) => (
-                      <div
-                        key={t.terminalId}
-                        className="flex items-center justify-between text-xs bg-[#F5F7FB] dark:bg-slate-800/80 border border-[#E2E8F0] dark:border-slate-700 rounded-lg px-2.5 py-1.5"
-                      >
-                        <div className="min-w-0">
-                          <span className="font-mono font-bold text-[#172033] dark:text-slate-100">{t.terminalCode}</span>
-                          <span className="text-slate-700 dark:text-slate-300 ml-1.5 truncate">{t.name}</span>
+                    .map((t) => {
+                      const branchLocs = inventoryLocations.filter(
+                        (l) => l.branchId === b.branchId && l.status === 'active'
+                      );
+                      const matchedLoc = t.defaultLocationId
+                        ? inventoryLocations.find((l) => l.locationId === t.defaultLocationId)
+                        : undefined;
+                      return (
+                        <div
+                          key={t.terminalId}
+                          className="flex flex-wrap items-center justify-between gap-2 text-xs bg-[#F5F7FB] dark:bg-slate-800/80 border border-[#E2E8F0] dark:border-slate-700 rounded-lg px-2.5 py-1.5"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-mono font-bold text-[#172033] dark:text-slate-100">{t.terminalCode}</span>
+                            <span className="text-slate-700 dark:text-slate-300 ml-1.5 truncate">{t.name}</span>
+                            {matchedLoc || t.defaultLocationName ? (
+                              <span className="ml-1.5 text-[10px] font-semibold text-[#0D9488] dark:text-teal-400">
+                                · {matchedLoc?.name || t.defaultLocationName}
+                              </span>
+                            ) : null}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0 ml-auto">
+                            {canManage && branchLocs.length > 0 && (
+                              <select
+                                value={t.defaultLocationId || ''}
+                                onChange={(e) => void handleChangeTerminalLocation(t, e.target.value)}
+                                title="Selling Inventory Location"
+                                className="px-1.5 py-0.5 text-[10px] border border-[#E2E8F0] dark:border-slate-700 rounded bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-200"
+                              >
+                                <option value="">Default Branch Loc</option>
+                                {branchLocs.map((loc) => (
+                                  <option key={loc.locationId} value={loc.locationId}>
+                                    {loc.name}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                            {canManage && (
+                              <button
+                                type="button"
+                                onClick={() => void handleToggleTerminal(t.terminalId, t.status)}
+                                className={`text-[11px] font-semibold shrink-0 ${
+                                  t.status === 'active'
+                                    ? 'text-emerald-700 dark:text-emerald-400'
+                                    : 'text-rose-700 dark:text-rose-400'
+                                }`}
+                              >
+                                {t.status === 'active' ? 'Active' : 'Suspended'}
+                              </button>
+                            )}
+                          </div>
                         </div>
-                        {canManage && (
-                          <button
-                            type="button"
-                            onClick={() => void handleToggleTerminal(t.terminalId, t.status)}
-                            className={`text-[11px] font-semibold shrink-0 ml-2 ${
-                              t.status === 'active'
-                                ? 'text-emerald-700 dark:text-emerald-400'
-                                : 'text-rose-700 dark:text-rose-400'
-                            }`}
-                          >
-                            {t.status === 'active' ? 'Active' : 'Suspended'}
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   {terminals.filter((t) => t.branchId === b.branchId).length === 0 && (
                     <p className="text-[11px] text-slate-600 dark:text-slate-400">No terminals registered yet.</p>
                   )}
@@ -667,6 +734,28 @@ export default function BranchesPage() {
                   placeholder="e.g. Sunmi T2 Counter Desk"
                   className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Selling Inventory Location
+                </label>
+                <select
+                  value={terminalLocationId}
+                  onChange={(e) => setTerminalLocationId(e.target.value)}
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                >
+                  <option value="">Auto-resolve branch default location</option>
+                  {inventoryLocations
+                    .filter((l) => l.branchId === terminalModalBranch.branchId && l.status === 'active')
+                    .map((loc) => (
+                      <option key={loc.locationId} value={loc.locationId}>
+                        {loc.code} — {loc.name}
+                      </option>
+                    ))}
+                </select>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Stock sold from this terminal is deducted from this location unless overridden.
+                </p>
               </div>
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
                 <button

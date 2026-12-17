@@ -1,4 +1,4 @@
-import React, { createContext, startTransition, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, startTransition, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   collection,
   limit,
@@ -7,6 +7,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { migrateOrganizationToMultiLocation } from '../services/locationService';
 import type {
   AccountingAccount,
   AppNotification,
@@ -25,9 +26,11 @@ import type {
   Expense,
   FixedAsset,
   GiftCard,
+  InventoryLocation,
   Invitation,
   JournalEntry,
   LeaveRequest,
+  LocationInventory,
   ManufacturingBom,
   PayrollRun,
   Product,
@@ -62,6 +65,8 @@ interface DataContextValue {
   unitsOfMeasure: UnitOfMeasure[];
   products: Product[];
   branchInventory: BranchInventory[];
+  inventoryLocations: InventoryLocation[];
+  locationInventory: LocationInventory[];
   stockMovements: StockMovement[];
   stockConsumptions: StockConsumption[];
   stockConversions: StockConversion[];
@@ -126,7 +131,7 @@ function sortByCreatedDesc<T extends { createdAt?: unknown }>(rows: T[]): T[] {
 }
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
-  const { authReady, userProfile, userRole, isSuperAdmin, hasPermission } = useAuth();
+  const { authReady, userProfile, userRole, organization, branches, isSuperAdmin, hasPermission } = useAuth();
 
   const [roles, setRoles] = useState<Role[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -135,6 +140,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [unitsOfMeasure, setUnitsOfMeasure] = useState<UnitOfMeasure[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [branchInventory, setBranchInventory] = useState<BranchInventory[]>([]);
+  const [inventoryLocations, setInventoryLocations] = useState<InventoryLocation[]>([]);
+  const [locationInventory, setLocationInventory] = useState<LocationInventory[]>([]);
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
   const [stockConsumptions, setStockConsumptions] = useState<StockConsumption[]>([]);
   const [stockConversions, setStockConversions] = useState<StockConversion[]>([]);
@@ -203,6 +210,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setUnitsOfMeasure([]);
       setProducts([]);
       setBranchInventory([]);
+      setInventoryLocations([]);
+      setLocationInventory([]);
       setStockMovements([]);
       setStockConsumptions([]);
       setStockConversions([]);
@@ -301,6 +310,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     safeSub('unitsOfMeasure', (d) => setUnitsOfMeasure(d as UnitOfMeasure[]), 200);
     safeSub('products', (d) => setProducts(d as Product[]), 500);
     safeSub('branchInventory', (d) => setBranchInventory(filterBranch(d as BranchInventory[])), 800);
+    safeSub('inventoryLocations', (d) => setInventoryLocations(filterBranch(d as InventoryLocation[])), 200);
+    safeSub('locationInventory', (d) => setLocationInventory(filterBranch(d as LocationInventory[])), 1000);
     safeSub('sales', (d) => setSales(sortByCreatedDesc(filterBranch(d as Sale[]))), 500);
     safeSub('customers', (d) => setCustomers(d as Customer[]), 400);
     safeSub(
@@ -483,6 +494,49 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     canViewIntegrations,
   ]);
 
+  const migratedOrgsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (
+      !authReady ||
+      activeAccountStatus !== 'active' ||
+      !isSuperAdmin ||
+      !organization ||
+      !activeOrgId ||
+      branches.length === 0 ||
+      loadingData
+    ) {
+      return;
+    }
+    if (migratedOrgsRef.current.has(activeOrgId)) return;
+
+    const branchesWithLocations = new Set(inventoryLocations.map((l) => l.branchId));
+    const missingBranchLocation = branches.some((b) => !branchesWithLocations.has(b.branchId));
+    if (!missingBranchLocation) {
+      migratedOrgsRef.current.add(activeOrgId);
+      return;
+    }
+
+    migratedOrgsRef.current.add(activeOrgId);
+    void migrateOrganizationToMultiLocation({
+      organizationId: activeOrgId,
+      branches,
+    }).catch((err) => {
+      migratedOrgsRef.current.delete(activeOrgId);
+      console.warn('Multi-location migration deferred:', err);
+    });
+  }, [
+    authReady,
+    activeAccountStatus,
+    isSuperAdmin,
+    organization,
+    activeOrgId,
+    branches,
+    inventoryLocations,
+    products,
+    loadingData,
+  ]);
+
   const contextValue = useMemo<DataContextValue>(
     () => ({
       roles,
@@ -492,6 +546,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       unitsOfMeasure,
       products,
       branchInventory,
+      inventoryLocations,
+      locationInventory,
       stockMovements,
       stockConsumptions,
       stockConversions,
@@ -538,6 +594,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       unitsOfMeasure,
       products,
       branchInventory,
+      inventoryLocations,
+      locationInventory,
       stockMovements,
       stockConsumptions,
       stockConversions,

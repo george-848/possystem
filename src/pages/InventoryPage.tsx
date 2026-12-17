@@ -12,6 +12,7 @@ import {
   ClipboardCheck,
   Download,
   Layers,
+  MapPin,
   PackageCheck,
   Plus,
   Printer,
@@ -43,6 +44,10 @@ import {
   roundStockQty,
 } from '../lib/inventoryEngineMath';
 import { formatDateTime, formatMoney, getDateKey, toMinorUnits } from '../lib/money';
+import {
+  canUserAccessLocation,
+  computeConsolidatedBranchStock,
+} from '../lib/multiLocationInventory';
 import { getBranchStorageLocations } from '../lib/transferLocations';
 import {
   adjustBranchInventory,
@@ -78,11 +83,13 @@ interface BulkAdjustRowState {
 }
 
 export function InventoryPage() {
-  const { organization, activeBranchId, activeBranch, hasPermission } = useAuth();
+  const { userProfile, userRole, organization, activeBranchId, activeBranch, hasPermission } = useAuth();
   const {
     products,
     categories,
     branchInventory,
+    inventoryLocations,
+    locationInventory,
     stockMovements,
     stockConsumptions,
     stockConversions,
@@ -96,6 +103,7 @@ export function InventoryPage() {
   const [tab, setTab] = useState<
     'stock' | 'consumables' | 'conversions' | 'movements' | 'batches' | 'stocktakes'
   >('stock');
+  const [locationFilter, setLocationFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [classificationFilter, setClassificationFilter] = useState<'all' | ItemClassification>('all');
@@ -107,6 +115,7 @@ export function InventoryPage() {
   // Stock Adjustment Modal
   const [selectedStockProductId, setSelectedStockProductId] = useState<string | null>(null);
   const [showAdjust, setShowAdjust] = useState(false);
+  const [adjLocationId, setAdjLocationId] = useState('');
   const [adjProductId, setAdjProductId] = useState('');
   const [adjUnitCode, setAdjUnitCode] = useState('PCS');
   const [adjType, setAdjType] = useState<StockMovementType>('adjustment_add');
@@ -118,6 +127,7 @@ export function InventoryPage() {
 
   // Batch Logging Modal
   const [showBatchModal, setShowBatchModal] = useState(false);
+  const [batchLocationId, setBatchLocationId] = useState('');
   const [batchProductId, setBatchProductId] = useState('');
   const [batchNumber, setBatchNumber] = useState('');
   const [batchMfgDate, setBatchMfgDate] = useState('');
@@ -133,6 +143,7 @@ export function InventoryPage() {
 
   // Bulk Stock Adjustment Modal
   const [showBulkAdjust, setShowBulkAdjust] = useState(false);
+  const [bulkLocationId, setBulkLocationId] = useState('');
   const [bulkRows, setBulkRows] = useState<BulkAdjustRowState[]>([]);
   const [activeBulkProductId, setActiveBulkProductId] = useState<string | null>(null);
   const [bulkGlobalMode, setBulkGlobalMode] = useState<StockMovementType>('adjustment_add');
@@ -144,6 +155,7 @@ export function InventoryPage() {
   // Cycle Counting / Stocktake Modal
   const [showStocktakeModal, setShowStocktakeModal] = useState(false);
   const [editingStocktake, setEditingStocktake] = useState<StocktakeSession | null>(null);
+  const [stocktakeLocationId, setStocktakeLocationId] = useState('');
   const [stocktakeItems, setStocktakeItems] = useState<StocktakeItem[]>([]);
   const [activeStocktakeProductId, setActiveStocktakeProductId] = useState<string | null>(null);
   const [stocktakeNotes, setStocktakeNotes] = useState('');
@@ -180,11 +192,70 @@ export function InventoryPage() {
     [categories]
   );
 
+  const locationById = useMemo(
+    () => new Map(inventoryLocations.map((l) => [l.locationId, l])),
+    [inventoryLocations]
+  );
+
+  const branchLocations = useMemo(
+    () =>
+      inventoryLocations.filter(
+        (l) => l.branchId === activeBranchId && canUserAccessLocation(userProfile, userRole, l)
+      ),
+    [inventoryLocations, activeBranchId, userProfile, userRole]
+  );
+
+  const activeBranchLocations = useMemo(
+    () => branchLocations.filter((l) => l.status === 'active'),
+    [branchLocations]
+  );
+
+  const defaultBranchLocation = useMemo(
+    () => activeBranchLocations.find((l) => l.isDefault) || activeBranchLocations[0] || null,
+    [activeBranchLocations]
+  );
+
+  React.useEffect(() => {
+    setLocationFilter('all');
+  }, [activeBranchId]);
+
+  const getScopedLocationQty = (productId: string, locId: string): number => {
+    if (!locId) {
+      return computeConsolidatedBranchStock({
+        branchId: activeBranchId,
+        productId,
+        locationInventory,
+        branchInventory,
+      }).totalOnHand;
+    }
+    const row = locationInventory.find(
+      (li) => li.branchId === activeBranchId && li.locationId === locId && li.productId === productId
+    );
+    if (row) return Number(row.quantityOnHand || 0);
+    if (defaultBranchLocation && locId === defaultBranchLocation.locationId) {
+      const hasAnyLocRow = locationInventory.some(
+        (li) => li.branchId === activeBranchId && li.productId === productId
+      );
+      if (!hasAnyLocRow) {
+        const legacy = branchInventory.find(
+          (i) => i.branchId === activeBranchId && i.productId === productId
+        );
+        return Number(legacy?.quantityAvailable || 0);
+      }
+    }
+    return 0;
+  };
+
   const allBranchStockRows = useMemo(() => {
     const invMap = new Map(
       branchInventory
         .filter((i) => i.branchId === activeBranchId)
         .map((i) => [i.productId, i])
+    );
+    const locInvMap = new Map(
+      locationInventory
+        .filter((li) => li.branchId === activeBranchId && li.locationId === locationFilter)
+        .map((li) => [li.productId, li])
     );
 
     return products
@@ -192,24 +263,48 @@ export function InventoryPage() {
       .map((p) => {
         const norm = normalizeProduct(p);
         const inv = invMap.get(p.productId);
-        const qty = norm.trackInventory ? (inv?.quantityAvailable ?? 0) : 0;
-        const reorder = inv?.reorderLevel ?? p.minimumStock;
+        const locInv = locationFilter !== 'all' ? locInvMap.get(p.productId) : undefined;
+        const consolidated =
+          locationFilter === 'all'
+            ? computeConsolidatedBranchStock({
+                branchId: activeBranchId,
+                productId: p.productId,
+                locationInventory,
+                branchInventory,
+              })
+            : null;
+        const qty = norm.trackInventory
+          ? consolidated
+            ? consolidated.totalOnHand
+            : Number(locInv?.quantityOnHand ?? 0)
+          : 0;
+        const reorder = locInv?.reorderLevel ?? inv?.reorderLevel ?? p.minimumStock;
+        const costMinor = locInv?.costPriceMinor ?? inv?.costPriceMinor ?? p.costPriceMinor;
+        const sellMinor = locInv?.sellingPriceMinor ?? inv?.sellingPriceMinor ?? p.sellingPriceMinor;
+        const locationBreakdown = consolidated
+          ? consolidated.byLocation.length > 0
+            ? consolidated.byLocation
+                .map((li) => `${locationById.get(li.locationId)?.name || li.locationId}: ${li.quantityOnHand}`)
+                .join(' · ')
+            : inv?.storageLocation || ''
+          : locInv?.binLabel || locationById.get(locationFilter)?.name || '';
+
         return {
           product: p,
           norm,
           inventory: inv,
+          locationInventory: locInv,
+          locationBreakdown,
           qty,
           reorder,
           isLow: norm.trackInventory ? qty <= reorder : false,
           isOut: norm.trackInventory ? qty <= 0 : false,
-          costMinor: inv?.costPriceMinor ?? p.costPriceMinor,
-          sellMinor: inv?.sellingPriceMinor ?? p.sellingPriceMinor,
-          valuationMinor: norm.trackInventory
-            ? Math.max(0, qty) * (inv?.costPriceMinor ?? p.costPriceMinor)
-            : 0,
+          costMinor,
+          sellMinor,
+          valuationMinor: norm.trackInventory ? Math.max(0, qty) * costMinor : 0,
         };
       });
-  }, [products, branchInventory, activeBranchId]);
+  }, [products, branchInventory, locationInventory, locationFilter, locationById, activeBranchId]);
 
   const trackedBranchStockRows = useMemo(
     () => allBranchStockRows.filter((row) => row.norm.trackInventory),
@@ -282,17 +377,27 @@ export function InventoryPage() {
     const q = deferredSearch.trim().toLowerCase();
     return stockMovements.filter((m) => {
       if (m.branchId !== activeBranchId) return false;
+      if (
+        locationFilter !== 'all' &&
+        m.locationId !== locationFilter &&
+        m.sourceLocationId !== locationFilter &&
+        m.destinationLocationId !== locationFilter
+      ) {
+        return false;
+      }
       if (!q) return true;
       const prod = productMap.get(m.productId);
+      const locName = m.locationName || (m.locationId ? locationById.get(m.locationId)?.name || '' : '');
       return (
         Boolean(prod?.name.toLowerCase().includes(q)) ||
         Boolean(prod?.sku.toLowerCase().includes(q)) ||
         (prod?.barcode ? prod.barcode.toLowerCase().includes(q) : false) ||
         m.movementType.toLowerCase().includes(q) ||
+        (locName ? locName.toLowerCase().includes(q) : false) ||
         (m.reason ? m.reason.toLowerCase().includes(q) : false)
       );
     });
-  }, [stockMovements, activeBranchId, deferredSearch, productMap]);
+  }, [stockMovements, activeBranchId, locationFilter, deferredSearch, productMap, locationById]);
 
   const paginatedStock = useMemo(() => {
     const start = (stockPage - 1) * pageSize;
@@ -306,11 +411,11 @@ export function InventoryPage() {
 
   React.useEffect(() => {
     setStockPage(1);
-  }, [search, classificationFilter, onlyLowStock, activeBranchId]);
+  }, [search, classificationFilter, onlyLowStock, activeBranchId, locationFilter]);
 
   React.useEffect(() => {
     setMovementsPage(1);
-  }, [search, activeBranchId]);
+  }, [search, activeBranchId, locationFilter]);
 
   const branchBatches = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
@@ -410,19 +515,26 @@ export function InventoryPage() {
     );
   }, [stocktakeItems, stocktakeSheetQuery]);
 
-  const makeStocktakeItemFromRow = (row: (typeof allBranchStockRows)[number]): StocktakeItem => ({
-    productId: row.product.productId,
-    productName: row.product.name,
-    sku: row.product.sku,
-    barcode: row.product.barcode,
-    expectedQty: row.qty,
-    countedQty: row.qty,
-    varianceQty: 0,
-    unitCostMinor: row.costMinor,
-    varianceValueMinor: 0,
-  });
+  const makeStocktakeItemFromRow = (
+    row: (typeof allBranchStockRows)[number],
+    locIdOverride?: string
+  ): StocktakeItem => {
+    const expected = locIdOverride ? getScopedLocationQty(row.product.productId, locIdOverride) : row.qty;
+    return {
+      productId: row.product.productId,
+      productName: row.product.name,
+      sku: row.product.sku,
+      barcode: row.product.barcode,
+      expectedQty: expected,
+      countedQty: expected,
+      varianceQty: 0,
+      unitCostMinor: row.costMinor,
+      varianceValueMinor: 0,
+    };
+  };
 
   const openNewStocktakeModal = (scope: 'all' | 'low' | 'empty') => {
+    const initLocId = locationFilter !== 'all' ? locationFilter : defaultBranchLocation?.locationId || '';
     if (scope === 'all') {
       if (trackedBranchStockRows.length === 0) {
         notify(
@@ -432,6 +544,7 @@ export function InventoryPage() {
         );
         return;
       }
+      setStocktakeLocationId(initLocId);
       setFullCountQuery('');
       setFullCountFilter('all');
       setFullCountSelectedIds(
@@ -442,16 +555,14 @@ export function InventoryPage() {
     }
 
     setEditingStocktake(null);
+    setStocktakeLocationId(initLocId);
     setStocktakeNotes('');
     setStocktakeScanCode('');
     setStocktakeSheetQuery('');
     const source =
       scope === 'low' ? trackedBranchStockRows.filter((r) => r.isLow).slice(0, 300) : [];
     setStocktakeItems(
-      source.map((row) => ({
-        ...makeStocktakeItemFromRow(row),
-        countedQty: row.qty,
-      }))
+      source.map((row) => makeStocktakeItemFromRow(row, initLocId))
     );
     setActiveStocktakeProductId(source[0]?.product.productId || null);
     setShowStocktakeModal(true);
@@ -465,11 +576,12 @@ export function InventoryPage() {
       notify('error', 'No Products Selected', 'Select at least one tracked product to begin.');
       return;
     }
+    const chosenLocId = stocktakeLocationId || (locationFilter !== 'all' ? locationFilter : '');
     setEditingStocktake(null);
     setStocktakeNotes(`Full Branch Count (${chosen.length} tracked SKUs)`);
     setStocktakeScanCode('');
     setStocktakeSheetQuery('');
-    setStocktakeItems(chosen.map((row) => makeStocktakeItemFromRow(row)));
+    setStocktakeItems(chosen.map((row) => makeStocktakeItemFromRow(row, chosenLocId)));
     setActiveStocktakeProductId(chosen[0]?.product.productId || null);
     setShowFullCountPicker(false);
     setShowStocktakeModal(true);
@@ -477,6 +589,7 @@ export function InventoryPage() {
 
   const openEditStocktakeModal = (stk: StocktakeSession) => {
     setEditingStocktake(stk);
+    setStocktakeLocationId(stk.locationId || '');
     setStocktakeItems(stk.items.map((it) => ({ ...it })));
     setActiveStocktakeProductId(stk.items[0]?.productId || null);
     setStocktakeNotes(stk.notes || '');
@@ -735,9 +848,12 @@ export function InventoryPage() {
           `Updated ${editingStocktake.stocktakeNumber}.`
         );
       } else {
+        const stkLoc = stocktakeLocationId ? locationById.get(stocktakeLocationId) : undefined;
         await createStocktakeSession({
           organizationId: organization.organizationId,
           branchId: activeBranchId,
+          locationId: stkLoc?.locationId || undefined,
+          locationName: stkLoc?.name || undefined,
           status: nextStatus,
           items: stocktakeItems,
           notes: stocktakeNotes,
@@ -782,6 +898,7 @@ export function InventoryPage() {
 
   const openLogBatchModal = () => {
     const first = allBranchStockRows[0];
+    setBatchLocationId(locationFilter !== 'all' ? locationFilter : defaultBranchLocation?.locationId || '');
     setBatchProductId(first?.product.productId || '');
     setBatchNumber(`BAT-${Date.now().toString(36).toUpperCase().slice(-6)}`);
     setBatchMfgDate('');
@@ -812,11 +929,14 @@ export function InventoryPage() {
       return;
     }
 
+    const batchLoc = batchLocationId ? locationById.get(batchLocationId) : undefined;
     setSavingBatch(true);
     try {
       await createStockBatch({
         organizationId: organization.organizationId,
         branchId: activeBranchId,
+        locationId: batchAlsoReceive ? batchLoc?.locationId || undefined : undefined,
+        locationName: batchAlsoReceive ? batchLoc?.name || undefined : undefined,
         productId: match.product.productId,
         productName: match.product.name,
         sku: match.product.sku,
@@ -863,6 +983,7 @@ export function InventoryPage() {
     const prod = productMap.get(productId);
     const norm = prod ? normalizeProduct(prod) : null;
     setSelectedStockProductId(productId);
+    setAdjLocationId(locationFilter !== 'all' ? locationFilter : defaultBranchLocation?.locationId || '');
     setAdjProductId(productId);
     setAdjUnitCode(norm?.baseUnit || 'PCS');
     setAdjType('adjustment_add');
@@ -958,11 +1079,14 @@ export function InventoryPage() {
           ? 0
           : -baseQty;
 
+    const adjLoc = adjLocationId ? locationById.get(adjLocationId) : undefined;
     setSaving(true);
     try {
       await adjustBranchInventory({
         organizationId: organization.organizationId,
         branchId: activeBranchId,
+        locationId: adjLoc?.locationId || undefined,
+        locationName: adjLoc?.name || undefined,
         productId: prod.productId,
         productName: prod.name,
         movementType: adjType,
@@ -986,27 +1110,33 @@ export function InventoryPage() {
 
   const toBulkRowState = (
     row: (typeof allBranchStockRows)[number],
-    mode: StockMovementType
-  ): BulkAdjustRowState => ({
-    productId: row.product.productId,
-    productName: row.product.name,
-    sku: row.product.sku,
-    unit: row.product.unit || 'pcs',
-    currentQty: row.qty,
-    costPriceMinor: row.costMinor,
-    sellingPriceMinor: row.sellMinor,
-    movementType: mode,
-    qtyInput: mode === 'stock_count' ? String(row.qty) : '0',
-    reorderInput: String(row.reorder),
-    storageLocation: row.inventory?.storageLocation || '',
-  });
+    mode: StockMovementType,
+    locIdOverride?: string
+  ): BulkAdjustRowState => {
+    const scopedQty = locIdOverride ? getScopedLocationQty(row.product.productId, locIdOverride) : row.qty;
+    return {
+      productId: row.product.productId,
+      productName: row.product.name,
+      sku: row.product.sku,
+      unit: row.product.unit || 'pcs',
+      currentQty: scopedQty,
+      costPriceMinor: row.costMinor,
+      sellingPriceMinor: row.sellMinor,
+      movementType: mode,
+      qtyInput: mode === 'stock_count' ? String(scopedQty) : '0',
+      reorderInput: String(row.reorder),
+      storageLocation: row.inventory?.storageLocation || '',
+    };
+  };
 
   const openBulkAdjustModal = () => {
     const initialSource =
       currentBranchStock.length > 0 ? currentBranchStock : allBranchStockRows;
     const defaultMode: StockMovementType = 'adjustment_add';
+    const initLocId = locationFilter !== 'all' ? locationFilter : defaultBranchLocation?.locationId || '';
+    setBulkLocationId(initLocId);
     setBulkGlobalMode(defaultMode);
-    const seededRows = initialSource.slice(0, 25).map((r) => toBulkRowState(r, defaultMode));
+    const seededRows = initialSource.slice(0, 25).map((r) => toBulkRowState(r, defaultMode, initLocId));
     setBulkRows(seededRows);
     setActiveBulkProductId(seededRows[0]?.productId || null);
     setBulkAddProductId(allBranchStockRows[0]?.product.productId || '');
@@ -1052,7 +1182,7 @@ export function InventoryPage() {
     if (!targetId) return;
     const match = allBranchStockRows.find((r) => r.product.productId === targetId);
     if (!match || bulkSelectedIds.has(match.product.productId)) return;
-    setBulkRows((prev) => [...prev, toBulkRowState(match, bulkGlobalMode)]);
+    setBulkRows((prev) => [...prev, toBulkRowState(match, bulkGlobalMode, bulkLocationId)]);
     setActiveBulkProductId(match.product.productId);
   };
 
@@ -1075,7 +1205,7 @@ export function InventoryPage() {
       const existing = new Set(prev.map((r) => r.productId));
       const additions = source
         .filter((s) => !existing.has(s.product.productId))
-        .map((s) => toBulkRowState(s, bulkGlobalMode));
+        .map((s) => toBulkRowState(s, bulkGlobalMode, bulkLocationId));
       return [...prev, ...additions];
     });
   };
@@ -1109,11 +1239,14 @@ export function InventoryPage() {
       return;
     }
 
+    const bulkLoc = bulkLocationId ? locationById.get(bulkLocationId) : undefined;
     setBulkSaving(true);
     try {
       const res = await bulkAdjustBranchInventory({
         organizationId: organization.organizationId,
         branchId: activeBranchId,
+        locationId: bulkLoc?.locationId || undefined,
+        locationName: bulkLoc?.name || undefined,
         reason: bulkReason,
         items: bulkRows.map((row) => {
           const numericQty = Math.max(0, Number.parseInt(row.qtyInput || '0', 10) || 0);
@@ -1129,6 +1262,7 @@ export function InventoryPage() {
             productId: row.productId,
             productName: row.productName,
             sku: row.sku,
+            locationId: bulkLoc?.locationId || undefined,
             movementType: row.movementType,
             quantityDelta: delta,
             setExactQuantity: row.movementType === 'stock_count' ? numericQty : undefined,
@@ -1244,13 +1378,32 @@ export function InventoryPage() {
               </button>
             )}
           </div>
+          {branchLocations.length > 0 && (
+            <div className="flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
+              <select
+                aria-label="Filter inventory by location"
+                value={locationFilter}
+                onChange={(e) => setLocationFilter(e.target.value)}
+                className="px-3 py-2 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-white rounded-xl focus:outline-none focus:border-[#2563EB]"
+              >
+                <option value="all">All Locations (Consolidated)</option>
+                {branchLocations.map((loc) => (
+                  <option key={loc.locationId} value={loc.locationId}>
+                    {loc.code} · {loc.name}
+                    {loc.status !== 'active' ? ' (Inactive)' : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <span className="text-xs font-mono tabular-nums text-[#64748B] dark:text-slate-400 px-1.5">
             {tab === 'stock'
               ? `${currentBranchStock.length} / ${allBranchStockRows.length} SKUs`
               : tab === 'consumables'
-                ? `${stockConsumptions.filter((c) => c.branchId === activeBranchId).length} issuances`
+                ? `${stockConsumptions.filter((c) => c.branchId === activeBranchId && (locationFilter === 'all' || c.locationId === locationFilter)).length} issuances`
                 : tab === 'conversions'
-                  ? `${stockConversions.filter((c) => c.branchId === activeBranchId).length} conversions`
+                  ? `${stockConversions.filter((c) => c.branchId === activeBranchId && (locationFilter === 'all' || c.locationId === locationFilter)).length} conversions`
                   : tab === 'movements'
                     ? `${branchMovements.length} movements`
                     : tab === 'batches'
@@ -1487,8 +1640,8 @@ export function InventoryPage() {
                         <td className="px-4 py-2.5 font-mono text-xs text-slate-500 dark:text-slate-400">
                           {row.product.sku}
                         </td>
-                        <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">
-                          {row.inventory?.storageLocation || (
+                        <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 max-w-[220px] truncate" title={row.locationBreakdown || 'Unassigned'}>
+                          {row.locationBreakdown || (
                             <span className="text-slate-400 dark:text-slate-500">Unassigned</span>
                           )}
                         </td>
@@ -1577,6 +1730,9 @@ export function InventoryPage() {
           branchName={activeBranch?.branchName || 'Active Branch'}
           products={products}
           branchInventory={branchInventory}
+          inventoryLocations={branchLocations}
+          locationInventory={locationInventory}
+          selectedLocationId={locationFilter}
           stockConsumptions={stockConsumptions}
           search={search}
           canIssue={canIssueConsumables}
@@ -1589,6 +1745,9 @@ export function InventoryPage() {
           currencySymbol={sym}
           products={products}
           branchInventory={branchInventory}
+          inventoryLocations={branchLocations}
+          locationInventory={locationInventory}
+          selectedLocationId={locationFilter}
           stockConversions={stockConversions}
           search={search}
           canConvert={canConvertStock}
@@ -1601,6 +1760,7 @@ export function InventoryPage() {
               <thead className="api-glass-header-strip text-xs text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="text-left px-4 py-2.5 font-medium">Timestamp</th>
+                  <th className="text-left px-4 py-2.5 font-medium">Location</th>
                   <th className="text-left px-4 py-2.5 font-medium">Product</th>
                   <th className="text-left px-4 py-2.5 font-medium">Type</th>
                   <th className="text-right px-4 py-2.5 font-medium">Entered Qty</th>
@@ -1615,10 +1775,17 @@ export function InventoryPage() {
                 {paginatedMovements.map((m) => {
                   const prod = productMap.get(m.productId);
                   const baseUnit = m.baseUnit || prod?.baseUnit || prod?.unit || 'PCS';
+                  const locLabel =
+                    m.locationName ||
+                    (m.locationId ? locationById.get(m.locationId)?.name : undefined) ||
+                    'Branch Consolidated';
                   return (
                     <tr key={m.movementId} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="px-4 py-2.5 font-mono text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {formatDateTime(m.createdAt)}
+                      </td>
+                      <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        {locLabel}
                       </td>
                       <td className="px-4 py-2.5 text-xs font-medium text-slate-900 dark:text-slate-100">
                         {prod?.name || m.productId}
@@ -1663,8 +1830,8 @@ export function InventoryPage() {
                 })}
                 {branchMovements.length === 0 && (
                   <tr>
-                    <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                      No stock movements recorded for this branch yet.
+                    <td colSpan={10} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                      No stock movements recorded for this branch or location yet.
                     </td>
                   </tr>
                 )}
@@ -2119,6 +2286,25 @@ export function InventoryPage() {
               </button>
             </div>
 
+            {activeBranchLocations.length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Warehouse / Inventory Location
+                </label>
+                <select
+                  value={adjLocationId}
+                  onChange={(e) => setAdjLocationId(e.target.value)}
+                  className="w-full px-3 py-2 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-indigo-500"
+                >
+                  {activeBranchLocations.map((loc) => (
+                    <option key={loc.locationId} value={loc.locationId}>
+                      {loc.code} · {loc.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Product
@@ -2308,6 +2494,38 @@ export function InventoryPage() {
 
             {/* Toolbar & Audit Reason */}
             <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 bg-white/80 dark:bg-[#0D162B]/80 space-y-3">
+              {activeBranchLocations.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300">
+                    Target Location:
+                  </span>
+                  <select
+                    value={bulkLocationId}
+                    onChange={(e) => {
+                      const nextLocId = e.target.value;
+                      setBulkLocationId(nextLocId);
+                      setBulkRows((prev) =>
+                        prev.map((row) => {
+                          const scopedQty = getScopedLocationQty(row.productId, nextLocId);
+                          return {
+                            ...row,
+                            currentQty: scopedQty,
+                            qtyInput:
+                              row.movementType === 'stock_count' ? String(scopedQty) : row.qtyInput,
+                          };
+                        })
+                      );
+                    }}
+                    className="px-2.5 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                  >
+                    {activeBranchLocations.map((loc) => (
+                      <option key={loc.locationId} value={loc.locationId}>
+                        {loc.code} · {loc.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
                 <div className="lg:col-span-5 flex flex-wrap items-center gap-1.5">
                   <button
@@ -2761,6 +2979,25 @@ export function InventoryPage() {
               Also add batch quantity into active branch sellable stock
             </label>
 
+            {batchAlsoReceive && activeBranchLocations.length > 0 && (
+              <div>
+                <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+                  Receiving Warehouse / Location
+                </label>
+                <select
+                  value={batchLocationId}
+                  onChange={(e) => setBatchLocationId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                >
+                  {activeBranchLocations.map((loc) => (
+                    <option key={loc.locationId} value={loc.locationId}>
+                      {loc.code} · {loc.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
                 Notes
@@ -3059,6 +3296,50 @@ export function InventoryPage() {
               (editingStocktake.status !== 'approved' &&
                 editingStocktake.status !== 'rejected')) && (
               <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 space-y-2">
+                {activeBranchLocations.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                      Count Location:
+                    </span>
+                    {editingStocktake ? (
+                      <span className="text-xs font-semibold text-[#2563EB] dark:text-blue-400">
+                        {editingStocktake.locationName ||
+                          (editingStocktake.locationId
+                            ? locationById.get(editingStocktake.locationId)?.name
+                            : undefined) ||
+                          'Branch Consolidated'}
+                      </span>
+                    ) : (
+                      <select
+                        value={stocktakeLocationId}
+                        onChange={(e) => {
+                          const nextLocId = e.target.value;
+                          setStocktakeLocationId(nextLocId);
+                          setStocktakeItems((prev) =>
+                            prev.map((it) => {
+                              const expected = getScopedLocationQty(it.productId, nextLocId);
+                              const varianceQty = it.countedQty - expected;
+                              return {
+                                ...it,
+                                expectedQty: expected,
+                                varianceQty,
+                                varianceValueMinor: varianceQty * it.unitCostMinor,
+                              };
+                            })
+                          );
+                        }}
+                        className="px-2.5 py-1 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                      >
+                        <option value="">Branch Consolidated</option>
+                        {activeBranchLocations.map((loc) => (
+                          <option key={loc.locationId} value={loc.locationId}>
+                            {loc.code} · {loc.name}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                )}
                 <div className="flex flex-wrap items-center gap-2">
                   <form
                     onSubmit={(e) => {

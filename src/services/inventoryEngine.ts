@@ -36,9 +36,14 @@ import type {
   UomCategory,
 } from '../types/pos';
 import { cleanOptional, createNotification, makeId, recordAuditLog } from './auditService';
+import { getDefaultLocationId, getLocationInventoryDocId } from '../lib/multiLocationInventory';
 
 export interface LedgerMutationInput {
   branchId: string;
+  locationId?: string;
+  locationName?: string;
+  sourceLocationId?: string;
+  destinationLocationId?: string;
   productId: string;
   productName?: string;
   movementType: StockMovementType;
@@ -61,7 +66,8 @@ export interface LedgerMutationInput {
 /**
  * Centralized atomic Firestore inventory ledger writer for use inside `runTransaction`.
  * Caller MUST have already fetched `orgSnap`, all relevant `branchInventory` snapshots,
- * and all relevant `products` snapshots before calling this helper (Firestore rule: all reads before writes).
+ * any relevant `locationInventory` & `inventoryLocations` snapshots, and `products` snapshots
+ * before calling this helper (Firestore rule: all reads before writes).
  */
 export function applyStockLedgerMutationsInTx(params: {
   tx: Transaction;
@@ -70,15 +76,28 @@ export function applyStockLedgerMutationsInTx(params: {
   allowNegativeInventory: boolean;
   invSnapByKey: Map<string, DocumentSnapshot>;
   prodSnapById: Map<string, DocumentSnapshot>;
+  locInvSnapByKey?: Map<string, DocumentSnapshot>;
+  locationSnapById?: Map<string, DocumentSnapshot>;
   mutations: LedgerMutationInput[];
 }): {
   updatedBalances: Map<string, number>;
+  updatedLocationBalances: Map<string, number>;
   lowStockAlerts: Array<{ branchId: string; productId: string; productName: string; newQty: number; threshold: number }>;
 } {
-  const { tx, organizationId, performedBy, allowNegativeInventory, invSnapByKey, prodSnapById, mutations } =
-    params;
+  const {
+    tx,
+    organizationId,
+    performedBy,
+    allowNegativeInventory,
+    invSnapByKey,
+    prodSnapById,
+    locInvSnapByKey,
+    locationSnapById,
+    mutations,
+  } = params;
 
   const runningBalance = new Map<string, number>();
+  const runningLocationBalance = new Map<string, number>();
   const aggregatedMeta = new Map<
     string,
     {
@@ -91,7 +110,26 @@ export function applyStockLedgerMutationsInTx(params: {
       storageLocation?: string;
     }
   >();
+  const aggregatedLocMeta = new Map<
+    string,
+    {
+      branchId: string;
+      locationId: string;
+      productId: string;
+      sku?: string;
+      locInvExists: boolean;
+      reservedQuantity: number;
+      damagedQuantity: number;
+      inTransitQuantity: number;
+      expiredQuantity: number;
+      reorderLevel: number;
+      costPriceMinor: number;
+      sellingPriceMinor: number;
+      binLabel?: string;
+    }
+  >();
   const updatedBalances = new Map<string, number>();
+  const updatedLocationBalances = new Map<string, number>();
   const lowStockAlerts: Array<{
     branchId: string;
     productId: string;
@@ -120,6 +158,72 @@ export function applyStockLedgerMutationsInTx(params: {
 
     const delta = roundStockQty(mut.baseDelta);
     const newQty = roundStockQty(prevQty + delta);
+
+    const locId = mut.locationId?.trim();
+    const locKey = locId ? getLocationInventoryDocId(locId, mut.productId) : '';
+    const locDocSnap = locId && locationSnapById ? locationSnapById.get(locId) : undefined;
+    const locDocExists = locId ? (locationSnapById ? Boolean(locDocSnap?.exists()) : true) : false;
+    const shouldTrackLocation = Boolean(locId && locInvSnapByKey && locInvSnapByKey.has(locKey) && locDocExists);
+
+    let prevLocQty = prevQty;
+    let newLocQty = newQty;
+    if (shouldTrackLocation && locInvSnapByKey) {
+      const locInvSnap = locInvSnapByKey.get(locKey);
+      const locInvExists = Boolean(locInvSnap && locInvSnap.exists());
+      prevLocQty = runningLocationBalance.has(locKey)
+        ? runningLocationBalance.get(locKey)!
+        : locInvExists
+          ? roundStockQty(Number(locInvSnap!.data()?.quantityOnHand || 0))
+          : 0;
+      newLocQty = roundStockQty(prevLocQty + delta);
+
+      const locAllowNegative = Boolean(locDocSnap?.exists() && locDocSnap.data()?.allowNegativeStock);
+      if (!allowNegativeInventory && !locAllowNegative && newLocQty < 0) {
+        const label = mut.productName || rawProd?.name || mut.productId;
+        const locLabel = mut.locationName || (locDocSnap?.exists() ? String(locDocSnap.data()?.name || locId) : locId);
+        throw new Error(
+          `Insufficient stock at ${locLabel} for "${label}". Available: ${prevLocQty}, change requested: ${delta}.`
+        );
+      }
+
+      runningLocationBalance.set(locKey, newLocQty);
+      updatedLocationBalances.set(locKey, newLocQty);
+
+      const existingLocMeta = aggregatedLocMeta.get(locKey);
+      const locInvData = locInvExists ? locInvSnap!.data() : null;
+      const invDataForFallback = invExists ? invSnap!.data() : null;
+      const locReorderLevel =
+        mut.overrideReorderLevel ??
+        existingLocMeta?.reorderLevel ??
+        Number(locInvData?.reorderLevel ?? invDataForFallback?.reorderLevel ?? rawProd?.minimumStock ?? 5);
+      const locCostMinor =
+        mut.overrideCostPriceMinor ??
+        existingLocMeta?.costPriceMinor ??
+        Number(locInvData?.costPriceMinor ?? invDataForFallback?.costPriceMinor ?? rawProd?.costPriceMinor ?? 0);
+      const locSellMinor =
+        mut.overrideSellingPriceMinor ??
+        existingLocMeta?.sellingPriceMinor ??
+        Number(locInvData?.sellingPriceMinor ?? invDataForFallback?.sellingPriceMinor ?? rawProd?.sellingPriceMinor ?? 0);
+
+      aggregatedLocMeta.set(locKey, {
+        branchId: mut.branchId,
+        locationId: locId!,
+        productId: mut.productId,
+        sku: rawProd?.sku || (locInvData?.sku ? String(locInvData.sku) : undefined),
+        locInvExists,
+        reservedQuantity: Number(locInvData?.reservedQuantity ?? 0),
+        damagedQuantity: Number(locInvData?.damagedQuantity ?? 0),
+        inTransitQuantity: Number(locInvData?.inTransitQuantity ?? 0),
+        expiredQuantity: Number(locInvData?.expiredQuantity ?? 0),
+        reorderLevel: Math.max(0, roundStockQty(locReorderLevel)),
+        costPriceMinor: Math.max(0, roundCurrencyMinor(locCostMinor)),
+        sellingPriceMinor: Math.max(0, roundCurrencyMinor(locSellMinor)),
+        binLabel:
+          mut.storageLocation !== undefined
+            ? mut.storageLocation
+            : existingLocMeta?.binLabel ?? (locInvData?.binLabel ? String(locInvData.binLabel) : undefined),
+      });
+    }
 
     if (!allowNegativeInventory && newQty < 0) {
       const label = mut.productName || rawProd?.name || mut.productId;
@@ -167,11 +271,15 @@ export function applyStockLedgerMutationsInTx(params: {
         movementId,
         organizationId,
         branchId: mut.branchId,
+        locationId: locId || undefined,
+        locationName: mut.locationName?.trim().slice(0, 160) || undefined,
+        sourceLocationId: mut.sourceLocationId?.trim().slice(0, 128) || undefined,
+        destinationLocationId: mut.destinationLocationId?.trim().slice(0, 128) || undefined,
         productId: mut.productId,
         movementType: mut.movementType,
         quantity: delta,
-        previousQuantity: prevQty,
-        newQuantity: newQty,
+        previousQuantity: shouldTrackLocation ? prevLocQty : prevQty,
+        newQuantity: shouldTrackLocation ? newLocQty : newQty,
         enteredQuantity:
           mut.enteredQuantity !== undefined ? roundStockQty(mut.enteredQuantity) : undefined,
         enteredUnit: mut.enteredUnit?.slice(0, 24),
@@ -240,7 +348,52 @@ export function applyStockLedgerMutationsInTx(params: {
     }
   }
 
-  return { updatedBalances, lowStockAlerts };
+  for (const [locKey, finalLocQty] of runningLocationBalance.entries()) {
+    const locMeta = aggregatedLocMeta.get(locKey)!;
+    const locInvRef = doc(db, 'locationInventory', locKey);
+    const availableQty = roundStockQty(finalLocQty - locMeta.reservedQuantity);
+    if (locMeta.locInvExists) {
+      const locUpdatePayload: Record<string, unknown> = {
+        quantityOnHand: finalLocQty,
+        availableQuantity: availableQty,
+        reorderLevel: locMeta.reorderLevel,
+        costPriceMinor: locMeta.costPriceMinor,
+        sellingPriceMinor: locMeta.sellingPriceMinor,
+        updatedAt: serverTimestamp(),
+      };
+      if (locMeta.sku) locUpdatePayload.sku = locMeta.sku;
+      if (locMeta.binLabel !== undefined) {
+        locUpdatePayload.binLabel =
+          locMeta.binLabel.trim() === '' ? deleteField() : locMeta.binLabel.trim().slice(0, 80);
+      }
+      tx.update(locInvRef, locUpdatePayload);
+    } else {
+      tx.set(
+        locInvRef,
+        cleanOptional({
+          locationInventoryId: locKey,
+          organizationId,
+          branchId: locMeta.branchId,
+          locationId: locMeta.locationId,
+          productId: locMeta.productId,
+          sku: locMeta.sku?.slice(0, 64) || undefined,
+          quantityOnHand: finalLocQty,
+          reservedQuantity: 0,
+          availableQuantity: availableQty,
+          damagedQuantity: 0,
+          inTransitQuantity: 0,
+          expiredQuantity: 0,
+          reorderLevel: locMeta.reorderLevel,
+          costPriceMinor: locMeta.costPriceMinor,
+          sellingPriceMinor: locMeta.sellingPriceMinor,
+          binLabel: locMeta.binLabel?.trim().slice(0, 80) || undefined,
+          updatedAt: serverTimestamp(),
+        })
+      );
+    }
+  }
+
+  return { updatedBalances, updatedLocationBalances, lowStockAlerts };
 }
 
 // ============================================================================
@@ -412,6 +565,8 @@ export async function deleteInactiveUnitOfMeasure(params: {
 export async function postInternalStockConsumption(params: {
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
   operationType: StockConsumptionOperationType;
   productId: string;
   productName: string;
@@ -433,21 +588,30 @@ export async function postInternalStockConsumption(params: {
   const consumptionId = makeId('con');
   const referenceNumber = `ISS-${getDateKey().replace(/-/g, '')}-${consumptionId.slice(-5).toUpperCase()}`;
   const path = `stockConsumptions/${consumptionId}`;
+  const effectiveLocId = params.locationId?.trim() || getDefaultLocationId(params.branchId);
+  const locInvKey = getLocationInventoryDocId(effectiveLocId, params.productId);
 
   try {
     await runTransaction(db, async (tx) => {
       const orgRef = doc(db, 'organizations', params.organizationId);
       const invRef = doc(db, 'branchInventory', `${params.branchId}_${params.productId}`);
+      const locRef = doc(db, 'inventoryLocations', effectiveLocId);
+      const locInvRef = doc(db, 'locationInventory', locInvKey);
       const prodRef = doc(db, 'products', params.productId);
 
-      const [orgSnap, invSnap, prodSnap] = await Promise.all([
+      const [orgSnap, invSnap, locSnap, locInvSnap, prodSnap] = await Promise.all([
         tx.get(orgRef),
         tx.get(invRef),
+        tx.get(locRef),
+        tx.get(locInvRef),
         tx.get(prodRef),
       ]);
 
       if (!orgSnap.exists()) throw new Error('Organization not found.');
       const allowNegative = Boolean(orgSnap.data().allowNegativeInventory);
+      const resolvedLocName =
+        params.locationName?.trim() ||
+        (locSnap.exists() ? String(locSnap.data()?.name || '') : undefined);
 
       const isAddition =
         params.operationType === 'opening_stock' || params.operationType === 'stock_return';
@@ -464,6 +628,8 @@ export async function postInternalStockConsumption(params: {
         };
         const invMap = new Map([[`${params.branchId}_${params.productId}`, invSnap]]);
         const prodMap = new Map([[params.productId, prodSnap]]);
+        const locInvMap = new Map([[locInvKey, locInvSnap]]);
+        const locMap = new Map([[effectiveLocId, locSnap]]);
         applyStockLedgerMutationsInTx({
           tx,
           organizationId: params.organizationId,
@@ -471,9 +637,13 @@ export async function postInternalStockConsumption(params: {
           allowNegativeInventory: allowNegative,
           invSnapByKey: invMap,
           prodSnapById: prodMap,
+          locInvSnapByKey: locInvMap,
+          locationSnapById: locMap,
           mutations: [
             {
               branchId: params.branchId,
+              locationId: effectiveLocId,
+              locationName: resolvedLocName,
               productId: params.productId,
               productName: params.productName,
               movementType: movementTypeMap[params.operationType],
@@ -497,6 +667,8 @@ export async function postInternalStockConsumption(params: {
           referenceNumber,
           organizationId: params.organizationId,
           branchId: params.branchId,
+          locationId: locSnap.exists() ? effectiveLocId : params.locationId?.trim() || undefined,
+          locationName: resolvedLocName,
           operationType: params.operationType,
           productId: params.productId,
           productName: params.productName.trim().slice(0, 180),
@@ -563,17 +735,29 @@ export async function decideStockConsumption(params: {
         return;
       }
 
+      const effectiveLocId =
+        typeof con.locationId === 'string' && con.locationId.trim()
+          ? con.locationId.trim()
+          : getDefaultLocationId(con.branchId);
+      const locInvKey = getLocationInventoryDocId(effectiveLocId, con.productId);
       const orgRef = doc(db, 'organizations', params.organizationId);
       const invKey = `${con.branchId}_${con.productId}`;
       const invRef = doc(db, 'branchInventory', invKey);
+      const locRef = doc(db, 'inventoryLocations', effectiveLocId);
+      const locInvRef = doc(db, 'locationInventory', locInvKey);
       const prodRef = doc(db, 'products', con.productId);
-      const [orgSnap, invSnap, prodSnap] = await Promise.all([
+      const [orgSnap, invSnap, locSnap, locInvSnap, prodSnap] = await Promise.all([
         tx.get(orgRef),
         tx.get(invRef),
+        tx.get(locRef),
+        tx.get(locInvRef),
         tx.get(prodRef),
       ]);
       if (!orgSnap.exists()) throw new Error('Organization not found.');
       const allowNegative = Boolean(orgSnap.data().allowNegativeInventory);
+      const resolvedLocName =
+        (typeof con.locationName === 'string' && con.locationName.trim()) ||
+        (locSnap.exists() ? String(locSnap.data()?.name || '') : undefined);
 
       const op = con.operationType as StockConsumptionOperationType;
       const isAddition = op === 'opening_stock' || op === 'stock_return';
@@ -593,9 +777,13 @@ export async function decideStockConsumption(params: {
         allowNegativeInventory: allowNegative,
         invSnapByKey: new Map([[invKey, invSnap]]),
         prodSnapById: new Map([[con.productId, prodSnap]]),
+        locInvSnapByKey: new Map([[locInvKey, locInvSnap]]),
+        locationSnapById: new Map([[effectiveLocId, locSnap]]),
         mutations: [
           {
             branchId: con.branchId,
+            locationId: effectiveLocId,
+            locationName: resolvedLocName,
             productId: con.productId,
             productName: con.productName,
             movementType: movementTypeMap[op],
@@ -632,6 +820,8 @@ export async function decideStockConsumption(params: {
 export async function executeStockConversion(params: {
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
   conversionType: StockConversionType;
   sourceItems: StockConversionLineItem[];
   targetItems: StockConversionLineItem[];
@@ -650,6 +840,7 @@ export async function executeStockConversion(params: {
   const conversionId = makeId('cnv');
   const referenceNumber = `CNV-${getDateKey().replace(/-/g, '')}-${conversionId.slice(-5).toUpperCase()}`;
   const path = `stockConversions/${conversionId}`;
+  const effectiveLocId = params.locationId?.trim() || getDefaultLocationId(params.branchId);
 
   const allProductIds = Array.from(
     new Set([
@@ -666,12 +857,20 @@ export async function executeStockConversion(params: {
       const allowNegative = Boolean(orgSnap.data().allowNegativeInventory);
 
       const invKeys = allProductIds.map((pid) => `${params.branchId}_${pid}`);
-      const [invSnaps, prodSnaps] = await Promise.all([
+      const locInvKeys = allProductIds.map((pid) => getLocationInventoryDocId(effectiveLocId, pid));
+      const [locSnap, invSnaps, locInvSnaps, prodSnaps] = await Promise.all([
+        tx.get(doc(db, 'inventoryLocations', effectiveLocId)),
         Promise.all(invKeys.map((k) => tx.get(doc(db, 'branchInventory', k)))),
+        Promise.all(locInvKeys.map((k) => tx.get(doc(db, 'locationInventory', k)))),
         Promise.all(allProductIds.map((pid) => tx.get(doc(db, 'products', pid)))),
       ]);
 
+      const resolvedLocName =
+        params.locationName?.trim() ||
+        (locSnap.exists() ? String(locSnap.data()?.name || '') : undefined);
       const invSnapByKey = new Map(invKeys.map((k, idx) => [k, invSnaps[idx]]));
+      const locInvSnapByKey = new Map(locInvKeys.map((k, idx) => [k, locInvSnaps[idx]]));
+      const locationSnapById = new Map([[effectiveLocId, locSnap]]);
       const prodSnapById = new Map(allProductIds.map((pid, idx) => [pid, prodSnaps[idx]]));
 
       // Compute total input value across source + packaging + extra conversion cost
@@ -702,6 +901,8 @@ export async function executeStockConversion(params: {
         for (const s of params.sourceItems) {
           mutations.push({
             branchId: params.branchId,
+            locationId: effectiveLocId,
+            locationName: resolvedLocName,
             productId: s.productId,
             productName: s.productName,
             movementType: 'conversion_out',
@@ -718,6 +919,8 @@ export async function executeStockConversion(params: {
         for (const pkg of params.packagingItems || []) {
           mutations.push({
             branchId: params.branchId,
+            locationId: effectiveLocId,
+            locationName: resolvedLocName,
             productId: pkg.productId,
             productName: pkg.productName,
             movementType: 'conversion_out',
@@ -748,6 +951,8 @@ export async function executeStockConversion(params: {
           });
           mutations.push({
             branchId: params.branchId,
+            locationId: effectiveLocId,
+            locationName: resolvedLocName,
             productId: t.productId,
             productName: t.productName,
             movementType: 'conversion_in',
@@ -771,6 +976,8 @@ export async function executeStockConversion(params: {
           allowNegativeInventory: allowNegative,
           invSnapByKey,
           prodSnapById,
+          locInvSnapByKey,
+          locationSnapById,
           mutations,
         });
       }
@@ -782,6 +989,8 @@ export async function executeStockConversion(params: {
           referenceNumber,
           organizationId: params.organizationId,
           branchId: params.branchId,
+          locationId: locSnap.exists() ? effectiveLocId : params.locationId?.trim() || undefined,
+          locationName: resolvedLocName,
           conversionType: params.conversionType,
           status: params.requireApproval ? 'pending_approval' : 'completed',
           sourceItems: params.sourceItems,
@@ -861,23 +1070,37 @@ export async function decideStockConversion(params: {
         ])
       );
 
+      const effectiveLocId =
+        typeof cnv.locationId === 'string' && cnv.locationId.trim()
+          ? cnv.locationId.trim()
+          : getDefaultLocationId(cnv.branchId);
       const orgSnap = await tx.get(doc(db, 'organizations', params.organizationId));
       if (!orgSnap.exists()) throw new Error('Organization not found.');
       const allowNegative = Boolean(orgSnap.data().allowNegativeInventory);
 
       const invKeys = allPids.map((pid) => `${cnv.branchId}_${pid}`);
-      const [invSnaps, prodSnaps] = await Promise.all([
+      const locInvKeys = allPids.map((pid) => getLocationInventoryDocId(effectiveLocId, pid));
+      const [locSnap, invSnaps, locInvSnaps, prodSnaps] = await Promise.all([
+        tx.get(doc(db, 'inventoryLocations', effectiveLocId)),
         Promise.all(invKeys.map((k) => tx.get(doc(db, 'branchInventory', k)))),
+        Promise.all(locInvKeys.map((k) => tx.get(doc(db, 'locationInventory', k)))),
         Promise.all(allPids.map((pid) => tx.get(doc(db, 'products', pid)))),
       ]);
 
+      const resolvedLocName =
+        (typeof cnv.locationName === 'string' && cnv.locationName.trim()) ||
+        (locSnap.exists() ? String(locSnap.data()?.name || '') : undefined);
       const invSnapByKey = new Map(invKeys.map((k, idx) => [k, invSnaps[idx]]));
+      const locInvSnapByKey = new Map(locInvKeys.map((k, idx) => [k, locInvSnaps[idx]]));
+      const locationSnapById = new Map([[effectiveLocId, locSnap]]);
       const prodSnapById = new Map(allPids.map((pid, idx) => [pid, prodSnaps[idx]]));
 
       const mutations: LedgerMutationInput[] = [];
       for (const s of sourceItems) {
         mutations.push({
           branchId: cnv.branchId,
+          locationId: effectiveLocId,
+          locationName: resolvedLocName,
           productId: s.productId,
           productName: s.productName,
           movementType: 'conversion_out',
@@ -894,6 +1117,8 @@ export async function decideStockConversion(params: {
       for (const pkg of packagingItems) {
         mutations.push({
           branchId: cnv.branchId,
+          locationId: effectiveLocId,
+          locationName: resolvedLocName,
           productId: pkg.productId,
           productName: pkg.productName,
           movementType: 'conversion_out',
@@ -910,6 +1135,8 @@ export async function decideStockConversion(params: {
       for (const t of targetItems) {
         mutations.push({
           branchId: cnv.branchId,
+          locationId: effectiveLocId,
+          locationName: resolvedLocName,
           productId: t.productId,
           productName: t.productName,
           movementType: 'conversion_in',
@@ -932,6 +1159,8 @@ export async function decideStockConversion(params: {
         allowNegativeInventory: allowNegative,
         invSnapByKey,
         prodSnapById,
+        locInvSnapByKey,
+        locationSnapById,
         mutations,
       });
 
@@ -956,6 +1185,8 @@ export async function decideStockConversion(params: {
 export async function recordPurchaseReturn(params: {
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
   purchaseId: string;
   purchaseNumber: string;
   productId: string;
@@ -969,16 +1200,23 @@ export async function recordPurchaseReturn(params: {
   if (!uid) throw new Error('Authentication required.');
   const baseQty = convertToBaseQty(params.returnQuantity, params.conversionFactor);
   const invKey = `${params.branchId}_${params.productId}`;
+  const effectiveLocId = params.locationId?.trim() || getDefaultLocationId(params.branchId);
+  const locInvKey = getLocationInventoryDocId(effectiveLocId, params.productId);
 
   try {
     await runTransaction(db, async (tx) => {
-      const [orgSnap, invSnap, prodSnap] = await Promise.all([
+      const [orgSnap, invSnap, locSnap, locInvSnap, prodSnap] = await Promise.all([
         tx.get(doc(db, 'organizations', params.organizationId)),
         tx.get(doc(db, 'branchInventory', invKey)),
+        tx.get(doc(db, 'inventoryLocations', effectiveLocId)),
+        tx.get(doc(db, 'locationInventory', locInvKey)),
         tx.get(doc(db, 'products', params.productId)),
       ]);
       if (!orgSnap.exists()) throw new Error('Organization not found.');
       const allowNegative = Boolean(orgSnap.data().allowNegativeInventory);
+      const resolvedLocName =
+        params.locationName?.trim() ||
+        (locSnap.exists() ? String(locSnap.data()?.name || '') : undefined);
 
       applyStockLedgerMutationsInTx({
         tx,
@@ -987,9 +1225,13 @@ export async function recordPurchaseReturn(params: {
         allowNegativeInventory: allowNegative,
         invSnapByKey: new Map([[invKey, invSnap]]),
         prodSnapById: new Map([[params.productId, prodSnap]]),
+        locInvSnapByKey: new Map([[locInvKey, locInvSnap]]),
+        locationSnapById: new Map([[effectiveLocId, locSnap]]),
         mutations: [
           {
             branchId: params.branchId,
+            locationId: effectiveLocId,
+            locationName: resolvedLocName,
             productId: params.productId,
             productName: params.productName,
             movementType: 'purchase_return',

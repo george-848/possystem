@@ -5,6 +5,7 @@ const routePrefetchers: Record<string, () => Promise<unknown>> = {
   '/products': () => import('../pages/ProductsPage'),
   '/categories': () => import('../pages/CategoriesPage'),
   '/inventory': () => import('../pages/InventoryPage'),
+  '/locations': () => import('../pages/LocationsPage'),
   '/transfers': () => import('../pages/TransfersPage'),
   '/sales': () => import('../pages/SalesPage'),
   '/quotations': () => import('../pages/QuotationsPage'),

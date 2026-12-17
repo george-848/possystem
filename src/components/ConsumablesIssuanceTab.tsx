@@ -16,6 +16,8 @@ import {
 import { StatusBadge } from './ui/EnterprisePrimitives';
 import type {
   BranchInventory,
+  InventoryLocation,
+  LocationInventory,
   Product,
   StockConsumption,
   StockConsumptionOperationType,
@@ -27,6 +29,9 @@ interface ConsumablesIssuanceTabProps {
   branchName: string;
   products: Product[];
   branchInventory: BranchInventory[];
+  inventoryLocations?: InventoryLocation[];
+  locationInventory?: LocationInventory[];
+  selectedLocationId?: string;
   stockConsumptions: StockConsumption[];
   search: string;
   canIssue: boolean;
@@ -48,6 +53,9 @@ export function ConsumablesIssuanceTab({
   branchName,
   products,
   branchInventory,
+  inventoryLocations = [],
+  locationInventory = [],
+  selectedLocationId = 'all',
   stockConsumptions,
   search,
   canIssue,
@@ -58,6 +66,7 @@ export function ConsumablesIssuanceTab({
   const [showAllItems, setShowAllItems] = useState(false);
   const [operationType, setOperationType] =
     useState<StockConsumptionOperationType>('internal_issuance');
+  const [locationId, setLocationId] = useState('');
   const [productId, setProductId] = useState('');
   const [unitCode, setUnitCode] = useState('');
   const [qtyStr, setQtyStr] = useState('1');
@@ -68,6 +77,23 @@ export function ConsumablesIssuanceTab({
   const [submitting, setSubmitting] = useState(false);
   const [decidingId, setDecidingId] = useState<string | null>(null);
 
+  const activeLocations = useMemo(
+    () => inventoryLocations.filter((l) => l.branchId === branchId && l.status === 'active'),
+    [inventoryLocations, branchId]
+  );
+
+  const defaultLocation = useMemo(
+    () => activeLocations.find((l) => l.isDefault) || activeLocations[0] || null,
+    [activeLocations]
+  );
+
+  const effectiveScopeLocId =
+    showModal
+      ? locationId || (selectedLocationId !== 'all' ? selectedLocationId : defaultLocation?.locationId || '')
+      : selectedLocationId !== 'all'
+        ? selectedLocationId
+        : '';
+
   const invByProductId = useMemo(
     () =>
       new Map(
@@ -77,6 +103,26 @@ export function ConsumablesIssuanceTab({
       ),
     [branchInventory, branchId]
   );
+
+  const locInvByProductId = useMemo(() => {
+    if (!effectiveScopeLocId) return new Map<string, LocationInventory>();
+    return new Map(
+      locationInventory
+        .filter((li) => li.branchId === branchId && li.locationId === effectiveScopeLocId)
+        .map((li) => [li.productId, li])
+    );
+  }, [locationInventory, branchId, effectiveScopeLocId]);
+
+  const getScopedQty = (pid: string) => {
+    if (effectiveScopeLocId) {
+      const locRow = locInvByProductId.get(pid);
+      if (locRow) return locRow.quantityOnHand;
+      const locObj = activeLocations.find((l) => l.locationId === effectiveScopeLocId);
+      if (locObj?.isDefault) return invByProductId.get(pid)?.quantityAvailable ?? 0;
+      return 0;
+    }
+    return invByProductId.get(pid)?.quantityAvailable ?? 0;
+  };
 
   const branchTrackedProducts = useMemo(
     () =>
@@ -135,16 +181,20 @@ export function ConsumablesIssuanceTab({
     const q = search.trim().toLowerCase();
     return stockConsumptions.filter((c) => {
       if (c.branchId !== branchId) return false;
+      if (selectedLocationId !== 'all' && c.locationId && c.locationId !== selectedLocationId) {
+        return false;
+      }
       if (!q) return true;
       return (
         c.productName.toLowerCase().includes(q) ||
         (c.sku && c.sku.toLowerCase().includes(q)) ||
         c.referenceNumber.toLowerCase().includes(q) ||
+        (c.locationName && c.locationName.toLowerCase().includes(q)) ||
         (c.department && c.department.toLowerCase().includes(q)) ||
         c.reason.toLowerCase().includes(q)
       );
     });
-  }, [stockConsumptions, branchId, search]);
+  }, [stockConsumptions, branchId, selectedLocationId, search]);
 
   const stats = useMemo(() => {
     let pending = 0;
@@ -183,6 +233,11 @@ export function ConsumablesIssuanceTab({
       setProductId('');
       setUnitCode('PCS');
     }
+    const preferredLoc =
+      selectedLocationId !== 'all' && activeLocations.some((l) => l.locationId === selectedLocationId)
+        ? selectedLocationId
+        : defaultLocation?.locationId || '';
+    setLocationId(preferredLoc);
     setOperationType('internal_issuance');
     setQtyStr('1');
     setDepartment('Operations');
@@ -210,9 +265,12 @@ export function ConsumablesIssuanceTab({
 
     setSubmitting(true);
     try {
+      const chosenLoc = activeLocations.find((l) => l.locationId === locationId) || defaultLocation;
       await postInternalStockConsumption({
         organizationId,
         branchId,
+        locationId: chosenLoc?.locationId || undefined,
+        locationName: chosenLoc?.name || undefined,
         operationType,
         productId: selectedProduct.productId,
         productName: selectedProduct.name,
@@ -352,7 +410,7 @@ export function ConsumablesIssuanceTab({
             {nonSellableProducts.slice(0, 8).map((p) => {
               const norm = normalizeProduct(p);
               const inv = invByProductId.get(p.productId);
-              const qty = inv?.quantityAvailable ?? 0;
+              const qty = getScopedQty(p.productId);
               const low = qty <= (inv?.reorderLevel ?? p.minimumStock);
               return (
                 <div
@@ -471,8 +529,9 @@ export function ConsumablesIssuanceTab({
                       {c.baseQuantity}
                     </td>
                     <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300 max-w-xs">
-                      {(c.department || c.destination) && (
+                      {(c.locationName || c.department || c.destination) && (
                         <p className="font-semibold text-[#172033] dark:text-slate-100">
+                          {c.locationName ? `${c.locationName} · ` : ''}
                           {[c.department, c.destination].filter(Boolean).join(' → ')}
                         </p>
                       )}
@@ -589,6 +648,25 @@ export function ConsumablesIssuanceTab({
               ))}
             </select>
 
+            {activeLocations.length > 0 && (
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Warehouse / Inventory Location *
+                </label>
+                <select
+                  value={locationId || defaultLocation?.locationId || ''}
+                  onChange={(e) => setLocationId(e.target.value)}
+                  className="w-full px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                >
+                  {activeLocations.map((loc) => (
+                    <option key={loc.locationId} value={loc.locationId}>
+                      {loc.name} ({loc.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Inventory Item *
@@ -604,7 +682,7 @@ export function ConsumablesIssuanceTab({
               >
                 {modalCandidateProducts.map((p) => {
                   const norm = normalizeProduct(p);
-                  const qty = invByProductId.get(p.productId)?.quantityAvailable ?? 0;
+                  const qty = getScopedQty(p.productId);
                   return (
                     <option key={p.productId} value={p.productId}>
                       {p.name} ({p.sku}) · {qty} {norm.baseUnit} · {ITEM_CLASSIFICATION_LABELS[norm.itemType]}

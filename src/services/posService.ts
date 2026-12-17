@@ -33,6 +33,7 @@ import {
 import type {
   Branch,
   GiftCard,
+  InventoryLocation,
   ManufacturingBom,
   Organization,
   PaymentMethod,
@@ -49,6 +50,7 @@ import type {
   TaxCategory,
   TenderMethod,
 } from '../types/pos';
+import { getDefaultLocationId, getLocationInventoryDocId } from '../lib/multiLocationInventory';
 import { apiRequest, cleanOptional, createNotification, makeId, recordAuditLog } from './auditService';
 import { applyStockLedgerMutationsInTx, type LedgerMutationInput } from './inventoryEngine';
 import { evaluatePromoDiscount } from './vouchersService';
@@ -74,6 +76,9 @@ export interface PosPaymentSplit {
 export interface CreateSaleInput {
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
+  terminalId?: string;
   settingId?: string;
   cashierName: string;
   cashSessionId?: string;
@@ -219,9 +224,11 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
   }
 
   try {
+    const effectiveLocId = input.locationId?.trim() || getDefaultLocationId(input.branchId);
     const resultData = await runTransaction(db, async (tx): Promise<CreateSaleResult> => {
       const idempRef = doc(db, 'idempotencyKeys', input.idempotencyKey);
       const orgRef = doc(db, 'organizations', input.organizationId);
+      const locRef = doc(db, 'inventoryLocations', effectiveLocId);
       const settingRef = input.settingId ? doc(db, 'systemSettings', input.settingId) : null;
       const primaryProductIds = Array.from(new Set(input.items.map((i) => i.productId)));
       const bomComponentProductIds = primaryProductIds.flatMap((pid) => {
@@ -244,6 +251,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       const [
         idempSnap,
         orgSnap,
+        locSnap,
         settingSnap,
         sessionSnap,
         customerSnap,
@@ -255,6 +263,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       ] = await Promise.all([
         tx.get(idempRef),
         tx.get(orgRef),
+        tx.get(locRef),
         settingRef ? tx.get(settingRef) : Promise.resolve(null),
         sessionRef ? tx.get(sessionRef) : Promise.resolve(null),
         customerRef ? tx.get(customerRef) : Promise.resolve(null),
@@ -263,6 +272,9 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         giftCardRef ? tx.get(giftCardRef) : Promise.resolve(null),
         quotationRef ? tx.get(quotationRef) : Promise.resolve(null),
         ...initialProductIds.map((pid) => tx.get(doc(db, 'branchInventory', `${input.branchId}_${pid}`))),
+        ...initialProductIds.map((pid) =>
+          tx.get(doc(db, 'locationInventory', getLocationInventoryDocId(effectiveLocId, pid)))
+        ),
         ...initialProductIds.map((pid) => tx.get(doc(db, 'products', pid))),
         ...batchRefs.map((r) => tx.get(r)),
       ]);
@@ -273,8 +285,26 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       if (!orgSnap.exists()) {
         throw new Error('Organization record not found.');
       }
+      const locData = locSnap.exists() ? (locSnap.data() as InventoryLocation) : null;
+      if (input.locationId && !locData) {
+        throw new Error('Selected selling location does not exist.');
+      }
+      if (locData) {
+        if (locData.organizationId !== input.organizationId || locData.branchId !== input.branchId) {
+          throw new Error('Selected selling location does not belong to this branch.');
+        }
+        if (locData.status !== 'active') {
+          throw new Error(`Selling location "${locData.name}" is inactive.`);
+        }
+        if (locData.isSellableLocation === false) {
+          throw new Error(`Location "${locData.name}" is not configured for POS sales.`);
+        }
+      }
+      const resolvedLocationName =
+        input.locationName?.trim().slice(0, 160) || locData?.name?.slice(0, 160) || undefined;
+
       const org = orgSnap.data() as Organization;
-      const allowNegative = Boolean(org.allowNegativeInventory);
+      const allowNegative = Boolean(org.allowNegativeInventory) || Boolean(locData?.allowNegativeStock);
       const defaultTaxRateBps = Number(org.defaultTaxRateBps || 0);
       const defaultTaxCategory: TaxCategory =
         org.defaultTaxCategory === 'exempt' || org.defaultTaxCategory === 'zero'
@@ -297,13 +327,20 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       const invSnapByKey = new Map(
         initialProductIds.map((pid, idx) => [`${input.branchId}_${pid}`, restAndBatchSnaps[idx]])
       );
-      const prodSnapById = new Map(
+      const locInvSnapByKey = new Map(
         initialProductIds.map((pid, idx) => [
-          pid,
+          getLocationInventoryDocId(effectiveLocId, pid),
           restAndBatchSnaps[initialProductIds.length + idx],
         ])
       );
-      const batchSnaps = restAndBatchSnaps.slice(initialProductIds.length * 2);
+      const locationSnapById = new Map([[effectiveLocId, locSnap]]);
+      const prodSnapById = new Map(
+        initialProductIds.map((pid, idx) => [
+          pid,
+          restAndBatchSnaps[initialProductIds.length * 2 + idx],
+        ])
+      );
+      const batchSnaps = restAndBatchSnaps.slice(initialProductIds.length * 3);
       const activeBatchesByProductId = new Map<string, StockBatch[]>();
       for (const bSnap of batchSnaps) {
         if (!bSnap.exists()) continue;
@@ -333,11 +370,18 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         const extraIds = Array.from(missingBundleComponentIds);
         const extraSnaps = await Promise.all([
           ...extraIds.map((pid) => tx.get(doc(db, 'branchInventory', `${input.branchId}_${pid}`))),
+          ...extraIds.map((pid) =>
+            tx.get(doc(db, 'locationInventory', getLocationInventoryDocId(effectiveLocId, pid)))
+          ),
           ...extraIds.map((pid) => tx.get(doc(db, 'products', pid))),
         ]);
         extraIds.forEach((pid, idx) => {
           invSnapByKey.set(`${input.branchId}_${pid}`, extraSnaps[idx]);
-          prodSnapById.set(pid, extraSnaps[extraIds.length + idx]);
+          locInvSnapByKey.set(
+            getLocationInventoryDocId(effectiveLocId, pid),
+            extraSnaps[extraIds.length + idx]
+          );
+          prodSnapById.set(pid, extraSnaps[extraIds.length * 2 + idx]);
         });
       }
 
@@ -347,6 +391,15 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       const preCheckBalances = new Map<string, number>();
       const getCurrentInv = (pid: string) => {
         if (preCheckBalances.has(pid)) return preCheckBalances.get(pid)!;
+        if (locData) {
+          const locInvSnap = locInvSnapByKey.get(getLocationInventoryDocId(effectiveLocId, pid));
+          if (locInvSnap && locInvSnap.exists()) {
+            return roundStockQty(Number(locInvSnap.data()?.quantityOnHand || 0));
+          }
+          // Fall back to branchInventory only if no locationInventory records exist yet at this location
+          const snap = invSnapByKey.get(`${input.branchId}_${pid}`);
+          return snap && snap.exists() ? roundStockQty(Number(snap.data()?.quantityAvailable || 0)) : 0;
+        }
         const snap = invSnapByKey.get(`${input.branchId}_${pid}`);
         return snap && snap.exists() ? roundStockQty(Number(snap.data()?.quantityAvailable || 0)) : 0;
       };
@@ -728,6 +781,9 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           idempotencyKey: input.idempotencyKey,
           organizationId: input.organizationId,
           branchId: input.branchId,
+          locationId: locData ? effectiveLocId : input.locationId?.trim() || undefined,
+          locationName: resolvedLocationName,
+          terminalId: input.terminalId?.trim() || undefined,
           cashierId: currentUser.uid,
           cashierName: input.cashierName,
           cashSessionId: input.cashSessionId,
@@ -787,6 +843,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           saleId,
           organizationId: input.organizationId,
           branchId: input.branchId,
+          ...(locData ? { locationId: effectiveLocId } : {}),
           productId: entry.prod.productId,
           productName: entry.prod.name,
           sku: entry.prod.sku,
@@ -820,6 +877,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
             if (comp.isOptional && compAvail < compQty) continue;
             ledgerMutations.push({
               branchId: input.branchId,
+              locationId: effectiveLocId,
+              locationName: resolvedLocationName,
               productId: comp.productId,
               productName: comp.productName,
               movementType: 'bom_consumption',
@@ -842,6 +901,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
             );
             ledgerMutations.push({
               branchId: input.branchId,
+              locationId: effectiveLocId,
+              locationName: resolvedLocationName,
               productId: bItem.productId,
               productName: bItem.productName,
               movementType: 'bundle_consumption',
@@ -862,6 +923,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
               : '';
           ledgerMutations.push({
             branchId: input.branchId,
+            locationId: effectiveLocId,
+            locationName: resolvedLocationName,
             productId: entry.prod.productId,
             productName: entry.prod.name,
             movementType: 'sale',
@@ -887,6 +950,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           allowNegativeInventory: allowNegative,
           invSnapByKey,
           prodSnapById,
+          locInvSnapByKey,
+          locationSnapById,
           mutations: ledgerMutations,
         });
         if (lowStockNotificationsEnabled) {
@@ -1080,6 +1145,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       body: JSON.stringify({
         organizationId: input.organizationId,
         branchId: input.branchId,
+        locationId: input.locationId,
+        locationName: input.locationName,
         defaultTaxRateBps: resolvedTaxRateBps,
         taxIncludedInPrice: resolvedTaxIncludedInPrice,
         orderDiscountMinor: input.orderDiscountMinor + (resultData.promoDiscountMinor || 0),
@@ -1144,7 +1211,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         error.message.includes('non-sellable') ||
         error.message.includes('Promo') ||
         error.message.includes('Gift card') ||
-        error.message.includes('Minimum selling quantity'))
+        error.message.includes('Minimum selling quantity') ||
+        error.message.includes('location'))
     ) {
       throw error;
     }
@@ -1185,6 +1253,8 @@ export async function fetchRefundItems(
 export async function createRefundRequest(params: {
   organizationId: string;
   branchId: string;
+  restockLocationId?: string;
+  restockLocationName?: string;
   sale: Sale;
   reason: string;
   refundMethod: RefundMethod;
@@ -1216,21 +1286,30 @@ export async function createRefundRequest(params: {
 
   try {
     const batch = writeBatch(db);
-    batch.set(doc(db, 'refunds', refundId), {
-      refundId,
-      refundNumber,
-      organizationId: params.organizationId,
-      branchId: params.branchId,
-      saleId: params.sale.saleId,
-      transactionNumber: params.sale.transactionNumber,
-      reason: params.reason.trim(),
-      refundTotalMinor,
-      refundMethod: params.refundMethod,
-      status: 'pending',
-      requestedBy: currentUser.uid,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    batch.set(
+      doc(db, 'refunds', refundId),
+      cleanOptional({
+        refundId,
+        refundNumber,
+        organizationId: params.organizationId,
+        branchId: params.branchId,
+        restockLocationId:
+          params.restockLocationId?.trim() || params.sale.locationId || undefined,
+        restockLocationName:
+          params.restockLocationName?.trim().slice(0, 160) ||
+          params.sale.locationName ||
+          undefined,
+        saleId: params.sale.saleId,
+        transactionNumber: params.sale.transactionNumber,
+        reason: params.reason.trim(),
+        refundTotalMinor,
+        refundMethod: params.refundMethod,
+        status: 'pending',
+        requestedBy: currentUser.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
 
     for (const entry of params.items) {
       const itemId = makeId('ri');
@@ -1278,6 +1357,8 @@ export async function processRefundDecision(params: {
   organizationId: string;
   branchId: string;
   decision: 'approve' | 'reject';
+  restockLocationId?: string;
+  restockLocationName?: string;
   activeCashSessionId?: string;
 }): Promise<void> {
   const currentUser = auth.currentUser;
@@ -1307,12 +1388,21 @@ export async function processRefundDecision(params: {
         return;
       }
 
+      const resolvedRestockLocId =
+        params.restockLocationId?.trim() ||
+        (typeof refundData.restockLocationId === 'string' && refundData.restockLocationId.trim()) ||
+        getDefaultLocationId(params.branchId);
+
       const saleRef = doc(db, 'sales', refundData.saleId);
+      const restockLocRef = doc(db, 'inventoryLocations', resolvedRestockLocId);
       const saleItemRefs = refundItems.map((ri) =>
         doc(db, 'sales', refundData.saleId, 'items', ri.saleItemId)
       );
       const invRefs = refundItems.map((ri) =>
         doc(db, 'branchInventory', `${params.branchId}_${ri.productId}`)
+      );
+      const locInvRefs = refundItems.map((ri) =>
+        doc(db, 'locationInventory', getLocationInventoryDocId(resolvedRestockLocId, ri.productId))
       );
       const sessionRef =
         refundData.refundMethod === 'cash' && params.activeCashSessionId
@@ -1320,12 +1410,14 @@ export async function processRefundDecision(params: {
           : null;
       const summaryRef = doc(db, 'branchDailySummaries', summaryId);
 
-      const [saleSnap, sessionSnap, summarySnap, ...otherSnaps] = await Promise.all([
+      const [saleSnap, restockLocSnap, sessionSnap, summarySnap, ...otherSnaps] = await Promise.all([
         tx.get(saleRef),
+        tx.get(restockLocRef),
         sessionRef ? tx.get(sessionRef) : Promise.resolve(null),
         tx.get(summaryRef),
         ...saleItemRefs.map((r) => tx.get(r)),
         ...invRefs.map((r) => tx.get(r)),
+        ...locInvRefs.map((r) => tx.get(r)),
       ]);
 
       if (!saleSnap.exists()) throw new Error('Original sale not found.');
@@ -1340,13 +1432,25 @@ export async function processRefundDecision(params: {
         throw new Error('Store credit refunds require a registered customer attached to the original sale.');
       }
 
+      const restockLocData = restockLocSnap.exists()
+        ? (restockLocSnap.data() as InventoryLocation)
+        : null;
+      const resolvedRestockLocName =
+        params.restockLocationName?.trim().slice(0, 160) ||
+        restockLocData?.name?.slice(0, 160) ||
+        (typeof refundData.restockLocationName === 'string'
+          ? refundData.restockLocationName
+          : undefined);
+
       const saleItemSnaps = otherSnaps.slice(0, refundItems.length);
-      const invSnaps = otherSnaps.slice(refundItems.length);
+      const invSnaps = otherSnaps.slice(refundItems.length, refundItems.length * 2);
+      const locInvSnaps = otherSnaps.slice(refundItems.length * 2);
 
       for (let i = 0; i < refundItems.length; i++) {
         const ri = refundItems[i];
         const siSnap = saleItemSnaps[i];
         const invSnap = invSnaps[i];
+        const locInvSnap = locInvSnaps[i];
         if (!siSnap.exists()) throw new Error(`Sale line item missing for ${ri.productName}`);
         const si = siSnap.data() as SaleItem;
         const remaining = roundStockQty(si.quantity - (si.returnedQuantity || 0));
@@ -1370,6 +1474,53 @@ export async function processRefundDecision(params: {
           });
         }
 
+        let prevLocQty = prevQty;
+        let newLocQty = newQty;
+        if (restockLocData) {
+          prevLocQty = locInvSnap.exists()
+            ? roundStockQty(Number(locInvSnap.data().quantityOnHand || 0))
+            : 0;
+          newLocQty =
+            ri.condition === 'restock' ? roundStockQty(prevLocQty + baseRestoreQty) : prevLocQty;
+          if (ri.condition === 'restock') {
+            if (locInvSnap.exists()) {
+              const reservedQty = Math.max(
+                0,
+                roundStockQty(Number(locInvSnap.data().reservedQuantity || 0))
+              );
+              tx.update(locInvRefs[i], {
+                quantityOnHand: newLocQty,
+                availableQuantity: roundStockQty(newLocQty - reservedQty),
+                updatedAt: serverTimestamp(),
+              });
+            } else {
+              tx.set(
+                locInvRefs[i],
+                cleanOptional({
+                  locationInventoryId: getLocationInventoryDocId(resolvedRestockLocId, ri.productId),
+                  organizationId: params.organizationId,
+                  branchId: params.branchId,
+                  locationId: resolvedRestockLocId,
+                  productId: ri.productId,
+                  sku: si.sku || undefined,
+                  quantityOnHand: newLocQty,
+                  reservedQuantity: 0,
+                  availableQuantity: newLocQty,
+                  damagedQuantity: 0,
+                  inTransitQuantity: 0,
+                  expiredQuantity: 0,
+                  reorderLevel: Number(invSnap.data()?.reorderLevel ?? 5),
+                  costPriceMinor: Number(invSnap.data()?.costPriceMinor ?? si.costPriceMinor ?? 0),
+                  sellingPriceMinor: Number(
+                    invSnap.data()?.sellingPriceMinor ?? si.unitPriceMinor ?? 0
+                  ),
+                  updatedAt: serverTimestamp(),
+                })
+              );
+            }
+          }
+        }
+
         const movementId = makeId('mov');
         tx.set(
           doc(db, 'stockMovements', movementId),
@@ -1377,18 +1528,22 @@ export async function processRefundDecision(params: {
             movementId,
             organizationId: params.organizationId,
             branchId: params.branchId,
+            locationId: restockLocData ? resolvedRestockLocId : undefined,
+            locationName: resolvedRestockLocName,
+            destinationLocationId:
+              ri.condition === 'restock' && restockLocData ? resolvedRestockLocId : undefined,
             productId: ri.productId,
             movementType: ri.condition === 'restock' ? 'refund_restock' : 'refund_damaged',
             quantity: ri.condition === 'restock' ? baseRestoreQty : 0,
-            previousQuantity: prevQty,
-            newQuantity: newQty,
+            previousQuantity: restockLocData ? prevLocQty : prevQty,
+            newQuantity: restockLocData ? newLocQty : newQty,
             enteredQuantity: roundStockQty(ri.quantity),
             enteredUnit: si.unitCode,
             conversionFactor: convFactor,
             referenceType: 'refund',
             referenceId: params.refundId,
             referenceNumber: refundData.refundNumber,
-            reason: `Refund ${refundData.refundNumber} (${ri.condition})`,
+            reason: `Refund ${refundData.refundNumber} (${ri.condition})${resolvedRestockLocName ? ` @ ${resolvedRestockLocName}` : ''}`,
             status: 'posted',
             performedBy: currentUser.uid,
             createdAt: serverTimestamp(),
@@ -1404,11 +1559,16 @@ export async function processRefundDecision(params: {
         updatedAt: serverTimestamp(),
       });
 
-      tx.update(refundRef, {
-        status: 'processed',
-        approvedBy: currentUser.uid,
-        updatedAt: serverTimestamp(),
-      });
+      tx.update(
+        refundRef,
+        cleanOptional({
+          status: 'processed',
+          approvedBy: currentUser.uid,
+          restockLocationId: restockLocData ? resolvedRestockLocId : undefined,
+          restockLocationName: resolvedRestockLocName,
+          updatedAt: serverTimestamp(),
+        })
+      );
 
       if (refundData.refundMethod === 'store_credit' && customerSnap && customerSnap.exists() && customerRef) {
         const refundAmt = Number(refundData.refundTotalMinor || 0);

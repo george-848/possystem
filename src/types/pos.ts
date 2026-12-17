@@ -30,8 +30,23 @@ export type TransferStatus =
   | 'in_transit'
   | 'partially_received'
   | 'received'
+  | 'completed'
   | 'rejected'
   | 'cancelled';
+export type TransferType = 'inter_branch' | 'intra_branch';
+export type TransferDiscrepancyStatus = 'none' | 'open' | 'resolved';
+export type PresetLocationType =
+  | 'main_warehouse'
+  | 'secondary_warehouse'
+  | 'retail_store'
+  | 'sales_floor'
+  | 'stockroom'
+  | 'cold_room'
+  | 'storage_room'
+  | 'distribution_centre'
+  | 'other';
+export type LocationStatus = 'active' | 'inactive';
+export type LocationPermissionAction = 'view' | 'adjust' | 'transfer' | 'receive' | 'approve' | 'sell';
 export type RefundStatus = 'pending' | 'approved' | 'processed' | 'rejected';
 export type CashSessionStatus = 'open' | 'closed' | 'approved';
 export type ExpenseApprovalStatus = 'pending' | 'approved' | 'rejected';
@@ -53,6 +68,9 @@ export type StockMovementType =
   | 'expired'
   | 'transfer_out'
   | 'transfer_in'
+  | 'transfer_in_transit'
+  | 'transfer_discrepancy_writeoff'
+  | 'transfer_return'
   | 'refund_restock'
   | 'refund_damaged'
   | 'opening_stock'
@@ -143,6 +161,8 @@ export interface Organization {
   taxLabel?: string;
   defaultTaxCategory?: TaxCategory;
   allowNegativeInventory: boolean;
+  customLocationTypes?: string[];
+  requireTransferApproval?: boolean;
   status: RecordStatus;
   ownerUid: string;
   createdAt?: unknown;
@@ -176,6 +196,8 @@ export interface UserProfile {
   organizationId: string;
   branchIds: string[];
   defaultBranchId: string;
+  assignedLocationIds?: string[];
+  defaultLocationId?: string;
   roleId: string;
   grantedPermissions: string[];
   deniedPermissions: string[];
@@ -287,10 +309,57 @@ export interface BranchInventory {
   updatedAt?: unknown;
 }
 
+export interface InventoryLocation {
+  locationId: string;
+  organizationId: string;
+  branchId: string;
+  name: string;
+  code: string;
+  locationType: PresetLocationType;
+  customTypeName?: string;
+  isDefault: boolean;
+  isSellableLocation?: boolean;
+  allowNegativeStock?: boolean;
+  description?: string;
+  address?: string;
+  managerUserId?: string;
+  managerName?: string;
+  assignedUserIds?: string[];
+  locationPermissions?: Record<string, string[]>;
+  status: LocationStatus;
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface LocationInventory {
+  locationInventoryId: string; // `${locationId}_${productId}`
+  organizationId: string;
+  branchId: string;
+  locationId: string;
+  productId: string;
+  sku?: string;
+  quantityOnHand: number;
+  reservedQuantity: number;
+  availableQuantity: number;
+  damagedQuantity: number;
+  inTransitQuantity: number;
+  expiredQuantity: number;
+  reorderLevel: number;
+  costPriceMinor: number;
+  sellingPriceMinor: number;
+  binLabel?: string;
+  updatedAt?: unknown;
+}
+
 export interface StockMovement {
   movementId: string;
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
+  sourceLocationId?: string;
+  destinationLocationId?: string;
   productId: string;
   movementType: StockMovementType;
   quantity: number;
@@ -317,6 +386,9 @@ export interface Sale {
   idempotencyKey: string;
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
+  terminalId?: string;
   cashierId: string;
   cashierName?: string;
   cashSessionId?: string;
@@ -361,6 +433,7 @@ export interface SaleItem {
   saleId: string;
   organizationId: string;
   branchId: string;
+  locationId?: string;
   productId: string;
   productName: string;
   sku?: string;
@@ -428,6 +501,8 @@ export interface Purchase {
   purchaseNumber: string;
   organizationId: string;
   branchId: string;
+  destinationLocationId?: string;
+  destinationLocationName?: string;
   supplierId: string;
   supplierName?: string;
   invoiceNumber?: string;
@@ -470,15 +545,33 @@ export interface StockTransfer {
   transferId: string;
   transferNumber: string;
   organizationId: string;
+  transferType?: TransferType;
   sourceBranchId: string;
   destinationBranchId: string;
+  sourceLocationId?: string;
+  destinationLocationId?: string;
+  sourceLocationCode?: string;
+  destinationLocationCode?: string;
   sourceLocation?: string;
   destinationLocation?: string;
   currentTransitLocation?: string;
   dispatchCarrier?: string;
+  transferDate?: string;
+  expectedArrivalDate?: string;
   estimatedArrival?: string;
   status: TransferStatus;
   notes?: string;
+  rejectionReason?: string;
+  discrepancyStatus?: TransferDiscrepancyStatus;
+  discrepancyNotes?: string;
+  discrepancyResolutionAction?: 'write_off' | 'return_to_source' | 'accept_variance';
+  discrepancyResolvedBy?: string;
+  discrepancyResolvedAt?: string;
+  idempotencyKey?: string;
+  dispatchedAt?: string;
+  receivedAt?: string;
+  completedBy?: string;
+  completedAt?: string;
   requestedBy: string;
   approvedBy?: string;
   dispatchedBy?: string;
@@ -496,11 +589,17 @@ export interface TransferItem {
   unitCode?: string;
   unitName?: string;
   conversionFactor?: number;
+  sourceLocationId?: string;
+  destinationLocationId?: string;
   sourceLocation?: string;
   destinationLocation?: string;
   requestedQuantity: number;
   receivedQuantity: number;
   damagedQuantity: number;
+  missingQuantity?: number;
+  inTransitQuantity?: number;
+  baseRequestedQty?: number;
+  baseReceivedQty?: number;
 }
 
 export interface Refund {
@@ -508,6 +607,8 @@ export interface Refund {
   refundNumber: string;
   organizationId: string;
   branchId: string;
+  restockLocationId?: string;
+  restockLocationName?: string;
   saleId: string;
   transactionNumber?: string;
   reason: string;
@@ -800,6 +901,8 @@ export interface PosTerminal {
   terminalId: string;
   organizationId: string;
   branchId: string;
+  defaultLocationId?: string;
+  defaultLocationName?: string;
   terminalCode: string;
   name: string;
   deviceLabel?: string;
@@ -1300,6 +1403,8 @@ export interface ProductionRun {
   runNumber: string;
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
   bomId: string;
   outputProductId: string;
   outputProductName: string;
@@ -1335,6 +1440,8 @@ export interface StockConsumption {
   referenceNumber: string;
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
   operationType: StockConsumptionOperationType;
   productId: string;
   productName: string;
@@ -1372,6 +1479,8 @@ export interface StockConversion {
   referenceNumber: string;
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
   conversionType: StockConversionType;
   status: StockConversionStatus;
   sourceItems: StockConversionLineItem[];
@@ -1464,6 +1573,8 @@ export interface StocktakeSession {
   stocktakeNumber: string;
   organizationId: string;
   branchId: string;
+  locationId?: string;
+  locationName?: string;
   status: StocktakeStatus;
   items: StocktakeItem[];
   totalExpectedQty: number;

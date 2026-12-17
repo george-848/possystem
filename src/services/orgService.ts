@@ -8,6 +8,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { generateLocationCode, getDefaultLocationId } from '../lib/multiLocationInventory';
 import { sanitizeImageSrc } from '../lib/url';
 import type { Branch, Organization, SystemSettings } from '../types/pos';
 import { cleanOptional, makeId, recordAuditLog } from './auditService';
@@ -58,6 +59,8 @@ export async function updateOrganization(
       | 'taxLabel'
       | 'defaultTaxCategory'
       | 'allowNegativeInventory'
+      | 'customLocationTypes'
+      | 'requireTransferApproval'
       | 'status'
     >
   >
@@ -253,7 +256,11 @@ export async function createBranch(
     .slice(0, 30);
 
   try {
-    await setDoc(
+    const uid = auth.currentUser?.uid || 'system';
+    const defaultLocationId = getDefaultLocationId(branchId);
+    const defaultLocationCode = generateLocationCode(branchCode, 'main_warehouse', []);
+    const batch = writeBatch(db);
+    batch.set(
       doc(db, 'branches', branchId),
       cleanOptional({
         branchId,
@@ -274,13 +281,37 @@ export async function createBranch(
         updatedAt: serverTimestamp(),
       })
     );
+    batch.set(
+      doc(db, 'inventoryLocations', defaultLocationId),
+      cleanOptional({
+        locationId: defaultLocationId,
+        organizationId,
+        branchId,
+        name: 'Main Warehouse',
+        code: defaultLocationCode,
+        locationType: 'main_warehouse',
+        isDefault: true,
+        isSellableLocation: true,
+        allowNegativeStock: false,
+        description: `Primary default inventory warehouse for ${data.branchName.trim()}`,
+        address: data.address?.trim().slice(0, 300) || undefined,
+        managerName: data.managerName?.trim().slice(0, 120) || undefined,
+        assignedUserIds: [],
+        locationPermissions: {},
+        status: 'active',
+        createdBy: uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+    await batch.commit();
     void recordAuditLog({
       organizationId,
       branchId,
       action: 'branch.create',
       resourceType: 'branch',
       resourceId: branchId,
-      details: `Created branch ${branchCode} (${data.branchName})`,
+      details: `Created branch ${branchCode} (${data.branchName}) with default Main Warehouse`,
     });
     return branchId;
   } catch (error) {

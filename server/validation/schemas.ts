@@ -42,6 +42,8 @@ export const PlanIdSchema = z.string().min(2).max(64).regex(ID_REGEX);
 export const CheckoutVerifySchema = z.object({
   organizationId: z.string().min(2).max(128).regex(ID_REGEX),
   branchId: z.string().min(2).max(128).regex(ID_REGEX),
+  locationId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  locationName: z.string().trim().max(160).optional(),
   terminalId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
   defaultTaxRateBps: z.number().int().min(0).max(5000),
   taxIncludedInPrice: z.boolean().optional(),
@@ -132,12 +134,16 @@ export const TerminalCreateSchema = z.object({
   terminalCode: z.string().trim().min(2).max(40).optional(),
   name: z.string().trim().min(2).max(120),
   deviceLabel: z.string().trim().max(120).optional(),
+  defaultLocationId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  defaultLocationName: z.string().trim().max(160).optional(),
 });
 
 export const TerminalUpdateSchema = z.object({
   organizationId: z.string().min(2).max(128).regex(ID_REGEX),
   name: z.string().trim().min(2).max(120).optional(),
   deviceLabel: z.string().trim().max(120).optional(),
+  defaultLocationId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  defaultLocationName: z.string().trim().max(160).optional(),
   status: z.enum(['active', 'suspended']).optional(),
 });
 

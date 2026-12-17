@@ -13,6 +13,7 @@ import {
   Gift,
   LayoutGrid,
   List,
+  MapPin,
   Minus,
   Monitor,
   Package,
@@ -94,6 +95,11 @@ import {
   shouldQueueOfflineError,
 } from '../lib/offlineQueue';
 import { sanitizeImageSrc } from '../lib/url';
+import {
+  canUserAccessLocation,
+  getLocationTypeLabel,
+  hasLocationPermission,
+} from '../lib/multiLocationInventory';
 import { isSuperAdminOrAccountOwner } from '../lib/permissions';
 import { makeId } from '../services/auditService';
 import {
@@ -150,6 +156,8 @@ export function PosTerminalPage() {
     products,
     categories,
     branchInventory,
+    inventoryLocations,
+    locationInventory,
     customers,
     cashSessions,
     sales,
@@ -305,7 +313,6 @@ export function PosTerminalPage() {
   const defaultTaxRateBps = organization?.defaultTaxRateBps || 0;
   const defaultTaxCategory = organization?.defaultTaxCategory || 'standard';
   const taxIncludedInPrice = Boolean(systemSettings?.taxIncludedInPrice);
-  const allowNegative = Boolean(organization?.allowNegativeInventory);
   const canApplyDiscounts = hasPermission('sales.edit');
   const configuredMaxDiscountPct = systemSettings?.maxCashierDiscountPct ?? 10;
   const maxDiscountPct = discountOverrideGranted ? 100 : configuredMaxDiscountPct;
@@ -338,6 +345,7 @@ export function PosTerminalPage() {
     loyaltyCreditPlanEnabled &&
     (hasPermission('sales.credit') || hasPermission('sales.approve') || isOwnerOrSuperAdmin);
   const canBypassLimitsDirectly = hasPermission('sales.approve') || isOwnerOrSuperAdmin;
+  const canOverrideLocation = hasPermission('pos.location.override') || isOwnerOrSuperAdmin;
 
   const activeCashSession = useMemo(() => {
     const branchOpen = cashSessions.filter(
@@ -468,30 +476,11 @@ export function PosTerminalPage() {
   const [offlineQueuedQtyMap, setOfflineQueuedQtyMap] = useState<Map<string, number>>(
     () => new Map()
   );
+  const [selectedLocationOverride, setSelectedLocationOverride] = useState('');
 
   useEffect(() => {
-    const orgId = organization?.organizationId;
-    if (!orgId || !activeBranchId) {
-      setOfflineQueuedQtyMap(new Map());
-      return;
-    }
-    const refreshQueueQty = () => {
-      const map = new Map<string, number>();
-      for (const qSale of getOfflineSalesQueue(orgId)) {
-        if (qSale.branchId !== activeBranchId) continue;
-        for (const line of qSale.lines) {
-          const factor = line.conversionFactor && line.conversionFactor > 0 ? line.conversionFactor : 1;
-          map.set(line.productId, roundStockQty((map.get(line.productId) || 0) + line.quantity * factor, 4));
-        }
-      }
-      setOfflineQueuedQtyMap(map);
-    };
-    refreshQueueQty();
-    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refreshQueueQty);
-    return () => {
-      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refreshQueueQty);
-    };
-  }, [organization?.organizationId, activeBranchId]);
+    setSelectedLocationOverride('');
+  }, [activeBranchId, selectedTerminalId]);
 
   useEffect(() => {
     if (!organization?.organizationId || !activeBranchId) return;
@@ -504,8 +493,19 @@ export function PosTerminalPage() {
       products,
       categories,
       inventory: branchInventory.filter((i) => i.branchId === activeBranchId),
+      locations: inventoryLocations.filter((l) => l.branchId === activeBranchId),
+      locationInventory: locationInventory.filter((li) => li.branchId === activeBranchId),
     });
-  }, [organization?.organizationId, activeBranchId, isOnline, products, categories, branchInventory]);
+  }, [
+    organization?.organizationId,
+    activeBranchId,
+    isOnline,
+    products,
+    categories,
+    branchInventory,
+    inventoryLocations,
+    locationInventory,
+  ]);
 
   const cachedOfflineCatalog = useMemo(() => {
     if (!organization?.organizationId || !activeBranchId) return null;
@@ -518,20 +518,146 @@ export function PosTerminalPage() {
     categories.length > 0 ? categories : cachedOfflineCatalog?.categories || [];
   const effectiveBranchInventory =
     branchInventory.length > 0 ? branchInventory : cachedOfflineCatalog?.inventory || [];
+  const effectiveLocations =
+    inventoryLocations.length > 0 ? inventoryLocations : cachedOfflineCatalog?.locations || [];
+  const effectiveLocationInventory =
+    locationInventory.length > 0
+      ? locationInventory
+      : cachedOfflineCatalog?.locationInventory || [];
+
+  const branchLocations = useMemo(
+    () =>
+      effectiveLocations.filter(
+        (l) =>
+          l.branchId === activeBranchId &&
+          l.status === 'active' &&
+          l.isSellableLocation !== false &&
+          canUserAccessLocation(userProfile, userRole, l) &&
+          hasLocationPermission(userProfile, userRole, l, 'sell')
+      ),
+    [effectiveLocations, activeBranchId, userProfile, userRole]
+  );
+
+  const selectedTerminal = useMemo(
+    () => branchTerminals.find((t) => t.terminalId === selectedTerminalId) || null,
+    [branchTerminals, selectedTerminalId]
+  );
+
+  const activeSellingLocation = useMemo(() => {
+    if (canOverrideLocation && selectedLocationOverride) {
+      const overridden = branchLocations.find((l) => l.locationId === selectedLocationOverride);
+      if (overridden) return overridden;
+    }
+    if (selectedTerminal?.defaultLocationId) {
+      const termLoc = branchLocations.find((l) => l.locationId === selectedTerminal.defaultLocationId);
+      if (termLoc) return termLoc;
+    }
+    return branchLocations.find((l) => l.isDefault) || branchLocations[0] || null;
+  }, [canOverrideLocation, selectedLocationOverride, branchLocations, selectedTerminal]);
+
+  const allowNegative = Boolean(
+    organization?.allowNegativeInventory || activeSellingLocation?.allowNegativeStock
+  );
+
+  useEffect(() => {
+    const orgId = organization?.organizationId;
+    if (!orgId || !activeBranchId) {
+      setOfflineQueuedQtyMap(new Map());
+      return;
+    }
+    const refreshQueueQty = () => {
+      const map = new Map<string, number>();
+      for (const qSale of getOfflineSalesQueue(orgId)) {
+        if (qSale.branchId !== activeBranchId) continue;
+        if (
+          activeSellingLocation &&
+          qSale.locationId &&
+          qSale.locationId !== activeSellingLocation.locationId
+        ) {
+          continue;
+        }
+        for (const line of qSale.lines) {
+          const factor = line.conversionFactor && line.conversionFactor > 0 ? line.conversionFactor : 1;
+          map.set(line.productId, roundStockQty((map.get(line.productId) || 0) + line.quantity * factor, 4));
+        }
+      }
+      setOfflineQueuedQtyMap(map);
+    };
+    refreshQueueQty();
+    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refreshQueueQty);
+    return () => {
+      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refreshQueueQty);
+    };
+  }, [organization?.organizationId, activeBranchId, activeSellingLocation]);
 
   const inventoryByProduct = useMemo(() => {
     const map = new Map<string, (typeof branchInventory)[number]>();
+    const locRowsByProduct = new Map<string, (typeof effectiveLocationInventory)[number]>();
+    if (activeSellingLocation) {
+      for (const li of effectiveLocationInventory) {
+        if (li.branchId === activeBranchId && li.locationId === activeSellingLocation.locationId) {
+          locRowsByProduct.set(li.productId, li);
+        }
+      }
+    }
+
     for (const inv of effectiveBranchInventory) {
-      if (inv.branchId === activeBranchId) {
-        const queuedQty = offlineQueuedQtyMap.get(inv.productId) || 0;
+      if (inv.branchId !== activeBranchId) continue;
+      const queuedQty = offlineQueuedQtyMap.get(inv.productId) || 0;
+      const locInv = locRowsByProduct.get(inv.productId);
+      if (activeSellingLocation) {
+        if (locInv) {
+          const baseAvail = Number(locInv.availableQuantity ?? locInv.quantityOnHand ?? 0);
+          map.set(inv.productId, {
+            ...inv,
+            quantityAvailable: roundStockQty(Math.max(0, baseAvail - queuedQty), 4),
+            reorderLevel: locInv.reorderLevel ?? inv.reorderLevel,
+            costPriceMinor: locInv.costPriceMinor ?? inv.costPriceMinor,
+            sellingPriceMinor: locInv.sellingPriceMinor ?? inv.sellingPriceMinor,
+            storageLocation: locInv.binLabel || activeSellingLocation.name,
+          });
+        } else if (activeSellingLocation.isDefault) {
+          map.set(inv.productId, {
+            ...inv,
+            quantityAvailable: roundStockQty(Math.max(0, inv.quantityAvailable - queuedQty), 4),
+          });
+        }
+      } else {
         map.set(inv.productId, {
           ...inv,
           quantityAvailable: roundStockQty(Math.max(0, inv.quantityAvailable - queuedQty), 4),
         });
       }
     }
+
+    if (activeSellingLocation) {
+      for (const [productId, locInv] of locRowsByProduct.entries()) {
+        if (map.has(productId)) continue;
+        const queuedQty = offlineQueuedQtyMap.get(productId) || 0;
+        const baseAvail = Number(locInv.availableQuantity ?? locInv.quantityOnHand ?? 0);
+        map.set(productId, {
+          inventoryId: `${activeBranchId}_${productId}`,
+          organizationId: locInv.organizationId,
+          branchId: activeBranchId,
+          productId,
+          quantityAvailable: roundStockQty(Math.max(0, baseAvail - queuedQty), 4),
+          reorderLevel: locInv.reorderLevel ?? 0,
+          costPriceMinor: locInv.costPriceMinor ?? 0,
+          sellingPriceMinor: locInv.sellingPriceMinor ?? 0,
+          storageLocation: locInv.binLabel || activeSellingLocation.name,
+          updatedAt: locInv.updatedAt,
+        });
+      }
+    }
+
     return map;
-  }, [effectiveBranchInventory, activeBranchId, offlineQueuedQtyMap]);
+  }, [
+    effectiveBranchInventory,
+    effectiveLocationInventory,
+    activeBranchId,
+    activeSellingLocation,
+    offlineQueuedQtyMap,
+  ]);
 
   const adjustedBranchInventoryList = useMemo(
     () => Array.from(inventoryByProduct.values()),
@@ -1790,6 +1916,9 @@ export function PosTerminalPage() {
         idempotencyKey,
         organizationId: organization.organizationId,
         branchId: activeBranchId,
+        locationId: activeSellingLocation?.locationId,
+        locationName: activeSellingLocation?.name,
+        terminalId: selectedTerminal?.terminalId,
         cashierId: userProfile.uid,
         cashierName: userProfile.fullName,
         cashSessionId: activeCashSession?.sessionId,
@@ -1872,6 +2001,9 @@ export function PosTerminalPage() {
         idempotencyKey,
         organizationId: organization.organizationId,
         branchId: activeBranchId,
+        locationId: activeSellingLocation?.locationId,
+        locationName: activeSellingLocation?.name,
+        terminalId: selectedTerminal?.terminalId,
         cashierId: userProfile.uid,
         cashierName: userProfile.fullName,
         customerId: custId,
@@ -1931,6 +2063,9 @@ export function PosTerminalPage() {
       const salePromise = processPosSale({
         organizationId: organization.organizationId,
         branchId: activeBranchId,
+        locationId: activeSellingLocation?.locationId,
+        locationName: activeSellingLocation?.name,
+        terminalId: selectedTerminal?.terminalId,
         settingId: systemSettings?.settingId,
         cashierName: userProfile.fullName,
         cashSessionId: activeCashSession?.sessionId,
@@ -1987,6 +2122,9 @@ export function PosTerminalPage() {
         idempotencyKey,
         organizationId: organization.organizationId,
         branchId: activeBranchId,
+        locationId: activeSellingLocation?.locationId,
+        locationName: activeSellingLocation?.name,
+        terminalId: selectedTerminal?.terminalId,
         cashierId: userProfile.uid,
         cashierName: userProfile.fullName,
         customerId: cust?.customerId,
@@ -2159,6 +2297,32 @@ export function PosTerminalPage() {
                       </option>
                     ))}
                   </select>
+                </div>
+              )}
+              {branchLocations.length > 0 && (
+                <div className="inline-flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#0D9488]" />
+                  {canOverrideLocation && branchLocations.length > 1 ? (
+                    <select
+                      aria-label="Active Selling Location"
+                      value={activeSellingLocation?.locationId || ''}
+                      onChange={(e) => setSelectedLocationOverride(e.target.value)}
+                      className="px-2.5 py-1 text-[11px] font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white"
+                    >
+                      {branchLocations.map((loc) => (
+                        <option key={loc.locationId} value={loc.locationId}>
+                          {loc.name} ({getLocationTypeLabel(loc.locationType, loc.customTypeName)})
+                        </option>
+                      ))}
+                    </select>
+                  ) : activeSellingLocation ? (
+                    <span
+                      title="Assigned terminal selling location"
+                      className="px-2.5 py-1 text-[11px] font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white"
+                    >
+                      {activeSellingLocation.name}
+                    </span>
+                  ) : null}
                 </div>
               )}
               <span className="text-[11px] text-[#64748B] dark:text-slate-400 hidden xl:inline">

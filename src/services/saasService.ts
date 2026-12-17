@@ -9,6 +9,7 @@ import {
 } from 'firebase/firestore';
 import { getPlanById, DEFAULT_SAAS_PLANS } from '../lib/entitlements';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { generateLocationCode, getDefaultLocationId } from '../lib/multiLocationInventory';
 import { DEFAULT_ROLE_PRESETS } from '../lib/permissions';
 import { DEFAULT_RECEIPT_VISIBLE_FIELDS } from '../lib/receiptConfig';
 import type {
@@ -340,7 +341,34 @@ export async function registerTenantBusiness(
       starterCategoryCommit,
     ]);
 
-    // Wave 3: Primary POS Terminal (requires branches/{branchId} to exist and !exists(tenants/{orgId}))
+    // Wave 3: Default Main Warehouse Location + Primary POS Terminal (requires branches/{branchId} to exist and !exists(tenants/{orgId}))
+    const defaultLocationId = getDefaultLocationId(branchId);
+    const defaultLocationCode = generateLocationCode('BR-001', 'main_warehouse', []);
+    currentStepPath = `inventoryLocations/${defaultLocationId}`;
+    await setDoc(
+      doc(db, 'inventoryLocations', defaultLocationId),
+      cleanOptional({
+        locationId: defaultLocationId,
+        organizationId,
+        branchId,
+        name: 'Main Warehouse',
+        code: defaultLocationCode,
+        locationType: 'main_warehouse',
+        isDefault: true,
+        isSellableLocation: true,
+        allowNegativeStock: false,
+        description: `Primary default inventory warehouse for ${input.branchName.trim()}`,
+        address: (input.branchAddress?.trim() || input.address?.trim())?.slice(0, 300),
+        managerName: fullName.slice(0, 120),
+        assignedUserIds: [],
+        locationPermissions: {},
+        status: 'active',
+        createdBy: currentUser.uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      })
+    );
+
     currentStepPath = `terminals/${terminalId}`;
     await setDoc(doc(db, 'terminals', terminalId), {
       terminalId,
@@ -349,6 +377,8 @@ export async function registerTenantBusiness(
       terminalCode: 'POS-01',
       name: 'Front Counter Register 1',
       deviceLabel: 'Primary Web Counter',
+      defaultLocationId,
+      defaultLocationName: 'Main Warehouse',
       status: 'active',
       createdBy: currentUser.uid,
       createdAt: serverTimestamp(),
@@ -459,6 +489,8 @@ export async function createPosTerminal(params: {
   branchId: string;
   name: string;
   deviceLabel?: string;
+  defaultLocationId?: string;
+  defaultLocationName?: string;
   existingCount: number;
 }): Promise<string> {
   const currentUser = auth.currentUser;
@@ -474,6 +506,8 @@ export async function createPosTerminal(params: {
           branchId: params.branchId,
           name: params.name.trim(),
           deviceLabel: params.deviceLabel?.trim() || undefined,
+          defaultLocationId: params.defaultLocationId || undefined,
+          defaultLocationName: params.defaultLocationName?.trim() || undefined,
         }),
       });
       return body.terminal.terminalId;
@@ -499,6 +533,8 @@ export async function createPosTerminal(params: {
         terminalCode,
         name: params.name.trim(),
         deviceLabel: params.deviceLabel?.trim(),
+        defaultLocationId: params.defaultLocationId || undefined,
+        defaultLocationName: params.defaultLocationName?.trim() || undefined,
         status: 'active',
         createdBy: currentUser.uid,
         createdAt: serverTimestamp(),
@@ -525,6 +561,8 @@ export async function updatePosTerminalStatus(params: {
   status: 'active' | 'suspended';
   name?: string;
   deviceLabel?: string;
+  defaultLocationId?: string;
+  defaultLocationName?: string;
 }): Promise<void> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
@@ -539,6 +577,12 @@ export async function updatePosTerminalStatus(params: {
           status: params.status,
           ...(params.name ? { name: params.name } : {}),
           ...(params.deviceLabel !== undefined ? { deviceLabel: params.deviceLabel } : {}),
+          ...(params.defaultLocationId !== undefined
+            ? { defaultLocationId: params.defaultLocationId }
+            : {}),
+          ...(params.defaultLocationName !== undefined
+            ? { defaultLocationName: params.defaultLocationName }
+            : {}),
         }),
       });
       return;
@@ -561,6 +605,12 @@ export async function updatePosTerminalStatus(params: {
   }
   if ('deviceLabel' in params && params.deviceLabel !== undefined) {
     payload.deviceLabel = params.deviceLabel.trim().slice(0, 120) || deleteField();
+  }
+  if ('defaultLocationId' in params && params.defaultLocationId !== undefined) {
+    payload.defaultLocationId = params.defaultLocationId.trim() || deleteField();
+  }
+  if ('defaultLocationName' in params && params.defaultLocationName !== undefined) {
+    payload.defaultLocationName = params.defaultLocationName.trim().slice(0, 160) || deleteField();
   }
   try {
     await updateDoc(doc(db, 'terminals', params.terminalId), cleanOptional(payload));
