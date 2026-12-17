@@ -1,6 +1,367 @@
-import 'dotenv/config';
-import { createApiApp } from './createApiApp.ts';
+import crypto from 'crypto';
+import type { IncomingMessage, ServerResponse } from 'http';
+import express, { type Express, type NextFunction, type Response } from 'express';
+import { calculateOrderTotals } from '../src/lib/money.ts';
+import { escapeHtml, isEmailProviderConfigured, sendEmail } from './lib/mailer.ts';
+import {
+  apiRateLimiter,
+  attachRequestContext,
+  type AuthenticatedRequest,
+  requireFirebaseAuth,
+} from './middleware/requestAuth.ts';
+import { otpRouter } from './routes/otpApi.ts';
+import {
+  CheckoutVerifySchema,
+  CsvExportSchema,
+  InvitationEmailSchema,
+} from './validation/schemas.ts';
 
-const app = createApiApp();
+function sanitizeCsvCell(value: string | number | boolean | null): string {
+  if (value === null || value === undefined) return '';
+  let str = String(value);
+  if (/^[=+\-@\t\r]/.test(str)) {
+    str = `'${str}`;
+  }
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
 
-export default app;
+function createLightweightVercelApiApp(): Express {
+  const app = express();
+  app.set('trust proxy', 1);
+  const jsonParser = express.json({
+    limit: '1mb',
+    verify: (req, _res, buf) => {
+      (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+    },
+  });
+  app.use((req, res, next) => {
+    if (req.body && typeof req.body === 'object' && Object.keys(req.body as object).length > 0) {
+      next();
+      return;
+    }
+    jsonParser(req, res, next);
+  });
+  app.use(attachRequestContext);
+
+  const api = express.Router();
+  api.use(otpRouter);
+
+  api.get('/health', (req: AuthenticatedRequest, res: Response) => {
+    res.json({
+      status: 'ok',
+      service: 'multibranch-pos-saas-api',
+      runtime: 'vercel-serverless',
+      timestamp: new Date().toISOString(),
+      requestId: req.requestId,
+    });
+  });
+
+  api.post('/auth/verify', requireFirebaseAuth, (req: AuthenticatedRequest, res: Response) => {
+    res.json({
+      verified: true,
+      user: req.authUser,
+      requestId: req.requestId,
+    });
+  });
+
+  api.post(
+    '/pos/verify-checkout',
+    requireFirebaseAuth,
+    (req: AuthenticatedRequest, res: Response) => {
+      const parsed = CheckoutVerifySchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: 'Invalid checkout payload.',
+          issues: parsed.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
+          requestId: req.requestId,
+        });
+        return;
+      }
+
+      const {
+        items,
+        orderDiscountMinor,
+        loyaltyDiscountMinor,
+        storeCreditUsedMinor,
+        allowCreditSale,
+        defaultTaxRateBps,
+        taxIncludedInPrice,
+        payments,
+      } = parsed.data;
+
+      const totals = calculateOrderTotals(
+        items,
+        orderDiscountMinor,
+        defaultTaxRateBps,
+        Boolean(taxIncludedInPrice)
+      );
+      const totalPaidMinor = payments.reduce((sum, p) => sum + p.amountMinor, 0);
+      const paymentStoreCreditMinor = payments
+        .filter((p) => p.method === 'store_credit')
+        .reduce((sum, p) => sum + p.amountMinor, 0);
+      const extraStoreCreditMinor = paymentStoreCreditMinor > 0 ? 0 : storeCreditUsedMinor || 0;
+      const totalSettledMinor =
+        totalPaidMinor + (loyaltyDiscountMinor || 0) + extraStoreCreditMinor;
+
+      if (!allowCreditSale && totalSettledMinor < totals.totalMinor) {
+        res.status(422).json({
+          error: 'Total payment tendered is less than the calculated grand total.',
+          totals,
+          totalPaidMinor: totalSettledMinor,
+          requestId: req.requestId,
+        });
+        return;
+      }
+
+      const now = new Date();
+      const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(
+        now.getDate()
+      ).padStart(2, '0')}`;
+      const randomSuffix = crypto.randomBytes(3).toString('hex').toUpperCase();
+      const transactionNumber = `TXN-${datePart}-${randomSuffix}`;
+      const changeMinor = Math.max(0, totalSettledMinor - totals.totalMinor);
+      const creditBalanceMinor = allowCreditSale
+        ? Math.max(0, totals.totalMinor - totalSettledMinor)
+        : 0;
+
+      res.json({
+        verified: true,
+        transactionNumber,
+        totals,
+        totalPaidMinor: totalSettledMinor,
+        creditBalanceMinor,
+        changeMinor,
+        paymentIntegrationNote:
+          'Cash payments settle immediately; Mobile Money, Card, Bank Transfer, Store Credit, and Customer Credit are logged on the ledger.',
+        requestId: req.requestId,
+      });
+    }
+  );
+
+  api.post(
+    '/reports/export-csv',
+    requireFirebaseAuth,
+    (req: AuthenticatedRequest, res: Response) => {
+      const parsed = CsvExportSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: 'Invalid export dataset.',
+          requestId: req.requestId,
+        });
+        return;
+      }
+
+      const { filename, headers, rows } = parsed.data;
+      const lines = [
+        headers.map(sanitizeCsvCell).join(','),
+        ...rows.map((row) => row.map(sanitizeCsvCell).join(',')),
+      ];
+      const csv = lines.join('\r\n');
+
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}.csv"`);
+      res.send(csv);
+    }
+  );
+
+  api.post(
+    '/invitations/send-email',
+    requireFirebaseAuth,
+    async (req: AuthenticatedRequest, res: Response) => {
+      const parsed = InvitationEmailSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: 'Invalid invitation email payload.',
+          requestId: req.requestId,
+        });
+        return;
+      }
+
+      const {
+        recipientEmail,
+        recipientName,
+        organizationName,
+        roleName,
+        branchSummary,
+        inviteUrl,
+      } = parsed.data;
+
+      let parsedUrl: URL;
+      try {
+        parsedUrl = new URL(inviteUrl);
+        if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
+          res.status(400).json({ error: 'Invalid invite URL protocol.', requestId: req.requestId });
+          return;
+        }
+      } catch {
+        res.status(400).json({ error: 'Invalid invite URL.', requestId: req.requestId });
+        return;
+      }
+
+      if (!isEmailProviderConfigured()) {
+        res.json({
+          emailed: false,
+          reason: 'email_provider_not_configured',
+          requestId: req.requestId,
+        });
+        return;
+      }
+
+      try {
+        const safeUrl = parsedUrl.toString();
+        const html = `
+          <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;">
+            <h2 style="margin:0 0 12px;">You're invited to ${escapeHtml(organizationName)}</h2>
+            <p>Hello ${escapeHtml(recipientName)},</p>
+            <p>An administrator has invited you to join <strong>${escapeHtml(organizationName)}</strong> on Multi-Branch POS System.</p>
+            <p><strong>Role:</strong> ${escapeHtml(roleName)}<br/><strong>Branch Access:</strong> ${escapeHtml(branchSummary)}</p>
+            <p style="margin:24px 0;">
+              <a href="${escapeHtml(safeUrl)}" style="background:#059669;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
+                Accept Staff Invitation
+              </a>
+            </p>
+            <p style="font-size:13px;color:#475569;">Sign in using your verified email address (<strong>${escapeHtml(recipientEmail)}</strong>) to activate your account.</p>
+          </div>
+        `;
+        const text = [
+          `You're invited to ${organizationName}`,
+          '',
+          `Hello ${recipientName},`,
+          `Role: ${roleName}`,
+          `Branch Access: ${branchSummary}`,
+          `Accept Staff Invitation: ${safeUrl}`,
+        ].join('\n');
+
+        const delivery = await sendEmail({
+          to: recipientEmail,
+          subject: `Staff Invitation: Join ${organizationName} on Multi-Branch POS System`,
+          html,
+          text,
+          fromName: organizationName,
+        });
+
+        res.json({
+          emailed: delivery.emailed,
+          provider: delivery.provider,
+          reason: delivery.emailed ? undefined : delivery.reason || 'Email provider failed.',
+          requestId: req.requestId,
+        });
+      } catch (err) {
+        res.json({
+          emailed: false,
+          reason: err instanceof Error ? err.message : 'Unable to reach email provider.',
+          requestId: req.requestId,
+        });
+      }
+    }
+  );
+
+  api.get('/system/architecture', requireFirebaseAuth, (req: AuthenticatedRequest, res: Response) => {
+    res.json({
+      requestId: req.requestId,
+      architecture: {
+        database: 'Cloud Firestore (Multi-Tenant SaaS Isolation + Hardened firestore.rules)',
+        authentication: 'Firebase Authentication (Verified identity tokens + Express RBAC/Tenant Middleware)',
+        monetaryModel: 'Integer minor currency units (GHS / GH₵ pesewas)',
+      },
+    });
+  });
+
+  api.use(
+    ['/saas', '/billing', '/platform-admin', '/extensions', '/pos/terminal-heartbeat', '/pos/terminal-status'],
+    (req: AuthenticatedRequest, res: Response) => {
+      res.status(503).json({
+        error:
+          'Server-side Firestore IAM access is not enabled on this deployment. Add GOOGLE_APPLICATION_CREDENTIALS to enable server enforcement.',
+        code: 'admin_sdk_iam_required',
+        requestId: req.requestId,
+      });
+    }
+  );
+
+  app.use('/api', apiRateLimiter, api);
+  app.use('/api', (req, res) => {
+    res.status(404).json({
+      error: `API route not found: ${req.method} ${req.originalUrl}`,
+    });
+  });
+
+  app.use(
+    (
+      err: unknown,
+      req: AuthenticatedRequest,
+      res: Response,
+      _next: NextFunction
+    ) => {
+      const status =
+        typeof err === 'object' &&
+        err !== null &&
+        'status' in err &&
+        typeof (err as { status?: unknown }).status === 'number'
+          ? (err as { status: number }).status
+          : 500;
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unexpected server error.';
+      res.status(status >= 400 && status < 600 ? status : 500).json({
+        error: message,
+        requestId: req.requestId,
+      });
+    }
+  );
+
+  return app;
+}
+
+let cachedApp: Express | null = null;
+
+function getVercelApp(): Express {
+  if (!cachedApp) {
+    cachedApp = createLightweightVercelApiApp();
+  }
+  return cachedApp;
+}
+
+export default async function vercelHandler(
+  req: IncomingMessage,
+  res: ServerResponse
+): Promise<void> {
+  try {
+    const app = getVercelApp();
+    await new Promise<void>((resolve, reject) => {
+      res.once('finish', resolve);
+      res.once('close', resolve);
+      app(req as express.Request, res as express.Response, (err?: unknown) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+        if (!res.writableEnded && !res.headersSent) {
+          res.statusCode = 404;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'API route not found.' }));
+        }
+        resolve();
+      });
+    });
+  } catch (err) {
+    console.error('Vercel API handler error:', err);
+    if (!res.headersSent) {
+      res.statusCode = 500;
+      res.setHeader('Content-Type', 'application/json');
+      res.end(
+        JSON.stringify({
+          error:
+            err instanceof Error && err.message
+              ? err.message
+              : 'Unexpected serverless handler error.',
+          code: 'vercel_handler_error',
+        })
+      );
+    }
+  }
+}

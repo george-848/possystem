@@ -1,5 +1,5 @@
 import { type NextFunction, Router, type Response } from 'express';
-import { getAdminAuth } from '../lib/firebaseAdmin.ts';
+import { getSafeAdminAuth } from '../lib/firebaseTokenVerifier.ts';
 import {
   buildGoogleOtpEmail,
   buildPasswordResetOtpEmail,
@@ -14,7 +14,7 @@ import {
   maskEmailAddress,
   verifyOtpChallenge,
 } from '../lib/otpService.ts';
-import { type AuthenticatedRequest, requireFirebaseAuth } from '../middleware/auth.ts';
+import { type AuthenticatedRequest, requireFirebaseAuth } from '../middleware/requestAuth.ts';
 import {
   GoogleOtpSendSchema,
   GoogleOtpStatusSchema,
@@ -320,10 +320,12 @@ otpRouter.post(
       return;
     }
 
-    const adminAuth = getAdminAuth();
+    const adminAuth = await getSafeAdminAuth();
     if (!adminAuth) {
       res.status(503).json({
-        error: 'Firebase authentication service is not configured.',
+        error:
+          'OTP password reset requires Firebase Auth Admin permissions on the server. Use the Firebase reset link option below instead.',
+        code: 'firebase_auth_admin_required',
         requestId: req.requestId,
       });
       return;
@@ -434,10 +436,12 @@ otpRouter.post(
       return;
     }
 
-    const adminAuth = getAdminAuth();
+    const adminAuth = await getSafeAdminAuth();
     if (!adminAuth) {
       res.status(503).json({
-        error: 'Firebase authentication service is not configured.',
+        error:
+          'OTP password reset requires Firebase Auth Admin permissions on the server. Use the Firebase reset link option instead.',
+        code: 'firebase_auth_admin_required',
         requestId: req.requestId,
       });
       return;

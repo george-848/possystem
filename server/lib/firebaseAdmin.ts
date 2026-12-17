@@ -1,52 +1,15 @@
-import fs from 'fs';
-import path from 'path';
-import { fileURLToPath } from 'url';
 import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
+import {
+  isServerEmailConfigured,
+  resolvedFirebaseProjectId,
+  resolvedFirestoreDatabaseId,
+} from './firebaseTokenVerifier.ts';
 
-interface FirebaseAppletConfig {
-  projectId?: string;
-  firestoreDatabaseId?: string;
-}
+export const firebaseProjectId: string | null = resolvedFirebaseProjectId;
 
-function loadFirebaseAppletConfig(): FirebaseAppletConfig {
-  const candidates = [
-    path.resolve(process.cwd(), 'firebase-applet-config.json'),
-    path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../firebase-applet-config.json'),
-  ];
-  for (const configPath of candidates) {
-    try {
-      if (fs.existsSync(configPath)) {
-        return JSON.parse(fs.readFileSync(configPath, 'utf8')) as FirebaseAppletConfig;
-      }
-    } catch {
-      // Try next candidate
-    }
-  }
-  return {};
-}
-
-const fileConfig = loadFirebaseAppletConfig();
-
-const rawProjectId =
-  process.env.FIREBASE_PROJECT_ID?.trim() || fileConfig.projectId?.trim() || '';
-const rawDatabaseId =
-  process.env.FIRESTORE_DATABASE_ID?.trim() ||
-  fileConfig.firestoreDatabaseId?.trim() ||
-  'ai-studio-c407e108-91a5-4af6-afa9-6e7048272a3f';
-
-const hasValidProjectId =
-  Boolean(rawProjectId) && rawProjectId !== 'remixed-project-id';
-const hasValidDatabaseId =
-  rawDatabaseId !== 'remixed-firestore-database-id';
-
-export const firebaseProjectId: string | null = hasValidProjectId
-  ? rawProjectId
-  : null;
-
-export const firestoreDatabaseId: string =
-  hasValidDatabaseId && rawDatabaseId ? rawDatabaseId : '(default)';
+export const firestoreDatabaseId: string = resolvedFirestoreDatabaseId;
 
 export const adminApp: App | null = firebaseProjectId
   ? getApps().length > 0
@@ -109,10 +72,7 @@ export function getDeploymentRuntimeConfig(): DeploymentRuntimeConfig {
       process.env.PAYSTACK_WEBHOOK_SECRET?.trim() ||
         process.env.PAYSTACK_SECRET_KEY?.trim()
     ),
-    emailConfigured: Boolean(
-      (process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim()) ||
-        process.env.RESEND_API_KEY?.trim()
-    ),
+    emailConfigured: isServerEmailConfigured(),
   };
 }
 

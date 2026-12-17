@@ -1,5 +1,12 @@
 import express, { type Express, type NextFunction, type Response } from 'express';
 import {
+  adminDb,
+  isAdminFirestorePermissionError,
+  isAdminFirestoreUnavailable,
+  withAdminTimeout,
+} from './lib/firebaseAdmin.ts';
+import { registerOtpFirestoreAdapter } from './lib/otpService.ts';
+import {
   apiRateLimiter,
   attachRequestContext,
   type AuthenticatedRequest,
@@ -7,6 +14,13 @@ import {
 import { apiRouter } from './routes/api.ts';
 
 export function createApiApp(): Express {
+  registerOtpFirestoreAdapter({
+    getDb: () => adminDb,
+    isUnavailable: isAdminFirestoreUnavailable,
+    isPermissionError: isAdminFirestorePermissionError,
+    withTimeout: withAdminTimeout,
+  });
+
   const app = express();
   app.set('trust proxy', 1);
   app.use(

@@ -1,9 +1,7 @@
-import crypto from 'crypto';
-import type { NextFunction, Request, Response } from 'express';
+import type { NextFunction, Response } from 'express';
 import type { FeatureKey, PlatformAdmin, QuotaResourceKey } from '../../src/types/pos.ts';
 import {
   adminDb,
-  getAdminAuth,
   isAdminFirestorePermissionError,
   isAdminFirestoreUnavailable,
   isConfiguredPlatformAdminEmail,
@@ -13,131 +11,20 @@ import {
   enforceFeatureAccessServer,
   enforceQuotaServer,
   verifyTenantMembershipServer,
-  type VerifiedTenantMember,
 } from '../services/entitlementServer.ts';
+import {
+  apiRateLimiter,
+  attachRequestContext,
+  type AuthenticatedRequest,
+  requireFirebaseAuth,
+} from './requestAuth.ts';
 
-export interface AuthenticatedRequest extends Request {
-  requestId?: string;
-  rawBody?: Buffer;
-  authUser?: {
-    uid: string;
-    email?: string;
-    emailVerified: boolean;
-    signInProvider?: string;
-  };
-  tenantContext?: VerifiedTenantMember;
-  platformAdmin?: {
-    uid: string;
-    email: string;
-    role: string;
-  };
-}
-
-export function attachRequestContext(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): void {
-  const requestId = (req.headers['x-request-id'] as string) || crypto.randomUUID();
-  req.requestId = requestId;
-  res.setHeader('X-Request-Id', requestId);
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-  next();
-}
-
-const RATE_WINDOW_MS = 60_000;
-const RATE_MAX_REQUESTS = 360;
-const RATE_CLEANUP_THRESHOLD = 1000;
-const rateBuckets = new Map<string, { count: number; resetAt: number }>();
-
-export function apiRateLimiter(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): void {
-  const key = req.ip || 'unknown';
-  const now = Date.now();
-  if (rateBuckets.size > RATE_CLEANUP_THRESHOLD) {
-    for (const [entryKey, entryBucket] of rateBuckets.entries()) {
-      if (now > entryBucket.resetAt) {
-        rateBuckets.delete(entryKey);
-      }
-    }
-  }
-  const bucket = rateBuckets.get(key);
-  if (!bucket || now > bucket.resetAt) {
-    rateBuckets.set(key, { count: 1, resetAt: now + RATE_WINDOW_MS });
-    next();
-    return;
-  }
-  if (bucket.count >= RATE_MAX_REQUESTS) {
-    res.status(429).json({
-      error: 'Too many requests. Please slow down and try again shortly.',
-      requestId: req.requestId,
-    });
-    return;
-  }
-  bucket.count += 1;
-  next();
-}
-
-export async function requireFirebaseAuth(
-  req: AuthenticatedRequest,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  const adminAuth = getAdminAuth();
-  if (!adminAuth) {
-    res.status(503).json({
-      error: 'Firebase authentication service is not configured.',
-      requestId: req.requestId,
-    });
-    return;
-  }
-
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) {
-    res.status(401).json({
-      error: 'Missing Authorization Bearer token.',
-      requestId: req.requestId,
-    });
-    return;
-  }
-
-  const token = header.slice('Bearer '.length).trim();
-  if (!token) {
-    res.status(401).json({
-      error: 'Empty authentication token.',
-      requestId: req.requestId,
-    });
-    return;
-  }
-
-  try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    const signInProvider = decoded.firebase?.sign_in_provider;
-    if (!decoded.email_verified && signInProvider !== 'password') {
-      res.status(403).json({
-        error: 'Verified email address is required.',
-        requestId: req.requestId,
-      });
-      return;
-    }
-    req.authUser = {
-      uid: decoded.uid,
-      email: decoded.email,
-      emailVerified: Boolean(decoded.email_verified),
-      signInProvider: typeof signInProvider === 'string' ? signInProvider : undefined,
-    };
-    next();
-  } catch {
-    res.status(401).json({
-      error: 'Invalid or expired authentication token.',
-      requestId: req.requestId,
-    });
-  }
-}
+export {
+  apiRateLimiter,
+  attachRequestContext,
+  type AuthenticatedRequest,
+  requireFirebaseAuth,
+};
 
 export function extractRequestedTenantId(req: AuthenticatedRequest): string | undefined {
   const bodyTenant =

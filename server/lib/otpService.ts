@@ -1,10 +1,26 @@
 import crypto from 'crypto';
-import {
-  adminDb,
-  isAdminFirestorePermissionError,
-  isAdminFirestoreUnavailable,
-  withAdminTimeout,
-} from './firebaseAdmin.ts';
+import type { Firestore } from 'firebase-admin/firestore';
+
+export interface OtpFirestoreAdapter {
+  getDb: () => Firestore | null;
+  isUnavailable: () => boolean;
+  isPermissionError: (err: unknown) => boolean;
+  withTimeout: <T>(operation: Promise<T>, timeoutMs?: number) => Promise<T>;
+}
+
+let firestoreAdapter: OtpFirestoreAdapter | null = null;
+
+export function registerOtpFirestoreAdapter(adapter: OtpFirestoreAdapter): void {
+  firestoreAdapter = adapter;
+}
+
+function getActiveFirestoreAdapter(): OtpFirestoreAdapter | null {
+  if (!firestoreAdapter) return null;
+  if (!firestoreAdapter.getDb() || firestoreAdapter.isUnavailable()) {
+    return null;
+  }
+  return firestoreAdapter;
+}
 
 export const OTP_TTL_MS = 10 * 60 * 1000;
 export const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
@@ -215,10 +231,12 @@ function getTrustedDeviceDocId(uid: string, deviceId: string): string {
 
 async function readChallengeRecord(docId: string): Promise<StoredChallenge | null> {
   const mem = inMemoryChallenges.get(docId);
-  if (adminDb && !isAdminFirestoreUnavailable()) {
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
     try {
-      const snap = await withAdminTimeout(
-        adminDb.collection('authOtpChallenges').doc(docId).get(),
+      const snap = await adapter.withTimeout(
+        db.collection('authOtpChallenges').doc(docId).get(),
         2500
       );
       if (snap.exists) {
@@ -226,7 +244,7 @@ async function readChallengeRecord(docId: string): Promise<StoredChallenge | nul
       }
       return mem || null;
     } catch (err) {
-      if (!isAdminFirestorePermissionError(err)) {
+      if (!adapter.isPermissionError(err)) {
         throw err;
       }
     }
@@ -236,14 +254,16 @@ async function readChallengeRecord(docId: string): Promise<StoredChallenge | nul
 
 async function writeChallengeRecord(docId: string, record: StoredChallenge): Promise<void> {
   inMemoryChallenges.set(docId, record);
-  if (adminDb && !isAdminFirestoreUnavailable()) {
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
     try {
-      await withAdminTimeout(
-        adminDb.collection('authOtpChallenges').doc(docId).set(record),
+      await adapter.withTimeout(
+        db.collection('authOtpChallenges').doc(docId).set(record),
         2500
       );
     } catch (err) {
-      if (!isAdminFirestorePermissionError(err)) {
+      if (!adapter.isPermissionError(err)) {
         throw err;
       }
     }
@@ -252,14 +272,16 @@ async function writeChallengeRecord(docId: string, record: StoredChallenge): Pro
 
 async function deleteChallengeRecord(docId: string): Promise<void> {
   inMemoryChallenges.delete(docId);
-  if (adminDb && !isAdminFirestoreUnavailable()) {
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
     try {
-      await withAdminTimeout(
-        adminDb.collection('authOtpChallenges').doc(docId).delete(),
+      await adapter.withTimeout(
+        db.collection('authOtpChallenges').doc(docId).delete(),
         2500
       );
     } catch (err) {
-      if (!isAdminFirestorePermissionError(err)) {
+      if (!adapter.isPermissionError(err)) {
         throw err;
       }
     }
@@ -281,10 +303,12 @@ export async function isTrustedDeviceActive(params: {
   pruneMemoryCaches(nowMs);
   const trustDocId = getTrustedDeviceDocId(params.uid, params.deviceId);
 
-  if (adminDb && !isAdminFirestoreUnavailable()) {
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
     try {
-      const snap = await withAdminTimeout(
-        adminDb.collection('authTrustedDevices').doc(trustDocId).get(),
+      const snap = await adapter.withTimeout(
+        db.collection('authTrustedDevices').doc(trustDocId).get(),
         2500
       );
       if (snap.exists) {
@@ -301,7 +325,7 @@ export async function isTrustedDeviceActive(params: {
         return { trusted: false, trustedUntil: null };
       }
     } catch (err) {
-      if (!isAdminFirestorePermissionError(err)) {
+      if (!adapter.isPermissionError(err)) {
         throw err;
       }
     }
@@ -343,14 +367,16 @@ export async function grantTrustedDevice(params: {
 
   inMemoryTrustedDevices.set(trustId, record);
 
-  if (adminDb && !isAdminFirestoreUnavailable()) {
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
     try {
-      await withAdminTimeout(
-        adminDb.collection('authTrustedDevices').doc(trustId).set(record),
+      await adapter.withTimeout(
+        db.collection('authTrustedDevices').doc(trustId).set(record),
         2500
       );
     } catch (err) {
-      if (!isAdminFirestorePermissionError(err)) {
+      if (!adapter.isPermissionError(err)) {
         throw err;
       }
     }

@@ -141,12 +141,27 @@ async function postJson<T>(
     headers,
     body: JSON.stringify(body),
   });
-  const data = (await response.json().catch(() => ({}))) as {
+  const rawText = await response.text().catch(() => '');
+  let data: {
     error?: string;
     code?: string;
     retryAfterSeconds?: number;
     attemptsRemaining?: number;
-  };
+  } = {};
+  if (rawText) {
+    try {
+      data = JSON.parse(rawText) as typeof data;
+    } catch {
+      const textSnippet = rawText
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 160);
+      if (textSnippet && !response.ok) {
+        data = { error: `Request failed (${response.status}): ${textSnippet}` };
+      }
+    }
+  }
   if (!response.ok) {
     throw new OtpApiError(
       data.error || `Request failed (${response.status})`,
