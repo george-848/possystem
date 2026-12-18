@@ -9,11 +9,13 @@ import {
   Eye,
   EyeOff,
   Lock,
+  LogIn,
   Mail,
   MailCheck,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  Store,
   User,
 } from 'lucide-react';
 import supermarketPosBackdrop from '../assets/images/supermarket_pos_warehouse_1796215878412.jpg';
@@ -74,9 +76,12 @@ export function LoginPage() {
   const [searchParams] = useSearchParams();
   const invitedEmailParam = (searchParams.get('email') || '').trim();
   const hasInviteLink = Boolean(searchParams.get('invite') || invitedEmailParam);
+  const initialMode = searchParams.get('mode') === 'register' ? 'signup' : 'signin';
 
-  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
-  const [authIntent, setAuthIntent] = useState<'signin' | 'register'>(readAuthIntent);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>(initialMode);
+  const [authIntent, setAuthIntent] = useState<'signin' | 'register'>(() =>
+    initialMode === 'signup' ? 'register' : readAuthIntent()
+  );
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState(invitedEmailParam);
   const [password, setPassword] = useState('');
@@ -303,6 +308,15 @@ export function LoginPage() {
     }
   };
 
+  const selectAuthMode = (mode: 'signin' | 'signup') => {
+    const nextIntent = mode === 'signup' ? 'register' : 'signin';
+    setAuthMode(mode);
+    setAuthIntent(nextIntent);
+    writeAuthIntent(nextIntent);
+    setConfirmPassword('');
+    setShowConfirmPassword(false);
+  };
+
   const panelTitle = firebaseUser
     ? googleOtpRequired
       ? authProvider === 'password'
@@ -322,8 +336,8 @@ export function LoginPage() {
               ? 'Workspace Registration Check'
               : 'No Registered Business Found'
     : authMode === 'signup'
-      ? 'Create Owner Account'
-      : 'Welcome back';
+      ? 'Register Business'
+      : 'Sign In';
 
   const panelSubtitle = firebaseUser
     ? googleOtpRequired
@@ -336,12 +350,12 @@ export function LoginPage() {
             ? 'Your account is ready. Continue to configure your business workspace.'
             : 'We checked our registry for this account and found no active store profile.'
     : authMode === 'signup'
-      ? 'Create your owner account with email or Google, then configure your retail branches.'
-      : 'Sign in to access your point of sale, stock ledger, and branch reports.';
+      ? 'Create a new business owner account and launch your workspace with a 14-day trial.'
+      : 'Sign in to access your POS registers, inventory, and branch reports.';
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen bg-[#0A1526] flex items-center justify-center p-4 sm:p-6 lg:p-8 overflow-hidden">
+      <div className="relative min-h-screen bg-[#0A1526] flex items-center justify-center p-3 sm:p-6 lg:p-8 overflow-x-hidden overflow-y-auto">
         <AuthWorkspaceBackdrop mode={submitting || Boolean(firebaseUser && loadingProfile) ? 'preparing' : 'ambient'} />
 
         {/* Balanced Two-Column Enterprise Auth Frame */}
@@ -349,7 +363,7 @@ export function LoginPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.22, ease: CORP_EASE }}
-          className="relative z-10 w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-2xl overflow-hidden bg-white dark:bg-[#111C2E] border border-[#1E3352]/80 shadow-2xl"
+          className="relative z-10 w-full max-w-[960px] grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-2xl overflow-hidden bg-white dark:bg-[#111C2E] border border-[#1E3352]/80 shadow-2xl"
         >
           {/* Left Navy Retail Showcase (Desktop) */}
           <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-9 bg-[#14243A] text-white overflow-hidden">
@@ -432,7 +446,7 @@ export function LoginPage() {
           </div>
 
           {/* Right Crisp Authentication Panel */}
-          <div className="relative lg:col-span-6 xl:col-span-5 bg-white dark:bg-[#111C2E] p-6 sm:p-8 flex flex-col justify-center overflow-hidden">
+          <div className="relative lg:col-span-6 xl:col-span-5 min-w-0 bg-white dark:bg-[#111C2E] p-4 sm:p-7 flex flex-col justify-center overflow-hidden">
             {(submitting || Boolean(firebaseUser && loadingProfile)) && (
               <div
                 aria-hidden="true"
@@ -442,22 +456,22 @@ export function LoginPage() {
               </div>
             )}
             {/* Compact Brand Header for Mobile / Tablet */}
-            <div className="group flex lg:hidden items-center gap-3 pb-4 mb-5 border-b border-[#E2E8F0] dark:border-slate-800">
-              <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
+            <div className="group flex lg:hidden items-center gap-3 pb-3 mb-4 border-b border-[#E2E8F0] dark:border-slate-800">
+              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
                 <Building2 className="w-4 h-4 enterprise-swing" />
               </div>
-              <div>
-                <p className="text-sm font-bold text-[#172033] dark:text-white tracking-wide">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-[#172033] dark:text-white tracking-wide truncate">
                   SkymaxPOS
                 </p>
-                <p className="text-xs text-[#64748B] dark:text-slate-400">
+                <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate">
                   Multi-Branch Retail &amp; Inventory
                 </p>
               </div>
             </div>
 
-            <div className="mb-5">
-              <h1 className="text-2xl font-bold text-[#172033] dark:text-white tracking-tight">
+            <div className="mb-4">
+              <h1 className="text-xl sm:text-2xl font-bold text-[#172033] dark:text-white tracking-tight">
                 {panelTitle}
               </h1>
               <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 leading-relaxed">
@@ -703,16 +717,16 @@ export function LoginPage() {
 
             {/* Unauthenticated Sign-In / Sign-Up View */}
             {!firebaseUser && (
-              <div className="space-y-4">
+              <div className="space-y-3.5 min-w-0">
                 {hasInviteLink && (
-                  <div className="p-3.5 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 flex items-start gap-2.5">
+                  <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 flex items-start gap-2.5">
                     <MailCheck className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
-                    <p className="text-xs text-[#172033] dark:text-slate-200 leading-relaxed">
+                    <p className="text-xs text-[#172033] dark:text-slate-200 leading-relaxed min-w-0 break-words">
                       Staff invitation link detected
                       {invitedEmailParam ? (
                         <>
                           {' '}
-                          for <strong className="font-mono">{invitedEmailParam}</strong>
+                          for <strong className="font-mono break-all">{invitedEmailParam}</strong>
                         </>
                       ) : null}
                       . Sign in using that email address below to activate your staff account.
@@ -720,48 +734,53 @@ export function LoginPage() {
                   </div>
                 )}
 
-                <div className="grid grid-cols-2 gap-1 p-1 bg-[#F5F7FB] dark:bg-[#0B1320] rounded-lg text-xs font-medium border border-[#E2E8F0] dark:border-slate-700">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthMode('signin');
-                      setAuthIntent('signin');
-                      writeAuthIntent('signin');
-                      setConfirmPassword('');
-                      setShowConfirmPassword(false);
-                    }}
-                    className={`py-2 px-3 rounded-md transition-colors whitespace-nowrap ${
-                      authMode === 'signin'
-                        ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-white shadow-xs font-semibold'
-                        : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-                    }`}
+                <div className="space-y-1.5">
+                  <div
+                    role="tablist"
+                    aria-label="Account access mode"
+                    className="flex items-center gap-1 p-1 bg-[#F1F5F9] dark:bg-[#0B1320] rounded-xl border border-[#CBD5E1] dark:border-slate-700"
                   >
-                    Sign In
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setAuthMode('signup');
-                      setAuthIntent('register');
-                      writeAuthIntent('register');
-                      setConfirmPassword('');
-                      setShowConfirmPassword(false);
-                    }}
-                    className={`py-2 px-3 rounded-md transition-colors whitespace-nowrap ${
-                      authMode === 'signup'
-                        ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-white shadow-xs font-semibold'
-                        : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-                    }`}
-                  >
-                    Register Business
-                  </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={authMode === 'signin'}
+                      onClick={() => selectAuthMode('signin')}
+                      className={`flex-auto inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] py-1.5 px-2.5 sm:px-3 rounded-lg text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
+                        authMode === 'signin'
+                          ? 'bg-[#2563EB] text-white shadow-xs'
+                          : 'text-[#334155] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#16243A] hover:text-[#172033] dark:hover:text-white'
+                      }`}
+                    >
+                      <LogIn className="w-3.5 h-3.5 shrink-0" />
+                      <span>Sign In</span>
+                    </button>
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={authMode === 'signup'}
+                      onClick={() => selectAuthMode('signup')}
+                      className={`flex-auto inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] py-1.5 px-2.5 sm:px-3 rounded-lg text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] ${
+                        authMode === 'signup'
+                          ? 'bg-[#0D9488] text-white shadow-xs'
+                          : 'text-[#334155] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#16243A] hover:text-[#172033] dark:hover:text-white'
+                      }`}
+                    >
+                      <Store className="w-3.5 h-3.5 shrink-0" />
+                      <span>Register Business</span>
+                    </button>
+                  </div>
+                  <p className="text-[11px] font-medium text-[#475569] dark:text-slate-300 px-0.5 leading-snug">
+                    {authMode === 'signin'
+                      ? 'Existing owners, branch admins & staff · Use your registered account'
+                      : 'New business owner setup · Email verification · 14-day free trial'}
+                  </p>
                 </div>
 
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleGoogleLogin()}
-                  className="w-full min-h-[42px] py-2.5 px-4 api-pill-btn text-[#172033] dark:text-slate-200 text-sm font-semibold disabled:opacity-50 whitespace-nowrap"
+                  className="w-full min-h-[40px] py-2 px-3.5 api-pill-btn text-[#172033] dark:text-slate-200 text-xs sm:text-sm font-semibold disabled:opacity-50"
                 >
                   <svg
                     version="1.1"
@@ -788,7 +807,7 @@ export function LoginPage() {
                     />
                     <path fill="none" d="M0 0h48v48H0z" />
                   </svg>
-                  <span>
+                  <span className="truncate">
                     {submitting
                       ? authMode === 'signup'
                         ? 'Connecting Google Account...'
@@ -799,22 +818,22 @@ export function LoginPage() {
                   </span>
                 </button>
 
-                <div className="relative flex items-center py-0.5">
+                <div className="relative flex items-center">
                   <div className="flex-grow border-t border-[#E2E8F0] dark:border-slate-700/80" />
-                  <span className="shrink mx-3 text-xs font-medium text-[#64748B] dark:text-slate-400">
+                  <span className="shrink mx-3 text-[11px] font-medium text-[#64748B] dark:text-slate-400">
                     {authMode === 'signup' ? 'Or register with email' : 'Or sign in with email'}
                   </span>
                   <div className="flex-grow border-t border-[#E2E8F0] dark:border-slate-700/80" />
                 </div>
 
-                <form onSubmit={(e) => void handleEmailAuth(e)} className="space-y-3">
+                <form onSubmit={(e) => void handleEmailAuth(e)} className="space-y-2.5">
                   {authMode === 'signup' && (
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                         Owner Full Name
                       </label>
                       <div className="relative">
-                        <User className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <User className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type="text"
                           required
@@ -822,7 +841,7 @@ export function LoginPage() {
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Kwame Mensah"
-                          className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                          className="w-full min-h-[40px] pl-9 pr-3.5 py-1.5 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                         />
                       </div>
                     </div>
@@ -833,14 +852,14 @@ export function LoginPage() {
                       Work Email
                     </label>
                     <div className="relative">
-                      <Mail className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Mail className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type="email"
                         required
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="owner@company.com"
-                        className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                        className="w-full min-h-[40px] pl-9 pr-3.5 py-1.5 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                   </div>
@@ -869,7 +888,7 @@ export function LoginPage() {
                       )}
                     </div>
                     <div className="relative">
-                      <Lock className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      <Lock className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                       <input
                         type={showPassword ? 'text' : 'password'}
                         required
@@ -878,13 +897,13 @@ export function LoginPage() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="••••••••"
-                        className="w-full min-h-[42px] pl-10 pr-10 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                        className="w-full min-h-[40px] pl-9 pr-10 py-1.5 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
                         aria-label={showPassword ? 'Hide password' : 'Show password'}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white rounded-md"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white rounded-md"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -897,7 +916,7 @@ export function LoginPage() {
                         Confirm Password
                       </label>
                       <div className="relative">
-                        <Lock className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        <Lock className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                         <input
                           type={showConfirmPassword ? 'text' : 'password'}
                           required
@@ -907,7 +926,7 @@ export function LoginPage() {
                           onChange={(e) => setConfirmPassword(e.target.value)}
                           aria-invalid={confirmPassword.length > 0 && password !== confirmPassword}
                           placeholder="Re-enter password"
-                          className={`w-full min-h-[42px] pl-10 pr-10 py-2 text-sm bg-white dark:bg-[#0B1320] border rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none ${
+                          className={`w-full min-h-[40px] pl-9 pr-10 py-1.5 text-sm bg-white dark:bg-[#0B1320] border rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none ${
                             confirmPassword.length > 0 && password !== confirmPassword
                               ? 'border-[#DC2626] dark:border-red-500 focus:border-[#DC2626]'
                               : confirmPassword.length > 0 && password === confirmPassword
@@ -921,7 +940,7 @@ export function LoginPage() {
                           aria-label={
                             showConfirmPassword ? 'Hide confirm password' : 'Show confirm password'
                           }
-                          className="absolute right-3 top-1/2 -translate-y-1/2 p-1 text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white rounded-md"
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white rounded-md"
                         >
                           {showConfirmPassword ? (
                             <EyeOff className="w-4 h-4" />
@@ -957,25 +976,53 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex items-center justify-center gap-2 w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 whitespace-nowrap"
+                    className={`inline-flex items-center justify-center gap-2 w-full min-h-[40px] sm:min-h-[42px] py-2 px-4 rounded-lg text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 ${
+                      authMode === 'signup'
+                        ? 'bg-[#0D9488] hover:bg-[#0F766E]'
+                        : 'bg-[#2563EB] hover:bg-[#1D4ED8]'
+                    }`}
                   >
-                    <span>
+                    <span className="truncate">
                       {submitting
                         ? authMode === 'signup'
-                          ? 'Creating Account...'
+                          ? 'Creating Business Account...'
                           : 'Signing In...'
                         : authMode === 'signup'
-                          ? 'Create Owner Account'
+                          ? 'Register Business Account'
                           : 'Sign In to Workspace'}
                     </span>
-                    {!submitting && <ArrowRight className="w-4 h-4" />}
+                    {!submitting && <ArrowRight className="w-4 h-4 shrink-0" />}
                   </button>
                 </form>
 
-                <p className="text-[11px] text-[#64748B] dark:text-slate-400 leading-relaxed pt-1">
-                  Invited staff sign in with their invited email to join an existing branch. New
-                  retail owners can launch a separate workspace with a 14-day free trial.
-                </p>
+                <div className="pt-2 border-t border-[#E2E8F0] dark:border-slate-800 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-[#475569] dark:text-slate-300">
+                      {authMode === 'signin'
+                        ? 'Opening a new retail business?'
+                        : 'Already have a workspace or staff account?'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => selectAuthMode(authMode === 'signin' ? 'signup' : 'signin')}
+                      className={`inline-flex items-center gap-1 font-semibold hover:underline whitespace-nowrap shrink-0 ${
+                        authMode === 'signin'
+                          ? 'text-[#0D9488] dark:text-teal-400'
+                          : 'text-[#2563EB] dark:text-blue-400'
+                      }`}
+                    >
+                      <span>
+                        {authMode === 'signin' ? 'Register Business' : 'Sign In Instead'}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-[#64748B] dark:text-slate-400 leading-relaxed">
+                    {authMode === 'signin'
+                      ? 'Staff created by an admin sign in directly here. Owners and admins verify unfamiliar browsers via email.'
+                      : 'Verify your email with a 6-digit code after registration to configure your store branches.'}
+                  </p>
+                </div>
               </div>
             )}
           </div>

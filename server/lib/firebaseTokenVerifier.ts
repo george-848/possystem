@@ -73,6 +73,24 @@ export function isServerEmailConfigured(): boolean {
   );
 }
 
+const DEFAULT_PLATFORM_ADMINS = ['appiahkubi848@gmail.com'];
+
+export function getConfiguredPlatformAdminEmails(): Set<string> {
+  const envEmails = (process.env.PLATFORM_ADMIN_EMAILS || '')
+    .split(',')
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return new Set([
+    ...DEFAULT_PLATFORM_ADMINS.map((e) => e.toLowerCase()),
+    ...envEmails,
+  ]);
+}
+
+export function isConfiguredPlatformAdminEmail(email?: string): boolean {
+  if (!email) return false;
+  return getConfiguredPlatformAdminEmails().has(email.trim().toLowerCase());
+}
+
 let cachedAdminAuthAttempted = false;
 let cachedAdminAuthInstance: import('firebase-admin/auth').Auth | null = null;
 

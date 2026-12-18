@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import type { Firestore } from 'firebase-admin/firestore';
+import { isConfiguredPlatformAdminEmail } from './firebaseTokenVerifier.ts';
 
 export interface OtpFirestoreAdapter {
   getDb: () => Firestore | null;
@@ -72,6 +73,19 @@ function getOtpSigningKey(): Buffer | string {
     process.env.OTP_SIGNING_SECRET?.trim() ||
     process.env.WEBHOOK_SIGNING_SECRET?.trim();
   if (configured) return configured;
+
+  const fallbackSecret =
+    process.env.SMTP_PASS?.trim() ||
+    process.env.RESEND_API_KEY?.trim() ||
+    process.env.PAYSTACK_SECRET_KEY?.trim() ||
+    process.env.FIREBASE_PRIVATE_KEY?.trim();
+  if (fallbackSecret) {
+    return crypto
+      .createHash('sha256')
+      .update(`skymaxpos-otp-signing:v1:${fallbackSecret}`)
+      .digest();
+  }
+
   if (!ephemeralSigningKey) {
     ephemeralSigningKey = crypto.randomBytes(32);
   }
@@ -565,4 +579,91 @@ export async function verifyOtpChallenge(params: {
   consumedChallengeIds.set(record.challengeId, record.expiresAtMs + 60_000);
   await deleteChallengeRecord(docId);
   return { ok: true };
+}
+
+export type EmailAccountKind = 'owner_admin' | 'signup' | 'staff';
+
+export async function resolveEmailPasswordOtpRequirement(params: {
+  uid: string;
+  email?: string;
+  hintKind?: EmailAccountKind;
+}): Promise<{ otpEligible: boolean; accountKind: EmailAccountKind }> {
+  if (isConfiguredPlatformAdminEmail(params.email)) {
+    return { otpEligible: true, accountKind: 'owner_admin' };
+  }
+
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
+    try {
+      const [userSnap, ownedOrgSnap] = await Promise.all([
+        adapter.withTimeout(db.collection('users').doc(params.uid).get(), 2000),
+        adapter.withTimeout(
+          db.collection('organizations').where('ownerUid', '==', params.uid).limit(1).get(),
+          2000
+        ),
+      ]);
+
+      if (!ownedOrgSnap.empty) {
+        return { otpEligible: true, accountKind: 'owner_admin' };
+      }
+
+      if (!userSnap.exists) {
+        return { otpEligible: true, accountKind: 'signup' };
+      }
+
+      const userData = userSnap.data() as {
+        organizationId?: string;
+        roleId?: string;
+        createdByAdmin?: boolean;
+      };
+
+      if (userData.createdByAdmin === true) {
+        return { otpEligible: false, accountKind: 'staff' };
+      }
+
+      const roleId = typeof userData.roleId === 'string' ? userData.roleId : '';
+      const orgId = typeof userData.organizationId === 'string' ? userData.organizationId : '';
+
+      const [roleSnap, membershipSnap] = await Promise.all([
+        roleId
+          ? adapter.withTimeout(db.collection('roles').doc(roleId).get(), 2000)
+          : Promise.resolve(null),
+        orgId
+          ? adapter.withTimeout(
+              db.collection('tenantMemberships').doc(`${orgId}_${params.uid}`).get(),
+              2000
+            )
+          : Promise.resolve(null),
+      ]);
+
+      const membershipData = membershipSnap?.exists
+        ? (membershipSnap.data() as { isOwner?: boolean; status?: string })
+        : null;
+      if (membershipData?.isOwner === true && membershipData?.status === 'active') {
+        return { otpEligible: true, accountKind: 'owner_admin' };
+      }
+
+      const roleScope = roleSnap?.exists
+        ? (roleSnap.data() as { scope?: string }).scope
+        : undefined;
+      if (roleScope === 'organization' || roleId.endsWith('_role_super_admin')) {
+        return { otpEligible: true, accountKind: 'owner_admin' };
+      }
+
+      return { otpEligible: false, accountKind: 'staff' };
+    } catch (err) {
+      if (!adapter.isPermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+
+  if (params.hintKind === 'staff') {
+    return { otpEligible: false, accountKind: 'staff' };
+  }
+  return {
+    otpEligible: true,
+    accountKind: params.hintKind === 'signup' ? 'signup' : 'owner_admin',
+  };
 }

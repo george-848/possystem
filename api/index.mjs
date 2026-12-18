@@ -167,7 +167,7 @@ async function sendEmail(input) {
   }
 }
 function buildGoogleOtpEmail(params) {
-  const actionLabel = params.purpose === "signup" ? "account setup" : "sign-in";
+  const actionLabel = params.purpose === "signup" ? params.provider === "email" ? "owner account registration" : "account setup" : params.provider === "email" ? "admin/owner sign-in" : "sign-in";
   const subject = `Your SkymaxPOS verification code: ${params.code}`;
   const html = `
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;color:#1e293b;">
@@ -202,6 +202,7 @@ function buildGoogleOtpEmail(params) {
   ].join("\n");
   return { subject, html, text };
 }
+var buildLoginOtpEmail = buildGoogleOtpEmail;
 function buildPasswordResetOtpEmail(params) {
   const subject = `Your SkymaxPOS password reset code: ${params.code}`;
   const html = `
@@ -273,6 +274,18 @@ var rawProjectId = process.env.FIREBASE_PROJECT_ID?.trim() || process.env.VITE_F
 var rawDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || fileConfig.firestoreDatabaseId?.trim() || "ai-studio-c407e108-91a5-4af6-afa9-6e7048272a3f";
 var hasValidProjectId = Boolean(rawProjectId) && rawProjectId !== "remixed-project-id";
 var resolvedFirebaseProjectId = hasValidProjectId ? rawProjectId : null;
+var DEFAULT_PLATFORM_ADMINS = ["appiahkubi848@gmail.com"];
+function getConfiguredPlatformAdminEmails() {
+  const envEmails = (process.env.PLATFORM_ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return /* @__PURE__ */ new Set([
+    ...DEFAULT_PLATFORM_ADMINS.map((e) => e.toLowerCase()),
+    ...envEmails
+  ]);
+}
+function isConfiguredPlatformAdminEmail(email) {
+  if (!email) return false;
+  return getConfiguredPlatformAdminEmails().has(email.trim().toLowerCase());
+}
 var cachedAdminAuthAttempted = false;
 var cachedAdminAuthInstance = null;
 async function getSafeAdminAuth() {
@@ -497,6 +510,10 @@ var ephemeralSigningKey = null;
 function getOtpSigningKey() {
   const configured = process.env.OTP_SIGNING_SECRET?.trim() || process.env.WEBHOOK_SIGNING_SECRET?.trim();
   if (configured) return configured;
+  const fallbackSecret = process.env.SMTP_PASS?.trim() || process.env.RESEND_API_KEY?.trim() || process.env.PAYSTACK_SECRET_KEY?.trim() || process.env.FIREBASE_PRIVATE_KEY?.trim();
+  if (fallbackSecret) {
+    return crypto4.createHash("sha256").update(`skymaxpos-otp-signing:v1:${fallbackSecret}`).digest();
+  }
   if (!ephemeralSigningKey) {
     ephemeralSigningKey = crypto4.randomBytes(32);
   }
@@ -612,7 +629,7 @@ function verifyTrustProof(token, expectedUid, expectedDeviceId, nowMs = Date.now
   };
 }
 function getChallengeDocId(scope, subjectKey) {
-  const prefix = scope === "google_auth" ? "google" : "reset";
+  const prefix = scope === "google_auth" ? "google" : scope === "email_auth" ? "email" : "reset";
   return `${prefix}_${hashIdentifier(subjectKey)}`;
 }
 function getTrustedDeviceDocId(uid, deviceId) {
@@ -859,6 +876,63 @@ async function verifyOtpChallenge(params) {
   consumedChallengeIds.set(record.challengeId, record.expiresAtMs + 6e4);
   await deleteChallengeRecord(docId);
   return { ok: true };
+}
+async function resolveEmailPasswordOtpRequirement(params) {
+  if (isConfiguredPlatformAdminEmail(params.email)) {
+    return { otpEligible: true, accountKind: "owner_admin" };
+  }
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
+    try {
+      const [userSnap, ownedOrgSnap] = await Promise.all([
+        adapter.withTimeout(db.collection("users").doc(params.uid).get(), 2e3),
+        adapter.withTimeout(
+          db.collection("organizations").where("ownerUid", "==", params.uid).limit(1).get(),
+          2e3
+        )
+      ]);
+      if (!ownedOrgSnap.empty) {
+        return { otpEligible: true, accountKind: "owner_admin" };
+      }
+      if (!userSnap.exists) {
+        return { otpEligible: true, accountKind: "signup" };
+      }
+      const userData = userSnap.data();
+      if (userData.createdByAdmin === true) {
+        return { otpEligible: false, accountKind: "staff" };
+      }
+      const roleId = typeof userData.roleId === "string" ? userData.roleId : "";
+      const orgId = typeof userData.organizationId === "string" ? userData.organizationId : "";
+      const [roleSnap, membershipSnap] = await Promise.all([
+        roleId ? adapter.withTimeout(db.collection("roles").doc(roleId).get(), 2e3) : Promise.resolve(null),
+        orgId ? adapter.withTimeout(
+          db.collection("tenantMemberships").doc(`${orgId}_${params.uid}`).get(),
+          2e3
+        ) : Promise.resolve(null)
+      ]);
+      const membershipData = membershipSnap?.exists ? membershipSnap.data() : null;
+      if (membershipData?.isOwner === true && membershipData?.status === "active") {
+        return { otpEligible: true, accountKind: "owner_admin" };
+      }
+      const roleScope = roleSnap?.exists ? roleSnap.data().scope : void 0;
+      if (roleScope === "organization" || roleId.endsWith("_role_super_admin")) {
+        return { otpEligible: true, accountKind: "owner_admin" };
+      }
+      return { otpEligible: false, accountKind: "staff" };
+    } catch (err) {
+      if (!adapter.isPermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+  if (params.hintKind === "staff") {
+    return { otpEligible: false, accountKind: "staff" };
+  }
+  return {
+    otpEligible: true,
+    accountKind: params.hintKind === "signup" ? "signup" : "owner_admin"
+  };
 }
 
 // server/validation/schemas.ts
@@ -1156,7 +1230,8 @@ var TerminalHeartbeatSchema = z.object({
 var DEVICE_ID_REGEX = /^[a-zA-Z0-9_.\-]{8,128}$/;
 var GoogleOtpStatusSchema = z.object({
   deviceId: z.string().trim().regex(DEVICE_ID_REGEX, "Invalid device identifier."),
-  trustProof: z.string().trim().max(1024).optional()
+  trustProof: z.string().trim().max(1024).optional(),
+  accountKind: z.enum(["owner_admin", "signup", "staff"]).optional()
 });
 var GoogleOtpSendSchema = z.object({
   deviceId: z.string().trim().regex(DEVICE_ID_REGEX, "Invalid device identifier."),
@@ -1215,202 +1290,247 @@ function isFirebaseAuthIamError(err) {
   const anyErr = err;
   const code = String(anyErr.code || "").toLowerCase();
   const msg = String(anyErr.message || "").toLowerCase();
-  return code.includes("insufficient-permission") || code.includes("permission-denied") || code.includes("invalid-credential") || msg.includes("insufficient permission") || msg.includes("permission_denied") || msg.includes("could not load the default credentials") || msg.includes("default credentials") || msg.includes("access token") || msg.includes("metadata");
+  return code.includes("insufficient-permission") || code.includes("permission-denied") || code.includes("invalid-credential") || code.includes("internal-error") || msg.includes("insufficient permission") || msg.includes("permission_denied") || msg.includes("could not load the default credentials") || msg.includes("default credentials") || msg.includes("access token") || msg.includes("metadata") || msg.includes("identitytoolkit") || msg.includes("has not been used in project") || msg.includes("it is disabled");
 }
-otpRouter.post(
-  "/auth/google-otp/status",
-  requireFirebaseAuth,
-  async (req, res) => {
-    const parsed = GoogleOtpStatusSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({
-        error: "Invalid device verification check payload.",
-        requestId: req.requestId
-      });
-      return;
-    }
-    const provider = req.authUser?.signInProvider || "unknown";
-    const emailConfigured = isEmailProviderConfigured();
-    const maskedEmail = req.authUser?.email ? maskEmailAddress(req.authUser.email) : void 0;
-    if (provider !== "google.com") {
-      res.json({
-        otpRequired: false,
-        trusted: true,
-        trustedUntil: null,
-        provider,
-        maskedEmail,
-        emailConfigured,
-        requestId: req.requestId
-      });
-      return;
-    }
-    try {
-      const trust = await isTrustedDeviceActive({
-        uid: req.authUser.uid,
-        deviceId: parsed.data.deviceId,
-        trustProof: parsed.data.trustProof
-      });
-      res.json({
-        otpRequired: !trust.trusted,
-        trusted: trust.trusted,
-        trustedUntil: trust.trustedUntil,
-        provider,
-        maskedEmail,
-        emailConfigured,
-        requestId: req.requestId
-      });
-    } catch {
-      res.status(500).json({
-        error: "Unable to check trusted device status.",
-        requestId: req.requestId
-      });
-    }
+function getLoginOtpScopeForProvider(provider) {
+  if (provider === "google.com") return "google_auth";
+  if (provider === "password") return "email_auth";
+  return null;
+}
+async function handleLoginOtpStatus(req, res) {
+  const parsed = GoogleOtpStatusSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Invalid device verification check payload.",
+      requestId: req.requestId
+    });
+    return;
   }
-);
+  const provider = req.authUser?.signInProvider || "unknown";
+  const emailConfigured = isEmailProviderConfigured();
+  const maskedEmail = req.authUser?.email ? maskEmailAddress(req.authUser.email) : void 0;
+  if (provider !== "google.com" && provider !== "password") {
+    res.json({
+      otpRequired: false,
+      trusted: true,
+      trustedUntil: null,
+      provider,
+      maskedEmail,
+      emailConfigured,
+      requestId: req.requestId
+    });
+    return;
+  }
+  try {
+    let resolvedKind = "google";
+    if (provider === "password") {
+      const requirement = await resolveEmailPasswordOtpRequirement({
+        uid: req.authUser.uid,
+        email: req.authUser?.email,
+        hintKind: parsed.data.accountKind
+      });
+      resolvedKind = requirement.accountKind;
+      if (!requirement.otpEligible) {
+        res.json({
+          otpRequired: false,
+          trusted: true,
+          trustedUntil: null,
+          provider,
+          accountKind: "staff",
+          maskedEmail,
+          emailConfigured,
+          requestId: req.requestId
+        });
+        return;
+      }
+    }
+    const trust = await isTrustedDeviceActive({
+      uid: req.authUser.uid,
+      deviceId: parsed.data.deviceId,
+      trustProof: parsed.data.trustProof
+    });
+    res.json({
+      otpRequired: !trust.trusted,
+      trusted: trust.trusted,
+      trustedUntil: trust.trustedUntil,
+      provider,
+      accountKind: resolvedKind,
+      maskedEmail,
+      emailConfigured,
+      requestId: req.requestId
+    });
+  } catch {
+    res.status(500).json({
+      error: "Unable to check trusted device status.",
+      requestId: req.requestId
+    });
+  }
+}
+async function handleLoginOtpSend(req, res) {
+  const parsed = GoogleOtpSendSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Invalid OTP request payload.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const provider = req.authUser?.signInProvider || "";
+  const scope = getLoginOtpScopeForProvider(provider);
+  if (!scope) {
+    res.status(400).json({
+      error: "Email OTP verification applies only to Google or Admin/Owner email authentication.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const recipientEmail = req.authUser?.email?.trim();
+  if (!recipientEmail) {
+    res.status(400).json({
+      error: "No email address is associated with this account.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  if (!isEmailProviderConfigured()) {
+    res.status(503).json({
+      error: "Email verification delivery is not configured on the server yet. Contact your administrator.",
+      code: "email_provider_not_configured",
+      requestId: req.requestId
+    });
+    return;
+  }
+  try {
+    const challenge = await issueOtpChallenge({
+      scope,
+      subjectKey: req.authUser.uid,
+      email: recipientEmail
+    });
+    if (!challenge.allowed) {
+      res.status(429).json({
+        error: `Please wait ${challenge.retryAfterSeconds}s before requesting a new verification code.`,
+        code: "otp_cooldown",
+        retryAfterSeconds: challenge.retryAfterSeconds,
+        requestId: req.requestId
+      });
+      return;
+    }
+    const emailContent = buildLoginOtpEmail({
+      recipientEmail,
+      code: challenge.code,
+      expiresInMinutes: challenge.expiresInMinutes,
+      purpose: parsed.data.purpose,
+      provider: provider === "password" ? "email" : "google"
+    });
+    const sendResult = await sendEmail({
+      to: recipientEmail,
+      subject: emailContent.subject,
+      html: emailContent.html,
+      text: emailContent.text,
+      fromName: "SkymaxPOS"
+    });
+    if (!sendResult.emailed) {
+      await clearOtpChallenge(scope, req.authUser.uid);
+      res.status(502).json({
+        error: sendResult.reason || "Failed to deliver verification email via SMTP.",
+        code: "email_delivery_failed",
+        requestId: req.requestId
+      });
+      return;
+    }
+    res.json({
+      sent: true,
+      challengeToken: challenge.challengeToken,
+      expiresInMinutes: challenge.expiresInMinutes,
+      cooldownSeconds: challenge.cooldownSeconds,
+      maskedEmail: maskEmailAddress(recipientEmail),
+      provider: sendResult.provider,
+      requestId: req.requestId
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Unable to send verification code.",
+      requestId: req.requestId
+    });
+  }
+}
+async function handleLoginOtpVerify(req, res) {
+  const parsed = GoogleOtpVerifySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: parsed.error.issues[0]?.message || "Enter a valid 6-digit verification code.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const provider = req.authUser?.signInProvider || "";
+  const scope = getLoginOtpScopeForProvider(provider);
+  if (!scope) {
+    res.status(400).json({
+      error: "Email OTP verification applies only to Google or Admin/Owner email authentication.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  try {
+    const verification = await verifyOtpChallenge({
+      scope,
+      subjectKey: req.authUser.uid,
+      code: parsed.data.code,
+      challengeToken: parsed.data.challengeToken
+    });
+    if (!verification.ok) {
+      res.status(verification.code === "too_many_attempts" ? 429 : 400).json({
+        error: verification.message,
+        code: verification.code,
+        attemptsRemaining: verification.attemptsRemaining,
+        requestId: req.requestId
+      });
+      return;
+    }
+    const trust = await grantTrustedDevice({
+      uid: req.authUser.uid,
+      deviceId: parsed.data.deviceId
+    });
+    res.json({
+      verified: true,
+      trusted: true,
+      trustedUntil: trust.trustedUntil,
+      trustProof: trust.trustProof,
+      requestId: req.requestId
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Unable to verify verification code.",
+      requestId: req.requestId
+    });
+  }
+}
+otpRouter.post("/auth/google-otp/status", requireFirebaseAuth, handleLoginOtpStatus);
+otpRouter.post("/auth/login-otp/status", requireFirebaseAuth, handleLoginOtpStatus);
 otpRouter.post(
   "/auth/google-otp/send",
   requireFirebaseAuth,
   authOtpRateLimiter,
-  async (req, res) => {
-    const parsed = GoogleOtpSendSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({
-        error: "Invalid OTP request payload.",
-        requestId: req.requestId
-      });
-      return;
-    }
-    if (req.authUser?.signInProvider !== "google.com") {
-      res.status(400).json({
-        error: "Email OTP verification applies only to Google Sign-In and Sign-Up.",
-        requestId: req.requestId
-      });
-      return;
-    }
-    const recipientEmail = req.authUser.email?.trim();
-    if (!recipientEmail) {
-      res.status(400).json({
-        error: "No email address is associated with this Google account.",
-        requestId: req.requestId
-      });
-      return;
-    }
-    if (!isEmailProviderConfigured()) {
-      res.status(503).json({
-        error: "Email verification delivery is not configured on the server yet. Contact your administrator.",
-        code: "email_provider_not_configured",
-        requestId: req.requestId
-      });
-      return;
-    }
-    try {
-      const challenge = await issueOtpChallenge({
-        scope: "google_auth",
-        subjectKey: req.authUser.uid,
-        email: recipientEmail
-      });
-      if (!challenge.allowed) {
-        res.status(429).json({
-          error: `Please wait ${challenge.retryAfterSeconds}s before requesting a new verification code.`,
-          code: "otp_cooldown",
-          retryAfterSeconds: challenge.retryAfterSeconds,
-          requestId: req.requestId
-        });
-        return;
-      }
-      const emailContent = buildGoogleOtpEmail({
-        recipientEmail,
-        code: challenge.code,
-        expiresInMinutes: challenge.expiresInMinutes,
-        purpose: parsed.data.purpose
-      });
-      const sendResult = await sendEmail({
-        to: recipientEmail,
-        subject: emailContent.subject,
-        html: emailContent.html,
-        text: emailContent.text,
-        fromName: "SkymaxPOS"
-      });
-      if (!sendResult.emailed) {
-        await clearOtpChallenge("google_auth", req.authUser.uid);
-        res.status(502).json({
-          error: sendResult.reason || "Failed to deliver verification email via SMTP.",
-          code: "email_delivery_failed",
-          requestId: req.requestId
-        });
-        return;
-      }
-      res.json({
-        sent: true,
-        challengeToken: challenge.challengeToken,
-        expiresInMinutes: challenge.expiresInMinutes,
-        cooldownSeconds: challenge.cooldownSeconds,
-        maskedEmail: maskEmailAddress(recipientEmail),
-        provider: sendResult.provider,
-        requestId: req.requestId
-      });
-    } catch (err) {
-      res.status(500).json({
-        error: err instanceof Error ? err.message : "Unable to send verification code.",
-        requestId: req.requestId
-      });
-    }
-  }
+  handleLoginOtpSend
+);
+otpRouter.post(
+  "/auth/login-otp/send",
+  requireFirebaseAuth,
+  authOtpRateLimiter,
+  handleLoginOtpSend
 );
 otpRouter.post(
   "/auth/google-otp/verify",
   requireFirebaseAuth,
   authOtpRateLimiter,
-  async (req, res) => {
-    const parsed = GoogleOtpVerifySchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({
-        error: parsed.error.issues[0]?.message || "Enter a valid 6-digit verification code.",
-        requestId: req.requestId
-      });
-      return;
-    }
-    if (req.authUser?.signInProvider !== "google.com") {
-      res.status(400).json({
-        error: "Email OTP verification applies only to Google Sign-In and Sign-Up.",
-        requestId: req.requestId
-      });
-      return;
-    }
-    try {
-      const verification = await verifyOtpChallenge({
-        scope: "google_auth",
-        subjectKey: req.authUser.uid,
-        code: parsed.data.code,
-        challengeToken: parsed.data.challengeToken
-      });
-      if (!verification.ok) {
-        res.status(verification.code === "too_many_attempts" ? 429 : 400).json({
-          error: verification.message,
-          code: verification.code,
-          attemptsRemaining: verification.attemptsRemaining,
-          requestId: req.requestId
-        });
-        return;
-      }
-      const trust = await grantTrustedDevice({
-        uid: req.authUser.uid,
-        deviceId: parsed.data.deviceId
-      });
-      res.json({
-        verified: true,
-        trusted: true,
-        trustedUntil: trust.trustedUntil,
-        trustProof: trust.trustProof,
-        requestId: req.requestId
-      });
-    } catch (err) {
-      res.status(500).json({
-        error: err instanceof Error ? err.message : "Unable to verify verification code.",
-        requestId: req.requestId
-      });
-    }
-  }
+  handleLoginOtpVerify
+);
+otpRouter.post(
+  "/auth/login-otp/verify",
+  requireFirebaseAuth,
+  authOtpRateLimiter,
+  handleLoginOtpVerify
 );
 otpRouter.post(
   "/auth/password-reset/send",

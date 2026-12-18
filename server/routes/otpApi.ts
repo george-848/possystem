@@ -1,11 +1,4 @@
 import { type NextFunction, Router, type Response } from 'express';
-import {
-  adminDb,
-  isAdminFirestorePermissionError,
-  isAdminFirestoreUnavailable,
-  isConfiguredPlatformAdminEmail,
-  withAdminTimeout,
-} from '../lib/firebaseAdmin.ts';
 import { getSafeAdminAuth } from '../lib/firebaseTokenVerifier.ts';
 import {
   buildLoginOtpEmail,
@@ -15,11 +8,13 @@ import {
 } from '../lib/mailer.ts';
 import {
   clearOtpChallenge,
+  type EmailAccountKind,
   grantTrustedDevice,
   isTrustedDeviceActive,
   issueOtpChallenge,
   maskEmailAddress,
   type OtpScope,
+  resolveEmailPasswordOtpRequirement,
   verifyOtpChallenge,
 } from '../lib/otpService.ts';
 import { type AuthenticatedRequest, requireFirebaseAuth } from '../middleware/requestAuth.ts';
@@ -78,99 +73,20 @@ function isFirebaseAuthIamError(err: unknown): boolean {
     code.includes('insufficient-permission') ||
     code.includes('permission-denied') ||
     code.includes('invalid-credential') ||
+    code.includes('internal-error') ||
     msg.includes('insufficient permission') ||
     msg.includes('permission_denied') ||
     msg.includes('could not load the default credentials') ||
     msg.includes('default credentials') ||
     msg.includes('access token') ||
-    msg.includes('metadata')
+    msg.includes('metadata') ||
+    msg.includes('identitytoolkit') ||
+    msg.includes('has not been used in project') ||
+    msg.includes('it is disabled')
   );
 }
 
-type EmailAccountKind = 'owner_admin' | 'signup' | 'staff';
 
-async function resolveEmailPasswordOtpRequirement(params: {
-  uid: string;
-  email?: string;
-  hintKind?: EmailAccountKind;
-}): Promise<{ otpEligible: boolean; accountKind: EmailAccountKind }> {
-  if (isConfiguredPlatformAdminEmail(params.email)) {
-    return { otpEligible: true, accountKind: 'owner_admin' };
-  }
-
-  if (adminDb && !isAdminFirestoreUnavailable()) {
-    try {
-      const [userSnap, ownedOrgSnap] = await Promise.all([
-        withAdminTimeout(adminDb.collection('users').doc(params.uid).get(), 2000),
-        withAdminTimeout(
-          adminDb.collection('organizations').where('ownerUid', '==', params.uid).limit(1).get(),
-          2000
-        ),
-      ]);
-
-      if (!ownedOrgSnap.empty) {
-        return { otpEligible: true, accountKind: 'owner_admin' };
-      }
-
-      if (!userSnap.exists) {
-        return { otpEligible: true, accountKind: 'signup' };
-      }
-
-      const userData = userSnap.data() as {
-        organizationId?: string;
-        roleId?: string;
-        createdByAdmin?: boolean;
-      };
-
-      if (userData.createdByAdmin === true) {
-        return { otpEligible: false, accountKind: 'staff' };
-      }
-
-      const roleId = typeof userData.roleId === 'string' ? userData.roleId : '';
-      const orgId = typeof userData.organizationId === 'string' ? userData.organizationId : '';
-
-      const [roleSnap, membershipSnap] = await Promise.all([
-        roleId
-          ? withAdminTimeout(adminDb.collection('roles').doc(roleId).get(), 2000)
-          : Promise.resolve(null),
-        orgId
-          ? withAdminTimeout(
-              adminDb.collection('tenantMemberships').doc(`${orgId}_${params.uid}`).get(),
-              2000
-            )
-          : Promise.resolve(null),
-      ]);
-
-      const membershipData = membershipSnap?.exists
-        ? (membershipSnap.data() as { isOwner?: boolean; status?: string })
-        : null;
-      if (membershipData?.isOwner === true && membershipData?.status === 'active') {
-        return { otpEligible: true, accountKind: 'owner_admin' };
-      }
-
-      const roleScope = roleSnap?.exists
-        ? (roleSnap.data() as { scope?: string }).scope
-        : undefined;
-      if (roleScope === 'organization' || roleId.endsWith('_role_super_admin')) {
-        return { otpEligible: true, accountKind: 'owner_admin' };
-      }
-
-      return { otpEligible: false, accountKind: 'staff' };
-    } catch (err) {
-      if (!isAdminFirestorePermissionError(err)) {
-        throw err;
-      }
-    }
-  }
-
-  if (params.hintKind === 'staff') {
-    return { otpEligible: false, accountKind: 'staff' };
-  }
-  return {
-    otpEligible: true,
-    accountKind: params.hintKind === 'signup' ? 'signup' : 'owner_admin',
-  };
-}
 
 function getLoginOtpScopeForProvider(provider: string): OtpScope | null {
   if (provider === 'google.com') return 'google_auth';

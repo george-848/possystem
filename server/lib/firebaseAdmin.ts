@@ -2,10 +2,14 @@ import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import {
+  getConfiguredPlatformAdminEmails,
+  isConfiguredPlatformAdminEmail,
   isServerEmailConfigured,
   resolvedFirebaseProjectId,
   resolvedFirestoreDatabaseId,
 } from './firebaseTokenVerifier.ts';
+
+export { getConfiguredPlatformAdminEmails, isConfiguredPlatformAdminEmail };
 
 export const firebaseProjectId: string | null = resolvedFirebaseProjectId;
 
@@ -25,24 +29,6 @@ export const adminDb: Firestore | null = adminApp
 
 export function getAdminAuth(): Auth | null {
   return adminApp ? getAuth(adminApp) : null;
-}
-
-const DEFAULT_PLATFORM_ADMINS = ['appiahkubi848@gmail.com'];
-
-export function getConfiguredPlatformAdminEmails(): Set<string> {
-  const envEmails = (process.env.PLATFORM_ADMIN_EMAILS || '')
-    .split(',')
-    .map((e) => e.trim().toLowerCase())
-    .filter(Boolean);
-  return new Set([
-    ...DEFAULT_PLATFORM_ADMINS.map((e) => e.toLowerCase()),
-    ...envEmails,
-  ]);
-}
-
-export function isConfiguredPlatformAdminEmail(email?: string): boolean {
-  if (!email) return false;
-  return getConfiguredPlatformAdminEmails().has(email.trim().toLowerCase());
 }
 
 export interface DeploymentRuntimeConfig {
