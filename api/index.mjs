@@ -1956,8 +1956,32 @@ function createLightweightVercelApiApp() {
       }
     });
   });
+  api.get("/system/deployment-mode", (req, res) => {
+    const mode = process.env.DEPLOYMENT_MODE?.trim().toLowerCase() === "dedicated" ? "dedicated" : "shared";
+    const dedicatedTenantId = process.env.DEDICATED_TENANT_ID?.trim() || null;
+    res.json({
+      deploymentMode: mode,
+      dedicatedTenantId,
+      paystackConfigured: Boolean(process.env.PAYSTACK_SECRET_KEY?.trim()),
+      emailConfigured: isEmailProviderConfigured(),
+      requestId: req.requestId
+    });
+  });
   api.use(
-    ["/saas", "/billing", "/platform-admin", "/extensions", "/pos/terminal-heartbeat", "/pos/terminal-status"],
+    [
+      "/platform",
+      "/platform-admin",
+      "/tenants",
+      "/entitlements",
+      "/terminals",
+      "/saas",
+      "/billing",
+      "/extensions",
+      "/integrations",
+      "/public/shop",
+      "/pos/terminal-heartbeat",
+      "/pos/terminal-status"
+    ],
     (req, res) => {
       res.status(503).json({
         error: "Server-side database permissions are not enabled on this deployment yet.",
