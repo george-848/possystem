@@ -618,6 +618,7 @@ export async function adjustLocationInventory(params: {
             costPriceMinor,
             sellingPriceMinor,
             binLabel: binLabel || undefined,
+            status: locInvSnap.data().status === 'archived' ? 'active' : undefined,
             updatedAt: serverTimestamp(),
           })
         );
@@ -728,15 +729,16 @@ export async function adjustLocationInventory(params: {
   }
 }
 
-export async function removeProductFromLocation(params: {
+export async function setLocationProductArchiveStatus(params: {
   organizationId: string;
   branchId: string;
   locationId: string;
   locationName?: string;
   productId: string;
   productName: string;
+  nextStatus: 'archived' | 'active';
   reason?: string;
-}): Promise<{ removedQuantity: number }> {
+}): Promise<{ quantityAffected: number }> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
 
@@ -745,7 +747,7 @@ export async function removeProductFromLocation(params: {
   const path = `locationInventory/${locInvId}`;
 
   try {
-    let removedQuantity = 0;
+    let quantityAffected = 0;
     let resolvedLocName = params.locationName || params.locationId;
 
     await runTransaction(db, async (tx) => {
@@ -769,31 +771,57 @@ export async function removeProductFromLocation(params: {
       resolvedLocName = loc.name;
 
       if (!locInvSnap.exists()) {
-        throw new Error('This product is already removed from the selected location.');
+        throw new Error('This product is no longer listed at the selected location.');
       }
       const locInv = locInvSnap.data() as LocationInventory;
-      const reservedQty = Math.max(0, roundStockQty(Number(locInv.reservedQuantity || 0)));
-      const inTransitQty = Math.max(0, roundStockQty(Number(locInv.inTransitQuantity || 0)));
-      if (reservedQty > 0 || inTransitQty > 0) {
-        throw new Error(
-          'Release reserved stock or complete in-transit transfers before removing this product from the location.'
-        );
+      const currentStatus = locInv.status === 'archived' ? 'archived' : 'active';
+      if (currentStatus === params.nextStatus) {
+        quantityAffected = 0;
+        return;
       }
 
       const prevLocQty = roundStockQty(Number(locInv.quantityOnHand || 0));
-      removedQuantity = prevLocQty;
+      const reservedQty = Math.max(0, roundStockQty(Number(locInv.reservedQuantity || 0)));
+      const inTransitQty = Math.max(0, roundStockQty(Number(locInv.inTransitQuantity || 0)));
+
+      if (params.nextStatus === 'archived' && (reservedQty > 0 || inTransitQty > 0)) {
+        throw new Error(
+          'Release reserved stock or complete in-transit transfers before archiving this product from the location.'
+        );
+      }
+
+      quantityAffected = prevLocQty;
+      const prodData = prodSnap.exists() ? (prodSnap.data() as Product) : null;
 
       if (prevLocQty !== 0) {
+        const deltaForBranch =
+          params.nextStatus === 'archived' ? roundStockQty(-prevLocQty) : prevLocQty;
+
         if (brInvSnap.exists()) {
           const prevBranchQty = roundStockQty(Number(brInvSnap.data().quantityAvailable || 0));
-          const newBranchQty = Math.max(0, roundStockQty(prevBranchQty - prevLocQty));
+          const newBranchQty = Math.max(0, roundStockQty(prevBranchQty + deltaForBranch));
           tx.update(brInvRef, {
             quantityAvailable: newBranchQty,
             updatedAt: serverTimestamp(),
           });
+        } else if (params.nextStatus === 'active') {
+          tx.set(
+            brInvRef,
+            cleanOptional({
+              inventoryId: branchInvId,
+              organizationId: params.organizationId,
+              branchId: params.branchId,
+              productId: params.productId,
+              quantityAvailable: Math.max(0, prevLocQty),
+              reorderLevel: Math.max(0, roundStockQty(Number(locInv.reorderLevel ?? prodData?.minimumStock ?? 5))),
+              costPriceMinor: Math.max(0, Math.round(Number(locInv.costPriceMinor ?? prodData?.costPriceMinor ?? 0))),
+              sellingPriceMinor: Math.max(0, Math.round(Number(locInv.sellingPriceMinor ?? prodData?.sellingPriceMinor ?? 0))),
+              storageLocation: loc.name.slice(0, 80),
+              updatedAt: serverTimestamp(),
+            })
+          );
         }
 
-        const prodData = prodSnap.exists() ? (prodSnap.data() as Product) : null;
         const movementId = makeId('mov');
         tx.set(
           doc(db, 'stockMovements', movementId),
@@ -804,10 +832,17 @@ export async function removeProductFromLocation(params: {
             locationId: params.locationId,
             locationName: loc.name,
             productId: params.productId,
-            movementType: prevLocQty > 0 ? 'adjustment_reduce' : 'adjustment_add',
-            quantity: roundStockQty(-prevLocQty),
-            previousQuantity: prevLocQty,
-            newQuantity: 0,
+            movementType:
+              params.nextStatus === 'archived'
+                ? prevLocQty > 0
+                  ? 'adjustment_reduce'
+                  : 'adjustment_add'
+                : prevLocQty > 0
+                  ? 'adjustment_add'
+                  : 'adjustment_reduce',
+            quantity: deltaForBranch,
+            previousQuantity: params.nextStatus === 'archived' ? prevLocQty : 0,
+            newQuantity: params.nextStatus === 'archived' ? 0 : prevLocQty,
             baseUnit: prodData?.baseUnit || prodData?.unit || 'PCS',
             unitCostMinor: Math.max(
               0,
@@ -815,14 +850,97 @@ export async function removeProductFromLocation(params: {
             ),
             referenceType: 'location_adjustment',
             referenceId: locInvId,
-            reason: `${loc.name}: ${params.reason?.trim() || 'Product removed from location'}`.slice(
-              0,
-              300
-            ),
+            reason: `${loc.name}: ${
+              params.reason?.trim() ||
+              (params.nextStatus === 'archived'
+                ? 'Product archived at location'
+                : 'Product restored at location')
+            }`.slice(0, 300),
             status: 'posted',
             performedBy: currentUser.uid,
             createdAt: serverTimestamp(),
           })
+        );
+      }
+
+      tx.update(locInvRef, {
+        status: params.nextStatus,
+        updatedAt: serverTimestamp(),
+      });
+    });
+
+    void recordAuditLog({
+      organizationId: params.organizationId,
+      branchId: params.branchId,
+      action:
+        params.nextStatus === 'archived'
+          ? 'location.archive_product'
+          : 'location.restore_product',
+      resourceType: 'locationInventory',
+      resourceId: locInvId,
+      details: `${params.nextStatus === 'archived' ? 'Archived' : 'Restored'} "${params.productName}" at ${resolvedLocName}${quantityAffected !== 0 ? ` (${quantityAffected} on hand)` : ''}`,
+    });
+
+    return { quantityAffected };
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('reserved') ||
+        error.message.includes('in-transit') ||
+        error.message.includes('no longer listed') ||
+        error.message.includes('Location'))
+    ) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function deleteArchivedLocationProduct(params: {
+  organizationId: string;
+  branchId: string;
+  locationId: string;
+  locationName?: string;
+  productId: string;
+  productName: string;
+}): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Authentication required.');
+
+  const locInvId = getLocationInventoryDocId(params.locationId, params.productId);
+  const path = `locationInventory/${locInvId}`;
+
+  try {
+    let resolvedLocName = params.locationName || params.locationId;
+
+    await runTransaction(db, async (tx) => {
+      const locRef = doc(db, 'inventoryLocations', params.locationId);
+      const locInvRef = doc(db, 'locationInventory', locInvId);
+
+      const [locSnap, locInvSnap] = await Promise.all([
+        tx.get(locRef),
+        tx.get(locInvRef),
+      ]);
+
+      if (!locSnap.exists()) throw new Error('Target inventory location was not found.');
+      const loc = locSnap.data() as InventoryLocation;
+      if (loc.organizationId !== params.organizationId || loc.branchId !== params.branchId) {
+        throw new Error('Location does not belong to the selected branch and organization.');
+      }
+      resolvedLocName = loc.name;
+
+      if (!locInvSnap.exists()) {
+        throw new Error('This product is already deleted from the selected location.');
+      }
+      const locInv = locInvSnap.data() as LocationInventory;
+      if (locInv.status !== 'archived') {
+        throw new Error('Archive this product at the location before permanently deleting it.');
+      }
+      const reservedQty = Math.max(0, roundStockQty(Number(locInv.reservedQuantity || 0)));
+      const inTransitQty = Math.max(0, roundStockQty(Number(locInv.inTransitQuantity || 0)));
+      if (reservedQty > 0 || inTransitQty > 0) {
+        throw new Error(
+          'Release reserved stock or complete in-transit transfers before deleting this product from the location.'
         );
       }
 
@@ -832,19 +950,18 @@ export async function removeProductFromLocation(params: {
     void recordAuditLog({
       organizationId: params.organizationId,
       branchId: params.branchId,
-      action: 'location.remove_product',
+      action: 'location.delete_archived_product',
       resourceType: 'locationInventory',
       resourceId: locInvId,
-      details: `Removed "${params.productName}" from ${resolvedLocName}${removedQuantity !== 0 ? ` (cleared ${removedQuantity} on hand)` : ''}`,
+      details: `Permanently deleted archived "${params.productName}" from ${resolvedLocName}`,
     });
-
-    return { removedQuantity };
   } catch (error) {
     if (
       error instanceof Error &&
-      (error.message.includes('reserved') ||
+      (error.message.includes('Archive this product') ||
+        error.message.includes('reserved') ||
         error.message.includes('in-transit') ||
-        error.message.includes('already removed') ||
+        error.message.includes('already deleted') ||
         error.message.includes('Location'))
     ) {
       throw error;

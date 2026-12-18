@@ -885,6 +885,46 @@ function runMultiLocationInventoryTests() {
   assert.equal(locStockRowsForUntracked.length, 1);
   assert.equal(locStockRowsForUntracked[0].stockStatus, 'untracked');
 
+  // 10. Archived location inventory records must be excluded from active location metrics and consolidated stock
+  const withArchivedLocInv: LocationInventory[] = [
+    ...locationInventory,
+    {
+      locationInventoryId: 'loc_acc_ret_prod_water_archived',
+      organizationId: 'org_abc',
+      branchId: 'br_accra',
+      locationId: 'loc_acc_ret',
+      productId: 'prod_water',
+      sku: 'VOL-500',
+      quantityOnHand: 50,
+      reservedQuantity: 0,
+      availableQuantity: 50,
+      damagedQuantity: 0,
+      inTransitQuantity: 0,
+      expiredQuantity: 0,
+      reorderLevel: 20,
+      costPriceMinor: 200,
+      sellingPriceMinor: 350,
+      status: 'archived',
+    },
+  ];
+  const archivedExcludedMetrics = computeLocationMetrics({
+    location: accraRetail,
+    branches,
+    products,
+    locationInventory: withArchivedLocInv,
+  });
+  assert.equal(archivedExcludedMetrics.distinctProducts, 1);
+  assert.equal(archivedExcludedMetrics.totalOnHandQty, 36);
+
+  const archivedExcludedConsolidated = computeConsolidatedBranchStock({
+    branchId: 'br_accra',
+    productId: 'prod_water',
+    locationInventory: withArchivedLocInv,
+    branchInventory: [],
+  });
+  assert.equal(archivedExcludedConsolidated.totalOnHand, 0);
+  assert.equal(archivedExcludedConsolidated.byLocation.length, 0);
+
   console.log('ALL MULTI-LOCATION INVENTORY TESTS PASSED');
 }
 

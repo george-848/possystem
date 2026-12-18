@@ -349,6 +349,7 @@ export interface LocationInventory {
   costPriceMinor: number;
   sellingPriceMinor: number;
   binLabel?: string;
+  status?: 'active' | 'archived';
   updatedAt?: unknown;
 }
 

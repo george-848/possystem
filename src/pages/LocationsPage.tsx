@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
+  Archive,
   ArrowLeft,
   ArrowLeftRight,
   Boxes,
@@ -17,6 +18,7 @@ import {
   Plus,
   Power,
   RefreshCw,
+  RotateCcw,
   Shield,
   Store,
   Trash2,
@@ -41,8 +43,9 @@ import {
   addCustomLocationType,
   adjustLocationInventory,
   createInventoryLocation,
+  deleteArchivedLocationProduct,
   migrateOrganizationToMultiLocation,
-  removeProductFromLocation,
+  setLocationProductArchiveStatus,
   toggleInventoryLocationStatus,
   updateInventoryLocation,
   updateLocationAccessConfig,
@@ -81,6 +84,22 @@ function formatDateInputValue(val: unknown): string {
     if (typeof ts.seconds === 'number') return new Date(ts.seconds * 1000).toISOString().slice(0, 10);
   }
   return '';
+}
+
+function formatLocationActionError(err: unknown, fallback: string): string {
+  if (!(err instanceof Error) || !err.message) return fallback;
+  const raw = err.message.trim();
+  if (raw.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(raw) as { error?: unknown };
+      if (typeof parsed.error === 'string' && parsed.error.trim()) {
+        return parsed.error.trim();
+      }
+    } catch {
+      // fall through
+    }
+  }
+  return raw;
 }
 
 export default function LocationsPage() {
@@ -162,6 +181,7 @@ export default function LocationsPage() {
   // Location Details state
   const [detailTab, setDetailTab] = useState<'inventory' | 'alerts' | 'transfers' | 'movements'>('inventory');
   const [invSearch, setInvSearch] = useState('');
+  const [invArchiveFilter, setInvArchiveFilter] = useState<'active' | 'archived' | 'all'>('active');
   const [invHealthFilter, setInvHealthFilter] = useState<'all' | 'healthy' | 'low' | 'out'>('all');
   const [invSort, setInvSort] = useState<'name' | 'qty_desc' | 'qty_asc' | 'value_desc'>('name');
   const [invPage, setInvPage] = useState(1);
@@ -173,7 +193,7 @@ export default function LocationsPage() {
   const [movSort, setMovSort] = useState<'newest' | 'oldest' | 'qty_desc'>('newest');
   const [movPage, setMovPage] = useState(1);
 
-  // Quick stock adjustment modal inside Location Details
+  // Quick stock adjustment & archive/delete modals inside Location Details
   const [adjustTarget, setAdjustTarget] = useState<{
     productId: string;
     productName: string;
@@ -181,7 +201,16 @@ export default function LocationsPage() {
     currentQty: number;
     baseUnit: string;
   } | null>(null);
-  const [removeTarget, setRemoveTarget] = useState<{
+  const [archiveTarget, setArchiveTarget] = useState<{
+    productId: string;
+    productName: string;
+    sku: string;
+    qty: number;
+    reserved: number;
+    inTransit: number;
+    baseUnit: string;
+  } | null>(null);
+  const [deleteArchivedTarget, setDeleteArchivedTarget] = useState<{
     productId: string;
     productName: string;
     sku: string;
@@ -295,9 +324,9 @@ export default function LocationsPage() {
     [selectedLocation, branches, products, locationInventory]
   );
 
-  const selectedInventoryRows = useMemo(() => {
+  const allSelectedInventoryRows = useMemo(() => {
     if (!selectedLocation) return [];
-    const rows = locationInventory
+    return locationInventory
       .filter((li) => li.locationId === selectedLocation.locationId)
       .map((li) => {
         const prod = productsById.get(li.productId);
@@ -320,6 +349,7 @@ export default function LocationsPage() {
 
         return {
           ...li,
+          itemStatus: li.status === 'archived' ? ('archived' as const) : ('active' as const),
           isTracked,
           productName: prod?.name || li.productId,
           sku: prod?.sku || li.sku || '—',
@@ -335,10 +365,25 @@ export default function LocationsPage() {
           health,
         };
       });
+  }, [selectedLocation, locationInventory, productsById]);
 
+  const activeLocationInvCount = useMemo(
+    () => allSelectedInventoryRows.filter((r) => r.itemStatus === 'active').length,
+    [allSelectedInventoryRows]
+  );
+
+  const archivedLocationInvCount = useMemo(
+    () => allSelectedInventoryRows.filter((r) => r.itemStatus === 'archived').length,
+    [allSelectedInventoryRows]
+  );
+
+  const selectedInventoryRows = useMemo(() => {
     const needle = invSearch.trim().toLowerCase();
-    const filtered = rows.filter((r) => {
-      if (invHealthFilter !== 'all' && r.health !== invHealthFilter) return false;
+    const filtered = allSelectedInventoryRows.filter((r) => {
+      if (invArchiveFilter !== 'all' && r.itemStatus !== invArchiveFilter) return false;
+      if (invArchiveFilter !== 'archived' && invHealthFilter !== 'all' && r.health !== invHealthFilter) {
+        return false;
+      }
       if (needle) {
         const hay = `${r.productName} ${r.sku} ${r.binLabel || ''}`.toLowerCase();
         if (!hay.includes(needle)) return false;
@@ -353,7 +398,7 @@ export default function LocationsPage() {
       return a.productName.localeCompare(b.productName);
     });
     return filtered;
-  }, [selectedLocation, locationInventory, productsById, invSearch, invHealthFilter, invSort]);
+  }, [allSelectedInventoryRows, invSearch, invArchiveFilter, invHealthFilter, invSort]);
 
   const paginatedInvRows = useMemo(() => {
     const start = (invPage - 1) * 15;
@@ -362,10 +407,10 @@ export default function LocationsPage() {
 
   const alertInventoryRows = useMemo(
     () =>
-      selectedInventoryRows
-        .filter((r) => r.health === 'out' || r.health === 'low')
+      allSelectedInventoryRows
+        .filter((r) => r.itemStatus === 'active' && (r.health === 'out' || r.health === 'low'))
         .sort((a, b) => a.qty - b.qty),
-    [selectedInventoryRows]
+    [allSelectedInventoryRows]
   );
 
   const locationTransfers = useMemo(() => {
@@ -706,73 +751,133 @@ export default function LocationsPage() {
     }
   };
 
-  const handleRemoveProductFromLocation = async () => {
-    if (!selectedLocation || !removeTarget || !orgId) return;
-    if (removeTarget.reserved > 0 || removeTarget.inTransit > 0) {
+  const handleArchiveLocationProduct = async () => {
+    if (!selectedLocation || !archiveTarget || !orgId) return;
+    if (archiveTarget.reserved > 0 || archiveTarget.inTransit > 0) {
       notify(
         'error',
-        'Cannot Remove Product',
-        'Release reserved stock or complete in-transit transfers before removing this product from the location.'
+        'Cannot Archive Product',
+        'Release reserved stock or complete in-transit transfers before archiving this product from the location.'
       );
       return;
     }
     setSubmitting(true);
     try {
-      const res = await removeProductFromLocation({
+      const res = await setLocationProductArchiveStatus({
         organizationId: orgId,
         branchId: selectedLocation.branchId,
         locationId: selectedLocation.locationId,
         locationName: selectedLocation.name,
-        productId: removeTarget.productId,
-        productName: removeTarget.productName,
+        productId: archiveTarget.productId,
+        productName: archiveTarget.productName,
+        nextStatus: 'archived',
       });
       notify(
         'success',
-        'Product Removed from Location',
-        res.removedQuantity !== 0
-          ? `Removed "${removeTarget.productName}" from ${selectedLocation.name} and cleared ${res.removedQuantity} ${removeTarget.baseUnit}.`
-          : `Removed "${removeTarget.productName}" from ${selectedLocation.name}.`
+        'Product Archived from Location',
+        res.quantityAffected !== 0
+          ? `Archived "${archiveTarget.productName}" at ${selectedLocation.name} and removed ${Math.abs(res.quantityAffected)} ${archiveTarget.baseUnit} from active branch stock.`
+          : `Archived "${archiveTarget.productName}" at ${selectedLocation.name}.`
       );
-      setRemoveTarget(null);
+      setArchiveTarget(null);
     } catch (err) {
       notify(
         'error',
-        'Removal Failed',
-        err instanceof Error ? err.message : 'Unable to remove product from location.'
+        'Archive Failed',
+        formatLocationActionError(err, 'Unable to archive product from location.')
       );
     } finally {
       setSubmitting(false);
     }
   };
 
-  // =========================================================================
-  // LOCATION DETAILS VIEW (/locations/:locationId)
-  // =========================================================================
-  if (locationId) {
-    if (!selectedLocation || !selectedSummary) {
-      return (
-        <div className="space-y-4">
-          <button
-            type="button"
-            onClick={() => navigate('/locations')}
-            className="api-pill-btn px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Back to Warehouses & Locations
-          </button>
-          <EmptyState
-            icon={<Warehouse className="w-6 h-6" />}
-            title="Inventory Location Not Found"
-            description="This location may not exist in your branch scope or is still syncing."
-          />
-        </div>
+  const handleRestoreLocationProduct = async (row: {
+    productId: string;
+    productName: string;
+    baseUnit: string;
+  }) => {
+    if (!selectedLocation || !orgId) return;
+    setSubmitting(true);
+    try {
+      const res = await setLocationProductArchiveStatus({
+        organizationId: orgId,
+        branchId: selectedLocation.branchId,
+        locationId: selectedLocation.locationId,
+        locationName: selectedLocation.name,
+        productId: row.productId,
+        productName: row.productName,
+        nextStatus: 'active',
+      });
+      notify(
+        'success',
+        'Product Restored to Location',
+        res.quantityAffected !== 0
+          ? `Restored "${row.productName}" to ${selectedLocation.name} (+${res.quantityAffected} ${row.baseUnit}).`
+          : `Restored "${row.productName}" to ${selectedLocation.name}.`
       );
+    } catch (err) {
+      notify(
+        'error',
+        'Restore Failed',
+        formatLocationActionError(err, 'Unable to restore product to location.')
+      );
+    } finally {
+      setSubmitting(false);
     }
+  };
 
-    const branchObj = branchesById.get(selectedLocation.branchId);
+  const handleDeleteArchivedLocationProduct = async () => {
+    if (!selectedLocation || !deleteArchivedTarget || !orgId) return;
+    setSubmitting(true);
+    try {
+      await deleteArchivedLocationProduct({
+        organizationId: orgId,
+        branchId: selectedLocation.branchId,
+        locationId: selectedLocation.locationId,
+        locationName: selectedLocation.name,
+        productId: deleteArchivedTarget.productId,
+        productName: deleteArchivedTarget.productName,
+      });
+      notify(
+        'success',
+        'Archived Entry Deleted',
+        `Permanently deleted "${deleteArchivedTarget.productName}" from ${selectedLocation.name}.`
+      );
+      setDeleteArchivedTarget(null);
+    } catch (err) {
+      notify(
+        'error',
+        'Delete Failed',
+        formatLocationActionError(err, 'Unable to permanently delete archived product.')
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-    return (
-      <div className="space-y-5">
+  const branchObj = selectedLocation ? branchesById.get(selectedLocation.branchId) : undefined;
+
+  return (
+    <>
+      {locationId ? (
+        !selectedLocation || !selectedSummary ? (
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => navigate('/locations')}
+              className="api-pill-btn px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Back to Warehouses & Locations
+            </button>
+            <EmptyState
+              icon={<Warehouse className="w-6 h-6" />}
+              title="Inventory Location Not Found"
+              description="This location may not exist in your branch scope or is still syncing."
+            />
+          </div>
+        ) : (
+          <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
@@ -909,7 +1014,7 @@ export default function LocationsPage() {
         {/* Sub-navigation Tabs */}
         <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-2">
           {[
-            { id: 'inventory', label: `Stored Inventory (${selectedInventoryRows.length})` },
+            { id: 'inventory', label: `Stored Inventory (${activeLocationInvCount})` },
             { id: 'alerts', label: `Low & Out of Stock (${alertInventoryRows.length})` },
             {
               id: 'transfers',
@@ -944,6 +1049,31 @@ export default function LocationsPage() {
               searchPlaceholder="Search product name, SKU, or bin..."
               filters={
                 <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] p-0.5 text-xs">
+                    {(
+                      [
+                        { value: 'active', label: `Active (${activeLocationInvCount})` },
+                        { value: 'archived', label: `Archived (${archivedLocationInvCount})` },
+                        { value: 'all', label: 'All' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => {
+                          setInvArchiveFilter(opt.value);
+                          setInvPage(1);
+                        }}
+                        className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
+                          invArchiveFilter === opt.value
+                            ? 'bg-white dark:bg-[#17253B] text-[#172033] dark:text-white shadow-xs'
+                            : 'text-slate-500 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                   <select
                     value={invHealthFilter}
                     onChange={(e) => {
@@ -1027,69 +1157,112 @@ export default function LocationsPage() {
                             {formatMoney(row.valueMinor, currency)}
                           </td>
                           <td className="py-2.5 px-3">
-                            <StatusBadge
-                              tone={
-                                row.health === 'untracked'
-                                  ? 'neutral'
+                            {row.itemStatus === 'archived' ? (
+                              <StatusBadge tone="neutral">Archived</StatusBadge>
+                            ) : (
+                              <StatusBadge
+                                tone={
+                                  row.health === 'untracked'
+                                    ? 'neutral'
+                                    : row.health === 'out'
+                                      ? 'danger'
+                                      : row.health === 'low'
+                                        ? 'warning'
+                                        : 'success'
+                                }
+                              >
+                                {row.health === 'untracked'
+                                  ? 'Untracked'
                                   : row.health === 'out'
-                                    ? 'danger'
+                                    ? 'Out of Stock'
                                     : row.health === 'low'
-                                      ? 'warning'
-                                      : 'success'
-                              }
-                            >
-                              {row.health === 'untracked'
-                                ? 'Untracked'
-                                : row.health === 'out'
-                                  ? 'Out of Stock'
-                                  : row.health === 'low'
-                                    ? `Low (≤ ${row.reorder})`
-                                    : 'Healthy'}
-                            </StatusBadge>
+                                      ? `Low (≤ ${row.reorder})`
+                                      : 'Healthy'}
+                              </StatusBadge>
+                            )}
                           </td>
                           {(canAdjust || canRemoveFromLocation) && (
                             <td className="py-2.5 px-4 text-right">
                               <div className="inline-flex items-center justify-end gap-1.5">
-                                {canAdjust && row.isTracked && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setAdjustTarget({
-                                        productId: row.productId,
-                                        productName: row.productName,
-                                        sku: row.sku,
-                                        currentQty: row.qty,
-                                        baseUnit: row.baseUnit,
-                                      });
-                                      setAdjustMode('add');
-                                      setAdjustQty('1');
-                                      setAdjustReason('');
-                                    }}
-                                    className="px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:border-blue-500 text-[11px] font-semibold"
-                                  >
-                                    Adjust
-                                  </button>
-                                )}
-                                {canRemoveFromLocation && (
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setRemoveTarget({
-                                        productId: row.productId,
-                                        productName: row.productName,
-                                        sku: row.sku,
-                                        qty: row.qty,
-                                        reserved: row.reserved,
-                                        inTransit: row.inTransit,
-                                        baseUnit: row.baseUnit,
-                                      })
-                                    }
-                                    title={`Remove ${row.productName} from ${selectedLocation.name}`}
-                                    aria-label={`Remove ${row.productName} from ${selectedLocation.name}`}
-                                    className="p-1.5 rounded-md border border-[#E2E8F0] dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:border-rose-300 dark:hover:border-rose-800 transition-colors cursor-pointer"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
+                                {row.itemStatus === 'active' ? (
+                                  <>
+                                    {canAdjust && row.isTracked && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setAdjustTarget({
+                                            productId: row.productId,
+                                            productName: row.productName,
+                                            sku: row.sku,
+                                            currentQty: row.qty,
+                                            baseUnit: row.baseUnit,
+                                          });
+                                          setAdjustMode('add');
+                                          setAdjustQty('1');
+                                          setAdjustReason('');
+                                        }}
+                                        className="px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:border-blue-500 text-[11px] font-semibold"
+                                      >
+                                        Adjust
+                                      </button>
+                                    )}
+                                    {canRemoveFromLocation && (
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setArchiveTarget({
+                                            productId: row.productId,
+                                            productName: row.productName,
+                                            sku: row.sku,
+                                            qty: row.qty,
+                                            reserved: row.reserved,
+                                            inTransit: row.inTransit,
+                                            baseUnit: row.baseUnit,
+                                          })
+                                        }
+                                        title={`Archive ${row.productName} from ${selectedLocation.name}`}
+                                        aria-label={`Archive ${row.productName} from ${selectedLocation.name}`}
+                                        className="api-pill-btn p-1.5 cursor-pointer"
+                                      >
+                                        <Archive className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                                      </button>
+                                    )}
+                                  </>
+                                ) : (
+                                  canRemoveFromLocation && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        disabled={submitting}
+                                        onClick={() => void handleRestoreLocationProduct(row)}
+                                        title={`Restore ${row.productName} to ${selectedLocation.name}`}
+                                        aria-label={`Restore ${row.productName} to ${selectedLocation.name}`}
+                                        className="api-pill-btn p-1.5 cursor-pointer disabled:opacity-50"
+                                      >
+                                        <RotateCcw className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        disabled={submitting}
+                                        onClick={() =>
+                                          setDeleteArchivedTarget({
+                                            productId: row.productId,
+                                            productName: row.productName,
+                                            sku: row.sku,
+                                            qty: row.qty,
+                                            reserved: row.reserved,
+                                            inTransit: row.inTransit,
+                                            baseUnit: row.baseUnit,
+                                          })
+                                        }
+                                        title={`Delete ${row.productName} permanently from ${selectedLocation.name}`}
+                                        aria-label={`Delete ${row.productName} permanently from ${selectedLocation.name}`}
+                                        className="api-pill-btn p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer disabled:opacity-50"
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+                                      </button>
+                                    </>
+                                  )
                                 )}
                               </div>
                             </td>
@@ -1437,15 +1610,10 @@ export default function LocationsPage() {
             </form>
           </div>
         )}
-      </div>
-    );
-  }
-
-  // =========================================================================
-  // MAIN WAREHOUSES & LOCATIONS DASHBOARD (/locations)
-  // =========================================================================
-  return (
-    <div className="space-y-5">
+          </div>
+        )
+      ) : (
+        <div className="space-y-5">
       <PageHeader
         breadcrumb="Inventory Management · Multi-Location Architecture"
         title="Warehouses & Locations"
@@ -1747,6 +1915,8 @@ export default function LocationsPage() {
           </>
         )}
       </div>
+    </div>
+  )}
 
       {/* Create / Edit Location Modal */}
       {formOpen && (
@@ -2176,23 +2346,35 @@ export default function LocationsPage() {
         onCancel={() => setConfirmToggle(null)}
       />
 
-      {/* Remove Product From Location Confirmation */}
+      {/* Archive Product From Location Confirmation */}
       <ConfirmDialog
-        open={Boolean(removeTarget)}
-        title={`Remove "${removeTarget?.productName || ''}" from "${selectedLocation?.name || ''}"?`}
+        open={Boolean(archiveTarget)}
+        title={`Archive "${archiveTarget?.productName || ''}" from "${selectedLocation?.name || ''}"?`}
         description={
-          removeTarget && (removeTarget.reserved > 0 || removeTarget.inTransit > 0)
-            ? `This item still has ${removeTarget.reserved} reserved and ${removeTarget.inTransit} in-transit unit(s). Release reserved stock or complete transfers before removing it.`
-            : removeTarget && removeTarget.qty > 0
-              ? `This removes the product entry from ${selectedLocation?.name || 'this location'} and deducts its remaining ${removeTarget.qty} ${removeTarget.baseUnit} from consolidated branch stock.`
-              : `This removes "${removeTarget?.productName || 'this product'}" from ${selectedLocation?.name || 'this location'}.`
+          archiveTarget && (archiveTarget.reserved > 0 || archiveTarget.inTransit > 0)
+            ? `This item still has ${archiveTarget.reserved} reserved and ${archiveTarget.inTransit} in-transit unit(s). Release reserved stock or complete transfers before archiving it.`
+            : archiveTarget && archiveTarget.qty > 0
+              ? `This moves the product to the Archived list for ${selectedLocation?.name || 'this location'} and deducts its ${archiveTarget.qty} ${archiveTarget.baseUnit} from active consolidated branch stock. You can restore it or permanently delete it from Archived.`
+              : `This moves "${archiveTarget?.productName || 'this product'}" to the Archived list for ${selectedLocation?.name || 'this location'}. You can restore it or permanently delete it from Archived.`
         }
-        confirmLabel="Remove from Location"
+        confirmLabel="Archive Product"
+        destructive={false}
+        loading={submitting}
+        onConfirm={handleArchiveLocationProduct}
+        onCancel={() => setArchiveTarget(null)}
+      />
+
+      {/* Permanently Delete Archived Product From Location Confirmation */}
+      <ConfirmDialog
+        open={Boolean(deleteArchivedTarget)}
+        title={`Permanently delete "${deleteArchivedTarget?.productName || ''}" from "${selectedLocation?.name || ''}"?`}
+        description={`This permanently deletes the archived record for "${deleteArchivedTarget?.productName || 'this product'}" at ${selectedLocation?.name || 'this location'}. Historical stock movements and audit logs remain preserved, and this cannot be undone.`}
+        confirmLabel="Delete Permanently"
         destructive={true}
         loading={submitting}
-        onConfirm={handleRemoveProductFromLocation}
-        onCancel={() => setRemoveTarget(null)}
+        onConfirm={handleDeleteArchivedLocationProduct}
+        onCancel={() => setDeleteArchivedTarget(null)}
       />
-    </div>
+    </>
   );
 }

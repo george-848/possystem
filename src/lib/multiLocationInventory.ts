@@ -355,7 +355,10 @@ export function getLocationStockQuantity(params: {
   locationInventory: LocationInventory[];
 }): number {
   const row = params.locationInventory.find(
-    (li) => li.locationId === params.locationId && li.productId === params.productId
+    (li) =>
+      li.locationId === params.locationId &&
+      li.productId === params.productId &&
+      li.status !== 'archived'
   );
   return roundStockQty(Number(row?.quantityOnHand ?? 0), 4);
 }
@@ -374,7 +377,10 @@ export function computeConsolidatedBranchStock(params: {
   byLocation: LocationInventory[];
 } {
   const rows = params.locationInventory.filter(
-    (li) => li.branchId === params.branchId && li.productId === params.productId
+    (li) =>
+      li.branchId === params.branchId &&
+      li.productId === params.productId &&
+      li.status !== 'archived'
   );
   if (rows.length === 0) {
     const legacy = params.branchInventory?.find(
@@ -553,7 +559,7 @@ export function computeLocationMetrics(params: {
   const branch = params.branches.find((b) => b.branchId === params.location.branchId);
   const productById = new Map(params.products.map((p) => [p.productId, p]));
   const rows = params.locationInventory.filter(
-    (li) => li.locationId === params.location.locationId
+    (li) => li.locationId === params.location.locationId && li.status !== 'archived'
   );
 
   let totalOnHandQty = 0;
@@ -744,6 +750,7 @@ export function buildLocationStockReport(params: {
 
   return params.locationInventory
     .filter((li) => {
+      if (li.status === 'archived') return false;
       if (params.branchFilter && params.branchFilter !== 'all' && li.branchId !== params.branchFilter) {
         return false;
       }
@@ -822,6 +829,7 @@ export function buildBranchConsolidatedReport(params: {
 
   const groups = new Map<string, LocationInventory[]>();
   for (const li of params.locationInventory) {
+    if (li.status === 'archived') continue;
     if (params.branchFilter && params.branchFilter !== 'all' && li.branchId !== params.branchFilter) {
       continue;
     }
