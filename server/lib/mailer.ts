@@ -191,9 +191,16 @@ export function buildGoogleOtpEmail(params: {
   code: string;
   expiresInMinutes: number;
   purpose: 'signin' | 'signup';
+  provider?: 'google' | 'email';
 }): { subject: string; html: string; text: string } {
   const actionLabel =
-    params.purpose === 'signup' ? 'account setup' : 'sign-in';
+    params.purpose === 'signup'
+      ? params.provider === 'email'
+        ? 'owner account registration'
+        : 'account setup'
+      : params.provider === 'email'
+        ? 'admin/owner sign-in'
+        : 'sign-in';
   const subject = `Your SkymaxPOS verification code: ${params.code}`;
 
   const html = `
@@ -231,6 +238,8 @@ export function buildGoogleOtpEmail(params: {
 
   return { subject, html, text };
 }
+
+export const buildLoginOtpEmail = buildGoogleOtpEmail;
 
 export function buildPasswordResetOtpEmail(params: {
   recipientEmail: string;

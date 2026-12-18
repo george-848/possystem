@@ -325,7 +325,7 @@ service cloud.firestore {
 
     function isValidUser(data) {
       return data.keys().hasAll(['uid', 'fullName', 'email', 'organizationId', 'branchIds', 'defaultBranchId', 'roleId', 'grantedPermissions', 'deniedPermissions', 'accountStatus', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['uid', 'fullName', 'email', 'phone', 'organizationId', 'branchIds', 'defaultBranchId', 'assignedLocationIds', 'defaultLocationId', 'roleId', 'grantedPermissions', 'deniedPermissions', 'accountStatus', 'lastLogin', 'invitationId', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'fullName', 'email', 'phone', 'organizationId', 'branchIds', 'defaultBranchId', 'assignedLocationIds', 'defaultLocationId', 'roleId', 'grantedPermissions', 'deniedPermissions', 'accountStatus', 'createdByAdmin', 'lastLogin', 'invitationId', 'createdAt', 'updatedAt']) &&
         isRefId(data.uid) &&
         data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 160 &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
@@ -339,6 +339,7 @@ service cloud.firestore {
         data.grantedPermissions is list && data.grantedPermissions.size() <= 100 &&
         data.deniedPermissions is list && data.deniedPermissions.size() <= 100 &&
         data.accountStatus in ['active', 'suspended', 'invited'] &&
+        optBool(data, 'createdByAdmin') &&
         optRef(data, 'invitationId');
     }
 

@@ -202,6 +202,7 @@ export interface UserProfile {
   grantedPermissions: string[];
   deniedPermissions: string[];
   accountStatus: AccountStatus;
+  createdByAdmin?: boolean;
   invitationId?: string;
   lastLogin?: unknown;
   createdAt?: unknown;

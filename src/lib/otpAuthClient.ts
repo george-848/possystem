@@ -6,11 +6,14 @@ interface StoredTrustEntry {
   expiresAtMs: number;
 }
 
+export type LoginOtpAccountKind = 'google' | 'owner_admin' | 'signup' | 'staff';
+
 export interface GoogleOtpStatusResponse {
   otpRequired: boolean;
   trusted: boolean;
   trustedUntil: number | null;
   provider: string;
+  accountKind?: LoginOtpAccountKind;
   maskedEmail?: string;
   emailConfigured: boolean;
 }
@@ -179,14 +182,17 @@ async function postJson<T>(
 export function checkGoogleOtpStatus(
   idToken: string,
   deviceId: string,
-  trustProof?: string
+  trustProof?: string,
+  accountKind?: 'owner_admin' | 'signup' | 'staff'
 ): Promise<GoogleOtpStatusResponse> {
   return postJson<GoogleOtpStatusResponse>(
     '/api/auth/google-otp/status',
-    { deviceId, trustProof },
+    { deviceId, trustProof, accountKind },
     idToken
   );
 }
+
+export const checkLoginOtpStatus = checkGoogleOtpStatus;
 
 export function sendGoogleOtpCode(
   idToken: string,
@@ -199,6 +205,8 @@ export function sendGoogleOtpCode(
     idToken
   );
 }
+
+export const sendLoginOtpCode = sendGoogleOtpCode;
 
 export function verifyGoogleOtpCode(
   idToken: string,
@@ -215,6 +223,8 @@ export function verifyGoogleOtpCode(
     idToken
   );
 }
+
+export const verifyLoginOtpCode = verifyGoogleOtpCode;
 
 export function sendPasswordResetOtp(
   email: string

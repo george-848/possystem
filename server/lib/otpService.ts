@@ -27,7 +27,7 @@ export const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
 export const OTP_MAX_ATTEMPTS = 5;
 export const TRUSTED_DEVICE_TTL_MS = 3 * 24 * 60 * 60 * 1000; // 3 days (72 hours)
 
-export type OtpScope = 'google_auth' | 'password_reset';
+export type OtpScope = 'google_auth' | 'email_auth' | 'password_reset';
 
 interface StoredChallenge {
   challengeId: string;
@@ -221,7 +221,12 @@ export function verifyTrustProof(
 }
 
 function getChallengeDocId(scope: OtpScope, subjectKey: string): string {
-  const prefix = scope === 'google_auth' ? 'google' : 'reset';
+  const prefix =
+    scope === 'google_auth'
+      ? 'google'
+      : scope === 'email_auth'
+        ? 'email'
+        : 'reset';
   return `${prefix}_${hashIdentifier(subjectKey)}`;
 }
 

@@ -9,6 +9,7 @@ import {
   Crown,
   HelpCircle,
   Keyboard,
+  KeyRound,
   Lock,
   LogOut,
   Menu,
@@ -1218,6 +1219,17 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                           </button>
                         </>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          navigate('/forgot-password');
+                        }}
+                        className="group w-full text-left px-3 py-2 rounded-lg text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 flex items-center gap-2"
+                      >
+                        <KeyRound className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 enterprise-swing" />
+                        <span>Reset Password (OTP)</span>
+                      </button>
                       <div className="my-1 border-t border-[#E2E8F0] dark:border-slate-800" />
                       <button
                         type="button"

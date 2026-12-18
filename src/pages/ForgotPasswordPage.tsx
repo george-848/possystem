@@ -25,11 +25,15 @@ import {
 } from '../lib/otpAuthClient';
 
 export function ForgotPasswordPage() {
-  const { requestPasswordReset } = useAuth();
+  const { firebaseUser, googleOtpRequired, userProfile, requestPasswordReset } = useAuth();
   const { notify } = useToast();
 
+  const isSignedInWorkspace = Boolean(
+    firebaseUser && !googleOtpRequired && userProfile?.accountStatus === 'active'
+  );
+
   const [step, setStep] = useState<'request' | 'verify' | 'done' | 'fallback_link'>('request');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => firebaseUser?.email || '');
   const [maskedEmail, setMaskedEmail] = useState('');
   const [challengeToken, setChallengeToken] = useState<string | undefined>(undefined);
   const [code, setCode] = useState('');
@@ -42,6 +46,12 @@ export function ForgotPasswordPage() {
   const [fallbackAvailable, setFallbackAvailable] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [backdropFailed, setBackdropFailed] = useState(false);
+
+  useEffect(() => {
+    if (!email && firebaseUser?.email) {
+      setEmail(firebaseUser.email);
+    }
+  }, [email, firebaseUser?.email]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -169,11 +179,11 @@ export function ForgotPasswordPage() {
       <div className="relative z-10 max-w-md w-full api-glass-card enterprise-modal-in rounded-xl p-6 sm:p-8 shadow-lg">
         <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#E2E8F0] dark:border-slate-800">
           <Link
-            to="/login"
+            to={isSignedInWorkspace ? '/dashboard' : '/login'}
             className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
           >
             <ArrowLeft className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 enterprise-swing" />
-            Back to Sign In
+            {isSignedInWorkspace ? 'Back to Workspace' : 'Back to Sign In'}
           </Link>
           <div className="group inline-flex items-center gap-2 text-xs font-bold text-[#14243A] dark:text-white tracking-wide">
             <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center">
@@ -374,14 +384,17 @@ export function ForgotPasswordPage() {
             <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-start gap-3">
               <CheckCircle2 className="w-5 h-5 text-[#16A34A] dark:text-emerald-400 shrink-0 mt-0.5" />
               <div className="text-xs text-[#172033] dark:text-slate-200 leading-relaxed">
-                Password updated for <strong>{email}</strong>. Sign in using your new password.
+                Password updated for <strong>{email}</strong>.{' '}
+                {isSignedInWorkspace
+                  ? 'You can continue in your workspace or sign in again with your new password.'
+                  : 'Sign in using your new password.'}
               </div>
             </div>
             <Link
-              to="/login"
+              to={isSignedInWorkspace ? '/dashboard' : '/login'}
               className="inline-flex items-center justify-center gap-2 w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors whitespace-nowrap"
             >
-              <span>Continue to Sign In</span>
+              <span>{isSignedInWorkspace ? 'Return to Workspace' : 'Continue to Sign In'}</span>
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -396,10 +409,10 @@ export function ForgotPasswordPage() {
               </div>
             </div>
             <Link
-              to="/login"
+              to={isSignedInWorkspace ? '/dashboard' : '/login'}
               className="inline-flex items-center justify-center gap-2 w-full min-h-[42px] py-2.5 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold transition-colors whitespace-nowrap"
             >
-              <span>Back to Sign In</span>
+              <span>{isSignedInWorkspace ? 'Return to Workspace' : 'Back to Sign In'}</span>
             </Link>
           </div>
         )}

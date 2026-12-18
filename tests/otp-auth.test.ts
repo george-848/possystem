@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import vercelApiApp from '../server/vercelEntry.ts';
 import {
   buildGoogleOtpEmail,
+  buildLoginOtpEmail,
   buildPasswordResetOtpEmail,
   escapeHtml,
   isEmailProviderConfigured,
@@ -145,6 +146,35 @@ async function runTests() {
   });
   assert.equal(replayVerify.ok, false, 'Consumed OTP code/token must not replay');
 
+  // 2b. Email/Password Admin & Owner OTP scope issuance, verification & replay protection
+  const emailAuthUid = `email_owner_${Date.now()}`;
+  const emailOtpIssued = await issueOtpChallenge({
+    scope: 'email_auth',
+    subjectKey: emailAuthUid,
+    email: 'owner@company.com',
+    nowMs: t0,
+  });
+  assert.equal(emailOtpIssued.allowed, true);
+  if (!emailOtpIssued.allowed) throw new Error('Expected email_auth OTP issue to succeed');
+
+  const emailOtpVerify = await verifyOtpChallenge({
+    scope: 'email_auth',
+    subjectKey: emailAuthUid,
+    code: emailOtpIssued.code,
+    challengeToken: emailOtpIssued.challengeToken,
+    nowMs: t0 + 5_000,
+  });
+  assert.equal(emailOtpVerify.ok, true);
+
+  const emailOtpReplay = await verifyOtpChallenge({
+    scope: 'email_auth',
+    subjectKey: emailAuthUid,
+    code: emailOtpIssued.code,
+    challengeToken: emailOtpIssued.challengeToken,
+    nowMs: t0 + 6_000,
+  });
+  assert.equal(emailOtpReplay.ok, false, 'Consumed email_auth OTP must not replay');
+
   // 3. 3-day trusted device proof & TTL checks
   assert.equal(TRUSTED_DEVICE_TTL_MS, 3 * 24 * 60 * 60 * 1000);
   const deviceId = 'dev_test_station_01';
@@ -253,6 +283,26 @@ async function runTests() {
   assert.ok(resetEmail.subject.includes('739104'));
   assert.ok(resetEmail.html.includes('staff@company.com'));
 
+  const ownerEmailSignIn = buildLoginOtpEmail({
+    recipientEmail: 'admin@company.com',
+    code: '615290',
+    expiresInMinutes: 10,
+    purpose: 'signin',
+    provider: 'email',
+  });
+  assert.ok(ownerEmailSignIn.subject.includes('615290'));
+  assert.ok(ownerEmailSignIn.html.includes('admin/owner sign-in'));
+  assert.ok(!/google/i.test(ownerEmailSignIn.text));
+
+  const ownerEmailSignUp = buildLoginOtpEmail({
+    recipientEmail: 'founder@company.com',
+    code: '908172',
+    expiresInMinutes: 10,
+    purpose: 'signup',
+    provider: 'email',
+  });
+  assert.ok(ownerEmailSignUp.html.includes('owner account registration'));
+
   // 5. Vercel / Express API handler route resolution checks (must never 404)
   const srv = http.createServer(vercelApiApp);
   await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', () => resolve()));
@@ -268,9 +318,16 @@ async function runTests() {
     const statusRes = await fetch(`${baseUrl}/api/auth/google-otp/status`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId: 'dev_test_station_01' }),
+      body: JSON.stringify({ deviceId: 'dev_test_station_01', accountKind: 'owner_admin' }),
     });
     assert.equal(statusRes.status, 401, 'Protected Google OTP status endpoint must return 401 without token, not 404');
+
+    const loginOtpStatusRes = await fetch(`${baseUrl}/api/auth/login-otp/status`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId: 'dev_test_station_01', accountKind: 'signup' }),
+    });
+    assert.equal(loginOtpStatusRes.status, 401, 'Protected login-otp status endpoint must return 401 without token, not 404');
 
     const resetRes = await fetch(`${baseUrl}/api/auth/password-reset/send`, {
       method: 'POST',

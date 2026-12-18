@@ -94,6 +94,7 @@ interface AuthContextValue {
   signUpWithEmail: (email: string, password: string, fullName: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   acceptPendingInvitation: () => Promise<void>;
+  authProvider: string | null;
   googleOtpChecking: boolean;
   googleOtpRequired: boolean;
   googleOtpEmailConfigured: boolean;
@@ -133,12 +134,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const userRoleRef = useRef<Role | null>(null);
   userRoleRef.current = userRole;
   const [gmailConnected, setGmailConnected] = useState(false);
+  const [authProvider, setAuthProvider] = useState<string | null>(null);
   const [googleOtpChecking, setGoogleOtpChecking] = useState(false);
   const [googleOtpRequired, setGoogleOtpRequired] = useState(false);
   const [googleOtpEmailConfigured, setGoogleOtpEmailConfigured] = useState(true);
   const [googleOtpMaskedEmail, setGoogleOtpMaskedEmail] = useState('');
   const [googleOtpTrustedUntil, setGoogleOtpTrustedUntil] = useState<number | null>(null);
   const googleChallengeTokenRef = useRef<string | undefined>(undefined);
+  const evaluatedPasswordOtpKeyRef = useRef<string | null>(null);
+  const [passwordOtpTrigger, setPasswordOtpTrigger] = useState(0);
 
   useEffect(() => {
     return subscribeGmailToken(setGmailConnected);
@@ -146,11 +150,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const evaluateGoogleOtpStatus = useCallback(async (user: FirebaseUser | null) => {
     if (!user) {
+      setAuthProvider(null);
       setGoogleOtpChecking(false);
       setGoogleOtpRequired(false);
       setGoogleOtpMaskedEmail('');
       setGoogleOtpTrustedUntil(null);
       googleChallengeTokenRef.current = undefined;
+      evaluatedPasswordOtpKeyRef.current = null;
       return;
     }
 
@@ -158,8 +164,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       const tokenResult = await user.getIdTokenResult();
       const provider = tokenResult.signInProvider || '';
+      setAuthProvider(provider || null);
 
-      // Standard Email/Password sign-in and sign-up never trigger Google OTP.
+      // Email/Password logins evaluate OTP after userProfile/role load so admin-created staff skip OTP
+      if (provider === 'password') {
+        return;
+      }
+
       if (provider !== 'google.com') {
         setGoogleOtpRequired(false);
         setGoogleOtpChecking(false);
@@ -185,6 +196,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setGoogleOtpMaskedEmail(status.maskedEmail || user.email || '');
       setGoogleOtpTrustedUntil(status.trustedUntil);
       setGoogleOtpRequired(Boolean(status.otpRequired));
+      setGoogleOtpChecking(false);
     } catch {
       const isGoogleUser = user.providerData.some((p) => p.providerId === 'google.com');
       const storedTrust = getStoredTrustProof(user.uid);
@@ -197,7 +209,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setGoogleOtpRequired(true);
         setGoogleOtpMaskedEmail(user.email || '');
       }
-    } finally {
       setGoogleOtpChecking(false);
     }
   }, []);
@@ -219,15 +230,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setNeedsOrgSetup(false);
         setLoadingProfile(false);
         setLoadingRole(false);
+        setAuthProvider(null);
         setGoogleOtpChecking(false);
         setGoogleOtpRequired(false);
         setGoogleOtpMaskedEmail('');
         setGoogleOtpTrustedUntil(null);
         googleChallengeTokenRef.current = undefined;
+        evaluatedPasswordOtpKeyRef.current = null;
         loginLoggedUidRef.current = null;
         return;
       }
       setLoadingProfile(true);
+      setGoogleOtpChecking(true);
       void evaluateGoogleOtpStatus(user);
       void apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
     });
@@ -560,35 +574,53 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInWithGoogle = useCallback(async () => {
     setGoogleOtpChecking(true);
-    const result = await signInWithPopup(auth, googleProvider);
-    const credential = GoogleAuthProvider.credentialFromResult(result);
-    if (credential?.accessToken) {
-      setGmailAccessToken(credential.accessToken);
+    try {
+      const result = await signInWithPopup(auth, googleProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      if (credential?.accessToken) {
+        setGmailAccessToken(credential.accessToken);
+      }
+      const activeUser = auth.currentUser || result.user;
+      setAuthProvider('google.com');
+      setFirebaseUser(activeUser);
+      setAuthUserVersion((v) => v + 1);
+      await evaluateGoogleOtpStatus(activeUser);
+    } catch (err) {
+      setGoogleOtpChecking(false);
+      throw err;
     }
-    const activeUser = auth.currentUser || result.user;
-    setFirebaseUser(activeUser);
-    setAuthUserVersion((v) => v + 1);
-    await evaluateGoogleOtpStatus(activeUser);
   }, [evaluateGoogleOtpStatus]);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
-    const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-    setGoogleOtpRequired(false);
-    setGoogleOtpChecking(false);
-    setFirebaseUser(auth.currentUser || cred.user);
-    setAuthUserVersion((v) => v + 1);
+    setGoogleOtpChecking(true);
+    evaluatedPasswordOtpKeyRef.current = null;
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      setAuthProvider('password');
+      setFirebaseUser(auth.currentUser || cred.user);
+      setAuthUserVersion((v) => v + 1);
+    } catch (err) {
+      setGoogleOtpChecking(false);
+      throw err;
+    }
   }, []);
 
   const signUpWithEmail = useCallback(
     async (email: string, password: string, fullName: string): Promise<void> => {
-      const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-      if (fullName.trim()) {
-        await updateProfile(cred.user, { displayName: fullName.trim() });
+      setGoogleOtpChecking(true);
+      evaluatedPasswordOtpKeyRef.current = null;
+      try {
+        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
+        if (fullName.trim()) {
+          await updateProfile(cred.user, { displayName: fullName.trim() });
+        }
+        setAuthProvider('password');
+        setFirebaseUser(auth.currentUser || cred.user);
+        setAuthUserVersion((v) => v + 1);
+      } catch (err) {
+        setGoogleOtpChecking(false);
+        throw err;
       }
-      setGoogleOtpRequired(false);
-      setGoogleOtpChecking(false);
-      setFirebaseUser(auth.currentUser || cred.user);
-      setAuthUserVersion((v) => v + 1);
     },
     []
   );
@@ -606,7 +638,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     async (purpose: 'signin' | 'signup' = 'signin') => {
       const activeUser = auth.currentUser;
       if (!activeUser) {
-        throw new Error('Sign in with Google first.');
+        throw new Error('Sign in first to request a verification code.');
       }
       const idToken = await activeUser.getIdToken();
       const deviceId = getOrCreateTrustedDeviceId();
@@ -627,7 +659,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const verifyGoogleOtp = useCallback(async (code: string) => {
     const activeUser = auth.currentUser;
     if (!activeUser) {
-      throw new Error('Sign in with Google first.');
+      throw new Error('Sign in first to verify your code.');
     }
     const idToken = await activeUser.getIdToken();
     const deviceId = getOrCreateTrustedDeviceId();
@@ -645,6 +677,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const recheckGoogleOtpStatus = useCallback(async () => {
+    evaluatedPasswordOtpKeyRef.current = null;
+    setPasswordOtpTrigger((v) => v + 1);
     await evaluateGoogleOtpStatus(auth.currentUser);
   }, [evaluateGoogleOtpStatus]);
 
@@ -673,6 +707,107 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     () => (firebaseUser?.email || '').toLowerCase() === BOOTSTRAP_EMAIL,
     [firebaseUser]
   );
+
+  // Enforce Email OTP on Email/Password owner sign-up & owner/admin sign-in; staff created by admin/owner sign in straight.
+  useEffect(() => {
+    if (!authReady || !firebaseUser || authProvider !== 'password') return;
+    if (loadingProfile || loadingRole) return;
+
+    let accountKind: 'owner_admin' | 'signup' | 'staff';
+    if (isBootstrapEmail || (organization && organization.ownerUid === firebaseUser.uid)) {
+      accountKind = 'owner_admin';
+    } else if (userProfile) {
+      if (userProfile.createdByAdmin === true) {
+        accountKind = 'staff';
+      } else if (
+        userRole?.scope === 'organization' ||
+        userProfile.roleId.endsWith('_role_super_admin')
+      ) {
+        accountKind = 'owner_admin';
+      } else {
+        accountKind = 'staff';
+      }
+    } else if (pendingInvitation) {
+      accountKind = 'staff';
+    } else {
+      accountKind = 'signup';
+    }
+
+    const evalKey = `${firebaseUser.uid}|${accountKind}|${passwordOtpTrigger}`;
+    if (evaluatedPasswordOtpKeyRef.current === evalKey) {
+      setGoogleOtpChecking(false);
+      return;
+    }
+    evaluatedPasswordOtpKeyRef.current = evalKey;
+
+    if (accountKind === 'staff') {
+      setGoogleOtpRequired(false);
+      setGoogleOtpChecking(false);
+      return;
+    }
+
+    let cancelled = false;
+    setGoogleOtpChecking(true);
+
+    const runCheck = async () => {
+      try {
+        const storedTrust = getStoredTrustProof(firebaseUser.uid);
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          if (!cancelled) {
+            setGoogleOtpRequired(false);
+            setGoogleOtpTrustedUntil(storedTrust?.expiresAtMs ?? null);
+          }
+          return;
+        }
+        const idToken = await firebaseUser.getIdToken();
+        const deviceId = getOrCreateTrustedDeviceId();
+        const status = await checkGoogleOtpStatus(
+          idToken,
+          deviceId,
+          storedTrust?.trustProof,
+          accountKind
+        );
+        if (cancelled) return;
+        setGoogleOtpEmailConfigured(status.emailConfigured);
+        setGoogleOtpMaskedEmail(status.maskedEmail || firebaseUser.email || '');
+        setGoogleOtpTrustedUntil(status.trustedUntil);
+        setGoogleOtpRequired(Boolean(status.otpRequired));
+      } catch {
+        if (cancelled) return;
+        const storedTrust = getStoredTrustProof(firebaseUser.uid);
+        if (storedTrust) {
+          setGoogleOtpRequired(false);
+          setGoogleOtpTrustedUntil(storedTrust.expiresAtMs);
+        } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setGoogleOtpRequired(false);
+        } else {
+          setGoogleOtpRequired(true);
+          setGoogleOtpMaskedEmail(firebaseUser.email || '');
+        }
+      } finally {
+        if (!cancelled) {
+          setGoogleOtpChecking(false);
+        }
+      }
+    };
+
+    void runCheck();
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    authReady,
+    firebaseUser,
+    authProvider,
+    loadingProfile,
+    loadingRole,
+    isBootstrapEmail,
+    organization,
+    userProfile,
+    userRole,
+    pendingInvitation,
+    passwordOtpTrigger,
+  ]);
 
   const hasExistingRegistration = useMemo(
     () => Boolean(userProfile || hasExistingOrgOrMembership),
@@ -707,6 +842,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signUpWithEmail,
       requestPasswordReset,
       acceptPendingInvitation,
+      authProvider,
       googleOtpChecking,
       googleOtpRequired,
       googleOtpEmailConfigured,
@@ -747,6 +883,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       signUpWithEmail,
       requestPasswordReset,
       acceptPendingInvitation,
+      authProvider,
       googleOtpChecking,
       googleOtpRequired,
       googleOtpEmailConfigured,

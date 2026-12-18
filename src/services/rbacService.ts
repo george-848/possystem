@@ -222,6 +222,7 @@ export async function claimInvitationForCurrentUser(
           grantedPermissions: [],
           deniedPermissions: [],
           accountStatus: 'active',
+          createdByAdmin: true,
           invitationId: invitation.invitationId,
           lastLogin: serverTimestamp(),
           createdAt: serverTimestamp(),
@@ -328,6 +329,7 @@ export async function createStaffUserManually(
             grantedPermissions: [],
             deniedPermissions: [],
             accountStatus: status,
+            createdByAdmin: true,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
           })

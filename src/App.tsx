@@ -235,7 +235,7 @@ function AppRoutes() {
         <Routes>
           <Route path="/shop/:orgId" element={<PublicShopPage />} />
           <Route path="/login" element={<LoginPage />} />
-          {!firebaseUser && <Route path="/forgot-password" element={<ForgotPasswordPage />} />}
+          <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="*" element={<RedirectToLoginWithSearch />} />
         </Routes>
       </Suspense>
@@ -266,6 +266,7 @@ function AppRoutes() {
     <Suspense fallback={<WorkspacePrepScreen title="Preparing your workspace" subtitle="Finalizing layout..." />}>
       <Routes>
         <Route path="/shop/:orgId" element={<PublicShopPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route
           path="/setup"
           element={

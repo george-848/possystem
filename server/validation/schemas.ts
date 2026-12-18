@@ -356,6 +356,7 @@ const DEVICE_ID_REGEX = /^[a-zA-Z0-9_.\-]{8,128}$/;
 export const GoogleOtpStatusSchema = z.object({
   deviceId: z.string().trim().regex(DEVICE_ID_REGEX, 'Invalid device identifier.'),
   trustProof: z.string().trim().max(1024).optional(),
+  accountKind: z.enum(['owner_admin', 'signup', 'staff']).optional(),
 });
 
 export const GoogleOtpSendSchema = z.object({

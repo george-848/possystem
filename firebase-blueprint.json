@@ -71,6 +71,7 @@
         "grantedPermissions": { "type": "array" },
         "deniedPermissions": { "type": "array" },
         "accountStatus": { "type": "string", "enum": ["active", "suspended", "invited"] },
+        "createdByAdmin": { "type": "boolean" },
         "lastLogin": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }

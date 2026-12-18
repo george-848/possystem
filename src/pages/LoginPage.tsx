@@ -56,6 +56,7 @@ export function LoginPage() {
     pendingInvitation,
     hasExistingRegistration,
     acceptPendingInvitation,
+    authProvider,
     googleOtpChecking,
     googleOtpRequired,
     googleOtpEmailConfigured,
@@ -240,8 +241,8 @@ export function LoginPage() {
         await signUpWithEmail(email, password, fullName);
         notify(
           'success',
-          'Account Created',
-          'Your owner account is ready. Configure your business workspace below.'
+          'Verify Your Email',
+          'Owner account created. Enter the 6-digit verification code sent to your email to continue setup.'
         );
       } else {
         await signInWithEmail(email, password);
@@ -285,8 +286,10 @@ export function LoginPage() {
       await verifyGoogleOtp(otpCode);
       notify(
         'success',
-        'Device Verified',
-        'Google authentication verified. This device will be remembered for 3 days.'
+        authProvider === 'password' ? 'Account Verified' : 'Device Verified',
+        authProvider === 'password'
+          ? 'Email verification complete. This device will be remembered for 3 days.'
+          : 'Google authentication verified. This device will be remembered for 3 days.'
       );
     } catch (err) {
       const message = formatAuthErrorMessage(
@@ -302,9 +305,13 @@ export function LoginPage() {
 
   const panelTitle = firebaseUser
     ? googleOtpRequired
-      ? authIntent === 'register'
-        ? 'Verify Google Registration'
-        : 'Verify Your Google Sign-In'
+      ? authProvider === 'password'
+        ? authIntent === 'register'
+          ? 'Verify Owner Registration'
+          : 'Verify Admin / Owner Sign-In'
+        : authIntent === 'register'
+          ? 'Verify Google Registration'
+          : 'Verify Your Google Sign-In'
       : pendingInvitation
         ? 'Activate Staff Workspace'
         : userProfile?.accountStatus === 'suspended'
@@ -470,8 +477,12 @@ export function LoginPage() {
                       {otpSentAtLeastOnce ? 'Check your email inbox' : 'Two-step email verification'}
                     </p>
                     <p className="text-xs text-[#475569] dark:text-slate-300 mt-1 leading-relaxed">
-                      We require a one-time email code when signing in with Google from an untrusted
-                      device. After verification, this device is remembered for{' '}
+                      {authProvider === 'password'
+                        ? authIntent === 'register'
+                          ? 'We require a one-time email verification code when registering a new business owner account from an untrusted browser.'
+                          : 'We require a one-time email verification code when signing in as an admin or business owner from an untrusted browser.'
+                        : 'We require a one-time email code when signing in with Google from an untrusted device.'}{' '}
+                      After verification, this device is remembered for{' '}
                       <strong className="text-[#172033] dark:text-white">3 days</strong>.
                     </p>
                   </div>
