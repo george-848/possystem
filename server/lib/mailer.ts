@@ -77,18 +77,25 @@ export function isEmailProviderConfigured(): boolean {
   return isSmtpConfigured() || isResendConfigured();
 }
 
+function extractEmailDomain(address: string): string {
+  const match = address.match(/@([^>\s]+)>?\s*$/);
+  return match?.[1]?.toLowerCase() || 'gmail.com';
+}
+
 function getOrCreateSmtpTransporter(cfg: SmtpConfig): Transporter {
   const passFingerprint = crypto
     .createHash('sha256')
     .update(cfg.pass)
     .digest('hex')
     .slice(0, 12);
-  const key = `${cfg.host}:${cfg.port}:${cfg.secure}:${cfg.user}:${passFingerprint}`;
+  const senderDomain = extractEmailDomain(cfg.user);
+  const key = `${cfg.host}:${cfg.port}:${cfg.secure}:${cfg.user}:${senderDomain}:${passFingerprint}`;
   if (cachedTransporter && cachedTransportKey === key) {
     return cachedTransporter;
   }
 
   cachedTransporter = nodemailer.createTransport({
+    name: senderDomain,
     host: cfg.host,
     port: cfg.port,
     secure: cfg.secure,
@@ -109,16 +116,23 @@ export async function sendEmail(input: EmailSendInput): Promise<EmailSendResult>
   if (smtp) {
     try {
       const transporter = getOrCreateSmtpTransporter(smtp);
-      const fromHeader = input.fromName
-        ? `"${input.fromName.replace(/["\r\n]/g, '')}" <${smtp.user}>`
-        : smtp.fromAddress;
+      const displayName = (input.fromName || 'SkymaxPOS').replace(/["\r\n<>]/g, '').trim();
+      const fromHeader = displayName ? `"${displayName}" <${smtp.user}>` : smtp.user;
+      const senderDomain = extractEmailDomain(smtp.user);
 
       await transporter.sendMail({
         from: fromHeader,
+        sender: smtp.user,
+        replyTo: smtp.user,
         to: input.to,
         subject: input.subject,
         text: input.text,
         html: input.html,
+        messageId: `<${crypto.randomUUID()}@${senderDomain}>`,
+        headers: {
+          'Auto-Submitted': 'auto-generated',
+          'X-Auto-Response-Suppress': 'OOF, AutoReply',
+        },
       });
 
       return { emailed: true, provider: 'smtp' };
@@ -179,37 +193,40 @@ export function buildGoogleOtpEmail(params: {
   purpose: 'signin' | 'signup';
 }): { subject: string; html: string; text: string } {
   const actionLabel =
-    params.purpose === 'signup' ? 'Google Account Registration' : 'Google Sign-In Verification';
-  const subject = `${params.code} is your SkymaxPOS ${actionLabel} code`;
+    params.purpose === 'signup' ? 'account setup' : 'sign-in';
+  const subject = `Your SkymaxPOS verification code: ${params.code}`;
 
   const html = `
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:540px;margin:0 auto;padding:28px;background:#f8fafc;border-radius:12px;border:1px solid #e2e8f0;color:#0f172a;">
-      <div style="margin-bottom:20px;">
-        <span style="display:inline-block;background:#1e3a8a;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:5px 10px;border-radius:6px;text-transform:uppercase;">SkymaxPOS Security</span>
-      </div>
-      <h2 style="margin:0 0 10px;font-size:20px;color:#0f172a;">Verify your ${escapeHtml(actionLabel)}</h2>
-      <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#334155;">
-        Enter this 6-digit verification code for <strong>${escapeHtml(params.recipientEmail)}</strong> to finish signing in. This device will be remembered for 3 days after verification.
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;color:#1e293b;">
+      <p style="margin:0 0 12px;font-size:15px;font-weight:600;color:#0f172a;">SkymaxPOS Verification</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">
+        Hello,
       </p>
-      <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:18px 20px;text-align:center;margin:20px 0;">
-        <span style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#1d4ed8;">${escapeHtml(params.code)}</span>
-      </div>
-      <p style="margin:0 0 8px;font-size:13px;color:#475569;">
-        This code expires in <strong>${params.expiresInMinutes} minutes</strong> and can only be used once.
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">
+        Use the verification code below to complete your ${escapeHtml(actionLabel)} for <strong>${escapeHtml(params.recipientEmail)}</strong>.
       </p>
-      <p style="margin:0;font-size:12px;color:#64748b;">
-        If you did not try to sign in with Google, someone may have initiated a login attempt. You can safely ignore this message and review your Google account security.
+      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:16px;text-align:center;margin:18px 0;">
+        <span style="font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;font-size:30px;font-weight:700;letter-spacing:6px;color:#0f172a;">${escapeHtml(params.code)}</span>
+      </div>
+      <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#475569;">
+        This code expires in ${params.expiresInMinutes} minutes. Once verified, this browser is remembered for 3 days.
+      </p>
+      <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">
+        If you did not request this code, you can disregard this email.
       </p>
     </div>
   `;
 
   const text = [
-    `SkymaxPOS Security - ${actionLabel}`,
+    'SkymaxPOS Verification',
     '',
-    `Your 6-digit verification code for ${params.recipientEmail} is: ${params.code}`,
+    'Hello,',
+    `Use the verification code below to complete your ${actionLabel} for ${params.recipientEmail}:`,
     '',
-    `This code expires in ${params.expiresInMinutes} minutes and remembers your trusted device for 3 days.`,
-    'If you did not initiate this request, you can ignore this email.',
+    params.code,
+    '',
+    `This code expires in ${params.expiresInMinutes} minutes. Once verified, this browser is remembered for 3 days.`,
+    'If you did not request this code, you can disregard this email.',
   ].join('\n');
 
   return { subject, html, text };
@@ -220,25 +237,25 @@ export function buildPasswordResetOtpEmail(params: {
   code: string;
   expiresInMinutes: number;
 }): { subject: string; html: string; text: string } {
-  const subject = `${params.code} is your SkymaxPOS password reset code`;
+  const subject = `Your SkymaxPOS password reset code: ${params.code}`;
 
   const html = `
-    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:540px;margin:0 auto;padding:28px;background:#f8fafc;border-radius:12px;border:1px solid #e2e8f0;color:#0f172a;">
-      <div style="margin-bottom:20px;">
-        <span style="display:inline-block;background:#1e3a8a;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:0.06em;padding:5px 10px;border-radius:6px;text-transform:uppercase;">SkymaxPOS Password Reset</span>
-      </div>
-      <h2 style="margin:0 0 10px;font-size:20px;color:#0f172a;">Reset your account password</h2>
-      <p style="margin:0 0 18px;font-size:14px;line-height:1.55;color:#334155;">
-        Use the 6-digit verification code below to reset the password for <strong>${escapeHtml(params.recipientEmail)}</strong>.
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#ffffff;border:1px solid #e2e8f0;border-radius:10px;color:#1e293b;">
+      <p style="margin:0 0 12px;font-size:15px;font-weight:600;color:#0f172a;">SkymaxPOS Password Reset</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">
+        Hello,
       </p>
-      <div style="background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;padding:18px 20px;text-align:center;margin:20px 0;">
-        <span style="font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#1d4ed8;">${escapeHtml(params.code)}</span>
-      </div>
-      <p style="margin:0 0 8px;font-size:13px;color:#475569;">
-        This code expires in <strong>${params.expiresInMinutes} minutes</strong> and never share it with anyone.
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">
+        Use the verification code below to reset the password for <strong>${escapeHtml(params.recipientEmail)}</strong>.
       </p>
-      <p style="margin:0;font-size:12px;color:#64748b;">
-        If you did not request a password reset, you can safely ignore this message. Your password will remain unchanged.
+      <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:16px;text-align:center;margin:18px 0;">
+        <span style="font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;font-size:30px;font-weight:700;letter-spacing:6px;color:#0f172a;">${escapeHtml(params.code)}</span>
+      </div>
+      <p style="margin:0 0 8px;font-size:13px;line-height:1.5;color:#475569;">
+        This code expires in ${params.expiresInMinutes} minutes.
+      </p>
+      <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">
+        If you did not request a password reset, you can disregard this email and your password will stay unchanged.
       </p>
     </div>
   `;
@@ -246,10 +263,13 @@ export function buildPasswordResetOtpEmail(params: {
   const text = [
     'SkymaxPOS Password Reset',
     '',
-    `Your 6-digit password reset verification code for ${params.recipientEmail} is: ${params.code}`,
+    'Hello,',
+    `Use the verification code below to reset the password for ${params.recipientEmail}:`,
     '',
-    `This code expires in ${params.expiresInMinutes} minutes. Never share this code with anyone.`,
-    'If you did not request a password reset, ignore this message.',
+    params.code,
+    '',
+    `This code expires in ${params.expiresInMinutes} minutes.`,
+    'If you did not request a password reset, you can disregard this email and your password will stay unchanged.',
   ].join('\n');
 
   return { subject, html, text };

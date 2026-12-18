@@ -11,6 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { normalizeScannerInput } from '../lib/barcode';
 import {
@@ -26,12 +27,14 @@ import {
 import { formatMoney, fromMinorUnits, TAX_CATEGORY_LABELS, toMinorUnits } from '../lib/money';
 import { sanitizeImageSrc } from '../lib/url';
 import { createProduct, updateProduct } from '../services/catalogService';
+import { resolveEffectiveBranchLocation } from '../services/locationService';
 import type {
   Branch,
   BranchInventory,
   BundleComponent,
   BundleDeductionMode,
   Category,
+  InventoryLocation,
   ItemClassification,
   Organization,
   Product,
@@ -52,6 +55,7 @@ interface ProductFormModalProps {
   categories: Category[];
   products: Product[];
   branchInventory: BranchInventory[];
+  inventoryLocations?: InventoryLocation[];
   unitsOfMeasure: UnitOfMeasure[];
   editingProduct: Product | null;
   wholesalePlanEnabled: boolean;
@@ -94,11 +98,14 @@ export function ProductFormModal({
   categories,
   products,
   branchInventory,
+  inventoryLocations: propInventoryLocations,
   unitsOfMeasure,
   editingProduct,
   wholesalePlanEnabled,
   onSaved,
 }: ProductFormModalProps) {
+  const { inventoryLocations: ctxInventoryLocations } = useData();
+  const inventoryLocations = propInventoryLocations ?? ctxInventoryLocations;
   const { notify } = useToast();
   const sym = organization.currencySymbol || 'GH₵';
 
@@ -132,6 +139,8 @@ export function ProductFormModal({
   const [taxCategoryOverride, setTaxCategoryOverride] = useState(false);
   const [minimumStock, setMinimumStock] = useState('5');
   const [initialQty, setInitialQty] = useState('0');
+  const [initialBranchId, setInitialBranchId] = useState('');
+  const [initialLocationId, setInitialLocationId] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [imagePreviewError, setImagePreviewError] = useState(false);
   const [description, setDescription] = useState('');
@@ -302,6 +311,14 @@ export function ProductFormModal({
       const defaultBranchId =
         (branchFilter !== 'all' ? branchFilter : activeBranchId) || branches[0]?.branchId || '';
       setAvailableBranchIds(defaultBranchId ? [defaultBranchId] : []);
+      setInitialBranchId(defaultBranchId);
+      const resolvedDefaultLoc = defaultBranchId
+        ? resolveEffectiveBranchLocation({
+            branchId: defaultBranchId,
+            locations: inventoryLocations,
+          })
+        : null;
+      setInitialLocationId(resolvedDefaultLoc?.location?.locationId || '');
       setUnitRows([]);
       setBranchPriceStrs({});
       setIsBundle(false);
@@ -315,12 +332,52 @@ export function ProductFormModal({
     open,
     editingProduct,
     branchInventory,
+    inventoryLocations,
     stockBranchId,
     organization.defaultTaxCategory,
     branches,
     categories,
     branchFilter,
     activeBranchId,
+  ]);
+
+  const targetInitialBranchId = useMemo(() => {
+    if (initialBranchId && availableBranchIds.includes(initialBranchId)) {
+      return initialBranchId;
+    }
+    if (activeBranchId && availableBranchIds.includes(activeBranchId)) {
+      return activeBranchId;
+    }
+    return availableBranchIds[0] || '';
+  }, [initialBranchId, availableBranchIds, activeBranchId]);
+
+  const targetBranchActiveLocations = useMemo(
+    () =>
+      inventoryLocations.filter(
+        (l) => l.branchId === targetInitialBranchId && l.status === 'active'
+      ),
+    [inventoryLocations, targetInitialBranchId]
+  );
+
+  useEffect(() => {
+    if (!open || editingProduct || !targetInitialBranchId) return;
+    const stillValid = targetBranchActiveLocations.some(
+      (l) => l.locationId === initialLocationId
+    );
+    if (!stillValid) {
+      const resolved = resolveEffectiveBranchLocation({
+        branchId: targetInitialBranchId,
+        locations: inventoryLocations,
+      });
+      setInitialLocationId(resolved.location?.locationId || '');
+    }
+  }, [
+    open,
+    editingProduct,
+    targetInitialBranchId,
+    targetBranchActiveLocations,
+    initialLocationId,
+    inventoryLocations,
   ]);
 
   const applyClassificationDefaults = (nextType: ItemClassification) => {
@@ -654,9 +711,19 @@ export function ProductFormModal({
         );
         notify('success', 'Item Updated', `${name} saved with updated UOMs and pricing.`);
       } else {
-        const targetInitialBranchId = availableBranchIds.includes(activeBranchId)
-          ? activeBranchId
-          : availableBranchIds[0];
+        const selectedInitialLoc = targetBranchActiveLocations.find(
+          (l) => l.locationId === initialLocationId
+        );
+        if (trackInventory && targetBranchActiveLocations.length > 0 && !selectedInitialLoc) {
+          notify(
+            'error',
+            'Select Location',
+            'Select a warehouse or internal location for the new product.'
+          );
+          submitLockRef.current = false;
+          setSaving(false);
+          return;
+        }
         await createProduct(
           organization.organizationId,
           {
@@ -692,7 +759,9 @@ export function ProductFormModal({
             taxCategoryOverride,
             minimumStock: minStk,
             availableBranchIds,
-            initialBranchId: targetInitialBranchId,
+            initialBranchId: targetInitialBranchId || undefined,
+            initialLocationId: selectedInitialLoc?.locationId || undefined,
+            initialLocationName: selectedInitialLoc?.name || undefined,
             initialQuantity: safeInitialQty,
           },
           { existingProducts: products }
@@ -1039,25 +1108,71 @@ export function ProductFormModal({
                       />
                     </div>
                     {!editingProduct && (
-                      <div>
-                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                          Opening Stock ({baseUnit} @{' '}
-                          {branchNameMap.get(
-                            availableBranchIds.includes(activeBranchId)
-                              ? activeBranchId
-                              : availableBranchIds[0] || ''
-                          ) || 'Branch'}
-                          )
-                        </label>
-                        <input
-                          type="number"
-                          step={allowDecimalQty ? '0.0001' : '1'}
-                          min="0"
-                          value={initialQty}
-                          onChange={(e) => setInitialQty(e.target.value)}
-                          className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                        />
-                      </div>
+                      <>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                            Opening Stock ({baseUnit} @{' '}
+                            {branchNameMap.get(targetInitialBranchId) || 'Branch'})
+                          </label>
+                          <input
+                            type="number"
+                            step={allowDecimalQty ? '0.0001' : '1'}
+                            min="0"
+                            value={initialQty}
+                            onChange={(e) => setInitialQty(e.target.value)}
+                            className="w-full px-3 py-2 text-sm font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                          />
+                        </div>
+                        <div className={availableBranchIds.length > 1 ? 'sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-3' : 'sm:col-span-2'}>
+                          {availableBranchIds.length > 1 && (
+                            <div>
+                              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                                Initial Stock Branch *
+                              </label>
+                              <select
+                                value={targetInitialBranchId}
+                                onChange={(e) => {
+                                  const nextBrId = e.target.value;
+                                  setInitialBranchId(nextBrId);
+                                  const resolved = resolveEffectiveBranchLocation({
+                                    branchId: nextBrId,
+                                    locations: inventoryLocations,
+                                  });
+                                  setInitialLocationId(resolved.location?.locationId || '');
+                                }}
+                                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                              >
+                                {availableBranchIds.map((bid) => (
+                                  <option key={bid} value={bid}>
+                                    {branchNameMap.get(bid) || bid}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+                          <div>
+                            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                              Warehouse / Internal Location *
+                            </label>
+                            <select
+                              value={initialLocationId}
+                              onChange={(e) => setInitialLocationId(e.target.value)}
+                              className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                            >
+                              {targetBranchActiveLocations.length === 0 ? (
+                                <option value="">Default Branch Location</option>
+                              ) : (
+                                targetBranchActiveLocations.map((loc) => (
+                                  <option key={loc.locationId} value={loc.locationId}>
+                                    {loc.code} — {loc.name}
+                                    {loc.isDefault ? ' (Default)' : ''}
+                                  </option>
+                                ))
+                              )}
+                            </select>
+                          </div>
+                        </div>
+                      </>
                     )}
                   </>
                 )}

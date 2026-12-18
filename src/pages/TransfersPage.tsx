@@ -608,7 +608,7 @@ export default function TransfersPage() {
     dstBrId: string
   ) => {
     const srcLocs = activeInventoryLocations.filter((l) => l.branchId === srcBrId);
-    const firstSrc = srcLocs[0];
+    const firstSrc = srcLocs.find((l) => l.isDefault) || srcLocs[0];
     setSourceLocationId(firstSrc?.locationId || '');
     setSourceLocation(
       firstSrc?.name || getBranchStorageLocations(branchesById.get(srcBrId))[0] || 'Main Warehouse'
@@ -620,7 +620,7 @@ export default function TransfersPage() {
       setDestinationLocation(firstDst?.name || '');
     } else {
       const dstLocs = activeInventoryLocations.filter((l) => l.branchId === dstBrId);
-      const firstDst = dstLocs[0] || null;
+      const firstDst = dstLocs.find((l) => l.isDefault) || dstLocs[0] || null;
       setDestinationLocationId(firstDst?.locationId || '');
       setDestinationLocation(
         firstDst?.name ||
@@ -703,7 +703,10 @@ export default function TransfersPage() {
     );
   };
 
-  const handleCreateTransfer = async (submitForApproval: boolean) => {
+  const handleCreateTransfer = async (
+    submitForApproval: boolean,
+    completeImmediately = false
+  ) => {
     if (!organization) return;
     const effectiveDestBranch =
       transferType === 'intra_branch' ? sourceBranchId : destinationBranchId;
@@ -725,6 +728,7 @@ export default function TransfersPage() {
       return;
     }
 
+    const isDirectIntra = transferType === 'intra_branch' && completeImmediately;
     setSubmitting(true);
     try {
       await createStockTransfer({
@@ -738,13 +742,16 @@ export default function TransfersPage() {
         destinationLocationCode: dstLocObj?.code,
         sourceLocation: srcLocObj?.name || sourceLocation.trim() || undefined,
         destinationLocation: dstLocObj?.name || destinationLocation.trim() || undefined,
-        dispatchCarrier: dispatchCarrier.trim() || undefined,
+        dispatchCarrier: isDirectIntra ? undefined : dispatchCarrier.trim() || undefined,
         transferDate: transferDate || undefined,
-        expectedArrivalDate: expectedArrivalDate || undefined,
-        estimatedArrival: estimatedArrival.trim() || expectedArrivalDate || undefined,
+        expectedArrivalDate: isDirectIntra ? undefined : expectedArrivalDate || undefined,
+        estimatedArrival: isDirectIntra
+          ? undefined
+          : estimatedArrival.trim() || expectedArrivalDate || undefined,
         notes: notes.trim() || undefined,
         idempotencyKey: idempotencyKey || undefined,
         submitForApproval,
+        completeImmediately: isDirectIntra,
         items: lines.map((line) => {
           const invBin = inventoryRecordMap.get(
             `${sourceBranchId}_${line.productId}`
@@ -765,10 +772,16 @@ export default function TransfersPage() {
       });
       notify(
         'success',
-        submitForApproval ? 'Transfer Submitted' : 'Transfer Draft Saved',
-        transferType === 'intra_branch'
-          ? 'Internal location transfer recorded.'
-          : 'Inter-branch stock transfer recorded.'
+        isDirectIntra
+          ? 'Internal Transfer Completed'
+          : submitForApproval
+            ? 'Transfer Submitted'
+            : 'Transfer Draft Saved',
+        isDirectIntra
+          ? `Stock moved directly from ${srcLocObj?.name || 'source'} to ${dstLocObj?.name || 'destination'}.`
+          : transferType === 'intra_branch'
+            ? 'Internal location transfer recorded.'
+            : 'Inter-branch stock transfer recorded.'
       );
       setCreateOpen(false);
     } catch (err) {
@@ -909,7 +922,7 @@ export default function TransfersPage() {
 
   const handleTransition = async (
     trf: StockTransfer,
-    action: 'submit' | 'approve' | 'reject' | 'cancel',
+    action: 'submit' | 'approve' | 'reject' | 'cancel' | 'complete_intra',
     rejectionReasonText?: string
   ) => {
     if (!organization) return;
@@ -926,7 +939,13 @@ export default function TransfersPage() {
         action,
         rejectionReason: rejectionReasonText?.trim() || undefined,
       });
-      notify('success', 'Transfer Updated', `${trf.transferNumber} action: ${action}`);
+      notify(
+        'success',
+        action === 'complete_intra' ? 'Internal Transfer Completed' : 'Transfer Updated',
+        action === 'complete_intra'
+          ? `${trf.transferNumber} completed and stock moved directly between locations.`
+          : `${trf.transferNumber} action: ${action}`
+      );
       setActiveTransfer(null);
       setRejectModalTransfer(null);
     } catch (err) {
@@ -1696,20 +1715,39 @@ export default function TransfersPage() {
                         </td>
 
                         <td className="py-3 px-4 max-w-[240px]">
-                          <p className="text-xs font-medium text-slate-800 dark:text-slate-200 flex items-start gap-1">
-                            <MapPin className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
-                            <span>{route.transitCheckpoint}</span>
-                          </p>
-                          {(trf.dispatchCarrier || trf.expectedArrivalDate || trf.estimatedArrival) && (
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
-                              {trf.dispatchCarrier ? `Carrier: ${trf.dispatchCarrier}` : ''}
-                              {trf.dispatchCarrier && (trf.expectedArrivalDate || trf.estimatedArrival)
-                                ? ' · '
-                                : ''}
-                              {trf.expectedArrivalDate || trf.estimatedArrival
-                                ? `ETA: ${trf.expectedArrivalDate || trf.estimatedArrival}`
-                                : ''}
-                            </p>
+                          {tType === 'intra_branch' &&
+                          !['dispatched', 'in_transit', 'partially_received'].includes(trf.status) ? (
+                            <div>
+                              <p className="text-xs font-medium text-teal-700 dark:text-teal-300 flex items-center gap-1">
+                                <Warehouse className="w-3.5 h-3.5 shrink-0" />
+                                <span>
+                                  {trf.status === 'completed' || trf.status === 'received'
+                                    ? 'Direct internal move'
+                                    : 'Direct move · No transit required'}
+                                </span>
+                              </p>
+                            </div>
+                          ) : (
+                            <>
+                              <p className="text-xs font-medium text-slate-800 dark:text-slate-200 flex items-start gap-1">
+                                <MapPin className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
+                                <span>{route.transitCheckpoint}</span>
+                              </p>
+                              {(trf.dispatchCarrier ||
+                                trf.expectedArrivalDate ||
+                                trf.estimatedArrival) && (
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
+                                  {trf.dispatchCarrier ? `Carrier: ${trf.dispatchCarrier}` : ''}
+                                  {trf.dispatchCarrier &&
+                                  (trf.expectedArrivalDate || trf.estimatedArrival)
+                                    ? ' · '
+                                    : ''}
+                                  {trf.expectedArrivalDate || trf.estimatedArrival
+                                    ? `ETA: ${trf.expectedArrivalDate || trf.estimatedArrival}`
+                                    : ''}
+                                </p>
+                              )}
+                            </>
                           )}
                         </td>
 
@@ -1757,7 +1795,26 @@ export default function TransfersPage() {
                             >
                               <Printer className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                             </button>
-                            {trf.status === 'draft' && canTransfer && (
+                            {tType === 'intra_branch' &&
+                              (trf.status === 'draft' ||
+                                trf.status === 'pending_approval' ||
+                                trf.status === 'approved') &&
+                              canTransfer &&
+                              canAccessBranch(trf.sourceBranchId) && (
+                                <button
+                                  type="button"
+                                  disabled={submitting}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    void handleTransition(trf, 'complete_intra');
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 whitespace-nowrap"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  Complete Transfer
+                                </button>
+                              )}
+                            {tType !== 'intra_branch' && trf.status === 'draft' && canTransfer && (
                               <button
                                 type="button"
                                 disabled={submitting}
@@ -1770,7 +1827,7 @@ export default function TransfersPage() {
                                 Submit
                               </button>
                             )}
-                            {trf.status === 'pending_approval' && canApprove && (
+                            {tType !== 'intra_branch' && trf.status === 'pending_approval' && canApprove && (
                               <>
                                 <button
                                   type="button"
@@ -1799,7 +1856,8 @@ export default function TransfersPage() {
                                 </button>
                               </>
                             )}
-                            {trf.status === 'approved' &&
+                            {tType !== 'intra_branch' &&
+                              trf.status === 'approved' &&
                               canTransfer &&
                               canAccessBranch(trf.sourceBranchId) && (
                                 <button
@@ -1820,19 +1878,21 @@ export default function TransfersPage() {
                               trf.status === 'partially_received') &&
                               canTransfer && (
                                 <>
-                                  <button
-                                    type="button"
-                                    disabled={submitting}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openLocationModal(trf, 'update_location');
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-sky-200 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-xs font-semibold whitespace-nowrap"
-                                    title="Update live transit checkpoint & carrier"
-                                  >
-                                    <Navigation className="w-3 h-3 text-sky-600 dark:text-sky-400 enterprise-swing" />
-                                    Track
-                                  </button>
+                                  {tType !== 'intra_branch' && (
+                                    <button
+                                      type="button"
+                                      disabled={submitting}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        openLocationModal(trf, 'update_location');
+                                      }}
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-sky-200 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-xs font-semibold whitespace-nowrap"
+                                      title="Update live transit checkpoint & carrier"
+                                    >
+                                      <Navigation className="w-3 h-3 text-sky-600 dark:text-sky-400 enterprise-swing" />
+                                      Track
+                                    </button>
+                                  )}
                                   {canAccessBranch(trf.destinationBranchId) && (
                                     <button
                                       type="button"
@@ -1913,7 +1973,7 @@ export default function TransfersPage() {
                   Intra-Branch (Internal Location Transfer)
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                  Same branch &mdash; e.g., Main Warehouse &rarr; Retail Store or Cold Room.
+                  Same branch &mdash; moves stock directly without transit or carrier tracking.
                 </p>
               </button>
 
@@ -2054,7 +2114,11 @@ export default function TransfersPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+            <div
+              className={`grid grid-cols-1 gap-3 mb-4 ${
+                transferType === 'intra_branch' ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'
+              }`}
+            >
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Transfer Date
@@ -2066,30 +2130,34 @@ export default function TransfersPage() {
                   className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Expected Arrival Date
-                </label>
-                <input
-                  type="date"
-                  value={expectedArrivalDate}
-                  onChange={(e) => setExpectedArrivalDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Carrier / Handler
-                </label>
-                <input
-                  type="text"
-                  maxLength={120}
-                  value={dispatchCarrier}
-                  onChange={(e) => setDispatchCarrier(e.target.value)}
-                  placeholder="e.g., Forklift / Van #2"
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
+              {transferType !== 'intra_branch' && (
+                <>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Expected Arrival Date
+                    </label>
+                    <input
+                      type="date"
+                      value={expectedArrivalDate}
+                      onChange={(e) => setExpectedArrivalDate(e.target.value)}
+                      className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Carrier / Handler
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={120}
+                      value={dispatchCarrier}
+                      onChange={(e) => setDispatchCarrier(e.target.value)}
+                      placeholder="e.g., Forklift / Van #2"
+                      className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
+                </>
+              )}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   Notes / Reason *
@@ -2335,19 +2403,31 @@ export default function TransfersPage() {
               <button
                 type="button"
                 disabled={submitting || !clientValidation.valid}
-                onClick={() => void handleCreateTransfer(false)}
+                onClick={() => void handleCreateTransfer(false, false)}
                 className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-100 disabled:opacity-50"
               >
                 Save Draft
               </button>
-              <button
-                type="button"
-                disabled={submitting || !clientValidation.valid}
-                onClick={() => void handleCreateTransfer(true)}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
-              >
-                Submit for Approval
-              </button>
+              {transferType === 'intra_branch' ? (
+                <button
+                  type="button"
+                  disabled={submitting || !clientValidation.valid}
+                  onClick={() => void handleCreateTransfer(false, true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  {submitting ? 'Moving Stock...' : 'Complete Internal Transfer'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={submitting || !clientValidation.valid}
+                  onClick={() => void handleCreateTransfer(true, false)}
+                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
+                >
+                  Submit for Approval
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -2719,46 +2799,75 @@ export default function TransfersPage() {
               </div>
             </div>
 
-            {/* 3-Stage Location Route Banner */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 text-xs">
-              <div>
-                <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                  1. Origin Location
-                </p>
-                <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
-                  {resolveSourceLocationLabel(activeTransfer)}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {activeRouteSummary.originBranchLabel}
-                </p>
+            {/* Route Banner */}
+            {resolveTransferType(activeTransfer) === 'intra_branch' &&
+            !['dispatched', 'in_transit', 'partially_received'].includes(activeTransfer.status) ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 text-xs">
+                <div>
+                  <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                    1. Origin Location
+                  </p>
+                  <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
+                    {resolveSourceLocationLabel(activeTransfer)}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {activeRouteSummary.originBranchLabel}
+                  </p>
+                </div>
+                <div className="md:border-l border-[#E2E8F0] dark:border-slate-800 md:pl-3">
+                  <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
+                    <ArrowRight className="w-3 h-3" />
+                    2. Destination Location (Direct Internal Move)
+                  </p>
+                  <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
+                    {resolveDestinationLocationLabel(activeTransfer)}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {activeRouteSummary.destinationBranchLabel}
+                  </p>
+                </div>
               </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 text-xs">
+                <div>
+                  <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                    1. Origin Location
+                  </p>
+                  <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
+                    {resolveSourceLocationLabel(activeTransfer)}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {activeRouteSummary.originBranchLabel}
+                  </p>
+                </div>
 
-              <div className="md:border-l md:border-r border-[#E2E8F0] dark:border-slate-800 md:px-3">
-                <p className="text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 flex items-center gap-1">
-                  <ArrowRight className="w-3 h-3" />
-                  2. Transit Checkpoint
-                </p>
-                <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
-                  {activeRouteSummary.transitCheckpoint}
-                </p>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-mono">
-                  Carrier: {activeRouteSummary.carrier} · ETA:{' '}
-                  {activeTransfer.expectedArrivalDate || activeRouteSummary.eta}
-                </p>
-              </div>
+                <div className="md:border-l md:border-r border-[#E2E8F0] dark:border-slate-800 md:px-3">
+                  <p className="text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 flex items-center gap-1">
+                    <ArrowRight className="w-3 h-3" />
+                    2. Transit Checkpoint
+                  </p>
+                  <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
+                    {activeRouteSummary.transitCheckpoint}
+                  </p>
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-mono">
+                    Carrier: {activeRouteSummary.carrier} · ETA:{' '}
+                    {activeTransfer.expectedArrivalDate || activeRouteSummary.eta}
+                  </p>
+                </div>
 
-              <div>
-                <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                  3. Destination Location
-                </p>
-                <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
-                  {resolveDestinationLocationLabel(activeTransfer)}
-                </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {activeRouteSummary.destinationBranchLabel}
-                </p>
+                <div>
+                  <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                    3. Destination Location
+                  </p>
+                  <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
+                    {resolveDestinationLocationLabel(activeTransfer)}
+                  </p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    {activeRouteSummary.destinationBranchLabel}
+                  </p>
+                </div>
               </div>
-            </div>
+            )}
 
             <form onSubmit={(e) => void handleConfirmReceive(e)}>
               {receiveMode && (
@@ -3012,10 +3121,27 @@ export default function TransfersPage() {
                       Cancel Transfer
                     </button>
                   )}
+                {(activeTransfer.status === 'draft' ||
+                  activeTransfer.status === 'pending_approval' ||
+                  activeTransfer.status === 'approved') &&
+                  resolveTransferType(activeTransfer) === 'intra_branch' &&
+                  canTransfer &&
+                  canAccessBranch(activeTransfer.sourceBranchId) && (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleTransition(activeTransfer, 'complete_intra')}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors"
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      {submitting ? 'Completing...' : 'Complete Internal Transfer'}
+                    </button>
+                  )}
                 {(activeTransfer.status === 'dispatched' ||
                   activeTransfer.status === 'in_transit' ||
                   activeTransfer.status === 'partially_received') &&
                   !receiveMode &&
+                  resolveTransferType(activeTransfer) !== 'intra_branch' &&
                   canTransfer && (
                     <button
                       type="button"

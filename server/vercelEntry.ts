@@ -263,8 +263,8 @@ function createLightweightVercelApiApp(): Express {
     res.json({
       requestId: req.requestId,
       architecture: {
-        database: 'Cloud Firestore (Multi-Tenant SaaS Isolation + Hardened firestore.rules)',
-        authentication: 'Firebase Authentication (Verified identity tokens + Express RBAC/Tenant Middleware)',
+        database: 'Managed Cloud Database (Multi-Tenant Isolation + Security Rules)',
+        authentication: 'Managed Identity Authentication (Verified tokens + RBAC Middleware)',
         monetaryModel: 'Integer minor currency units (GHS / GH₵ pesewas)',
       },
     });
@@ -275,7 +275,7 @@ function createLightweightVercelApiApp(): Express {
     (req: AuthenticatedRequest, res: Response) => {
       res.status(503).json({
         error:
-          'Server-side Firestore IAM access is not enabled on this deployment. Add GOOGLE_APPLICATION_CREDENTIALS to enable server enforcement.',
+          'Server-side database permissions are not enabled on this deployment yet.',
         code: 'admin_sdk_iam_required',
         requestId: req.requestId,
       });

@@ -70,7 +70,7 @@ export function requireTenantAccess(options?: {
       }
       res.status(503).json({
         error:
-          'Server-side Firestore IAM access is not enabled on this project yet. Grant roles/datastore.user to enable server enforcement.',
+          'Server-side database permissions are not enabled on this deployment yet.',
         code: 'admin_sdk_iam_required',
         requestId: req.requestId,
       });
@@ -127,7 +127,7 @@ export function requireTenantAccess(options?: {
         }
         res.status(503).json({
           error:
-            'Server-side Firestore IAM access is not enabled on this project yet. Grant roles/datastore.user to enable server enforcement.',
+            'Server-side database permissions are not enabled on this deployment yet.',
           code: 'admin_sdk_iam_required',
           requestId: req.requestId,
         });
@@ -292,7 +292,7 @@ export async function requirePlatformAdmin(
   } catch (err) {
     res.status(isAdminFirestorePermissionError(err) ? 503 : 403).json({
       error: isAdminFirestorePermissionError(err)
-        ? 'Platform Super Admin verification requires server Firestore IAM permissions.'
+        ? 'Platform Super Admin verification requires server database permissions.'
         : 'Unauthorized: Platform Super Admin access required.',
       code: isAdminFirestorePermissionError(err) ? 'admin_sdk_iam_required' : 'forbidden',
       requestId: req.requestId,

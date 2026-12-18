@@ -478,7 +478,7 @@ saasRouter.post(
     } catch (err) {
       if (isAdminFirestorePermissionError(err)) {
         res.status(503).json({
-          error: 'Server Firestore IAM permissions are required for server-side registration.',
+          error: 'Server database permissions are required for server-side registration.',
           code: 'admin_sdk_iam_required',
           requestId: req.requestId,
         });
@@ -512,7 +512,7 @@ saasRouter.get(
     } catch (err) {
       if (isAdminFirestorePermissionError(err)) {
         res.status(503).json({
-          error: 'Server entitlement evaluation requires Firestore IAM.',
+          error: 'Server entitlement evaluation requires server database permissions.',
           code: 'admin_sdk_iam_required',
           fallbackPlans: DEFAULT_SAAS_PLANS,
           requestId: req.requestId,

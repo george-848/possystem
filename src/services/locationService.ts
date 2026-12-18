@@ -728,6 +728,131 @@ export async function adjustLocationInventory(params: {
   }
 }
 
+export async function removeProductFromLocation(params: {
+  organizationId: string;
+  branchId: string;
+  locationId: string;
+  locationName?: string;
+  productId: string;
+  productName: string;
+  reason?: string;
+}): Promise<{ removedQuantity: number }> {
+  const currentUser = auth.currentUser;
+  if (!currentUser) throw new Error('Authentication required.');
+
+  const locInvId = getLocationInventoryDocId(params.locationId, params.productId);
+  const branchInvId = `${params.branchId}_${params.productId}`;
+  const path = `locationInventory/${locInvId}`;
+
+  try {
+    let removedQuantity = 0;
+    let resolvedLocName = params.locationName || params.locationId;
+
+    await runTransaction(db, async (tx) => {
+      const locRef = doc(db, 'inventoryLocations', params.locationId);
+      const locInvRef = doc(db, 'locationInventory', locInvId);
+      const brInvRef = doc(db, 'branchInventory', branchInvId);
+      const prodRef = doc(db, 'products', params.productId);
+
+      const [locSnap, locInvSnap, brInvSnap, prodSnap] = await Promise.all([
+        tx.get(locRef),
+        tx.get(locInvRef),
+        tx.get(brInvRef),
+        tx.get(prodRef),
+      ]);
+
+      if (!locSnap.exists()) throw new Error('Target inventory location was not found.');
+      const loc = locSnap.data() as InventoryLocation;
+      if (loc.organizationId !== params.organizationId || loc.branchId !== params.branchId) {
+        throw new Error('Location does not belong to the selected branch and organization.');
+      }
+      resolvedLocName = loc.name;
+
+      if (!locInvSnap.exists()) {
+        throw new Error('This product is already removed from the selected location.');
+      }
+      const locInv = locInvSnap.data() as LocationInventory;
+      const reservedQty = Math.max(0, roundStockQty(Number(locInv.reservedQuantity || 0)));
+      const inTransitQty = Math.max(0, roundStockQty(Number(locInv.inTransitQuantity || 0)));
+      if (reservedQty > 0 || inTransitQty > 0) {
+        throw new Error(
+          'Release reserved stock or complete in-transit transfers before removing this product from the location.'
+        );
+      }
+
+      const prevLocQty = roundStockQty(Number(locInv.quantityOnHand || 0));
+      removedQuantity = prevLocQty;
+
+      if (prevLocQty !== 0) {
+        if (brInvSnap.exists()) {
+          const prevBranchQty = roundStockQty(Number(brInvSnap.data().quantityAvailable || 0));
+          const newBranchQty = Math.max(0, roundStockQty(prevBranchQty - prevLocQty));
+          tx.update(brInvRef, {
+            quantityAvailable: newBranchQty,
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        const prodData = prodSnap.exists() ? (prodSnap.data() as Product) : null;
+        const movementId = makeId('mov');
+        tx.set(
+          doc(db, 'stockMovements', movementId),
+          cleanOptional({
+            movementId,
+            organizationId: params.organizationId,
+            branchId: params.branchId,
+            locationId: params.locationId,
+            locationName: loc.name,
+            productId: params.productId,
+            movementType: prevLocQty > 0 ? 'adjustment_reduce' : 'adjustment_add',
+            quantity: roundStockQty(-prevLocQty),
+            previousQuantity: prevLocQty,
+            newQuantity: 0,
+            baseUnit: prodData?.baseUnit || prodData?.unit || 'PCS',
+            unitCostMinor: Math.max(
+              0,
+              Math.round(Number(locInv.costPriceMinor ?? prodData?.costPriceMinor ?? 0))
+            ),
+            referenceType: 'location_adjustment',
+            referenceId: locInvId,
+            reason: `${loc.name}: ${params.reason?.trim() || 'Product removed from location'}`.slice(
+              0,
+              300
+            ),
+            status: 'posted',
+            performedBy: currentUser.uid,
+            createdAt: serverTimestamp(),
+          })
+        );
+      }
+
+      tx.delete(locInvRef);
+    });
+
+    void recordAuditLog({
+      organizationId: params.organizationId,
+      branchId: params.branchId,
+      action: 'location.remove_product',
+      resourceType: 'locationInventory',
+      resourceId: locInvId,
+      details: `Removed "${params.productName}" from ${resolvedLocName}${removedQuantity !== 0 ? ` (cleared ${removedQuantity} on hand)` : ''}`,
+    });
+
+    return { removedQuantity };
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('reserved') ||
+        error.message.includes('in-transit') ||
+        error.message.includes('already removed') ||
+        error.message.includes('Location'))
+    ) {
+      throw error;
+    }
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 export function resolveEffectiveBranchLocation(params: {
   branchId: string;
   preferredLocationId?: string;

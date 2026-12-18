@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  KeyRound,
   Lock,
   Mail,
   MailCheck,
@@ -20,8 +19,10 @@ import {
 import supermarketPosBackdrop from '../assets/images/supermarket_pos_warehouse_1796215878412.jpg';
 import { AuthWorkspaceBackdrop } from '../components/AuthWorkspaceBackdrop';
 import { CORP_EASE } from '../components/AnalyticsPrimitives';
+import { OtpCodeInput } from '../components/OtpCodeInput';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { extractAuthErrorCode, formatAuthErrorMessage } from '../lib/authErrors';
 import { OtpApiError } from '../lib/otpAuthClient';
 
 const AUTH_INTENT_STORAGE_KEY = 'pos_owner_auth_intent';
@@ -132,8 +133,10 @@ export function LoginPage() {
           setOtpSentAtLeastOnce(true);
           return;
         }
-        const message =
-          err instanceof Error ? err.message : 'Could not send email verification code.';
+        const message = formatAuthErrorMessage(
+          err,
+          'Could not send email verification code.'
+        );
         setOtpStatusError(message);
         if (!isAuto) {
           notify('error', 'Could Not Send Code', message);
@@ -160,7 +163,7 @@ export function LoginPage() {
 
     if (!googleOtpEmailConfigured) {
       setOtpStatusError(
-        'Gmail SMTP email delivery is not configured on the server yet. Set SMTP_USER and SMTP_PASS environment variables.'
+        'Email verification delivery is not configured on the server yet. Contact your administrator.'
       );
       return;
     }
@@ -197,22 +200,11 @@ export function LoginPage() {
     try {
       await signInWithGoogle();
     } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code)
-          : '';
+      const code = extractAuthErrorCode(err);
       if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
         return;
       }
-      let message =
-        err instanceof Error ? err.message : 'Unable to authenticate with Google.';
-      if (code === 'auth/popup-blocked') {
-        message = 'Allow popups in your browser for this site to continue with Google.';
-      } else if (code === 'auth/unauthorized-domain') {
-        message = 'This domain must be added to Authorized Domains in Firebase Authentication settings.';
-      } else if (code === 'auth/operation-not-allowed') {
-        message = 'Google Sign-In is not enabled yet in Firebase Console -> Authentication -> Sign-in method.';
-      }
+      const message = formatAuthErrorMessage(err, 'Unable to authenticate with Google.');
       notify(
         'error',
         intent === 'register' ? 'Google Registration Failed' : 'Google Sign-In Failed',
@@ -255,25 +247,10 @@ export function LoginPage() {
         await signInWithEmail(email, password);
       }
     } catch (err) {
-      const code =
-        typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown }).code)
-          : '';
-      let message =
-        err instanceof Error ? err.message : 'Check your credentials or use Google Sign-In.';
-      if (
-        code === 'auth/invalid-credential' ||
-        code === 'auth/wrong-password' ||
-        code === 'auth/user-not-found'
-      ) {
-        message = 'Invalid work email or password. Ask your administrator if you need a reset.';
-      } else if (code === 'auth/email-already-in-use') {
-        message = 'An account with this email already exists. Switch to Sign In above.';
-      } else if (code === 'auth/operation-not-allowed') {
-        message = 'Email/Password sign-in must be enabled in Firebase Console by the project admin.';
-      } else if (code === 'auth/too-many-requests') {
-        message = 'Too many failed attempts. Wait a few minutes or reset your password.';
-      }
+      const message = formatAuthErrorMessage(
+        err,
+        'Check your credentials or use Google Sign-In.'
+      );
       notify('error', intent === 'register' ? 'Registration Failed' : 'Sign-In Failed', message);
     } finally {
       setSubmitting(false);
@@ -289,7 +266,7 @@ export function LoginPage() {
       notify(
         'error',
         'Invitation Claim Failed',
-        err instanceof Error ? err.message : 'Unable to activate staff account.'
+        formatAuthErrorMessage(err, 'Unable to activate staff account.')
       );
     } finally {
       setSubmitting(false);
@@ -312,8 +289,10 @@ export function LoginPage() {
         'Google authentication verified. This device will be remembered for 3 days.'
       );
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Unable to verify verification code.';
+      const message = formatAuthErrorMessage(
+        err,
+        'Unable to verify verification code.'
+      );
       setOtpStatusError(message);
       notify('error', 'Verification Failed', message);
     } finally {
@@ -507,28 +486,30 @@ export function LoginPage() {
                   </div>
                 )}
 
-                <form onSubmit={(e) => void handleVerifyGoogleOtp(e)} className="space-y-3.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
-                      6-Digit Verification Code
-                    </label>
-                    <div className="relative">
-                      <KeyRound className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        autoComplete="one-time-code"
-                        maxLength={6}
-                        required
-                        autoFocus
-                        value={otpCode}
-                        onChange={(e) =>
-                          setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
-                        }
-                        placeholder="000000"
-                        className="w-full min-h-[46px] pl-10 pr-4 py-2 text-lg font-mono font-bold tracking-[0.35em] bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 placeholder:text-slate-400 placeholder:tracking-[0.25em] focus:outline-none focus:border-[#2563EB]"
-                      />
+                <form onSubmit={(e) => void handleVerifyGoogleOtp(e)} className="space-y-4">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label
+                        htmlFor="google-otp-0"
+                        className="block text-xs font-semibold text-slate-700 dark:text-slate-200"
+                      >
+                        6-Digit Verification Code
+                      </label>
+                      <span className="text-[11px] font-mono text-[#64748B] dark:text-slate-400">
+                        {otpCode.length}/6 digits
+                      </span>
                     </div>
+                    <OtpCodeInput
+                      value={otpCode}
+                      onChange={(val) => {
+                        setOtpCode(val);
+                        if (otpStatusError) setOtpStatusError('');
+                      }}
+                      autoFocus
+                      disabled={otpVerifying}
+                      hasError={Boolean(otpStatusError)}
+                      idPrefix="google-otp"
+                    />
                   </div>
 
                   <button

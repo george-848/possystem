@@ -146,7 +146,7 @@ function mapAuthProvisionError(error: unknown): Error {
 
   if (code === 'auth/operation-not-allowed') {
     return new Error(
-      `Email/Password sign-in is not enabled yet in Firebase Console for project "${firebaseConfig.projectId}". Enable Authentication -> Sign-in method -> Email/Password first.`
+      'Email/Password sign-in is currently disabled for this workspace. Contact your system administrator to enable it.'
     );
   }
   if (code === 'auth/email-already-in-use') {

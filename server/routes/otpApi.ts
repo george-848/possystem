@@ -169,7 +169,7 @@ otpRouter.post(
     if (!isEmailProviderConfigured()) {
       res.status(503).json({
         error:
-          'Gmail SMTP email delivery is not configured on the server yet. Set SMTP_USER and SMTP_PASS in environment variables.',
+          'Email verification delivery is not configured on the server yet. Contact your administrator.',
         code: 'email_provider_not_configured',
         requestId: req.requestId,
       });
@@ -205,7 +205,7 @@ otpRouter.post(
         subject: emailContent.subject,
         html: emailContent.html,
         text: emailContent.text,
-        fromName: 'SkymaxPOS Security',
+        fromName: 'SkymaxPOS',
       });
 
       if (!sendResult.emailed) {
@@ -313,7 +313,7 @@ otpRouter.post(
     if (!isEmailProviderConfigured()) {
       res.status(503).json({
         error:
-          'Gmail SMTP email delivery is not configured on the server yet. Set SMTP_USER and SMTP_PASS, or use the Firebase reset link option.',
+          'Email delivery is not configured on the server yet. Use the password reset link option below instead.',
         code: 'email_provider_not_configured',
         requestId: req.requestId,
       });
@@ -324,8 +324,8 @@ otpRouter.post(
     if (!adminAuth) {
       res.status(503).json({
         error:
-          'OTP password reset requires Firebase Auth Admin permissions on the server. Use the Firebase reset link option below instead.',
-        code: 'firebase_auth_admin_required',
+          'Instant OTP password reset is not enabled on this deployment. Use the password reset link option below instead.',
+        code: 'password_reset_admin_unavailable',
         requestId: req.requestId,
       });
       return;
@@ -356,8 +356,8 @@ otpRouter.post(
         if (isFirebaseAuthIamError(lookupErr)) {
           res.status(503).json({
             error:
-              'OTP password reset requires Firebase Auth Admin permissions on the server. Use the Firebase reset link option below instead.',
-            code: 'firebase_auth_admin_required',
+              'Instant OTP password reset is not enabled on this deployment. Use the password reset link option below instead.',
+            code: 'password_reset_admin_unavailable',
             requestId: req.requestId,
           });
           return;
@@ -392,7 +392,7 @@ otpRouter.post(
         subject: emailContent.subject,
         html: emailContent.html,
         text: emailContent.text,
-        fromName: 'SkymaxPOS Security',
+        fromName: 'SkymaxPOS',
       });
 
       if (!sendResult.emailed) {
@@ -440,8 +440,8 @@ otpRouter.post(
     if (!adminAuth) {
       res.status(503).json({
         error:
-          'OTP password reset requires Firebase Auth Admin permissions on the server. Use the Firebase reset link option instead.',
-        code: 'firebase_auth_admin_required',
+          'Instant OTP password reset is not enabled on this deployment. Use the password reset link option instead.',
+        code: 'password_reset_admin_unavailable',
         requestId: req.requestId,
       });
       return;
@@ -469,8 +469,8 @@ otpRouter.post(
         if (isFirebaseAuthIamError(lookupErr)) {
           res.status(503).json({
             error:
-              'OTP password reset requires Firebase Auth Admin permissions on the server. Use the Firebase reset link option instead.',
-            code: 'firebase_auth_admin_required',
+              'Instant OTP password reset is not enabled on this deployment. Use the password reset link option instead.',
+            code: 'password_reset_admin_unavailable',
             requestId: req.requestId,
           });
           return;
@@ -503,8 +503,8 @@ otpRouter.post(
         if (isFirebaseAuthIamError(updateErr)) {
           res.status(503).json({
             error:
-              'Password update requires Firebase Auth Admin permissions on the server. Use the Firebase reset link option instead.',
-            code: 'firebase_auth_admin_required',
+              'Direct password update is not enabled on this deployment. Use the password reset link option instead.',
+            code: 'password_reset_admin_unavailable',
             requestId: req.requestId,
           });
           return;

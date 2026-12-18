@@ -25,6 +25,7 @@ import type {
   BundleComponent,
   BundleDeductionMode,
   Category,
+  InventoryLocation,
   ItemClassification,
   ManufacturingBom,
   Product,
@@ -362,15 +363,42 @@ export async function createProduct(
       roundStockQty(Number.isFinite(input.initialQuantity) ? Number(input.initialQuantity) : 0)
     );
     if (canInitAtBranch && input.initialBranchId) {
-      const effectiveLocId = input.initialLocationId?.trim() || getDefaultLocationId(input.initialBranchId);
+      let effectiveLocId = input.initialLocationId?.trim() || '';
       let effectiveLocName = input.initialLocationName?.trim() || undefined;
       let locExists = false;
       try {
-        const locSnap = await getDoc(doc(db, 'inventoryLocations', effectiveLocId));
-        if (locSnap.exists()) {
-          locExists = true;
-          if (!effectiveLocName) {
-            effectiveLocName = String(locSnap.data()?.name || '');
+        if (effectiveLocId) {
+          const locSnap = await getDoc(doc(db, 'inventoryLocations', effectiveLocId));
+          if (locSnap.exists()) {
+            locExists = true;
+            if (!effectiveLocName) {
+              effectiveLocName = String(locSnap.data()?.name || '');
+            }
+          }
+        } else {
+          const locQuerySnap = await getDocs(
+            query(
+              collection(db, 'inventoryLocations'),
+              where('organizationId', '==', organizationId),
+              where('branchId', '==', input.initialBranchId)
+            )
+          );
+          const activeLocs = locQuerySnap.docs
+            .map((d) => d.data() as InventoryLocation)
+            .filter((l) => l.status === 'active');
+          const defaultLoc =
+            activeLocs.find((l) => l.isDefault) || activeLocs[0] || null;
+          if (defaultLoc) {
+            effectiveLocId = defaultLoc.locationId;
+            effectiveLocName = effectiveLocName || defaultLoc.name;
+            locExists = true;
+          } else {
+            effectiveLocId = getDefaultLocationId(input.initialBranchId);
+            const fallbackSnap = await getDoc(doc(db, 'inventoryLocations', effectiveLocId));
+            if (fallbackSnap.exists()) {
+              locExists = true;
+              effectiveLocName = effectiveLocName || String(fallbackSnap.data()?.name || '');
+            }
           }
         }
       } catch {

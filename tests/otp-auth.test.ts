@@ -282,6 +282,20 @@ async function runTests() {
     await new Promise<void>((resolve) => srv.close(() => resolve()));
   }
 
+  // 6. Auth error messages never expose Firebase or Firestore branding
+  const { formatAuthErrorMessage } = await import('../src/lib/authErrors.ts');
+  const mappedDomainErr = formatAuthErrorMessage(
+    { code: 'auth/unauthorized-domain', message: 'Firebase: Error (auth/unauthorized-domain).' },
+    'Fallback'
+  );
+  assert.equal(/firebase|firestore/i.test(mappedDomainErr), false);
+
+  const sanitizedUnknownErr = formatAuthErrorMessage(
+    new Error('Firebase: Custom failure in Firestore backend (auth/internal-error).'),
+    'Fallback'
+  );
+  assert.equal(/firebase|firestore/i.test(sanitizedUnknownErr), false);
+
   console.log('All OTP auth & 3-day trusted device tests passed.');
 }
 

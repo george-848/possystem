@@ -110,7 +110,7 @@ async function fetchGooglePublicCerts(): Promise<Record<string, string>> {
 
   const response = await fetch(GOOGLE_SECURE_TOKEN_CERTS_URL);
   if (!response.ok) {
-    throw new Error(`Failed to fetch Firebase public certificates (${response.status}).`);
+    throw new Error(`Failed to fetch authentication public certificates (${response.status}).`);
   }
 
   const cacheControl = response.headers.get('cache-control') || '';
@@ -134,13 +134,13 @@ async function verifyIdTokenWithPublicCerts(
 ): Promise<VerifiedFirebaseToken> {
   const parts = token.split('.');
   if (parts.length !== 3) {
-    throw new Error('Malformed Firebase ID token.');
+    throw new Error('Malformed authentication token.');
   }
 
   const [headerB64, payloadB64, signatureB64] = parts;
   const header = decodeBase64UrlJson<{ alg?: unknown; kid?: unknown }>(headerB64);
   if (header.alg !== 'RS256' || typeof header.kid !== 'string' || !header.kid) {
-    throw new Error('Invalid Firebase ID token header.');
+    throw new Error('Invalid authentication token header.');
   }
 
   let certs = await fetchGooglePublicCerts();
@@ -152,7 +152,7 @@ async function verifyIdTokenWithPublicCerts(
     certPem = certs[header.kid];
   }
   if (!certPem) {
-    throw new Error('Unknown Firebase ID token key ID.');
+    throw new Error('Unknown authentication token key ID.');
   }
 
   const verifier = crypto.createVerify('RSA-SHA256');
@@ -161,7 +161,7 @@ async function verifyIdTokenWithPublicCerts(
 
   const signatureValid = verifier.verify(certPem, Buffer.from(signatureB64, 'base64url'));
   if (!signatureValid) {
-    throw new Error('Invalid Firebase ID token signature.');
+    throw new Error('Invalid authentication token signature.');
   }
 
   const payload = decodeBase64UrlJson<{
@@ -178,22 +178,22 @@ async function verifyIdTokenWithPublicCerts(
 
   const nowSec = Math.floor(Date.now() / 1000);
   if (payload.aud !== projectId) {
-    throw new Error('Firebase ID token audience mismatch.');
+    throw new Error('Authentication token audience mismatch.');
   }
   if (payload.iss !== `https://securetoken.google.com/${projectId}`) {
-    throw new Error('Firebase ID token issuer mismatch.');
+    throw new Error('Authentication token issuer mismatch.');
   }
   if (typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 128) {
-    throw new Error('Invalid Firebase ID token subject.');
+    throw new Error('Invalid authentication token subject.');
   }
   if (typeof payload.exp !== 'number' || payload.exp <= nowSec) {
-    throw new Error('Expired Firebase ID token.');
+    throw new Error('Expired authentication token.');
   }
   if (typeof payload.iat !== 'number' || payload.iat > nowSec + 300) {
-    throw new Error('Invalid Firebase ID token issued-at timestamp.');
+    throw new Error('Invalid authentication token issued-at timestamp.');
   }
   if (typeof payload.auth_time === 'number' && payload.auth_time > nowSec + 300) {
-    throw new Error('Invalid Firebase ID token auth_time.');
+    throw new Error('Invalid authentication token auth_time.');
   }
 
   return {

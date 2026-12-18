@@ -37,6 +37,7 @@ import {
 } from '../lib/inventoryEngineMath';
 import { formatDateTime, formatMoney, getDateKey, toMinorUnits } from '../lib/money';
 import { recordPurchaseReturn } from '../services/inventoryEngine';
+import { resolveEffectiveBranchLocation } from '../services/locationService';
 import {
   createPurchaseOrder,
   createSupplier,
@@ -252,6 +253,12 @@ export default function PurchasesPage() {
     }
 
     setPoBranchId(targetBranch);
+    setPoLocationId(
+      resolveEffectiveBranchLocation({
+        branchId: targetBranch,
+        locations: inventoryLocations,
+      }).location?.locationId || ''
+    );
     setSupplierId(activeSuppliers[0]?.supplierId || '');
     setInvoiceNumber('');
     setPaymentTermsDays(30);
@@ -259,7 +266,8 @@ export default function PurchasesPage() {
     setShowQuickSupplier(activeSuppliers.length === 0 && canManageSuppliers);
     setQuickSupplierName('');
     setQuickSupplierPhone('');
-    setLines(nextLines);
+    const nextBranchLines = nextLines;
+    setLines(nextBranchLines);
     setCreateOpen(true);
 
     navigate(location.pathname, { replace: true, state: null });
@@ -274,15 +282,15 @@ export default function PurchasesPage() {
     authorizedBranches,
     activeSuppliers,
     canManageSuppliers,
+    inventoryLocations,
   ]);
 
   const resolveDefaultReceiveLocationId = (branchId: string) => {
-    const locs = inventoryLocations.filter((l) => l.branchId === branchId && l.status === 'active');
-    const preferred =
-      locs.find((l) => l.locationType === 'main_warehouse') ||
-      locs.find((l) => l.isDefault) ||
-      locs[0];
-    return preferred?.locationId || '';
+    const resolved = resolveEffectiveBranchLocation({
+      branchId,
+      locations: inventoryLocations,
+    });
+    return resolved.location?.locationId || '';
   };
 
   const openCreateModal = () => {
@@ -401,9 +409,20 @@ export default function PurchasesPage() {
       }
     }
 
+    const branchActiveLocs = inventoryLocations.filter(
+      (l) => l.branchId === poBranchId && l.status === 'active'
+    );
     const destLocObj = poLocationId
-      ? inventoryLocations.find((l) => l.locationId === poLocationId)
+      ? branchActiveLocs.find((l) => l.locationId === poLocationId)
       : undefined;
+    if (branchActiveLocs.length > 0 && !destLocObj) {
+      notify(
+        'error',
+        'Missing Receiving Location',
+        'Select which warehouse or internal location will receive this purchase order.'
+      );
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -461,7 +480,11 @@ export default function PurchasesPage() {
     if (!organization) return;
     setReceiveModalPo(po);
     setReceiveLocationId(
-      po.destinationLocationId || resolveDefaultReceiveLocationId(po.branchId)
+      resolveEffectiveBranchLocation({
+        branchId: po.branchId,
+        preferredLocationId: po.destinationLocationId,
+        locations: inventoryLocations,
+      }).location?.locationId || ''
     );
     setLandedCostStr('0.00');
     setLoadingReceiveItems(true);
@@ -1000,21 +1023,27 @@ export default function PurchasesPage() {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                    Receiving Warehouse / Location
+                    Receiving Warehouse / Location *
                   </label>
                   <select
                     value={poLocationId}
                     onChange={(e) => setPoLocationId(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
-                    <option value="">Default Branch Location</option>
-                    {inventoryLocations
-                      .filter((l) => l.branchId === poBranchId && l.status === 'active')
-                      .map((loc) => (
-                        <option key={loc.locationId} value={loc.locationId}>
-                          {loc.code} — {loc.name}
-                        </option>
-                      ))}
+                    {inventoryLocations.filter(
+                      (l) => l.branchId === poBranchId && l.status === 'active'
+                    ).length === 0 ? (
+                      <option value="">Default Branch Location</option>
+                    ) : (
+                      inventoryLocations
+                        .filter((l) => l.branchId === poBranchId && l.status === 'active')
+                        .map((loc) => (
+                          <option key={loc.locationId} value={loc.locationId}>
+                            {loc.code} — {loc.name}
+                            {loc.isDefault ? ' (Default)' : ''}
+                          </option>
+                        ))
+                    )}
                   </select>
                 </div>
                 <div>
@@ -1610,14 +1639,22 @@ export default function PurchasesPage() {
                       onChange={(e) => setReceiveLocationId(e.target.value)}
                       className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                     >
-                      <option value="">Default Branch Location</option>
-                      {inventoryLocations
-                        .filter((l) => l.branchId === receiveModalPo.branchId && l.status === 'active')
-                        .map((loc) => (
-                          <option key={loc.locationId} value={loc.locationId}>
-                            {loc.code} — {loc.name}
-                          </option>
-                        ))}
+                      {inventoryLocations.filter(
+                        (l) => l.branchId === receiveModalPo.branchId && l.status === 'active'
+                      ).length === 0 ? (
+                        <option value="">Default Branch Location</option>
+                      ) : (
+                        inventoryLocations
+                          .filter(
+                            (l) => l.branchId === receiveModalPo.branchId && l.status === 'active'
+                          )
+                          .map((loc) => (
+                            <option key={loc.locationId} value={loc.locationId}>
+                              {loc.code} — {loc.name}
+                              {loc.isDefault ? ' (Default)' : ''}
+                            </option>
+                          ))
+                      )}
                     </select>
                   </div>
                   <div>

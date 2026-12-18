@@ -79,7 +79,7 @@ export async function requireFirebaseAuth(
 ): Promise<void> {
   if (!resolvedFirebaseProjectId) {
     res.status(503).json({
-      error: 'Firebase authentication service is not configured.',
+      error: 'Authentication service is not configured.',
       requestId: req.requestId,
     });
     return;

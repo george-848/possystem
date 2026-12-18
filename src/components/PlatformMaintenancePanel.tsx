@@ -1235,7 +1235,7 @@ export default function PlatformMaintenancePanel({
                 Standardize Legacy Brand Names to SkymaxPOS
               </p>
               <p className="text-[11px] text-blue-800/80 dark:text-blue-300/80 mt-0.5">
-                Scans Firebase tenants, organizations, receipt settings, branches, storefronts, webhooks, and custom reports to rename any legacy SellerPro / SellarPro strings to SkymaxPOS.
+                Scans workspace tenants, organizations, receipt settings, branches, storefronts, webhooks, and custom reports to rename any legacy SellerPro / SellarPro strings to SkymaxPOS.
               </p>
             </div>
             <button
@@ -1249,7 +1249,7 @@ export default function PlatformMaintenancePanel({
                     'success',
                     'Brand Standardization Complete',
                     res.updatedDocs > 0
-                      ? `Updated ${res.updatedDocs} Firestore record(s) across ${res.tenantsScanned} tenant(s) to SkymaxPOS.`
+                      ? `Updated ${res.updatedDocs} database record(s) across ${res.tenantsScanned} tenant(s) to SkymaxPOS.`
                       : `Scanned ${res.tenantsScanned} tenant(s); all database records already use SkymaxPOS.`
                   );
                   await Promise.all([
@@ -1260,7 +1260,7 @@ export default function PlatformMaintenancePanel({
                   notify(
                     'error',
                     'Migration Failed',
-                    err instanceof Error ? err.message : 'Unable to standardize Firestore records.'
+                    err instanceof Error ? err.message : 'Unable to standardize database records.'
                   );
                 } finally {
                   setMigratingBrand(false);
@@ -1268,7 +1268,7 @@ export default function PlatformMaintenancePanel({
               }}
               className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold whitespace-nowrap shrink-0 disabled:opacity-50 transition-colors"
             >
-              {migratingBrand ? 'Scanning Firebase...' : 'Rename Legacy Brands -> SkymaxPOS'}
+              {migratingBrand ? 'Scanning Workspace...' : 'Rename Legacy Brands -> SkymaxPOS'}
             </button>
           </div>
         </div>

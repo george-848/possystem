@@ -1452,7 +1452,7 @@ service cloud.firestore {
         isTenantOperational(incoming().organizationId) &&
         incoming().locationInventoryId == locInvId &&
         incoming().updatedAt == request.time &&
-        hasAnyBranchPermission(incoming().organizationId, incoming().branchId, ['inventory.adjust', 'inventory.consumables.issue', 'inventory.convert', 'sales.create', 'sales.approve', 'purchases.approve', 'inventory.transfer', 'inventory.transfer.intra', 'inventory.transfer.dispatch', 'inventory.transfer.receive', 'inventory.discrepancy.resolve', 'inventory.stocktake', 'inventory.approve', 'manufacturing.manage', 'storefront.manage', 'locations.manage']) && (
+        hasAnyBranchPermission(incoming().organizationId, incoming().branchId, ['inventory.adjust', 'inventory.consumables.issue', 'inventory.convert', 'sales.create', 'sales.approve', 'purchases.approve', 'inventory.transfer', 'inventory.transfer.intra', 'inventory.transfer.dispatch', 'inventory.transfer.receive', 'inventory.discrepancy.resolve', 'inventory.stocktake', 'inventory.approve', 'manufacturing.manage', 'storefront.manage', 'locations.manage', 'locations.adjust', 'products.create', 'products.edit']) && (
           (
             resource == null &&
             exists(/databases/$(database)/documents/branches/$(incoming().branchId)) &&
@@ -1469,7 +1469,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['sku', 'quantityOnHand', 'reservedQuantity', 'availableQuantity', 'damagedQuantity', 'inTransitQuantity', 'expiredQuantity', 'reorderLevel', 'costPriceMinor', 'sellingPriceMinor', 'binLabel', 'updatedAt'])
           )
         );
-      allow delete: if hasPermission(existing().organizationId, 'products.delete');
+      allow delete: if hasAnyBranchPermission(existing().organizationId, existing().branchId, ['products.delete', 'locations.manage', 'locations.adjust', 'inventory.adjust']);
     }
 
     match /stockMovements/{movementId} {

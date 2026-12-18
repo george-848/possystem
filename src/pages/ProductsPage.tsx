@@ -63,7 +63,7 @@ const CLASSIFICATION_TABS: Array<{ key: ClassificationFilterTab; label: string }
 
 export function ProductsPage() {
   const { organization, branches, activeBranchId, hasPermission } = useAuth();
-  const { products, categories, branchInventory, unitsOfMeasure, stockMovements } = useData();
+  const { products, categories, branchInventory, inventoryLocations, unitsOfMeasure, stockMovements } = useData();
   const { checkQuota, hasFeature } = useEntitlements();
   const { notify } = useToast();
   const productQuotaAllowed = checkQuota('products', 1).allowed;
@@ -699,6 +699,7 @@ export function ProductsPage() {
           categories={categories}
           products={products}
           branchInventory={branchInventory}
+          inventoryLocations={inventoryLocations}
           unitsOfMeasure={unitsOfMeasure}
           editingProduct={editingProduct}
           wholesalePlanEnabled={wholesalePlanEnabled}

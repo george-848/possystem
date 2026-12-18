@@ -19,6 +19,7 @@ import {
   RefreshCw,
   Shield,
   Store,
+  Trash2,
   UserCheck,
   Warehouse,
   X,
@@ -41,6 +42,7 @@ import {
   adjustLocationInventory,
   createInventoryLocation,
   migrateOrganizationToMultiLocation,
+  removeProductFromLocation,
   toggleInventoryLocationStatus,
   updateInventoryLocation,
   updateLocationAccessConfig,
@@ -108,6 +110,7 @@ export default function LocationsPage() {
   const canEdit = hasPermission('locations.edit') || canManage;
   const canConfigurePermissions = hasPermission('locations.permissions') || canManage;
   const canAdjust = hasPermission('locations.adjust') || hasPermission('inventory.adjust');
+  const canRemoveFromLocation = canAdjust || canManage || hasPermission('products.delete');
 
   const currency = organization?.currencySymbol || 'GH₵';
   const orgId = organization?.organizationId || '';
@@ -176,6 +179,15 @@ export default function LocationsPage() {
     productName: string;
     sku: string;
     currentQty: number;
+    baseUnit: string;
+  } | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<{
+    productId: string;
+    productName: string;
+    sku: string;
+    qty: number;
+    reserved: number;
+    inTransit: number;
     baseUnit: string;
   } | null>(null);
   const [adjustMode, setAdjustMode] = useState<'add' | 'reduce' | 'set'>('add');
@@ -694,6 +706,45 @@ export default function LocationsPage() {
     }
   };
 
+  const handleRemoveProductFromLocation = async () => {
+    if (!selectedLocation || !removeTarget || !orgId) return;
+    if (removeTarget.reserved > 0 || removeTarget.inTransit > 0) {
+      notify(
+        'error',
+        'Cannot Remove Product',
+        'Release reserved stock or complete in-transit transfers before removing this product from the location.'
+      );
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const res = await removeProductFromLocation({
+        organizationId: orgId,
+        branchId: selectedLocation.branchId,
+        locationId: selectedLocation.locationId,
+        locationName: selectedLocation.name,
+        productId: removeTarget.productId,
+        productName: removeTarget.productName,
+      });
+      notify(
+        'success',
+        'Product Removed from Location',
+        res.removedQuantity !== 0
+          ? `Removed "${removeTarget.productName}" from ${selectedLocation.name} and cleared ${res.removedQuantity} ${removeTarget.baseUnit}.`
+          : `Removed "${removeTarget.productName}" from ${selectedLocation.name}.`
+      );
+      setRemoveTarget(null);
+    } catch (err) {
+      notify(
+        'error',
+        'Removal Failed',
+        err instanceof Error ? err.message : 'Unable to remove product from location.'
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   // =========================================================================
   // LOCATION DETAILS VIEW (/locations/:locationId)
   // =========================================================================
@@ -933,13 +984,18 @@ export default function LocationsPage() {
                       <th className="py-2.5 px-3 font-semibold text-right">Damaged</th>
                       <th className="py-2.5 px-3 font-semibold text-right">Value</th>
                       <th className="py-2.5 px-3 font-semibold">Status</th>
-                      {canAdjust && <th className="py-2.5 px-4 font-semibold text-right">Actions</th>}
+                      {(canAdjust || canRemoveFromLocation) && (
+                        <th className="py-2.5 px-4 font-semibold text-right">Actions</th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                     {paginatedInvRows.length === 0 ? (
                       <tr>
-                        <td colSpan={canAdjust ? 9 : 8} className="py-8 text-center text-slate-500">
+                        <td
+                          colSpan={canAdjust || canRemoveFromLocation ? 9 : 8}
+                          className="py-8 text-center text-slate-500"
+                        >
                           No stock records match your filter at this location yet.
                         </td>
                       </tr>
@@ -991,30 +1047,51 @@ export default function LocationsPage() {
                                     : 'Healthy'}
                             </StatusBadge>
                           </td>
-                          {canAdjust && (
+                          {(canAdjust || canRemoveFromLocation) && (
                             <td className="py-2.5 px-4 text-right">
-                              {row.isTracked ? (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setAdjustTarget({
-                                      productId: row.productId,
-                                      productName: row.productName,
-                                      sku: row.sku,
-                                      currentQty: row.qty,
-                                      baseUnit: row.baseUnit,
-                                    });
-                                    setAdjustMode('add');
-                                    setAdjustQty('1');
-                                    setAdjustReason('');
-                                  }}
-                                  className="px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:border-blue-500 text-[11px] font-semibold"
-                                >
-                                  Adjust
-                                </button>
-                              ) : (
-                                <span className="text-[11px] text-slate-400">—</span>
-                              )}
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                {canAdjust && row.isTracked && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setAdjustTarget({
+                                        productId: row.productId,
+                                        productName: row.productName,
+                                        sku: row.sku,
+                                        currentQty: row.qty,
+                                        baseUnit: row.baseUnit,
+                                      });
+                                      setAdjustMode('add');
+                                      setAdjustQty('1');
+                                      setAdjustReason('');
+                                    }}
+                                    className="px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 hover:border-blue-500 text-[11px] font-semibold"
+                                  >
+                                    Adjust
+                                  </button>
+                                )}
+                                {canRemoveFromLocation && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setRemoveTarget({
+                                        productId: row.productId,
+                                        productName: row.productName,
+                                        sku: row.sku,
+                                        qty: row.qty,
+                                        reserved: row.reserved,
+                                        inTransit: row.inTransit,
+                                        baseUnit: row.baseUnit,
+                                      })
+                                    }
+                                    title={`Remove ${row.productName} from ${selectedLocation.name}`}
+                                    aria-label={`Remove ${row.productName} from ${selectedLocation.name}`}
+                                    className="p-1.5 rounded-md border border-[#E2E8F0] dark:border-slate-700 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 hover:border-rose-300 dark:hover:border-rose-800 transition-colors cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           )}
                         </tr>
@@ -2097,6 +2174,24 @@ export default function LocationsPage() {
         loading={submitting}
         onConfirm={handleToggleStatus}
         onCancel={() => setConfirmToggle(null)}
+      />
+
+      {/* Remove Product From Location Confirmation */}
+      <ConfirmDialog
+        open={Boolean(removeTarget)}
+        title={`Remove "${removeTarget?.productName || ''}" from "${selectedLocation?.name || ''}"?`}
+        description={
+          removeTarget && (removeTarget.reserved > 0 || removeTarget.inTransit > 0)
+            ? `This item still has ${removeTarget.reserved} reserved and ${removeTarget.inTransit} in-transit unit(s). Release reserved stock or complete transfers before removing it.`
+            : removeTarget && removeTarget.qty > 0
+              ? `This removes the product entry from ${selectedLocation?.name || 'this location'} and deducts its remaining ${removeTarget.qty} ${removeTarget.baseUnit} from consolidated branch stock.`
+              : `This removes "${removeTarget?.productName || 'this product'}" from ${selectedLocation?.name || 'this location'}.`
+        }
+        confirmLabel="Remove from Location"
+        destructive={true}
+        loading={submitting}
+        onConfirm={handleRemoveProductFromLocation}
+        onCancel={() => setRemoveTarget(null)}
       />
     </div>
   );

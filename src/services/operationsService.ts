@@ -938,6 +938,7 @@ export async function createStockTransfer(params: {
   notes?: string;
   idempotencyKey?: string;
   submitForApproval: boolean;
+  completeImmediately?: boolean;
   items: Array<{
     productId: string;
     productName: string;
@@ -1057,8 +1058,358 @@ export async function createStockTransfer(params: {
   const expectedArrivalDate = params.expectedArrivalDate?.trim().slice(0, 32) || undefined;
   const eta = params.estimatedArrival?.trim().slice(0, 64) || expectedArrivalDate || undefined;
   const transferDate = params.transferDate?.trim().slice(0, 32) || getDateKey();
+  const shouldCompleteImmediately =
+    resolvedType === 'intra_branch' && Boolean(params.completeImmediately);
 
   try {
+    if (shouldCompleteImmediately) {
+      const srcLocId = params.sourceLocationId!.trim();
+      const dstLocId = params.destinationLocationId!.trim();
+      const nowIso = new Date().toISOString();
+
+      await runTransaction(db, async (tx) => {
+        const uniqueProdIds = Array.from(new Set(params.items.map((it) => it.productId)));
+        const orgRef = doc(db, 'organizations', params.organizationId);
+        const srcLocRef = doc(db, 'inventoryLocations', srcLocId);
+        const dstLocRef = doc(db, 'inventoryLocations', dstLocId);
+
+        const srcLocInvRefByPid = new Map(
+          uniqueProdIds.map((pid) => [
+            pid,
+            doc(db, 'locationInventory', getLocationInventoryDocId(srcLocId, pid)),
+          ])
+        );
+        const dstLocInvRefByPid = new Map(
+          uniqueProdIds.map((pid) => [
+            pid,
+            doc(db, 'locationInventory', getLocationInventoryDocId(dstLocId, pid)),
+          ])
+        );
+        const prodRefByPid = new Map(uniqueProdIds.map((pid) => [pid, doc(db, 'products', pid)]));
+
+        const [orgSnap, srcLocSnap, dstLocSnap, srcLocInvSnaps, dstLocInvSnaps, prodSnaps] =
+          await Promise.all([
+            tx.get(orgRef),
+            tx.get(srcLocRef),
+            tx.get(dstLocRef),
+            Promise.all(uniqueProdIds.map((pid) => tx.get(srcLocInvRefByPid.get(pid)!))),
+            Promise.all(uniqueProdIds.map((pid) => tx.get(dstLocInvRefByPid.get(pid)!))),
+            Promise.all(uniqueProdIds.map((pid) => tx.get(prodRefByPid.get(pid)!))),
+          ]);
+
+        if (!orgSnap.exists()) throw new Error('Organization not found.');
+        if (!srcLocSnap.exists()) throw new Error('Source inventory location was not found.');
+        if (!dstLocSnap.exists()) throw new Error('Destination inventory location was not found.');
+
+        const srcLocData = srcLocSnap.data() as InventoryLocation;
+        const dstLocData = dstLocSnap.data() as InventoryLocation;
+
+        if (
+          srcLocData.organizationId !== params.organizationId ||
+          srcLocData.branchId !== params.sourceBranchId ||
+          dstLocData.organizationId !== params.organizationId ||
+          dstLocData.branchId !== params.destinationBranchId
+        ) {
+          throw new Error('Location does not belong to the selected branch and organization.');
+        }
+        if (srcLocData.status !== 'active') {
+          throw new Error(`Source location "${srcLocData.name}" is inactive.`);
+        }
+        if (dstLocData.status !== 'active') {
+          throw new Error(`Destination location "${dstLocData.name}" is inactive.`);
+        }
+
+        const allowNegativeOrg = Boolean(orgSnap.data()?.allowNegativeInventory);
+        const srcLocInvSnapByPid = new Map(
+          uniqueProdIds.map((pid, idx) => [pid, srcLocInvSnaps[idx]])
+        );
+        const dstLocInvSnapByPid = new Map(
+          uniqueProdIds.map((pid, idx) => [pid, dstLocInvSnaps[idx]])
+        );
+        const prodSnapByPid = new Map(uniqueProdIds.map((pid, idx) => [pid, prodSnaps[idx]]));
+
+        const runningSrcQty = new Map<string, number>();
+        const runningDstQty = new Map<string, number>();
+
+        const finalSrcLabel = resolvedSrcLocName || srcLocData.name.slice(0, 120);
+        const finalDstLabel = resolvedDestLocName || dstLocData.name.slice(0, 120);
+
+        tx.set(
+          doc(db, 'stockTransfers', transferId),
+          cleanOptional({
+            transferId,
+            transferNumber,
+            organizationId: params.organizationId,
+            transferType: 'intra_branch',
+            sourceBranchId: params.sourceBranchId,
+            destinationBranchId: params.destinationBranchId,
+            sourceLocationId: srcLocId,
+            destinationLocationId: dstLocId,
+            sourceLocationCode: resolvedSrcLocCode || srcLocData.code.slice(0, 40),
+            destinationLocationCode: resolvedDestLocCode || dstLocData.code.slice(0, 40),
+            sourceLocation: finalSrcLabel,
+            destinationLocation: finalDstLabel,
+            currentTransitLocation: 'Completed · Direct Internal Transfer',
+            transferDate,
+            status: 'completed',
+            discrepancyStatus: 'none',
+            idempotencyKey: params.idempotencyKey?.trim() || undefined,
+            notes: params.notes?.trim().slice(0, 400),
+            requestedBy: currentUser.uid,
+            approvedBy: currentUser.uid,
+            dispatchedBy: currentUser.uid,
+            receivedBy: currentUser.uid,
+            completedBy: currentUser.uid,
+            dispatchedAt: nowIso,
+            receivedAt: nowIso,
+            completedAt: nowIso,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          })
+        );
+
+        for (const item of params.items) {
+          const factor =
+            item.conversionFactor && item.conversionFactor > 0
+              ? roundStockQty(item.conversionFactor)
+              : 1;
+          const reqQty = roundStockQty(item.requestedQuantity);
+          if (!Number.isFinite(reqQty) || reqQty <= 0) {
+            throw new Error(`Quantity must be greater than zero for ${item.productName}.`);
+          }
+          const baseReqQty = roundStockQty(reqQty * factor);
+
+          const prod = prodSnapByPid.get(item.productId)?.exists()
+            ? (prodSnapByPid.get(item.productId)!.data() as Product)
+            : null;
+          const normProd = prod ? normalizeProduct(prod) : null;
+          if (normProd && !normProd.allowBranchTransfer) {
+            throw new Error(`Item "${item.productName}" is configured to disallow transfers.`);
+          }
+
+          const srcSnap = srcLocInvSnapByPid.get(item.productId)!;
+          const dstSnap = dstLocInvSnapByPid.get(item.productId)!;
+
+          const prevSrcQty = runningSrcQty.has(item.productId)
+            ? runningSrcQty.get(item.productId)!
+            : srcSnap.exists()
+              ? roundStockQty(Number(srcSnap.data().quantityOnHand || 0))
+              : 0;
+          const nextSrcQty = roundStockQty(prevSrcQty - baseReqQty);
+
+          if (!allowNegativeOrg && !srcLocData.allowNegativeStock && nextSrcQty < 0) {
+            throw new Error(
+              `Insufficient stock at ${srcLocData.name} for ${item.productName} (available ${prevSrcQty}, requested ${baseReqQty}).`
+            );
+          }
+          runningSrcQty.set(item.productId, nextSrcQty);
+
+          const prevDstQty = runningDstQty.has(item.productId)
+            ? runningDstQty.get(item.productId)!
+            : dstSnap.exists()
+              ? roundStockQty(Number(dstSnap.data().quantityOnHand || 0))
+              : 0;
+          const nextDstQty = roundStockQty(prevDstQty + baseReqQty);
+          runningDstQty.set(item.productId, nextDstQty);
+
+          const itemId = makeId('tri');
+          tx.set(
+            doc(db, 'stockTransfers', transferId, 'items', itemId),
+            cleanOptional({
+              itemId,
+              transferId,
+              organizationId: params.organizationId,
+              productId: item.productId,
+              productName: item.productName,
+              unitCode: item.unitCode ? normalizeUomCode(item.unitCode) : undefined,
+              unitName: item.unitName?.trim() || undefined,
+              conversionFactor: factor,
+              sourceLocationId: srcLocId,
+              destinationLocationId: dstLocId,
+              sourceLocation: finalSrcLabel,
+              destinationLocation: finalDstLabel,
+              requestedQuantity: reqQty,
+              receivedQuantity: reqQty,
+              damagedQuantity: 0,
+              missingQuantity: 0,
+              inTransitQuantity: 0,
+              baseRequestedQty: baseReqQty,
+              baseReceivedQty: baseReqQty,
+            })
+          );
+
+          const outMovId = makeId('mov');
+          tx.set(
+            doc(db, 'stockMovements', outMovId),
+            cleanOptional({
+              movementId: outMovId,
+              organizationId: params.organizationId,
+              branchId: params.sourceBranchId,
+              locationId: srcLocId,
+              locationName: finalSrcLabel,
+              sourceLocationId: srcLocId,
+              destinationLocationId: dstLocId,
+              productId: item.productId,
+              movementType: 'transfer_out',
+              quantity: -baseReqQty,
+              previousQuantity: prevSrcQty,
+              newQuantity: nextSrcQty,
+              enteredQuantity: reqQty,
+              enteredUnit: item.unitCode || normProd?.baseUnit || 'PCS',
+              baseUnit: normProd?.baseUnit || 'PCS',
+              conversionFactor: factor,
+              referenceType: 'stockTransfer',
+              referenceId: transferId,
+              referenceNumber: transferNumber,
+              reason: `Internal transfer ${transferNumber}: ${finalSrcLabel} -> ${finalDstLabel}`.slice(
+                0,
+                300
+              ),
+              status: 'posted',
+              performedBy: currentUser.uid,
+              createdAt: serverTimestamp(),
+            })
+          );
+
+          const inMovId = makeId('mov');
+          tx.set(
+            doc(db, 'stockMovements', inMovId),
+            cleanOptional({
+              movementId: inMovId,
+              organizationId: params.organizationId,
+              branchId: params.destinationBranchId,
+              locationId: dstLocId,
+              locationName: finalDstLabel,
+              sourceLocationId: srcLocId,
+              destinationLocationId: dstLocId,
+              productId: item.productId,
+              movementType: 'transfer_in',
+              quantity: baseReqQty,
+              previousQuantity: prevDstQty,
+              newQuantity: nextDstQty,
+              enteredQuantity: reqQty,
+              enteredUnit: item.unitCode || normProd?.baseUnit || 'PCS',
+              baseUnit: normProd?.baseUnit || 'PCS',
+              conversionFactor: factor,
+              referenceType: 'stockTransfer',
+              referenceId: transferId,
+              referenceNumber: transferNumber,
+              reason: `Internal transfer ${transferNumber}: ${finalSrcLabel} -> ${finalDstLabel}`.slice(
+                0,
+                300
+              ),
+              status: 'posted',
+              performedBy: currentUser.uid,
+              createdAt: serverTimestamp(),
+            })
+          );
+        }
+
+        for (const [pid, newSrcQty] of runningSrcQty.entries()) {
+          const srcSnap = srcLocInvSnapByPid.get(pid)!;
+          const srcRef = srcLocInvRefByPid.get(pid)!;
+          const prod = prodSnapByPid.get(pid)?.exists()
+            ? (prodSnapByPid.get(pid)!.data() as Product)
+            : null;
+          const reserved = srcSnap.exists()
+            ? Math.max(0, roundStockQty(Number(srcSnap.data().reservedQuantity || 0)))
+            : 0;
+          const avail = roundStockQty(newSrcQty - reserved);
+          if (srcSnap.exists()) {
+            tx.update(srcRef, {
+              quantityOnHand: newSrcQty,
+              availableQuantity: avail,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            tx.set(
+              srcRef,
+              cleanOptional({
+                locationInventoryId: getLocationInventoryDocId(srcLocId, pid),
+                organizationId: params.organizationId,
+                branchId: params.sourceBranchId,
+                locationId: srcLocId,
+                productId: pid,
+                sku: prod?.sku || undefined,
+                quantityOnHand: newSrcQty,
+                reservedQuantity: 0,
+                availableQuantity: avail,
+                damagedQuantity: 0,
+                inTransitQuantity: 0,
+                expiredQuantity: 0,
+                reorderLevel: Math.max(0, roundStockQty(Number(prod?.minimumStock ?? 5))),
+                costPriceMinor: Math.max(0, Math.round(Number(prod?.costPriceMinor ?? 0))),
+                sellingPriceMinor: Math.max(0, Math.round(Number(prod?.sellingPriceMinor ?? 0))),
+                updatedAt: serverTimestamp(),
+              })
+            );
+          }
+        }
+
+        for (const [pid, newDstQty] of runningDstQty.entries()) {
+          const dstSnap = dstLocInvSnapByPid.get(pid)!;
+          const dstRef = dstLocInvRefByPid.get(pid)!;
+          const prod = prodSnapByPid.get(pid)?.exists()
+            ? (prodSnapByPid.get(pid)!.data() as Product)
+            : null;
+          const reserved = dstSnap.exists()
+            ? Math.max(0, roundStockQty(Number(dstSnap.data().reservedQuantity || 0)))
+            : 0;
+          const avail = roundStockQty(newDstQty - reserved);
+          if (dstSnap.exists()) {
+            tx.update(dstRef, {
+              quantityOnHand: newDstQty,
+              availableQuantity: avail,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            tx.set(
+              dstRef,
+              cleanOptional({
+                locationInventoryId: getLocationInventoryDocId(dstLocId, pid),
+                organizationId: params.organizationId,
+                branchId: params.destinationBranchId,
+                locationId: dstLocId,
+                productId: pid,
+                sku: prod?.sku || undefined,
+                quantityOnHand: newDstQty,
+                reservedQuantity: 0,
+                availableQuantity: avail,
+                damagedQuantity: 0,
+                inTransitQuantity: 0,
+                expiredQuantity: 0,
+                reorderLevel: Math.max(0, roundStockQty(Number(prod?.minimumStock ?? 5))),
+                costPriceMinor: Math.max(0, Math.round(Number(prod?.costPriceMinor ?? 0))),
+                sellingPriceMinor: Math.max(0, Math.round(Number(prod?.sellingPriceMinor ?? 0))),
+                updatedAt: serverTimestamp(),
+              })
+            );
+          }
+        }
+      });
+
+      const routeDesc = `${resolvedSrcLocName || params.sourceBranchId} -> ${resolvedDestLocName || params.destinationBranchId}`;
+
+      void createNotification({
+        organizationId: params.organizationId,
+        branchId: params.destinationBranchId,
+        type: 'stock_transfer',
+        title: `Internal Transfer Completed ${transferNumber}`,
+        message: `Moved stock directly: ${routeDesc}.`,
+      });
+
+      void recordAuditLog({
+        organizationId: params.organizationId,
+        branchId: params.sourceBranchId,
+        action: 'transfer.complete_intra',
+        resourceType: 'stockTransfer',
+        resourceId: transferId,
+        details: `Completed direct intra-branch transfer ${transferNumber} (${routeDesc})`,
+      });
+
+      return transferId;
+    }
+
     const batch = writeBatch(db);
     batch.set(
       doc(db, 'stockTransfers', transferId),
@@ -1151,6 +1502,17 @@ export async function createStockTransfer(params: {
 
     return transferId;
   } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.message.includes('Insufficient') ||
+        error.message.includes('disallow') ||
+        error.message.includes('inactive') ||
+        error.message.includes('location') ||
+        error.message.includes('Location') ||
+        error.message.includes('greater than zero'))
+    ) {
+      throw error;
+    }
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
@@ -1176,7 +1538,7 @@ export async function fetchTransferItems(
 export async function transitionStockTransfer(params: {
   transferId: string;
   organizationId: string;
-  action: 'submit' | 'approve' | 'reject' | 'cancel' | 'dispatch' | 'update_location' | 'receive';
+  action: 'submit' | 'approve' | 'reject' | 'cancel' | 'dispatch' | 'update_location' | 'receive' | 'complete_intra';
   sourceLocation?: string;
   destinationLocation?: string;
   destinationLocationId?: string;
@@ -2046,6 +2408,296 @@ export async function transitionStockTransfer(params: {
           })
         );
       }
+
+      if (params.action === 'complete_intra') {
+        const isIntra =
+          trf.transferType === 'intra_branch' || trf.sourceBranchId === trf.destinationBranchId;
+        if (!isIntra) {
+          throw new Error('Direct completion is only supported for intra-branch transfers.');
+        }
+        if (!['draft', 'pending_approval', 'approved'].includes(trf.status)) {
+          throw new Error('Only draft, pending, or approved intra-branch transfers can be completed directly.');
+        }
+        const srcLocId =
+          (typeof trf.sourceLocationId === 'string' && trf.sourceLocationId.trim()) || '';
+        const dstLocId =
+          (typeof trf.destinationLocationId === 'string' && trf.destinationLocationId.trim()) || '';
+        if (!srcLocId || !dstLocId || srcLocId === dstLocId) {
+          throw new Error('Intra-branch transfers require two distinct locations.');
+        }
+
+        const uniqueProdIds = Array.from(new Set(items.map((it) => it.productId)));
+        const orgRef = doc(db, 'organizations', params.organizationId);
+        const srcLocRef = doc(db, 'inventoryLocations', srcLocId);
+        const dstLocRef = doc(db, 'inventoryLocations', dstLocId);
+
+        const srcLocInvRefByPid = new Map(
+          uniqueProdIds.map((pid) => [
+            pid,
+            doc(db, 'locationInventory', getLocationInventoryDocId(srcLocId, pid)),
+          ])
+        );
+        const dstLocInvRefByPid = new Map(
+          uniqueProdIds.map((pid) => [
+            pid,
+            doc(db, 'locationInventory', getLocationInventoryDocId(dstLocId, pid)),
+          ])
+        );
+        const prodRefByPid = new Map(uniqueProdIds.map((pid) => [pid, doc(db, 'products', pid)]));
+
+        const [orgSnap, srcLocSnap, dstLocSnap, srcLocInvSnaps, dstLocInvSnaps, prodSnaps] =
+          await Promise.all([
+            tx.get(orgRef),
+            tx.get(srcLocRef),
+            tx.get(dstLocRef),
+            Promise.all(uniqueProdIds.map((pid) => tx.get(srcLocInvRefByPid.get(pid)!))),
+            Promise.all(uniqueProdIds.map((pid) => tx.get(dstLocInvRefByPid.get(pid)!))),
+            Promise.all(uniqueProdIds.map((pid) => tx.get(prodRefByPid.get(pid)!))),
+          ]);
+
+        if (!orgSnap.exists()) throw new Error('Organization not found.');
+        if (!srcLocSnap.exists()) throw new Error('Source inventory location was not found.');
+        if (!dstLocSnap.exists()) throw new Error('Destination inventory location was not found.');
+
+        const srcLocData = srcLocSnap.data() as InventoryLocation;
+        const dstLocData = dstLocSnap.data() as InventoryLocation;
+        if (srcLocData.status !== 'active') {
+          throw new Error(`Source location "${srcLocData.name}" is inactive.`);
+        }
+        if (dstLocData.status !== 'active') {
+          throw new Error(`Destination location "${dstLocData.name}" is inactive.`);
+        }
+
+        const allowNegativeOrg = Boolean(orgSnap.data()?.allowNegativeInventory);
+        const srcLocInvSnapByPid = new Map(
+          uniqueProdIds.map((pid, idx) => [pid, srcLocInvSnaps[idx]])
+        );
+        const dstLocInvSnapByPid = new Map(
+          uniqueProdIds.map((pid, idx) => [pid, dstLocInvSnaps[idx]])
+        );
+        const prodSnapByPid = new Map(uniqueProdIds.map((pid, idx) => [pid, prodSnaps[idx]]));
+
+        const runningSrcQty = new Map<string, number>();
+        const runningDstQty = new Map<string, number>();
+        const srcLabel = trf.sourceLocation || srcLocData.name;
+        const dstLabel = trf.destinationLocation || dstLocData.name;
+
+        for (const item of items) {
+          const factor =
+            item.conversionFactor && item.conversionFactor > 0
+              ? roundStockQty(item.conversionFactor)
+              : 1;
+          const reqQty = roundStockQty(Number(item.requestedQuantity || 0));
+          const baseReqQty = roundStockQty(reqQty * factor);
+
+          const prod = prodSnapByPid.get(item.productId)?.exists()
+            ? (prodSnapByPid.get(item.productId)!.data() as Product)
+            : null;
+          const normProd = prod ? normalizeProduct(prod) : null;
+          if (normProd && !normProd.allowBranchTransfer) {
+            throw new Error(`Item "${item.productName}" is configured to disallow transfers.`);
+          }
+
+          const srcSnap = srcLocInvSnapByPid.get(item.productId)!;
+          const dstSnap = dstLocInvSnapByPid.get(item.productId)!;
+
+          const prevSrcQty = runningSrcQty.has(item.productId)
+            ? runningSrcQty.get(item.productId)!
+            : srcSnap.exists()
+              ? roundStockQty(Number(srcSnap.data().quantityOnHand || 0))
+              : 0;
+          const nextSrcQty = roundStockQty(prevSrcQty - baseReqQty);
+
+          if (!allowNegativeOrg && !srcLocData.allowNegativeStock && nextSrcQty < 0) {
+            throw new Error(
+              `Insufficient stock at ${srcLocData.name} for ${item.productName} (available ${prevSrcQty}, requested ${baseReqQty}).`
+            );
+          }
+          runningSrcQty.set(item.productId, nextSrcQty);
+
+          const prevDstQty = runningDstQty.has(item.productId)
+            ? runningDstQty.get(item.productId)!
+            : dstSnap.exists()
+              ? roundStockQty(Number(dstSnap.data().quantityOnHand || 0))
+              : 0;
+          const nextDstQty = roundStockQty(prevDstQty + baseReqQty);
+          runningDstQty.set(item.productId, nextDstQty);
+
+          tx.update(doc(db, 'stockTransfers', params.transferId, 'items', item.itemId), {
+            receivedQuantity: reqQty,
+            damagedQuantity: 0,
+            missingQuantity: 0,
+            inTransitQuantity: 0,
+            baseReceivedQty: baseReqQty,
+          });
+
+          const outMovId = makeId('mov');
+          tx.set(
+            doc(db, 'stockMovements', outMovId),
+            cleanOptional({
+              movementId: outMovId,
+              organizationId: params.organizationId,
+              branchId: trf.sourceBranchId,
+              locationId: srcLocId,
+              locationName: srcLabel,
+              sourceLocationId: srcLocId,
+              destinationLocationId: dstLocId,
+              productId: item.productId,
+              movementType: 'transfer_out',
+              quantity: -baseReqQty,
+              previousQuantity: prevSrcQty,
+              newQuantity: nextSrcQty,
+              enteredQuantity: reqQty,
+              enteredUnit: item.unitCode || normProd?.baseUnit || 'PCS',
+              baseUnit: normProd?.baseUnit || 'PCS',
+              conversionFactor: factor,
+              referenceType: 'stockTransfer',
+              referenceId: params.transferId,
+              referenceNumber: trf.transferNumber,
+              reason: `Internal transfer ${trf.transferNumber}: ${srcLabel} -> ${dstLabel}`.slice(
+                0,
+                300
+              ),
+              status: 'posted',
+              performedBy: currentUser.uid,
+              createdAt: serverTimestamp(),
+            })
+          );
+
+          const inMovId = makeId('mov');
+          tx.set(
+            doc(db, 'stockMovements', inMovId),
+            cleanOptional({
+              movementId: inMovId,
+              organizationId: params.organizationId,
+              branchId: trf.destinationBranchId,
+              locationId: dstLocId,
+              locationName: dstLabel,
+              sourceLocationId: srcLocId,
+              destinationLocationId: dstLocId,
+              productId: item.productId,
+              movementType: 'transfer_in',
+              quantity: baseReqQty,
+              previousQuantity: prevDstQty,
+              newQuantity: nextDstQty,
+              enteredQuantity: reqQty,
+              enteredUnit: item.unitCode || normProd?.baseUnit || 'PCS',
+              baseUnit: normProd?.baseUnit || 'PCS',
+              conversionFactor: factor,
+              referenceType: 'stockTransfer',
+              referenceId: params.transferId,
+              referenceNumber: trf.transferNumber,
+              reason: `Internal transfer ${trf.transferNumber}: ${srcLabel} -> ${dstLabel}`.slice(
+                0,
+                300
+              ),
+              status: 'posted',
+              performedBy: currentUser.uid,
+              createdAt: serverTimestamp(),
+            })
+          );
+        }
+
+        for (const [pid, newSrcQty] of runningSrcQty.entries()) {
+          const srcSnap = srcLocInvSnapByPid.get(pid)!;
+          const srcRef = srcLocInvRefByPid.get(pid)!;
+          const prod = prodSnapByPid.get(pid)?.exists()
+            ? (prodSnapByPid.get(pid)!.data() as Product)
+            : null;
+          const reserved = srcSnap.exists()
+            ? Math.max(0, roundStockQty(Number(srcSnap.data().reservedQuantity || 0)))
+            : 0;
+          const avail = roundStockQty(newSrcQty - reserved);
+          if (srcSnap.exists()) {
+            tx.update(srcRef, {
+              quantityOnHand: newSrcQty,
+              availableQuantity: avail,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            tx.set(
+              srcRef,
+              cleanOptional({
+                locationInventoryId: getLocationInventoryDocId(srcLocId, pid),
+                organizationId: params.organizationId,
+                branchId: trf.sourceBranchId,
+                locationId: srcLocId,
+                productId: pid,
+                sku: prod?.sku || undefined,
+                quantityOnHand: newSrcQty,
+                reservedQuantity: 0,
+                availableQuantity: avail,
+                damagedQuantity: 0,
+                inTransitQuantity: 0,
+                expiredQuantity: 0,
+                reorderLevel: Math.max(0, roundStockQty(Number(prod?.minimumStock ?? 5))),
+                costPriceMinor: Math.max(0, Math.round(Number(prod?.costPriceMinor ?? 0))),
+                sellingPriceMinor: Math.max(0, Math.round(Number(prod?.sellingPriceMinor ?? 0))),
+                updatedAt: serverTimestamp(),
+              })
+            );
+          }
+        }
+
+        for (const [pid, newDstQty] of runningDstQty.entries()) {
+          const dstSnap = dstLocInvSnapByPid.get(pid)!;
+          const dstRef = dstLocInvRefByPid.get(pid)!;
+          const prod = prodSnapByPid.get(pid)?.exists()
+            ? (prodSnapByPid.get(pid)!.data() as Product)
+            : null;
+          const reserved = dstSnap.exists()
+            ? Math.max(0, roundStockQty(Number(dstSnap.data().reservedQuantity || 0)))
+            : 0;
+          const avail = roundStockQty(newDstQty - reserved);
+          if (dstSnap.exists()) {
+            tx.update(dstRef, {
+              quantityOnHand: newDstQty,
+              availableQuantity: avail,
+              updatedAt: serverTimestamp(),
+            });
+          } else {
+            tx.set(
+              dstRef,
+              cleanOptional({
+                locationInventoryId: getLocationInventoryDocId(dstLocId, pid),
+                organizationId: params.organizationId,
+                branchId: trf.destinationBranchId,
+                locationId: dstLocId,
+                productId: pid,
+                sku: prod?.sku || undefined,
+                quantityOnHand: newDstQty,
+                reservedQuantity: 0,
+                availableQuantity: avail,
+                damagedQuantity: 0,
+                inTransitQuantity: 0,
+                expiredQuantity: 0,
+                reorderLevel: Math.max(0, roundStockQty(Number(prod?.minimumStock ?? 5))),
+                costPriceMinor: Math.max(0, Math.round(Number(prod?.costPriceMinor ?? 0))),
+                sellingPriceMinor: Math.max(0, Math.round(Number(prod?.sellingPriceMinor ?? 0))),
+                updatedAt: serverTimestamp(),
+              })
+            );
+          }
+        }
+
+        const nowIso = new Date().toISOString();
+        tx.update(
+          trfRef,
+          cleanOptional({
+            status: 'completed',
+            approvedBy: trf.approvedBy || currentUser.uid,
+            dispatchedBy: trf.dispatchedBy || currentUser.uid,
+            receivedBy: currentUser.uid,
+            completedBy: currentUser.uid,
+            dispatchedAt: trf.dispatchedAt || nowIso,
+            receivedAt: nowIso,
+            completedAt: nowIso,
+            discrepancyStatus: 'none',
+            currentTransitLocation: 'Completed · Direct Internal Transfer',
+            updatedAt: serverTimestamp(),
+          })
+        );
+      }
     });
 
     void recordAuditLog({
@@ -2060,6 +2712,10 @@ export async function transitionStockTransfer(params: {
       error instanceof Error &&
       (error.message.includes('Insufficient') ||
         error.message.includes('Transfer must') ||
+        error.message.includes('Only ') ||
+        error.message.includes('Direct completion') ||
+        error.message.includes('Intra-branch') ||
+        error.message.includes('inactive') ||
         error.message.includes('location'))
     ) {
       throw error;

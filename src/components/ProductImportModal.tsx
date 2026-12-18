@@ -924,7 +924,7 @@ export function ProductImportModal({
         <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 border-t border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip">
           <div className="text-xs text-slate-600 dark:text-slate-400">
             {parsedData && summaryCounts.ready > 0
-              ? `Ready to save ${summaryCounts.ready} product${summaryCounts.ready === 1 ? '' : 's'} to Firestore.`
+              ? `Ready to save ${summaryCounts.ready} product${summaryCounts.ready === 1 ? '' : 's'} to your catalog.`
               : 'Upload an Excel or CSV file with Name, SKU, and Selling Price columns.'}
           </div>
           <div className="flex items-center gap-2">

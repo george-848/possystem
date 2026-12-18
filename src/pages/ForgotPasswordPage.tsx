@@ -8,15 +8,16 @@ import {
   CheckCircle2,
   Eye,
   EyeOff,
-  KeyRound,
   Lock,
   Mail,
   MailCheck,
   RefreshCw,
 } from 'lucide-react';
 import supermarketPosBackdrop from '../assets/images/supermarket_pos_warehouse_1796215878412.jpg';
+import { OtpCodeInput } from '../components/OtpCodeInput';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
+import { formatAuthErrorMessage } from '../lib/authErrors';
 import {
   confirmPasswordResetOtp,
   OtpApiError,
@@ -74,13 +75,15 @@ export function ForgotPasswordPage() {
         }
         if (
           err.code === 'email_provider_not_configured' ||
-          err.code === 'firebase_auth_admin_required'
+          err.code === 'password_reset_admin_unavailable'
         ) {
           setFallbackAvailable(true);
         }
       }
-      const message =
-        err instanceof Error ? err.message : 'Could not send verification code.';
+      const message = formatAuthErrorMessage(
+        err,
+        'Could not send verification code.'
+      );
       setErrorMessage(message);
       notify('error', 'Reset Request Failed', message);
     } finally {
@@ -119,11 +122,10 @@ export function ForgotPasswordPage() {
         'You can now sign in with your new password.'
       );
     } catch (err) {
-      if (err instanceof OtpApiError && err.code === 'firebase_auth_admin_required') {
+      if (err instanceof OtpApiError && err.code === 'password_reset_admin_unavailable') {
         setFallbackAvailable(true);
       }
-      const message =
-        err instanceof Error ? err.message : 'Could not reset password.';
+      const message = formatAuthErrorMessage(err, 'Could not reset password.');
       setErrorMessage(message);
       notify('error', 'Password Reset Failed', message);
     } finally {
@@ -131,7 +133,7 @@ export function ForgotPasswordPage() {
     }
   };
 
-  const handleFirebaseResetLinkFallback = async () => {
+  const handleResetLinkFallback = async () => {
     if (!email.trim()) {
       setErrorMessage('Enter your email address first.');
       return;
@@ -143,8 +145,7 @@ export function ForgotPasswordPage() {
       setStep('fallback_link');
       notify('success', 'Reset Link Sent', 'Check your inbox for password reset instructions.');
     } catch (err) {
-      const message =
-        err instanceof Error ? err.message : 'Could not send Firebase reset link.';
+      const message = formatAuthErrorMessage(err, 'Could not send password reset link.');
       setErrorMessage(message);
       notify('error', 'Reset Failed', message);
     } finally {
@@ -204,10 +205,10 @@ export function ForgotPasswordPage() {
                 <button
                   type="button"
                   disabled={submitting}
-                  onClick={() => void handleFirebaseResetLinkFallback()}
+                  onClick={() => void handleResetLinkFallback()}
                   className="inline-flex items-center gap-1.5 font-semibold text-[#2563EB] dark:text-blue-300 hover:underline"
                 >
-                  <span>Send Firebase reset link instead</span>
+                  <span>Send password reset link instead</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               )}
@@ -246,25 +247,29 @@ export function ForgotPasswordPage() {
 
         {step === 'verify' && (
           <form onSubmit={(e) => void handleConfirmReset(e)} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
-                6-Digit Verification Code
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
-                  required
-                  autoFocus
-                  value={code}
-                  onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                  placeholder="000000"
-                  className="w-full min-h-[44px] pl-10 pr-3.5 py-2 text-base font-mono font-bold tracking-[0.35em] border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 placeholder:tracking-[0.25em] focus:outline-none focus:border-[#2563EB]"
-                />
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="reset-otp-0"
+                  className="block text-xs font-semibold text-[#172033] dark:text-slate-200"
+                >
+                  6-Digit Verification Code
+                </label>
+                <span className="text-[11px] font-mono text-[#64748B] dark:text-slate-400">
+                  {code.length}/6 digits
+                </span>
               </div>
+              <OtpCodeInput
+                value={code}
+                onChange={(val) => {
+                  setCode(val);
+                  if (errorMessage) setErrorMessage('');
+                }}
+                autoFocus
+                disabled={submitting}
+                hasError={Boolean(errorMessage)}
+                idPrefix="reset-otp"
+              />
             </div>
 
             <div>

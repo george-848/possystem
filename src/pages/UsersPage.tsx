@@ -34,6 +34,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
+import { formatAuthErrorMessage } from '../lib/authErrors';
 import { formatDateTime } from '../lib/money';
 import { sendInvitationViaGmail } from '../lib/gmail';
 import { recordAuditLog } from '../services/auditService';
@@ -545,13 +546,13 @@ export default function UsersPage() {
       notify(
         'success',
         'Password Reset Sent',
-        `A Firebase password reset email was triggered for ${email}.`
+        `A password reset email was triggered for ${email}.`
       );
     } catch (err) {
       notify(
         'error',
         'Reset Failed',
-        err instanceof Error ? err.message : 'Unable to send password reset email.'
+        formatAuthErrorMessage(err, 'Unable to send password reset email.')
       );
     } finally {
       setResettingPassword(false);
@@ -1112,7 +1113,7 @@ export default function UsersPage() {
 
               <p className="text-[11px] text-[#64748B] dark:text-slate-400 bg-[#F5F7FB] dark:bg-slate-800/60 border border-[#E2E8F0] dark:border-slate-800 rounded-lg px-3 py-2 leading-relaxed">
                 Staff sign in immediately on the login page using <strong>Work Email + Password</strong>.
-                Passwords are stored securely in Firebase Authentication and never written to Firestore.
+                Passwords are stored securely in the authentication vault and never written to the workspace database.
               </p>
 
               {createAuthNotice && (
@@ -1120,7 +1121,7 @@ export default function UsersPage() {
                   <div className="flex items-start gap-2">
                     <AlertCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                     <div className="space-y-1">
-                      <p className="font-semibold">Email/Password Provider Disabled in Firebase</p>
+                      <p className="font-semibold">Email/Password Sign-In Currently Disabled</p>
                       <p className="leading-relaxed text-amber-900 dark:text-amber-300">
                         {createAuthNotice} You can still onboard this staff member right now with a Google Invite Link.
                       </p>

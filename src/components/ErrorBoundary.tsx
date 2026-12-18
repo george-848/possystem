@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { sanitizeServiceBrandText } from '../lib/authErrors';
 
 interface State {
   hasError: boolean;
@@ -25,7 +26,7 @@ export class ErrorBoundary extends React.Component<
     } catch {
       // keep raw message
     }
-    return { hasError: true, errorMessage: readable };
+    return { hasError: true, errorMessage: sanitizeServiceBrandText(readable) };
   }
 
   render() {
