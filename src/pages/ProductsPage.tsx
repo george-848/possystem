@@ -30,7 +30,9 @@ import { isProductAssignedToBranch, normalizeScannerInput } from '../lib/barcode
 import {
   ITEM_CLASSIFICATION_LABELS,
   normalizeProduct,
+  roundStockQty,
 } from '../lib/inventoryEngineMath';
+import { computeConsolidatedBranchStock } from '../lib/multiLocationInventory';
 import { formatMoney } from '../lib/money';
 import { sanitizeImageSrc } from '../lib/url';
 import {
@@ -63,7 +65,15 @@ const CLASSIFICATION_TABS: Array<{ key: ClassificationFilterTab; label: string }
 
 export function ProductsPage() {
   const { organization, branches, activeBranchId, hasPermission } = useAuth();
-  const { products, categories, branchInventory, inventoryLocations, unitsOfMeasure, stockMovements } = useData();
+  const {
+    products,
+    categories,
+    branchInventory,
+    inventoryLocations,
+    locationInventory,
+    unitsOfMeasure,
+    stockMovements,
+  } = useData();
   const { checkQuota, hasFeature } = useEntitlements();
   const { notify } = useToast();
   const productQuotaAllowed = checkQuota('products', 1).allowed;
@@ -128,15 +138,104 @@ export function ProductsPage() {
     [branches]
   );
 
+  const locationsById = useMemo(
+    () => new Map(inventoryLocations.map((l) => [l.locationId, l])),
+    [inventoryLocations]
+  );
+
+  const productLocationsMap = useMemo(() => {
+    const map = new Map<
+      string,
+      Array<{
+        locationId: string;
+        locationName: string;
+        branchId: string;
+        branchCode: string;
+        qty: number;
+        status: 'active' | 'archived';
+      }>
+    >();
+    for (const li of locationInventory) {
+      if (branchFilter !== 'all' && li.branchId !== branchFilter) continue;
+      const loc = locationsById.get(li.locationId);
+      const entry = {
+        locationId: li.locationId,
+        locationName: loc?.name || li.locationId,
+        branchId: li.branchId,
+        branchCode: branchCodeMap.get(li.branchId) || li.branchId,
+        qty: roundStockQty(Number(li.quantityOnHand || 0), 4),
+        status: li.status === 'archived' ? ('archived' as const) : ('active' as const),
+      };
+      const existing = map.get(li.productId);
+      if (existing) {
+        existing.push(entry);
+      } else {
+        map.set(li.productId, [entry]);
+      }
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => {
+        if (a.status !== b.status) return a.status === 'active' ? -1 : 1;
+        return a.locationName.localeCompare(b.locationName);
+      });
+    }
+    return map;
+  }, [locationInventory, branchFilter, locationsById, branchCodeMap]);
+
   const stockBranchId = branchFilter === 'all' ? activeBranchId : branchFilter;
 
   const stockInBranch = useMemo(() => {
     const map = new Map<string, number>();
-    for (const i of branchInventory) {
-      if (i.branchId === stockBranchId) map.set(i.productId, i.quantityAvailable);
+    const branchIdsByProduct = new Map<string, Set<string>>();
+
+    const addBranchForProduct = (productId: string, branchId: string) => {
+      if (!branchId) return;
+      let set = branchIdsByProduct.get(productId);
+      if (!set) {
+        set = new Set<string>();
+        branchIdsByProduct.set(productId, set);
+      }
+      set.add(branchId);
+    };
+
+    for (const li of locationInventory) {
+      if (branchFilter !== 'all' && li.branchId !== branchFilter) continue;
+      addBranchForProduct(li.productId, li.branchId);
+    }
+    for (const bi of branchInventory) {
+      if (branchFilter !== 'all' && bi.branchId !== branchFilter) continue;
+      addBranchForProduct(bi.productId, bi.branchId);
+    }
+
+    for (const p of products) {
+      if (branchFilter !== 'all') {
+        const consolidated = computeConsolidatedBranchStock({
+          branchId: branchFilter,
+          productId: p.productId,
+          locationInventory,
+          branchInventory,
+        });
+        map.set(p.productId, consolidated.totalOnHand);
+      } else {
+        const productBranchIds = branchIdsByProduct.get(p.productId);
+        if (!productBranchIds || productBranchIds.size === 0) {
+          map.set(p.productId, 0);
+          continue;
+        }
+        let total = 0;
+        for (const brId of productBranchIds) {
+          total += computeConsolidatedBranchStock({
+            branchId: brId,
+            productId: p.productId,
+            locationInventory,
+            branchInventory,
+          }).totalOnHand;
+        }
+        map.set(p.productId, roundStockQty(total, 4));
+      }
     }
     return map;
-  }, [branchInventory, stockBranchId]);
+  }, [products, locationInventory, branchInventory, branchFilter]);
 
   const branchInvInBranch = useMemo(() => {
     const map = new Map<string, (typeof branchInventory)[number]>();
@@ -159,15 +258,19 @@ export function ProductsPage() {
         return false;
       }
       if (!q) return true;
+      const locMatch = (productLocationsMap.get(p.productId) || []).some((l) =>
+        l.locationName.toLowerCase().includes(q)
+      );
       return (
         p.name.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
         (p.barcode && p.barcode.toLowerCase().includes(q)) ||
         (p.brand && p.brand.toLowerCase().includes(q)) ||
-        norm.units.some((u) => u.barcode && u.barcode.toLowerCase().includes(q))
+        norm.units.some((u) => u.barcode && u.barcode.toLowerCase().includes(q)) ||
+        locMatch
       );
     });
-  }, [products, statusFilter, catFilter, branchFilter, classFilter, deferredSearch]);
+  }, [products, statusFilter, catFilter, branchFilter, classFilter, deferredSearch, productLocationsMap]);
 
   useEffect(() => {
     setPage(1);
@@ -267,10 +370,20 @@ export function ProductsPage() {
 
   const deleteTargetRemainingUnits = useMemo(() => {
     if (!deleteTarget) return 0;
-    return branchInventory
-      .filter((inv) => inv.productId === deleteTarget.productId)
-      .reduce((sum, inv) => sum + Math.max(0, inv.quantityAvailable || 0), 0);
-  }, [deleteTarget, branchInventory]);
+    const targetLocRows = locationInventory.filter((li) => li.productId === deleteTarget.productId);
+    if (targetLocRows.length > 0) {
+      return roundStockQty(
+        targetLocRows.reduce((sum, li) => sum + Math.max(0, Number(li.quantityOnHand || 0)), 0),
+        4
+      );
+    }
+    return roundStockQty(
+      branchInventory
+        .filter((inv) => inv.productId === deleteTarget.productId)
+        .reduce((sum, inv) => sum + Math.max(0, inv.quantityAvailable || 0), 0),
+      4
+    );
+  }, [deleteTarget, locationInventory, branchInventory]);
 
   const handleConfirmDeleteProduct = async () => {
     if (!organization || !deleteTarget) return;
@@ -376,7 +489,7 @@ export function ProductsPage() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search items by name, SKU, unit barcode, or brand..."
+              placeholder="Search items by name, SKU, barcode, brand, or location..."
               aria-label="Global product search by product name or SKU"
               className="w-full pl-9 pr-8 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
             />
@@ -468,7 +581,7 @@ export function ProductsPage() {
           value={catalogKpis.totalStockUnits.toLocaleString()}
           icon={<Tags className="w-4 h-4" />}
           iconTone="teal"
-          subtitle={branchFilter === 'all' ? 'Active branch units' : (branchNameMap.get(branchFilter) || 'Branch units')}
+          subtitle={branchFilter === 'all' ? 'Across all branches & locations' : (branchNameMap.get(branchFilter) || 'Branch units')}
         />
         <KpiCard
           title="Stock Cost Value"
@@ -498,9 +611,12 @@ export function ProductsPage() {
                 <th className="text-left px-4 py-3 font-semibold">SKU / Barcode</th>
                 <th className="text-left px-4 py-3 font-semibold">Category</th>
                 <th className="text-left px-4 py-3 font-semibold">Branches</th>
+                <th className="text-left px-4 py-3 font-semibold">Locations</th>
                 <th className="text-right px-4 py-3 font-semibold">Cost</th>
                 <th className="text-right px-4 py-3 font-semibold">Selling</th>
-                <th className="text-right px-4 py-3 font-semibold">Branch Stock</th>
+                <th className="text-right px-4 py-3 font-semibold">
+                  {branchFilter === 'all' ? 'Total Stock' : 'Branch Stock'}
+                </th>
                 <th className="text-left px-4 py-3 font-semibold">Status</th>
                 <th className="text-right px-4 py-3 font-semibold">Actions</th>
               </tr>
@@ -574,6 +690,44 @@ export function ProductsPage() {
                   </td>
                   <td className="px-4 py-2.5 font-mono text-xs text-slate-700 dark:text-slate-300">
                     {branchLabels}
+                  </td>
+                  <td className="px-4 py-2.5 text-xs">
+                    {(() => {
+                      const locs = productLocationsMap.get(p.productId) || [];
+                      if (locs.length === 0) {
+                        return (
+                          <span className="text-slate-400 dark:text-slate-500">—</span>
+                        );
+                      }
+                      const norm = normalizeProduct(p);
+                      return (
+                        <div className="flex flex-wrap gap-1 max-w-[260px]">
+                          {locs.map((loc) => (
+                            <Link
+                              key={`${p.productId}_${loc.locationId}`}
+                              to={`/locations/${loc.locationId}`}
+                              onClick={(e) => e.stopPropagation()}
+                              title={`${loc.locationName} (${loc.branchCode}) — ${loc.qty} ${norm.baseUnit}${loc.status === 'archived' ? ' (archived)' : ''}`}
+                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] font-medium whitespace-nowrap transition-colors ${
+                                loc.status === 'archived'
+                                  ? 'border-dashed border-amber-300 dark:border-amber-700 bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 hover:bg-amber-100/80 dark:hover:bg-amber-950/60'
+                                  : 'border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0E1829] text-[#172033] dark:text-slate-200 hover:border-teal-400 dark:hover:border-teal-500'
+                              }`}
+                            >
+                              <span>{loc.locationName}</span>
+                              {norm.trackInventory && (
+                                <span className="font-mono tabular-nums text-[10px] text-slate-500 dark:text-slate-400">
+                                  ({loc.qty})
+                                </span>
+                              )}
+                              {loc.status === 'archived' && (
+                                <span className="text-[10px] italic">archived</span>
+                              )}
+                            </Link>
+                          ))}
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-700 dark:text-slate-300">
                     {formatMoney(
@@ -671,7 +825,7 @@ export function ProductsPage() {
               })}
               {filteredProducts.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <td colSpan={10} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
                     No catalog items match your current filter.
                   </td>
                 </tr>
@@ -818,7 +972,7 @@ export function ProductsPage() {
         title={deleteTarget ? `Permanently Delete "${deleteTarget.name}"?` : 'Delete Product?'}
         description={
           deleteTarget
-            ? `This will permanently remove "${deleteTarget.name}" (${deleteTarget.sku}) and clear its branch stock records${
+            ? `This will permanently remove "${deleteTarget.name}" (${deleteTarget.sku}) from Products & Catalog, branch stock records, and all warehouse/store locations${
                 deleteTargetRemainingUnits > 0
                   ? ` (${deleteTargetRemainingUnits} remaining unit(s) across branches)`
                   : ''

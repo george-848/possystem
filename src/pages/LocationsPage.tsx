@@ -209,6 +209,7 @@ export default function LocationsPage() {
     reserved: number;
     inTransit: number;
     baseUnit: string;
+    locationCount: number;
   } | null>(null);
   const [deleteArchivedTarget, setDeleteArchivedTarget] = useState<{
     productId: string;
@@ -218,6 +219,8 @@ export default function LocationsPage() {
     reserved: number;
     inTransit: number;
     baseUnit: string;
+    locationCount: number;
+    isOrphaned: boolean;
   } | null>(null);
   const [adjustMode, setAdjustMode] = useState<'add' | 'reduce' | 'set'>('add');
   const [adjustQty, setAdjustQty] = useState('1');
@@ -266,6 +269,9 @@ export default function LocationsPage() {
       }
     }
     for (const li of locationInventory) {
+      if (li.status === 'archived') continue;
+      const prod = productsById.get(li.productId);
+      if (products.length > 0 && (!prod || prod.status === 'archived')) continue;
       if (Number(li.quantityOnHand || 0) > 0) {
         distinctProductsSet.add(li.productId);
       }
@@ -279,7 +285,7 @@ export default function LocationsPage() {
       totalStockValueMinor,
       locationsWithLowStock,
     };
-  }, [authorizedBranches, branches.length, inventoryLocations, locationSummaries, locationInventory]);
+  }, [authorizedBranches, branches.length, inventoryLocations, locationSummaries, locationInventory, productsById, products.length]);
 
   const unmigratedBranchCount = useMemo(() => {
     const coveredBranches = new Set(inventoryLocations.map((l) => l.branchId));
@@ -324,6 +330,14 @@ export default function LocationsPage() {
     [selectedLocation, branches, products, locationInventory]
   );
 
+  const productLocationCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const li of locationInventory) {
+      counts.set(li.productId, (counts.get(li.productId) || 0) + 1);
+    }
+    return counts;
+  }, [locationInventory]);
+
   const allSelectedInventoryRows = useMemo(() => {
     if (!selectedLocation) return [];
     return locationInventory
@@ -347,9 +361,18 @@ export default function LocationsPage() {
               ? 'low'
               : 'healthy';
 
+        const isOrphaned = products.length > 0 && !prod;
+        const isCatalogArchived = prod?.status === 'archived';
+        const productLocationCount = productLocationCounts.get(li.productId) || 1;
         return {
           ...li,
-          itemStatus: li.status === 'archived' ? ('archived' as const) : ('active' as const),
+          isOrphaned,
+          isCatalogArchived,
+          productLocationCount,
+          itemStatus:
+            li.status === 'archived' || isOrphaned || isCatalogArchived
+              ? ('archived' as const)
+              : ('active' as const),
           isTracked,
           productName: prod?.name || li.productId,
           sku: prod?.sku || li.sku || '—',
@@ -365,7 +388,7 @@ export default function LocationsPage() {
           health,
         };
       });
-  }, [selectedLocation, locationInventory, productsById]);
+  }, [selectedLocation, locationInventory, productsById, products.length, productLocationCounts]);
 
   const activeLocationInvCount = useMemo(
     () => allSelectedInventoryRows.filter((r) => r.itemStatus === 'active').length,
@@ -774,17 +797,17 @@ export default function LocationsPage() {
       });
       notify(
         'success',
-        'Product Archived from Location',
-        res.quantityAffected !== 0
-          ? `Archived "${archiveTarget.productName}" at ${selectedLocation.name} and removed ${Math.abs(res.quantityAffected)} ${archiveTarget.baseUnit} from active branch stock.`
-          : `Archived "${archiveTarget.productName}" at ${selectedLocation.name}.`
+        'Product Archived',
+        res.updatedCatalogProduct
+          ? `Archived "${archiveTarget.productName}" at ${selectedLocation.name} and in Products & Catalog because it was the only location holding it.`
+          : `Archived "${archiveTarget.productName}" at ${selectedLocation.name} only. It remains active in ${res.totalProductLocations - 1} other location(s) and in Products & Catalog.`
       );
       setArchiveTarget(null);
     } catch (err) {
       notify(
         'error',
         'Archive Failed',
-        formatLocationActionError(err, 'Unable to archive product from location.')
+        formatLocationActionError(err, 'Unable to archive product.')
       );
     } finally {
       setSubmitting(false);
@@ -810,16 +833,16 @@ export default function LocationsPage() {
       });
       notify(
         'success',
-        'Product Restored to Location',
-        res.quantityAffected !== 0
-          ? `Restored "${row.productName}" to ${selectedLocation.name} (+${res.quantityAffected} ${row.baseUnit}).`
-          : `Restored "${row.productName}" to ${selectedLocation.name}.`
+        'Product Restored',
+        res.updatedCatalogProduct
+          ? `Restored "${row.productName}" at ${selectedLocation.name} and in Products & Catalog.`
+          : `Restored "${row.productName}" at ${selectedLocation.name}.`
       );
     } catch (err) {
       notify(
         'error',
         'Restore Failed',
-        formatLocationActionError(err, 'Unable to restore product to location.')
+        formatLocationActionError(err, 'Unable to restore product.')
       );
     } finally {
       setSubmitting(false);
@@ -830,7 +853,7 @@ export default function LocationsPage() {
     if (!selectedLocation || !deleteArchivedTarget || !orgId) return;
     setSubmitting(true);
     try {
-      await deleteArchivedLocationProduct({
+      const res = await deleteArchivedLocationProduct({
         organizationId: orgId,
         branchId: selectedLocation.branchId,
         locationId: selectedLocation.locationId,
@@ -840,8 +863,12 @@ export default function LocationsPage() {
       });
       notify(
         'success',
-        'Archived Entry Deleted',
-        `Permanently deleted "${deleteArchivedTarget.productName}" from ${selectedLocation.name}.`
+        res.deletedCatalogProduct ? 'Product Deleted Permanently' : 'Removed from Location',
+        res.deletedCatalogProduct
+          ? `Permanently deleted "${deleteArchivedTarget.productName}" from ${selectedLocation.name} and Products & Catalog.`
+          : res.remainingLocations > 0
+            ? `Removed "${deleteArchivedTarget.productName}" from ${selectedLocation.name} only. It remains in ${res.remainingLocations} other location(s) and in Products & Catalog.`
+            : `Removed leftover record for "${deleteArchivedTarget.productName}" from ${selectedLocation.name}.`
       );
       setDeleteArchivedTarget(null);
     } catch (err) {
@@ -1139,6 +1166,16 @@ export default function LocationsPage() {
                                 Bin: {row.binLabel}
                               </span>
                             )}
+                            {row.isOrphaned && (
+                              <span className="block text-[10px] font-medium text-rose-600 dark:text-rose-400">
+                                Removed from Products &amp; Catalog — delete to clear
+                              </span>
+                            )}
+                            {!row.isOrphaned && row.isCatalogArchived && row.productLocationCount > 1 && (
+                              <span className="block text-[10px] font-medium text-amber-600 dark:text-amber-400">
+                                Archived in Products &amp; Catalog — restore there to reactivate
+                              </span>
+                            )}
                           </td>
                           <td className="py-2.5 px-3 font-mono text-slate-500">{row.sku}</td>
                           <td className="py-2.5 px-3 text-right font-semibold tabular-nums">
@@ -1218,10 +1255,19 @@ export default function LocationsPage() {
                                             reserved: row.reserved,
                                             inTransit: row.inTransit,
                                             baseUnit: row.baseUnit,
+                                            locationCount: row.productLocationCount,
                                           })
                                         }
-                                        title={`Archive ${row.productName} from ${selectedLocation.name}`}
-                                        aria-label={`Archive ${row.productName} from ${selectedLocation.name}`}
+                                        title={
+                                          row.productLocationCount > 1
+                                            ? `Archive ${row.productName} from ${selectedLocation.name} only`
+                                            : `Archive ${row.productName} from ${selectedLocation.name} and Products & Catalog`
+                                        }
+                                        aria-label={
+                                          row.productLocationCount > 1
+                                            ? `Archive ${row.productName} from ${selectedLocation.name} only`
+                                            : `Archive ${row.productName} from ${selectedLocation.name} and Products & Catalog`
+                                        }
                                         className="api-pill-btn p-1.5 cursor-pointer"
                                       >
                                         <Archive className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
@@ -1231,16 +1277,27 @@ export default function LocationsPage() {
                                 ) : (
                                   canRemoveFromLocation && (
                                     <>
-                                      <button
-                                        type="button"
-                                        disabled={submitting}
-                                        onClick={() => void handleRestoreLocationProduct(row)}
-                                        title={`Restore ${row.productName} to ${selectedLocation.name}`}
-                                        aria-label={`Restore ${row.productName} to ${selectedLocation.name}`}
-                                        className="api-pill-btn p-1.5 cursor-pointer disabled:opacity-50"
-                                      >
-                                        <RotateCcw className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
-                                      </button>
+                                      {!row.isOrphaned &&
+                                        !(row.isCatalogArchived && row.productLocationCount > 1) && (
+                                          <button
+                                            type="button"
+                                            disabled={submitting}
+                                            onClick={() => void handleRestoreLocationProduct(row)}
+                                            title={
+                                              row.productLocationCount <= 1
+                                                ? `Restore ${row.productName} here and in Products & Catalog`
+                                                : `Restore ${row.productName} to ${selectedLocation.name}`
+                                            }
+                                            aria-label={
+                                              row.productLocationCount <= 1
+                                                ? `Restore ${row.productName} here and in Products & Catalog`
+                                                : `Restore ${row.productName} to ${selectedLocation.name}`
+                                            }
+                                            className="api-pill-btn p-1.5 cursor-pointer disabled:opacity-50"
+                                          >
+                                            <RotateCcw className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+                                          </button>
+                                        )}
                                       <button
                                         type="button"
                                         disabled={submitting}
@@ -1253,10 +1310,20 @@ export default function LocationsPage() {
                                             reserved: row.reserved,
                                             inTransit: row.inTransit,
                                             baseUnit: row.baseUnit,
+                                            locationCount: row.productLocationCount,
+                                            isOrphaned: row.isOrphaned,
                                           })
                                         }
-                                        title={`Delete ${row.productName} permanently from ${selectedLocation.name}`}
-                                        aria-label={`Delete ${row.productName} permanently from ${selectedLocation.name}`}
+                                        title={
+                                          row.productLocationCount > 1
+                                            ? `Remove ${row.productName} from ${selectedLocation.name} only`
+                                            : `Delete ${row.productName} permanently from ${selectedLocation.name} and Products & Catalog`
+                                        }
+                                        aria-label={
+                                          row.productLocationCount > 1
+                                            ? `Remove ${row.productName} from ${selectedLocation.name} only`
+                                            : `Delete ${row.productName} permanently from ${selectedLocation.name} and Products & Catalog`
+                                        }
                                         className="api-pill-btn p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer disabled:opacity-50"
                                       >
                                         <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
@@ -2346,30 +2413,48 @@ export default function LocationsPage() {
         onCancel={() => setConfirmToggle(null)}
       />
 
-      {/* Archive Product From Location Confirmation */}
+      {/* Archive Product Confirmation (only cascades to catalog if this is the product's sole location) */}
       <ConfirmDialog
         open={Boolean(archiveTarget)}
-        title={`Archive "${archiveTarget?.productName || ''}" from "${selectedLocation?.name || ''}"?`}
+        title={`Archive "${archiveTarget?.productName || ''}"?`}
         description={
           archiveTarget && (archiveTarget.reserved > 0 || archiveTarget.inTransit > 0)
-            ? `This item still has ${archiveTarget.reserved} reserved and ${archiveTarget.inTransit} in-transit unit(s). Release reserved stock or complete transfers before archiving it.`
-            : archiveTarget && archiveTarget.qty > 0
-              ? `This moves the product to the Archived list for ${selectedLocation?.name || 'this location'} and deducts its ${archiveTarget.qty} ${archiveTarget.baseUnit} from active consolidated branch stock. You can restore it or permanently delete it from Archived.`
-              : `This moves "${archiveTarget?.productName || 'this product'}" to the Archived list for ${selectedLocation?.name || 'this location'}. You can restore it or permanently delete it from Archived.`
+            ? `This item still has ${archiveTarget.reserved} reserved and ${archiveTarget.inTransit} in-transit unit(s) at ${selectedLocation?.name || 'this location'}. Release reserved stock or complete transfers before archiving it.`
+            : archiveTarget && archiveTarget.locationCount > 1
+              ? `"${archiveTarget.productName}" exists in ${archiveTarget.locationCount} locations. Archiving here hides it from ${selectedLocation?.name || 'this location'} only — Products & Catalog and the other ${archiveTarget.locationCount - 1} location(s) stay active.`
+              : `This is the only location holding "${archiveTarget?.productName || 'this product'}". Archiving here will also archive it in Products & Catalog. You can restore it or permanently delete it from Archived.`
         }
-        confirmLabel="Archive Product"
+        confirmLabel={
+          archiveTarget && archiveTarget.locationCount > 1
+            ? 'Archive from Location'
+            : 'Archive Product'
+        }
         destructive={false}
         loading={submitting}
         onConfirm={handleArchiveLocationProduct}
         onCancel={() => setArchiveTarget(null)}
       />
 
-      {/* Permanently Delete Archived Product From Location Confirmation */}
+      {/* Permanently Delete Archived Product Confirmation (only cascades to catalog if this is the sole location) */}
       <ConfirmDialog
         open={Boolean(deleteArchivedTarget)}
-        title={`Permanently delete "${deleteArchivedTarget?.productName || ''}" from "${selectedLocation?.name || ''}"?`}
-        description={`This permanently deletes the archived record for "${deleteArchivedTarget?.productName || 'this product'}" at ${selectedLocation?.name || 'this location'}. Historical stock movements and audit logs remain preserved, and this cannot be undone.`}
-        confirmLabel="Delete Permanently"
+        title={
+          deleteArchivedTarget && deleteArchivedTarget.locationCount > 1
+            ? `Remove "${deleteArchivedTarget.productName}" from ${selectedLocation?.name || 'this location'}?`
+            : `Permanently delete "${deleteArchivedTarget?.productName || ''}"?`
+        }
+        description={
+          deleteArchivedTarget && deleteArchivedTarget.locationCount > 1
+            ? `"${deleteArchivedTarget.productName}" exists in ${deleteArchivedTarget.locationCount} locations. Removing it here deletes only its record at ${selectedLocation?.name || 'this location'} — Products & Catalog and the other ${deleteArchivedTarget.locationCount - 1} location(s) remain untouched. This cannot be undone.`
+            : deleteArchivedTarget?.isOrphaned
+              ? `This removes the leftover archived record for "${deleteArchivedTarget.productName}" from ${selectedLocation?.name || 'this location'}. It was already deleted from Products & Catalog.`
+              : `This is the only location holding "${deleteArchivedTarget?.productName || 'this product'}". Removing it permanently deletes the product from ${selectedLocation?.name || 'this location'}, branch stock records, and Products & Catalog. Historical sales, stock movements, and audit logs remain preserved. This cannot be undone.`
+        }
+        confirmLabel={
+          deleteArchivedTarget && deleteArchivedTarget.locationCount > 1
+            ? 'Remove from Location'
+            : 'Delete Permanently'
+        }
         destructive={true}
         loading={submitting}
         onConfirm={handleDeleteArchivedLocationProduct}

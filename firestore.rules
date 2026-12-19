@@ -1381,6 +1381,10 @@ service cloud.firestore {
                 hasAnyPermission(existing().organizationId, ['products.edit', 'products.delete']) &&
                 incoming().diff(existing()).affectedKeys().hasOnly(['categoryId', 'name', 'sku', 'barcode', 'description', 'brand', 'unit', 'packUnit', 'unitsPerPack', 'itemType', 'canSell', 'trackInventory', 'canPurchase', 'isBomComponent', 'isInternalUse', 'allowBranchTransfer', 'trackExpiryBatch', 'allowDecimalQty', 'baseUnit', 'units', 'branchSellingPrices', 'isBundle', 'bundleItems', 'bundleDeductionMode', 'bundleDiscountPct', 'imageUrl', 'costPriceMinor', 'sellingPriceMinor', 'wholesalePriceMinor', 'taxCategory', 'taxCategoryOverride', 'minimumStock', 'availableBranchIds', 'status', 'updatedAt'])
               ) || (
+                hasPermission(existing().organizationId, 'locations.manage') &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                incoming().status in ['active', 'archived']
+              ) || (
                 hasPermission(existing().organizationId, 'inventory.transfer') &&
                 incoming().diff(existing()).affectedKeys().hasOnly(['availableBranchIds', 'updatedAt']) &&
                 incoming().availableBranchIds is list &&
@@ -1391,7 +1395,7 @@ service cloud.firestore {
           )
         );
       allow delete: if existing().status == 'archived' &&
-        hasPermission(existing().organizationId, 'products.delete');
+        hasAnyPermission(existing().organizationId, ['products.delete', 'locations.manage']);
     }
 
     match /branchInventory/{inventoryId} {
@@ -1413,7 +1417,7 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['quantityAvailable', 'reorderLevel', 'costPriceMinor', 'sellingPriceMinor', 'storageLocation', 'updatedAt'])
           )
         );
-      allow delete: if hasPermission(existing().organizationId, 'products.delete') &&
+      allow delete: if hasAnyPermission(existing().organizationId, ['products.delete', 'locations.manage']) &&
         isProductMissingOrArchived(existing().productId);
     }
 
@@ -1471,7 +1475,10 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['sku', 'quantityOnHand', 'reservedQuantity', 'availableQuantity', 'damagedQuantity', 'inTransitQuantity', 'expiredQuantity', 'reorderLevel', 'costPriceMinor', 'sellingPriceMinor', 'binLabel', 'status', 'updatedAt'])
           )
         );
-      allow delete: if existing().get('status', 'active') == 'archived' &&
+      allow delete: if (
+        existing().get('status', 'active') == 'archived' ||
+        isProductMissingOrArchived(existing().productId)
+      ) &&
         hasAnyBranchPermission(existing().organizationId, existing().branchId, ['products.delete', 'locations.manage', 'locations.adjust', 'inventory.adjust']);
     }
 

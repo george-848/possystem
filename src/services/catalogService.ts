@@ -726,6 +726,30 @@ export async function updateProduct(
         reorderLevel: updates.minimumStock,
       });
     }
+    if ('status' in updates && updates.status !== undefined) {
+      const locInvSnap = await getDocs(
+        query(
+          collection(db, 'locationInventory'),
+          where('organizationId', '==', organizationId),
+          where('productId', '==', productId)
+        )
+      );
+      const docsToSync = locInvSnap.docs.filter((d) => {
+        const current = d.data().status === 'archived' ? 'archived' : 'active';
+        return current !== updates.status;
+      });
+      for (let i = 0; i < docsToSync.length; i += 400) {
+        const chunk = docsToSync.slice(i, i + 400);
+        const batch = writeBatch(db);
+        for (const locDoc of chunk) {
+          batch.update(locDoc.ref, {
+            status: updates.status,
+            updatedAt: serverTimestamp(),
+          });
+        }
+        await batch.commit();
+      }
+    }
     void recordAuditLog({
       organizationId,
       action: priceChanged ? 'product.price_change' : 'product.update',
@@ -805,7 +829,7 @@ export async function safeArchiveProduct(params: {
 export async function deleteArchivedProduct(params: {
   productId: string;
   organizationId: string;
-}): Promise<{ removedInventoryDocs: number }> {
+}): Promise<{ removedInventoryDocs: number; removedLocationInventoryDocs: number }> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
   const path = `products/${params.productId}`;
@@ -823,7 +847,7 @@ export async function deleteArchivedProduct(params: {
     throw new Error('Archive this product before permanently deleting it.');
   }
 
-  const [bomsSnap, orgProductsSnap, invSnap] = await Promise.all([
+  const [bomsSnap, orgProductsSnap, invSnap, locInvSnap] = await Promise.all([
     getDocs(
       query(collection(db, 'manufacturingBoms'), where('organizationId', '==', params.organizationId))
     ),
@@ -833,6 +857,13 @@ export async function deleteArchivedProduct(params: {
     getDocs(
       query(
         collection(db, 'branchInventory'),
+        where('organizationId', '==', params.organizationId),
+        where('productId', '==', params.productId)
+      )
+    ),
+    getDocs(
+      query(
+        collection(db, 'locationInventory'),
         where('organizationId', '==', params.organizationId),
         where('productId', '==', params.productId)
       )
@@ -868,23 +899,17 @@ export async function deleteArchivedProduct(params: {
 
   try {
     const invDocs = invSnap.docs;
-    if (invDocs.length === 0) {
+    const locInvDocs = locInvSnap.docs;
+    const refsToDelete = [...locInvDocs.map((d) => d.ref), ...invDocs.map((d) => d.ref), prodRef];
+
+    // Delete location/branch inventory records and product in safe chunks (product last)
+    for (let i = 0; i < refsToDelete.length; i += 400) {
+      const chunk = refsToDelete.slice(i, i + 400);
       const batch = writeBatch(db);
-      batch.delete(prodRef);
-      await batch.commit();
-    } else {
-      for (let i = 0; i < invDocs.length; i += 400) {
-        const chunk = invDocs.slice(i, i + 400);
-        const batch = writeBatch(db);
-        for (const invDoc of chunk) {
-          batch.delete(invDoc.ref);
-        }
-        const isLast = i + 400 >= invDocs.length;
-        if (isLast) {
-          batch.delete(prodRef);
-        }
-        await batch.commit();
+      for (const ref of chunk) {
+        batch.delete(ref);
       }
+      await batch.commit();
     }
 
     void recordAuditLog({
@@ -892,10 +917,13 @@ export async function deleteArchivedProduct(params: {
       action: 'product.delete',
       resourceType: 'product',
       resourceId: params.productId,
-      details: `Permanently deleted archived item "${prod.name}" (SKU: ${prod.sku}) and ${invDocs.length} branch inventory record(s)`,
+      details: `Permanently deleted archived item "${prod.name}" (SKU: ${prod.sku}), ${invDocs.length} branch inventory record(s), and ${locInvDocs.length} location inventory record(s)`,
     });
 
-    return { removedInventoryDocs: invDocs.length };
+    return {
+      removedInventoryDocs: invDocs.length,
+      removedLocationInventoryDocs: locInvDocs.length,
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

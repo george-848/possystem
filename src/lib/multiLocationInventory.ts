@@ -376,13 +376,11 @@ export function computeConsolidatedBranchStock(params: {
   totalInTransit: number;
   byLocation: LocationInventory[];
 } {
-  const rows = params.locationInventory.filter(
-    (li) =>
-      li.branchId === params.branchId &&
-      li.productId === params.productId &&
-      li.status !== 'archived'
+  const allBranchRows = params.locationInventory.filter(
+    (li) => li.branchId === params.branchId && li.productId === params.productId
   );
-  if (rows.length === 0) {
+  const rows = allBranchRows.filter((li) => li.status !== 'archived');
+  if (allBranchRows.length === 0) {
     const legacy = params.branchInventory?.find(
       (bi) => bi.branchId === params.branchId && bi.productId === params.productId
     );
@@ -391,6 +389,16 @@ export function computeConsolidatedBranchStock(params: {
       totalOnHand: qty,
       totalReserved: 0,
       totalAvailable: qty,
+      totalDamaged: 0,
+      totalInTransit: 0,
+      byLocation: [],
+    };
+  }
+  if (rows.length === 0) {
+    return {
+      totalOnHand: 0,
+      totalReserved: 0,
+      totalAvailable: 0,
       totalDamaged: 0,
       totalInTransit: 0,
       byLocation: [],
@@ -558,9 +566,18 @@ export function computeLocationMetrics(params: {
 }): LocationDashboardSummary {
   const branch = params.branches.find((b) => b.branchId === params.location.branchId);
   const productById = new Map(params.products.map((p) => [p.productId, p]));
-  const rows = params.locationInventory.filter(
-    (li) => li.locationId === params.location.locationId && li.status !== 'archived'
-  );
+  const rows = params.locationInventory.filter((li) => {
+    if (li.locationId !== params.location.locationId || li.status === 'archived') {
+      return false;
+    }
+    if (params.products.length > 0) {
+      const prod = productById.get(li.productId);
+      if (!prod || prod.status === 'archived') {
+        return false;
+      }
+    }
+    return true;
+  });
 
   let totalOnHandQty = 0;
   let totalDamagedQty = 0;

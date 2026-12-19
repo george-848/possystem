@@ -920,7 +920,18 @@ function runMultiLocationInventoryTests() {
     branchId: 'br_accra',
     productId: 'prod_water',
     locationInventory: withArchivedLocInv,
-    branchInventory: [],
+    branchInventory: [
+      {
+        inventoryId: 'br_accra_prod_water',
+        organizationId: 'org_1',
+        branchId: 'br_accra',
+        productId: 'prod_water',
+        quantityAvailable: 50,
+        reorderLevel: 20,
+        costPriceMinor: 200,
+        sellingPriceMinor: 350,
+      },
+    ],
   });
   assert.equal(archivedExcludedConsolidated.totalOnHand, 0);
   assert.equal(archivedExcludedConsolidated.byLocation.length, 0);
