@@ -13,14 +13,20 @@ import { useToast } from '../contexts/ToastContext';
 import { formatDateTime, formatMoney } from '../lib/money';
 import {
   createRefundRequest,
+  fetchRefundItems,
   fetchSaleItems,
   processRefundDecision,
 } from '../services/posService';
+import {
+  isRestaurantKdsActive,
+  isRestaurantPrinterRoutingActive,
+} from '../lib/restaurantRouting';
+import { dispatchStationTicketsAfterSale } from '../services/restaurantService';
 import type { RefundMethod, Sale, SaleItem } from '../types/pos';
 
 export function RefundsPage() {
-  const { userProfile, organization, activeBranchId, hasPermission } = useAuth();
-  const { sales, refunds, cashSessions, inventoryLocations } = useData();
+  const { userProfile, organization, activeBranchId, activeBranch, systemSettings, hasPermission } = useAuth();
+  const { sales, refunds, cashSessions, inventoryLocations, products, printers } = useData();
   const { notify } = useToast();
 
   const [showNew, setShowNew] = useState(false);
@@ -184,6 +190,52 @@ export function RefundsPage() {
         restockLocationName: chosenLoc?.name || undefined,
         activeCashSessionId: openSession?.sessionId,
       });
+
+      if (
+        decision === 'approve' &&
+        (isRestaurantKdsActive(systemSettings) || isRestaurantPrinterRoutingActive(systemSettings))
+      ) {
+        const refRecord = refunds.find((r) => r.refundId === refundId);
+        const origSale = refRecord ? sales.find((s) => s.saleId === refRecord.saleId) : undefined;
+        if (refRecord && origSale) {
+          void Promise.all([
+            fetchRefundItems(refundId, organization.organizationId),
+            fetchSaleItems(origSale.saleId, organization.organizationId),
+          ])
+            .then(([refItems, origItems]) => {
+              const origById = new Map(origItems.map((si) => [si.itemId, si]));
+              return dispatchStationTicketsAfterSale({
+                organizationId: organization.organizationId,
+                businessName: organization.businessName,
+                branchId: activeBranchId,
+                branchName: activeBranch?.branchName,
+                currencySymbol: organization.currencySymbol || 'GH₵',
+                settings: systemSettings,
+                sale: origSale,
+                items: refItems.map((ri) => {
+                  const orig = origById.get(ri.saleItemId);
+                  return {
+                    productId: ri.productId,
+                    productName: ri.productName,
+                    quantity: ri.quantity,
+                    unitCode: orig?.unitCode,
+                    locationId: orig?.locationId || chosenLoc?.locationId,
+                    prepLocationId: orig?.prepLocationId,
+                    itemNote: refRecord.reason ? `REFUND: ${refRecord.reason}` : 'REFUNDED',
+                    lineTotalMinor: ri.refundAmountMinor,
+                  };
+                }),
+                products,
+                locations: inventoryLocations,
+                printers,
+                ticketType: 'void',
+                includeFullReceiptPrinters: false,
+              });
+            })
+            .catch((err) => console.warn('Void ticket dispatch warning:', err));
+        }
+      }
+
       notify(
         'success',
         decision === 'approve' ? 'Refund Processed' : 'Refund Rejected',

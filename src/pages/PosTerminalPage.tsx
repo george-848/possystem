@@ -101,6 +101,11 @@ import {
   hasLocationPermission,
 } from '../lib/multiLocationInventory';
 import { isSuperAdminOrAccountOwner } from '../lib/permissions';
+import {
+  isRestaurantKdsActive,
+  isRestaurantOrderDetailsActive,
+  isRestaurantPrinterRoutingActive,
+} from '../lib/restaurantRouting';
 import { makeId } from '../services/auditService';
 import {
   replayOfflineSalesQueue,
@@ -108,6 +113,7 @@ import {
 } from '../services/offlineSyncService';
 import { createCustomer } from '../services/operationsService';
 import { fetchSaleItems, processPosSale, type PosPaymentSplit } from '../services/posService';
+import { dispatchStationTicketsAfterSale } from '../services/restaurantService';
 import {
   evaluatePromoDiscount,
   lookupGiftCard,
@@ -122,14 +128,19 @@ import type {
   ProductUnitConfig,
   PromoCode,
   Quotation,
+  RestaurantOrderType,
   Sale,
   SaleItem,
   SinglePaymentMethod,
 } from '../types/pos';
 
+const ALL_SELLABLE_LOCATIONS_VALUE = '__all_sellable__';
+
 interface CartLine {
   lineKey: string;
   product: Product;
+  locationId?: string;
+  locationName?: string;
   unitCode: string;
   unitName: string;
   conversionFactor: number;
@@ -140,6 +151,7 @@ interface CartLine {
   discountMinor: number;
   availableStock: number;
   trackStock: boolean;
+  itemNote?: string;
 }
 
 export function PosTerminalPage() {
@@ -163,6 +175,7 @@ export function PosTerminalPage() {
     sales,
     manufacturingBoms,
     stockBatches,
+    printers,
   } = useData();
   const { terminals, entitlements, entitlementsLoading, memberships, hasFeature } = useEntitlements();
   const { notify } = useToast();
@@ -215,9 +228,33 @@ export function PosTerminalPage() {
   const deferredSearch = useDeferredValue(search);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [menuView, setMenuView] = useState<'compact' | 'list'>('compact');
+  const [onlyStockedAtLocation, setOnlyStockedAtLocation] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('pos_only_stocked_here');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const toggleOnlyStockedAtLocation = useCallback(() => {
+    setOnlyStockedAtLocation((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('pos_only_stocked_here', String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
   const [cart, setCart] = useState<CartLine[]>([]);
   const [orderDiscountInput, setOrderDiscountInput] = useState('0');
   const [orderNote, setOrderNote] = useState('');
+  const [orderType, setOrderType] = useState<RestaurantOrderType>('dine_in');
+  const [tableNumber, setTableNumber] = useState('');
+  const restaurantOrderDetailsActive = isRestaurantOrderDetailsActive(systemSettings);
+  const restaurantDispatchActive =
+    isRestaurantKdsActive(systemSettings) || isRestaurantPrinterRoutingActive(systemSettings);
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [priceTier, setPriceTier] = useState<PriceTier>('retail');
   const [loyaltyPointsInput, setLoyaltyPointsInput] = useState('0');
@@ -543,20 +580,48 @@ export function PosTerminalPage() {
     [branchTerminals, selectedTerminalId]
   );
 
-  const activeSellingLocation = useMemo(() => {
-    if (canOverrideLocation && selectedLocationOverride) {
-      const overridden = branchLocations.find((l) => l.locationId === selectedLocationOverride);
-      if (overridden) return overridden;
-    }
+  const defaultSellingLocation = useMemo(() => {
     if (selectedTerminal?.defaultLocationId) {
       const termLoc = branchLocations.find((l) => l.locationId === selectedTerminal.defaultLocationId);
       if (termLoc) return termLoc;
     }
     return branchLocations.find((l) => l.isDefault) || branchLocations[0] || null;
-  }, [canOverrideLocation, selectedLocationOverride, branchLocations, selectedTerminal]);
+  }, [branchLocations, selectedTerminal]);
+
+  const isAllLocationsMode =
+    canOverrideLocation &&
+    branchLocations.length > 1 &&
+    selectedLocationOverride === ALL_SELLABLE_LOCATIONS_VALUE;
+
+  const activeSellingLocation = useMemo(() => {
+    if (isAllLocationsMode) return null;
+    if (canOverrideLocation && selectedLocationOverride) {
+      const overridden = branchLocations.find((l) => l.locationId === selectedLocationOverride);
+      if (overridden) return overridden;
+    }
+    return defaultSellingLocation;
+  }, [isAllLocationsMode, canOverrideLocation, selectedLocationOverride, branchLocations, defaultSellingLocation]);
+
+  const isAllowNegativeForLocation = useCallback(
+    (locId?: string) => {
+      if (organization?.allowNegativeInventory) return true;
+      if (locId) {
+        const loc = branchLocations.find((l) => l.locationId === locId);
+        return Boolean(loc?.allowNegativeStock);
+      }
+      if (isAllLocationsMode) {
+        return branchLocations.some((l) => l.allowNegativeStock);
+      }
+      return Boolean(activeSellingLocation?.allowNegativeStock);
+    },
+    [organization?.allowNegativeInventory, branchLocations, isAllLocationsMode, activeSellingLocation]
+  );
 
   const allowNegative = Boolean(
-    organization?.allowNegativeInventory || activeSellingLocation?.allowNegativeStock
+    organization?.allowNegativeInventory ||
+      (isAllLocationsMode
+        ? branchLocations.some((l) => l.allowNegativeStock)
+        : activeSellingLocation?.allowNegativeStock)
   );
 
   useEffect(() => {
@@ -569,16 +634,11 @@ export function PosTerminalPage() {
       const map = new Map<string, number>();
       for (const qSale of getOfflineSalesQueue(orgId)) {
         if (qSale.branchId !== activeBranchId) continue;
-        if (
-          activeSellingLocation &&
-          qSale.locationId &&
-          qSale.locationId !== activeSellingLocation.locationId
-        ) {
-          continue;
-        }
         for (const line of qSale.lines) {
           const factor = line.conversionFactor && line.conversionFactor > 0 ? line.conversionFactor : 1;
-          map.set(line.productId, roundStockQty((map.get(line.productId) || 0) + line.quantity * factor, 4));
+          const lineLocId = line.locationId || qSale.locationId || '';
+          const scopedKey = `${lineLocId}::${line.productId}`;
+          map.set(scopedKey, roundStockQty((map.get(scopedKey) || 0) + line.quantity * factor, 4));
         }
       }
       setOfflineQueuedQtyMap(map);
@@ -588,75 +648,181 @@ export function PosTerminalPage() {
     return () => {
       window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refreshQueueQty);
     };
-  }, [organization?.organizationId, activeBranchId, activeSellingLocation]);
+  }, [organization?.organizationId, activeBranchId]);
 
-  const inventoryByProduct = useMemo(() => {
-    const map = new Map<string, (typeof branchInventory)[number]>();
-    const locRowsByProduct = new Map<string, (typeof effectiveLocationInventory)[number]>();
-    if (activeSellingLocation) {
-      for (const li of effectiveLocationInventory) {
-        if (li.branchId === activeBranchId && li.locationId === activeSellingLocation.locationId) {
-          locRowsByProduct.set(li.productId, li);
-        }
-      }
+  const getQueuedQtyForLocation = useCallback(
+    (productId: string, locId?: string) =>
+      offlineQueuedQtyMap.get(`${locId || ''}::${productId}`) || 0,
+    [offlineQueuedQtyMap]
+  );
+
+  const perLocationInventoryMap = useMemo(() => {
+    const byProduct = new Map<string, Map<string, (typeof branchInventory)[number]>>();
+    const productsWithAnyLocRowInBranch = new Set<string>();
+    const locRowsByLocAndProduct = new Map<string, (typeof effectiveLocationInventory)[number]>();
+
+    for (const li of effectiveLocationInventory) {
+      if (li.branchId !== activeBranchId) continue;
+      productsWithAnyLocRowInBranch.add(li.productId);
+      locRowsByLocAndProduct.set(`${li.locationId}::${li.productId}`, li);
     }
+
+    const allowedLocIds = new Set(branchLocations.map((l) => l.locationId));
 
     for (const inv of effectiveBranchInventory) {
       if (inv.branchId !== activeBranchId) continue;
-      const queuedQty = offlineQueuedQtyMap.get(inv.productId) || 0;
-      const locInv = locRowsByProduct.get(inv.productId);
-      if (activeSellingLocation) {
+      for (const loc of branchLocations) {
+        const locInv = locRowsByLocAndProduct.get(`${loc.locationId}::${inv.productId}`);
+        const queuedQty = getQueuedQtyForLocation(inv.productId, loc.locationId);
+        let entry: (typeof branchInventory)[number] | null = null;
         if (locInv) {
+          if (locInv.status === 'archived') continue;
           const baseAvail = Number(locInv.availableQuantity ?? locInv.quantityOnHand ?? 0);
-          map.set(inv.productId, {
+          entry = {
             ...inv,
             quantityAvailable: roundStockQty(Math.max(0, baseAvail - queuedQty), 4),
             reorderLevel: locInv.reorderLevel ?? inv.reorderLevel,
             costPriceMinor: locInv.costPriceMinor ?? inv.costPriceMinor,
             sellingPriceMinor: locInv.sellingPriceMinor ?? inv.sellingPriceMinor,
-            storageLocation: locInv.binLabel || activeSellingLocation.name,
-          });
-        } else if (activeSellingLocation.isDefault) {
-          map.set(inv.productId, {
+            storageLocation: locInv.binLabel || loc.name,
+          };
+        } else if (loc.isDefault && !productsWithAnyLocRowInBranch.has(inv.productId)) {
+          // Only fall back to consolidated branchInventory for legacy products
+          // with zero locationInventory records anywhere in this branch.
+          entry = {
             ...inv,
             quantityAvailable: roundStockQty(Math.max(0, inv.quantityAvailable - queuedQty), 4),
-          });
+          };
         }
-      } else {
-        map.set(inv.productId, {
-          ...inv,
-          quantityAvailable: roundStockQty(Math.max(0, inv.quantityAvailable - queuedQty), 4),
+        if (!entry) continue;
+        let locMap = byProduct.get(inv.productId);
+        if (!locMap) {
+          locMap = new Map();
+          byProduct.set(inv.productId, locMap);
+        }
+        locMap.set(loc.locationId, entry);
+      }
+    }
+
+    for (const li of effectiveLocationInventory) {
+      if (li.branchId !== activeBranchId) continue;
+      if (li.status === 'archived' || !allowedLocIds.has(li.locationId)) continue;
+      let locMap = byProduct.get(li.productId);
+      if (locMap?.has(li.locationId)) continue;
+      const loc = branchLocations.find((l) => l.locationId === li.locationId);
+      const queuedQty = getQueuedQtyForLocation(li.productId, li.locationId);
+      const baseAvail = Number(li.availableQuantity ?? li.quantityOnHand ?? 0);
+      if (!locMap) {
+        locMap = new Map();
+        byProduct.set(li.productId, locMap);
+      }
+      locMap.set(li.locationId, {
+        inventoryId: `${activeBranchId}_${li.productId}`,
+        organizationId: li.organizationId,
+        branchId: activeBranchId,
+        productId: li.productId,
+        quantityAvailable: roundStockQty(Math.max(0, baseAvail - queuedQty), 4),
+        reorderLevel: li.reorderLevel ?? 0,
+        costPriceMinor: li.costPriceMinor ?? 0,
+        sellingPriceMinor: li.sellingPriceMinor ?? 0,
+        storageLocation: li.binLabel || loc?.name,
+        updatedAt: li.updatedAt,
+      });
+    }
+
+    return byProduct;
+  }, [effectiveBranchInventory, effectiveLocationInventory, activeBranchId, branchLocations, getQueuedQtyForLocation]);
+
+  const getProductLocationOptions = useCallback(
+    (productId: string) => {
+      const locMap = perLocationInventoryMap.get(productId);
+      if (!locMap || locMap.size === 0) return [];
+      const rows = branchLocations
+        .map((loc) => {
+          const inv = locMap.get(loc.locationId);
+          return inv ? { location: loc, inv, availQty: inv.quantityAvailable } : null;
+        })
+        .filter((x): x is NonNullable<typeof x> => Boolean(x));
+      rows.sort((a, b) => {
+        const aInStock = a.availQty > 0 ? 1 : 0;
+        const bInStock = b.availQty > 0 ? 1 : 0;
+        if (aInStock !== bInStock) return bInStock - aInStock;
+        const aTermDefault = a.location.locationId === defaultSellingLocation?.locationId ? 1 : 0;
+        const bTermDefault = b.location.locationId === defaultSellingLocation?.locationId ? 1 : 0;
+        if (aTermDefault !== bTermDefault) return bTermDefault - aTermDefault;
+        if (b.availQty !== a.availQty) return b.availQty - a.availQty;
+        return a.location.name.localeCompare(b.location.name);
+      });
+      return rows;
+    },
+    [perLocationInventoryMap, branchLocations, defaultSellingLocation]
+  );
+
+  const resolveTargetLocationForProduct = useCallback(
+    (product: Product, explicitLocationId?: string) => {
+      if (!isAllLocationsMode) return activeSellingLocation;
+      if (explicitLocationId) {
+        const match = branchLocations.find((l) => l.locationId === explicitLocationId);
+        if (match) return match;
+      }
+      const norm = normalizeProduct(product);
+      if (!norm.trackInventory) return defaultSellingLocation;
+      const options = getProductLocationOptions(product.productId);
+      const inStock = options.find((o) => o.availQty > 0);
+      return inStock?.location || options[0]?.location || defaultSellingLocation;
+    },
+    [isAllLocationsMode, activeSellingLocation, branchLocations, getProductLocationOptions, defaultSellingLocation]
+  );
+
+  const inventoryByProduct = useMemo(() => {
+    const map = new Map<string, (typeof branchInventory)[number]>();
+
+    if (isAllLocationsMode) {
+      for (const [productId, locMap] of perLocationInventoryMap.entries()) {
+        const options = branchLocations
+          .map((loc) => locMap.get(loc.locationId))
+          .filter((x): x is (typeof branchInventory)[number] => Boolean(x));
+        if (options.length === 0) continue;
+        const primary =
+          (defaultSellingLocation && locMap.get(defaultSellingLocation.locationId)) || options[0];
+        const totalAvail = roundStockQty(
+          options.reduce((sum, item) => sum + Math.max(0, Number(item.quantityAvailable || 0)), 0),
+          4
+        );
+        map.set(productId, {
+          ...primary,
+          quantityAvailable: totalAvail,
         });
       }
+      return map;
     }
 
     if (activeSellingLocation) {
-      for (const [productId, locInv] of locRowsByProduct.entries()) {
-        if (map.has(productId)) continue;
-        const queuedQty = offlineQueuedQtyMap.get(productId) || 0;
-        const baseAvail = Number(locInv.availableQuantity ?? locInv.quantityOnHand ?? 0);
-        map.set(productId, {
-          inventoryId: `${activeBranchId}_${productId}`,
-          organizationId: locInv.organizationId,
-          branchId: activeBranchId,
-          productId,
-          quantityAvailable: roundStockQty(Math.max(0, baseAvail - queuedQty), 4),
-          reorderLevel: locInv.reorderLevel ?? 0,
-          costPriceMinor: locInv.costPriceMinor ?? 0,
-          sellingPriceMinor: locInv.sellingPriceMinor ?? 0,
-          storageLocation: locInv.binLabel || activeSellingLocation.name,
-          updatedAt: locInv.updatedAt,
-        });
+      for (const [productId, locMap] of perLocationInventoryMap.entries()) {
+        const entry = locMap.get(activeSellingLocation.locationId);
+        if (entry) map.set(productId, entry);
       }
+      return map;
     }
 
+    for (const inv of effectiveBranchInventory) {
+      if (inv.branchId !== activeBranchId) continue;
+      const queuedQty = getQueuedQtyForLocation(inv.productId, '');
+      map.set(inv.productId, {
+        ...inv,
+        quantityAvailable: roundStockQty(Math.max(0, inv.quantityAvailable - queuedQty), 4),
+      });
+    }
     return map;
   }, [
-    effectiveBranchInventory,
-    effectiveLocationInventory,
-    activeBranchId,
+    isAllLocationsMode,
+    perLocationInventoryMap,
+    branchLocations,
+    defaultSellingLocation,
     activeSellingLocation,
-    offlineQueuedQtyMap,
+    effectiveBranchInventory,
+    activeBranchId,
+    getQueuedQtyForLocation,
   ]);
 
   const adjustedBranchInventoryList = useMemo(
@@ -676,17 +842,24 @@ export function PosTerminalPage() {
     return map;
   }, [manufacturingBoms]);
 
-  const getProductAvailability = useCallback(
-    (product: Product) => {
+  const getProductAvailabilityForLocation = useCallback(
+    (product: Product, locId?: string) => {
       const norm = normalizeProduct(product);
-      const inv = inventoryByProduct.get(product.productId);
+      const inv = locId
+        ? perLocationInventoryMap.get(product.productId)?.get(locId)
+        : inventoryByProduct.get(product.productId);
       const saleBom = saleBomByProductId.get(product.productId);
+      const invList = locId
+        ? Array.from(perLocationInventoryMap.entries())
+            .map(([, locMap]) => locMap.get(locId))
+            .filter((x): x is (typeof branchInventory)[number] => Boolean(x))
+        : adjustedBranchInventoryList;
 
       if (saleBom) {
         const stats = computeBomCostAndAvailability({
           bom: saleBom,
           products: effectiveProducts,
-          branchInventory: adjustedBranchInventoryList,
+          branchInventory: invList,
           branchId: activeBranchId,
         });
         return {
@@ -709,7 +882,7 @@ export function PosTerminalPage() {
         const stats = computeBundleCostMarginAndAvailability({
           bundleProduct: product,
           products: effectiveProducts,
-          branchInventory: adjustedBranchInventoryList,
+          branchInventory: invList,
           branchId: activeBranchId,
         });
         return {
@@ -745,7 +918,19 @@ export function PosTerminalPage() {
         detailLabel: undefined,
       };
     },
-    [inventoryByProduct, saleBomByProductId, effectiveProducts, adjustedBranchInventoryList, activeBranchId]
+    [
+      perLocationInventoryMap,
+      inventoryByProduct,
+      saleBomByProductId,
+      effectiveProducts,
+      adjustedBranchInventoryList,
+      activeBranchId,
+    ]
+  );
+
+  const getProductAvailability = useCallback(
+    (product: Product) => getProductAvailabilityForLocation(product),
+    [getProductAvailabilityForLocation]
   );
 
   const branchProducts = useMemo(() => {
@@ -754,6 +939,12 @@ export function PosTerminalPage() {
       if (!isProductAvailableAtBranch(p, activeBranchId)) return false;
       if (!normalizeProduct(p).canSell) return false;
       if (selectedCategory !== 'all' && p.categoryId !== selectedCategory) return false;
+      if (onlyStockedAtLocation && (activeSellingLocation || isAllLocationsMode)) {
+        const avail = getProductAvailability(p);
+        if (avail.trackStock && (!avail.hasRecord || avail.availableBaseQty <= 0)) {
+          return false;
+        }
+      }
       if (!q) return true;
       return (
         p.name.toLowerCase().includes(q) ||
@@ -762,7 +953,16 @@ export function PosTerminalPage() {
         (p.units || []).some((u) => u.isActive !== false && u.barcode && u.barcode.toLowerCase().includes(q))
       );
     });
-  }, [effectiveProducts, activeBranchId, selectedCategory, deferredSearch]);
+  }, [
+    effectiveProducts,
+    activeBranchId,
+    selectedCategory,
+    deferredSearch,
+    onlyStockedAtLocation,
+    activeSellingLocation,
+    isAllLocationsMode,
+    getProductAvailability,
+  ]);
 
   const highlightCartProduct = useCallback((lineKey: string) => {
     setHighlightedProductId(lineKey);
@@ -775,7 +975,8 @@ export function PosTerminalPage() {
     (
       product: Product,
       quantityToAdd = 1,
-      explicitUnit?: ProductUnitConfig | null
+      explicitUnit?: ProductUnitConfig | null,
+      explicitLocationId?: string
     ): { ok: boolean; reason?: string; unitCode?: string; unitPriceMinor?: number } => {
       const norm = normalizeProduct(product);
       if (!norm.canSell) {
@@ -784,11 +985,22 @@ export function PosTerminalPage() {
         return { ok: false, reason };
       }
 
-      const inv = inventoryByProduct.get(product.productId);
-      const avail = getProductAvailability(product);
+      const targetLoc = resolveTargetLocationForProduct(product, explicitLocationId);
+      const targetLocId = targetLoc?.locationId;
+      const targetLocName = targetLoc?.name;
+      const inv = targetLocId
+        ? perLocationInventoryMap.get(product.productId)?.get(targetLocId)
+        : inventoryByProduct.get(product.productId);
+      const avail = targetLocId
+        ? getProductAvailabilityForLocation(product, targetLocId)
+        : getProductAvailability(product);
+      const locAllowNegative = isAllowNegativeForLocation(targetLocId);
+
       if (avail.trackStock && !avail.hasRecord) {
-        const reason = `${product.name} has not been stocked at ${activeBranch?.branchName || 'this branch'}.`;
-        notify('error', 'No Branch Stock Record', reason);
+        const locationLabel =
+          targetLocName || (isAllLocationsMode ? 'your sellable locations' : activeBranch?.branchName || 'this location');
+        const reason = `${product.name} is not stocked or is archived at ${locationLabel}.`;
+        notify('error', 'Not Stocked Here', reason);
         return { ok: false, reason };
       }
 
@@ -804,7 +1016,9 @@ export function PosTerminalPage() {
         return { ok: false, reason };
       }
 
-      const lineKey = `${product.productId}::${unitCfg.unitCode}`;
+      const lineKey = targetLocId
+        ? `${product.productId}::${unitCfg.unitCode}::${targetLocId}`
+        : `${product.productId}::${unitCfg.unitCode}`;
       const currentCart = cartRef.current;
       const existing = currentCart.find((c) => c.lineKey === lineKey);
       const minQty = unitCfg.minSellQty && unitCfg.minSellQty > 0 ? unitCfg.minSellQty : 1;
@@ -812,12 +1026,17 @@ export function PosTerminalPage() {
       const nextLineQty = roundStockQty((existing?.quantity || 0) + addQty, norm.allowDecimalQty ? 4 : 0);
 
       const otherLinesBaseQty = currentCart
-        .filter((c) => c.product.productId === product.productId && c.lineKey !== lineKey)
+        .filter(
+          (c) =>
+            c.product.productId === product.productId &&
+            (c.locationId || '') === (targetLocId || '') &&
+            c.lineKey !== lineKey
+        )
         .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
       const nextTotalBaseQty = roundStockQty(otherLinesBaseQty + nextLineQty * unitCfg.conversionFactor, 4);
 
-      if (avail.trackStock && !allowNegative && nextTotalBaseQty > avail.availableBaseQty) {
-        const reason = `Only ${avail.availableBaseQty} ${norm.baseUnit} of ${product.name} available at this branch (requested ${nextTotalBaseQty} ${norm.baseUnit}).`;
+      if (avail.trackStock && !locAllowNegative && nextTotalBaseQty > avail.availableBaseQty) {
+        const reason = `Only ${avail.availableBaseQty} ${norm.baseUnit} of ${product.name} available at ${targetLocName || 'this location'} (requested ${nextTotalBaseQty} ${norm.baseUnit}).`;
         notify('error', 'Insufficient Stock', reason);
         return { ok: false, reason };
       }
@@ -832,6 +1051,8 @@ export function PosTerminalPage() {
                   quantity: nextLineQty,
                   unitPriceMinor,
                   costPriceMinor,
+                  locationId: targetLocId,
+                  locationName: targetLocName,
                   availableStock: avail.availableBaseQty,
                   trackStock: avail.trackStock,
                 }
@@ -842,6 +1063,8 @@ export function PosTerminalPage() {
             {
               lineKey,
               product,
+              locationId: targetLocId,
+              locationName: targetLocName,
               unitCode: unitCfg.unitCode,
               unitName: unitCfg.unitName,
               conversionFactor: unitCfg.conversionFactor,
@@ -862,11 +1085,15 @@ export function PosTerminalPage() {
       return { ok: true, unitCode: unitCfg.unitCode, unitPriceMinor };
     },
     [
+      resolveTargetLocationForProduct,
+      perLocationInventoryMap,
       inventoryByProduct,
+      getProductAvailabilityForLocation,
       getProductAvailability,
+      isAllowNegativeForLocation,
+      isAllLocationsMode,
       activeBranch,
       activeBranchId,
-      allowNegative,
       notify,
       highlightCartProduct,
       getUnitPriceForTier,
@@ -1141,14 +1368,20 @@ export function PosTerminalPage() {
         return prev;
       }
       const otherBase = prev
-        .filter((c) => c.product.productId === target.product.productId && c.lineKey !== lineKey)
+        .filter(
+          (c) =>
+            c.product.productId === target.product.productId &&
+            (c.locationId || '') === (target.locationId || '') &&
+            c.lineKey !== lineKey
+        )
         .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
       const totalBaseNeeded = roundStockQty(otherBase + next * target.conversionFactor, 4);
-      if (target.trackStock && !allowNegative && totalBaseNeeded > target.availableStock) {
+      const locAllowNegative = isAllowNegativeForLocation(target.locationId);
+      if (target.trackStock && !locAllowNegative && totalBaseNeeded > target.availableStock) {
         notify(
           'error',
           'Stock Limit Reached',
-          `Only ${target.availableStock} ${norm.baseUnit} available.`
+          `Only ${target.availableStock} ${norm.baseUnit} available at ${target.locationName || 'this location'}.`
         );
         return prev;
       }
@@ -1166,15 +1399,25 @@ export function PosTerminalPage() {
         const safeQty = norm.allowDecimalQty ? roundStockQty(parsed, 4) : Math.max(1, Math.round(parsed));
         if (safeQty < c.minSellQty) return c;
         const otherBase = prev
-          .filter((x) => x.product.productId === c.product.productId && x.lineKey !== lineKey)
+          .filter(
+            (x) =>
+              x.product.productId === c.product.productId &&
+              (x.locationId || '') === (c.locationId || '') &&
+              x.lineKey !== lineKey
+          )
           .reduce((s, x) => s + x.quantity * x.conversionFactor, 0);
         const totalBaseNeeded = roundStockQty(otherBase + safeQty * c.conversionFactor, 4);
-        if (c.trackStock && !allowNegative && totalBaseNeeded > c.availableStock) {
+        const locAllowNegative = isAllowNegativeForLocation(c.locationId);
+        if (c.trackStock && !locAllowNegative && totalBaseNeeded > c.availableStock) {
           const maxLineQty = Math.max(
             0,
             roundStockQty((c.availableStock - otherBase) / c.conversionFactor, norm.allowDecimalQty ? 4 : 0)
           );
-          notify('error', 'Stock Limit Reached', `Only ${c.availableStock} ${norm.baseUnit} available.`);
+          notify(
+            'error',
+            'Stock Limit Reached',
+            `Only ${c.availableStock} ${norm.baseUnit} available at ${c.locationName || 'this location'}.`
+          );
           return { ...c, quantity: norm.allowDecimalQty ? maxLineQty : Math.max(1, Math.floor(maxLineQty)) };
         }
         return { ...c, quantity: safeQty };
@@ -1187,30 +1430,43 @@ export function PosTerminalPage() {
       const target = prev.find((c) => c.lineKey === lineKey);
       if (!target) return prev;
       const norm = normalizeProduct(target.product);
-      const inv = inventoryByProduct.get(target.product.productId);
-      const avail = getProductAvailability(target.product);
+      const inv = target.locationId
+        ? perLocationInventoryMap.get(target.product.productId)?.get(target.locationId)
+        : inventoryByProduct.get(target.product.productId);
+      const avail = target.locationId
+        ? getProductAvailabilityForLocation(target.product, target.locationId)
+        : getProductAvailability(target.product);
       const unitCfg = resolveUnitConfigForProduct(
         target.product,
         nextUnitCode,
         activeBranchId,
         inv || null
       );
-      const nextLineKey = `${target.product.productId}::${unitCfg.unitCode}`;
+      const nextLineKey = target.locationId
+        ? `${target.product.productId}::${unitCfg.unitCode}::${target.locationId}`
+        : `${target.product.productId}::${unitCfg.unitCode}`;
       const minQty = unitCfg.minSellQty && unitCfg.minSellQty > 0 ? unitCfg.minSellQty : 1;
       const nextQty = Math.max(target.quantity, minQty);
 
       const otherBase = prev
-        .filter((c) => c.product.productId === target.product.productId && c.lineKey !== lineKey && c.lineKey !== nextLineKey)
+        .filter(
+          (c) =>
+            c.product.productId === target.product.productId &&
+            (c.locationId || '') === (target.locationId || '') &&
+            c.lineKey !== lineKey &&
+            c.lineKey !== nextLineKey
+        )
         .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
       const existingTarget = nextLineKey !== lineKey ? prev.find((c) => c.lineKey === nextLineKey) : undefined;
       const mergedQty = roundStockQty((existingTarget?.quantity || 0) + nextQty, norm.allowDecimalQty ? 4 : 0);
       const totalBaseNeeded = roundStockQty(otherBase + mergedQty * unitCfg.conversionFactor, 4);
+      const locAllowNegative = isAllowNegativeForLocation(target.locationId);
 
-      if (avail.trackStock && !allowNegative && totalBaseNeeded > avail.availableBaseQty) {
+      if (avail.trackStock && !locAllowNegative && totalBaseNeeded > avail.availableBaseQty) {
         notify(
           'error',
           'Insufficient Stock for Unit',
-          `Switching to ${unitCfg.unitCode} (${unitCfg.conversionFactor} ${norm.baseUnit}) requires ${totalBaseNeeded} ${norm.baseUnit}, but only ${avail.availableBaseQty} ${norm.baseUnit} is available.`
+          `Switching to ${unitCfg.unitCode} (${unitCfg.conversionFactor} ${norm.baseUnit}) requires ${totalBaseNeeded} ${norm.baseUnit}, but only ${avail.availableBaseQty} ${norm.baseUnit} is available at ${target.locationName || 'this location'}.`
         );
         return prev;
       }
@@ -1233,6 +1489,78 @@ export function PosTerminalPage() {
         trackStock: avail.trackStock,
       };
 
+      if (existingTarget) {
+        return prev
+          .filter((c) => c.lineKey !== lineKey)
+          .map((c) => (c.lineKey === nextLineKey ? updated : c));
+      }
+      return prev.map((c) => (c.lineKey === lineKey ? updated : c));
+    });
+  };
+
+  const changeCartLineLocation = (lineKey: string, nextLocationId: string) => {
+    const nextLoc = branchLocations.find((l) => l.locationId === nextLocationId);
+    if (!nextLoc) return;
+    setCart((prev) => {
+      const target = prev.find((c) => c.lineKey === lineKey);
+      if (!target || target.locationId === nextLocationId) return prev;
+      const norm = normalizeProduct(target.product);
+      const inv = perLocationInventoryMap.get(target.product.productId)?.get(nextLocationId);
+      const avail = getProductAvailabilityForLocation(target.product, nextLocationId);
+      const locAllowNegative = isAllowNegativeForLocation(nextLocationId);
+      if (avail.trackStock && !avail.hasRecord) {
+        notify(
+          'error',
+          'Not Stocked There',
+          `${target.product.name} is not stocked or is archived at ${nextLoc.name}.`
+        );
+        return prev;
+      }
+      const nextLineKey = `${target.product.productId}::${target.unitCode}::${nextLocationId}`;
+      const existingTarget = prev.find((c) => c.lineKey === nextLineKey);
+      const otherBase = prev
+        .filter(
+          (c) =>
+            c.product.productId === target.product.productId &&
+            (c.locationId || '') === nextLocationId &&
+            c.lineKey !== nextLineKey
+        )
+        .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
+      const mergedQty = roundStockQty(
+        (existingTarget?.quantity || 0) + target.quantity,
+        norm.allowDecimalQty ? 4 : 0
+      );
+      const totalBaseNeeded = roundStockQty(otherBase + mergedQty * target.conversionFactor, 4);
+      if (avail.trackStock && !locAllowNegative && totalBaseNeeded > avail.availableBaseQty) {
+        notify(
+          'error',
+          'Insufficient Stock',
+          `Only ${avail.availableBaseQty} ${norm.baseUnit} of ${target.product.name} available at ${nextLoc.name}.`
+        );
+        return prev;
+      }
+      const unitCfg = resolveUnitConfigForProduct(
+        target.product,
+        target.unitCode,
+        activeBranchId,
+        inv || null
+      );
+      const nextPrice = getUnitPriceForTier(target.product, inv, priceTier, unitCfg);
+      const nextCost = Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
+      const updated: CartLine = {
+        ...target,
+        lineKey: nextLineKey,
+        locationId: nextLocationId,
+        locationName: nextLoc.name,
+        quantity: mergedQty,
+        unitPriceMinor: nextPrice,
+        costPriceMinor: nextCost,
+        discountMinor: existingTarget
+          ? target.discountMinor + existingTarget.discountMinor
+          : target.discountMinor,
+        availableStock: avail.availableBaseQty,
+        trackStock: avail.trackStock,
+      };
       if (existingTarget) {
         return prev
           .filter((c) => c.lineKey !== lineKey)
@@ -1905,6 +2233,25 @@ export function PosTerminalPage() {
       Boolean(appliedGiftCard && appliedGiftCardMinor > 0) ||
       Boolean(activeQuotationId);
 
+    const cartDistinctLocIds = Array.from(
+      new Set(cart.map((c) => c.locationId).filter((id): id is string => Boolean(id)))
+    );
+    const saleHeaderLocationId =
+      cartDistinctLocIds.length === 1
+        ? cartDistinctLocIds[0]
+        : cartDistinctLocIds.length > 1
+          ? undefined
+          : activeSellingLocation?.locationId;
+    const saleHeaderLocationName =
+      cartDistinctLocIds.length > 1
+        ? `Multiple: ${cartDistinctLocIds
+            .map((id) => branchLocations.find((l) => l.locationId === id)?.name || id)
+            .join(', ')}`.slice(0, 160)
+        : cartDistinctLocIds.length === 1
+          ? branchLocations.find((l) => l.locationId === cartDistinctLocIds[0])?.name ||
+            activeSellingLocation?.name
+          : activeSellingLocation?.name;
+
     const queueSaleLocallyAndPrint = (custName?: string, custId?: string) => {
       const queueId = makeId('off');
       const provisionalNumber = `OFF-${Date.now().toString(36).toUpperCase()}`;
@@ -1916,8 +2263,8 @@ export function PosTerminalPage() {
         idempotencyKey,
         organizationId: organization.organizationId,
         branchId: activeBranchId,
-        locationId: activeSellingLocation?.locationId,
-        locationName: activeSellingLocation?.name,
+        locationId: saleHeaderLocationId,
+        locationName: saleHeaderLocationName,
         terminalId: selectedTerminal?.terminalId,
         cashierId: userProfile.uid,
         cashierName: userProfile.fullName,
@@ -1925,10 +2272,14 @@ export function PosTerminalPage() {
         customerId: custId,
         customerName: custName,
         taxIncludedInPrice,
+        ...(restaurantOrderDetailsActive ? { orderType, tableNumber: tableNumber.trim() || undefined } : {}),
+        ...(orderNote.trim() ? { orderNote: orderNote.trim() } : {}),
         lines: cart.map((c) => ({
           productId: c.product.productId,
           productName: c.product.name,
           sku: c.product.sku,
+          locationId: c.locationId,
+          locationName: c.locationName,
           unitCode: c.unitCode,
           unitName: c.unitName,
           conversionFactor: c.conversionFactor,
@@ -1940,6 +2291,8 @@ export function PosTerminalPage() {
             resolveProductTaxCategory(c.product, defaultTaxCategory) === 'standard'
               ? defaultTaxRateBps
               : 0,
+          ...(c.itemNote?.trim() ? { itemNote: c.itemNote.trim().slice(0, 240) } : {}),
+          ...(c.product.prepLocationId ? { prepLocationId: c.product.prepLocationId } : {}),
         })),
         cartDiscountMinor: orderDiscountMinor,
         payments: payments.filter(
@@ -1978,6 +2331,7 @@ export function PosTerminalPage() {
           saleId: offlineSaleId,
           organizationId: organization.organizationId,
           branchId: activeBranchId,
+          locationId: c.locationId,
           productId: c.product.productId,
           productName: c.product.name,
           sku: c.product.sku,
@@ -2001,8 +2355,8 @@ export function PosTerminalPage() {
         idempotencyKey,
         organizationId: organization.organizationId,
         branchId: activeBranchId,
-        locationId: activeSellingLocation?.locationId,
-        locationName: activeSellingLocation?.name,
+        locationId: saleHeaderLocationId,
+        locationName: saleHeaderLocationName,
         terminalId: selectedTerminal?.terminalId,
         cashierId: userProfile.uid,
         cashierName: userProfile.fullName,
@@ -2063,8 +2417,8 @@ export function PosTerminalPage() {
       const salePromise = processPosSale({
         organizationId: organization.organizationId,
         branchId: activeBranchId,
-        locationId: activeSellingLocation?.locationId,
-        locationName: activeSellingLocation?.name,
+        locationId: saleHeaderLocationId,
+        locationName: saleHeaderLocationName,
         terminalId: selectedTerminal?.terminalId,
         settingId: systemSettings?.settingId,
         cashierName: userProfile.fullName,
@@ -2081,16 +2435,24 @@ export function PosTerminalPage() {
         overrideApprovedBy: resolvedOverrideApprovedBy || undefined,
         orderDiscountMinor,
         saleBoms: manufacturingBoms,
+        ...(restaurantOrderDetailsActive
+          ? { orderType, tableNumber: tableNumber.trim() || undefined }
+          : {}),
+        ...(orderNote.trim() ? { orderNote: orderNote.trim() } : {}),
         items: cart.map((c) => ({
           productId: c.product.productId,
           productName: c.product.name,
           sku: c.product.sku,
+          locationId: c.locationId,
+          locationName: c.locationName,
           unitCode: c.unitCode,
           unitName: c.unitName,
           conversionFactor: c.conversionFactor,
           quantity: c.quantity,
           discountMinor: c.discountMinor,
           taxCategory: resolveProductTaxCategory(c.product, defaultTaxCategory),
+          ...(c.itemNote?.trim() ? { itemNote: c.itemNote.trim().slice(0, 240) } : {}),
+          ...(c.product.prepLocationId ? { prepLocationId: c.product.prepLocationId } : {}),
         })),
         payments,
         idempotencyKey,
@@ -2152,14 +2514,45 @@ export function PosTerminalPage() {
         paymentMethod: resolvedMethod,
         paymentStatus: hasCredit ? (tenderCount > 0 ? 'partial' : 'credit') : 'paid',
         saleStatus: 'completed',
+        ...(restaurantOrderDetailsActive
+          ? { orderType, tableNumber: tableNumber.trim() || undefined }
+          : {}),
+        ...(orderNote.trim() ? { orderNote: orderNote.trim() } : {}),
         createdAt: new Date(),
       };
+
+      if (restaurantDispatchActive) {
+        void dispatchStationTicketsAfterSale({
+          organizationId: organization.organizationId,
+          businessName: organization.businessName,
+          branchId: activeBranchId,
+          branchName: activeBranch?.branchName,
+          currencySymbol: sym,
+          settings: systemSettings,
+          sale: syntheticSale,
+          items: res.items,
+          products,
+          locations: inventoryLocations,
+          printers,
+        }).then((dispatched) => {
+          if (dispatched.ticketsCreated > 0 || dispatched.printJobsCreated > 0) {
+            const stations = Array.from(new Set(dispatched.stationNames)).join(', ');
+            notify(
+              'info',
+              'Station Tickets Sent',
+              `Dispatched to ${stations || 'station printer(s)'}.`
+            );
+          }
+        });
+      }
 
       setReceiptSale(syntheticSale);
       setReceiptItems(res.items);
       setCart([]);
       setOrderDiscountInput('0');
       setOrderNote('');
+      setTableNumber('');
+      setOrderType('dine_in');
       setSelectedCustomerId('');
       setLoyaltyPointsInput('0');
       setStoreCreditInput('0');
@@ -2305,10 +2698,17 @@ export function PosTerminalPage() {
                   {canOverrideLocation && branchLocations.length > 1 ? (
                     <select
                       aria-label="Active Selling Location"
-                      value={activeSellingLocation?.locationId || ''}
+                      value={
+                        isAllLocationsMode
+                          ? ALL_SELLABLE_LOCATIONS_VALUE
+                          : activeSellingLocation?.locationId || ''
+                      }
                       onChange={(e) => setSelectedLocationOverride(e.target.value)}
                       className="px-2.5 py-1 text-[11px] font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white"
                     >
+                      <option value={ALL_SELLABLE_LOCATIONS_VALUE}>
+                        All Sellable Locations ({branchLocations.length})
+                      </option>
                       {branchLocations.map((loc) => (
                         <option key={loc.locationId} value={loc.locationId}>
                           {loc.name} ({getLocationTypeLabel(loc.locationType, loc.customTypeName)})
@@ -2552,33 +2952,58 @@ export function PosTerminalPage() {
                   </button>
                 ))}
             </div>
-            <div className="flex items-center bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 p-0.5 rounded-lg shrink-0">
-              <button
-                type="button"
-                onClick={() => setMenuView('compact')}
-                title="Compact grid view"
-                aria-label="Compact product grid"
-                className={`p-1.5 rounded-md transition-colors ${
-                  menuView === 'compact'
-                    ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-blue-400 shadow-xs'
-                    : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-                }`}
-              >
-                <LayoutGrid className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setMenuView('list')}
-                title="Dense list view"
-                aria-label="Dense product list"
-                className={`p-1.5 rounded-md transition-colors ${
-                  menuView === 'list'
-                    ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-blue-400 shadow-xs'
-                    : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-                }`}
-              >
-                <List className="w-3.5 h-3.5" />
-              </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {(activeSellingLocation || isAllLocationsMode) && (
+                <button
+                  type="button"
+                  onClick={toggleOnlyStockedAtLocation}
+                  aria-pressed={onlyStockedAtLocation}
+                  title={
+                    isAllLocationsMode
+                      ? onlyStockedAtLocation
+                        ? 'Showing items in stock across your allowed sellable locations. Click to show all branch items.'
+                        : 'Showing all sellable branch items. Click to show only items in stock across your allowed sellable locations.'
+                      : onlyStockedAtLocation
+                        ? `Showing only items stocked at ${activeSellingLocation?.name}. Click to show all branch items.`
+                        : `Showing all sellable branch items. Click to show only items stocked at ${activeSellingLocation?.name}.`
+                  }
+                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
+                    onlyStockedAtLocation
+                      ? 'bg-teal-50 dark:bg-teal-950/60 border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300'
+                      : 'bg-[#F5F7FB] dark:bg-[#0B1320] border-[#E2E8F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
+                  }`}
+                >
+                  {isAllLocationsMode ? 'In stock' : 'In stock here'}
+                </button>
+              )}
+              <div className="flex items-center bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 p-0.5 rounded-lg shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setMenuView('compact')}
+                  title="Compact grid view"
+                  aria-label="Compact product grid"
+                  className={`p-1.5 rounded-md transition-colors ${
+                    menuView === 'compact'
+                      ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-blue-400 shadow-xs'
+                      : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMenuView('list')}
+                  title="Dense list view"
+                  aria-label="Dense product list"
+                  className={`p-1.5 rounded-md transition-colors ${
+                    menuView === 'list'
+                      ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-blue-400 shadow-xs'
+                      : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
+                  }`}
+                >
+                  <List className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -2655,6 +3080,22 @@ export function PosTerminalPage() {
                       {sellableUnitsCount > 1 ? ` · ${sellableUnitsCount}u` : ''}
                       {p.isBundle ? ' · Kit' : avail.sourceType === 'bom' ? ' · Recipe' : ''}
                     </p>
+                    {isAllLocationsMode && avail.trackStock && (
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {getProductLocationOptions(p.productId).map((opt) => (
+                          <span
+                            key={opt.location.locationId}
+                            className={`px-1 py-0.5 rounded text-[9.5px] font-medium leading-none border ${
+                              opt.availQty > 0
+                                ? 'bg-teal-50/80 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300'
+                                : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500'
+                            }`}
+                          >
+                            {opt.location.name}: {opt.availQty}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {fefoHint && (
                       <p
                         className={`text-[10px] font-mono mt-0.5 truncate flex items-center gap-1 ${
@@ -2690,8 +3131,23 @@ export function PosTerminalPage() {
               );
             })}
             {branchProducts.length === 0 && (
-              <div className="col-span-full api-glass-card p-10 text-center text-xs font-medium text-[#64748B] dark:text-slate-400">
-                No active sellable products match your search or branch availability.
+              <div className="col-span-full api-glass-card p-10 text-center space-y-2 text-xs font-medium text-[#64748B] dark:text-slate-400">
+                <p>
+                  {onlyStockedAtLocation && (activeSellingLocation || isAllLocationsMode)
+                    ? isAllLocationsMode
+                      ? 'No active sellable products are currently in stock across your allowed locations.'
+                      : `No active sellable products are currently in stock at ${activeSellingLocation?.name}.`
+                    : 'No active sellable products match your search or branch availability.'}
+                </p>
+                {onlyStockedAtLocation && (activeSellingLocation || isAllLocationsMode) && (
+                  <button
+                    type="button"
+                    onClick={toggleOnlyStockedAtLocation}
+                    className="api-pill-btn px-3 py-1 text-[11px] font-semibold text-[#172033] dark:text-slate-200 cursor-pointer"
+                  >
+                    Show all branch items
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -2731,6 +3187,13 @@ export function PosTerminalPage() {
                     <span className="text-[11px] font-mono text-[#64748B] dark:text-slate-400 shrink-0">
                       {p.sku} · {defaultUnit.unitCode}
                     </span>
+                    {isAllLocationsMode && avail.trackStock && (
+                      <span className="text-[10px] font-medium text-teal-700 dark:text-teal-300 truncate max-w-[220px]">
+                        {getProductLocationOptions(p.productId)
+                          .map((o) => `${o.location.name}: ${o.availQty}`)
+                          .join(' · ')}
+                      </span>
+                    )}
                     {fefoHint && (
                       <span
                         className={`text-[10px] font-mono shrink-0 ${
@@ -2772,8 +3235,23 @@ export function PosTerminalPage() {
               );
             })}
             {branchProducts.length === 0 && (
-              <div className="p-10 text-center text-xs font-medium text-[#64748B] dark:text-slate-400">
-                No active sellable products match your search or branch availability.
+              <div className="p-10 text-center space-y-2 text-xs font-medium text-[#64748B] dark:text-slate-400">
+                <p>
+                  {onlyStockedAtLocation && (activeSellingLocation || isAllLocationsMode)
+                    ? isAllLocationsMode
+                      ? 'No active sellable products are currently in stock across your allowed locations.'
+                      : `No active sellable products are currently in stock at ${activeSellingLocation?.name}.`
+                    : 'No active sellable products match your search or branch availability.'}
+                </p>
+                {onlyStockedAtLocation && (activeSellingLocation || isAllLocationsMode) && (
+                  <button
+                    type="button"
+                    onClick={toggleOnlyStockedAtLocation}
+                    className="api-pill-btn px-3 py-1 text-[11px] font-semibold text-[#172033] dark:text-slate-200 cursor-pointer"
+                  >
+                    Show all branch items
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -2822,6 +3300,8 @@ export function PosTerminalPage() {
                   setCart([]);
                   setOrderDiscountInput('0');
                   setOrderNote('');
+                  setTableNumber('');
+                  setOrderType('dine_in');
                   setLoyaltyPointsInput('0');
                   setStoreCreditInput('0');
                   setActiveQuotationId(null);
@@ -3002,6 +3482,52 @@ export function PosTerminalPage() {
                           · FEFO: {lineFefoHint.batchNumber} ({lineFefoHint.expiryDate})
                         </span>
                       )}
+                      {(() => {
+                        if (!line.locationId) return null;
+                        const locOpts = norm.trackInventory
+                          ? getProductLocationOptions(line.product.productId)
+                          : branchLocations.map((loc) => ({
+                              location: loc,
+                              inv: undefined,
+                              availQty: 0,
+                            }));
+                        const canSwitchLineLoc =
+                          canOverrideLocation && branchLocations.length > 1 && locOpts.length > 1;
+                        if (isAllLocationsMode && canSwitchLineLoc) {
+                          return (
+                            <select
+                              aria-label={`Selling location for ${line.product.name}`}
+                              value={line.locationId}
+                              onChange={(e) => changeCartLineLocation(line.lineKey, e.target.value)}
+                              className="px-1.5 py-0.5 text-[10px] font-semibold bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 rounded text-teal-800 dark:text-teal-200 focus:outline-none focus:border-[#0D9488]"
+                            >
+                              {locOpts.map((opt) => (
+                                <option
+                                  key={opt.location.locationId}
+                                  value={opt.location.locationId}
+                                  disabled={
+                                    norm.trackInventory &&
+                                    !isAllowNegativeForLocation(opt.location.locationId) &&
+                                    opt.availQty <= 0
+                                  }
+                                >
+                                  {opt.location.name}
+                                  {norm.trackInventory ? ` (${opt.availQty})` : ''}
+                                </option>
+                              ))}
+                            </select>
+                          );
+                        }
+                        if (isAllLocationsMode || (activeSellingLocation && line.locationId !== activeSellingLocation.locationId)) {
+                          return (
+                            <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300">
+                              <MapPin className="w-2.5 h-2.5" />
+                              {line.locationName || line.locationId}
+                            </span>
+                          );
+                        }
+                        return null;
+                      })()}
                     </div>
                   </div>
                   {sellableUnits.length > 1 && (
@@ -3078,6 +3604,23 @@ export function PosTerminalPage() {
                     {formatMoney(lineCalc.lineTotalMinor, sym)}
                   </span>
                 </div>
+                {restaurantOrderDetailsActive && (
+                  <input
+                    type="text"
+                    value={line.itemNote || ''}
+                    onChange={(e) => {
+                      const val = e.target.value.slice(0, 240);
+                      setCart((prev) =>
+                        prev.map((item) =>
+                          item.lineKey === line.lineKey ? { ...item, itemNote: val } : item
+                        )
+                      );
+                    }}
+                    placeholder="Kitchen/bar note (e.g. no pepper, extra ice)..."
+                    maxLength={240}
+                    className="w-full px-2.5 py-1 text-[11px] bg-amber-50/60 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-900/50 rounded-md text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-500"
+                  />
+                )}
               </div>
             );
           })}
@@ -3091,12 +3634,51 @@ export function PosTerminalPage() {
 
         {/* Totals & Checkout */}
         <div className="p-4 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/50 space-y-2.5">
+          {cart.length > 0 && restaurantOrderDetailsActive && (
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 p-0.5 shrink-0">
+                {([
+                  { value: 'dine_in', label: 'Dine-In' },
+                  { value: 'takeaway', label: 'Takeaway' },
+                  { value: 'delivery', label: 'Delivery' },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setOrderType(opt.value)}
+                    className={`px-2 py-1 text-[10px] font-semibold rounded-md transition-colors ${
+                      orderType === opt.value
+                        ? 'bg-amber-500 text-white'
+                        : 'text-[#64748B] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {orderType === 'dine_in' && (
+                <input
+                  type="text"
+                  value={tableNumber}
+                  onChange={(e) => setTableNumber(e.target.value.slice(0, 40))}
+                  placeholder="Table #"
+                  maxLength={40}
+                  className="flex-1 min-w-[70px] px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-amber-500"
+                />
+              )}
+            </div>
+          )}
+
           {cart.length > 0 && (
             <input
               type="text"
               value={orderNote}
               onChange={(e) => setOrderNote(e.target.value)}
-              placeholder="Optional order note (e.g. packaging / hold ref)..."
+              placeholder={
+                restaurantOrderDetailsActive
+                  ? 'Order note for kitchen/bar (e.g. serve together)...'
+                  : 'Optional order note (e.g. packaging / hold ref)...'
+              }
               maxLength={120}
               className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
             />

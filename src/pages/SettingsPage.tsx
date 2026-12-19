@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { BarcodePrintTab } from '../components/BarcodePrintTab';
+import { RestaurantSettingsTab } from '../components/RestaurantSettingsTab';
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
@@ -45,7 +46,7 @@ export default function SettingsPage() {
   const loyaltyPlanEnabled = hasFeature('loyalty_credit');
   const accountingPlanEnabled = hasFeature('accounting_hr_assets');
 
-  const [tab, setTab] = useState<'org' | 'pos' | 'whatsapp' | 'barcode' | 'architecture'>('org');
+  const [tab, setTab] = useState<'org' | 'pos' | 'restaurant' | 'whatsapp' | 'barcode' | 'architecture'>('org');
   const [saving, setSaving] = useState(false);
 
   // Organization settings
@@ -390,6 +391,17 @@ export default function SettingsPage() {
             }`}
           >
             Receipt, Payment &amp; Limits
+          </button>
+          <button
+            type="button"
+            onClick={() => setTab('restaurant')}
+            className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+              tab === 'restaurant'
+                ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400'
+                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white hover:border-[#E2E8F0] dark:hover:border-slate-700'
+            }`}
+          >
+            Restaurant &amp; Printers
           </button>
           <button
             type="button"
@@ -1211,6 +1223,8 @@ export default function SettingsPage() {
           )}
         </form>
       )}
+
+      {tab === 'restaurant' && <RestaurantSettingsTab canManage={canManage} />}
 
       {tab === 'barcode' && <BarcodePrintTab />}
 

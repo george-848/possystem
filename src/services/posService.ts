@@ -42,6 +42,7 @@ import type {
   PromoCode,
   RefundItem,
   RefundMethod,
+  Role,
   Sale,
   SaleItem,
   SaleItemBatchAllocation,
@@ -49,8 +50,14 @@ import type {
   SystemSettings,
   TaxCategory,
   TenderMethod,
+  UserProfile,
 } from '../types/pos';
-import { getDefaultLocationId, getLocationInventoryDocId } from '../lib/multiLocationInventory';
+import {
+  canUserAccessLocation,
+  getDefaultLocationId,
+  getLocationInventoryDocId,
+  hasLocationPermission,
+} from '../lib/multiLocationInventory';
 import { apiRequest, cleanOptional, createNotification, makeId, recordAuditLog } from './auditService';
 import { applyStockLedgerMutationsInTx, type LedgerMutationInput } from './inventoryEngine';
 import { evaluatePromoDiscount } from './vouchersService';
@@ -59,12 +66,16 @@ export interface PosCartItemInput {
   productId: string;
   productName: string;
   sku: string;
+  locationId?: string;
+  locationName?: string;
   unitCode?: string;
   unitName?: string;
   conversionFactor?: number;
   quantity: number;
   discountMinor: number;
   taxCategory: TaxCategory;
+  itemNote?: string;
+  prepLocationId?: string;
 }
 
 export interface PosPaymentSplit {
@@ -97,6 +108,9 @@ export interface CreateSaleInput {
   payments: PosPaymentSplit[];
   idempotencyKey: string;
   saleBoms?: ManufacturingBom[];
+  orderType?: 'dine_in' | 'takeaway' | 'delivery';
+  tableNumber?: string;
+  orderNote?: string;
 }
 
 export interface CreateSaleResult {
@@ -223,12 +237,38 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
     // Proceed cleanly if no stock batch records exist for this branch
   }
 
+  const branchProductsWithLocRows = new Set<string>();
+  try {
+    const locInvSnap = await getDocs(
+      query(
+        collection(db, 'locationInventory'),
+        where('organizationId', '==', input.organizationId),
+        where('branchId', '==', input.branchId)
+      )
+    );
+    for (const d of locInvSnap.docs) {
+      const data = d.data() as { productId?: string };
+      if (data.productId) {
+        branchProductsWithLocRows.add(data.productId);
+      }
+    }
+  } catch {
+    // Proceed cleanly if no locationInventory records exist for this branch yet
+  }
+
   try {
     const effectiveLocId = input.locationId?.trim() || getDefaultLocationId(input.branchId);
+    const resolvedItemLocIds = input.items.map(
+      (i) => i.locationId?.trim() || effectiveLocId
+    );
+    const distinctLocationIds = Array.from(new Set(resolvedItemLocIds));
+    const hasExplicitMultiLocations = distinctLocationIds.length > 1;
+    const hasAnyExplicitLineLocation = input.items.some((i) => Boolean(i.locationId?.trim()));
     const resultData = await runTransaction(db, async (tx): Promise<CreateSaleResult> => {
       const idempRef = doc(db, 'idempotencyKeys', input.idempotencyKey);
       const orgRef = doc(db, 'organizations', input.organizationId);
-      const locRef = doc(db, 'inventoryLocations', effectiveLocId);
+      const callerUserRef = doc(db, 'users', currentUser.uid);
+      const locRefs = distinctLocationIds.map((lid) => doc(db, 'inventoryLocations', lid));
       const settingRef = input.settingId ? doc(db, 'systemSettings', input.settingId) : null;
       const primaryProductIds = Array.from(new Set(input.items.map((i) => i.productId)));
       const bomComponentProductIds = primaryProductIds.flatMap((pid) => {
@@ -236,6 +276,9 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         return bom ? bom.components.map((c) => c.productId) : [];
       });
       const initialProductIds = Array.from(new Set([...primaryProductIds, ...bomComponentProductIds]));
+      const locInvPairs = distinctLocationIds.flatMap((lid) =>
+        initialProductIds.map((pid) => ({ lid, pid, key: getLocationInventoryDocId(lid, pid) }))
+      );
 
       const sessionRef = input.cashSessionId
         ? doc(db, 'cashSessions', input.cashSessionId)
@@ -251,7 +294,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       const [
         idempSnap,
         orgSnap,
-        locSnap,
+        callerUserSnap,
         settingSnap,
         sessionSnap,
         customerSnap,
@@ -263,7 +306,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       ] = await Promise.all([
         tx.get(idempRef),
         tx.get(orgRef),
-        tx.get(locRef),
+        tx.get(callerUserRef),
         settingRef ? tx.get(settingRef) : Promise.resolve(null),
         sessionRef ? tx.get(sessionRef) : Promise.resolve(null),
         customerRef ? tx.get(customerRef) : Promise.resolve(null),
@@ -271,10 +314,9 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         promoRef ? tx.get(promoRef) : Promise.resolve(null),
         giftCardRef ? tx.get(giftCardRef) : Promise.resolve(null),
         quotationRef ? tx.get(quotationRef) : Promise.resolve(null),
+        ...locRefs.map((r) => tx.get(r)),
         ...initialProductIds.map((pid) => tx.get(doc(db, 'branchInventory', `${input.branchId}_${pid}`))),
-        ...initialProductIds.map((pid) =>
-          tx.get(doc(db, 'locationInventory', getLocationInventoryDocId(effectiveLocId, pid)))
-        ),
+        ...locInvPairs.map((pair) => tx.get(doc(db, 'locationInventory', pair.key))),
         ...initialProductIds.map((pid) => tx.get(doc(db, 'products', pid))),
         ...batchRefs.map((r) => tx.get(r)),
       ]);
@@ -285,26 +327,60 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       if (!orgSnap.exists()) {
         throw new Error('Organization record not found.');
       }
-      const locData = locSnap.exists() ? (locSnap.data() as InventoryLocation) : null;
-      if (input.locationId && !locData) {
-        throw new Error('Selected selling location does not exist.');
+
+      const callerProfile = callerUserSnap.exists() ? (callerUserSnap.data() as UserProfile) : null;
+      const callerRoleSnap =
+        callerProfile && callerProfile.roleId
+          ? await tx.get(doc(db, 'roles', callerProfile.roleId))
+          : null;
+      const callerRole =
+        callerRoleSnap && callerRoleSnap.exists() ? (callerRoleSnap.data() as Role) : null;
+
+      const locSnaps = restAndBatchSnaps.slice(0, distinctLocationIds.length);
+      const afterLocSnaps = restAndBatchSnaps.slice(distinctLocationIds.length);
+      const locationSnapById = new Map(
+        distinctLocationIds.map((lid, idx) => [lid, locSnaps[idx]])
+      );
+      const locationDataById = new Map<string, InventoryLocation>();
+
+      for (const lid of distinctLocationIds) {
+        const snap = locationSnapById.get(lid);
+        const ld = snap && snap.exists() ? (snap.data() as InventoryLocation) : null;
+        if ((input.locationId || hasAnyExplicitLineLocation) && !ld) {
+          throw new Error('Selected selling location does not exist.');
+        }
+        if (ld) {
+          if (ld.organizationId !== input.organizationId || ld.branchId !== input.branchId) {
+            throw new Error(`Selling location "${ld.name}" does not belong to this branch.`);
+          }
+          if (ld.status !== 'active') {
+            throw new Error(`Selling location "${ld.name}" is inactive.`);
+          }
+          if (ld.isSellableLocation === false) {
+            throw new Error(`Location "${ld.name}" is not configured for POS sales.`);
+          }
+          if (
+            callerProfile &&
+            (!canUserAccessLocation(callerProfile, callerRole, ld) ||
+              !hasLocationPermission(callerProfile, callerRole, ld, 'sell'))
+          ) {
+            throw new Error(`You do not have permission to sell from "${ld.name}".`);
+          }
+          locationDataById.set(lid, ld);
+        }
       }
-      if (locData) {
-        if (locData.organizationId !== input.organizationId || locData.branchId !== input.branchId) {
-          throw new Error('Selected selling location does not belong to this branch.');
-        }
-        if (locData.status !== 'active') {
-          throw new Error(`Selling location "${locData.name}" is inactive.`);
-        }
-        if (locData.isSellableLocation === false) {
-          throw new Error(`Location "${locData.name}" is not configured for POS sales.`);
-        }
-      }
-      const resolvedLocationName =
-        input.locationName?.trim().slice(0, 160) || locData?.name?.slice(0, 160) || undefined;
+
+      const singleLocId = distinctLocationIds.length === 1 ? distinctLocationIds[0] : undefined;
+      const locData = singleLocId ? locationDataById.get(singleLocId) || null : null;
+      const resolvedLocationName = hasExplicitMultiLocations
+        ? `Multiple: ${distinctLocationIds
+            .map((lid) => locationDataById.get(lid)?.name || lid)
+            .join(', ')}`.slice(0, 160)
+        : input.locationName?.trim().slice(0, 160) || locData?.name?.slice(0, 160) || undefined;
 
       const org = orgSnap.data() as Organization;
-      const allowNegative = Boolean(org.allowNegativeInventory) || Boolean(locData?.allowNegativeStock);
+      const isNegativeAllowedForLoc = (lid: string) =>
+        Boolean(org.allowNegativeInventory) || Boolean(locationDataById.get(lid)?.allowNegativeStock);
       const defaultTaxRateBps = Number(org.defaultTaxRateBps || 0);
       const defaultTaxCategory: TaxCategory =
         org.defaultTaxCategory === 'exempt' || org.defaultTaxCategory === 'zero'
@@ -325,22 +401,16 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       resolvedTaxIncludedInPrice = taxIncludedInPrice;
 
       const invSnapByKey = new Map(
-        initialProductIds.map((pid, idx) => [`${input.branchId}_${pid}`, restAndBatchSnaps[idx]])
+        initialProductIds.map((pid, idx) => [`${input.branchId}_${pid}`, afterLocSnaps[idx]])
       );
       const locInvSnapByKey = new Map(
-        initialProductIds.map((pid, idx) => [
-          getLocationInventoryDocId(effectiveLocId, pid),
-          restAndBatchSnaps[initialProductIds.length + idx],
-        ])
+        locInvPairs.map((pair, idx) => [pair.key, afterLocSnaps[initialProductIds.length + idx]])
       );
-      const locationSnapById = new Map([[effectiveLocId, locSnap]]);
+      const prodStart = initialProductIds.length + locInvPairs.length;
       const prodSnapById = new Map(
-        initialProductIds.map((pid, idx) => [
-          pid,
-          restAndBatchSnaps[initialProductIds.length * 2 + idx],
-        ])
+        initialProductIds.map((pid, idx) => [pid, afterLocSnaps[prodStart + idx]])
       );
-      const batchSnaps = restAndBatchSnaps.slice(initialProductIds.length * 3);
+      const batchSnaps = afterLocSnaps.slice(prodStart + initialProductIds.length);
       const activeBatchesByProductId = new Map<string, StockBatch[]>();
       for (const bSnap of batchSnaps) {
         if (!bSnap.exists()) continue;
@@ -368,20 +438,20 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
       }
       if (missingBundleComponentIds.size > 0) {
         const extraIds = Array.from(missingBundleComponentIds);
+        const extraLocInvPairs = distinctLocationIds.flatMap((lid) =>
+          extraIds.map((pid) => ({ lid, pid, key: getLocationInventoryDocId(lid, pid) }))
+        );
         const extraSnaps = await Promise.all([
           ...extraIds.map((pid) => tx.get(doc(db, 'branchInventory', `${input.branchId}_${pid}`))),
-          ...extraIds.map((pid) =>
-            tx.get(doc(db, 'locationInventory', getLocationInventoryDocId(effectiveLocId, pid)))
-          ),
+          ...extraLocInvPairs.map((pair) => tx.get(doc(db, 'locationInventory', pair.key))),
           ...extraIds.map((pid) => tx.get(doc(db, 'products', pid))),
         ]);
         extraIds.forEach((pid, idx) => {
           invSnapByKey.set(`${input.branchId}_${pid}`, extraSnaps[idx]);
-          locInvSnapByKey.set(
-            getLocationInventoryDocId(effectiveLocId, pid),
-            extraSnaps[extraIds.length + idx]
-          );
-          prodSnapById.set(pid, extraSnaps[extraIds.length * 2 + idx]);
+          prodSnapById.set(pid, extraSnaps[extraIds.length + extraLocInvPairs.length + idx]);
+        });
+        extraLocInvPairs.forEach((pair, idx) => {
+          locInvSnapByKey.set(pair.key, extraSnaps[extraIds.length + idx]);
         });
       }
 
@@ -389,22 +459,34 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
 
       // Build authoritative line items using DB-stored prices & unit conversion factors
       const preCheckBalances = new Map<string, number>();
-      const getCurrentInv = (pid: string) => {
-        if (preCheckBalances.has(pid)) return preCheckBalances.get(pid)!;
-        if (locData) {
-          const locInvSnap = locInvSnapByKey.get(getLocationInventoryDocId(effectiveLocId, pid));
+      const getCurrentInv = (pid: string, lid: string) => {
+        const balKey = `${lid}::${pid}`;
+        if (preCheckBalances.has(balKey)) return preCheckBalances.get(balKey)!;
+        const ld = locationDataById.get(lid);
+        if (ld) {
+          const locInvSnap = locInvSnapByKey.get(getLocationInventoryDocId(lid, pid));
           if (locInvSnap && locInvSnap.exists()) {
+            if (locInvSnap.data()?.status === 'archived') return 0;
             return roundStockQty(Number(locInvSnap.data()?.quantityOnHand || 0));
           }
-          // Fall back to branchInventory only if no locationInventory records exist yet at this location
-          const snap = invSnapByKey.get(`${input.branchId}_${pid}`);
-          return snap && snap.exists() ? roundStockQty(Number(snap.data()?.quantityAvailable || 0)) : 0;
+          // Fall back to branchInventory only for legacy products with no locationInventory
+          // rows anywhere in this branch, and only at the branch's default location.
+          if (ld.isDefault && !branchProductsWithLocRows.has(pid)) {
+            const snap = invSnapByKey.get(`${input.branchId}_${pid}`);
+            return snap && snap.exists() ? roundStockQty(Number(snap.data()?.quantityAvailable || 0)) : 0;
+          }
+          return 0;
         }
         const snap = invSnapByKey.get(`${input.branchId}_${pid}`);
         return snap && snap.exists() ? roundStockQty(Number(snap.data()?.quantityAvailable || 0)) : 0;
       };
 
-      const calcInputs = input.items.map((item) => {
+      const calcInputs = input.items.map((item, itemIdx) => {
+        const lineLocId = resolvedItemLocIds[itemIdx];
+        const lineLocData = locationDataById.get(lineLocId) || null;
+        const lineLocName =
+          item.locationName?.trim().slice(0, 160) || lineLocData?.name?.slice(0, 160) || undefined;
+        const allowNegative = isNegativeAllowedForLoc(lineLocId);
         const prodSnap = prodSnapById.get(item.productId);
         if (!prodSnap || !prodSnap.exists()) {
           throw new Error(`Product "${item.productName}" no longer exists.`);
@@ -422,11 +504,17 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
 
         const invSnap = invSnapByKey.get(`${input.branchId}_${item.productId}`);
         const inv = invSnap && invSnap.exists() ? invSnap.data() : null;
+        const lineLocInvSnap = locInvSnapByKey.get(
+          getLocationInventoryDocId(lineLocId, item.productId)
+        );
+        const lineLocInv =
+          lineLocInvSnap && lineLocInvSnap.exists() ? lineLocInvSnap.data() : null;
+        const unitInvSource = lineLocInv ? { ...inv, ...lineLocInv } : inv;
         const unitConfig = resolveUnitConfigForProduct(
           prod,
           item.unitCode,
           input.branchId,
-          inv ? (inv as never) : null
+          unitInvSource ? (unitInvSource as never) : null
         );
         if (unitConfig.minSellQty && item.quantity < unitConfig.minSellQty) {
           throw new Error(
@@ -445,7 +533,9 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           Boolean(prod.isBundle && prod.bundleItems && prod.bundleItems.length > 0) &&
           prod.bundleDeductionMode !== 'assembled_stock';
 
-        let effectiveUnitCostBaseMinor = Number(inv?.costPriceMinor ?? prod.costPriceMinor ?? 0);
+        let effectiveUnitCostBaseMinor = Number(
+          lineLocInv?.costPriceMinor ?? inv?.costPriceMinor ?? prod.costPriceMinor ?? 0
+        );
 
         if (saleBom) {
           let bomBatchCost = 0;
@@ -463,15 +553,15 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
             bomBatchCost += Math.round((compNeeded / Math.max(0.0001, baseQuantity)) * cUnitCost);
 
             if (!cNorm || cNorm.trackInventory) {
-              const cur = getCurrentInv(comp.productId);
+              const cur = getCurrentInv(comp.productId, lineLocId);
               const next = roundStockQty(cur - compNeeded);
               if (!comp.isOptional && !allowNegative && next < 0) {
                 throw new Error(
-                  `Insufficient recipe component "${comp.productName}" for "${prod.name}". Need ${compNeeded}, available: ${cur}.`
+                  `Insufficient recipe component "${comp.productName}" for "${prod.name}" at ${lineLocName || 'this location'}. Need ${compNeeded}, available: ${cur}.`
                 );
               }
               if (cur >= compNeeded || !comp.isOptional) {
-                preCheckBalances.set(comp.productId, next);
+                preCheckBalances.set(`${lineLocId}::${comp.productId}`, next);
               }
             }
           }
@@ -494,33 +584,48 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
             bundleCostMinor += Math.round((compNeeded / Math.max(0.0001, baseQuantity)) * bUnitCost);
 
             if (!bNorm || bNorm.trackInventory) {
-              const cur = getCurrentInv(bItem.productId);
+              const cur = getCurrentInv(bItem.productId, lineLocId);
               const next = roundStockQty(cur - compNeeded);
               if (!allowNegative && next < 0) {
                 throw new Error(
-                  `Insufficient bundle component "${bItem.productName}" for "${prod.name}". Need ${compNeeded}, available: ${cur}.`
+                  `Insufficient bundle component "${bItem.productName}" for "${prod.name}" at ${lineLocName || 'this location'}. Need ${compNeeded}, available: ${cur}.`
                 );
               }
-              preCheckBalances.set(bItem.productId, next);
+              preCheckBalances.set(`${lineLocId}::${bItem.productId}`, next);
             }
           }
           if (bundleCostMinor > 0) {
             effectiveUnitCostBaseMinor = bundleCostMinor;
           }
         } else if (normProd.trackInventory) {
+          if (lineLocData && lineLocInv && lineLocInv.status === 'archived') {
+            throw new Error(
+              `"${prod.name}" is archived at ${lineLocName || 'this location'} and cannot be sold here.`
+            );
+          }
           if (!invSnap || !invSnap.exists()) {
             throw new Error(
               `No inventory record for "${prod.name}" at this branch. Add stock first.`
             );
           }
-          const cur = getCurrentInv(prod.productId);
+          if (
+            lineLocData &&
+            !lineLocInv &&
+            (!lineLocData.isDefault || branchProductsWithLocRows.has(prod.productId)) &&
+            !allowNegative
+          ) {
+            throw new Error(
+              `"${prod.name}" is not stocked at ${lineLocName || 'this location'}. Transfer stock to this location first.`
+            );
+          }
+          const cur = getCurrentInv(prod.productId, lineLocId);
           const next = roundStockQty(cur - baseQuantity);
           if (!allowNegative && next < 0) {
             throw new Error(
-              `Insufficient stock for "${prod.name}". Available: ${cur} ${normProd.baseUnit}, requested: ${baseQuantity} ${normProd.baseUnit}.`
+              `Insufficient stock for "${prod.name}" at ${lineLocName || 'this location'}. Available: ${cur} ${normProd.baseUnit}, requested: ${baseQuantity} ${normProd.baseUnit}.`
             );
           }
-          preCheckBalances.set(prod.productId, next);
+          preCheckBalances.set(`${lineLocId}::${prod.productId}`, next);
         }
 
         const retailUnitPriceMinor = unitConfig.sellingPriceMinor;
@@ -541,6 +646,9 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           prod,
           normProd,
           inv,
+          lineLocId,
+          lineLocData,
+          lineLocName,
           unitConfig,
           baseQuantity,
           saleBom,
@@ -781,7 +889,11 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           idempotencyKey: input.idempotencyKey,
           organizationId: input.organizationId,
           branchId: input.branchId,
-          locationId: locData ? effectiveLocId : input.locationId?.trim() || undefined,
+          locationId: hasExplicitMultiLocations
+            ? undefined
+            : locData
+              ? singleLocId
+              : input.locationId?.trim() || undefined,
           locationName: resolvedLocationName,
           terminalId: input.terminalId?.trim() || undefined,
           cashierId: currentUser.uid,
@@ -815,6 +927,9 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           paymentMethod,
           paymentStatus,
           saleStatus: 'completed',
+          ...(input.orderType ? { orderType: input.orderType } : {}),
+          ...(input.tableNumber?.trim() ? { tableNumber: input.tableNumber.trim().slice(0, 40) } : {}),
+          ...(input.orderNote?.trim() ? { orderNote: input.orderNote.trim().slice(0, 300) } : {}),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         })
@@ -843,7 +958,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           saleId,
           organizationId: input.organizationId,
           branchId: input.branchId,
-          ...(locData ? { locationId: effectiveLocId } : {}),
+          ...(entry.lineLocData ? { locationId: entry.lineLocId } : {}),
           productId: entry.prod.productId,
           productName: entry.prod.name,
           sku: entry.prod.sku,
@@ -859,6 +974,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           taxMinor: lineCalc.taxMinor,
           lineTotalMinor: lineCalc.lineTotalMinor,
           ...(batchAllocs.length > 0 ? { batchAllocations: batchAllocs } : {}),
+          ...(entry.item.itemNote?.trim() ? { itemNote: entry.item.itemNote.trim().slice(0, 240) } : {}),
+          ...(entry.item.prepLocationId?.trim() ? { prepLocationId: entry.item.prepLocationId.trim().slice(0, 128) } : {}),
         };
         builtItems.push(saleItem);
 
@@ -877,8 +994,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
             if (comp.isOptional && compAvail < compQty) continue;
             ledgerMutations.push({
               branchId: input.branchId,
-              locationId: effectiveLocId,
-              locationName: resolvedLocationName,
+              locationId: entry.lineLocId,
+              locationName: entry.lineLocName,
               productId: comp.productId,
               productName: comp.productName,
               movementType: 'bom_consumption',
@@ -901,8 +1018,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
             );
             ledgerMutations.push({
               branchId: input.branchId,
-              locationId: effectiveLocId,
-              locationName: resolvedLocationName,
+              locationId: entry.lineLocId,
+              locationName: entry.lineLocName,
               productId: bItem.productId,
               productName: bItem.productName,
               movementType: 'bundle_consumption',
@@ -923,8 +1040,8 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
               : '';
           ledgerMutations.push({
             branchId: input.branchId,
-            locationId: effectiveLocId,
-            locationName: resolvedLocationName,
+            locationId: entry.lineLocId,
+            locationName: entry.lineLocName,
             productId: entry.prod.productId,
             productName: entry.prod.name,
             movementType: 'sale',
@@ -937,17 +1054,19 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
             referenceType: 'sale',
             referenceId: saleId,
             referenceNumber: txnNum,
-            reason: `POS Sale ${txnNum} (${entry.item.quantity} ${entry.unitConfig.unitCode}${fefoNote})`.slice(0, 300),
+            reason: `POS Sale ${txnNum} (${entry.item.quantity} ${entry.unitConfig.unitCode}${entry.lineLocName ? ` @ ${entry.lineLocName}` : ''}${fefoNote})`.slice(0, 300),
           });
         }
       }
 
       if (ledgerMutations.length > 0) {
+        const allowNegativeSingleLoc =
+          !hasExplicitMultiLocations && distinctLocationIds.some((lid) => isNegativeAllowedForLoc(lid));
         const ledgerResult = applyStockLedgerMutationsInTx({
           tx,
           organizationId: input.organizationId,
           performedBy: currentUser.uid,
-          allowNegativeInventory: allowNegative,
+          allowNegativeInventory: Boolean(org.allowNegativeInventory) || allowNegativeSingleLoc,
           invSnapByKey,
           prodSnapById,
           locInvSnapByKey,
@@ -1446,11 +1565,53 @@ export async function processRefundDecision(params: {
       const invSnaps = otherSnaps.slice(refundItems.length, refundItems.length * 2);
       const locInvSnaps = otherSnaps.slice(refundItems.length * 2);
 
+      // For multi-location sales without an explicit restock location override, restock each item
+      // back to the exact location it was sold from (saleItem.locationId).
+      const explicitRestockOverride = Boolean(params.restockLocationId?.trim());
+      const itemRestockLocIds = refundItems.map((_ri, i) => {
+        if (explicitRestockOverride) return resolvedRestockLocId;
+        const si = saleItemSnaps[i].exists() ? (saleItemSnaps[i].data() as SaleItem) : null;
+        return si?.locationId?.trim() || resolvedRestockLocId;
+      });
+      const extraLocIds = Array.from(
+        new Set(itemRestockLocIds.filter((lid) => lid !== resolvedRestockLocId))
+      );
+      const extraLocSnaps =
+        extraLocIds.length > 0
+          ? await Promise.all(extraLocIds.map((lid) => tx.get(doc(db, 'inventoryLocations', lid))))
+          : [];
+      const extraLocDataById = new Map<string, InventoryLocation>();
+      extraLocIds.forEach((lid, idx) => {
+        if (extraLocSnaps[idx].exists()) {
+          extraLocDataById.set(lid, extraLocSnaps[idx].data() as InventoryLocation);
+        }
+      });
+      const extraLocInvSnaps = await Promise.all(
+        refundItems.map((ri, i) => {
+          const itemLocId = itemRestockLocIds[i];
+          if (itemLocId === resolvedRestockLocId) return Promise.resolve(locInvSnaps[i]);
+          return tx.get(doc(db, 'locationInventory', getLocationInventoryDocId(itemLocId, ri.productId)));
+        })
+      );
+
       for (let i = 0; i < refundItems.length; i++) {
         const ri = refundItems[i];
         const siSnap = saleItemSnaps[i];
         const invSnap = invSnaps[i];
-        const locInvSnap = locInvSnaps[i];
+        const itemLocId = itemRestockLocIds[i];
+        const itemLocData =
+          itemLocId === resolvedRestockLocId
+            ? restockLocData
+            : extraLocDataById.get(itemLocId) || restockLocData;
+        const itemLocName =
+          itemLocId === resolvedRestockLocId
+            ? resolvedRestockLocName
+            : itemLocData?.name?.slice(0, 160) || resolvedRestockLocName;
+        const itemLocInvRef =
+          itemLocId === resolvedRestockLocId
+            ? locInvRefs[i]
+            : doc(db, 'locationInventory', getLocationInventoryDocId(itemLocId, ri.productId));
+        const locInvSnap = extraLocInvSnaps[i];
         if (!siSnap.exists()) throw new Error(`Sale line item missing for ${ri.productName}`);
         const si = siSnap.data() as SaleItem;
         const remaining = roundStockQty(si.quantity - (si.returnedQuantity || 0));
@@ -1476,7 +1637,7 @@ export async function processRefundDecision(params: {
 
         let prevLocQty = prevQty;
         let newLocQty = newQty;
-        if (restockLocData) {
+        if (itemLocData) {
           prevLocQty = locInvSnap.exists()
             ? roundStockQty(Number(locInvSnap.data().quantityOnHand || 0))
             : 0;
@@ -1488,19 +1649,19 @@ export async function processRefundDecision(params: {
                 0,
                 roundStockQty(Number(locInvSnap.data().reservedQuantity || 0))
               );
-              tx.update(locInvRefs[i], {
+              tx.update(itemLocInvRef, {
                 quantityOnHand: newLocQty,
                 availableQuantity: roundStockQty(newLocQty - reservedQty),
                 updatedAt: serverTimestamp(),
               });
             } else {
               tx.set(
-                locInvRefs[i],
+                itemLocInvRef,
                 cleanOptional({
-                  locationInventoryId: getLocationInventoryDocId(resolvedRestockLocId, ri.productId),
+                  locationInventoryId: getLocationInventoryDocId(itemLocId, ri.productId),
                   organizationId: params.organizationId,
                   branchId: params.branchId,
-                  locationId: resolvedRestockLocId,
+                  locationId: itemLocId,
                   productId: ri.productId,
                   sku: si.sku || undefined,
                   quantityOnHand: newLocQty,
@@ -1528,22 +1689,22 @@ export async function processRefundDecision(params: {
             movementId,
             organizationId: params.organizationId,
             branchId: params.branchId,
-            locationId: restockLocData ? resolvedRestockLocId : undefined,
-            locationName: resolvedRestockLocName,
+            locationId: itemLocData ? itemLocId : undefined,
+            locationName: itemLocName,
             destinationLocationId:
-              ri.condition === 'restock' && restockLocData ? resolvedRestockLocId : undefined,
+              ri.condition === 'restock' && itemLocData ? itemLocId : undefined,
             productId: ri.productId,
             movementType: ri.condition === 'restock' ? 'refund_restock' : 'refund_damaged',
             quantity: ri.condition === 'restock' ? baseRestoreQty : 0,
-            previousQuantity: restockLocData ? prevLocQty : prevQty,
-            newQuantity: restockLocData ? newLocQty : newQty,
+            previousQuantity: itemLocData ? prevLocQty : prevQty,
+            newQuantity: itemLocData ? newLocQty : newQty,
             enteredQuantity: roundStockQty(ri.quantity),
             enteredUnit: si.unitCode,
             conversionFactor: convFactor,
             referenceType: 'refund',
             referenceId: params.refundId,
             referenceNumber: refundData.refundNumber,
-            reason: `Refund ${refundData.refundNumber} (${ri.condition})${resolvedRestockLocName ? ` @ ${resolvedRestockLocName}` : ''}`,
+            reason: `Refund ${refundData.refundNumber} (${ri.condition})${itemLocName ? ` @ ${itemLocName}` : ''}`,
             status: 'posted',
             performedBy: currentUser.uid,
             createdAt: serverTimestamp(),

@@ -218,6 +218,24 @@ export async function updateSystemSettings(
   if (updates.blindCloseEnabled !== undefined) {
     payload.blindCloseEnabled = Boolean(updates.blindCloseEnabled);
   }
+  if (updates.restaurantModuleEnabled !== undefined) {
+    payload.restaurantModuleEnabled = Boolean(updates.restaurantModuleEnabled);
+  }
+  if (updates.restaurantKdsEnabled !== undefined) {
+    payload.restaurantKdsEnabled = Boolean(updates.restaurantKdsEnabled);
+  }
+  if (updates.restaurantPrinterRoutingEnabled !== undefined) {
+    payload.restaurantPrinterRoutingEnabled = Boolean(updates.restaurantPrinterRoutingEnabled);
+  }
+  if (updates.restaurantOrderDetailsEnabled !== undefined) {
+    payload.restaurantOrderDetailsEnabled = Boolean(updates.restaurantOrderDetailsEnabled);
+  }
+  if (updates.restaurantKdsWarningMinutes !== undefined) {
+    payload.restaurantKdsWarningMinutes = Math.min(
+      120,
+      Math.max(1, Math.round(Number(updates.restaurantKdsWarningMinutes) || 10))
+    );
+  }
   try {
     await updateDoc(doc(db, 'systemSettings', settingId), {
       ...cleanOptional(payload),

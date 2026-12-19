@@ -292,6 +292,7 @@ export interface Product {
   taxCategoryOverride?: boolean;
   minimumStock: number;
   availableBranchIds?: string[];
+  prepLocationId?: string;
   status: ProductStatus;
   createdAt?: unknown;
   updatedAt?: unknown;
@@ -327,6 +328,9 @@ export interface InventoryLocation {
   managerName?: string;
   assignedUserIds?: string[];
   locationPermissions?: Record<string, string[]>;
+  stationType?: StationType;
+  isKdsEnabled?: boolean;
+  defaultPrinterId?: string;
   status: LocationStatus;
   createdBy: string;
   createdAt?: unknown;
@@ -419,6 +423,9 @@ export interface Sale {
   paymentMethod: PaymentMethod;
   paymentStatus: 'paid' | 'partial' | 'credit' | 'refunded';
   saleStatus: SaleStatus;
+  orderType?: RestaurantOrderType;
+  tableNumber?: string;
+  orderNote?: string;
   createdAt?: unknown;
   updatedAt?: unknown;
 }
@@ -451,6 +458,8 @@ export interface SaleItem {
   taxMinor: number;
   lineTotalMinor: number;
   batchAllocations?: SaleItemBatchAllocation[];
+  itemNote?: string;
+  prepLocationId?: string;
 }
 
 export interface Payment {
@@ -769,6 +778,96 @@ export interface SystemSettings {
   loyaltyPointValueMinor?: number;
   autoPostAccounting?: boolean;
   blindCloseEnabled?: boolean;
+  restaurantModuleEnabled?: boolean;
+  restaurantKdsEnabled?: boolean;
+  restaurantPrinterRoutingEnabled?: boolean;
+  restaurantOrderDetailsEnabled?: boolean;
+  restaurantKdsWarningMinutes?: number;
+  updatedAt?: unknown;
+}
+
+export type RestaurantOrderType = 'dine_in' | 'takeaway' | 'delivery';
+export type StationType = 'cashier' | 'kitchen' | 'bar' | 'prep';
+export type PrinterConnectionType = 'network_bridge' | 'usb' | 'serial' | 'browser';
+export type OrderTicketStatus = 'pending' | 'preparing' | 'ready' | 'served' | 'cancelled';
+export type OrderTicketType = 'order' | 'void';
+export type PrintJobType = 'station_ticket' | 'customer_receipt' | 'void_ticket' | 'test_print';
+export type PrintJobStatus = 'queued' | 'printing' | 'printed' | 'failed';
+
+export interface PrinterStation {
+  printerId: string;
+  organizationId: string;
+  branchId: string;
+  name: string;
+  stationType: StationType;
+  width: '58mm' | '80mm';
+  connectionType: PrinterConnectionType;
+  host?: string;
+  port?: number;
+  assignedLocationIds: string[];
+  printFullReceipt?: boolean;
+  copies?: number;
+  status: 'active' | 'inactive';
+  createdBy: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface OrderTicketItem {
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitCode?: string;
+  itemNote?: string;
+  locationId?: string;
+}
+
+export interface OrderTicket {
+  ticketId: string;
+  ticketNumber: string;
+  organizationId: string;
+  branchId: string;
+  locationId: string;
+  locationName: string;
+  stationType: StationType;
+  saleId: string;
+  transactionNumber: string;
+  ticketType: OrderTicketType;
+  orderType?: RestaurantOrderType;
+  tableNumber?: string;
+  orderNote?: string;
+  cashierName?: string;
+  customerName?: string;
+  items: OrderTicketItem[];
+  status: OrderTicketStatus;
+  createdBy: string;
+  updatedBy?: string;
+  createdAt?: unknown;
+  updatedAt?: unknown;
+}
+
+export interface PrintJob {
+  jobId: string;
+  organizationId: string;
+  branchId: string;
+  printerId: string;
+  printerName: string;
+  ticketId?: string;
+  saleId: string;
+  transactionNumber: string;
+  jobType: PrintJobType;
+  width: '58mm' | '80mm';
+  connectionType: PrinterConnectionType;
+  targetHost?: string;
+  targetPort?: number;
+  title: string;
+  lines: string[];
+  copies?: number;
+  status: PrintJobStatus;
+  attempts: number;
+  lastError?: string;
+  createdBy: string;
+  createdAt?: unknown;
   updatedAt?: unknown;
 }
 

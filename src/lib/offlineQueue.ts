@@ -12,6 +12,8 @@ export interface OfflineCartLine {
   productId: string;
   productName: string;
   sku: string;
+  locationId?: string;
+  locationName?: string;
   unitCode?: string;
   unitName?: string;
   conversionFactor?: number;
@@ -20,6 +22,8 @@ export interface OfflineCartLine {
   costPriceMinor: number;
   discountMinor: number;
   taxRateBps: number;
+  itemNote?: string;
+  prepLocationId?: string;
 }
 
 export interface QueuedOfflineSale {
@@ -36,6 +40,9 @@ export interface QueuedOfflineSale {
   customerId?: string;
   customerName?: string;
   taxIncludedInPrice: boolean;
+  orderType?: 'dine_in' | 'takeaway' | 'delivery';
+  tableNumber?: string;
+  orderNote?: string;
   lines: OfflineCartLine[];
   cartDiscountMinor: number;
   payments: Array<{ method: SinglePaymentMethod; amountMinor: number; reference?: string }>;

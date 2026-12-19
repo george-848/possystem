@@ -29,6 +29,7 @@ import {
   UserCheck,
   UserRound,
   Users,
+  UtensilsCrossed,
   Wallet,
   Warehouse,
   Webhook,
@@ -193,6 +194,7 @@ export const STANDARD_NAV_ITEMS: RouteNavConfig[] = [
   // Core
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view', section: 'Core' },
   { to: '/pos', label: 'POS Terminal', icon: ShoppingCart, permission: 'sales.create', section: 'Core' },
+  { to: '/kds', label: 'Kitchen & Bar Display', icon: UtensilsCrossed, permission: 'sales.view', section: 'Core' },
   { to: '/cash-register', label: 'Cash Register', icon: Wallet, permission: 'cashSessions.view', section: 'Core' },
 
   // Catalog & Stock

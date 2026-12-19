@@ -406,12 +406,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   );
 
   const visibleNavItems = useMemo(() => {
-    const base = STANDARD_NAV_ITEMS.filter((item) => hasPermission(item.permission));
+    const kdsActive = Boolean(
+      systemSettings?.restaurantModuleEnabled && systemSettings?.restaurantKdsEnabled
+    );
+    const base = STANDARD_NAV_ITEMS.filter((item) => {
+      if (item.to === '/kds' && !kdsActive) return false;
+      return hasPermission(item.permission);
+    });
     if (isPlatformAdmin) {
       base.push(PLATFORM_ADMIN_NAV_ITEM);
     }
     return base;
-  }, [hasPermission, isPlatformAdmin]);
+  }, [hasPermission, isPlatformAdmin, systemSettings?.restaurantModuleEnabled, systemSettings?.restaurantKdsEnabled]);
 
   const sections = useMemo(() => {
     const map = new Map<RouteNavConfig['section'], RouteNavConfig[]>();

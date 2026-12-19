@@ -73,6 +73,7 @@ const DocumentationPage = lazy(() =>
 const QuotationsPage = lazy(() => import('./pages/QuotationsPage'));
 const GiftCardsPromosPage = lazy(() => import('./pages/GiftCardsPromosPage'));
 const CustomerDisplayPage = lazy(() => import('./pages/CustomerDisplayPage'));
+const KitchenDisplayPage = lazy(() => import('./pages/KitchenDisplayPage'));
 
 function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
   const { isPlatformAdmin } = useEntitlements();
@@ -303,6 +304,14 @@ function AppRoutes() {
                 element={
                   <PermissionRoute permission="sales.create">
                     <PosTerminalPage />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/kds"
+                element={
+                  <PermissionRoute permission="sales.view">
+                    <KitchenDisplayPage />
                   </PermissionRoute>
                 }
               />

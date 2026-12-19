@@ -32,7 +32,10 @@ import type {
   LeaveRequest,
   LocationInventory,
   ManufacturingBom,
+  OrderTicket,
   PayrollRun,
+  PrinterStation,
+  PrintJob,
   Product,
   ProductionRun,
   PromoCode,
@@ -103,6 +106,9 @@ interface DataContextValue {
   customReports: CustomReportTemplate[];
   webhookEndpoints: WebhookEndpoint[];
   webhookDeliveries: WebhookDelivery[];
+  printers: PrinterStation[];
+  orderTickets: OrderTicket[];
+  printJobs: PrintJob[];
   loadingData: boolean;
 }
 
@@ -131,7 +137,7 @@ function sortByCreatedDesc<T extends { createdAt?: unknown }>(rows: T[]): T[] {
 }
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
-  const { authReady, userProfile, userRole, organization, branches, isSuperAdmin, hasPermission } = useAuth();
+  const { authReady, userProfile, userRole, organization, systemSettings, branches, isSuperAdmin, hasPermission } = useAuth();
 
   const [roles, setRoles] = useState<Role[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
@@ -179,6 +185,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [customReports, setCustomReports] = useState<CustomReportTemplate[]>([]);
   const [webhookEndpoints, setWebhookEndpoints] = useState<WebhookEndpoint[]>([]);
   const [webhookDeliveries, setWebhookDeliveries] = useState<WebhookDelivery[]>([]);
+  const [printers, setPrinters] = useState<PrinterStation[]>([]);
+  const [orderTickets, setOrderTickets] = useState<OrderTicket[]>([]);
+  const [printJobs, setPrintJobs] = useState<PrintJob[]>([]);
 
   const [loadingData, setLoadingData] = useState(false);
 
@@ -195,6 +204,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const canViewManufacturing = hasPermission('manufacturing.view');
   const canViewReports = hasPermission('reports.view');
   const canViewIntegrations = hasPermission('integrations.view');
+  const restaurantModuleEnabled = Boolean(systemSettings?.restaurantModuleEnabled);
 
   const activeOrgId = userProfile?.organizationId || '';
   const activeAccountStatus = userProfile?.accountStatus || '';
@@ -248,6 +258,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setCustomReports([]);
       setWebhookEndpoints([]);
       setWebhookDeliveries([]);
+      setPrinters([]);
+      setOrderTickets([]);
+      setPrintJobs([]);
       setLoadingData(false);
       return;
     }
@@ -462,6 +475,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         setWebhookEndpoints([]);
         setWebhookDeliveries([]);
       }
+
+      if (restaurantModuleEnabled) {
+        safeSub('printers', (d) => setPrinters(filterBranch(d as PrinterStation[])), 100);
+        safeSub('orderTickets', (d) => setOrderTickets(sortByCreatedDesc(filterBranch(d as OrderTicket[]))), 200);
+        safeSub('printJobs', (d) => setPrintJobs(sortByCreatedDesc(filterBranch(d as PrintJob[]))), 200, true);
+      } else {
+        setPrinters([]);
+        setOrderTickets([]);
+        setPrintJobs([]);
+      }
     };
 
     secondaryTimer = setTimeout(attachSecondaryListeners, 65);
@@ -492,6 +515,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     canViewManufacturing,
     canViewReports,
     canViewIntegrations,
+    restaurantModuleEnabled,
   ]);
 
   const migratedOrgsRef = useRef<Set<string>>(new Set());
@@ -584,6 +608,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       customReports,
       webhookEndpoints,
       webhookDeliveries,
+      printers,
+      orderTickets,
+      printJobs,
       loadingData,
     }),
     [
@@ -632,6 +659,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       customReports,
       webhookEndpoints,
       webhookDeliveries,
+      printers,
+      orderTickets,
+      printJobs,
       loadingData,
     ]
   );

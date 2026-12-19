@@ -300,3 +300,92 @@ export async function openCashDrawerEscPos(transport: 'serial' | 'usb'): Promise
   const payload = concatBytes([ESC_INIT, CASH_DRAWER_KICK_COMMAND]);
   await dispatchEscPosBytes(payload, transport);
 }
+
+/** Build raw ESC/POS bytes from pre-formatted ticket/receipt lines (used for Kitchen/Bar chits & test prints) */
+export function buildEscPosLinesBytes(params: {
+  lines: string[];
+  boldHeaderCount?: number;
+  copies?: number;
+}): Uint8Array {
+  const copies = Math.min(5, Math.max(1, Math.round(params.copies || 1)));
+  const boldCount = params.boldHeaderCount ?? 3;
+  const chunks: Uint8Array[] = [];
+
+  for (let c = 0; c < copies; c += 1) {
+    chunks.push(ESC_INIT, ESC_ALIGN_LEFT);
+    params.lines.forEach((line, idx) => {
+      if (idx < boldCount) chunks.push(ESC_BOLD_ON);
+      chunks.push(encodeAsciiLine(line));
+      if (idx < boldCount) chunks.push(ESC_BOLD_OFF);
+    });
+    chunks.push(encodeAsciiLine('\n\n\n'));
+    chunks.push(ESC_PARTIAL_CUT);
+  }
+
+  return concatBytes(chunks);
+}
+
+export async function printEscPosLines(params: {
+  lines: string[];
+  transport: 'serial' | 'usb';
+  boldHeaderCount?: number;
+  copies?: number;
+}): Promise<void> {
+  const bytes = buildEscPosLinesBytes(params);
+  await dispatchEscPosBytes(bytes, params.transport);
+}
+
+/** Print pre-formatted monospace ticket lines through a hidden iframe using the browser print dialog */
+export function printLinesViaBrowser(params: {
+  title: string;
+  lines: string[];
+  width?: ThermalWidth;
+}): void {
+  if (typeof document === 'undefined') return;
+  const mm = params.width === '58mm' ? '58mm' : '80mm';
+  const safeTitle = params.title.replace(/[<>&"]/g, '');
+  const escapedText = params.lines
+    .map((line) =>
+      line
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+    )
+    .join('\n');
+
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentDocument || iframe.contentWindow?.document;
+  if (!doc) {
+    document.body.removeChild(iframe);
+    return;
+  }
+
+  doc.open();
+  doc.write(`<!doctype html><html><head><title>${safeTitle}</title>
+<style>
+  @page { size: ${mm} auto; margin: 2mm; }
+  body { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11px; line-height: 1.35; margin: 0; padding: 2mm; white-space: pre-wrap; color: #000; }
+</style></head><body><pre style="margin:0;font-family:inherit;white-space:pre-wrap;">${escapedText}</pre></body></html>`);
+  doc.close();
+
+  const win = iframe.contentWindow;
+  setTimeout(() => {
+    try {
+      win?.focus();
+      win?.print();
+    } finally {
+      setTimeout(() => {
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }, 1500);
+    }
+  }, 150);
+}
+

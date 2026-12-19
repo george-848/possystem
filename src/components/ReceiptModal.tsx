@@ -8,6 +8,7 @@ import {
   Printer,
   Send,
   Usb,
+  UtensilsCrossed,
   X,
 } from 'lucide-react';
 import { useData } from '../contexts/DataContext';
@@ -29,7 +30,10 @@ import {
 } from '../lib/whatsapp';
 import { apiRequest } from '../services/auditService';
 import { downloadReceiptPdf } from '../services/posService';
-import type { Branch, Organization, Sale, SaleItem, SystemSettings } from '../types/pos';
+import { reprintOrderTicket } from '../services/restaurantService';
+import { buildTicketLinesFromTicket } from '../lib/restaurantRouting';
+import { printLinesViaBrowser } from '../lib/escposPrinter';
+import type { Branch, OrderTicket, Organization, Sale, SaleItem, SystemSettings } from '../types/pos';
 import { PrintOptionsModal } from './PrintOptionsModal';
 
 interface ReceiptModalProps {
@@ -53,7 +57,7 @@ export function ReceiptModal({
   items,
   customerPhone,
 }: ReceiptModalProps) {
-  const { customers } = useData();
+  const { customers, orderTickets, printers } = useData();
   const { notify } = useToast();
   const [printOpen, setPrintOpen] = useState(false);
   const [showWhatsAppPanel, setShowWhatsAppPanel] = useState(false);
@@ -67,8 +71,42 @@ export function ReceiptModal({
   );
   const [escPosBusy, setEscPosBusy] = useState(false);
   const [escPosError, setEscPosError] = useState<string | null>(null);
+  const [reprintingTicketId, setReprintingTicketId] = useState<string | null>(null);
   const webUsbAvailable = isWebUsbSupported();
   const webSerialAvailable = isWebSerialSupported();
+
+  const saleTickets = useMemo(() => {
+    if (!settings?.restaurantModuleEnabled || !sale?.saleId) return [];
+    return orderTickets.filter((t) => t.saleId === sale.saleId);
+  }, [settings?.restaurantModuleEnabled, sale?.saleId, orderTickets]);
+
+  const handleReprintTicket = async (ticket: OrderTicket) => {
+    setReprintingTicketId(ticket.ticketId);
+    try {
+      const queued = await reprintOrderTicket({ ticket, printers });
+      if (queued > 0) {
+        notify(
+          'success',
+          'Ticket Re-queued',
+          `Sent ${ticket.ticketNumber} (${ticket.locationName}) to ${queued} printer(s).`
+        );
+      } else {
+        printLinesViaBrowser({
+          title: `${ticket.ticketNumber} - ${ticket.locationName}`,
+          lines: buildTicketLinesFromTicket(ticket, thermalWidth),
+          width: thermalWidth,
+        });
+      }
+    } catch (err) {
+      notify(
+        'error',
+        'Reprint Failed',
+        err instanceof Error ? err.message : 'Unable to reprint station ticket.'
+      );
+    } finally {
+      setReprintingTicketId(null);
+    }
+  };
 
   const matchedCustomerPhone = useMemo(() => {
     if (customerPhone) return customerPhone;
@@ -245,6 +283,28 @@ export function ReceiptModal({
               </button>
             </div>
           </div>
+
+          {/* Station Tickets Reprint Strip (Restaurant Module Only) */}
+          {saleTickets.length > 0 && (
+            <div className="no-print px-4 py-2 border-b border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/30 flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-200 mr-1">
+                <UtensilsCrossed className="w-3 h-3" />
+                Station Tickets:
+              </span>
+              {saleTickets.map((t) => (
+                <button
+                  key={t.ticketId}
+                  type="button"
+                  disabled={reprintingTicketId === t.ticketId}
+                  onClick={() => void handleReprintTicket(t)}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-[10px] font-semibold text-amber-900 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50 disabled:opacity-50"
+                >
+                  <Printer className="w-2.5 h-2.5" />
+                  Reprint {t.locationName} ({t.ticketNumber})
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Direct Thermal ESC/POS Bar */}
           <div className="no-print px-4 py-2 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/50 space-y-1.5">
