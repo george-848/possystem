@@ -13,7 +13,12 @@ import type {
   TransferType,
   UserProfile,
 } from '../types/pos';
-import { convertToBaseQty, normalizeProduct, roundStockQty } from './inventoryEngineMath';
+import {
+  convertToBaseQty,
+  normalizeProduct,
+  normalizeProductNameKey,
+  roundStockQty,
+} from './inventoryEngineMath';
 
 export interface PresetLocationTypeMeta {
   value: PresetLocationType;
@@ -542,6 +547,105 @@ export function validateTransferRequest(params: {
   }
 
   return { valid: errors.length === 0, errors };
+}
+
+export interface ProductLocationAssignmentCheck {
+  allowed: boolean;
+  outcome: 'existing_same_location' | 'new_to_locations' | 'conflict_other_location';
+  existingLocationIds: string[];
+  existingLocationNames: string[];
+  message?: string;
+}
+
+/**
+ * Enforces per-location product ownership on purchases and stock additions:
+ * 1. Throws/blocks if the normalized product name already belongs to another active location in the branch.
+ * 2. Allows adding if the product name does not yet belong to any active location in the branch.
+ * 3. Allows adding up quantity normally if the product name already belongs to the same selected location.
+ */
+export function validateProductLocationAssignment(params: {
+  branchId: string;
+  targetLocationId?: string;
+  targetLocationName?: string;
+  productId: string;
+  productName: string;
+  products: Array<Pick<Product, 'productId' | 'name' | 'status'>>;
+  locationInventory: Array<Pick<LocationInventory, 'branchId' | 'locationId' | 'productId' | 'status'>>;
+  locations: Array<Pick<InventoryLocation, 'locationId' | 'name' | 'branchId' | 'status'>>;
+}): ProductLocationAssignmentCheck {
+  const cleanTargetLocId = (params.targetLocationId || '').trim();
+  if (!cleanTargetLocId) {
+    return {
+      allowed: true,
+      outcome: 'new_to_locations',
+      existingLocationIds: [],
+      existingLocationNames: [],
+    };
+  }
+
+  const targetNameKey = normalizeProductNameKey(params.productName || '');
+  const matchingProductIds = new Set<string>();
+  if (params.productId) {
+    matchingProductIds.add(params.productId);
+  }
+  if (targetNameKey) {
+    for (const prod of params.products) {
+      if (prod.status === 'archived') continue;
+      if (normalizeProductNameKey(prod.name) === targetNameKey) {
+        matchingProductIds.add(prod.productId);
+      }
+    }
+  }
+
+  const locationById = new Map(params.locations.map((l) => [l.locationId, l]));
+  const existingLocIdSet = new Set<string>();
+
+  for (const row of params.locationInventory) {
+    if (row.branchId !== params.branchId) continue;
+    if (row.status === 'archived') continue;
+    if (!matchingProductIds.has(row.productId)) continue;
+    const locMeta = locationById.get(row.locationId);
+    if (locMeta && locMeta.status !== 'active') continue;
+    existingLocIdSet.add(row.locationId);
+  }
+
+  const existingLocationIds = Array.from(existingLocIdSet);
+  const existingLocationNames = existingLocationIds.map(
+    (lid) => locationById.get(lid)?.name || lid
+  );
+
+  if (existingLocationIds.length === 0) {
+    return {
+      allowed: true,
+      outcome: 'new_to_locations',
+      existingLocationIds: [],
+      existingLocationNames: [],
+    };
+  }
+
+  if (existingLocIdSet.has(cleanTargetLocId)) {
+    return {
+      allowed: true,
+      outcome: 'existing_same_location',
+      existingLocationIds,
+      existingLocationNames,
+    };
+  }
+
+  const targetLocLabel =
+    params.targetLocationName?.trim() ||
+    locationById.get(cleanTargetLocId)?.name ||
+    cleanTargetLocId;
+  const existingLabel = existingLocationNames.join(', ');
+  const displayName = params.productName.trim() || params.productId;
+
+  return {
+    allowed: false,
+    outcome: 'conflict_other_location',
+    existingLocationIds,
+    existingLocationNames,
+    message: `Product "${displayName}" already exists in ${existingLabel}. You cannot add it to ${targetLocLabel}; select ${existingLabel} to add more quantity.`,
+  };
 }
 
 export interface LocationDashboardSummary {

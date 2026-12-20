@@ -38,7 +38,7 @@ export const FEATURE_CATALOG: FeatureDefinition[] = [
     key: 'multi_branch',
     label: 'Multi-Branch Management & Comparison',
     description:
-      'Create, manage, and compare performance across multiple business locations.',
+      'Create, manage, and compare performance across multiple business branches.',
     minimumPlan: 'professional',
   },
   {
@@ -60,7 +60,7 @@ export const FEATURE_CATALOG: FeatureDefinition[] = [
     label: 'Suppliers, Purchase Orders & Expense Tracking',
     description:
       'Supplier directory, PO approvals, goods receiving workflows, and branch expense tracking.',
-    minimumPlan: 'professional',
+    minimumPlan: 'starter',
   },
   {
     key: 'loyalty_credit',
@@ -155,9 +155,16 @@ export const FEATURE_CATALOG: FeatureDefinition[] = [
   },
   {
     key: 'crm_manufacturing',
-    label: 'CRM, Manufacturing & Custom Modules',
+    label: 'CRM & Sales Pipeline',
     description:
-      'Specialized CRM pipelines, production/BOM modules, and custom software development.',
+      'Specialized CRM pipelines, lead tracking, quotations, and custom sales workflows.',
+    minimumPlan: 'tailored',
+  },
+  {
+    key: 'bom_manufacturing',
+    label: 'Manufacturing (BOM & Production Runs)',
+    description:
+      'Bills of Materials (BOM), recipes, raw material consumption, and production run tracking.',
     minimumPlan: 'tailored',
   },
   {
@@ -182,14 +189,13 @@ function buildFeatureMap(enabled: FeatureKey[]): Record<FeatureKey, boolean> {
   );
 }
 
-const STARTER_FEATURES: FeatureKey[] = ['basic_pos', 'basic_reports'];
+const STARTER_FEATURES: FeatureKey[] = ['basic_pos', 'basic_reports', 'purchasing'];
 
 const PROFESSIONAL_FEATURES: FeatureKey[] = [
   ...STARTER_FEATURES,
   'multi_branch',
   'stock_transfers',
   'advanced_inventory',
-  'purchasing',
   'loyalty_credit',
   'advanced_analytics',
   'advanced_permissions',
@@ -217,9 +223,9 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
   {
     planId: 'starter',
     name: 'Starter',
-    tagline: 'For single-location shops & boutiques',
+    tagline: 'For single-branch shops & boutiques',
     description:
-      '1 location, up to 5 users, unlimited products & invoices, no per-terminal fees, fast offline-ready POS, and daily profit reports.',
+      '1 branch, up to 5 users, unlimited products & invoices, no per-terminal fees, fast offline-ready POS, purchases, suppliers & expenses, internal transfers (warehouses & rooms), and daily profit reports.',
     currency: 'GHS',
     monthlyPriceMinor: 9900, // GH₵99.00 / mo
     annualPriceMinor: 100000, // GH₵1,000.00 / yr (~2 months free)
@@ -241,7 +247,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     name: 'Professional',
     tagline: 'For growing multi-branch shops & teams',
     description:
-      'Up to 3 locations, 15 users, stock transfers, cycle counts, loyalty & credit accounts, suppliers & POs, advanced analytics, roles & activity logs.',
+      'Up to 3 branches, 15 users, inter-branch stock transfers, cycle counts, loyalty & credit accounts, advanced analytics, roles & activity logs.',
     currency: 'GHS',
     monthlyPriceMinor: 15000, // GH₵150.00 / mo
     annualPriceMinor: 150000, // GH₵1,500.00 / yr (~2 months free)
@@ -263,7 +269,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     name: 'Business',
     tagline: 'For multi-branch operations & wholesale',
     description:
-      'Up to 5 locations, 25 users, wholesale pricing tiers, multi-business support, warehouse controls, custom branding & custom reports.',
+      'Up to 5 branches, 25 users, wholesale pricing tiers, multi-business support, warehouse controls, custom branding & custom reports.',
     currency: 'GHS',
     monthlyPriceMinor: 25000, // GH₵250.00 / mo
     annualPriceMinor: 250000, // GH₵2,500.00 / yr (~2 months free)
@@ -285,7 +291,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     name: 'Enterprise',
     tagline: 'For large businesses & multi-department chains',
     description:
-      'Up to 10 locations, 50 users, Double-Entry Accounting & Auto-Sync, HR & Payroll, Asset Management, 1 Online Storefront, ERP webhooks & 24/7 support.',
+      'Up to 10 branches, 50 users, Double-Entry Accounting & Auto-Sync, HR & Payroll, Asset Management, 1 Online Storefront, ERP webhooks & 24/7 support.',
     currency: 'GHS',
     monthlyPriceMinor: 50000, // GH₵500.00 / mo
     annualPriceMinor: 500000, // GH₵5,000.00 / yr (~2 months free)
@@ -307,7 +313,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     name: 'Tailored',
     tagline: 'Custom enterprise software & dedicated deployment',
     description:
-      'Unlimited locations & users, CRM & Manufacturing modules, custom development, on-premise or dedicated cloud hosting & guaranteed SLA.',
+      'Unlimited branches & users, CRM & Manufacturing modules, custom development, on-premise or dedicated cloud hosting & guaranteed SLA.',
     currency: 'GHS',
     monthlyPriceMinor: 0,
     annualPriceMinor: 0,
@@ -355,6 +361,14 @@ export function isLegacyUnmigratedEnterpriseDoc(
   );
 }
 
+function normalizePlanBranchCopy(text: string): string {
+  return text
+    .replace(/\bsingle-location\b/gi, (m) => (m[0] === 'S' ? 'Single-branch' : 'single-branch'))
+    .replace(/\b1 location\b/gi, '1 branch')
+    .replace(/\b(\d+) locations\b/gi, '$1 branches')
+    .replace(/\b(U|u)nlimited locations\b/g, '$1nlimited branches');
+}
+
 export function mergePlansWithDefaults(
   firestorePlans: SubscriptionPlan[]
 ): SubscriptionPlan[] {
@@ -365,17 +379,22 @@ export function mergePlansWithDefaults(
     if (!plan?.planId || RETIRED_LEGACY_PLAN_IDS.has(plan.planId)) continue;
     if (isLegacyUnmigratedEnterpriseDoc(plan, firestorePlans)) continue;
     const base = byId.get(plan.planId);
-    byId.set(
-      plan.planId,
-      base
-        ? {
-            ...base,
-            ...plan,
-            limits: { ...base.limits, ...(plan.limits || {}) },
-            features: { ...base.features, ...(plan.features || {}) },
-          }
-        : plan
-    );
+    const merged: SubscriptionPlan = base
+      ? {
+          ...base,
+          ...plan,
+          tagline: normalizePlanBranchCopy(plan.tagline || base.tagline),
+          description: normalizePlanBranchCopy(plan.description || base.description),
+          limits: { ...base.limits, ...(plan.limits || {}) },
+          features: { ...base.features, ...(plan.features || {}), purchasing: true },
+        }
+      : {
+          ...plan,
+          tagline: normalizePlanBranchCopy(plan.tagline || ''),
+          description: normalizePlanBranchCopy(plan.description || ''),
+          features: { ...(plan.features || {}), purchasing: true } as Record<FeatureKey, boolean>,
+        };
+    byId.set(plan.planId, merged);
   }
   return Array.from(byId.values()).sort((a, b) => a.sortOrder - b.sortOrder);
 }
@@ -912,7 +931,8 @@ export const ROUTE_FEATURE_REQUIREMENTS: Record<string, FeatureKey> = {
   '/inventory': 'basic_pos',
   '/customers': 'basic_pos',
   '/reports': 'basic_reports',
-  '/transfers': 'stock_transfers',
+  // /transfers stays accessible on all plans so intra-branch (internal location) transfers work on Starter.
+  // Inter-branch transfers are gated inside TransfersPage and createStockTransfer via 'stock_transfers'.
   '/purchases': 'purchasing',
   '/suppliers': 'purchasing',
   '/expenses': 'purchasing',
@@ -924,5 +944,5 @@ export const ROUTE_FEATURE_REQUIREMENTS: Record<string, FeatureKey> = {
   '/storefront': 'online_storefront',
   '/integrations': 'custom_integrations',
   '/crm': 'crm_manufacturing',
-  '/manufacturing': 'crm_manufacturing',
+  '/manufacturing': 'bom_manufacturing',
 };

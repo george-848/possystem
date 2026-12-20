@@ -1221,8 +1221,8 @@ service cloud.firestore {
 
     match /organizations/{organizationId} {
       allow get: if isValidId(organizationId) && isSignedIn() && (
-        isTenantMember(organizationId) ||
-        isOrgOwner(organizationId)
+        (resource != null && existing().ownerUid == request.auth.uid) ||
+        isTenantMember(organizationId)
       );
       allow list: if isSignedIn() && (
         existing().ownerUid == request.auth.uid ||

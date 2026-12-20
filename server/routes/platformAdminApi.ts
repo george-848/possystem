@@ -700,7 +700,10 @@ platformAdminRouter.post(
 
     const input = parsed.data;
     const overrideId = makeServerId('ovr');
-    const expiresAt = new Date(Date.now() + input.durationDays * 86_400_000).toISOString();
+    const isPermanent = Boolean(input.permanent);
+    const expiresAt = isPermanent
+      ? '2099-12-31T23:59:59.000Z'
+      : new Date(Date.now() + input.durationDays * 86_400_000).toISOString();
 
     const overrideDoc: FeatureOverride = {
       overrideId,
@@ -729,7 +732,7 @@ platformAdminRouter.post(
         action: 'platform.override_granted',
         resourceType: 'featureOverride',
         resourceId: overrideId,
-        details: `Granted temporary override (${input.featureKey || 'limits'}) for ${input.durationDays} days: ${input.reason}`,
+        details: `Set ${input.enabled === false ? 'disabled' : 'enabled'} override (${input.featureKey || 'limits'}) ${isPermanent ? 'permanently' : `for ${input.durationDays} days`}: ${input.reason}`,
       });
 
       res.status(201).json({ override: overrideDoc, requestId: req.requestId });

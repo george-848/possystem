@@ -125,20 +125,25 @@ function BusinessCreatorRoute({ children }: { children: React.ReactNode }) {
 
 function PermissionRoute({
   permission,
+  anyPermissions,
   children,
 }: {
   permission: string;
+  anyPermissions?: string[];
   children: React.ReactNode;
 }) {
   const { hasPermission } = useAuth();
-  if (!hasPermission(permission)) {
+  const allowed = anyPermissions?.length
+    ? anyPermissions.some((perm) => hasPermission(perm))
+    : hasPermission(permission);
+  if (!allowed) {
     return (
       <div className="api-glass-card p-8 max-w-lg mx-auto mt-10 text-center">
         <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
         <h2 className="text-base font-bold text-[#172033] dark:text-white">Access Restricted</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Your role or permission overrides do not grant access to this module (
-          <code className="font-mono text-xs">{permission}</code>).
+          <code className="font-mono text-xs">{anyPermissions?.join(' / ') || permission}</code>).
         </p>
       </div>
     );
@@ -366,10 +371,11 @@ function AppRoutes() {
               <Route
                 path="/transfers"
                 element={
-                  <PermissionRoute permission="inventory.transfer">
-                    <FeatureGate feature="stock_transfers">
-                      <TransfersPage />
-                    </FeatureGate>
+                  <PermissionRoute
+                    permission="inventory.transfer"
+                    anyPermissions={['inventory.transfer', 'inventory.transfer.intra']}
+                  >
+                    <TransfersPage />
                   </PermissionRoute>
                 }
               />
@@ -507,7 +513,7 @@ function AppRoutes() {
                 path="/manufacturing"
                 element={
                   <PermissionRoute permission="manufacturing.view">
-                    <FeatureGate feature="crm_manufacturing">
+                    <FeatureGate feature="bom_manufacturing">
                       <ManufacturingPage />
                     </FeatureGate>
                   </PermissionRoute>

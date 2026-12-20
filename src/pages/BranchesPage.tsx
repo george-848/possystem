@@ -673,7 +673,7 @@ export default function BranchesPage() {
                   className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
-                  Used as pick-up and put-away storage locations during stock transfers and inventory counts.
+                  Text labels for pick-up/put-away bins. To track stock per location and run internal transfers, create locations under Warehouses &amp; Locations.
                 </p>
               </div>
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">

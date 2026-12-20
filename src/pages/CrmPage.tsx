@@ -777,8 +777,8 @@ export default function CrmPage() {
                     type="button"
                     onClick={() =>
                       setQuoteLines((prev) => [
-                        ...prev,
                         { productId: '', description: '', quantity: '1', unitPriceStr: '0' },
+                        ...prev,
                       ])
                     }
                     className="text-[#2563EB] dark:text-blue-400 font-semibold hover:underline"

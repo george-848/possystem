@@ -36,6 +36,7 @@ import {
   roundStockQty,
 } from '../lib/inventoryEngineMath';
 import { formatDateTime, formatMoney, getDateKey, toMinorUnits } from '../lib/money';
+import { validateProductLocationAssignment } from '../lib/multiLocationInventory';
 import { recordPurchaseReturn } from '../services/inventoryEngine';
 import { resolveEffectiveBranchLocation } from '../services/locationService';
 import {
@@ -56,6 +57,7 @@ function addDaysToKey(dateKey: string, days: number): string {
 
 interface ReceiveLineDraft {
   itemId: string;
+  productId: string;
   productName: string;
   unitCode: string;
   ordered: number;
@@ -107,7 +109,7 @@ function buildDraftLineFromProduct(prod: Product): DraftLine {
 
 export default function PurchasesPage() {
   const { organization, authorizedBranches, activeBranchId, hasPermission } = useAuth();
-  const { purchases, suppliers, products, inventoryLocations } = useData();
+  const { purchases, suppliers, products, inventoryLocations, locationInventory } = useData();
   const { notify } = useToast();
 
   const location = useLocation();
@@ -293,10 +295,41 @@ export default function PurchasesPage() {
     return resolved.location?.locationId || '';
   };
 
+  const checkProductForLocation = (params: {
+    branchId: string;
+    locationId: string;
+    productId: string;
+    productName: string;
+  }) => {
+    const prod = productById.get(params.productId);
+    if (prod && !normalizeProduct(prod).trackInventory) {
+      return {
+        allowed: true,
+        outcome: 'new_to_locations' as const,
+        existingLocationIds: [] as string[],
+        existingLocationNames: [] as string[],
+      };
+    }
+    const locObj = params.locationId
+      ? inventoryLocations.find((l) => l.locationId === params.locationId)
+      : undefined;
+    return validateProductLocationAssignment({
+      branchId: params.branchId,
+      targetLocationId: params.locationId,
+      targetLocationName: locObj?.name,
+      productId: params.productId,
+      productName: prod?.name || params.productName,
+      products,
+      locationInventory,
+      locations: inventoryLocations,
+    });
+  };
+
   const openCreateModal = () => {
     const targetBranch = activeBranchId || authorizedBranches[0]?.branchId || '';
+    const defaultLocId = resolveDefaultReceiveLocationId(targetBranch);
     setPoBranchId(targetBranch);
-    setPoLocationId(resolveDefaultReceiveLocationId(targetBranch));
+    setPoLocationId(defaultLocId);
     setSupplierId(activeSuppliers[0]?.supplierId || '');
     setInvoiceNumber('');
     setPaymentTermsDays(30);
@@ -307,8 +340,17 @@ export default function PurchasesPage() {
     const branchProds = products.filter(
       (p) => isProductAvailableAtBranch(p, targetBranch) && normalizeProduct(p).canPurchase
     );
-    const firstProd = branchProds[0];
-    setLines(firstProd ? [buildDraftLineFromProduct(firstProd)] : []);
+    const preferredProd =
+      branchProds.find(
+        (p) =>
+          checkProductForLocation({
+            branchId: targetBranch,
+            locationId: defaultLocId,
+            productId: p.productId,
+            productName: p.name,
+          }).allowed
+      ) || branchProds[0];
+    setLines(preferredProd ? [buildDraftLineFromProduct(preferredProd)] : []);
     setCreateOpen(true);
   };
 
@@ -339,7 +381,17 @@ export default function PurchasesPage() {
 
   const addDraftLine = () => {
     if (activeProducts.length === 0) return;
-    setLines((prev) => [...prev, buildDraftLineFromProduct(activeProducts[0])]);
+    const preferredProd =
+      activeProducts.find(
+        (p) =>
+          checkProductForLocation({
+            branchId: poBranchId,
+            locationId: poLocationId,
+            productId: p.productId,
+            productName: p.name,
+          }).allowed
+      ) || activeProducts[0];
+    setLines((prev) => [buildDraftLineFromProduct(preferredProd), ...prev]);
   };
 
   const updateLineProduct = (idx: number, prodId: string) => {
@@ -424,6 +476,26 @@ export default function PurchasesPage() {
       return;
     }
 
+    if (destLocObj) {
+      for (const l of lines) {
+        const locCheck = checkProductForLocation({
+          branchId: poBranchId,
+          locationId: destLocObj.locationId,
+          productId: l.productId,
+          productName: l.productName,
+        });
+        if (!locCheck.allowed) {
+          notify(
+            'error',
+            'Product Belongs to Another Location',
+            locCheck.message ||
+              `Product "${l.productName}" already exists in another location.`
+          );
+          return;
+        }
+      }
+    }
+
     setSubmitting(true);
     try {
       await createPurchaseOrder({
@@ -498,6 +570,7 @@ export default function PurchasesPage() {
           const allowDecimal = prod ? normalizeProduct(prod).allowDecimalQty : false;
           return {
             itemId: it.itemId,
+            productId: it.productId,
             productName: it.productName,
             unitCode: it.unitCode || 'PCS',
             ordered: it.quantity,
@@ -535,6 +608,29 @@ export default function PurchasesPage() {
     const recLocObj = receiveLocationId
       ? inventoryLocations.find((l) => l.locationId === receiveLocationId)
       : undefined;
+
+    if (recLocObj) {
+      for (const entry of receivedItems) {
+        if (entry.receiveNowQty <= 0) continue;
+        const row = receiveLines.find((r) => r.itemId === entry.itemId);
+        if (!row) continue;
+        const locCheck = checkProductForLocation({
+          branchId: receiveModalPo.branchId,
+          locationId: recLocObj.locationId,
+          productId: row.productId,
+          productName: row.productName,
+        });
+        if (!locCheck.allowed) {
+          notify(
+            'error',
+            'Product Belongs to Another Location',
+            locCheck.message ||
+              `Product "${row.productName}" already exists in another location.`
+          );
+          return;
+        }
+      }
+    }
 
     setSubmitting(true);
     try {
@@ -1204,6 +1300,14 @@ export default function PurchasesPage() {
                       line.quantity > 0
                         ? convertToBaseQty(line.quantity, line.conversionFactor, line.allowDecimalQty)
                         : 0;
+                    const lineLocCheck = poLocationId
+                      ? checkProductForLocation({
+                          branchId: poBranchId,
+                          locationId: poLocationId,
+                          productId: line.productId,
+                          productName: line.productName,
+                        })
+                      : null;
                     return (
                       <div key={idx} className="p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                         <div className="sm:col-span-3">
@@ -1213,13 +1317,33 @@ export default function PurchasesPage() {
                           <select
                             value={line.productId}
                             onChange={(e) => updateLineProduct(idx, e.target.value)}
-                            className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                            className={`w-full px-2.5 py-1.5 text-sm border rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] ${
+                              lineLocCheck && !lineLocCheck.allowed
+                                ? 'border-rose-500 dark:border-rose-500'
+                                : 'border-[#E2E8F0] dark:border-slate-700'
+                            }`}
                           >
-                            {activeProducts.map((p) => (
-                              <option key={p.productId} value={p.productId}>
-                                {p.name} ({p.sku})
-                              </option>
-                            ))}
+                            {activeProducts.map((p) => {
+                              const optCheck = poLocationId
+                                ? checkProductForLocation({
+                                    branchId: poBranchId,
+                                    locationId: poLocationId,
+                                    productId: p.productId,
+                                    productName: p.name,
+                                  })
+                                : null;
+                              const tag =
+                                optCheck?.outcome === 'conflict_other_location'
+                                  ? ` — @ ${optCheck.existingLocationNames.join(', ')}`
+                                  : optCheck?.outcome === 'existing_same_location'
+                                    ? ' — In this location'
+                                    : '';
+                              return (
+                                <option key={p.productId} value={p.productId}>
+                                  {p.name} ({p.sku}){tag}
+                                </option>
+                              );
+                            })}
                           </select>
                         </div>
                         <div className="sm:col-span-2">
@@ -1328,9 +1452,26 @@ export default function PurchasesPage() {
                             <Trash2 className="w-4 h-4" />
                           </button>
                         </div>
-                        <div className="sm:col-span-12 text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                          Base receipt: <strong className="text-[#172033] dark:text-slate-200">{baseTotal} {line.baseUnit}</strong>
-                          {line.conversionFactor !== 1 && ` (${line.quantity} ${line.unitCode} × ${line.conversionFactor})`}
+                        <div className="sm:col-span-12 space-y-1">
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                            Base receipt: <strong className="text-[#172033] dark:text-slate-200">{baseTotal} {line.baseUnit}</strong>
+                            {line.conversionFactor !== 1 && ` (${line.quantity} ${line.unitCode} × ${line.conversionFactor})`}
+                            {lineLocCheck?.outcome === 'existing_same_location' && (
+                              <span className="ml-2 text-emerald-700 dark:text-emerald-400 font-sans font-medium">
+                                · Will add quantity to existing stock in this location
+                              </span>
+                            )}
+                            {lineLocCheck?.outcome === 'new_to_locations' && poLocationId && (
+                              <span className="ml-2 text-[#2563EB] dark:text-blue-400 font-sans font-medium">
+                                · New to this location (will be added on receipt)
+                              </span>
+                            )}
+                          </div>
+                          {lineLocCheck && !lineLocCheck.allowed && (
+                            <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 rounded-lg px-2.5 py-1">
+                              {lineLocCheck.message}
+                            </p>
+                          )}
                         </div>
                       </div>
                     );
@@ -1587,13 +1728,29 @@ export default function PurchasesPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
-                      {receiveLines.map((row, idx) => (
+                      {receiveLines.map((row, idx) => {
+                        const qtyNow = Math.max(0, Number.parseFloat(row.receiveNowStr) || 0);
+                        const recLocCheck =
+                          receiveLocationId && qtyNow > 0
+                            ? checkProductForLocation({
+                                branchId: receiveModalPo.branchId,
+                                locationId: receiveLocationId,
+                                productId: row.productId,
+                                productName: row.productName,
+                              })
+                            : null;
+                        return (
                         <tr key={row.itemId}>
                           <td className="py-2.5 px-3 font-medium text-[#172033] dark:text-white">
                             {row.productName}
                             <span className="block text-[10px] font-mono text-slate-500 dark:text-slate-400">
                               Unit: {row.unitCode}
                             </span>
+                            {recLocCheck && !recLocCheck.allowed && (
+                              <span className="block mt-1 text-[10px] font-medium text-rose-700 dark:text-rose-300">
+                                {recLocCheck.message}
+                              </span>
+                            )}
                           </td>
                           <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
                             {row.ordered}
@@ -1624,7 +1781,8 @@ export default function PurchasesPage() {
                             />
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

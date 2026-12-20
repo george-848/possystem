@@ -186,6 +186,7 @@ export interface RouteNavConfig {
   label: string;
   icon: ComponentType<{ className?: string }>;
   permission: string;
+  anyPermissions?: string[];
   section: NavCategory;
   isPlatform?: boolean;
 }
@@ -202,7 +203,14 @@ export const STANDARD_NAV_ITEMS: RouteNavConfig[] = [
   { to: '/categories', label: 'Categories', icon: Tags, permission: 'products.view', section: 'Catalog & Stock' },
   { to: '/inventory', label: 'Branch Inventory', icon: Boxes, permission: 'inventory.view', section: 'Catalog & Stock' },
   { to: '/locations', label: 'Warehouses & Locations', icon: Warehouse, permission: 'locations.view', section: 'Catalog & Stock' },
-  { to: '/transfers', label: 'Stock Transfers', icon: ArrowLeftRight, permission: 'inventory.transfer', section: 'Catalog & Stock' },
+  {
+    to: '/transfers',
+    label: 'Stock Transfers',
+    icon: ArrowLeftRight,
+    permission: 'inventory.transfer',
+    anyPermissions: ['inventory.transfer', 'inventory.transfer.intra'],
+    section: 'Catalog & Stock',
+  },
 
   // Transactions
   { to: '/sales', label: 'Sales & Receipts', icon: ReceiptText, permission: 'sales.view', section: 'Transactions' },

@@ -396,18 +396,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ? ((snap.data() as Partial<UserProfile>).organizationId || '')
           : '';
 
-        // Only hold back a cached snapshot when a tenant switch just occurred and cache still holds the old org
-        if (
-          snap.metadata.fromCache &&
-          !snap.metadata.hasPendingWrites &&
-          expectedOrgId &&
-          cachedOrgId !== expectedOrgId &&
-          (typeof navigator === 'undefined' || navigator.onLine !== false)
-        ) {
+        // When online, briefly hold back stale cached or optimistic snapshots of users/{uid}
+        // so we don't fire org-scoped listeners for an outdated or uncommitted organizationId.
+        const isUnconfirmedOnline =
+          (snap.metadata.fromCache || snap.metadata.hasPendingWrites) &&
+          (typeof navigator === 'undefined' || navigator.onLine !== false);
+        const mismatchExpected = Boolean(expectedOrgId && cachedOrgId !== expectedOrgId);
+        if (isUnconfirmedOnline && (mismatchExpected || snap.metadata.fromCache)) {
           if (offlineCacheTimer) clearTimeout(offlineCacheTimer);
           offlineCacheTimer = setTimeout(() => {
             void processProfileSnapshot(snap);
-          }, 300);
+          }, mismatchExpected ? 350 : 1200);
           return;
         }
 
@@ -461,51 +460,88 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const orgId = activeProfileOrgId;
     const roleId = activeProfileRoleId;
+    let cancelled = false;
     setLoadingRole(true);
+
+    const handleScopedListenerError = (
+      err: unknown,
+      op: OperationType,
+      path: string,
+      onPermissionDenied?: () => void
+    ) => {
+      if (cancelled) return;
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      if (code === 'permission-denied') {
+        console.warn(`Scoped listener permission denied on ${path}; awaiting fresh session state.`);
+        onPermissionDenied?.();
+        return;
+      }
+      handleFirestoreError(err, op, path);
+    };
 
     const unsubOrg = onSnapshot(
       doc(db, 'organizations', orgId),
       (snap) => {
+        if (cancelled) return;
         setOrganization(snap.exists() ? (snap.data() as Organization) : null);
       },
-      (err) => handleFirestoreError(err, OperationType.GET, `organizations/${orgId}`)
+      (err) =>
+        handleScopedListenerError(err, OperationType.GET, `organizations/${orgId}`, () => {
+          setOrganization(null);
+        })
     );
 
     const unsubRole = onSnapshot(
       doc(db, 'roles', roleId),
       (snap) => {
+        if (cancelled) return;
         setUserRole(snap.exists() ? (snap.data() as Role) : null);
         setLoadingRole(false);
       },
       (err) => {
+        if (cancelled) return;
         setLoadingRole(false);
-        handleFirestoreError(err, OperationType.GET, `roles/${roleId}`);
+        handleScopedListenerError(err, OperationType.GET, `roles/${roleId}`, () => {
+          setUserRole(null);
+        });
       }
     );
 
     const unsubBranches = onSnapshot(
       query(collection(db, 'branches'), where('organizationId', '==', orgId)),
       (snap) => {
+        if (cancelled) return;
         const list = snap.docs.map((d) => d.data() as Branch);
         list.sort((a, b) => a.branchCode.localeCompare(b.branchCode));
         setBranches(list);
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'branches')
+      (err) =>
+        handleScopedListenerError(err, OperationType.LIST, 'branches', () => {
+          setBranches([]);
+        })
     );
 
     const unsubSettings = onSnapshot(
       query(collection(db, 'systemSettings'), where('organizationId', '==', orgId)),
       (snap) => {
+        if (cancelled) return;
         if (!snap.empty) {
           setSystemSettings(snap.docs[0].data() as SystemSettings);
         } else {
           setSystemSettings(null);
         }
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'systemSettings')
+      (err) =>
+        handleScopedListenerError(err, OperationType.LIST, 'systemSettings', () => {
+          setSystemSettings(null);
+        })
     );
 
     return () => {
+      cancelled = true;
       unsubOrg();
       unsubRole();
       unsubBranches();

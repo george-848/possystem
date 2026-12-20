@@ -15,6 +15,7 @@ import {
   computeLocationMetrics,
   generateLocationCode,
   hasLocationPermission,
+  validateProductLocationAssignment,
   validateTransferRequest,
 } from '../src/lib/multiLocationInventory.ts';
 import type {
@@ -935,6 +936,227 @@ function runMultiLocationInventoryTests() {
   });
   assert.equal(archivedExcludedConsolidated.totalOnHand, 0);
   assert.equal(archivedExcludedConsolidated.byLocation.length, 0);
+
+  // 11. Per-location product ownership validation for purchases & stock additions
+  const barLoc: InventoryLocation = {
+    locationId: 'loc_acc_bar',
+    organizationId: 'org_abc',
+    branchId: 'br_accra',
+    name: 'Bar',
+    code: 'ACC-BAR-01',
+    locationType: 'other',
+    isDefault: false,
+    status: 'active',
+    createdBy: 'u_owner',
+  };
+  const kitchenLoc: InventoryLocation = {
+    locationId: 'loc_acc_kitchen',
+    organizationId: 'org_abc',
+    branchId: 'br_accra',
+    name: 'Kitchen',
+    code: 'ACC-KIT-01',
+    locationType: 'other',
+    isDefault: false,
+    status: 'active',
+    createdBy: 'u_owner',
+  };
+  const restaurantLoc: InventoryLocation = {
+    locationId: 'loc_acc_restaurant',
+    organizationId: 'org_abc',
+    branchId: 'br_accra',
+    name: 'Restaurant',
+    code: 'ACC-RES-01',
+    locationType: 'other',
+    isDefault: false,
+    status: 'active',
+    createdBy: 'u_owner',
+  };
+  const ruleProducts: Product[] = [
+    ...products,
+    {
+      productId: 'prod_fanta',
+      organizationId: 'org_abc',
+      name: 'Fanta Orange 330ml',
+      sku: 'FAN-330',
+      costPriceMinor: 400,
+      sellingPriceMinor: 700,
+      taxCategory: 'standard',
+      minimumStock: 10,
+      status: 'active',
+    },
+    {
+      productId: 'prod_heineken_bar',
+      organizationId: 'org_abc',
+      name: 'Heineken Bottle',
+      sku: 'HEI-01',
+      costPriceMinor: 900,
+      sellingPriceMinor: 1500,
+      taxCategory: 'standard',
+      minimumStock: 6,
+      status: 'active',
+    },
+    {
+      productId: 'prod_heineken_dup',
+      organizationId: 'org_abc',
+      name: '  heineken   bottle ',
+      sku: 'HEI-02',
+      costPriceMinor: 900,
+      sellingPriceMinor: 1500,
+      taxCategory: 'standard',
+      minimumStock: 6,
+      status: 'active',
+    },
+  ];
+  const ruleLocInv: LocationInventory[] = [
+    {
+      locationInventoryId: 'loc_acc_bar_prod_heineken_bar',
+      organizationId: 'org_abc',
+      branchId: 'br_accra',
+      locationId: 'loc_acc_bar',
+      productId: 'prod_heineken_bar',
+      quantityOnHand: 0, // zero qty active row still owns the product at Bar
+      reservedQuantity: 0,
+      availableQuantity: 0,
+      damagedQuantity: 0,
+      inTransitQuantity: 0,
+      expiredQuantity: 0,
+      reorderLevel: 6,
+      costPriceMinor: 900,
+      sellingPriceMinor: 1500,
+      status: 'active',
+    },
+    {
+      locationInventoryId: 'loc_acc_bar_prod_coke',
+      organizationId: 'org_abc',
+      branchId: 'br_accra',
+      locationId: 'loc_acc_bar',
+      productId: 'prod_coke',
+      quantityOnHand: 12,
+      reservedQuantity: 0,
+      availableQuantity: 12,
+      damagedQuantity: 0,
+      inTransitQuantity: 0,
+      expiredQuantity: 0,
+      reorderLevel: 10,
+      costPriceMinor: 500,
+      sellingPriceMinor: 800,
+      status: 'active',
+    },
+    {
+      locationInventoryId: 'loc_acc_kitchen_prod_coke',
+      organizationId: 'org_abc',
+      branchId: 'br_accra',
+      locationId: 'loc_acc_kitchen',
+      productId: 'prod_coke',
+      quantityOnHand: 5,
+      reservedQuantity: 0,
+      availableQuantity: 5,
+      damagedQuantity: 0,
+      inTransitQuantity: 0,
+      expiredQuantity: 0,
+      reorderLevel: 10,
+      costPriceMinor: 500,
+      sellingPriceMinor: 800,
+      status: 'active',
+    },
+    {
+      locationInventoryId: 'loc_acc_bar_prod_fanta_archived',
+      organizationId: 'org_abc',
+      branchId: 'br_accra',
+      locationId: 'loc_acc_bar',
+      productId: 'prod_fanta',
+      quantityOnHand: 0,
+      reservedQuantity: 0,
+      availableQuantity: 0,
+      damagedQuantity: 0,
+      inTransitQuantity: 0,
+      expiredQuantity: 0,
+      reorderLevel: 10,
+      costPriceMinor: 400,
+      sellingPriceMinor: 700,
+      status: 'archived',
+    },
+  ];
+  const ruleLocations = [barLoc, kitchenLoc, restaurantLoc, accraColdInactive, kumasiWh];
+
+  // Rule 1: Conflict when product name (case/whitespace insensitive) already belongs to another active location
+  const conflictCheck = validateProductLocationAssignment({
+    branchId: 'br_accra',
+    targetLocationId: 'loc_acc_kitchen',
+    productId: 'prod_heineken_dup',
+    productName: 'heineken bottle',
+    products: ruleProducts,
+    locationInventory: ruleLocInv,
+    locations: ruleLocations,
+  });
+  assert.equal(conflictCheck.allowed, false);
+  assert.equal(conflictCheck.outcome, 'conflict_other_location');
+  assert.ok(conflictCheck.message?.includes('Bar'));
+  assert.ok(conflictCheck.message?.includes('Kitchen'));
+
+  // Rule 2: Allowed for any location when product name is not yet in any active location (archived rows ignored)
+  const newToLocCheck = validateProductLocationAssignment({
+    branchId: 'br_accra',
+    targetLocationId: 'loc_acc_restaurant',
+    productId: 'prod_fanta',
+    productName: 'Fanta Orange 330ml',
+    products: ruleProducts,
+    locationInventory: ruleLocInv,
+    locations: ruleLocations,
+  });
+  assert.equal(newToLocCheck.allowed, true);
+  assert.equal(newToLocCheck.outcome, 'new_to_locations');
+
+  // Rule 3: Allowed when product already belongs to the same selected location (adds up quantity normally)
+  const sameLocCheck = validateProductLocationAssignment({
+    branchId: 'br_accra',
+    targetLocationId: 'loc_acc_bar',
+    productId: 'prod_heineken_bar',
+    productName: 'Heineken Bottle',
+    products: ruleProducts,
+    locationInventory: ruleLocInv,
+    locations: ruleLocations,
+  });
+  assert.equal(sameLocCheck.allowed, true);
+  assert.equal(sameLocCheck.outcome, 'existing_same_location');
+
+  // Cross-branch isolation: same product name in Kumasi is not blocked by Accra's Bar location
+  const otherBranchCheck = validateProductLocationAssignment({
+    branchId: 'br_kumasi',
+    targetLocationId: 'loc_kum_wh',
+    productId: 'prod_heineken_bar',
+    productName: 'Heineken Bottle',
+    products: ruleProducts,
+    locationInventory: ruleLocInv,
+    locations: ruleLocations,
+  });
+  assert.equal(otherBranchCheck.allowed, true);
+  assert.equal(otherBranchCheck.outcome, 'new_to_locations');
+
+  // Product transferred to both Bar & Kitchen allows restocking either, but blocks Restaurant
+  assert.equal(
+    validateProductLocationAssignment({
+      branchId: 'br_accra',
+      targetLocationId: 'loc_acc_kitchen',
+      productId: 'prod_coke',
+      productName: 'Coca-Cola 330ml',
+      products: ruleProducts,
+      locationInventory: ruleLocInv,
+      locations: ruleLocations,
+    }).allowed,
+    true
+  );
+  const thirdLocBlocked = validateProductLocationAssignment({
+    branchId: 'br_accra',
+    targetLocationId: 'loc_acc_restaurant',
+    productId: 'prod_coke',
+    productName: 'Coca-Cola 330ml',
+    products: ruleProducts,
+    locationInventory: ruleLocInv,
+    locations: ruleLocations,
+  });
+  assert.equal(thirdLocBlocked.allowed, false);
+  assert.equal(thirdLocBlocked.outcome, 'conflict_other_location');
 
   console.log('ALL MULTI-LOCATION INVENTORY TESTS PASSED');
 }

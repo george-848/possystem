@@ -16,6 +16,7 @@ import {
   RefreshCw,
   ShieldAlert,
   Sliders,
+  SlidersHorizontal,
   Trash2,
   WifiOff,
   X,
@@ -27,6 +28,7 @@ import {
 import { KpiCard, PageHeader } from '../components/ui/EnterprisePrimitives';
 import { PageSkeleton } from '../components/PageSkeleton';
 import PlatformMaintenancePanel from '../components/PlatformMaintenancePanel';
+import PlatformTenantFeaturesPanel from '../components/PlatformTenantFeaturesPanel';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
@@ -69,6 +71,7 @@ import type {
 type AdminTab =
   | 'tenants'
   | 'plans'
+  | 'tenant_features'
   | 'overrides'
   | 'payments'
   | 'tickets'
@@ -114,6 +117,7 @@ export default function PlatformAdminPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [runningSweep, setRunningSweep] = useState(false);
   const [maintenanceTenantId, setMaintenanceTenantId] = useState('');
+  const [featuresTenantId, setFeaturesTenantId] = useState('');
   const [maintenanceFocus, setMaintenanceFocus] = useState<
     'edit' | 'danger' | 'database' | null
   >(null);
@@ -201,8 +205,14 @@ export default function PlatformAdminPage() {
             ? prev
             : safeTenants[0].tenantId
         );
+        setFeaturesTenantId((prev) =>
+          prev && safeTenants.some((t) => t.tenantId === prev)
+            ? prev
+            : safeTenants[0].tenantId
+        );
       } else {
         setMaintenanceTenantId('');
+        setFeaturesTenantId('');
       }
       const draftMap: Record<
         string,
@@ -652,6 +662,7 @@ export default function PlatformAdminPage() {
           [
             { id: 'tenants', label: 'Businesses & Tenants', icon: Building2 },
             { id: 'plans', label: 'Plans & Features', icon: Sliders },
+            { id: 'tenant_features', label: 'Tenant Features', icon: SlidersHorizontal },
             { id: 'overrides', label: 'Feature Overrides', icon: KeyRound },
             { id: 'payments', label: 'Payments & Expiries', icon: CreditCard },
             { id: 'tickets', label: 'Support Tickets', icon: LifeBuoy },
@@ -818,6 +829,17 @@ export default function PlatformAdminPage() {
                             className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200"
                           >
                             Manage Plan
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setFeaturesTenantId(tenant.tenantId);
+                              setTab('tenant_features');
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-teal-300 dark:border-teal-800/60 bg-teal-50/70 dark:bg-teal-950/30 hover:bg-teal-100 dark:hover:bg-teal-950/60 text-xs font-semibold text-teal-800 dark:text-teal-300 transition-colors"
+                          >
+                            <SlidersHorizontal className="w-3 h-3" />
+                            Features
                           </button>
                           <button
                             type="button"
@@ -1149,6 +1171,16 @@ export default function PlatformAdminPage() {
         </div>
       )}
 
+      {/* TAB 2B: PER-TENANT FEATURES & MODULES */}
+      {overview && tab === 'tenant_features' && (
+        <PlatformTenantFeaturesPanel
+          overview={overview}
+          selectedTenantId={featuresTenantId}
+          onSelectTenant={setFeaturesTenantId}
+          onReload={loadOverview}
+        />
+      )}
+
       {/* TAB 3: FEATURE OVERRIDES */}
       {overview && tab === 'overrides' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -1306,7 +1338,9 @@ export default function PlatformAdminPage() {
                         </td>
                         <td className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-300">{ov.reason}</td>
                         <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">
-                          {formatDateTime(ov.expiresAt)}
+                          {ov.expiresAt && new Date(ov.expiresAt).getUTCFullYear() >= 2090
+                            ? 'Permanent'
+                            : formatDateTime(ov.expiresAt)}
                         </td>
                         <td className="px-4 py-2.5 text-right">
                           {ov.status === 'active' ? (

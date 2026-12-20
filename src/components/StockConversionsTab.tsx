@@ -285,8 +285,8 @@ export function StockConversionsTab({
               const first = list[0];
               if (!first) return;
               setDrafts((prev) => [
-                ...prev,
                 { productId: first.productId, unitCode: normalizeProduct(first).baseUnit, qtyStr: '1' },
+                ...prev,
               ]);
             }}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-semibold disabled:opacity-50"

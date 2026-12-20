@@ -1005,7 +1005,7 @@ export function LoginPage() {
                     <button
                       type="button"
                       onClick={() => selectAuthMode(authMode === 'signin' ? 'signup' : 'signin')}
-                      className={`inline-flex items-center gap-1 font-semibold hover:underline whitespace-nowrap shrink-0 ${
+                      className={`ml-auto inline-flex items-center gap-1 font-semibold hover:underline whitespace-nowrap shrink-0 ${
                         authMode === 'signin'
                           ? 'text-[#0D9488] dark:text-teal-400'
                           : 'text-[#2563EB] dark:text-blue-400'
@@ -1017,11 +1017,11 @@ export function LoginPage() {
                       <ArrowRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                  <p className="text-[11px] text-[#64748B] dark:text-slate-400 leading-relaxed">
-                    {authMode === 'signin'
-                      ? 'Staff created by an admin sign in directly here. Owners and admins verify unfamiliar browsers via email.'
-                      : 'Verify your email with a 6-digit code after registration to configure your store branches.'}
-                  </p>
+                  {authMode === 'signup' && (
+                    <p className="text-[11px] text-[#64748B] dark:text-slate-400 leading-relaxed">
+                      Verify your email with a 6-digit code after registration to configure your store branches.
+                    </p>
+                  )}
                 </div>
               </div>
             )}

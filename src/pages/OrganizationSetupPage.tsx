@@ -234,8 +234,8 @@ export function OrganizationSetupPage() {
                     </div>
                     <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">{plan.tagline}</p>
                     <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-2 font-mono tabular-nums">
-                      {plan.limits.maxBranches ?? 'Unlimited'} location
-                      {plan.limits.maxBranches === 1 ? '' : 's'} · Up to{' '}
+                      {plan.limits.maxBranches ?? 'Unlimited'} branch
+                      {plan.limits.maxBranches === 1 ? '' : 'es'} · Up to{' '}
                       {plan.limits.maxStaff ?? 'Unlimited'} users · Unlimited POS &amp; products
                     </p>
                     <div className="mt-2.5 pt-2 border-t border-[#E2E8F0] dark:border-slate-800 space-y-1">

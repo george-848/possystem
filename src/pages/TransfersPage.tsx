@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowLeftRight,
@@ -6,6 +7,7 @@ import {
   Building2,
   CheckCircle2,
   Eye,
+  Lock,
   MapPin,
   Navigation,
   PackageCheck,
@@ -24,6 +26,7 @@ import {
 import { PrintOptionsModal, type PrintDocumentPayload } from '../components/PrintOptionsModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
+import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
 import {
@@ -35,8 +38,8 @@ import { formatDateTime } from '../lib/money';
 import {
   canUserAccessLocation,
   computeInTransitRows,
-  getLocationStockQuantity,
   hasLocationPermission,
+  PRESET_LOCATION_TYPES,
   validateTransferRequest,
 } from '../lib/multiLocationInventory';
 import {
@@ -53,6 +56,7 @@ import {
   resolveTransferDiscrepancy,
   transitionStockTransfer,
 } from '../services/operationsService';
+import { createInventoryLocation } from '../services/locationService';
 import {
   KpiCard,
   PageHeader,
@@ -63,6 +67,7 @@ import type {
   Branch,
   BranchInventory,
   InventoryLocation,
+  PresetLocationType,
   Product,
   StockTransfer,
   TransferItem,
@@ -137,9 +142,26 @@ export default function TransfersPage() {
     locationInventory,
   } = useData();
   const { notify } = useToast();
+  const { hasFeature } = useEntitlements();
 
-  const canTransfer = hasPermission('inventory.transfer');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const canInterTransfer = hasPermission('inventory.transfer');
+  const canTransfer = canInterTransfer || hasPermission('inventory.transfer.intra');
   const canApprove = hasPermission('inventory.approve');
+  const canManageLocations =
+    hasPermission('locations.manage') ||
+    hasPermission('locations.permissions') ||
+    hasPermission('branches.edit');
+  const interBranchAllowed = hasFeature('stock_transfers');
+  const autoOpenedFromQueryRef = useRef(false);
+
+  // Quick Add Internal Location modal state (for single-branch Starter shops setting up a 2nd location)
+  const [quickLocOpen, setQuickLocOpen] = useState(false);
+  const [quickLocBranchId, setQuickLocBranchId] = useState('');
+  const [quickLocName, setQuickLocName] = useState('');
+  const [quickLocType, setQuickLocType] = useState<PresetLocationType>('sales_floor');
+  const [quickLocSellable, setQuickLocSellable] = useState(true);
+  const [quickLocSubmitting, setQuickLocSubmitting] = useState(false);
 
   // Active tab & filters
   const [activeTab, setActiveTab] = useState<TransfersViewTab>('all');
@@ -245,7 +267,7 @@ export default function TransfersPage() {
   }, [inventoryLocations]);
 
   const activeInventoryLocations = useMemo(
-    () => inventoryLocations.filter((l) => l.status === 'active'),
+    () => inventoryLocations.filter((l) => l.status !== 'inactive'),
     [inventoryLocations]
   );
 
@@ -324,15 +346,67 @@ export default function TransfersPage() {
     return inventoryLocations.filter((l) => l.branchId === branchFilter);
   }, [inventoryLocations, branchFilter]);
 
+  const activeBranchesList = useMemo(
+    () => branches.filter((b) => b.status !== 'suspended'),
+    [branches]
+  );
+
+  const authorizedActiveBranches = useMemo(
+    () => authorizedBranches.filter((b) => b.status !== 'suspended'),
+    [authorizedBranches]
+  );
+
+  const intraEligibleBranches = useMemo(
+    () =>
+      authorizedActiveBranches.filter((b) => {
+        const branchLocs = activeInventoryLocations.filter((l) => l.branchId === b.branchId);
+        if (branchLocs.length < 2) return false;
+        const accessibleSrc = branchLocs.some(
+          (l) => !userProfile || canUserAccessLocation(userProfile, userRole, l)
+        );
+        return accessibleSrc;
+      }),
+    [authorizedActiveBranches, activeInventoryLocations, userProfile, userRole]
+  );
+
+  // Intra-branch (internal) transfers allow any active inventory-tracked / non-service item,
+  // regardless of the "Allow Branch Transfer" flag (which governs inter-branch transfers).
+  const intraTransferableProducts = useMemo(
+    () =>
+      products.filter((p) => {
+        if (p.status !== 'active') return false;
+        const norm = normalizeProduct(p);
+        return norm.trackInventory || norm.itemType !== 'service';
+      }),
+    [products]
+  );
+
+  const interTransferableProducts = useMemo(
+    () =>
+      products.filter(
+        (p) => p.status === 'active' && normalizeProduct(p).allowBranchTransfer
+      ),
+    [products]
+  );
+
+  const getProductsForBranch = (branchId: string, mode: TransferType = transferType): Product[] => {
+    const pool = mode === 'intra_branch' ? intraTransferableProducts : interTransferableProducts;
+    return pool.filter((p) => isProductAvailableAtBranch(p, branchId));
+  };
+
   const activeProducts = useMemo(() => {
-    const srcBranch = sourceBranchId || activeBranchId;
-    return products.filter(
-      (p) =>
-        p.status === 'active' &&
-        isProductAvailableAtBranch(p, srcBranch) &&
-        normalizeProduct(p).allowBranchTransfer
-    );
-  }, [products, sourceBranchId, activeBranchId]);
+    const srcBranch = sourceBranchId || activeBranchId || authorizedActiveBranches[0]?.branchId || '';
+    const pool =
+      transferType === 'intra_branch' ? intraTransferableProducts : interTransferableProducts;
+    return pool.filter((p) => isProductAvailableAtBranch(p, srcBranch));
+  }, [
+    transferType,
+    intraTransferableProducts,
+    interTransferableProducts,
+    sourceBranchId,
+    activeBranchId,
+    authorizedActiveBranches,
+  ]);
 
   const searchedProducts = useMemo(() => {
     const q = productSearch.trim().toLowerCase();
@@ -345,34 +419,59 @@ export default function TransfersPage() {
     );
   }, [activeProducts, productSearch]);
 
-  const canCreateAnyTransfer = useMemo(() => {
-    const hasTwoActiveBranches = branches.filter((b) => b.status === 'active').length >= 2;
-    const branchHasTwoActiveLocations = authorizedBranches.some(
-      (b) => activeInventoryLocations.filter((l) => l.branchId === b.branchId).length >= 2
-    );
-    return hasTwoActiveBranches || branchHasTwoActiveLocations;
-  }, [branches, authorizedBranches, activeInventoryLocations]);
+  const hasIntraProducts = useMemo(
+    () =>
+      intraEligibleBranches.some((b) =>
+        intraTransferableProducts.some((p) => isProductAvailableAtBranch(p, b.branchId))
+      ),
+    [intraEligibleBranches, intraTransferableProducts]
+  );
 
-  // Helper to get stock quantity at selected source location (with default fallback to legacy branchInventory)
+  const hasInterProducts = useMemo(
+    () =>
+      authorizedActiveBranches.some((b) =>
+        interTransferableProducts.some((p) => isProductAvailableAtBranch(p, b.branchId))
+      ),
+    [authorizedActiveBranches, interTransferableProducts]
+  );
+
+  const hasTwoActiveBranches = activeBranchesList.length >= 2;
+  const hasIntraLocations = intraEligibleBranches.length > 0;
+  const canCreateIntra = canTransfer && hasIntraLocations && hasIntraProducts;
+  const canCreateInter =
+    canInterTransfer && interBranchAllowed && hasTwoActiveBranches && hasInterProducts;
+
+  // Keep sourceBranchId synced when activeBranchId resolves asynchronously or changes while modal is closed
+  useEffect(() => {
+    if (createOpen) return;
+    const nextBranch = activeBranchId || authorizedActiveBranches[0]?.branchId || '';
+    if (nextBranch && nextBranch !== sourceBranchId) {
+      setSourceBranchId(nextBranch);
+    }
+  }, [activeBranchId, authorizedActiveBranches, createOpen, sourceBranchId]);
+
+  // Helper to get available stock quantity at selected source location (with default fallback to legacy branchInventory)
   const getSourceAvailableQty = (branchId: string, locId: string, prodId: string): number => {
     if (locId) {
-      const hasExplicitLocRow = locationInventory.some(
-        (li) => li.locationId === locId && li.productId === prodId
+      const locRow = locationInventory.find(
+        (li) => li.locationId === locId && li.productId === prodId && li.status !== 'archived'
       );
-      if (hasExplicitLocRow) {
-        return getLocationStockQuantity({
-          locationId: locId,
-          productId: prodId,
-          locationInventory,
-        });
+      if (locRow) {
+        return roundStockQty(Number(locRow.availableQuantity ?? locRow.quantityOnHand ?? 0), 4);
       }
       const loc = locationsById.get(locId);
       if (loc?.isDefault) {
-        return inventoryRecordMap.get(`${branchId}_${prodId}`)?.quantityAvailable ?? 0;
+        return roundStockQty(
+          Number(inventoryRecordMap.get(`${branchId}_${prodId}`)?.quantityAvailable ?? 0),
+          4
+        );
       }
       return 0;
     }
-    return inventoryRecordMap.get(`${branchId}_${prodId}`)?.quantityAvailable ?? 0;
+    return roundStockQty(
+      Number(inventoryRecordMap.get(`${branchId}_${prodId}`)?.quantityAvailable ?? 0),
+      4
+    );
   };
 
   // Load items for in-transit & open-discrepancy transfers when needed
@@ -630,21 +729,164 @@ export default function TransfersPage() {
     }
   };
 
-  const openCreateModal = (preferredType?: TransferType) => {
-    const src = activeBranchId || authorizedBranches[0]?.branchId || '';
-    const srcBranchLocs = activeInventoryLocations.filter((l) => l.branchId === src);
-    const otherActiveBranch =
-      branches.find((b) => b.branchId !== src && b.status === 'active')?.branchId || '';
-    const defaultType: TransferType =
-      preferredType ||
-      (srcBranchLocs.length >= 2 || !otherActiveBranch ? 'intra_branch' : 'inter_branch');
+  const openQuickLocationModal = (targetBranchId?: string) => {
+    const fallbackBranch =
+      targetBranchId || activeBranchId || authorizedActiveBranches[0]?.branchId || '';
+    setQuickLocBranchId(fallbackBranch);
+    setQuickLocName('');
+    setQuickLocType('sales_floor');
+    setQuickLocSellable(true);
+    setQuickLocOpen(true);
+  };
 
+  const handleQuickCreateLocation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!organization) return;
+    const branch = branchesById.get(quickLocBranchId);
+    if (!branch) {
+      notify('error', 'Branch Required', 'Select a branch for the new internal location.');
+      return;
+    }
+    const trimmed = quickLocName.trim();
+    if (trimmed.length < 2) {
+      notify('error', 'Name Required', 'Enter a location name of at least 2 characters.');
+      return;
+    }
+    setQuickLocSubmitting(true);
+    try {
+      await createInventoryLocation(
+        {
+          organizationId: organization.organizationId,
+          branchId: branch.branchId,
+          branchCode: branch.branchCode,
+          name: trimmed,
+          locationType: quickLocType,
+          customTypeName: quickLocType === 'other' ? trimmed : undefined,
+          isSellableLocation: quickLocSellable,
+          status: 'active',
+        },
+        inventoryLocations
+      );
+      const existingCount = activeInventoryLocations.filter(
+        (l) => l.branchId === branch.branchId
+      ).length;
+      notify(
+        'success',
+        'Internal Location Added',
+        existingCount >= 1
+          ? `"${trimmed}" added to ${branch.branchName}. You can now transfer stock internally.`
+          : `"${trimmed}" added to ${branch.branchName}. Add one more location to start transferring stock.`
+      );
+      if (existingCount >= 1) {
+        setQuickLocOpen(false);
+      } else {
+        setQuickLocName('');
+      }
+    } catch (err) {
+      notify(
+        'error',
+        'Could Not Add Location',
+        err instanceof Error ? err.message : 'Unable to create internal location.'
+      );
+    } finally {
+      setQuickLocSubmitting(false);
+    }
+  };
+
+  const openCreateModal = (preferredType?: TransferType) => {
+    const requestedType: TransferType =
+      preferredType ||
+      (canCreateIntra ? 'intra_branch' : canCreateInter ? 'inter_branch' : 'intra_branch');
+
+    const defaultType: TransferType =
+      requestedType === 'inter_branch' && (!interBranchAllowed || !hasTwoActiveBranches || !canInterTransfer)
+        ? 'intra_branch'
+        : requestedType;
+
+    if (defaultType === 'intra_branch' && !hasIntraLocations) {
+      if (canManageLocations) {
+        openQuickLocationModal(activeBranchId || authorizedActiveBranches[0]?.branchId);
+      } else {
+        notify(
+          'info',
+          'Second Internal Location Needed',
+          'Ask an owner or manager to add a second internal location (e.g. Sales Floor, Bar, Kitchen) under Warehouses & Locations.'
+        );
+      }
+      return;
+    }
+
+    if (defaultType === 'intra_branch' && !hasIntraProducts) {
+      notify(
+        'info',
+        'Products Required',
+        'Add at least one active inventory-tracked product to transfer stock between locations.'
+      );
+      return;
+    }
+
+    // Pick a source branch that is genuinely ready for the selected transfer mode
+    let src = activeBranchId || authorizedActiveBranches[0]?.branchId || '';
+    if (defaultType === 'intra_branch') {
+      const preferredIntra =
+        intraEligibleBranches.find(
+          (b) => b.branchId === src && getProductsForBranch(b.branchId, 'intra_branch').length > 0
+        ) ||
+        intraEligibleBranches.find((b) => getProductsForBranch(b.branchId, 'intra_branch').length > 0) ||
+        intraEligibleBranches.find((b) => b.branchId === src) ||
+        intraEligibleBranches[0];
+      if (preferredIntra) {
+        src = preferredIntra.branchId;
+      }
+    } else {
+      const preferredInter =
+        authorizedActiveBranches.find(
+          (b) => b.branchId === src && getProductsForBranch(b.branchId, 'inter_branch').length > 0
+        ) ||
+        authorizedActiveBranches.find((b) => getProductsForBranch(b.branchId, 'inter_branch').length > 0) ||
+        authorizedActiveBranches.find((b) => b.branchId === src) ||
+        authorizedActiveBranches[0];
+      if (preferredInter) {
+        src = preferredInter.branchId;
+      }
+    }
+
+    const otherActiveBranch =
+      activeBranchesList.find((b) => b.branchId !== src)?.branchId || '';
     const dst = defaultType === 'intra_branch' ? src : otherActiveBranch;
+
+    const srcLocs = activeInventoryLocations.filter(
+      (l) =>
+        l.branchId === src &&
+        (!userProfile || canUserAccessLocation(userProfile, userRole, l))
+    );
+    const firstSrc = srcLocs.find((l) => l.isDefault) || srcLocs[0];
+    const srcLocId = firstSrc?.locationId || '';
 
     setTransferType(defaultType);
     setSourceBranchId(src);
     setDestinationBranchId(dst);
-    initLocationsForType(defaultType, src, dst);
+    setSourceLocationId(srcLocId);
+    setSourceLocation(
+      firstSrc?.name || getBranchStorageLocations(branchesById.get(src))[0] || 'Main Warehouse'
+    );
+
+    if (defaultType === 'intra_branch') {
+      const allSrcBranchLocs = activeInventoryLocations.filter((l) => l.branchId === src);
+      const firstDst = allSrcBranchLocs.find((l) => l.locationId !== srcLocId) || null;
+      setDestinationLocationId(firstDst?.locationId || '');
+      setDestinationLocation(firstDst?.name || '');
+    } else {
+      const dstLocs = activeInventoryLocations.filter((l) => l.branchId === dst);
+      const firstDst = dstLocs.find((l) => l.isDefault) || dstLocs[0] || null;
+      setDestinationLocationId(firstDst?.locationId || '');
+      setDestinationLocation(
+        firstDst?.name ||
+          getBranchStorageLocations(branchesById.get(dst))[0] ||
+          'Receiving Dock'
+      );
+    }
+
     setTransferDate(getTodayDateString());
     setExpectedArrivalDate('');
     setDispatchCarrier('');
@@ -653,27 +895,74 @@ export default function TransfersPage() {
     setProductSearch('');
     setIdempotencyKey(`trf_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`);
 
-    const p = products.find(
-      (prod) =>
-        prod.status === 'active' &&
-        isProductAvailableAtBranch(prod, src) &&
-        normalizeProduct(prod).allowBranchTransfer
+    // Prefer a product with available stock > 0 at the selected source location so validation passes on open
+    const branchProds = getProductsForBranch(src, defaultType);
+    const stockedProduct = branchProds.find(
+      (prod) => getSourceAvailableQty(src, srcLocId, prod.productId) > 0
     );
-    setLines(p ? [buildDraftTransferLine(p, 1)] : []);
+    const initialProduct = stockedProduct || branchProds[0];
+    setLines(initialProduct ? [buildDraftTransferLine(initialProduct, 1)] : []);
     setCreateOpen(true);
   };
 
+  // Honor ?type=intra_branch when navigated from Warehouses & Locations
+  useEffect(() => {
+    const paramType = searchParams.get('type');
+    if (paramType !== 'intra_branch' || autoOpenedFromQueryRef.current) return;
+    if (!canTransfer || !organization || authorizedActiveBranches.length === 0) return;
+    if (activeInventoryLocations.length === 0) return;
+    autoOpenedFromQueryRef.current = true;
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('type');
+    setSearchParams(nextParams, { replace: true });
+    if (hasIntraLocations && hasIntraProducts) {
+      openCreateModal('intra_branch');
+    } else if (!hasIntraLocations && canManageLocations) {
+      openQuickLocationModal(activeBranchId || authorizedActiveBranches[0]?.branchId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    searchParams,
+    canTransfer,
+    organization,
+    authorizedActiveBranches.length,
+    activeInventoryLocations.length,
+    hasIntraLocations,
+    hasIntraProducts,
+    canManageLocations,
+  ]);
+
   const handleTransferTypeChange = (nextType: TransferType) => {
+    if (nextType === 'inter_branch' && !interBranchAllowed) {
+      notify(
+        'error',
+        'Plan Upgrade Required',
+        'Inter-branch stock transfers require the Professional plan or higher. Use Intra-Branch for internal location transfers.'
+      );
+      return;
+    }
+    if (nextType === 'inter_branch' && !hasTwoActiveBranches) {
+      notify(
+        'error',
+        'Second Branch Required',
+        'Add at least two active branches to create an inter-branch stock transfer.'
+      );
+      return;
+    }
     setTransferType(nextType);
     if (nextType === 'intra_branch') {
-      setDestinationBranchId(sourceBranchId);
-      initLocationsForType('intra_branch', sourceBranchId, sourceBranchId);
+      const targetSrc =
+        intraEligibleBranches.find((b) => b.branchId === sourceBranchId)?.branchId ||
+        intraEligibleBranches[0]?.branchId ||
+        sourceBranchId;
+      setSourceBranchId(targetSrc);
+      setDestinationBranchId(targetSrc);
+      initLocationsForType('intra_branch', targetSrc, targetSrc);
     } else {
       const nextDst =
         destinationBranchId && destinationBranchId !== sourceBranchId
           ? destinationBranchId
-          : branches.find((b) => b.branchId !== sourceBranchId && b.status === 'active')
-              ?.branchId || '';
+          : activeBranchesList.find((b) => b.branchId !== sourceBranchId)?.branchId || '';
       setDestinationBranchId(nextDst);
       initLocationsForType('inter_branch', sourceBranchId, nextDst);
     }
@@ -686,8 +975,7 @@ export default function TransfersPage() {
       nextDst = nextSrc;
       setDestinationBranchId(nextSrc);
     } else if (destinationBranchId === nextSrc) {
-      nextDst =
-        branches.find((b) => b.branchId !== nextSrc && b.status === 'active')?.branchId || '';
+      nextDst = activeBranchesList.find((b) => b.branchId !== nextSrc)?.branchId || '';
       setDestinationBranchId(nextDst);
     }
     initLocationsForType(transferType, nextSrc, nextDst);
@@ -708,6 +996,14 @@ export default function TransfersPage() {
     completeImmediately = false
   ) => {
     if (!organization) return;
+    if (transferType === 'inter_branch' && !interBranchAllowed) {
+      notify(
+        'error',
+        'Plan Upgrade Required',
+        'Inter-branch stock transfers require the Professional plan or higher.'
+      );
+      return;
+    }
     const effectiveDestBranch =
       transferType === 'intra_branch' ? sourceBranchId : destinationBranchId;
 
@@ -1222,29 +1518,127 @@ export default function TransfersPage() {
               <button
                 type="button"
                 onClick={() => openCreateModal('intra_branch')}
-                disabled={!canCreateAnyTransfer || activeProducts.length === 0}
-                className="api-pill-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap shrink-0 disabled:opacity-50"
+                title={
+                  !hasIntraLocations
+                    ? 'Set up a second internal location inside your branch to transfer stock internally.'
+                    : !hasIntraProducts
+                      ? 'Add at least one active inventory-tracked product to start an internal transfer.'
+                      : 'Move stock between internal locations inside the same branch'
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
               >
-                <Warehouse className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+                <Warehouse className="w-3.5 h-3.5" />
                 Internal Location Transfer
               </button>
               <button
                 type="button"
-                onClick={() => openCreateModal()}
-                disabled={!canCreateAnyTransfer || activeProducts.length === 0}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0 disabled:opacity-50"
+                onClick={() => openCreateModal('inter_branch')}
+                disabled={!canCreateInter}
+                title={
+                  !canInterTransfer
+                    ? 'Requires inter-branch stock transfer permission.'
+                    : !interBranchAllowed
+                      ? 'Inter-branch transfers require the Professional plan or higher.'
+                      : !hasTwoActiveBranches
+                        ? 'Add at least two active branches to enable inter-branch transfers.'
+                        : !hasInterProducts
+                          ? 'Add at least one active branch-transferable product to enable inter-branch transfers.'
+                          : 'Transfer stock from one branch to another'
+                }
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                <Plus className="w-3.5 h-3.5" />
-                New Stock Transfer
+                {!interBranchAllowed ? (
+                  <Lock className="w-3.5 h-3.5" />
+                ) : (
+                  <Plus className="w-3.5 h-3.5" />
+                )}
+                Inter-Branch Transfer
               </button>
             </div>
           ) : undefined
         }
       />
 
-      {!canCreateAnyTransfer && (
-        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/70 rounded-xl p-3.5 text-xs text-amber-800 dark:text-amber-300">
-          Add at least two active locations within a branch (via Inventory &rarr; Warehouses &amp; Locations) or two active branches to create stock transfers.
+      {!canCreateIntra && canTransfer && (
+        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/70 rounded-xl p-3.5 text-xs text-amber-800 dark:text-amber-300 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="space-y-0.5">
+            {!hasIntraLocations ? (
+              <p>
+                <strong>Internal location transfers are included on your plan.</strong> Add a second internal location inside your branch (e.g. Sales Floor, Stockroom, Bar, or Kitchen) to transfer stock within the same branch.
+              </p>
+            ) : !hasIntraProducts ? (
+              <p>
+                <strong>Products required:</strong> Add at least one active inventory-tracked product assigned to a branch with two or more internal locations.
+              </p>
+            ) : null}
+          </div>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            {!hasIntraLocations && canManageLocations && (
+              <button
+                type="button"
+                onClick={() => openQuickLocationModal(activeBranchId || authorizedActiveBranches[0]?.branchId)}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold transition-colors whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Add Internal Location
+              </button>
+            )}
+            {!hasIntraLocations && (
+              <Link
+                to="/locations"
+                className="font-semibold text-[#2563EB] dark:text-blue-400 hover:underline whitespace-nowrap"
+              >
+                Manage Locations
+              </Link>
+            )}
+            {hasIntraLocations && !hasIntraProducts && (
+              <Link
+                to="/products"
+                className="font-semibold text-[#2563EB] dark:text-blue-400 hover:underline whitespace-nowrap"
+              >
+                Add Products
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!interBranchAllowed && (
+        <div className="bg-slate-50 dark:bg-slate-900/50 border border-[#E2E8F0] dark:border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-600 dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
+          <p className="inline-flex items-center gap-1.5">
+            <Lock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+            <span>
+              <strong>Inter-branch transfers</strong> between separate branches require the Professional plan or higher. Internal transfers between locations inside your branch are fully available on your current plan.
+            </span>
+          </p>
+          <Link
+            to="/billing"
+            className="font-semibold text-[#2563EB] dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
+          >
+            Upgrade Plan
+          </Link>
+        </div>
+      )}
+
+      {interBranchAllowed && !canCreateInter && canInterTransfer && (
+        <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/70 rounded-xl p-3 text-xs text-amber-800 dark:text-amber-300 flex flex-wrap items-center justify-between gap-2">
+          <p>
+            {!hasTwoActiveBranches ? (
+              <>
+                <strong>Inter-branch transfers:</strong> Add at least two active branches to move stock between branches.
+              </>
+            ) : (
+              <>
+                <strong>Inter-branch transfers:</strong> Add at least one active product with branch transfers enabled.
+              </>
+            )}
+          </p>
+          <Link
+            to={!hasTwoActiveBranches ? '/branches' : '/products'}
+            className="font-semibold text-[#2563EB] dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
+          >
+            {!hasTwoActiveBranches ? 'Manage Branches' : 'Add Products'}
+          </Link>
         </div>
       )}
 
@@ -1961,8 +2355,9 @@ export default function TransfersPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
               <button
                 type="button"
+                disabled={!hasIntraLocations}
                 onClick={() => handleTransferTypeChange('intra_branch')}
-                className={`p-3 rounded-xl border text-left transition-all ${
+                className={`p-3 rounded-xl border text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
                   transferType === 'intra_branch'
                     ? 'border-[#0D9488] bg-teal-50/70 dark:bg-teal-950/30 ring-1 ring-[#0D9488]'
                     : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
@@ -1973,26 +2368,40 @@ export default function TransfersPage() {
                   Intra-Branch (Internal Location Transfer)
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                  Same branch &mdash; moves stock directly without transit or carrier tracking.
+                  {hasIntraLocations
+                    ? 'Same branch — moves stock directly without transit or carrier tracking.'
+                    : 'Add at least two active locations in a branch to enable internal transfers.'}
                 </p>
               </button>
 
               <button
                 type="button"
-                disabled={branches.filter((b) => b.status === 'active').length < 2}
+                disabled={!canInterTransfer || !interBranchAllowed || !hasTwoActiveBranches}
                 onClick={() => handleTransferTypeChange('inter_branch')}
-                className={`p-3 rounded-xl border text-left transition-all disabled:opacity-50 ${
+                className={`p-3 rounded-xl border text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
                   transferType === 'inter_branch'
                     ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/30 ring-1 ring-[#2563EB]'
                     : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
                 }`}
               >
-                <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-white">
-                  <Building2 className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-                  Inter-Branch Transfer
+                <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#172033] dark:text-white">
+                  <span className="inline-flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
+                    Inter-Branch Transfer
+                  </span>
+                  {!interBranchAllowed && (
+                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                      <Lock className="w-3 h-3" />
+                      Professional+
+                    </span>
+                  )}
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                  Between two distinct branches &mdash; tracked via warehouse &amp; transit checkpoints.
+                  {!interBranchAllowed
+                    ? 'Upgrade to Professional or higher to transfer stock between different branches.'
+                    : !hasTwoActiveBranches
+                      ? 'Add at least two active branches to transfer stock between branches.'
+                      : 'Between two distinct branches — tracked via warehouse & transit checkpoints.'}
                 </p>
               </button>
             </div>
@@ -2072,7 +2481,7 @@ export default function TransfersPage() {
                   >
                     {(transferType === 'intra_branch'
                       ? branches.filter((b) => b.branchId === sourceBranchId)
-                      : branches.filter((b) => b.branchId !== sourceBranchId && b.status === 'active')
+                      : branches.filter((b) => b.branchId !== sourceBranchId && b.status !== 'suspended')
                     ).map((b) => (
                       <option key={b.branchId} value={b.branchId}>
                         {b.branchCode} — {b.branchName}
@@ -2212,7 +2621,7 @@ export default function TransfersPage() {
                         searchedProducts[0] ||
                         activeProducts[0];
                       if (p) {
-                        setLines((prev) => [...prev, buildDraftTransferLine(p, 1)]);
+                        setLines((prev) => [buildDraftTransferLine(p, 1), ...prev]);
                       }
                     }}
                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline whitespace-nowrap"
@@ -2282,6 +2691,12 @@ export default function TransfersPage() {
                           }}
                           className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                         >
+                          {line.productId &&
+                            !searchedProducts.some((p) => p.productId === line.productId) && (
+                              <option value={line.productId}>
+                                {line.productName}
+                              </option>
+                            )}
                           {searchedProducts.map((p) => (
                             <option key={p.productId} value={p.productId}>
                               {p.name} ({p.sku})
@@ -3165,6 +3580,170 @@ export default function TransfersPage() {
                     {submitting ? 'Receiving...' : 'Confirm Receipt & Reconcile Stock'}
                   </button>
                 )}
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {quickLocOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
+          <div className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl my-auto">
+            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3.5 mb-4">
+              <div className="flex items-center gap-2.5">
+                <span className="api-medallion w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
+                  <Warehouse className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold text-[#172033] dark:text-white">
+                    Add Internal Location
+                  </h3>
+                  <p className="text-xs text-slate-600 dark:text-slate-400">
+                    Create a second stock location inside your branch to transfer products internally.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQuickLocOpen(false)}
+                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={(e) => void handleQuickCreateLocation(e)} className="space-y-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  Branch *
+                </label>
+                <select
+                  value={quickLocBranchId}
+                  onChange={(e) => setQuickLocBranchId(e.target.value)}
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#0D9488]"
+                >
+                  {authorizedActiveBranches.map((b) => (
+                    <option key={b.branchId} value={b.branchId}>
+                      {b.branchCode} — {b.branchName}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Current locations in this branch:{' '}
+                  {activeInventoryLocations
+                    .filter((l) => l.branchId === quickLocBranchId)
+                    .map((l) => l.name)
+                    .join(', ') || 'None yet'}
+                </p>
+              </div>
+
+              <div>
+                <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
+                  Quick Presets
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {(
+                    [
+                      { name: 'Sales Floor', type: 'sales_floor' as PresetLocationType, sellable: true },
+                      { name: 'Stockroom', type: 'stockroom' as PresetLocationType, sellable: false },
+                      { name: 'Cold Room', type: 'cold_room' as PresetLocationType, sellable: false },
+                      { name: 'Bar', type: 'other' as PresetLocationType, sellable: true },
+                      { name: 'Kitchen', type: 'other' as PresetLocationType, sellable: false },
+                    ]
+                  ).map((preset) => (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() => {
+                        setQuickLocName(preset.name);
+                        setQuickLocType(preset.type);
+                        setQuickLocSellable(preset.sellable);
+                      }}
+                      className="px-2.5 py-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-[#0D9488] text-[11px] font-medium text-[#172033] dark:text-slate-200 transition-colors"
+                    >
+                      {preset.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Location Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    value={quickLocName}
+                    onChange={(e) => setQuickLocName(e.target.value)}
+                    placeholder="e.g. Sales Floor or Bar"
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#0D9488]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Location Type
+                  </label>
+                  <select
+                    value={quickLocType}
+                    onChange={(e) => {
+                      const next = e.target.value as PresetLocationType;
+                      setQuickLocType(next);
+                      const meta = PRESET_LOCATION_TYPES.find((t) => t.value === next);
+                      if (meta) setQuickLocSellable(meta.defaultSellable);
+                    }}
+                    className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#0D9488]"
+                  >
+                    {PRESET_LOCATION_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={quickLocSellable}
+                  onChange={(e) => setQuickLocSellable(e.target.checked)}
+                  className="rounded border-slate-300 text-[#0D9488] focus:ring-[#0D9488]"
+                />
+                Allow POS selling directly from this location
+              </label>
+
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Note: Storage zones typed under Branches are only text labels. Internal locations created here track separate stock balances for transfers.
+              </p>
+
+              <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+                <Link
+                  to="/locations"
+                  className="text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"
+                >
+                  Open All Locations
+                </Link>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setQuickLocOpen(false)}
+                    className="api-pill-btn px-3.5 py-2 text-xs font-semibold"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={quickLocSubmitting}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    {quickLocSubmitting ? 'Saving...' : 'Create Location'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

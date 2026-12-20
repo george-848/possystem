@@ -32,6 +32,7 @@ export const FeatureKeySchema = z.enum([
   'custom_integrations',
   'priority_support',
   'crm_manufacturing',
+  'bom_manufacturing',
   'advanced_security',
 ]);
 
@@ -253,7 +254,8 @@ export const AdminOverrideCreateSchema = z.object({
     })
     .optional(),
   reason: z.string().trim().min(2).max(300),
-  durationDays: z.number().int().min(1).max(365).default(14),
+  durationDays: z.number().int().min(1).max(36500).default(14),
+  permanent: z.boolean().optional(),
 });
 
 export const AdminTicketUpdateSchema = z.object({

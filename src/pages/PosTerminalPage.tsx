@@ -4080,6 +4080,44 @@ export function PosTerminalPage() {
             )}
 
             <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSplitPayments((prev) => [
+                      {
+                        method: supportedMethods.find((m) => m !== 'cash') || 'mobile_money',
+                        amountStr:
+                          remainingDueMinor > 0
+                            ? fromMinorUnits(remainingDueMinor).toFixed(2)
+                            : '0',
+                        reference: '',
+                      },
+                      ...prev,
+                    ]);
+                    setActiveSplitIdx(0);
+                  }}
+                  className="text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"
+                >
+                  + Add Split Payment Method
+                </button>
+                {remainingDueMinor > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const currentRowMinor = Math.max(
+                        0,
+                        toMinorUnits(splitPayments[activeSplitIdx]?.amountStr || '0')
+                      );
+                      applyQuickTenderAmount(currentRowMinor + remainingDueMinor);
+                    }}
+                    className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline"
+                  >
+                    Fill remaining ({formatMoney(remainingDueMinor, sym)})
+                  </button>
+                )}
+              </div>
+
               {splitPayments.map((sp, idx) => (
                 <div key={idx} className="grid grid-cols-12 gap-2 items-center">
                   <select
@@ -4143,45 +4181,6 @@ export function PosTerminalPage() {
                   )}
                 </div>
               ))}
-
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextIdx = splitPayments.length;
-                    setSplitPayments((prev) => [
-                      ...prev,
-                      {
-                        method: supportedMethods.find((m) => m !== 'cash') || 'mobile_money',
-                        amountStr:
-                          remainingDueMinor > 0
-                            ? fromMinorUnits(remainingDueMinor).toFixed(2)
-                            : '0',
-                        reference: '',
-                      },
-                    ]);
-                    setActiveSplitIdx(nextIdx);
-                  }}
-                  className="text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"
-                >
-                  + Add Split Payment Method
-                </button>
-                {remainingDueMinor > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const currentRowMinor = Math.max(
-                        0,
-                        toMinorUnits(splitPayments[activeSplitIdx]?.amountStr || '0')
-                      );
-                      applyQuickTenderAmount(currentRowMinor + remainingDueMinor);
-                    }}
-                    className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 hover:underline"
-                  >
-                    Fill remaining ({formatMoney(remainingDueMinor, sym)})
-                  </button>
-                )}
-              </div>
             </div>
 
             {splitPayments.some((p) => p.method !== 'cash') && (

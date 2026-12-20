@@ -527,7 +527,7 @@ export default function BillingPage() {
 
                 <div className="border-t border-[#E2E8F0] dark:border-slate-800 pt-2.5 space-y-1 text-xs text-slate-700 dark:text-slate-300 font-mono tabular-nums">
                   <p>
-                    Locations: <strong>{plan.limits.maxBranches ?? 'Unlimited'}</strong>
+                    Branches: <strong>{plan.limits.maxBranches ?? 'Unlimited'}</strong>
                   </p>
                   <p>
                     Users: <strong>{plan.limits.maxStaff ?? 'Unlimited'}</strong>

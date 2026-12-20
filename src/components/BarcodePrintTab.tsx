@@ -93,7 +93,6 @@ export function BarcodePrintTab() {
         );
       }
       return [
-        ...prev,
         {
           id: prod.productId,
           productName: prod.name,
@@ -102,6 +101,7 @@ export function BarcodePrintTab() {
           priceMinor,
           copies: 1,
         },
+        ...prev,
       ];
     });
   };
@@ -129,7 +129,7 @@ export function BarcodePrintTab() {
       return;
     }
 
-    setQueue((prev) => [...prev, ...nextAdditions]);
+    setQueue((prev) => [...nextAdditions, ...prev]);
     notify('success', 'Labels Queued', `Added ${nextAdditions.length} product label(s) to queue.`);
   };
 
@@ -142,7 +142,6 @@ export function BarcodePrintTab() {
     const priceMinor = Math.max(0, toMinorUnits(customPriceStr));
 
     setQueue((prev) => [
-      ...prev,
       {
         id: `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         productName: title,
@@ -151,6 +150,7 @@ export function BarcodePrintTab() {
         priceMinor,
         copies,
       },
+      ...prev,
     ]);
     setCustomTitle('');
     setCustomCode('');

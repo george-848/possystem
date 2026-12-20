@@ -411,6 +411,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     );
     const base = STANDARD_NAV_ITEMS.filter((item) => {
       if (item.to === '/kds' && !kdsActive) return false;
+      if (item.anyPermissions?.length) {
+        return item.anyPermissions.some((perm) => hasPermission(perm));
+      }
       return hasPermission(item.permission);
     });
     if (isPlatformAdmin) {

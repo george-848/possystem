@@ -761,13 +761,13 @@ export default function QuotationsPage() {
                     const units = getSellableUnitsForProduct(first);
                     const defUnit = units[0] || normalizeProduct(first).units[0];
                     setDraftLines((prev) => [
-                      ...prev,
                       {
                         productId: first.productId,
                         unitCode: defUnit?.unitCode || 'PCS',
                         quantity: 1,
                         discountStr: '0.00',
                       },
+                      ...prev,
                     ]);
                   }}
                   className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline disabled:opacity-40 cursor-pointer"

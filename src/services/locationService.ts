@@ -19,6 +19,7 @@ import {
   getDefaultLocationId,
   getLocationInventoryDocId,
   PRESET_LOCATION_TYPES,
+  validateProductLocationAssignment,
 } from '../lib/multiLocationInventory';
 import type {
   Branch,
@@ -513,6 +514,56 @@ export async function adjustLocationInventory(params: {
   const branchInvId = `${params.branchId}_${params.productId}`;
   const movementId = makeId('mov');
   const path = `locationInventory/${locInvId}`;
+
+  const isAddingStock =
+    (params.movementType === 'purchase_receipt' ||
+      params.movementType === 'opening_stock' ||
+      params.movementType === 'adjustment_add') &&
+    (params.setExactQuantity !== undefined
+      ? params.setExactQuantity > 0
+      : params.quantityDelta > 0);
+
+  if (isAddingStock) {
+    const [productsSnap, locInvSnapAll, locationsSnap] = await Promise.all([
+      getDocs(query(collection(db, 'products'), where('organizationId', '==', params.organizationId))),
+      getDocs(
+        query(
+          collection(db, 'locationInventory'),
+          where('organizationId', '==', params.organizationId)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, 'inventoryLocations'),
+          where('organizationId', '==', params.organizationId)
+        )
+      ),
+    ]);
+    const orgProducts = productsSnap.docs.map((d) => d.data() as Product);
+    const matchedProd = orgProducts.find((p) => p.productId === params.productId);
+    if (!matchedProd || normalizeProduct(matchedProd).trackInventory) {
+      const check = validateProductLocationAssignment({
+        branchId: params.branchId,
+        targetLocationId: params.locationId,
+        targetLocationName: params.locationName,
+        productId: params.productId,
+        productName: matchedProd?.name || params.productName,
+        products: orgProducts,
+        locationInventory: locInvSnapAll.docs
+          .map((d) => d.data() as { branchId: string; locationId: string; productId: string; status?: 'active' | 'archived' })
+          .filter((row) => row.branchId === params.branchId),
+        locations: locationsSnap.docs
+          .map((d) => d.data() as InventoryLocation)
+          .filter((l) => l.branchId === params.branchId),
+      });
+      if (!check.allowed) {
+        throw new Error(
+          check.message ||
+            `Product "${params.productName}" already belongs to another location.`
+        );
+      }
+    }
+  }
 
   try {
     let finalNewLocQty = 0;

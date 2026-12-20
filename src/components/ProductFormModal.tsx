@@ -481,7 +481,6 @@ export function ProductFormModal({
             ]
           : [...prev];
       return [
-        ...seeded,
         {
           unitCode: nextPreset.code,
           unitName: nextPreset.name,
@@ -496,6 +495,7 @@ export function ProductFormModal({
           isDefaultPurchase: false,
           isActive: true,
         },
+        ...seeded,
       ];
     });
   };
@@ -520,7 +520,6 @@ export function ProductFormModal({
         return next;
       }
       return [
-        ...prev,
         {
           productId: prod.productId,
           productName: prod.name,
@@ -530,6 +529,7 @@ export function ProductFormModal({
           quantity: qty,
           unitCostMinor: prod.costPriceMinor,
         },
+        ...prev,
       ];
     });
     setBundleCandidateId('');

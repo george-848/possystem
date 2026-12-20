@@ -1258,7 +1258,6 @@ export default function ManufacturingPage() {
                     type="button"
                     onClick={() =>
                       setBomRows((prev) => [
-                        ...prev,
                         {
                           productId: '',
                           unitCode: 'PCS',
@@ -1266,6 +1265,7 @@ export default function ManufacturingPage() {
                           quantityPerUnit: '1',
                           isOptional: false,
                         },
+                        ...prev,
                       ])
                     }
                     className="text-[#2563EB] dark:text-blue-400 font-semibold hover:underline cursor-pointer"

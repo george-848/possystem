@@ -936,7 +936,7 @@ export default function LocationsPage() {
               </button>
             )}
             <Link
-              to="/transfers"
+              to="/transfers?type=intra_branch"
               className="px-3.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs"
             >
               <ArrowLeftRight className="w-3.5 h-3.5" />

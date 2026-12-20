@@ -728,6 +728,7 @@ export async function adminGrantOverride(params: {
   limitOverrides?: Partial<PlanLimits>;
   reason: string;
   durationDays: number;
+  permanent?: boolean;
 }): Promise<void> {
   try {
     await apiRequest('/api/platform/overrides', {
@@ -737,7 +738,9 @@ export async function adminGrantOverride(params: {
   } catch (err) {
     if (!isBackendFallbackError(err)) throw err;
     const overrideId = makeId('ovr');
-    const expiresAt = new Date(Date.now() + params.durationDays * 86_400_000).toISOString();
+    const expiresAt = params.permanent
+      ? '2099-12-31T23:59:59.000Z'
+      : new Date(Date.now() + params.durationDays * 86_400_000).toISOString();
     await setDoc(
       doc(db, 'featureOverrides', overrideId),
       cleanOptional({

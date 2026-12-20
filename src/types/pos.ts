@@ -928,6 +928,7 @@ export type FeatureKey =
   | 'custom_integrations'
   | 'priority_support'
   | 'crm_manufacturing'
+  | 'bom_manufacturing'
   | 'advanced_security';
 
 export type QuotaResourceKey = 'branches' | 'terminals' | 'staff' | 'products';

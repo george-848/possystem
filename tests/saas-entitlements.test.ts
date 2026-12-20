@@ -12,6 +12,7 @@ import {
   getPlanById,
   mergePlansWithDefaults,
   resolveSubscriptionLifecycle,
+  ROUTE_FEATURE_REQUIREMENTS,
 } from '../src/lib/entitlements.ts';
 import { sanitizeHttpUrl, sanitizeOptionalImageUrl } from '../src/lib/url.ts';
 import {
@@ -146,7 +147,26 @@ function runSaasEntitlementTests() {
   assert.equal(getPlanById('professional', mergedPlans).monthlyPriceMinor, professionalPlan.monthlyPriceMinor);
   assert.equal(getPlanById('enterprise', mergedPlans).monthlyPriceMinor, 50000);
 
-  // Starter Quota Enforcement (1 location, 5 users, unlimited registers & products)
+  // Starter Quota Enforcement (1 branch, 5 users, unlimited registers & products)
+  assert.equal(ROUTE_FEATURE_REQUIREMENTS['/transfers'], undefined);
+  for (const plan of DEFAULT_SAAS_PLANS) {
+    assert.ok(!/\blocations?\b/i.test(plan.tagline), `${plan.planId} tagline should say branch, not location`);
+    assert.ok(!/\blocations?\b/i.test(plan.description), `${plan.planId} description should say branch, not location`);
+  }
+  const normalizedLegacy = mergePlansWithDefaults([
+    {
+      ...starterPlan,
+      tagline: 'For single-location shops',
+      description: '1 location, up to 5 users',
+    },
+    {
+      ...professionalPlan,
+      description: 'Up to 3 locations, 15 users',
+    },
+  ]);
+  assert.equal(getPlanById('starter', normalizedLegacy).tagline, 'For single-branch shops');
+  assert.equal(getPlanById('starter', normalizedLegacy).description, '1 branch, up to 5 users');
+  assert.equal(getPlanById('professional', normalizedLegacy).description, 'Up to 3 branches, 15 users');
   const starterAtCap = evaluateTenantEntitlements({
     tenant: makeTenant({ currentPlanId: 'starter' }),
     subscription: makeSubscription({ planId: 'starter' }),
@@ -175,9 +195,10 @@ function runSaasEntitlementTests() {
   assert.equal(checkFeatureAccess(starterAtCap, 'basic_reports').allowed, true);
   assert.equal(checkFeatureAccess(starterAtCap, 'multi_branch').allowed, false);
   assert.equal(checkFeatureAccess(starterAtCap, 'stock_transfers').allowed, false);
-  assert.equal(checkFeatureAccess(starterAtCap, 'purchasing').allowed, false);
+  assert.equal(checkFeatureAccess(starterAtCap, 'purchasing').allowed, true);
   assert.equal(checkFeatureAccess(starterAtCap, 'advanced_analytics').allowed, false);
   assert.equal(checkFeatureAccess(starterAtCap, 'audit_logs').allowed, false);
+  assert.equal(checkFeatureAccess(starterAtCap, 'bom_manufacturing').allowed, false);
 
   const professionalEnt = evaluateTenantEntitlements({
     tenant: makeTenant({ currentPlanId: 'professional' }),
@@ -222,6 +243,7 @@ function runSaasEntitlementTests() {
   assert.equal(checkFeatureAccess(enterpriseEnt, 'custom_integrations').allowed, true);
   assert.equal(checkFeatureAccess(enterpriseEnt, 'priority_support').allowed, true);
   assert.equal(checkFeatureAccess(enterpriseEnt, 'crm_manufacturing').allowed, false);
+  assert.equal(checkFeatureAccess(enterpriseEnt, 'bom_manufacturing').allowed, false);
   assert.equal(checkFeatureAccess(enterpriseEnt, 'advanced_security').allowed, false);
   assert.equal(checkQuotaAllowance(enterpriseEnt, 'branches', 2).allowed, true);
   assert.equal(checkQuotaAllowance(enterpriseEnt, 'branches', 3).allowed, false);
@@ -237,6 +259,7 @@ function runSaasEntitlementTests() {
     nowMs: now,
   });
   assert.equal(checkFeatureAccess(tailoredEnt, 'crm_manufacturing').allowed, true);
+  assert.equal(checkFeatureAccess(tailoredEnt, 'bom_manufacturing').allowed, true);
   assert.equal(checkFeatureAccess(tailoredEnt, 'advanced_security').allowed, true);
   assert.equal(checkQuotaAllowance(tailoredEnt, 'branches', 5).allowed, true);
   assert.equal(checkQuotaAllowance(tailoredEnt, 'branches', 6).allowed, false);
@@ -429,7 +452,7 @@ function runSaasEntitlementTests() {
   assert.equal(starterInc.includedFromPlanName, null);
   assert.deepEqual(
     starterInc.additionalFeatures.map((f) => f.key),
-    ['basic_pos', 'basic_reports']
+    ['basic_pos', 'basic_reports', 'purchasing']
   );
 
   const professionalInc = getIncrementalPlanFeatures(professionalPlan, DEFAULT_SAAS_PLANS);
@@ -440,7 +463,6 @@ function runSaasEntitlementTests() {
       'multi_branch',
       'stock_transfers',
       'advanced_inventory',
-      'purchasing',
       'loyalty_credit',
       'advanced_analytics',
       'advanced_permissions',
@@ -471,7 +493,7 @@ function runSaasEntitlementTests() {
   assert.equal(tailoredInc.includedFromPlanName, 'Enterprise');
   assert.deepEqual(
     tailoredInc.additionalFeatures.map((f) => f.key),
-    ['crm_manufacturing', 'advanced_security']
+    ['crm_manufacturing', 'bom_manufacturing', 'advanced_security']
   );
 
   // 9. URL Sanitization

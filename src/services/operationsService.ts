@@ -30,6 +30,7 @@ import {
 import {
   getDefaultLocationId,
   getLocationInventoryDocId,
+  validateProductLocationAssignment,
 } from '../lib/multiLocationInventory';
 import type {
   BranchInventory,
@@ -408,6 +409,67 @@ export async function deleteInactiveSupplier(params: {
 // ============================================================================
 // PURCHASES & GOODS RECEIVING
 // ============================================================================
+async function assertPurchaseProductsMatchLocation(params: {
+  organizationId: string;
+  branchId: string;
+  destinationLocationId?: string;
+  destinationLocationName?: string;
+  items: Array<{ productId: string; productName: string }>;
+}): Promise<void> {
+  const targetLocId = (params.destinationLocationId || '').trim();
+  if (!targetLocId || params.items.length === 0) return;
+
+  const [productsSnap, locInvSnap, locationsSnap] = await Promise.all([
+    getDocs(query(collection(db, 'products'), where('organizationId', '==', params.organizationId))),
+    getDocs(
+      query(
+        collection(db, 'locationInventory'),
+        where('organizationId', '==', params.organizationId)
+      )
+    ),
+    getDocs(
+      query(
+        collection(db, 'inventoryLocations'),
+        where('organizationId', '==', params.organizationId)
+      )
+    ),
+  ]);
+
+  const orgProducts = productsSnap.docs.map((d) => d.data() as Product);
+  const productById = new Map(orgProducts.map((p) => [p.productId, p]));
+  const branchLocInv = locInvSnap.docs
+    .map((d) => d.data() as { branchId: string; locationId: string; productId: string; status?: 'active' | 'archived' })
+    .filter((row) => row.branchId === params.branchId);
+  const branchLocations = locationsSnap.docs
+    .map((d) => d.data() as InventoryLocation)
+    .filter((l) => l.branchId === params.branchId);
+
+  // If the resolved location ID doesn't exist in this branch (e.g. legacy branch without location docs), skip
+  const targetLocExists = branchLocations.some((l) => l.locationId === targetLocId);
+  if (!targetLocExists) return;
+
+  for (const item of params.items) {
+    const prod = productById.get(item.productId);
+    if (prod && !normalizeProduct(prod).trackInventory) continue;
+    const check = validateProductLocationAssignment({
+      branchId: params.branchId,
+      targetLocationId: targetLocId,
+      targetLocationName: params.destinationLocationName,
+      productId: item.productId,
+      productName: prod?.name || item.productName,
+      products: orgProducts,
+      locationInventory: branchLocInv,
+      locations: branchLocations,
+    });
+    if (!check.allowed) {
+      throw new Error(
+        check.message ||
+          `Product "${prod?.name || item.productName}" already belongs to another location.`
+      );
+    }
+  }
+}
+
 export async function createPurchaseOrder(params: {
   organizationId: string;
   branchId: string;
@@ -438,6 +500,16 @@ export async function createPurchaseOrder(params: {
     organizationId: params.organizationId,
     featureKey: 'purchasing',
   });
+
+  if (params.destinationLocationId?.trim()) {
+    await assertPurchaseProductsMatchLocation({
+      organizationId: params.organizationId,
+      branchId: params.branchId,
+      destinationLocationId: params.destinationLocationId.trim(),
+      destinationLocationName: params.destinationLocationName,
+      items: params.items.map((i) => ({ productId: i.productId, productName: i.productName })),
+    });
+  }
 
   const purchaseId = makeId('po');
   const todayKey = getDateKey();
@@ -638,6 +710,16 @@ export async function updatePurchaseWorkflow(params: {
   if (totalReceiveNow <= 0) {
     throw new Error('Enter a quantity greater than 0 to receive.');
   }
+
+  await assertPurchaseProductsMatchLocation({
+    organizationId: params.organizationId,
+    branchId: params.branchId,
+    destinationLocationId: resolvedDestLocId,
+    destinationLocationName: params.destinationLocationName,
+    items: linePlans
+      .filter((l) => l.receiveNowQty > 0)
+      .map((l) => ({ productId: l.item.productId, productName: l.item.productName })),
+  });
 
   const safeLandedCost = Math.max(0, Math.round(params.landedCostMinor || 0));
   const syntheticReceiveLines = linePlans.map((l) => ({
@@ -978,10 +1060,12 @@ export async function createStockTransfer(params: {
     throw new Error('Inter-branch transfers require different branches. Use Intra-Branch for locations in the same branch.');
   }
 
-  await enforceServerEntitlement({
-    organizationId: params.organizationId,
-    featureKey: 'stock_transfers',
-  });
+  if (resolvedType === 'inter_branch') {
+    await enforceServerEntitlement({
+      organizationId: params.organizationId,
+      featureKey: 'stock_transfers',
+    });
+  }
 
   if (params.idempotencyKey?.trim()) {
     const existingSnap = await getDocs(
@@ -1085,15 +1169,22 @@ export async function createStockTransfer(params: {
             doc(db, 'locationInventory', getLocationInventoryDocId(dstLocId, pid)),
           ])
         );
+        const branchInvRefByPid = new Map(
+          uniqueProdIds.map((pid) => [
+            pid,
+            doc(db, 'branchInventory', `${params.sourceBranchId}_${pid}`),
+          ])
+        );
         const prodRefByPid = new Map(uniqueProdIds.map((pid) => [pid, doc(db, 'products', pid)]));
 
-        const [orgSnap, srcLocSnap, dstLocSnap, srcLocInvSnaps, dstLocInvSnaps, prodSnaps] =
+        const [orgSnap, srcLocSnap, dstLocSnap, srcLocInvSnaps, dstLocInvSnaps, branchInvSnaps, prodSnaps] =
           await Promise.all([
             tx.get(orgRef),
             tx.get(srcLocRef),
             tx.get(dstLocRef),
             Promise.all(uniqueProdIds.map((pid) => tx.get(srcLocInvRefByPid.get(pid)!))),
             Promise.all(uniqueProdIds.map((pid) => tx.get(dstLocInvRefByPid.get(pid)!))),
+            Promise.all(uniqueProdIds.map((pid) => tx.get(branchInvRefByPid.get(pid)!))),
             Promise.all(uniqueProdIds.map((pid) => tx.get(prodRefByPid.get(pid)!))),
           ]);
 
@@ -1125,6 +1216,9 @@ export async function createStockTransfer(params: {
         );
         const dstLocInvSnapByPid = new Map(
           uniqueProdIds.map((pid, idx) => [pid, dstLocInvSnaps[idx]])
+        );
+        const branchInvSnapByPid = new Map(
+          uniqueProdIds.map((pid, idx) => [pid, branchInvSnaps[idx]])
         );
         const prodSnapByPid = new Map(uniqueProdIds.map((pid, idx) => [pid, prodSnaps[idx]]));
 
@@ -1183,18 +1277,25 @@ export async function createStockTransfer(params: {
             ? (prodSnapByPid.get(item.productId)!.data() as Product)
             : null;
           const normProd = prod ? normalizeProduct(prod) : null;
-          if (normProd && !normProd.allowBranchTransfer) {
-            throw new Error(`Item "${item.productName}" is configured to disallow transfers.`);
+          if (normProd && normProd.itemType === 'service' && !normProd.trackInventory) {
+            throw new Error(`Service item "${item.productName}" does not track inventory for transfers.`);
           }
 
           const srcSnap = srcLocInvSnapByPid.get(item.productId)!;
           const dstSnap = dstLocInvSnapByPid.get(item.productId)!;
+          const branchInvSnap = branchInvSnapByPid.get(item.productId);
+          const legacyBranchQty =
+            branchInvSnap && branchInvSnap.exists()
+              ? roundStockQty(Number(branchInvSnap.data().quantityAvailable || 0))
+              : 0;
 
           const prevSrcQty = runningSrcQty.has(item.productId)
             ? runningSrcQty.get(item.productId)!
             : srcSnap.exists()
               ? roundStockQty(Number(srcSnap.data().quantityOnHand || 0))
-              : 0;
+              : srcLocData.isDefault
+                ? legacyBranchQty
+                : 0;
           const nextSrcQty = roundStockQty(prevSrcQty - baseReqQty);
 
           if (!allowNegativeOrg && !srcLocData.allowNegativeStock && nextSrcQty < 0) {
@@ -1208,7 +1309,9 @@ export async function createStockTransfer(params: {
             ? runningDstQty.get(item.productId)!
             : dstSnap.exists()
               ? roundStockQty(Number(dstSnap.data().quantityOnHand || 0))
-              : 0;
+              : dstLocData.isDefault
+                ? legacyBranchQty
+                : 0;
           const nextDstQty = roundStockQty(prevDstQty + baseReqQty);
           runningDstQty.set(item.productId, nextDstQty);
 
@@ -1760,8 +1863,14 @@ export async function transitionStockTransfer(params: {
           const srcLocInvSnap = srcLocInvSnaps[i];
           const prod = prodSnaps[i].exists() ? (prodSnaps[i].data() as Product) : null;
           const normProd = prod ? normalizeProduct(prod) : null;
-          if (normProd && !normProd.allowBranchTransfer) {
-            throw new Error(`Item "${item.productName}" is configured to disallow transfers.`);
+          const isIntraTransfer =
+            trf.transferType === 'intra_branch' || trf.sourceBranchId === trf.destinationBranchId;
+          if (isIntraTransfer) {
+            if (normProd && normProd.itemType === 'service' && !normProd.trackInventory) {
+              throw new Error(`Service item "${item.productName}" does not track inventory for transfers.`);
+            }
+          } else if (normProd && !normProd.allowBranchTransfer) {
+            throw new Error(`Item "${item.productName}" is configured to disallow branch transfers.`);
           }
 
           const prevQty = invSnap.exists()
@@ -1779,7 +1888,9 @@ export async function transitionStockTransfer(params: {
           if (srcLocData) {
             prevLocQty = srcLocInvSnap.exists()
               ? roundStockQty(Number(srcLocInvSnap.data().quantityOnHand || 0))
-              : 0;
+              : srcLocData.isDefault
+                ? prevQty
+                : 0;
             newLocQty = roundStockQty(prevLocQty - reqBaseQty);
             if (!allowNegative && !srcLocData.allowNegativeStock && newLocQty < 0) {
               throw new Error(
@@ -2443,15 +2554,22 @@ export async function transitionStockTransfer(params: {
             doc(db, 'locationInventory', getLocationInventoryDocId(dstLocId, pid)),
           ])
         );
+        const branchInvRefByPid = new Map(
+          uniqueProdIds.map((pid) => [
+            pid,
+            doc(db, 'branchInventory', `${trf.sourceBranchId}_${pid}`),
+          ])
+        );
         const prodRefByPid = new Map(uniqueProdIds.map((pid) => [pid, doc(db, 'products', pid)]));
 
-        const [orgSnap, srcLocSnap, dstLocSnap, srcLocInvSnaps, dstLocInvSnaps, prodSnaps] =
+        const [orgSnap, srcLocSnap, dstLocSnap, srcLocInvSnaps, dstLocInvSnaps, branchInvSnaps, prodSnaps] =
           await Promise.all([
             tx.get(orgRef),
             tx.get(srcLocRef),
             tx.get(dstLocRef),
             Promise.all(uniqueProdIds.map((pid) => tx.get(srcLocInvRefByPid.get(pid)!))),
             Promise.all(uniqueProdIds.map((pid) => tx.get(dstLocInvRefByPid.get(pid)!))),
+            Promise.all(uniqueProdIds.map((pid) => tx.get(branchInvRefByPid.get(pid)!))),
             Promise.all(uniqueProdIds.map((pid) => tx.get(prodRefByPid.get(pid)!))),
           ]);
 
@@ -2475,6 +2593,9 @@ export async function transitionStockTransfer(params: {
         const dstLocInvSnapByPid = new Map(
           uniqueProdIds.map((pid, idx) => [pid, dstLocInvSnaps[idx]])
         );
+        const branchInvSnapByPid = new Map(
+          uniqueProdIds.map((pid, idx) => [pid, branchInvSnaps[idx]])
+        );
         const prodSnapByPid = new Map(uniqueProdIds.map((pid, idx) => [pid, prodSnaps[idx]]));
 
         const runningSrcQty = new Map<string, number>();
@@ -2494,18 +2615,25 @@ export async function transitionStockTransfer(params: {
             ? (prodSnapByPid.get(item.productId)!.data() as Product)
             : null;
           const normProd = prod ? normalizeProduct(prod) : null;
-          if (normProd && !normProd.allowBranchTransfer) {
-            throw new Error(`Item "${item.productName}" is configured to disallow transfers.`);
+          if (normProd && normProd.itemType === 'service' && !normProd.trackInventory) {
+            throw new Error(`Service item "${item.productName}" does not track inventory for transfers.`);
           }
 
           const srcSnap = srcLocInvSnapByPid.get(item.productId)!;
           const dstSnap = dstLocInvSnapByPid.get(item.productId)!;
+          const branchInvSnap = branchInvSnapByPid.get(item.productId);
+          const legacyBranchQty =
+            branchInvSnap && branchInvSnap.exists()
+              ? roundStockQty(Number(branchInvSnap.data().quantityAvailable || 0))
+              : 0;
 
           const prevSrcQty = runningSrcQty.has(item.productId)
             ? runningSrcQty.get(item.productId)!
             : srcSnap.exists()
               ? roundStockQty(Number(srcSnap.data().quantityOnHand || 0))
-              : 0;
+              : srcLocData.isDefault
+                ? legacyBranchQty
+                : 0;
           const nextSrcQty = roundStockQty(prevSrcQty - baseReqQty);
 
           if (!allowNegativeOrg && !srcLocData.allowNegativeStock && nextSrcQty < 0) {
@@ -2519,7 +2647,9 @@ export async function transitionStockTransfer(params: {
             ? runningDstQty.get(item.productId)!
             : dstSnap.exists()
               ? roundStockQty(Number(dstSnap.data().quantityOnHand || 0))
-              : 0;
+              : dstLocData.isDefault
+                ? legacyBranchQty
+                : 0;
           const nextDstQty = roundStockQty(prevDstQty + baseReqQty);
           runningDstQty.set(item.productId, nextDstQty);
 

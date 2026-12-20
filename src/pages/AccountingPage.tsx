@@ -1093,13 +1093,13 @@ export default function AccountingPage() {
                   type="button"
                   onClick={() =>
                     setJrnLines((prev) => [
-                      ...prev,
                       {
                         accountId: sortedAccounts[0]?.accountId || '',
                         debitStr: '0.00',
                         creditStr: '0.00',
                         memo: '',
                       },
+                      ...prev,
                     ])
                   }
                   className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"

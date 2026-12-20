@@ -1188,7 +1188,7 @@ export function InventoryPage() {
     if (!targetId) return;
     const match = allBranchStockRows.find((r) => r.product.productId === targetId);
     if (!match || bulkSelectedIds.has(match.product.productId)) return;
-    setBulkRows((prev) => [...prev, toBulkRowState(match, bulkGlobalMode, bulkLocationId)]);
+    setBulkRows((prev) => [toBulkRowState(match, bulkGlobalMode, bulkLocationId), ...prev]);
     setActiveBulkProductId(match.product.productId);
   };
 
@@ -1212,7 +1212,7 @@ export function InventoryPage() {
       const additions = source
         .filter((s) => !existing.has(s.product.productId))
         .map((s) => toBulkRowState(s, bulkGlobalMode, bulkLocationId));
-      return [...prev, ...additions];
+      return [...additions, ...prev];
     });
   };
 
