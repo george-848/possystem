@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   ArrowRight,
   Bell,
   BellRing,
@@ -472,8 +473,8 @@ export function DashboardStockNotificationPanel({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-3 shrink-0">
-                    <div className="text-right font-mono tabular-nums">
+                  <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                    <div className="text-left sm:text-right font-mono tabular-nums">
                       <p
                         className={`text-xs font-bold ${
                           isOut ? 'text-[#DC2626] dark:text-red-400' : 'text-amber-700 dark:text-amber-300'
@@ -486,16 +487,36 @@ export function DashboardStockNotificationPanel({
                       </StatusBadge>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                       {canAdjustInventory && (
-                        <button
-                          type="button"
-                          onClick={() => void handleGoToBranchInventory(alert.branchId)}
-                          className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
-                        >
-                          Restock
-                          <ArrowRight className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void handleGoToBranchInventory(alert.branchId)}
+                            className="api-pill-btn px-2.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
+                          >
+                            Restock
+                            <ArrowRight className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (onSwitchBranch && alert.branchId && alert.branchId !== activeBranchId) {
+                                try {
+                                  await onSwitchBranch(alert.branchId);
+                                } catch {
+                                  // Navigate anyway
+                                }
+                              }
+                              navigate('/transfers');
+                            }}
+                            title="Transfer stock from another location or branch"
+                            className="api-pill-btn px-2.5 py-1.5 text-xs font-semibold text-[#0D9488] dark:text-teal-400 whitespace-nowrap"
+                          >
+                            <ArrowLeftRight className="w-3.5 h-3.5" />
+                            Transfer
+                          </button>
+                        </>
                       )}
                       {canCreatePurchase && (
                         <button

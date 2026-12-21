@@ -274,6 +274,10 @@ async function runTests() {
   assert.ok(googleEmail.subject.includes('482910'));
   assert.ok(googleEmail.html.includes('user+&lt;tag&gt;@gmail.com'));
   assert.ok(googleEmail.html.includes('3 days'));
+  assert.ok(!/important/i.test(googleEmail.subject));
+  assert.ok(!/important/i.test(googleEmail.html));
+  assert.ok(!/important/i.test(googleEmail.text));
+  assert.ok(!/display\s*:\s*none/i.test(googleEmail.html));
 
   const resetEmail = buildPasswordResetOtpEmail({
     recipientEmail: 'staff@company.com',
@@ -282,6 +286,8 @@ async function runTests() {
   });
   assert.ok(resetEmail.subject.includes('739104'));
   assert.ok(resetEmail.html.includes('staff@company.com'));
+  assert.ok(!/important/i.test(resetEmail.subject));
+  assert.ok(!/display\s*:\s*none/i.test(resetEmail.html));
 
   const ownerEmailSignIn = buildLoginOtpEmail({
     recipientEmail: 'admin@company.com',

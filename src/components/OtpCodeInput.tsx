@@ -50,7 +50,7 @@ export function OtpCodeInput({
         }
       });
     }
-    if (joined.length === length && onComplete) {
+    if (joined.length === length && onComplete && !disabled) {
       onComplete(joined);
     }
   };
@@ -144,7 +144,7 @@ export function OtpCodeInput({
 
   return (
     <div
-      className="grid grid-cols-6 gap-2 sm:gap-2.5"
+      className="flex items-center justify-center gap-1.5"
       role="group"
       aria-label={`${length}-digit verification code`}
     >
@@ -168,7 +168,7 @@ export function OtpCodeInput({
             onChange={(e) => handleChange(index, e.target.value)}
             onKeyDown={(e) => handleKeyDown(index, e)}
             onPaste={(e) => handlePaste(index, e)}
-            className={`w-full h-12 sm:h-14 text-center text-xl sm:text-2xl font-mono font-bold rounded-xl border transition-all duration-150 focus:outline-none disabled:opacity-50 ${
+            className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 p-0 text-center text-sm sm:text-base font-mono font-bold leading-none rounded-md border transition-all duration-150 focus:outline-none disabled:opacity-50 ${
               hasError
                 ? 'bg-red-50/50 dark:bg-red-950/30 border-[#DC2626] dark:border-red-500 text-[#172033] dark:text-white focus:ring-2 focus:ring-red-500/20'
                 : isFilled

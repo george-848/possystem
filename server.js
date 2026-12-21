@@ -1,40 +1,57 @@
 // server.ts
 import "dotenv/config";
-import express from "express";
+import express2 from "express";
 import fs2 from "fs";
 import http from "http";
 import path2 from "path";
 import { createServer as createViteServer } from "vite";
 
-// server/middleware/auth.ts
-import crypto2 from "crypto";
+// server/createApiApp.ts
+import express from "express";
 
 // server/lib/firebaseAdmin.ts
-import fs from "fs";
-import path from "path";
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
+
+// server/lib/firebaseTokenVerifier.ts
+import crypto from "crypto";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
 function loadFirebaseAppletConfig() {
+  let moduleDir = "";
   try {
-    const configPath = path.resolve(process.cwd(), "firebase-applet-config.json");
-    if (!fs.existsSync(configPath)) return {};
-    return JSON.parse(fs.readFileSync(configPath, "utf8"));
+    moduleDir = path.dirname(fileURLToPath(import.meta.url));
   } catch {
-    return {};
+    moduleDir = process.cwd();
   }
+  const candidates = [
+    path.resolve(process.cwd(), "firebase-applet-config.json"),
+    path.resolve(moduleDir, "../firebase-applet-config.json"),
+    path.resolve(moduleDir, "../../firebase-applet-config.json")
+  ];
+  for (const configPath of candidates) {
+    try {
+      if (fs.existsSync(configPath)) {
+        return JSON.parse(fs.readFileSync(configPath, "utf8"));
+      }
+    } catch {
+    }
+  }
+  return {};
 }
 var fileConfig = loadFirebaseAppletConfig();
-var rawProjectId = process.env.FIREBASE_PROJECT_ID?.trim() || fileConfig.projectId?.trim() || "";
+var rawProjectId = process.env.FIREBASE_PROJECT_ID?.trim() || process.env.VITE_FIREBASE_PROJECT_ID?.trim() || fileConfig.projectId?.trim() || "";
 var rawDatabaseId = process.env.FIRESTORE_DATABASE_ID?.trim() || fileConfig.firestoreDatabaseId?.trim() || "ai-studio-c407e108-91a5-4af6-afa9-6e7048272a3f";
 var hasValidProjectId = Boolean(rawProjectId) && rawProjectId !== "remixed-project-id";
 var hasValidDatabaseId = rawDatabaseId !== "remixed-firestore-database-id";
-var firebaseProjectId = hasValidProjectId ? rawProjectId : null;
-var firestoreDatabaseId = hasValidDatabaseId && rawDatabaseId ? rawDatabaseId : "(default)";
-var adminApp = firebaseProjectId ? getApps().length > 0 ? getApp() : initializeApp({ projectId: firebaseProjectId }) : null;
-var adminDb = adminApp ? firestoreDatabaseId && firestoreDatabaseId !== "(default)" ? getFirestore(adminApp, firestoreDatabaseId) : getFirestore(adminApp) : null;
-function getAdminAuth() {
-  return adminApp ? getAuth(adminApp) : null;
+var resolvedFirebaseProjectId = hasValidProjectId ? rawProjectId : null;
+var resolvedFirestoreDatabaseId = hasValidDatabaseId && rawDatabaseId ? rawDatabaseId : "(default)";
+function isServerEmailConfigured() {
+  return Boolean(
+    process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim() || process.env.RESEND_API_KEY?.trim()
+  );
 }
 var DEFAULT_PLATFORM_ADMINS = ["appiahkubi848@gmail.com"];
 function getConfiguredPlatformAdminEmails() {
@@ -48,6 +65,132 @@ function isConfiguredPlatformAdminEmail(email) {
   if (!email) return false;
   return getConfiguredPlatformAdminEmails().has(email.trim().toLowerCase());
 }
+var cachedAdminAuthAttempted = false;
+var cachedAdminAuthInstance = null;
+async function getSafeAdminAuth() {
+  if (!resolvedFirebaseProjectId) return null;
+  if (cachedAdminAuthAttempted) return cachedAdminAuthInstance;
+  cachedAdminAuthAttempted = true;
+  try {
+    const [{ getApp: getApp2, getApps: getApps2, initializeApp: initializeApp2 }, { getAuth: getAuth2 }] = await Promise.all([
+      import("firebase-admin/app"),
+      import("firebase-admin/auth")
+    ]);
+    const app = getApps2().length > 0 ? getApp2() : initializeApp2({ projectId: resolvedFirebaseProjectId });
+    cachedAdminAuthInstance = getAuth2(app);
+    return cachedAdminAuthInstance;
+  } catch {
+    cachedAdminAuthInstance = null;
+    return null;
+  }
+}
+var GOOGLE_SECURE_TOKEN_CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com";
+var cachedCerts = null;
+var cachedCertsExpiresAtMs = 0;
+async function fetchGooglePublicCerts() {
+  if (cachedCerts && Date.now() < cachedCertsExpiresAtMs) {
+    return cachedCerts;
+  }
+  const response = await fetch(GOOGLE_SECURE_TOKEN_CERTS_URL);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch authentication public certificates (${response.status}).`);
+  }
+  const cacheControl = response.headers.get("cache-control") || "";
+  const maxAgeMatch = cacheControl.match(/max-age=(\d+)/i);
+  const maxAgeSec = maxAgeMatch ? Number(maxAgeMatch[1]) : 3600;
+  const certs = await response.json();
+  cachedCerts = certs;
+  cachedCertsExpiresAtMs = Date.now() + Math.max(60, maxAgeSec) * 1e3;
+  return certs;
+}
+function decodeBase64UrlJson(segment) {
+  const json = Buffer.from(segment, "base64url").toString("utf8");
+  return JSON.parse(json);
+}
+async function verifyIdTokenWithPublicCerts(token, projectId) {
+  const parts = token.split(".");
+  if (parts.length !== 3) {
+    throw new Error("Malformed authentication token.");
+  }
+  const [headerB64, payloadB64, signatureB64] = parts;
+  const header = decodeBase64UrlJson(headerB64);
+  if (header.alg !== "RS256" || typeof header.kid !== "string" || !header.kid) {
+    throw new Error("Invalid authentication token header.");
+  }
+  let certs = await fetchGooglePublicCerts();
+  let certPem = certs[header.kid];
+  if (!certPem) {
+    cachedCertsExpiresAtMs = 0;
+    certs = await fetchGooglePublicCerts();
+    certPem = certs[header.kid];
+  }
+  if (!certPem) {
+    throw new Error("Unknown authentication token key ID.");
+  }
+  const verifier = crypto.createVerify("RSA-SHA256");
+  verifier.update(`${headerB64}.${payloadB64}`);
+  verifier.end();
+  const signatureValid = verifier.verify(certPem, Buffer.from(signatureB64, "base64url"));
+  if (!signatureValid) {
+    throw new Error("Invalid authentication token signature.");
+  }
+  const payload = decodeBase64UrlJson(payloadB64);
+  const nowSec = Math.floor(Date.now() / 1e3);
+  if (payload.aud !== projectId) {
+    throw new Error("Authentication token audience mismatch.");
+  }
+  if (payload.iss !== `https://securetoken.google.com/${projectId}`) {
+    throw new Error("Authentication token issuer mismatch.");
+  }
+  if (typeof payload.sub !== "string" || !payload.sub || payload.sub.length > 128) {
+    throw new Error("Invalid authentication token subject.");
+  }
+  if (typeof payload.exp !== "number" || payload.exp <= nowSec) {
+    throw new Error("Expired authentication token.");
+  }
+  if (typeof payload.iat !== "number" || payload.iat > nowSec + 300) {
+    throw new Error("Invalid authentication token issued-at timestamp.");
+  }
+  if (typeof payload.auth_time === "number" && payload.auth_time > nowSec + 300) {
+    throw new Error("Invalid authentication token auth_time.");
+  }
+  return {
+    uid: payload.sub,
+    email: typeof payload.email === "string" ? payload.email : void 0,
+    emailVerified: Boolean(payload.email_verified),
+    signInProvider: typeof payload.firebase?.sign_in_provider === "string" ? payload.firebase.sign_in_provider : void 0
+  };
+}
+async function verifyFirebaseIdToken(token) {
+  if (!resolvedFirebaseProjectId) {
+    throw new Error("FIREBASE_PROJECT_NOT_CONFIGURED");
+  }
+  const adminAuth = await getSafeAdminAuth();
+  if (adminAuth) {
+    try {
+      const decoded = await adminAuth.verifyIdToken(token);
+      const signInProvider = decoded.firebase?.sign_in_provider;
+      return {
+        uid: decoded.uid,
+        email: decoded.email,
+        emailVerified: Boolean(decoded.email_verified),
+        signInProvider: typeof signInProvider === "string" ? signInProvider : void 0
+      };
+    } catch (err) {
+      const code = typeof err === "object" && err !== null && "code" in err ? String(err.code) : "";
+      if (code.startsWith("auth/")) {
+        throw err;
+      }
+    }
+  }
+  return verifyIdTokenWithPublicCerts(token, resolvedFirebaseProjectId);
+}
+
+// server/lib/firebaseAdmin.ts
+var firebaseProjectId = resolvedFirebaseProjectId;
+var firestoreDatabaseId = resolvedFirestoreDatabaseId;
+var adminApp = firebaseProjectId ? getApps().length > 0 ? getApp() : initializeApp({ projectId: firebaseProjectId }) : null;
+var adminDb = adminApp ? firestoreDatabaseId && firestoreDatabaseId !== "(default)" ? getFirestore(adminApp, firestoreDatabaseId) : getFirestore(adminApp) : null;
 function getDeploymentRuntimeConfig() {
   const mode = process.env.DEPLOYMENT_MODE?.trim().toLowerCase() === "dedicated" ? "dedicated" : "shared";
   const dedicatedTenantId = process.env.DEDICATED_TENANT_ID?.trim() || null;
@@ -60,7 +203,7 @@ function getDeploymentRuntimeConfig() {
     paystackWebhookConfigured: Boolean(
       process.env.PAYSTACK_WEBHOOK_SECRET?.trim() || process.env.PAYSTACK_SECRET_KEY?.trim()
     ),
-    emailConfigured: Boolean(process.env.RESEND_API_KEY?.trim())
+    emailConfigured: isServerEmailConfigured()
   };
 }
 var adminFirestoreUnavailableUntil = 0;
@@ -70,13 +213,19 @@ function isAdminFirestorePermissionError(err) {
   const code = anyErr.code;
   const message = String(anyErr.message || "").toLowerCase();
   const details = String(anyErr.details || "").toLowerCase();
-  return code === 7 || code === 4 || code === 14 || code === 16 || code === "permission-denied" || code === "PERMISSION_DENIED" || code === "DEADLINE_EXCEEDED" || code === "UNAVAILABLE" || code === "UNAUTHENTICATED" || code === "admin_sdk_iam_required" || message.includes("permission_denied") || message.includes("missing or insufficient permissions") || message.includes("could not load the default credentials") || message.includes("deadline exceeded") || message.includes("admin firestore timeout") || details.includes("permission_denied");
+  return code === 7 || code === 4 || code === 14 || code === 16 || code === "permission-denied" || code === "PERMISSION_DENIED" || code === "DEADLINE_EXCEEDED" || code === "UNAVAILABLE" || code === "UNAUTHENTICATED" || code === "admin_sdk_iam_required" || message.includes("permission_denied") || message.includes("missing or insufficient permissions") || message.includes("could not load the default credentials") || message.includes("default credentials") || message.includes("unable to detect a project id") || message.includes("failed to fetch a valid google oauth2 access token") || message.includes("deadline exceeded") || message.includes("admin firestore timeout") || details.includes("permission_denied");
 }
 function markAdminFirestoreUnavailable(ttlMs = 5 * 6e4) {
   adminFirestoreUnavailableUntil = Date.now() + ttlMs;
 }
 function isAdminFirestoreUnavailable() {
-  return !adminDb || Date.now() < adminFirestoreUnavailableUntil;
+  if (!adminDb || Date.now() < adminFirestoreUnavailableUntil) {
+    return true;
+  }
+  if (Boolean(process.env.VERCEL) && !process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim()) {
+    return true;
+  }
+  return false;
 }
 async function withAdminTimeout(operation, timeoutMs = 2500) {
   if (isAdminFirestoreUnavailable()) {
@@ -107,8 +256,454 @@ async function withAdminTimeout(operation, timeoutMs = 2500) {
   }
 }
 
+// server/lib/otpService.ts
+import crypto2 from "crypto";
+var firestoreAdapter = null;
+function registerOtpFirestoreAdapter(adapter) {
+  firestoreAdapter = adapter;
+}
+function getActiveFirestoreAdapter() {
+  if (!firestoreAdapter) return null;
+  if (!firestoreAdapter.getDb() || firestoreAdapter.isUnavailable()) {
+    return null;
+  }
+  return firestoreAdapter;
+}
+var OTP_TTL_MS = 10 * 60 * 1e3;
+var OTP_RESEND_COOLDOWN_MS = 60 * 1e3;
+var OTP_MAX_ATTEMPTS = 5;
+var TRUSTED_DEVICE_TTL_MS = 3 * 24 * 60 * 60 * 1e3;
+var ephemeralSigningKey = null;
+function getOtpSigningKey() {
+  const configured = process.env.OTP_SIGNING_SECRET?.trim() || process.env.WEBHOOK_SIGNING_SECRET?.trim();
+  if (configured) return configured;
+  const fallbackSecret = process.env.SMTP_PASS?.trim() || process.env.RESEND_API_KEY?.trim() || process.env.PAYSTACK_SECRET_KEY?.trim() || process.env.FIREBASE_PRIVATE_KEY?.trim();
+  if (fallbackSecret) {
+    return crypto2.createHash("sha256").update(`skymaxpos-otp-signing:v1:${fallbackSecret}`).digest();
+  }
+  if (!ephemeralSigningKey) {
+    ephemeralSigningKey = crypto2.randomBytes(32);
+  }
+  return ephemeralSigningKey;
+}
+var inMemoryChallenges = /* @__PURE__ */ new Map();
+var inMemoryTrustedDevices = /* @__PURE__ */ new Map();
+var consumedChallengeIds = /* @__PURE__ */ new Map();
+function pruneMemoryCaches(nowMs = Date.now()) {
+  if (inMemoryChallenges.size > 500) {
+    for (const [k, v] of inMemoryChallenges.entries()) {
+      if (nowMs > v.expiresAtMs + 6e4) {
+        inMemoryChallenges.delete(k);
+      }
+    }
+  }
+  if (inMemoryTrustedDevices.size > 1e3) {
+    for (const [k, v] of inMemoryTrustedDevices.entries()) {
+      if (nowMs > v.expiresAtMs) {
+        inMemoryTrustedDevices.delete(k);
+      }
+    }
+  }
+  if (consumedChallengeIds.size > 1e3) {
+    for (const [k, exp] of consumedChallengeIds.entries()) {
+      if (nowMs > exp) {
+        consumedChallengeIds.delete(k);
+      }
+    }
+  }
+}
+function generateSixDigitOtp() {
+  return String(crypto2.randomInt(1e5, 1e6));
+}
+function hashOtpCode(code, salt) {
+  return crypto2.createHmac("sha256", getOtpSigningKey()).update(`${salt}:${code.trim()}`).digest("hex");
+}
+function verifyOtpHash(code, salt, expectedHex) {
+  const candidateHex = hashOtpCode(code, salt);
+  const a = Buffer.from(candidateHex, "hex");
+  const b = Buffer.from(expectedHex, "hex");
+  if (a.length === 0 || a.length !== b.length) return false;
+  return crypto2.timingSafeEqual(a, b);
+}
+function hashIdentifier(raw) {
+  return crypto2.createHash("sha256").update(raw.trim()).digest("hex");
+}
+function maskEmailAddress(email) {
+  const trimmed = email.trim();
+  const atIndex = trimmed.indexOf("@");
+  if (atIndex <= 0) return "***";
+  const local = trimmed.slice(0, atIndex);
+  const domain = trimmed.slice(atIndex + 1);
+  if (local.length <= 2) {
+    return `${local[0]}***@${domain}`;
+  }
+  return `${local.slice(0, 2)}***${local.slice(-1)}@${domain}`;
+}
+function signPayload(payloadObj) {
+  const body = Buffer.from(JSON.stringify(payloadObj), "utf8").toString("base64url");
+  const sig = crypto2.createHmac("sha256", getOtpSigningKey()).update(body).digest("base64url");
+  return `${body}.${sig}`;
+}
+function verifySignedPayload(token) {
+  if (!token || typeof token !== "string") return null;
+  const dotIdx = token.indexOf(".");
+  if (dotIdx <= 0 || dotIdx === token.length - 1) return null;
+  const body = token.slice(0, dotIdx);
+  const sig = token.slice(dotIdx + 1);
+  const expectedSig = crypto2.createHmac("sha256", getOtpSigningKey()).update(body).digest("base64url");
+  const sigBuf = Buffer.from(sig, "utf8");
+  const expectedBuf = Buffer.from(expectedSig, "utf8");
+  if (sigBuf.length === 0 || sigBuf.length !== expectedBuf.length) {
+    return null;
+  }
+  if (!crypto2.timingSafeEqual(sigBuf, expectedBuf)) {
+    return null;
+  }
+  try {
+    return JSON.parse(Buffer.from(body, "base64url").toString("utf8"));
+  } catch {
+    return null;
+  }
+}
+function createTrustProof(params) {
+  const issuedAtMs = params.issuedAtMs ?? Date.now();
+  const expiresAtMs = params.expiresAtMs ?? issuedAtMs + TRUSTED_DEVICE_TTL_MS;
+  const payload = {
+    uid: params.uid,
+    dh: hashIdentifier(params.deviceId),
+    iat: issuedAtMs,
+    exp: expiresAtMs
+  };
+  return {
+    token: signPayload(payload),
+    issuedAtMs,
+    expiresAtMs
+  };
+}
+function verifyTrustProof(token, expectedUid, expectedDeviceId, nowMs = Date.now()) {
+  if (!token) return { valid: false };
+  const payload = verifySignedPayload(token);
+  if (!payload) return { valid: false };
+  if (payload.uid !== expectedUid) return { valid: false };
+  if (payload.dh !== hashIdentifier(expectedDeviceId)) return { valid: false };
+  if (!Number.isFinite(payload.exp) || nowMs >= payload.exp) {
+    return { valid: false };
+  }
+  return {
+    valid: true,
+    issuedAtMs: payload.iat,
+    expiresAtMs: payload.exp
+  };
+}
+function getChallengeDocId(scope, subjectKey) {
+  const prefix = scope === "google_auth" ? "google" : scope === "email_auth" ? "email" : "reset";
+  return `${prefix}_${hashIdentifier(subjectKey)}`;
+}
+function getTrustedDeviceDocId(uid, deviceId) {
+  return `${uid}_${hashIdentifier(deviceId)}`;
+}
+async function readChallengeRecord(docId) {
+  const mem = inMemoryChallenges.get(docId);
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
+    try {
+      const snap = await adapter.withTimeout(
+        db.collection("authOtpChallenges").doc(docId).get(),
+        2500
+      );
+      if (snap.exists) {
+        return snap.data();
+      }
+      return mem || null;
+    } catch (err) {
+      if (!adapter.isPermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+  return mem || null;
+}
+async function writeChallengeRecord(docId, record) {
+  inMemoryChallenges.set(docId, record);
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
+    try {
+      await adapter.withTimeout(
+        db.collection("authOtpChallenges").doc(docId).set(record),
+        2500
+      );
+    } catch (err) {
+      if (!adapter.isPermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+}
+async function deleteChallengeRecord(docId) {
+  inMemoryChallenges.delete(docId);
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
+    try {
+      await adapter.withTimeout(
+        db.collection("authOtpChallenges").doc(docId).delete(),
+        2500
+      );
+    } catch (err) {
+      if (!adapter.isPermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+}
+async function clearOtpChallenge(scope, subjectKey) {
+  const docId = getChallengeDocId(scope, subjectKey);
+  await deleteChallengeRecord(docId);
+}
+async function isTrustedDeviceActive(params) {
+  const nowMs = params.nowMs ?? Date.now();
+  pruneMemoryCaches(nowMs);
+  const trustDocId = getTrustedDeviceDocId(params.uid, params.deviceId);
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
+    try {
+      const snap = await adapter.withTimeout(
+        db.collection("authTrustedDevices").doc(trustDocId).get(),
+        2500
+      );
+      if (snap.exists) {
+        const data = snap.data();
+        if (data.uid === params.uid && data.deviceIdHash === hashIdentifier(params.deviceId) && Number.isFinite(data.expiresAtMs) && nowMs < data.expiresAtMs) {
+          inMemoryTrustedDevices.set(trustDocId, data);
+          return { trusted: true, trustedUntil: data.expiresAtMs };
+        }
+        return { trusted: false, trustedUntil: null };
+      }
+    } catch (err) {
+      if (!adapter.isPermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+  const mem = inMemoryTrustedDevices.get(trustDocId);
+  if (mem && nowMs < mem.expiresAtMs) {
+    return { trusted: true, trustedUntil: mem.expiresAtMs };
+  }
+  const verifiedProof = verifyTrustProof(
+    params.trustProof,
+    params.uid,
+    params.deviceId,
+    nowMs
+  );
+  if (verifiedProof.valid && verifiedProof.expiresAtMs) {
+    return { trusted: true, trustedUntil: verifiedProof.expiresAtMs };
+  }
+  return { trusted: false, trustedUntil: null };
+}
+async function grantTrustedDevice(params) {
+  const nowMs = params.nowMs ?? Date.now();
+  const expiresAtMs = nowMs + TRUSTED_DEVICE_TTL_MS;
+  const trustId = getTrustedDeviceDocId(params.uid, params.deviceId);
+  const record = {
+    trustId,
+    uid: params.uid,
+    deviceIdHash: hashIdentifier(params.deviceId),
+    trustedAtMs: nowMs,
+    expiresAtMs
+  };
+  inMemoryTrustedDevices.set(trustId, record);
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
+    try {
+      await adapter.withTimeout(
+        db.collection("authTrustedDevices").doc(trustId).set(record),
+        2500
+      );
+    } catch (err) {
+      if (!adapter.isPermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+  const { token: trustProof } = createTrustProof({
+    uid: params.uid,
+    deviceId: params.deviceId,
+    issuedAtMs: nowMs,
+    expiresAtMs
+  });
+  return { trustedUntil: expiresAtMs, trustProof };
+}
+async function issueOtpChallenge(params) {
+  const nowMs = params.nowMs ?? Date.now();
+  pruneMemoryCaches(nowMs);
+  const docId = getChallengeDocId(params.scope, params.subjectKey);
+  const existing = await readChallengeRecord(docId);
+  if (existing && nowMs < existing.cooldownUntilMs && nowMs < existing.expiresAtMs) {
+    const retryAfterSeconds = Math.max(
+      1,
+      Math.ceil((existing.cooldownUntilMs - nowMs) / 1e3)
+    );
+    return { allowed: false, retryAfterSeconds };
+  }
+  const code = generateSixDigitOtp();
+  const challengeId = crypto2.randomUUID();
+  const otpHash = hashOtpCode(code, challengeId);
+  const expiresAtMs = nowMs + OTP_TTL_MS;
+  const cooldownUntilMs = nowMs + OTP_RESEND_COOLDOWN_MS;
+  const record = {
+    challengeId,
+    scope: params.scope,
+    subjectKey: params.subjectKey,
+    email: params.email.trim().toLowerCase(),
+    otpHash,
+    attempts: 0,
+    maxAttempts: OTP_MAX_ATTEMPTS,
+    cooldownUntilMs,
+    expiresAtMs,
+    createdAtMs: nowMs
+  };
+  await writeChallengeRecord(docId, record);
+  const challengeToken = signPayload({
+    cid: challengeId,
+    sc: params.scope,
+    sub: params.subjectKey,
+    h: otpHash,
+    exp: expiresAtMs
+  });
+  return {
+    allowed: true,
+    code,
+    challengeToken,
+    expiresInMinutes: Math.round(OTP_TTL_MS / 6e4),
+    cooldownSeconds: Math.round(OTP_RESEND_COOLDOWN_MS / 1e3)
+  };
+}
+async function verifyOtpChallenge(params) {
+  const nowMs = params.nowMs ?? Date.now();
+  pruneMemoryCaches(nowMs);
+  const docId = getChallengeDocId(params.scope, params.subjectKey);
+  let record = await readChallengeRecord(docId);
+  if (!record && params.challengeToken) {
+    const tokenPayload = verifySignedPayload(params.challengeToken);
+    if (tokenPayload && tokenPayload.sc === params.scope && tokenPayload.sub === params.subjectKey && !consumedChallengeIds.has(tokenPayload.cid)) {
+      record = {
+        challengeId: tokenPayload.cid,
+        scope: tokenPayload.sc,
+        subjectKey: tokenPayload.sub,
+        email: "",
+        otpHash: tokenPayload.h,
+        attempts: 0,
+        maxAttempts: OTP_MAX_ATTEMPTS,
+        cooldownUntilMs: nowMs,
+        expiresAtMs: tokenPayload.exp,
+        createdAtMs: nowMs
+      };
+    }
+  }
+  if (!record || consumedChallengeIds.has(record.challengeId)) {
+    return {
+      ok: false,
+      code: "challenge_not_found",
+      message: "Verification code not found or already used. Request a new code."
+    };
+  }
+  if (nowMs > record.expiresAtMs) {
+    await deleteChallengeRecord(docId);
+    return {
+      ok: false,
+      code: "challenge_expired",
+      message: "This verification code has expired. Request a new 6-digit code."
+    };
+  }
+  if (record.attempts >= record.maxAttempts) {
+    return {
+      ok: false,
+      code: "too_many_attempts",
+      message: "Too many incorrect attempts. Request a new verification code.",
+      attemptsRemaining: 0
+    };
+  }
+  const matches = verifyOtpHash(params.code, record.challengeId, record.otpHash);
+  if (!matches) {
+    const nextAttempts = record.attempts + 1;
+    const updated = { ...record, attempts: nextAttempts };
+    await writeChallengeRecord(docId, updated);
+    const remaining = Math.max(0, record.maxAttempts - nextAttempts);
+    return {
+      ok: false,
+      code: remaining === 0 ? "too_many_attempts" : "invalid_code",
+      message: remaining === 0 ? "Too many incorrect attempts. Request a new verification code." : `Invalid verification code. ${remaining} attempt(s) remaining.`,
+      attemptsRemaining: remaining
+    };
+  }
+  consumedChallengeIds.set(record.challengeId, record.expiresAtMs + 6e4);
+  await deleteChallengeRecord(docId);
+  return { ok: true };
+}
+async function resolveEmailPasswordOtpRequirement(params) {
+  if (isConfiguredPlatformAdminEmail(params.email)) {
+    return { otpEligible: true, accountKind: "owner_admin" };
+  }
+  const adapter = getActiveFirestoreAdapter();
+  const db = adapter?.getDb();
+  if (adapter && db) {
+    try {
+      const [userSnap, ownedOrgSnap] = await Promise.all([
+        adapter.withTimeout(db.collection("users").doc(params.uid).get(), 2e3),
+        adapter.withTimeout(
+          db.collection("organizations").where("ownerUid", "==", params.uid).limit(1).get(),
+          2e3
+        )
+      ]);
+      if (!ownedOrgSnap.empty) {
+        return { otpEligible: true, accountKind: "owner_admin" };
+      }
+      if (!userSnap.exists) {
+        return { otpEligible: true, accountKind: "signup" };
+      }
+      const userData = userSnap.data();
+      if (userData.createdByAdmin === true) {
+        return { otpEligible: false, accountKind: "staff" };
+      }
+      const roleId = typeof userData.roleId === "string" ? userData.roleId : "";
+      const orgId = typeof userData.organizationId === "string" ? userData.organizationId : "";
+      const [roleSnap, membershipSnap] = await Promise.all([
+        roleId ? adapter.withTimeout(db.collection("roles").doc(roleId).get(), 2e3) : Promise.resolve(null),
+        orgId ? adapter.withTimeout(
+          db.collection("tenantMemberships").doc(`${orgId}_${params.uid}`).get(),
+          2e3
+        ) : Promise.resolve(null)
+      ]);
+      const membershipData = membershipSnap?.exists ? membershipSnap.data() : null;
+      if (membershipData?.isOwner === true && membershipData?.status === "active") {
+        return { otpEligible: true, accountKind: "owner_admin" };
+      }
+      const roleScope = roleSnap?.exists ? roleSnap.data().scope : void 0;
+      if (roleScope === "organization" || roleId.endsWith("_role_super_admin")) {
+        return { otpEligible: true, accountKind: "owner_admin" };
+      }
+      return { otpEligible: false, accountKind: "staff" };
+    } catch (err) {
+      if (!adapter.isPermissionError(err)) {
+        throw err;
+      }
+    }
+  }
+  if (params.hintKind === "staff") {
+    return { otpEligible: false, accountKind: "staff" };
+  }
+  return {
+    otpEligible: true,
+    accountKind: params.hintKind === "signup" ? "signup" : "owner_admin"
+  };
+}
+
 // server/services/entitlementServer.ts
-import crypto from "crypto";
+import crypto3 from "crypto";
 import { FieldValue } from "firebase-admin/firestore";
 
 // src/lib/entitlements.ts
@@ -128,7 +723,7 @@ var FEATURE_CATALOG = [
   {
     key: "multi_branch",
     label: "Multi-Branch Management & Comparison",
-    description: "Create, manage, and compare performance across multiple business locations.",
+    description: "Create, manage, and compare performance across multiple business branches.",
     minimumPlan: "professional"
   },
   {
@@ -147,7 +742,7 @@ var FEATURE_CATALOG = [
     key: "purchasing",
     label: "Suppliers, Purchase Orders & Expense Tracking",
     description: "Supplier directory, PO approvals, goods receiving workflows, and branch expense tracking.",
-    minimumPlan: "professional"
+    minimumPlan: "starter"
   },
   {
     key: "loyalty_credit",
@@ -229,8 +824,14 @@ var FEATURE_CATALOG = [
   },
   {
     key: "crm_manufacturing",
-    label: "CRM, Manufacturing & Custom Modules",
-    description: "Specialized CRM pipelines, production/BOM modules, and custom software development.",
+    label: "CRM & Sales Pipeline",
+    description: "Specialized CRM pipelines, lead tracking, quotations, and custom sales workflows.",
+    minimumPlan: "tailored"
+  },
+  {
+    key: "bom_manufacturing",
+    label: "Manufacturing (BOM & Production Runs)",
+    description: "Bills of Materials (BOM), recipes, raw material consumption, and production run tracking.",
     minimumPlan: "tailored"
   },
   {
@@ -251,13 +852,12 @@ function buildFeatureMap(enabled) {
     {}
   );
 }
-var STARTER_FEATURES = ["basic_pos", "basic_reports"];
+var STARTER_FEATURES = ["basic_pos", "basic_reports", "purchasing"];
 var PROFESSIONAL_FEATURES = [
   ...STARTER_FEATURES,
   "multi_branch",
   "stock_transfers",
   "advanced_inventory",
-  "purchasing",
   "loyalty_credit",
   "advanced_analytics",
   "advanced_permissions",
@@ -282,8 +882,8 @@ var DEFAULT_SAAS_PLANS = [
   {
     planId: "starter",
     name: "Starter",
-    tagline: "For single-location shops & boutiques",
-    description: "1 location, up to 5 users, unlimited products & invoices, no per-terminal fees, fast offline-ready POS, and daily profit reports.",
+    tagline: "For single-branch shops & boutiques",
+    description: "1 branch, up to 5 users, unlimited products & invoices, no per-terminal fees, fast offline-ready POS, purchases, suppliers & expenses, internal transfers (warehouses & rooms), and daily profit reports.",
     currency: "GHS",
     monthlyPriceMinor: 9900,
     // GH₵99.00 / mo
@@ -306,7 +906,7 @@ var DEFAULT_SAAS_PLANS = [
     planId: "professional",
     name: "Professional",
     tagline: "For growing multi-branch shops & teams",
-    description: "Up to 3 locations, 15 users, stock transfers, cycle counts, loyalty & credit accounts, suppliers & POs, advanced analytics, roles & activity logs.",
+    description: "Up to 3 branches, 15 users, inter-branch stock transfers, cycle counts, loyalty & credit accounts, advanced analytics, roles & activity logs.",
     currency: "GHS",
     monthlyPriceMinor: 15e3,
     // GH₵150.00 / mo
@@ -329,7 +929,7 @@ var DEFAULT_SAAS_PLANS = [
     planId: "business",
     name: "Business",
     tagline: "For multi-branch operations & wholesale",
-    description: "Up to 5 locations, 25 users, wholesale pricing tiers, multi-business support, warehouse controls, custom branding & custom reports.",
+    description: "Up to 5 branches, 25 users, wholesale pricing tiers, multi-business support, warehouse controls, custom branding & custom reports.",
     currency: "GHS",
     monthlyPriceMinor: 25e3,
     // GH₵250.00 / mo
@@ -352,7 +952,7 @@ var DEFAULT_SAAS_PLANS = [
     planId: "enterprise",
     name: "Enterprise",
     tagline: "For large businesses & multi-department chains",
-    description: "Up to 10 locations, 50 users, Double-Entry Accounting & Auto-Sync, HR & Payroll, Asset Management, 1 Online Storefront, ERP webhooks & 24/7 support.",
+    description: "Up to 10 branches, 50 users, Double-Entry Accounting & Auto-Sync, HR & Payroll, Asset Management, 1 Online Storefront, ERP webhooks & 24/7 support.",
     currency: "GHS",
     monthlyPriceMinor: 5e4,
     // GH₵500.00 / mo
@@ -375,7 +975,7 @@ var DEFAULT_SAAS_PLANS = [
     planId: "tailored",
     name: "Tailored",
     tagline: "Custom enterprise software & dedicated deployment",
-    description: "Unlimited locations & users, CRM & Manufacturing modules, custom development, on-premise or dedicated cloud hosting & guaranteed SLA.",
+    description: "Unlimited branches & users, CRM & Manufacturing modules, custom development, on-premise or dedicated cloud hosting & guaranteed SLA.",
     currency: "GHS",
     monthlyPriceMinor: 0,
     annualPriceMinor: 0,
@@ -409,6 +1009,9 @@ function normalizePlanId(planId) {
 function isLegacyUnmigratedEnterpriseDoc(plan, allLoaded) {
   return plan.planId === "enterprise" && plan.monthlyPriceMinor === 249900 && plan.isCustomPricing === true && !allLoaded.some((p) => p.planId === "tailored");
 }
+function normalizePlanBranchCopy(text) {
+  return text.replace(/\bsingle-location\b/gi, (m) => m[0] === "S" ? "Single-branch" : "single-branch").replace(/\b1 location\b/gi, "1 branch").replace(/\b(\d+) locations\b/gi, "$1 branches").replace(/\b(U|u)nlimited locations\b/g, "$1nlimited branches");
+}
 function mergePlansWithDefaults(firestorePlans) {
   const byId = new Map(
     DEFAULT_SAAS_PLANS.map((p) => [p.planId, p])
@@ -417,15 +1020,20 @@ function mergePlansWithDefaults(firestorePlans) {
     if (!plan?.planId || RETIRED_LEGACY_PLAN_IDS.has(plan.planId)) continue;
     if (isLegacyUnmigratedEnterpriseDoc(plan, firestorePlans)) continue;
     const base = byId.get(plan.planId);
-    byId.set(
-      plan.planId,
-      base ? {
-        ...base,
-        ...plan,
-        limits: { ...base.limits, ...plan.limits || {} },
-        features: { ...base.features, ...plan.features || {} }
-      } : plan
-    );
+    const merged = base ? {
+      ...base,
+      ...plan,
+      tagline: normalizePlanBranchCopy(plan.tagline || base.tagline),
+      description: normalizePlanBranchCopy(plan.description || base.description),
+      limits: { ...base.limits, ...plan.limits || {} },
+      features: { ...base.features, ...plan.features || {}, purchasing: true }
+    } : {
+      ...plan,
+      tagline: normalizePlanBranchCopy(plan.tagline || ""),
+      description: normalizePlanBranchCopy(plan.description || ""),
+      features: { ...plan.features || {}, purchasing: true }
+    };
+    byId.set(plan.planId, merged);
   }
   return Array.from(byId.values()).sort((a, b) => a.sortOrder - b.sortOrder);
 }
@@ -778,7 +1386,7 @@ function evaluatePlanChangeCompatibility(params) {
 
 // server/services/entitlementServer.ts
 function makeServerId(prefix) {
-  return `${prefix}_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
+  return `${prefix}_${crypto3.randomUUID().replace(/-/g, "").slice(0, 16)}`;
 }
 async function verifyTenantMembershipServer(uid, requestedTenantId) {
   if (!adminDb) {
@@ -1096,9 +1704,10 @@ async function writePlatformAuditLog(params) {
   }
 }
 
-// server/middleware/auth.ts
+// server/middleware/requestAuth.ts
+import crypto4 from "crypto";
 function attachRequestContext(req, res, next) {
-  const requestId = req.headers["x-request-id"] || crypto2.randomUUID();
+  const requestId = req.headers["x-request-id"] || crypto4.randomUUID();
   req.requestId = requestId;
   res.setHeader("X-Request-Id", requestId);
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -1136,10 +1745,9 @@ function apiRateLimiter(req, res, next) {
   next();
 }
 async function requireFirebaseAuth(req, res, next) {
-  const adminAuth = getAdminAuth();
-  if (!adminAuth) {
+  if (!resolvedFirebaseProjectId) {
     res.status(503).json({
-      error: "Firebase authentication service is not configured.",
+      error: "Authentication service is not configured.",
       requestId: req.requestId
     });
     return;
@@ -1161,20 +1769,15 @@ async function requireFirebaseAuth(req, res, next) {
     return;
   }
   try {
-    const decoded = await adminAuth.verifyIdToken(token);
-    const signInProvider = decoded.firebase?.sign_in_provider;
-    if (!decoded.email_verified && signInProvider !== "password") {
+    const verified = await verifyFirebaseIdToken(token);
+    if (!verified.emailVerified && verified.signInProvider !== "password") {
       res.status(403).json({
         error: "Verified email address is required.",
         requestId: req.requestId
       });
       return;
     }
-    req.authUser = {
-      uid: decoded.uid,
-      email: decoded.email,
-      emailVerified: Boolean(decoded.email_verified)
-    };
+    req.authUser = verified;
     next();
   } catch {
     res.status(401).json({
@@ -1183,6 +1786,8 @@ async function requireFirebaseAuth(req, res, next) {
     });
   }
 }
+
+// server/middleware/auth.ts
 function extractRequestedTenantId(req) {
   const bodyTenant = typeof req.body?.organizationId === "string" ? req.body.organizationId : typeof req.body?.tenantId === "string" ? req.body.tenantId : void 0;
   const queryTenant = typeof req.query?.organizationId === "string" ? req.query.organizationId : typeof req.query?.tenantId === "string" ? req.query.tenantId : void 0;
@@ -1201,7 +1806,7 @@ function requireTenantAccess(options) {
         return;
       }
       res.status(503).json({
-        error: "Server-side Firestore IAM access is not enabled on this project yet. Grant roles/datastore.user to enable server enforcement.",
+        error: "Server-side database permissions are not enabled on this deployment yet.",
         code: "admin_sdk_iam_required",
         requestId: req.requestId
       });
@@ -1245,7 +1850,7 @@ function requireTenantAccess(options) {
           return;
         }
         res.status(503).json({
-          error: "Server-side Firestore IAM access is not enabled on this project yet. Grant roles/datastore.user to enable server enforcement.",
+          error: "Server-side database permissions are not enabled on this deployment yet.",
           code: "admin_sdk_iam_required",
           requestId: req.requestId
         });
@@ -1385,7 +1990,7 @@ async function requirePlatformAdmin(req, res, next) {
     });
   } catch (err) {
     res.status(isAdminFirestorePermissionError(err) ? 503 : 403).json({
-      error: isAdminFirestorePermissionError(err) ? "Platform Super Admin verification requires server Firestore IAM permissions." : "Unauthorized: Platform Super Admin access required.",
+      error: isAdminFirestorePermissionError(err) ? "Platform Super Admin verification requires server database permissions." : "Unauthorized: Platform Super Admin access required.",
       code: isAdminFirestorePermissionError(err) ? "admin_sdk_iam_required" : "forbidden",
       requestId: req.requestId
     });
@@ -1393,8 +1998,8 @@ async function requirePlatformAdmin(req, res, next) {
 }
 
 // server/routes/api.ts
-import crypto5 from "crypto";
-import { Router as Router5 } from "express";
+import crypto8 from "crypto";
+import { Router as Router6 } from "express";
 
 // src/lib/money.ts
 function calculateOrderTotals(items, orderDiscountMinor, defaultTaxRateBps, taxIncludedInPrice = false) {
@@ -1431,6 +2036,7 @@ function calculateOrderTotals(items, orderDiscountMinor, defaultTaxRateBps, taxI
 }
 
 // server/services/terminalPresenceServer.ts
+import { Timestamp } from "firebase-admin/firestore";
 var TERMINAL_OFFLINE_THRESHOLD_MS = 14e3;
 var TERMINAL_DISCONNECT_GRACE_MS = 6e3;
 var TERMINAL_OFFLINE_RETENTION_MS = 4 * 60 * 6e4;
@@ -1495,13 +2101,16 @@ function persistRecordBestEffort(docId, record) {
       });
       return;
     }
-    const cleanPayload = {};
+    const cleanPayload = {
+      heartbeatId: docId,
+      updatedAt: Timestamp.fromMillis(record.updatedAtMs)
+    };
     for (const [k, v] of Object.entries(record)) {
       if (v !== void 0) {
         cleanPayload[k] = v;
       }
     }
-    void withAdminTimeout(ref.set(cleanPayload, { merge: false }), 2e3).catch(() => {
+    void withAdminTimeout(ref.set(cleanPayload, { merge: true }), 2e3).catch(() => {
     });
   } catch {
   }
@@ -1624,6 +2233,7 @@ var FeatureKeySchema = z.enum([
   "custom_integrations",
   "priority_support",
   "crm_manufacturing",
+  "bom_manufacturing",
   "advanced_security"
 ]);
 var QuotaResourceSchema = z.enum(["branches", "terminals", "staff", "products"]);
@@ -1632,6 +2242,8 @@ var PlanIdSchema = z.string().min(2).max(64).regex(ID_REGEX);
 var CheckoutVerifySchema = z.object({
   organizationId: z.string().min(2).max(128).regex(ID_REGEX),
   branchId: z.string().min(2).max(128).regex(ID_REGEX),
+  locationId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  locationName: z.string().trim().max(160).optional(),
   terminalId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
   defaultTaxRateBps: z.number().int().min(0).max(5e3),
   taxIncludedInPrice: z.boolean().optional(),
@@ -1704,12 +2316,16 @@ var TerminalCreateSchema = z.object({
   branchId: z.string().min(2).max(128).regex(ID_REGEX),
   terminalCode: z.string().trim().min(2).max(40).optional(),
   name: z.string().trim().min(2).max(120),
-  deviceLabel: z.string().trim().max(120).optional()
+  deviceLabel: z.string().trim().max(120).optional(),
+  defaultLocationId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  defaultLocationName: z.string().trim().max(160).optional()
 });
 var TerminalUpdateSchema = z.object({
   organizationId: z.string().min(2).max(128).regex(ID_REGEX),
   name: z.string().trim().min(2).max(120).optional(),
   deviceLabel: z.string().trim().max(120).optional(),
+  defaultLocationId: z.string().min(2).max(128).regex(ID_REGEX).optional(),
+  defaultLocationName: z.string().trim().max(160).optional(),
   status: z.enum(["active", "suspended"]).optional()
 });
 var PaystackCheckoutSchema = z.object({
@@ -1799,7 +2415,8 @@ var AdminOverrideCreateSchema = z.object({
     fairUseProductCap: z.number().int().min(1).optional()
   }).optional(),
   reason: z.string().trim().min(2).max(300),
-  durationDays: z.number().int().min(1).max(365).default(14)
+  durationDays: z.number().int().min(1).max(36500).default(14),
+  permanent: z.boolean().optional()
 });
 var AdminTicketUpdateSchema = z.object({
   status: z.enum(["open", "in_progress", "resolved", "closed"]).optional(),
@@ -1878,13 +2495,305 @@ var TerminalHeartbeatSchema = z.object({
   status: z.enum(["online", "offline", "disconnecting", "signed_out"]),
   queuedCount: z.number().int().min(0).max(1e4).default(0)
 });
+var DEVICE_ID_REGEX = /^[a-zA-Z0-9_.\-]{8,128}$/;
+var GoogleOtpStatusSchema = z.object({
+  deviceId: z.string().trim().regex(DEVICE_ID_REGEX, "Invalid device identifier."),
+  trustProof: z.string().trim().max(1024).optional(),
+  accountKind: z.enum(["owner_admin", "signup", "staff"]).optional()
+});
+var GoogleOtpSendSchema = z.object({
+  deviceId: z.string().trim().regex(DEVICE_ID_REGEX, "Invalid device identifier."),
+  purpose: z.enum(["signin", "signup"]).default("signin")
+});
+var GoogleOtpVerifySchema = z.object({
+  deviceId: z.string().trim().regex(DEVICE_ID_REGEX, "Invalid device identifier."),
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit verification code."),
+  challengeToken: z.string().trim().max(1024).optional(),
+  trustDevice: z.boolean().optional().default(true)
+});
+var PasswordResetOtpSendSchema = z.object({
+  email: z.string().trim().email().max(160)
+});
+var PasswordResetOtpConfirmSchema = z.object({
+  email: z.string().trim().email().max(160),
+  code: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit verification code."),
+  newPassword: z.string().min(8, "Password must be at least 8 characters.").max(128),
+  challengeToken: z.string().trim().max(1024).optional()
+});
+
+// server/lib/mailer.ts
+import crypto5 from "crypto";
+import nodemailer from "nodemailer";
+var cachedTransportKey = "";
+var cachedTransporter = null;
+function escapeHtml(value) {
+  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function getSmtpConfig() {
+  const user = process.env.SMTP_USER?.trim() || "";
+  const rawPass = process.env.SMTP_PASS?.trim() || "";
+  if (!user || !rawPass) {
+    return null;
+  }
+  const host = process.env.SMTP_HOST?.trim() || "smtp.gmail.com";
+  const portRaw = Number(process.env.SMTP_PORT?.trim() || "465");
+  const port = Number.isFinite(portRaw) && portRaw > 0 ? portRaw : 465;
+  const secure = process.env.SMTP_SECURE !== void 0 ? process.env.SMTP_SECURE.trim().toLowerCase() === "true" : port === 465;
+  const pass = rawPass.replace(/\s+/g, "");
+  const fromAddress = process.env.EMAIL_FROM?.trim() || user;
+  return {
+    host,
+    port,
+    secure,
+    user,
+    pass,
+    fromAddress
+  };
+}
+function isSmtpConfigured() {
+  return getSmtpConfig() !== null;
+}
+function isResendConfigured() {
+  return Boolean(process.env.RESEND_API_KEY?.trim());
+}
+function isEmailProviderConfigured() {
+  return isSmtpConfigured() || isResendConfigured();
+}
+function getOrCreateSmtpTransporter(cfg) {
+  const passFingerprint = crypto5.createHash("sha256").update(cfg.pass).digest("hex").slice(0, 12);
+  const key = `${cfg.host}:${cfg.port}:${cfg.secure}:${cfg.user}:${passFingerprint}`;
+  if (cachedTransporter && cachedTransportKey === key) {
+    return cachedTransporter;
+  }
+  cachedTransporter = nodemailer.createTransport({
+    host: cfg.host,
+    port: cfg.port,
+    secure: cfg.secure,
+    auth: {
+      user: cfg.user,
+      pass: cfg.pass
+    },
+    connectionTimeout: 1e4,
+    greetingTimeout: 1e4,
+    socketTimeout: 15e3
+  });
+  cachedTransportKey = key;
+  return cachedTransporter;
+}
+async function sendEmail(input) {
+  const smtp = getSmtpConfig();
+  if (smtp) {
+    try {
+      const transporter = getOrCreateSmtpTransporter(smtp);
+      const displayName = (input.fromName || "SkymaxPOS").replace(/["\r\n<>]/g, "").trim();
+      const fromHeader = displayName ? `"${displayName}" <${smtp.user}>` : smtp.user;
+      const entityRefId = crypto5.randomUUID();
+      await transporter.sendMail({
+        from: fromHeader,
+        replyTo: smtp.user,
+        to: input.to,
+        envelope: {
+          from: smtp.user,
+          to: input.to
+        },
+        subject: input.subject,
+        text: input.text,
+        html: input.html,
+        headers: {
+          "Auto-Submitted": "auto-generated",
+          "X-Auto-Response-Suppress": "OOF, AutoReply",
+          "X-Entity-Ref-ID": entityRefId
+        }
+      });
+      return { emailed: true, provider: "smtp" };
+    } catch (err) {
+      return {
+        emailed: false,
+        reason: err instanceof Error ? err.message : "SMTP delivery failed."
+      };
+    }
+  }
+  const resendApiKey = process.env.RESEND_API_KEY?.trim();
+  if (!resendApiKey) {
+    return { emailed: false, reason: "email_provider_not_configured" };
+  }
+  try {
+    const emailFrom = process.env.EMAIL_FROM?.trim() || `${input.fromName || "SkymaxPOS"} <onboarding@resend.dev>`;
+    const resendRes = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${resendApiKey}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        from: emailFrom,
+        to: [input.to],
+        subject: input.subject,
+        html: input.html,
+        text: input.text,
+        headers: {
+          "Auto-Submitted": "auto-generated",
+          "X-Auto-Response-Suppress": "OOF, AutoReply",
+          "X-Entity-Ref-ID": crypto5.randomUUID()
+        }
+      })
+    });
+    if (!resendRes.ok) {
+      const errText = await resendRes.text().catch(() => resendRes.statusText);
+      return {
+        emailed: false,
+        reason: `Email provider rejected request (${resendRes.status}): ${errText.slice(0, 180)}`
+      };
+    }
+    return { emailed: true, provider: "resend" };
+  } catch (err) {
+    return {
+      emailed: false,
+      reason: err instanceof Error ? err.message : "Unable to reach email provider."
+    };
+  }
+}
+function buildStyledSecurityEmailHtml(params) {
+  const safeCode = escapeHtml(params.code);
+  const safeRecipient = escapeHtml(params.recipientEmail);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>${escapeHtml(params.title)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#eef2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eef2f7;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
+          <tr>
+            <td style="background-color:${params.headerBg};padding:20px 26px;">
+              <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:0.06em;color:#e0f2fe;text-transform:uppercase;">
+                ${escapeHtml(params.brandLabel)}
+              </p>
+              <h1 style="margin:6px 0 0;font-size:20px;font-weight:700;color:#ffffff;line-height:1.3;">
+                ${escapeHtml(params.title)}
+              </h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 26px 20px;background-color:#ffffff;">
+              <p style="margin:0 0 12px;font-size:14px;color:#0f172a;font-weight:600;">Hello,</p>
+              <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">
+                ${params.introText}
+              </p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;">
+                <tr>
+                  <td align="center" style="background-color:${params.codeBg};border:1px solid ${params.codeBorder};border-radius:10px;padding:16px 14px;">
+                    <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:0.08em;">
+                      One-Time Verification Code
+                    </p>
+                    <p style="margin:0;font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;font-size:30px;font-weight:700;letter-spacing:7px;color:${params.codeColor};line-height:1.25;">
+                      ${safeCode}
+                    </p>
+                    <p style="margin:6px 0 0;font-size:12px;color:#475569;">
+                      Valid for ${params.expiresInMinutes} minute${params.expiresInMinutes === 1 ? "" : "s"}
+                    </p>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0 0 14px;font-size:13px;line-height:1.6;color:#334155;">
+                ${escapeHtml(params.retentionNote)}
+              </p>
+              <p style="margin:0;padding:12px 14px;background-color:#f8fafc;border-left:3px solid ${params.codeBorder};border-radius:4px;font-size:12px;line-height:1.55;color:#475569;">
+                ${escapeHtml(params.warningText)}
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 26px;">
+              <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">
+                This email was sent to ${safeRecipient} for your SkymaxPOS account. If you need help, you can reply directly to this message.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+function buildGoogleOtpEmail(params) {
+  const actionLabel = params.purpose === "signup" ? params.provider === "email" ? "owner account registration" : "account setup" : params.provider === "email" ? "admin/owner sign-in" : "sign-in";
+  const subject = `${params.code} is your SkymaxPOS verification code`;
+  const html = buildStyledSecurityEmailHtml({
+    brandLabel: "SkymaxPOS",
+    title: "Verification Code",
+    recipientEmail: params.recipientEmail,
+    introText: `Use the code below to complete your ${escapeHtml(actionLabel)} for ${escapeHtml(params.recipientEmail)}.`,
+    code: params.code,
+    expiresInMinutes: params.expiresInMinutes,
+    retentionNote: "Once verified, this browser will be remembered as trusted for 3 days.",
+    headerBg: "#1d4ed8",
+    codeBg: "#eff6ff",
+    codeBorder: "#3b82f6",
+    codeColor: "#0f172a",
+    warningText: "For your account safety, please do not share this code with anyone. If you did not request it, you can ignore this email and no changes will be made."
+  });
+  const text = [
+    "SkymaxPOS Verification Code",
+    "",
+    "Hello,",
+    `Use the code below to complete your ${actionLabel} for ${params.recipientEmail}:`,
+    "",
+    params.code,
+    "",
+    `This code is valid for ${params.expiresInMinutes} minutes. Once verified, this browser will be remembered as trusted for 3 days.`,
+    "",
+    "For your account safety, please do not share this code with anyone. If you did not request it, you can ignore this email and no changes will be made.",
+    "",
+    "If you need help, you can reply directly to this message."
+  ].join("\n");
+  return { subject, html, text };
+}
+var buildLoginOtpEmail = buildGoogleOtpEmail;
+function buildPasswordResetOtpEmail(params) {
+  const subject = `${params.code} is your SkymaxPOS password reset code`;
+  const html = buildStyledSecurityEmailHtml({
+    brandLabel: "SkymaxPOS",
+    title: "Password Reset Code",
+    recipientEmail: params.recipientEmail,
+    introText: `We received a request to reset the password for ${escapeHtml(params.recipientEmail)}. Enter the code below on the reset screen to continue.`,
+    code: params.code,
+    expiresInMinutes: params.expiresInMinutes,
+    retentionNote: "Enter this 6-digit code along with your new password to sign back in.",
+    headerBg: "#0f766e",
+    codeBg: "#f0fdfa",
+    codeBorder: "#14b8a6",
+    codeColor: "#0f172a",
+    warningText: "If you did not request a password reset, you can safely ignore this email and your current password will remain unchanged."
+  });
+  const text = [
+    "SkymaxPOS Password Reset Code",
+    "",
+    "Hello,",
+    `We received a request to reset the password for ${params.recipientEmail}. Enter the code below on the reset screen to continue:`,
+    "",
+    params.code,
+    "",
+    `This code is valid for ${params.expiresInMinutes} minutes. Enter this 6-digit code along with your new password to sign back in.`,
+    "",
+    "If you did not request a password reset, you can safely ignore this email and your current password will remain unchanged.",
+    "",
+    "If you need help, you can reply directly to this message."
+  ].join("\n");
+  return { subject, html, text };
+}
 
 // server/routes/billingApi.ts
 import { Router } from "express";
 import { FieldValue as FieldValue2 } from "firebase-admin/firestore";
 
 // server/lib/paystack.ts
-import crypto3 from "crypto";
+import crypto6 from "crypto";
 function getPaystackSecretKey() {
   return process.env.PAYSTACK_SECRET_KEY?.trim() || "";
 }
@@ -1896,13 +2805,13 @@ function isPaystackConfigured() {
 }
 function verifyPaystackWebhookSignature(rawBody, signatureHeader, secret = getPaystackWebhookSecret()) {
   if (!secret || !signatureHeader) return false;
-  const computedHex = crypto3.createHmac("sha512", secret).update(rawBody).digest("hex");
+  const computedHex = crypto6.createHmac("sha512", secret).update(rawBody).digest("hex");
   const expectedBuf = Buffer.from(computedHex, "utf8");
   const providedBuf = Buffer.from(signatureHeader.trim().toLowerCase(), "utf8");
   if (expectedBuf.length !== providedBuf.length) {
     return false;
   }
-  return crypto3.timingSafeEqual(expectedBuf, providedBuf);
+  return crypto6.timingSafeEqual(expectedBuf, providedBuf);
 }
 function mapCheckoutChannelToPaystack(channel) {
   if (channel === "mobile_money") return ["mobile_money"];
@@ -2649,7 +3558,7 @@ billingRouter.post(
 );
 
 // server/routes/extensionsApi.ts
-import crypto4 from "crypto";
+import crypto7 from "crypto";
 import net from "net";
 import { Router as Router2 } from "express";
 import { FieldValue as FieldValue3 } from "firebase-admin/firestore";
@@ -2836,7 +3745,7 @@ extensionsRouter.post(
     };
     const bodyString = JSON.stringify(envelope);
     const signingSecret = process.env.WEBHOOK_SIGNING_SECRET?.trim() || "skymaxpos-dev-webhook-key";
-    const signature = crypto4.createHmac("sha256", signingSecret).update(bodyString).digest("hex");
+    const signature = crypto7.createHmac("sha256", signingSecret).update(bodyString).digest("hex");
     try {
       const response = await fetch(safeUrl.toString(), {
         method: "POST",
@@ -2982,7 +3891,7 @@ extensionsRouter.post("/public/shop/:orgId/orders", async (req, res) => {
     }
     const deliveryFeeMinor = parsed.data.fulfillmentType === "delivery" ? Math.max(0, config.deliveryFeeMinor || 0) : 0;
     const totalMinor = subtotalMinor + deliveryFeeMinor;
-    const orderId = crypto4.randomUUID();
+    const orderId = crypto7.randomUUID();
     const orderNumber = `ORD-${Date.now().toString(36).toUpperCase()}`;
     await adminDb.collection("storefrontOrders").doc(orderId).set({
       orderId,
@@ -3025,8 +3934,485 @@ extensionsRouter.post("/public/shop/:orgId/orders", async (req, res) => {
   }
 });
 
-// server/routes/platformAdminApi.ts
+// server/routes/otpApi.ts
 import { Router as Router3 } from "express";
+var otpRouter = Router3();
+var AUTH_OTP_WINDOW_MS = 10 * 60 * 1e3;
+var AUTH_OTP_MAX_ATTEMPTS = 25;
+var authOtpBuckets = /* @__PURE__ */ new Map();
+function authOtpRateLimiter(req, res, next) {
+  const key = `${req.ip || "unknown"}:${req.path}`;
+  const now = Date.now();
+  if (authOtpBuckets.size > 1e3) {
+    for (const [entryKey, bucket] of authOtpBuckets.entries()) {
+      if (now > bucket.resetAt) {
+        authOtpBuckets.delete(entryKey);
+      }
+    }
+  }
+  const existing = authOtpBuckets.get(key);
+  if (!existing || now > existing.resetAt) {
+    authOtpBuckets.set(key, { count: 1, resetAt: now + AUTH_OTP_WINDOW_MS });
+    next();
+    return;
+  }
+  if (existing.count >= AUTH_OTP_MAX_ATTEMPTS) {
+    res.status(429).json({
+      error: "Too many verification attempts. Please wait a few minutes before trying again.",
+      code: "rate_limited",
+      requestId: req.requestId
+    });
+    return;
+  }
+  existing.count += 1;
+  next();
+}
+function isFirebaseAuthIamError(err) {
+  if (!err || typeof err !== "object") return false;
+  const anyErr = err;
+  const code = String(anyErr.code || "").toLowerCase();
+  const msg = String(anyErr.message || "").toLowerCase();
+  return code.includes("insufficient-permission") || code.includes("permission-denied") || code.includes("invalid-credential") || code.includes("internal-error") || msg.includes("insufficient permission") || msg.includes("permission_denied") || msg.includes("could not load the default credentials") || msg.includes("default credentials") || msg.includes("access token") || msg.includes("metadata") || msg.includes("identitytoolkit") || msg.includes("has not been used in project") || msg.includes("it is disabled");
+}
+function getLoginOtpScopeForProvider(provider) {
+  if (provider === "google.com") return "google_auth";
+  if (provider === "password") return "email_auth";
+  return null;
+}
+async function handleLoginOtpStatus(req, res) {
+  const parsed = GoogleOtpStatusSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Invalid device verification check payload.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const provider = req.authUser?.signInProvider || "unknown";
+  const emailConfigured = isEmailProviderConfigured();
+  const maskedEmail = req.authUser?.email ? maskEmailAddress(req.authUser.email) : void 0;
+  if (provider !== "google.com" && provider !== "password") {
+    res.json({
+      otpRequired: false,
+      trusted: true,
+      trustedUntil: null,
+      provider,
+      maskedEmail,
+      emailConfigured,
+      requestId: req.requestId
+    });
+    return;
+  }
+  try {
+    let resolvedKind = "google";
+    if (provider === "password") {
+      const requirement = await resolveEmailPasswordOtpRequirement({
+        uid: req.authUser.uid,
+        email: req.authUser?.email,
+        hintKind: parsed.data.accountKind
+      });
+      resolvedKind = requirement.accountKind;
+      if (!requirement.otpEligible) {
+        res.json({
+          otpRequired: false,
+          trusted: true,
+          trustedUntil: null,
+          provider,
+          accountKind: "staff",
+          maskedEmail,
+          emailConfigured,
+          requestId: req.requestId
+        });
+        return;
+      }
+    }
+    const trust = await isTrustedDeviceActive({
+      uid: req.authUser.uid,
+      deviceId: parsed.data.deviceId,
+      trustProof: parsed.data.trustProof
+    });
+    res.json({
+      otpRequired: !trust.trusted,
+      trusted: trust.trusted,
+      trustedUntil: trust.trustedUntil,
+      provider,
+      accountKind: resolvedKind,
+      maskedEmail,
+      emailConfigured,
+      requestId: req.requestId
+    });
+  } catch {
+    res.status(500).json({
+      error: "Unable to check trusted device status.",
+      requestId: req.requestId
+    });
+  }
+}
+async function handleLoginOtpSend(req, res) {
+  const parsed = GoogleOtpSendSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: "Invalid OTP request payload.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const provider = req.authUser?.signInProvider || "";
+  const scope = getLoginOtpScopeForProvider(provider);
+  if (!scope) {
+    res.status(400).json({
+      error: "Email OTP verification applies only to Google or Admin/Owner email authentication.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const recipientEmail = req.authUser?.email?.trim();
+  if (!recipientEmail) {
+    res.status(400).json({
+      error: "No email address is associated with this account.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  if (!isEmailProviderConfigured()) {
+    res.status(503).json({
+      error: "Email verification delivery is not configured on the server yet. Contact your administrator.",
+      code: "email_provider_not_configured",
+      requestId: req.requestId
+    });
+    return;
+  }
+  try {
+    const challenge = await issueOtpChallenge({
+      scope,
+      subjectKey: req.authUser.uid,
+      email: recipientEmail
+    });
+    if (!challenge.allowed) {
+      res.status(429).json({
+        error: `Please wait ${challenge.retryAfterSeconds}s before requesting a new verification code.`,
+        code: "otp_cooldown",
+        retryAfterSeconds: challenge.retryAfterSeconds,
+        requestId: req.requestId
+      });
+      return;
+    }
+    const emailContent = buildLoginOtpEmail({
+      recipientEmail,
+      code: challenge.code,
+      expiresInMinutes: challenge.expiresInMinutes,
+      purpose: parsed.data.purpose,
+      provider: provider === "password" ? "email" : "google"
+    });
+    const sendResult = await sendEmail({
+      to: recipientEmail,
+      subject: emailContent.subject,
+      html: emailContent.html,
+      text: emailContent.text,
+      fromName: "SkymaxPOS"
+    });
+    if (!sendResult.emailed) {
+      await clearOtpChallenge(scope, req.authUser.uid);
+      res.status(502).json({
+        error: sendResult.reason || "Failed to deliver verification email via SMTP.",
+        code: "email_delivery_failed",
+        requestId: req.requestId
+      });
+      return;
+    }
+    res.json({
+      sent: true,
+      challengeToken: challenge.challengeToken,
+      expiresInMinutes: challenge.expiresInMinutes,
+      cooldownSeconds: challenge.cooldownSeconds,
+      maskedEmail: maskEmailAddress(recipientEmail),
+      provider: sendResult.provider,
+      requestId: req.requestId
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Unable to send verification code.",
+      requestId: req.requestId
+    });
+  }
+}
+async function handleLoginOtpVerify(req, res) {
+  const parsed = GoogleOtpVerifySchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({
+      error: parsed.error.issues[0]?.message || "Enter a valid 6-digit verification code.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  const provider = req.authUser?.signInProvider || "";
+  const scope = getLoginOtpScopeForProvider(provider);
+  if (!scope) {
+    res.status(400).json({
+      error: "Email OTP verification applies only to Google or Admin/Owner email authentication.",
+      requestId: req.requestId
+    });
+    return;
+  }
+  try {
+    const verification = await verifyOtpChallenge({
+      scope,
+      subjectKey: req.authUser.uid,
+      code: parsed.data.code,
+      challengeToken: parsed.data.challengeToken
+    });
+    if (!verification.ok) {
+      res.status(verification.code === "too_many_attempts" ? 429 : 400).json({
+        error: verification.message,
+        code: verification.code,
+        attemptsRemaining: verification.attemptsRemaining,
+        requestId: req.requestId
+      });
+      return;
+    }
+    const trust = await grantTrustedDevice({
+      uid: req.authUser.uid,
+      deviceId: parsed.data.deviceId
+    });
+    res.json({
+      verified: true,
+      trusted: true,
+      trustedUntil: trust.trustedUntil,
+      trustProof: trust.trustProof,
+      requestId: req.requestId
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : "Unable to verify verification code.",
+      requestId: req.requestId
+    });
+  }
+}
+otpRouter.post("/auth/google-otp/status", requireFirebaseAuth, handleLoginOtpStatus);
+otpRouter.post("/auth/login-otp/status", requireFirebaseAuth, handleLoginOtpStatus);
+otpRouter.post(
+  "/auth/google-otp/send",
+  requireFirebaseAuth,
+  authOtpRateLimiter,
+  handleLoginOtpSend
+);
+otpRouter.post(
+  "/auth/login-otp/send",
+  requireFirebaseAuth,
+  authOtpRateLimiter,
+  handleLoginOtpSend
+);
+otpRouter.post(
+  "/auth/google-otp/verify",
+  requireFirebaseAuth,
+  authOtpRateLimiter,
+  handleLoginOtpVerify
+);
+otpRouter.post(
+  "/auth/login-otp/verify",
+  requireFirebaseAuth,
+  authOtpRateLimiter,
+  handleLoginOtpVerify
+);
+otpRouter.post(
+  "/auth/password-reset/send",
+  authOtpRateLimiter,
+  async (req, res) => {
+    const parsed = PasswordResetOtpSendSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Enter a valid email address.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!isEmailProviderConfigured()) {
+      res.status(503).json({
+        error: "Email delivery is not configured on the server yet. Use the password reset link option below instead.",
+        code: "email_provider_not_configured",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const adminAuth = await getSafeAdminAuth();
+    if (!adminAuth) {
+      res.status(503).json({
+        error: "Instant OTP password reset is not enabled on this deployment. Use the password reset link option below instead.",
+        code: "password_reset_admin_unavailable",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const normalizedEmail = parsed.data.email.trim().toLowerCase();
+    const maskedEmail = maskEmailAddress(normalizedEmail);
+    try {
+      try {
+        await adminAuth.getUserByEmail(normalizedEmail);
+      } catch (lookupErr) {
+        const errCode = typeof lookupErr === "object" && lookupErr !== null && "code" in lookupErr ? String(lookupErr.code) : "";
+        if (errCode === "auth/user-not-found") {
+          res.json({
+            sent: true,
+            expiresInMinutes: 10,
+            cooldownSeconds: 60,
+            maskedEmail,
+            requestId: req.requestId
+          });
+          return;
+        }
+        if (isFirebaseAuthIamError(lookupErr)) {
+          res.status(503).json({
+            error: "Instant OTP password reset is not enabled on this deployment. Use the password reset link option below instead.",
+            code: "password_reset_admin_unavailable",
+            requestId: req.requestId
+          });
+          return;
+        }
+        throw lookupErr;
+      }
+      const challenge = await issueOtpChallenge({
+        scope: "password_reset",
+        subjectKey: normalizedEmail,
+        email: normalizedEmail
+      });
+      if (!challenge.allowed) {
+        res.status(429).json({
+          error: `Please wait ${challenge.retryAfterSeconds}s before requesting another reset code.`,
+          code: "otp_cooldown",
+          retryAfterSeconds: challenge.retryAfterSeconds,
+          requestId: req.requestId
+        });
+        return;
+      }
+      const emailContent = buildPasswordResetOtpEmail({
+        recipientEmail: normalizedEmail,
+        code: challenge.code,
+        expiresInMinutes: challenge.expiresInMinutes
+      });
+      const sendResult = await sendEmail({
+        to: normalizedEmail,
+        subject: emailContent.subject,
+        html: emailContent.html,
+        text: emailContent.text,
+        fromName: "SkymaxPOS"
+      });
+      if (!sendResult.emailed) {
+        await clearOtpChallenge("password_reset", normalizedEmail);
+        res.status(502).json({
+          error: sendResult.reason || "Failed to send password reset code via SMTP.",
+          code: "email_delivery_failed",
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.json({
+        sent: true,
+        challengeToken: challenge.challengeToken,
+        expiresInMinutes: challenge.expiresInMinutes,
+        cooldownSeconds: challenge.cooldownSeconds,
+        maskedEmail,
+        provider: sendResult.provider,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Unable to process password reset request.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+otpRouter.post(
+  "/auth/password-reset/confirm",
+  authOtpRateLimiter,
+  async (req, res) => {
+    const parsed = PasswordResetOtpConfirmSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: parsed.error.issues[0]?.message || "Check your verification code and new password.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const adminAuth = await getSafeAdminAuth();
+    if (!adminAuth) {
+      res.status(503).json({
+        error: "Instant OTP password reset is not enabled on this deployment. Use the password reset link option instead.",
+        code: "password_reset_admin_unavailable",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const normalizedEmail = parsed.data.email.trim().toLowerCase();
+    try {
+      let userRecord;
+      try {
+        userRecord = await adminAuth.getUserByEmail(normalizedEmail);
+      } catch (lookupErr) {
+        const errCode = typeof lookupErr === "object" && lookupErr !== null && "code" in lookupErr ? String(lookupErr.code) : "";
+        if (errCode === "auth/user-not-found") {
+          res.status(400).json({
+            error: "Verification code is invalid or expired.",
+            code: "invalid_code",
+            requestId: req.requestId
+          });
+          return;
+        }
+        if (isFirebaseAuthIamError(lookupErr)) {
+          res.status(503).json({
+            error: "Instant OTP password reset is not enabled on this deployment. Use the password reset link option instead.",
+            code: "password_reset_admin_unavailable",
+            requestId: req.requestId
+          });
+          return;
+        }
+        throw lookupErr;
+      }
+      const verification = await verifyOtpChallenge({
+        scope: "password_reset",
+        subjectKey: normalizedEmail,
+        code: parsed.data.code,
+        challengeToken: parsed.data.challengeToken
+      });
+      if (!verification.ok) {
+        res.status(verification.code === "too_many_attempts" ? 429 : 400).json({
+          error: verification.message,
+          code: verification.code,
+          attemptsRemaining: verification.attemptsRemaining,
+          requestId: req.requestId
+        });
+        return;
+      }
+      try {
+        await adminAuth.updateUser(userRecord.uid, {
+          password: parsed.data.newPassword
+        });
+      } catch (updateErr) {
+        if (isFirebaseAuthIamError(updateErr)) {
+          res.status(503).json({
+            error: "Direct password update is not enabled on this deployment. Use the password reset link option instead.",
+            code: "password_reset_admin_unavailable",
+            requestId: req.requestId
+          });
+          return;
+        }
+        throw updateErr;
+      }
+      res.json({
+        reset: true,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Unable to reset password.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+
+// server/routes/platformAdminApi.ts
+import { Router as Router4 } from "express";
 import { FieldValue as FieldValue4 } from "firebase-admin/firestore";
 
 // src/lib/permissions.ts
@@ -3054,9 +4440,18 @@ var PERMISSION_CATALOG = [
   { id: "inventory.bom.manage", module: "Inventory", action: "Manage", label: "Manage BOMs & Recipes", description: "Create and edit Bills of Materials and POS sale recipes" },
   { id: "inventory.bundles.manage", module: "Inventory", action: "Manage", label: "Manage Product Bundles", description: "Create and configure product bundles and kits" },
   { id: "inventory.transfer", module: "Inventory", action: "Create", label: "Stock Transfers", description: "Create, dispatch, and receive inter-branch stock transfers" },
+  { id: "inventory.transfer.intra", module: "Inventory", action: "Create", label: "Intra-Branch Transfers", description: "Create and submit internal location-to-location transfers within a branch" },
+  { id: "inventory.transfer.approve", module: "Inventory", action: "Approve", label: "Approve Location Transfers", description: "Approve or reject intra-branch and inter-branch transfer requests" },
+  { id: "inventory.transfer.dispatch", module: "Inventory", action: "Manage", label: "Dispatch Transfers", description: "Dispatch approved stock transfers into transit" },
+  { id: "inventory.transfer.receive", module: "Inventory", action: "Manage", label: "Receive Transfers", description: "Confirm received, damaged, and missing quantities at destination location" },
+  { id: "inventory.discrepancy.resolve", module: "Inventory", action: "Approve", label: "Resolve Transfer Discrepancies", description: "Resolve partial receipts, damaged transit stock, or missing inventory variances" },
   { id: "inventory.approve", module: "Inventory", action: "Approve", label: "Approve Transfers & Stocktakes", description: "Approve or reject stock transfer requests, issuances, and cycle count variances" },
   { id: "inventory.export", module: "Inventory", action: "Export", label: "Export Inventory", description: "Export inventory valuation and movement reports" },
   { id: "inventory.reports.export", module: "Inventory", action: "Export", label: "Export Advanced Inventory Reports", description: "Export multi-UOM, BOM, bundle, and ledger CSV/Excel reports" },
+  { id: "locations.view", module: "Warehouses & Locations", action: "View", label: "View Warehouses & Locations", description: "View branch warehouses, stockrooms, sales floors, and location stock" },
+  { id: "locations.manage", module: "Warehouses & Locations", action: "Manage", label: "Manage Warehouses & Locations", description: "Create, edit, activate, or deactivate inventory locations and custom types" },
+  { id: "locations.permissions", module: "Warehouses & Locations", action: "Manage", label: "Configure Location Permissions", description: "Assign managers, staff access, and location-specific permissions" },
+  { id: "pos.location.override", module: "POS & Sales", action: "Manage", label: "Override POS Selling Location", description: "Switch active selling location on a POS terminal at checkout" },
   { id: "purchases.view", module: "Purchases", action: "View", label: "View Purchases", description: "View branch purchase orders and invoices" },
   { id: "purchases.create", module: "Purchases", action: "Create", label: "Create Purchases", description: "Create and submit purchase orders" },
   { id: "purchases.approve", module: "Purchases", action: "Approve", label: "Approve & Receive POs", description: "Approve purchase orders and receive goods into stock" },
@@ -3145,9 +4540,18 @@ var DEFAULT_ROLE_PRESETS = [
       "inventory.bom.manage",
       "inventory.bundles.manage",
       "inventory.transfer",
+      "inventory.transfer.intra",
+      "inventory.transfer.approve",
+      "inventory.transfer.dispatch",
+      "inventory.transfer.receive",
+      "inventory.discrepancy.resolve",
       "inventory.approve",
       "inventory.export",
       "inventory.reports.export",
+      "locations.view",
+      "locations.manage",
+      "locations.permissions",
+      "pos.location.override",
       "purchases.view",
       "purchases.create",
       "purchases.approve",
@@ -3199,6 +4603,7 @@ var DEFAULT_ROLE_PRESETS = [
       "sales.refund",
       "sales.approve",
       "sales.export",
+      "pos.location.override",
       "products.view",
       "inventory.view",
       "inventory.stocktake",
@@ -3206,9 +4611,16 @@ var DEFAULT_ROLE_PRESETS = [
       "inventory.consumables.issue",
       "inventory.convert",
       "inventory.transfer",
+      "inventory.transfer.intra",
+      "inventory.transfer.approve",
+      "inventory.transfer.dispatch",
+      "inventory.transfer.receive",
+      "inventory.discrepancy.resolve",
       "inventory.approve",
       "inventory.export",
       "inventory.reports.export",
+      "locations.view",
+      "locations.manage",
       "purchases.view",
       "purchases.create",
       "suppliers.view",
@@ -3315,6 +4727,8 @@ var TENANT_CATALOG_ORG_COLLECTIONS = [
   "categories",
   "products",
   "branchInventory",
+  "inventoryLocations",
+  "locationInventory",
   "manufacturingBoms",
   "storefrontConfigs",
   "webhookEndpoints"
@@ -3336,7 +4750,7 @@ var TENANT_SAAS_TENANTID_COLLECTIONS = [
 ];
 
 // server/routes/platformAdminApi.ts
-var platformAdminRouter = Router3();
+var platformAdminRouter = Router4();
 platformAdminRouter.use("/platform", requireFirebaseAuth, requirePlatformAdmin);
 platformAdminRouter.get(
   "/platform/overview",
@@ -3905,7 +5319,8 @@ platformAdminRouter.post(
     }
     const input = parsed.data;
     const overrideId = makeServerId("ovr");
-    const expiresAt = new Date(Date.now() + input.durationDays * 864e5).toISOString();
+    const isPermanent = Boolean(input.permanent);
+    const expiresAt = isPermanent ? "2099-12-31T23:59:59.000Z" : new Date(Date.now() + input.durationDays * 864e5).toISOString();
     const overrideDoc = {
       overrideId,
       tenantId: input.tenantId,
@@ -3931,7 +5346,7 @@ platformAdminRouter.post(
         action: "platform.override_granted",
         resourceType: "featureOverride",
         resourceId: overrideId,
-        details: `Granted temporary override (${input.featureKey || "limits"}) for ${input.durationDays} days: ${input.reason}`
+        details: `Set ${input.enabled === false ? "disabled" : "enabled"} override (${input.featureKey || "limits"}) ${isPermanent ? "permanently" : `for ${input.durationDays} days`}: ${input.reason}`
       });
       res.status(201).json({ override: overrideDoc, requestId: req.requestId });
     } catch (err) {
@@ -4742,9 +6157,104 @@ platformAdminRouter.post(
 );
 
 // server/routes/saasApi.ts
-import { Router as Router4 } from "express";
+import { Router as Router5 } from "express";
 import { FieldValue as FieldValue5 } from "firebase-admin/firestore";
-var saasRouter = Router4();
+
+// src/lib/multiLocationInventory.ts
+var PRESET_LOCATION_TYPES = [
+  {
+    value: "main_warehouse",
+    label: "Main Warehouse",
+    shortTag: "WH-MAIN",
+    isWarehouse: true,
+    defaultSellable: true,
+    defaultCodePrefix: "WH"
+  },
+  {
+    value: "secondary_warehouse",
+    label: "Secondary Warehouse",
+    shortTag: "WH-SEC",
+    isWarehouse: true,
+    defaultSellable: false,
+    defaultCodePrefix: "WHS"
+  },
+  {
+    value: "distribution_centre",
+    label: "Distribution Centre",
+    shortTag: "DC",
+    isWarehouse: true,
+    defaultSellable: false,
+    defaultCodePrefix: "DC"
+  },
+  {
+    value: "retail_store",
+    label: "Retail Store",
+    shortTag: "RET",
+    isWarehouse: false,
+    defaultSellable: true,
+    defaultCodePrefix: "RET"
+  },
+  {
+    value: "sales_floor",
+    label: "Sales Floor",
+    shortTag: "FLR",
+    isWarehouse: false,
+    defaultSellable: true,
+    defaultCodePrefix: "FLR"
+  },
+  {
+    value: "stockroom",
+    label: "Stockroom",
+    shortTag: "STK",
+    isWarehouse: false,
+    defaultSellable: false,
+    defaultCodePrefix: "STK"
+  },
+  {
+    value: "cold_room",
+    label: "Cold Room",
+    shortTag: "CLD",
+    isWarehouse: false,
+    defaultSellable: false,
+    defaultCodePrefix: "CLD"
+  },
+  {
+    value: "storage_room",
+    label: "Storage Room",
+    shortTag: "STR",
+    isWarehouse: false,
+    defaultSellable: false,
+    defaultCodePrefix: "STR"
+  },
+  {
+    value: "other",
+    label: "Other / Custom",
+    shortTag: "OTH",
+    isWarehouse: false,
+    defaultSellable: false,
+    defaultCodePrefix: "LOC"
+  }
+];
+function getDefaultLocationId(branchId) {
+  const safe = branchId.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 96);
+  return `loc_${safe}_default`;
+}
+function generateLocationCode(branchCode, locationType, existingCodes) {
+  const prefixBranch = (branchCode || "BR").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6) || "BR";
+  const typeMeta = PRESET_LOCATION_TYPES.find((t) => t.value === locationType);
+  const typePrefix = typeMeta?.defaultCodePrefix || "LOC";
+  const normalizedSet = new Set(existingCodes.map((c) => c.trim().toUpperCase()));
+  for (let i = 1; i <= 999; i += 1) {
+    const candidate = `${prefixBranch}-${typePrefix}-${String(i).padStart(2, "0")}`;
+    if (!normalizedSet.has(candidate)) {
+      return candidate;
+    }
+  }
+  return `${prefixBranch}-${typePrefix}-${Date.now().toString(36).toUpperCase().slice(-4)}`;
+}
+
+// server/routes/saasApi.ts
+var saasRouter = Router5();
 saasRouter.get("/system/deployment-mode", (req, res) => {
   const cfg = getDeploymentRuntimeConfig();
   res.json({
@@ -4966,6 +6476,28 @@ saasRouter.post(
         createdAt: FieldValue5.serverTimestamp(),
         updatedAt: FieldValue5.serverTimestamp()
       });
+      const defaultLocationId = getDefaultLocationId(branchId);
+      const defaultLocationCode = generateLocationCode("BR-001", "main_warehouse", []);
+      batch.set(adminDb.collection("inventoryLocations").doc(defaultLocationId), {
+        locationId: defaultLocationId,
+        organizationId,
+        branchId,
+        name: "Main Warehouse",
+        code: defaultLocationCode,
+        locationType: "main_warehouse",
+        isDefault: true,
+        isSellableLocation: true,
+        allowNegativeStock: false,
+        description: `Primary default inventory warehouse for ${input.branchName}`,
+        ...input.branchAddress || input.address ? { address: input.branchAddress || input.address } : {},
+        managerName: "Business Owner",
+        assignedUserIds: [],
+        locationPermissions: {},
+        status: "active",
+        createdBy: uid,
+        createdAt: FieldValue5.serverTimestamp(),
+        updatedAt: FieldValue5.serverTimestamp()
+      });
       batch.set(adminDb.collection("terminals").doc(terminalId), {
         terminalId,
         organizationId,
@@ -4973,6 +6505,8 @@ saasRouter.post(
         terminalCode: "POS-01",
         name: "Front Counter Register 1",
         deviceLabel: "Primary Web Counter",
+        defaultLocationId,
+        defaultLocationName: "Main Warehouse",
         status: "active",
         createdBy: uid,
         createdAt: FieldValue5.serverTimestamp(),
@@ -5093,7 +6627,7 @@ saasRouter.post(
     } catch (err) {
       if (isAdminFirestorePermissionError(err)) {
         res.status(503).json({
-          error: "Server Firestore IAM permissions are required for server-side registration.",
+          error: "Server database permissions are required for server-side registration.",
           code: "admin_sdk_iam_required",
           requestId: req.requestId
         });
@@ -5126,7 +6660,7 @@ saasRouter.get(
     } catch (err) {
       if (isAdminFirestorePermissionError(err)) {
         res.status(503).json({
-          error: "Server entitlement evaluation requires Firestore IAM.",
+          error: "Server entitlement evaluation requires server database permissions.",
           code: "admin_sdk_iam_required",
           fallbackPlans: DEFAULT_SAAS_PLANS,
           requestId: req.requestId
@@ -5252,7 +6786,14 @@ saasRouter.post(
       return;
     }
     const tenantId = req.tenantContext.tenantId;
-    const { branchId, name, deviceLabel, terminalCode } = parsed.data;
+    const {
+      branchId,
+      name,
+      deviceLabel,
+      terminalCode,
+      defaultLocationId,
+      defaultLocationName
+    } = parsed.data;
     try {
       const branchSnap = await adminDb.collection("branches").doc(branchId).get();
       if (!branchSnap.exists || branchSnap.data()?.organizationId !== tenantId) {
@@ -5272,6 +6813,8 @@ saasRouter.post(
         terminalCode: code,
         name,
         ...deviceLabel ? { deviceLabel } : {},
+        ...defaultLocationId ? { defaultLocationId } : {},
+        ...defaultLocationName ? { defaultLocationName } : {},
         status: "active",
         createdBy: req.authUser.uid
       };
@@ -5333,6 +6876,8 @@ var handleTerminalUpdate = async (req, res) => {
     await ref.update({
       ...parsed.data.name ? { name: parsed.data.name } : {},
       ...parsed.data.deviceLabel !== void 0 ? { deviceLabel: parsed.data.deviceLabel } : {},
+      ...parsed.data.defaultLocationId !== void 0 ? { defaultLocationId: parsed.data.defaultLocationId } : {},
+      ...parsed.data.defaultLocationName !== void 0 ? { defaultLocationName: parsed.data.defaultLocationName } : {},
       ...parsed.data.status ? { status: parsed.data.status } : {},
       updatedAt: FieldValue5.serverTimestamp()
     });
@@ -5360,7 +6905,8 @@ saasRouter.post(
 );
 
 // server/routes/api.ts
-var apiRouter = Router5();
+var apiRouter = Router6();
+apiRouter.use(otpRouter);
 apiRouter.use(saasRouter);
 apiRouter.use(billingRouter);
 apiRouter.use(platformAdminRouter);
@@ -5531,7 +7077,7 @@ apiRouter.post(
     const datePart = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(
       now.getDate()
     ).padStart(2, "0")}`;
-    const randomSuffix = crypto5.randomBytes(3).toString("hex").toUpperCase();
+    const randomSuffix = crypto8.randomBytes(3).toString("hex").toUpperCase();
     const transactionNumber = `TXN-${datePart}-${randomSuffix}`;
     const changeMinor = Math.max(0, totalSettledMinor - totals.totalMinor);
     const creditBalanceMinor = allowCreditSale ? Math.max(0, totals.totalMinor - totalSettledMinor) : 0;
@@ -5600,9 +7146,6 @@ apiRouter.get("/system/architecture", requireFirebaseAuth, (req, res) => {
     }
   });
 });
-function escapeHtml(value) {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-}
 apiRouter.post(
   "/invitations/send-email",
   requireFirebaseAuth,
@@ -5649,9 +7192,7 @@ apiRouter.post(
       res.status(400).json({ error: "Invalid invite URL.", requestId: req.requestId });
       return;
     }
-    const resendApiKey = process.env.RESEND_API_KEY?.trim();
-    const emailFrom = process.env.EMAIL_FROM?.trim() || `${organizationName} <onboarding@resend.dev>`;
-    if (!resendApiKey) {
+    if (!isEmailProviderConfigured()) {
       res.json({
         emailed: false,
         reason: "email_provider_not_configured",
@@ -5675,31 +7216,32 @@ apiRouter.post(
           <p style="font-size:13px;color:#475569;">Sign in using your verified email address (<strong>${escapeHtml(recipientEmail)}</strong>) to activate your account.</p>
         </div>
       `;
-      const resendRes = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendApiKey}`,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          from: emailFrom,
-          to: [recipientEmail],
-          subject: `Staff Invitation: Join ${organizationName} on Multi-Branch POS System`,
-          html
-        })
+      const text = [
+        `You're invited to ${organizationName}`,
+        "",
+        `Hello ${recipientName},`,
+        `Role: ${roleName}`,
+        `Branch Access: ${branchSummary}`,
+        `Accept Staff Invitation: ${safeUrl}`
+      ].join("\n");
+      const delivery = await sendEmail({
+        to: recipientEmail,
+        subject: `Staff Invitation: Join ${organizationName} on Multi-Branch POS System`,
+        html,
+        text,
+        fromName: organizationName
       });
-      if (!resendRes.ok) {
-        const errText = await resendRes.text().catch(() => resendRes.statusText);
+      if (!delivery.emailed) {
         res.json({
           emailed: false,
-          reason: `Email provider rejected request (${resendRes.status}): ${errText.slice(0, 180)}`,
+          reason: delivery.reason || "Email provider failed to send invitation.",
           requestId: req.requestId
         });
         return;
       }
       res.json({
         emailed: true,
-        provider: "resend",
+        provider: delivery.provider,
         requestId: req.requestId
       });
     } catch (err) {
@@ -5712,12 +7254,15 @@ apiRouter.post(
   }
 );
 
-// server.ts
-async function startServer() {
+// server/createApiApp.ts
+function createApiApp() {
+  registerOtpFirestoreAdapter({
+    getDb: () => adminDb,
+    isUnavailable: isAdminFirestoreUnavailable,
+    isPermissionError: isAdminFirestorePermissionError,
+    withTimeout: withAdminTimeout
+  });
   const app = express();
-  const httpServer = http.createServer(app);
-  const port = Number(process.env.PORT) || 3e3;
-  const isProd = process.env.NODE_ENV === "production";
   app.set("trust proxy", 1);
   app.use(
     express.json({
@@ -5734,6 +7279,25 @@ async function startServer() {
       error: `API route not found: ${req.method} ${req.originalUrl}`
     });
   });
+  app.use(
+    (err, req, res, _next) => {
+      const status = typeof err === "object" && err !== null && "status" in err && typeof err.status === "number" ? err.status : 500;
+      const message = err instanceof Error && err.message ? err.message : "Unexpected server error.";
+      res.status(status >= 400 && status < 600 ? status : 500).json({
+        error: message,
+        requestId: req.requestId
+      });
+    }
+  );
+  return app;
+}
+
+// server.ts
+async function startServer() {
+  const app = createApiApp();
+  const httpServer = http.createServer(app);
+  const port = Number(process.env.PORT) || 3e3;
+  const isProd = process.env.NODE_ENV === "production";
   if (!isProd) {
     if (process.env.DISABLE_HMR === "true") {
       app.get("/@vite/client", (_req, res) => {
@@ -5816,7 +7380,7 @@ export class ErrorOverlay extends HTMLElement {}
   } else {
     const distDir = path2.resolve(process.cwd(), "dist");
     if (fs2.existsSync(distDir)) {
-      app.use(express.static(distDir));
+      app.use(express2.static(distDir));
       app.get("*", (_req, res) => {
         res.sendFile(path2.join(distDir, "index.html"));
       });

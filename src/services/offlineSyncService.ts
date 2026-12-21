@@ -133,6 +133,94 @@ export async function replayOfflineSalesQueue(params: {
   return { syncedCount, failedCount, remainingCount: remainingQueue.length };
 }
 
+export async function retrySingleQueuedSale(params: {
+  organizationId: string;
+  queueId: string;
+  settingId?: string;
+}): Promise<{ ok: boolean; error?: string; offline?: boolean }> {
+  const queue = getOfflineSalesQueue(params.organizationId);
+  const item = queue.find((entry) => entry.queueId === params.queueId);
+  if (!item) {
+    return { ok: true };
+  }
+
+  if (activeSyncOrgs.has(params.organizationId)) {
+    return { ok: false, error: 'Queue sync is already running. Please wait a moment.' };
+  }
+
+  const reachable = await isServerReachable();
+  if (!reachable) {
+    return {
+      ok: false,
+      offline: true,
+      error: 'Still offline — reconnect to the internet to retry syncing this receipt.',
+    };
+  }
+
+  activeSyncOrgs.add(params.organizationId);
+  markOfflineSaleStatus(params.organizationId, item.queueId, 'syncing');
+  let timeoutId: ReturnType<typeof globalThis.setTimeout> | undefined;
+  try {
+    await Promise.race([
+      syncSingleQueuedSale(item, params.settingId),
+      new Promise<never>((_, reject) => {
+        timeoutId = globalThis.setTimeout(() => {
+          reject(new Error('Connection timed out while reaching server.'));
+        }, 15000);
+      }),
+    ]);
+    removeOfflineSale(params.organizationId, item.queueId);
+    if (item.cashSessionId) {
+      const remainingForSession = getOfflineSalesQueue(params.organizationId).filter(
+        (entry) => entry.cashSessionId === item.cashSessionId
+      );
+      void syncCashSessionOfflineMarker({
+        sessionId: item.cashSessionId,
+        pendingCount: remainingForSession.length,
+      });
+    }
+    return { ok: true };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Sync failed';
+    if (
+      msg.toLowerCase().includes('idempotency') ||
+      msg.toLowerCase().includes('duplicate transaction')
+    ) {
+      removeOfflineSale(params.organizationId, item.queueId);
+      if (item.cashSessionId) {
+        const remainingForSession = getOfflineSalesQueue(params.organizationId).filter(
+          (entry) => entry.cashSessionId === item.cashSessionId
+        );
+        void syncCashSessionOfflineMarker({
+          sessionId: item.cashSessionId,
+          pendingCount: remainingForSession.length,
+        });
+      }
+      return { ok: true };
+    }
+    if (shouldQueueOfflineError(err)) {
+      markOfflineSaleStatus(
+        params.organizationId,
+        item.queueId,
+        'pending',
+        'Waiting for internet connection to sync.'
+      );
+      return {
+        ok: false,
+        offline: true,
+        error: 'Network interrupted — receipt returned to pending queue.',
+      };
+    }
+    markOfflineSaleStatus(params.organizationId, item.queueId, 'failed', msg);
+    return { ok: false, error: msg };
+  } finally {
+    if (timeoutId !== undefined) {
+      globalThis.clearTimeout(timeoutId);
+    }
+    activeSyncOrgs.delete(params.organizationId);
+  }
+}
+
 async function syncSingleQueuedSale(item: QueuedOfflineSale, settingId?: string) {
   await processPosSale({
     organizationId: item.organizationId,

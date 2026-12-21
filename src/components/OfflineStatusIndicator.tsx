@@ -15,6 +15,7 @@ import type {
 } from '../lib/offlineQueue';
 import { formatDateTime, formatMoney, timestampToDate } from '../lib/money';
 import type { Branch, CashSession } from '../types/pos';
+import { openOfflineQueueManager } from './OfflineQueueModal';
 import { StatusBadge } from './ui/EnterprisePrimitives';
 
 export interface OfflineConnectivityBadgeProps {
@@ -24,6 +25,7 @@ export interface OfflineConnectivityBadgeProps {
   offlineTerminalCount?: number;
   syncing?: boolean;
   onSyncNow?: () => void;
+  onManageQueue?: () => void;
   compact?: boolean;
   showWhenOnline?: boolean;
   className?: string;
@@ -36,10 +38,12 @@ export function OfflineConnectivityBadge({
   offlineTerminalCount = 0,
   syncing = false,
   onSyncNow,
+  onManageQueue,
   compact = false,
   showWhenOnline = true,
   className = '',
 }: OfflineConnectivityBadgeProps) {
+  const handleManage = onManageQueue || openOfflineQueueManager;
   if (isOnline && queuedCount === 0 && offlineTerminalCount === 0 && !showWhenOnline) {
     return null;
   }
@@ -64,6 +68,15 @@ export function OfflineConnectivityBadge({
         <span className="font-mono tabular-nums font-bold">
           Queue: {queuedCount}
         </span>
+        {queuedCount > 0 && (
+          <button
+            type="button"
+            onClick={handleManage}
+            className="ml-0.5 px-2 py-0.5 rounded bg-white/90 dark:bg-slate-900/80 border border-current/20 text-[10.5px] font-semibold hover:bg-white dark:hover:bg-slate-900 transition-colors cursor-pointer"
+          >
+            Manage
+          </button>
+        )}
       </div>
     );
   }
@@ -128,6 +141,13 @@ export function OfflineConnectivityBadge({
             Sync
           </button>
         )}
+        <button
+          type="button"
+          onClick={handleManage}
+          className="px-2 py-0.5 rounded bg-white/90 dark:bg-slate-900/80 border border-current/20 text-[10.5px] font-semibold hover:bg-white dark:hover:bg-slate-900 transition-colors cursor-pointer"
+        >
+          Manage
+        </button>
       </div>
     );
   }
@@ -569,7 +589,16 @@ export function ShiftSyncVisibilityPanel({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {relevantData.totalLocalQueueCount > 0 && (
+            <button
+              type="button"
+              onClick={openOfflineQueueManager}
+              className="api-pill-btn px-3 py-1.5 text-xs font-semibold cursor-pointer whitespace-nowrap"
+            >
+              Manage Queue ({relevantData.totalLocalQueueCount})
+            </button>
+          )}
           {isOnline && relevantData.totalLocalQueueCount > 0 && onSyncNow && (
             <button
               type="button"

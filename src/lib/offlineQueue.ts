@@ -243,6 +243,26 @@ export function removeOfflineSale(
   return next;
 }
 
+export function buildOfflineQueueBackupJson(params: {
+  organizationId: string;
+  organizationName?: string;
+}): string {
+  const items = getOfflineSalesQueue(params.organizationId);
+  const totalMinor = items.reduce((sum, item) => sum + (item.totalMinor || 0), 0);
+  const failedCount = items.filter((item) => item.syncStatus === 'failed').length;
+  const payload = {
+    schema: 'skymaxpos.offline_sales_queue.backup.v1',
+    exportedAtIso: new Date().toISOString(),
+    organizationId: params.organizationId,
+    organizationName: params.organizationName || undefined,
+    itemCount: items.length,
+    failedCount,
+    totalMinor,
+    items,
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
 function readPresenceMap(storage: Storage, key: string): Record<string, OfflineTerminalPresence> {
   try {
     const raw = storage.getItem(key);

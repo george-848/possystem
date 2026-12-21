@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Banknote,
@@ -185,8 +185,9 @@ export default function PurchasesPage() {
     );
   }, [products, poBranchId, activeBranchId]);
 
+  const deferredSearch = useDeferredValue(search);
   const filteredPurchases = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return purchases.filter((po) => {
       if (statusFilter !== 'all' && po.status !== statusFilter) return false;
       if (branchFilter !== 'all' && po.branchId !== branchFilter) return false;
@@ -197,11 +198,11 @@ export default function PurchasesPage() {
         (po.invoiceNumber || '').toLowerCase().includes(q)
       );
     });
-  }, [purchases, search, statusFilter, branchFilter]);
+  }, [purchases, deferredSearch, statusFilter, branchFilter]);
 
   useEffect(() => {
     setPage(1);
-  }, [search, statusFilter, branchFilter]);
+  }, [deferredSearch, statusFilter, branchFilter]);
 
   const paginatedPurchases = useMemo(() => {
     const start = (page - 1) * pageSize;

@@ -1,13 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
+  Check,
   Clock,
+  Copy,
   CreditCard,
+  Download,
   Edit2,
+  FileText,
   Mail,
   MapPin,
   MessageCircle,
   Phone,
   Plus,
+  Printer,
   ReceiptText,
   Search,
   UserCheck,
@@ -27,7 +32,15 @@ import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { computeArAgingReport } from '../lib/agingReports';
-import { formatDateTime, formatMoney, fromMinorUnits, toMinorUnits } from '../lib/money';
+import { downloadCsvFile } from '../lib/csv';
+import {
+  formatDateTime,
+  formatMoney,
+  fromMinorUnits,
+  timestampToDate,
+  toMinorUnits,
+} from '../lib/money';
+import { downloadStructuredPdf } from '../lib/printPdf';
 import { buildWhatsAppUrl, sanitizeWhatsAppPhone } from '../lib/whatsapp';
 import {
   createCustomer,
@@ -35,6 +48,39 @@ import {
   updateCustomer,
 } from '../services/operationsService';
 import type { Customer, PriceTier, SinglePaymentMethod } from '../types/pos';
+
+type CustomerSegmentFilter =
+  | 'all'
+  | 'owes_credit'
+  | 'overdue_30'
+  | 'near_limit'
+  | 'store_credit'
+  | 'wholesale';
+
+type CustomerSortOption = 'balance_desc' | 'name_asc' | 'spend_desc' | 'recent_desc';
+type StatementRangePreset = 'last30' | 'last90' | 'thisYear' | 'allTime';
+
+const STATEMENT_RANGE_LABELS: Record<StatementRangePreset, string> = {
+  last30: 'Last 30 Days',
+  last90: 'Last 90 Days',
+  thisYear: 'This Year',
+  allTime: 'All Time',
+};
+
+function resolveStatementStartDate(preset: StatementRangePreset): Date | null {
+  const now = new Date();
+  if (preset === 'allTime') return null;
+  if (preset === 'thisYear') return new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+  const days = preset === 'last30' ? 30 : 90;
+  return new Date(now.getTime() - days * 86_400_000);
+}
+
+function getCreditUtilizationPct(customer: Customer): number {
+  const owed = Math.max(0, customer.creditBalanceMinor || 0);
+  const limit = Math.max(0, customer.creditLimitMinor || 0);
+  if (owed <= 0 || limit <= 0) return 0;
+  return Math.round((owed / limit) * 100);
+}
 
 export default function CustomersPage() {
   const { userProfile, organization, authorizedBranches, activeBranchId, hasPermission } =
@@ -53,6 +99,12 @@ export default function CustomersPage() {
   const currency = organization?.currencySymbol || 'GH₵';
 
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
+  const [segmentFilter, setSegmentFilter] = useState<CustomerSegmentFilter>('all');
+  const [sortBy, setSortBy] = useState<CustomerSortOption>('balance_desc');
+  const [statementRange, setStatementRange] = useState<StatementRangePreset>('last90');
+  const [copiedReminderId, setCopiedReminderId] = useState<string | null>(null);
+
   const [page, setPage] = useState(1);
   const pageSize = 20;
   const [modalOpen, setModalOpen] = useState(false);
@@ -97,21 +149,110 @@ export default function CustomersPage() {
     return map;
   }, [authorizedBranches]);
 
+  const arAging = useMemo(
+    () => computeArAgingReport({ customers, sales }),
+    [customers, sales]
+  );
+
+  const arByCustomerId = useMemo(
+    () => new Map(arAging.rows.map((r) => [r.customerId, r])),
+    [arAging.rows]
+  );
+
+  // Map latest purchase timestamp per customer once for O(n) sorting
+  const latestSaleMsByCustomerId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const sale of sales) {
+      if (!sale.customerId || sale.saleStatus === 'cancelled') continue;
+      const ms = timestampToDate(sale.createdAt).getTime();
+      const prev = map.get(sale.customerId) || 0;
+      if (ms > prev) map.set(sale.customerId, ms);
+    }
+    return map;
+  }, [sales]);
+
+  const segmentCounts = useMemo(() => {
+    let owes = 0;
+    let overdue30 = 0;
+    let nearLimit = 0;
+    let storeCredit = 0;
+    let wholesale = 0;
+    for (const c of customers) {
+      const owed = c.creditBalanceMinor || 0;
+      const oldest = arByCustomerId.get(c.customerId)?.buckets.oldestDays || 0;
+      const limit = c.creditLimitMinor || 0;
+      if (owed > 0) owes += 1;
+      if (owed > 0 && oldest > 30) overdue30 += 1;
+      if (owed > 0 && limit > 0 && owed >= limit * 0.8) nearLimit += 1;
+      if ((c.storeCreditMinor || 0) > 0) storeCredit += 1;
+      if (c.priceTier === 'wholesale') wholesale += 1;
+    }
+    return {
+      all: customers.length,
+      owes_credit: owes,
+      overdue_30: overdue30,
+      near_limit: nearLimit,
+      store_credit: storeCredit,
+      wholesale,
+    };
+  }, [customers, arByCustomerId]);
+
   const filteredCustomers = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return customers.filter((c) => {
+    const q = deferredSearch.trim().toLowerCase();
+    const list = customers.filter((c) => {
+      const owed = c.creditBalanceMinor || 0;
+      const oldest = arByCustomerId.get(c.customerId)?.buckets.oldestDays || 0;
+      const limit = c.creditLimitMinor || 0;
+
+      if (segmentFilter === 'owes_credit' && owed <= 0) return false;
+      if (segmentFilter === 'overdue_30' && !(owed > 0 && oldest > 30)) return false;
+      if (segmentFilter === 'near_limit' && !(owed > 0 && limit > 0 && owed >= limit * 0.8)) {
+        return false;
+      }
+      if (segmentFilter === 'store_credit' && (c.storeCreditMinor || 0) <= 0) return false;
+      if (segmentFilter === 'wholesale' && c.priceTier !== 'wholesale') return false;
+
       if (!q) return true;
+      const branchName = (branchMap.get(c.branchId) || '').toLowerCase();
       return (
         c.fullName.toLowerCase().includes(q) ||
         (c.phone || '').toLowerCase().includes(q) ||
-        (c.email || '').toLowerCase().includes(q)
+        (c.email || '').toLowerCase().includes(q) ||
+        branchName.includes(q)
       );
     });
-  }, [customers, search]);
+
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+      if (sortBy === 'name_asc') {
+        return a.fullName.localeCompare(b.fullName);
+      }
+      if (sortBy === 'spend_desc') {
+        return (b.totalPurchasesMinor || 0) - (a.totalPurchasesMinor || 0);
+      }
+      if (sortBy === 'recent_desc') {
+        return (
+          (latestSaleMsByCustomerId.get(b.customerId) || 0) -
+          (latestSaleMsByCustomerId.get(a.customerId) || 0)
+        );
+      }
+      // Default: balance_desc, then spend_desc, then name
+      const balDiff = (b.creditBalanceMinor || 0) - (a.creditBalanceMinor || 0);
+      if (balDiff !== 0) return balDiff;
+      return (b.totalPurchasesMinor || 0) - (a.totalPurchasesMinor || 0) || a.fullName.localeCompare(b.fullName);
+    });
+    return sorted;
+  }, [customers, deferredSearch, segmentFilter, sortBy, arByCustomerId, branchMap, latestSaleMsByCustomerId]);
 
   useEffect(() => {
     setPage(1);
-  }, [search]);
+  }, [deferredSearch, segmentFilter, sortBy]);
+
+  useEffect(() => {
+    if (!copiedReminderId) return;
+    const t = window.setTimeout(() => setCopiedReminderId(null), 2200);
+    return () => window.clearTimeout(t);
+  }, [copiedReminderId]);
 
   const paginatedCustomers = useMemo(() => {
     const start = (page - 1) * pageSize;
@@ -138,25 +279,261 @@ export default function CustomersPage() {
     };
   }, [customers]);
 
-  const arAging = useMemo(
-    () => computeArAgingReport({ customers, sales }),
-    [customers, sales]
-  );
-
-  const arByCustomerId = useMemo(
-    () => new Map(arAging.rows.map((r) => [r.customerId, r])),
-    [arAging.rows]
+  const statementStartDate = useMemo(
+    () => resolveStatementStartDate(statementRange),
+    [statementRange]
   );
 
   const customerHistory = useMemo(() => {
     if (!selectedCustomer) return [];
-    return sales.filter((s) => s.customerId === selectedCustomer.customerId);
-  }, [sales, selectedCustomer]);
+    const startMs = statementStartDate ? statementStartDate.getTime() : 0;
+    return sales
+      .filter((s) => {
+        if (s.customerId !== selectedCustomer.customerId) return false;
+        if (startMs > 0 && timestampToDate(s.createdAt).getTime() < startMs) return false;
+        return true;
+      })
+      .sort((a, b) => timestampToDate(b.createdAt).getTime() - timestampToDate(a.createdAt).getTime());
+  }, [sales, selectedCustomer, statementStartDate]);
 
   const selectedCreditPayments = useMemo(() => {
     if (!selectedCustomer) return [];
-    return customerCreditPayments.filter((p) => p.customerId === selectedCustomer.customerId);
-  }, [customerCreditPayments, selectedCustomer]);
+    const startMs = statementStartDate ? statementStartDate.getTime() : 0;
+    return customerCreditPayments
+      .filter((p) => {
+        if (p.customerId !== selectedCustomer.customerId) return false;
+        if (startMs > 0 && timestampToDate(p.createdAt).getTime() < startMs) return false;
+        return true;
+      })
+      .sort((a, b) => timestampToDate(b.createdAt).getTime() - timestampToDate(a.createdAt).getTime());
+  }, [customerCreditPayments, selectedCustomer, statementStartDate]);
+
+  // Build chronological account statement ledger for PDF/CSV export
+  const statementLedger = useMemo(() => {
+    if (!selectedCustomer) return [];
+    type LedgerEntry = {
+      id: string;
+      dateMs: number;
+      dateLabel: string;
+      reference: string;
+      description: string;
+      chargeMinor: number;
+      paymentMinor: number;
+      runningBalanceMinor: number;
+    };
+
+    const raw: Array<Omit<LedgerEntry, 'runningBalanceMinor'>> = [];
+    for (const s of customerHistory) {
+      if (s.saleStatus === 'cancelled') continue;
+      const dt = timestampToDate(s.createdAt);
+      const creditPortion = s.creditBalanceMinor || 0;
+      raw.push({
+        id: `sale_${s.saleId}`,
+        dateMs: dt.getTime(),
+        dateLabel: formatDateTime(s.createdAt),
+        reference: s.transactionNumber,
+        description:
+          creditPortion > 0
+            ? `Sale (${s.itemCount} item${s.itemCount === 1 ? '' : 's'}) · Credit Added`
+            : `Sale (${s.itemCount} item${s.itemCount === 1 ? '' : 's'}) · ${s.paymentStatus}`,
+        chargeMinor: creditPortion,
+        paymentMinor: 0,
+      });
+    }
+    for (const p of selectedCreditPayments) {
+      const dt = timestampToDate(p.createdAt);
+      raw.push({
+        id: `pay_${p.creditPaymentId}`,
+        dateMs: dt.getTime(),
+        dateLabel: formatDateTime(p.createdAt),
+        reference: p.reference || p.paymentMethod.replace('_', ' ').toUpperCase(),
+        description: `Credit Repayment (${p.paymentMethod.replace('_', ' ')})${p.notes ? ` — ${p.notes}` : ''}`,
+        chargeMinor: 0,
+        paymentMinor: p.amountMinor || 0,
+      });
+    }
+
+    raw.sort((a, b) => a.dateMs - b.dateMs);
+    let running = 0;
+    return raw.map((entry) => {
+      running += entry.chargeMinor - entry.paymentMinor;
+      return { ...entry, runningBalanceMinor: running };
+    });
+  }, [selectedCustomer, customerHistory, selectedCreditPayments]);
+
+  const buildReminderText = (customer: Customer): string => {
+    const oldest = arByCustomerId.get(customer.customerId)?.buckets.oldestDays || 0;
+    const overduePart = oldest > 0 ? ` (oldest balance: ${oldest} day${oldest === 1 ? '' : 's'})` : '';
+    return `Hello ${customer.fullName}, friendly reminder from ${organization?.businessName || 'our store'} regarding your outstanding credit balance of ${formatMoney(customer.creditBalanceMinor || 0, currency)}${overduePart}. Please let us know when payment can be arranged. Thank you.`;
+  };
+
+  const handleCopyReminder = async (customer: Customer) => {
+    const text = buildReminderText(customer);
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setCopiedReminderId(customer.customerId);
+        notify('success', 'Reminder Copied', 'Ready to paste into SMS, email, or chat.');
+        return;
+      }
+      throw new Error('Clipboard unavailable');
+    } catch {
+      notify('info', 'Copy Unavailable', 'Use WhatsApp Remind or copy the balance details manually.');
+    }
+  };
+
+  const handleExportDirectoryCsv = () => {
+    if (filteredCustomers.length === 0) {
+      notify('info', 'Nothing to Export', 'No customers match the current filters.');
+      return;
+    }
+    const headers = [
+      'Customer Name',
+      'Tier',
+      'Branch',
+      'Phone',
+      'Email',
+      'Balance Owed',
+      'Credit Limit',
+      'Utilization %',
+      'Oldest Days',
+      'Store Credit',
+      'Loyalty Points',
+      'Lifetime Spend',
+      'Orders',
+    ];
+    const rows = filteredCustomers.map((c) => {
+      const oldest = arByCustomerId.get(c.customerId)?.buckets.oldestDays || 0;
+      return [
+        c.fullName,
+        c.priceTier === 'wholesale' ? 'Wholesale' : 'Retail',
+        branchMap.get(c.branchId) || c.branchId,
+        c.phone || '',
+        c.email || '',
+        fromMinorUnits(c.creditBalanceMinor || 0).toFixed(2),
+        fromMinorUnits(c.creditLimitMinor || 0).toFixed(2),
+        getCreditUtilizationPct(c),
+        oldest,
+        fromMinorUnits(c.storeCreditMinor || 0).toFixed(2),
+        c.loyaltyPoints || 0,
+        fromMinorUnits(c.totalPurchasesMinor || 0).toFixed(2),
+        c.transactionCount || 0,
+      ];
+    });
+    const stamp = new Date().toISOString().slice(0, 10);
+    downloadCsvFile(`customers_${segmentFilter}_${stamp}`, headers, rows);
+    notify('success', 'CSV Exported', `Exported ${filteredCustomers.length} customer record(s).`);
+  };
+
+  const handleExportDirectoryPdf = () => {
+    if (filteredCustomers.length === 0) {
+      notify('info', 'Nothing to Print', 'No customers match the current filters.');
+      return;
+    }
+    const totalOwed = filteredCustomers.reduce((s, c) => s + (c.creditBalanceMinor || 0), 0);
+    const totalWallet = filteredCustomers.reduce((s, c) => s + (c.storeCreditMinor || 0), 0);
+    const filterLabel =
+      segmentFilter === 'all'
+        ? 'All Customers'
+        : segmentFilter === 'owes_credit'
+          ? 'Owes Credit'
+          : segmentFilter === 'overdue_30'
+            ? 'Overdue 30+ Days'
+            : segmentFilter === 'near_limit'
+              ? 'Near / Over Credit Limit'
+              : segmentFilter === 'store_credit'
+                ? 'Store Credit Holders'
+                : 'Wholesale Accounts';
+
+    downloadStructuredPdf({
+      title: 'Customer Credit & Receivables Report',
+      organizationName: organization?.businessName || 'LedgerBranch',
+      subtitle: `Filter: ${filterLabel} · ${filteredCustomers.length} account(s)`,
+      filename: `customer_receivables_${new Date().toISOString().slice(0, 10)}`,
+      orientation: 'landscape',
+      summaryItems: [
+        { label: 'Accounts Shown', value: String(filteredCustomers.length) },
+        { label: 'Total Credit Owed', value: formatMoney(totalOwed, currency) },
+        { label: 'Store Credit Wallets', value: formatMoney(totalWallet, currency) },
+        { label: 'Oldest Overdue', value: `${arAging.totals.oldestDays} days` },
+      ],
+      headers: ['Customer', 'Phone', 'Tier', 'Balance Owed', 'Credit Limit', 'Oldest', 'Store Credit', 'Lifetime Spend'],
+      columnWeights: [2.2, 1.3, 0.9, 1.2, 1.2, 0.8, 1.1, 1.2],
+      rows: filteredCustomers.map((c) => {
+        const oldest = arByCustomerId.get(c.customerId)?.buckets.oldestDays || 0;
+        return [
+          c.fullName,
+          c.phone || '—',
+          c.priceTier === 'wholesale' ? 'Wholesale' : 'Retail',
+          formatMoney(c.creditBalanceMinor || 0, currency),
+          formatMoney(c.creditLimitMinor || 0, currency),
+          oldest > 0 ? `${oldest}d` : '—',
+          formatMoney(c.storeCreditMinor || 0, currency),
+          formatMoney(c.totalPurchasesMinor || 0, currency),
+        ];
+      }),
+      footerNote: 'Generated from Customer Directory & Credit Accounts.',
+    });
+    notify('success', 'PDF Ready', 'Customer receivables report downloaded.');
+  };
+
+  const handleExportStatementPdf = (customer: Customer) => {
+    const periodLabel = STATEMENT_RANGE_LABELS[statementRange];
+    const totalCharges = statementLedger.reduce((s, e) => s + e.chargeMinor, 0);
+    const totalPayments = statementLedger.reduce((s, e) => s + e.paymentMinor, 0);
+    const oldest = arByCustomerId.get(customer.customerId)?.buckets.oldestDays || 0;
+
+    downloadStructuredPdf({
+      title: `Customer Account Statement — ${customer.fullName}`,
+      organizationName: organization?.businessName || 'LedgerBranch',
+      subtitle: [
+        `Period: ${periodLabel}`,
+        customer.phone ? `Phone: ${customer.phone}` : null,
+        customer.email ? `Email: ${customer.email}` : null,
+        oldest > 0 ? `Oldest Open Balance: ${oldest}d` : null,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      filename: `statement_${customer.fullName.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${new Date().toISOString().slice(0, 10)}`,
+      summaryItems: [
+        { label: 'Current Balance Due', value: formatMoney(customer.creditBalanceMinor || 0, currency) },
+        { label: 'Period Credit Added', value: formatMoney(totalCharges, currency) },
+        { label: 'Period Repayments', value: formatMoney(totalPayments, currency) },
+        { label: 'Credit Limit', value: formatMoney(customer.creditLimitMinor || 0, currency) },
+      ],
+      headers: ['Date', 'Reference', 'Description', 'Credit (+)', 'Payment (-)', 'Net Period'],
+      columnWeights: [1.5, 1.3, 2.6, 1.1, 1.1, 1.1],
+      wrapCells: true,
+      rows:
+        statementLedger.length === 0
+          ? []
+          : statementLedger.map((entry) => [
+              entry.dateLabel,
+              entry.reference,
+              entry.description,
+              entry.chargeMinor > 0 ? formatMoney(entry.chargeMinor, currency) : '—',
+              entry.paymentMinor > 0 ? formatMoney(entry.paymentMinor, currency) : '—',
+              formatMoney(entry.runningBalanceMinor, currency),
+            ]),
+      footerNote: `Store Credit Wallet: ${formatMoney(customer.storeCreditMinor || 0, currency)} · Loyalty Points: ${customer.loyaltyPoints || 0} pts. Thank you for your business.`,
+    });
+    notify('success', 'Statement Downloaded', `Saved PDF statement for ${customer.fullName}.`);
+  };
+
+  const handleExportStatementCsv = (customer: Customer) => {
+    const headers = ['Date', 'Reference', 'Description', 'Credit Charge', 'Repayment', 'Running Period Net'];
+    const rows = statementLedger.map((entry) => [
+      entry.dateLabel,
+      entry.reference,
+      entry.description,
+      entry.chargeMinor > 0 ? fromMinorUnits(entry.chargeMinor).toFixed(2) : '',
+      entry.paymentMinor > 0 ? fromMinorUnits(entry.paymentMinor).toFixed(2) : '',
+      fromMinorUnits(entry.runningBalanceMinor).toFixed(2),
+    ]);
+    const safeName = customer.fullName.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+    downloadCsvFile(`statement_${safeName}_${statementRange}`, headers, rows);
+    notify('success', 'Statement CSV Exported', `Exported ${rows.length} ledger line(s) for ${customer.fullName}.`);
+  };
 
   const openCreateModal = () => {
     setEditing(null);
@@ -291,24 +668,62 @@ export default function CustomersPage() {
     }
   };
 
+  const filterChips: Array<{ id: CustomerSegmentFilter; label: string; count: number }> = [
+    { id: 'all', label: 'All', count: segmentCounts.all },
+    { id: 'owes_credit', label: 'Owes Credit', count: segmentCounts.owes_credit },
+    { id: 'overdue_30', label: 'Overdue 30d+', count: segmentCounts.overdue_30 },
+    { id: 'near_limit', label: 'Near / Over Limit', count: segmentCounts.near_limit },
+    { id: 'store_credit', label: 'Store Credit', count: segmentCounts.store_credit },
+    { id: 'wholesale', label: 'Wholesale', count: segmentCounts.wholesale },
+  ];
+
+  const renderUtilizationBadge = (customer: Customer) => {
+    const pct = getCreditUtilizationPct(customer);
+    if (pct >= 100) {
+      return <StatusBadge tone="danger">Over Limit ({pct}%)</StatusBadge>;
+    }
+    if (pct >= 80) {
+      return <StatusBadge tone="warning">Near Limit ({pct}%)</StatusBadge>;
+    }
+    return null;
+  };
+
   return (
     <div className="space-y-4">
       <PageHeader
         title="Customer Directory & Credit Accounts"
-        subtitle="Manage retail & wholesale pricing tiers, loyalty points, store credit wallets, and credit balances."
+        subtitle="Manage retail & wholesale pricing tiers, loyalty points, store credit wallets, and printable statements."
         breadcrumb="Relations / Customers"
         icon={<Users className="w-5 h-5" />}
         actions={
-          canCreate ? (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={openCreateModal}
-              className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] text-white text-xs font-semibold shadow-sm whitespace-nowrap shrink-0 transition-all cursor-pointer"
+              onClick={handleExportDirectoryCsv}
+              className="api-pill-btn px-3 py-2 text-xs font-semibold cursor-pointer"
             >
-              <Plus className="w-4 h-4 enterprise-swing" />
-              Register Customer
+              <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+              Export CSV
             </button>
-          ) : undefined
+            <button
+              type="button"
+              onClick={handleExportDirectoryPdf}
+              className="api-pill-btn px-3 py-2 text-xs font-semibold cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+              Aging PDF
+            </button>
+            {canCreate && (
+              <button
+                type="button"
+                onClick={openCreateModal}
+                className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] text-white text-xs font-semibold shadow-sm whitespace-nowrap shrink-0 transition-all cursor-pointer"
+              >
+                <Plus className="w-4 h-4 enterprise-swing" />
+                Register Customer
+              </button>
+            )}
+          </div>
         }
       />
 
@@ -325,14 +740,14 @@ export default function CustomersPage() {
           value={formatMoney(customerKpis.creditOwedMinor, currency)}
           icon={<CreditCard className="w-4 h-4" />}
           iconTone={customerKpis.creditOwedMinor > 0 ? 'warning' : 'success'}
-          subtitle="Outstanding credit balances"
+          subtitle={`${segmentCounts.owes_credit} active debtor account(s)`}
         />
         <KpiCard
           title="Store Credit Wallets"
           value={formatMoney(customerKpis.storeCreditMinor, currency)}
           icon={<Wallet className="w-4 h-4" />}
           iconTone="teal"
-          subtitle="Active customer wallet balance"
+          subtitle={`${segmentCounts.store_credit} wallet(s) funded`}
         />
         <KpiCard
           title="Lifetime Customer Spend"
@@ -343,7 +758,7 @@ export default function CustomersPage() {
         />
       </div>
 
-      {/* AR Aging 4-Bucket Strip (only shown when open receivables exist) */}
+      {/* AR Aging 4-Bucket Strip (clickable quick filters) */}
       {arAging.totals.totalMinor > 0 && (
         <div className="api-glass-card p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -356,51 +771,211 @@ export default function CustomersPage() {
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-            <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
+            <button
+              type="button"
+              onClick={() => setSegmentFilter('owes_credit')}
+              className="text-left rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-[#2563EB] px-3 py-2 transition-colors cursor-pointer"
+            >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">0–30 Days</p>
               <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
                 {formatMoney(arAging.totals.current0To30Minor, currency)}
               </p>
-            </div>
-            <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
+            </button>
+            <button
+              type="button"
+              onClick={() => setSegmentFilter('overdue_30')}
+              className="text-left rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-amber-400 px-3 py-2 transition-colors cursor-pointer"
+            >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">31–60 Days</p>
               <p className="text-sm font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
                 {formatMoney(arAging.totals.days31To60Minor, currency)}
               </p>
-            </div>
-            <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] px-3 py-2">
+            </button>
+            <button
+              type="button"
+              onClick={() => setSegmentFilter('overdue_30')}
+              className="text-left rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-orange-400 px-3 py-2 transition-colors cursor-pointer"
+            >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">61–90 Days</p>
               <p className="text-sm font-bold font-mono tabular-nums text-orange-700 dark:text-orange-400 mt-0.5">
                 {formatMoney(arAging.totals.days61To90Minor, currency)}
               </p>
-            </div>
-            <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 px-3 py-2">
+            </button>
+            <button
+              type="button"
+              onClick={() => setSegmentFilter('overdue_30')}
+              className="text-left rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 hover:border-rose-400 px-3 py-2 transition-colors cursor-pointer"
+            >
               <p className="text-[11px] font-medium text-rose-800 dark:text-rose-200">90+ Days</p>
               <p className="text-sm font-bold font-mono tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
                 {formatMoney(arAging.totals.days90PlusMinor, currency)}
               </p>
-            </div>
+            </button>
           </div>
         </div>
       )}
 
-      <div className="api-glass-card p-3">
-        <div className="relative">
-          <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search customers by name, phone number, or email..."
-            className="w-full pl-9 pr-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
-          />
+      {/* Search, Segment Filters & Sort */}
+      <div className="api-glass-card p-3 space-y-2.5">
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <div className="relative flex-1 min-w-0">
+            <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search customers by name, phone, email, or branch..."
+              className="w-full pl-9 pr-8 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+            />
+            {search && (
+              <button
+                type="button"
+                aria-label="Clear customer search"
+                onClick={() => setSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-[#172033] dark:hover:text-white"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+          <select
+            aria-label="Sort customers"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as CustomerSortOption)}
+            className="sm:w-52 px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+          >
+            <option value="balance_desc">Sort: Highest Balance Owed</option>
+            <option value="name_asc">Sort: Name (A–Z)</option>
+            <option value="spend_desc">Sort: Lifetime Spend</option>
+            <option value="recent_desc">Sort: Most Recent Order</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {filterChips.map((chip) => {
+            const active = segmentFilter === chip.id;
+            return (
+              <button
+                key={chip.id}
+                type="button"
+                onClick={() => setSegmentFilter(chip.id)}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[#2563EB] border-[#2563EB] text-white'
+                    : 'bg-white dark:bg-[#0B1320] border-[#E2E8F0] dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-[#2563EB]/60'
+                }`}
+              >
+                {chip.label}
+                <span className={`ml-1.5 font-mono tabular-nums ${active ? 'text-blue-100' : 'text-slate-400'}`}>
+                  {chip.count}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className={selectedCustomer ? 'lg:col-span-7' : 'lg:col-span-12'}>
           <div className="api-glass-card overflow-hidden">
-            <div className="overflow-x-auto">
+            {/* Mobile / Narrow Tablet Card List (< md) */}
+            <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              {filteredCustomers.length === 0 ? (
+                <div className="py-10 px-4">
+                  <EmptyState
+                    icon={<UserCheck className="w-5 h-5" />}
+                    title="No customers found"
+                    description="Register a customer profile or clear your active filters."
+                  />
+                </div>
+              ) : (
+                paginatedCustomers.map((c) => {
+                  const isSelected = selectedCustomer?.customerId === c.customerId;
+                  const owed = c.creditBalanceMinor || 0;
+                  const storeCredit = c.storeCreditMinor || 0;
+                  const oldest = arByCustomerId.get(c.customerId)?.buckets.oldestDays || 0;
+                  return (
+                    <div
+                      key={c.customerId}
+                      onClick={() => setSelectedCustomerId(c.customerId)}
+                      className={`p-3.5 space-y-2 cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-blue-50/70 dark:bg-blue-950/35 border-l-3 border-l-[#2563EB]'
+                          : 'hover:bg-[#F5F7FB] dark:hover:bg-slate-800/40'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-sm font-bold text-[#172033] dark:text-white truncate">
+                              {c.fullName}
+                            </p>
+                            {c.priceTier === 'wholesale' && (
+                              <StatusBadge tone="teal">Wholesale</StatusBadge>
+                            )}
+                            {renderUtilizationBadge(c)}
+                          </div>
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 truncate">
+                            {branchMap.get(c.branchId) || c.branchId}
+                            {c.phone ? ` · ${c.phone}` : ''}
+                          </p>
+                        </div>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEditModal(c);
+                            }}
+                            aria-label={`Edit ${c.fullName}`}
+                            className="api-pill-btn p-1.5 shrink-0 cursor-pointer"
+                          >
+                            <Edit2 className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                          </button>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 text-[11px] pt-1">
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400 block">Balance Owed</span>
+                          <span className={`font-mono font-bold tabular-nums ${owed > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-[#172033] dark:text-slate-200'}`}>
+                            {owed > 0 ? formatMoney(owed, currency) : '—'}
+                          </span>
+                          {oldest > 0 && (
+                            <span className="block text-[10px] text-amber-700 dark:text-amber-400 font-mono">
+                              {oldest}d old
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <span className="text-slate-500 dark:text-slate-400 block">Pts / Wallet</span>
+                          <span className="font-mono font-semibold tabular-nums text-[#172033] dark:text-slate-200">
+                            {c.loyaltyPoints || 0} pts
+                          </span>
+                          {storeCredit > 0 && (
+                            <span className="block text-[10px] text-emerald-700 dark:text-emerald-400 font-mono">
+                              {formatMoney(storeCredit, currency)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-right">
+                          <span className="text-slate-500 dark:text-slate-400 block">Lifetime</span>
+                          <span className="font-mono font-semibold tabular-nums text-[#172033] dark:text-white">
+                            {formatMoney(c.totalPurchasesMinor, currency)}
+                          </span>
+                          <span className="block text-[10px] text-slate-500 dark:text-slate-400">
+                            {c.transactionCount} orders
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Desktop & Landscape Tablet Table (md+) */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <tr>
@@ -419,7 +994,7 @@ export default function CustomersPage() {
                         <EmptyState
                           icon={<UserCheck className="w-5 h-5" />}
                           title="No customers found"
-                          description="Register a customer profile or refine your directory search."
+                          description="Register a customer profile or refine your active filters."
                         />
                       </td>
                     </tr>
@@ -429,6 +1004,7 @@ export default function CustomersPage() {
                       const owed = c.creditBalanceMinor || 0;
                       const storeCredit = c.storeCreditMinor || 0;
                       const points = c.loyaltyPoints || 0;
+                      const arRow = arByCustomerId.get(c.customerId);
                       return (
                         <tr
                           key={c.customerId}
@@ -438,13 +1014,14 @@ export default function CustomersPage() {
                           className="cursor-pointer transition-colors"
                         >
                           <td className="py-2.5 px-4">
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               <p className="text-xs font-semibold text-[#172033] dark:text-white">
                                 {c.fullName}
                               </p>
                               {c.priceTier === 'wholesale' && (
                                 <StatusBadge tone="teal">Wholesale</StatusBadge>
                               )}
+                              {renderUtilizationBadge(c)}
                             </div>
                             <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
                               {c.priceTier === 'wholesale' ? 'Wholesale Tier' : 'Retail Tier'} ·{' '}
@@ -480,9 +1057,9 @@ export default function CustomersPage() {
                                 <span className="font-semibold text-rose-700 dark:text-rose-400">
                                   {formatMoney(owed, currency)}
                                 </span>
-                                {arByCustomerId.get(c.customerId) && (
+                                {arRow && (
                                   <p className="text-[10px] text-amber-700 dark:text-amber-400">
-                                    Oldest {arByCustomerId.get(c.customerId)!.buckets.oldestDays}d
+                                    Oldest {arRow.buckets.oldestDays}d
                                   </p>
                                 )}
                               </div>
@@ -527,30 +1104,33 @@ export default function CustomersPage() {
           </div>
         </div>
 
-        {/* Purchase History & Credit Panel */}
+        {/* Purchase History, Statement & Credit Panel */}
         {selectedCustomer && (
           <div className="lg:col-span-5">
-            <div className="api-glass-card p-4 sm:p-5 sticky top-20 space-y-4">
-              <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-                <div>
-                  <h3 className="text-base font-bold text-[#172033] dark:text-white">
-                    {selectedCustomer.fullName}
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
+            <div className="api-glass-card p-4 sm:p-5 lg:sticky lg:top-20 space-y-4">
+              <div className="flex items-start justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h3 className="text-base font-bold text-[#172033] dark:text-white truncate">
+                      {selectedCustomer.fullName}
+                    </h3>
+                    {renderUtilizationBadge(selectedCustomer)}
+                  </div>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5 break-words">
                     {selectedCustomer.priceTier === 'wholesale' ? 'Wholesale Tier' : 'Retail Tier'} ·{' '}
                     {selectedCustomer.phone || 'No phone'} · {selectedCustomer.email || 'No email'}
                   </p>
                   {selectedCustomer.address && (
                     <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 flex items-center gap-1">
-                      <MapPin className="w-3 h-3 text-rose-500 dark:text-rose-400" />{' '}
-                      {selectedCustomer.address}
+                      <MapPin className="w-3 h-3 text-rose-500 dark:text-rose-400 shrink-0" />{' '}
+                      <span className="truncate">{selectedCustomer.address}</span>
                     </p>
                   )}
                 </div>
                 <button
                   type="button"
                   onClick={() => setSelectedCustomerId(null)}
-                  className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                  className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
                 >
                   Close
                 </button>
@@ -597,48 +1177,99 @@ export default function CustomersPage() {
                 </div>
               </div>
 
-              {canCollectPayment && (selectedCustomer.creditBalanceMinor || 0) > 0 && (
+              {(selectedCustomer.creditBalanceMinor || 0) > 0 && (
                 <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => openCollectModal(selectedCustomer)}
-                    className="flex-1 inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs whitespace-nowrap cursor-pointer transition-colors"
-                  >
-                    <CreditCard className="w-3.5 h-3.5" />
-                    Collect Credit Payment
-                  </button>
+                  {canCollectPayment && (
+                    <button
+                      type="button"
+                      onClick={() => openCollectModal(selectedCustomer)}
+                      className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs whitespace-nowrap cursor-pointer transition-colors"
+                    >
+                      <CreditCard className="w-3.5 h-3.5" />
+                      Collect Payment
+                    </button>
+                  )}
                   {sanitizeWhatsAppPhone(selectedCustomer.phone) && (
                     <a
                       href={buildWhatsAppUrl(
                         sanitizeWhatsAppPhone(selectedCustomer.phone),
-                        `Hello ${selectedCustomer.fullName}, friendly reminder from ${organization?.businessName || 'SkymaxPOS'} regarding your outstanding credit balance of ${formatMoney(selectedCustomer.creditBalanceMinor || 0, currency)}. Thank you.`
+                        buildReminderText(selectedCustomer)
                       )}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-[#16A34A] dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-100 whitespace-nowrap transition-colors"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
-                      WhatsApp Remind
+                      WhatsApp
                     </a>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyReminder(selectedCustomer)}
+                    className="api-pill-btn px-3 py-2 text-xs font-semibold cursor-pointer"
+                    title="Copy payment reminder text for SMS or email"
+                  >
+                    {copiedReminderId === selectedCustomer.customerId ? (
+                      <Check className="w-3.5 h-3.5 text-emerald-600" />
+                    ) : (
+                      <Copy className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                    )}
+                    {copiedReminderId === selectedCustomer.customerId ? 'Copied' : 'Copy'}
+                  </button>
                 </div>
               )}
 
+              {/* Statement Controls */}
+              <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                <select
+                  aria-label="Statement period"
+                  value={statementRange}
+                  onChange={(e) => setStatementRange(e.target.value as StatementRangePreset)}
+                  className="px-2.5 py-1.5 text-[11px] font-semibold bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                >
+                  <option value="last30">Last 30 Days</option>
+                  <option value="last90">Last 90 Days</option>
+                  <option value="thisYear">This Year</option>
+                  <option value="allTime">All Time</option>
+                </select>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleExportStatementPdf(selectedCustomer)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-semibold cursor-pointer whitespace-nowrap"
+                  >
+                    <FileText className="w-3 h-3" />
+                    Statement PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleExportStatementCsv(selectedCustomer)}
+                    className="api-pill-btn px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
+                  >
+                    <Download className="w-3 h-3 text-[#0D9488] dark:text-teal-400" />
+                    CSV
+                  </button>
+                </div>
+              </div>
+
               <div>
-                <h4 className="text-xs font-bold text-[#172033] dark:text-white mb-2">
-                  Purchase History
+                <h4 className="text-xs font-bold text-[#172033] dark:text-white mb-2 flex items-center justify-between">
+                  <span>Purchase History</span>
+                  <span className="text-[11px] font-mono font-normal text-slate-500 dark:text-slate-400">
+                    {customerHistory.length} in period
+                  </span>
                 </h4>
                 <div className="max-h-56 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800">
                   {customerHistory.length === 0 ? (
                     <div className="py-6 text-center text-xs text-slate-600 dark:text-slate-300">
                       <ReceiptText className="w-5 h-5 mx-auto text-[#2563EB] dark:text-blue-400 mb-1" />
-                      No sales linked to this customer yet.
+                      No sales in {STATEMENT_RANGE_LABELS[statementRange].toLowerCase()}.
                     </div>
                   ) : (
                     customerHistory.map((sale) => (
                       <div key={sale.saleId} className="py-2 flex items-center justify-between gap-2">
-                        <div>
-                          <p className="text-xs font-mono font-semibold text-[#172033] dark:text-white">
+                        <div className="min-w-0">
+                          <p className="text-xs font-mono font-semibold text-[#172033] dark:text-white truncate">
                             {sale.transactionNumber}
                           </p>
                           <p className="text-[11px] text-slate-600 dark:text-slate-300">
@@ -651,7 +1282,7 @@ export default function CustomersPage() {
                             )}
                           </p>
                         </div>
-                        <div className="text-right">
+                        <div className="text-right shrink-0">
                           <p className="text-xs font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
                             {formatMoney(sale.totalMinor, currency)}
                           </p>
@@ -667,8 +1298,11 @@ export default function CustomersPage() {
 
               {selectedCreditPayments.length > 0 && (
                 <div className="pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-                  <h4 className="text-xs font-bold text-[#172033] dark:text-white mb-2">
-                    Credit Repayments
+                  <h4 className="text-xs font-bold text-[#172033] dark:text-white mb-2 flex items-center justify-between">
+                    <span>Credit Repayments</span>
+                    <span className="text-[11px] font-mono font-normal text-slate-500 dark:text-slate-400">
+                      {selectedCreditPayments.length} payment(s)
+                    </span>
                   </h4>
                   <div className="max-h-40 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800">
                     {selectedCreditPayments.map((p) => (
@@ -676,8 +1310,8 @@ export default function CustomersPage() {
                         key={p.creditPaymentId}
                         className="py-2 flex items-center justify-between gap-2 text-xs"
                       >
-                        <div>
-                          <p className="font-semibold text-[#172033] dark:text-slate-200 capitalize">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-[#172033] dark:text-slate-200 capitalize truncate">
                             {p.paymentMethod.replace('_', ' ')}
                             {p.reference ? ` · ${p.reference}` : ''}
                           </p>
@@ -685,7 +1319,7 @@ export default function CustomersPage() {
                             {formatDateTime(p.createdAt)}
                           </p>
                         </div>
-                        <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
                           +{formatMoney(p.amountMinor, currency)}
                         </span>
                       </div>
@@ -700,8 +1334,8 @@ export default function CustomersPage() {
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+          <div className="api-glass-card rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <div className="flex items-center gap-2.5">
                 <span className="api-medallion w-8 h-8 shrink-0">
@@ -732,7 +1366,7 @@ export default function CustomersPage() {
                   className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Phone Number
@@ -756,7 +1390,7 @@ export default function CustomersPage() {
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                     Pricing Tier{' '}
@@ -830,24 +1464,24 @@ export default function CustomersPage() {
 
       {/* Collect Credit Payment Modal */}
       {paymentModalOpen && selectedCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
           <form
             onSubmit={(e) => void handleCollectCreditPayment(e)}
-            className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+            className="api-glass-card rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
                 <span className="api-medallion w-8 h-8 shrink-0">
                   <CreditCard className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                  Collect Credit Payment · {selectedCustomer.fullName}
+                <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
+                  Collect Credit · {selectedCustomer.fullName}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setPaymentModalOpen(false)}
-                className="p-1.5 rounded-xl text-slate-500 hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 rounded-xl text-slate-500 hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -860,7 +1494,7 @@ export default function CustomersPage() {
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Amount ({currency}) *
@@ -898,7 +1532,7 @@ export default function CustomersPage() {
               </p>
             )}
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
                   Reference (Optional)

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -166,6 +166,7 @@ export default function TransfersPage() {
   // Active tab & filters
   const [activeTab, setActiveTab] = useState<TransfersViewTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredSearchQuery = useDeferredValue(searchQuery);
   const [branchFilter, setBranchFilter] = useState('all');
   const [locationFilter, setLocationFilter] = useState('all');
   const [directionFilter, setDirectionFilter] = useState<TransferDirectionFilter>('all');
@@ -526,7 +527,7 @@ export default function TransfersPage() {
       branches,
       locations: inventoryLocations,
     });
-    const q = searchQuery.trim().toLowerCase();
+    const q = deferredSearchQuery.trim().toLowerCase();
     return rows.filter((row) => {
       if (
         locationFilter !== 'all' &&
@@ -541,7 +542,7 @@ export default function TransfersPage() {
       }
       return true;
     });
-  }, [stockTransfers, transferItemsByTransferId, branches, inventoryLocations, locationFilter, searchQuery]);
+  }, [stockTransfers, transferItemsByTransferId, branches, inventoryLocations, locationFilter, deferredSearchQuery]);
 
   const discrepancyTransfers = useMemo(() => {
     return stockTransfers.filter((trf) => {
@@ -570,7 +571,7 @@ export default function TransfersPage() {
       statusFilter,
       branchFilter,
       direction: directionFilter,
-      searchQuery,
+      searchQuery: deferredSearchQuery,
     });
 
     return base.filter((trf) => {
@@ -602,14 +603,14 @@ export default function TransfersPage() {
     statusFilter,
     branchFilter,
     directionFilter,
-    searchQuery,
+    deferredSearchQuery,
     activeTab,
     locationFilter,
   ]);
 
   useEffect(() => {
     setPage(1);
-  }, [searchQuery, branchFilter, locationFilter, directionFilter, statusFilter, activeTab]);
+  }, [deferredSearchQuery, branchFilter, locationFilter, directionFilter, statusFilter, activeTab]);
 
   const paginatedTransfers = useMemo(() => {
     const start = (page - 1) * pageSize;

@@ -294,8 +294,10 @@ export function PosTerminalPage() {
 
   // Barcode utility states
   const barcodeInputRef = useRef<HTMLInputElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const cartRef = useRef<CartLine[]>(cart);
   cartRef.current = cart;
+  const [confirmClearCart, setConfirmClearCart] = useState(false);
   const [showCameraScanner, setShowCameraScanner] = useState(false);
   const [showScannerConfig, setShowScannerConfig] = useState(false);
   const [scannerConfig, setScannerConfig] = useState<ScannerInputConfig>(DEFAULT_SCANNER_CONFIG);
@@ -1174,8 +1176,15 @@ export function PosTerminalPage() {
     Boolean(receiptSale);
 
   const openPaymentModalRef = useRef<() => void>(() => {});
+  const confirmPaymentFromShortcutRef = useRef<() => void>(() => {});
 
-  // Global Hardware Keyboard-Wedge Scanner Listener + F2/F8/F9/Esc shortcuts
+  useEffect(() => {
+    if (!confirmClearCart) return;
+    const t = window.setTimeout(() => setConfirmClearCart(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmClearCart]);
+
+  // Global Hardware Keyboard-Wedge Scanner Listener + F2/F4/F8/F9/Ctrl+Enter/Esc shortcuts
   useEffect(() => {
     let buffer = '';
     let lastKeyAt = 0;
@@ -1191,8 +1200,23 @@ export function PosTerminalPage() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'F2') {
         e.preventDefault();
+        setMobileTab('catalog');
         barcodeInputRef.current?.focus();
         barcodeInputRef.current?.select();
+        return;
+      }
+
+      if (e.key === 'F4') {
+        e.preventDefault();
+        setMobileTab('catalog');
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && showPayment) {
+        e.preventDefault();
+        confirmPaymentFromShortcutRef.current();
         return;
       }
 
@@ -1299,6 +1323,7 @@ export function PosTerminalPage() {
   }, [
     wedgeEnabled,
     anyModalOpen,
+    showPayment,
     scannerConfig.interKeyDelayMs,
     scannerConfig.terminatorKey,
     scannerConfig.minScanLength,
@@ -2593,6 +2618,17 @@ export function PosTerminalPage() {
     }
   };
 
+  confirmPaymentFromShortcutRef.current = () => {
+    if (
+      processingSale ||
+      (!allowCreditSale && totalTenderedMinor < netPayableDueMinor) ||
+      (needsCreditOverride && !canBypassLimitsDirectly)
+    ) {
+      return;
+    }
+    void handleCompleteSale();
+  };
+
   const handleQuickCreateCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!organization || !activeBranchId || !newCustName.trim()) return;
@@ -2727,6 +2763,7 @@ export function PosTerminalPage() {
               )}
               <span className="text-[11px] text-[#64748B] dark:text-slate-400 hidden xl:inline">
                 <kbd className="px-1.5 py-0.5 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded text-[10px] font-mono font-semibold text-[#172033] dark:text-slate-200">F2</kbd> scan ·{' '}
+                <kbd className="px-1.5 py-0.5 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded text-[10px] font-mono font-semibold text-[#172033] dark:text-slate-200">F4</kbd> search ·{' '}
                 <kbd className="px-1.5 py-0.5 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded text-[10px] font-mono font-semibold text-[#172033] dark:text-slate-200">F8</kbd> hold ·{' '}
                 <kbd className="px-1.5 py-0.5 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded text-[10px] font-mono font-semibold text-[#172033] dark:text-slate-200">F9</kbd> pay
               </span>
@@ -2874,10 +2911,11 @@ export function PosTerminalPage() {
             <div className="lg:col-span-5 relative">
               <Search className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
+                ref={searchInputRef}
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search products by name, SKU, barcode..."
+                placeholder="Search products by name, SKU, barcode (F4)..."
                 className="w-full h-9 pl-9 pr-8 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
               />
               {search && (
@@ -3294,32 +3332,52 @@ export function PosTerminalPage() {
                 <PauseCircle className="w-3.5 h-3.5" />
                 Hold
               </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setCart([]);
-                  setOrderDiscountInput('0');
-                  setOrderNote('');
-                  setTableNumber('');
-                  setOrderType('dine_in');
-                  setLoyaltyPointsInput('0');
-                  setStoreCreditInput('0');
-                  setActiveQuotationId(null);
-                  setActiveQuotationNumber(null);
-                  setAppliedPromo(null);
-                  setPromoCodeInput('');
-                  setAppliedGiftCard(null);
-                  setGiftCardInput('');
-                  setAllowCreditSale(false);
-                  setDiscountOverrideGranted(false);
-                  setWholesaleOverrideGranted(false);
-                  setCreditOverrideGranted(false);
-                  setOverrideApprovedBy('');
-                }}
-                className="text-xs font-medium text-red-300 hover:text-red-200 whitespace-nowrap"
-              >
-                Clear
-              </button>
+              {confirmClearCart ? (
+                <div className="inline-flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmClearCart(false);
+                      setCart([]);
+                      setOrderDiscountInput('0');
+                      setOrderNote('');
+                      setTableNumber('');
+                      setOrderType('dine_in');
+                      setLoyaltyPointsInput('0');
+                      setStoreCreditInput('0');
+                      setActiveQuotationId(null);
+                      setActiveQuotationNumber(null);
+                      setAppliedPromo(null);
+                      setPromoCodeInput('');
+                      setAppliedGiftCard(null);
+                      setGiftCardInput('');
+                      setAllowCreditSale(false);
+                      setDiscountOverrideGranted(false);
+                      setWholesaleOverrideGranted(false);
+                      setCreditOverrideGranted(false);
+                      setOverrideApprovedBy('');
+                    }}
+                    className="px-2 py-0.5 rounded bg-[#DC2626] hover:bg-red-700 text-white text-[11px] font-semibold whitespace-nowrap"
+                  >
+                    Confirm Clear
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearCart(false)}
+                    className="text-[11px] font-medium text-slate-300 hover:text-white whitespace-nowrap"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmClearCart(true)}
+                  className="text-xs font-medium text-red-300 hover:text-red-200 whitespace-nowrap"
+                >
+                  Clear
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -4119,7 +4177,7 @@ export function PosTerminalPage() {
               </div>
 
               {splitPayments.map((sp, idx) => (
-                <div key={idx} className="grid grid-cols-12 gap-2 items-center">
+                <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center p-2 sm:p-0 rounded-lg bg-[#F8FAFC] sm:bg-transparent dark:bg-slate-900/50 sm:dark:bg-transparent border border-[#E2E8F0] sm:border-0 dark:border-slate-800">
                   <select
                     value={sp.method}
                     onChange={(e) => {
@@ -4129,7 +4187,7 @@ export function PosTerminalPage() {
                         prev.map((row, i) => (i === idx ? { ...row, method: val } : row))
                       );
                     }}
-                    className="col-span-4 px-2.5 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="sm:col-span-4 w-full px-2.5 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     {supportedMethods.map((m) => (
                       <option key={m} value={m}>
@@ -4137,48 +4195,51 @@ export function PosTerminalPage() {
                       </option>
                     ))}
                   </select>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={sp.amountStr}
-                    onFocus={() => setActiveSplitIdx(idx)}
-                    onChange={(e) =>
-                      setSplitPayments((prev) =>
-                        prev.map((row, i) =>
-                          i === idx ? { ...row, amountStr: e.target.value } : row
+                  <div className="grid grid-cols-12 sm:contents gap-2">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      value={sp.amountStr}
+                      onFocus={() => setActiveSplitIdx(idx)}
+                      onChange={(e) =>
+                        setSplitPayments((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, amountStr: e.target.value } : row
+                          )
                         )
-                      )
-                    }
-                    placeholder="Amount"
-                    className="col-span-4 px-2.5 py-2 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-lg focus:outline-none focus:border-[#2563EB]"
-                  />
-                  <input
-                    type="text"
-                    value={sp.reference}
-                    onFocus={() => setActiveSplitIdx(idx)}
-                    onChange={(e) =>
-                      setSplitPayments((prev) =>
-                        prev.map((row, i) =>
-                          i === idx ? { ...row, reference: e.target.value } : row
+                      }
+                      placeholder="Amount"
+                      className="col-span-6 sm:col-span-4 px-2.5 py-2 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-lg focus:outline-none focus:border-[#2563EB]"
+                    />
+                    <input
+                      type="text"
+                      value={sp.reference}
+                      onFocus={() => setActiveSplitIdx(idx)}
+                      onChange={(e) =>
+                        setSplitPayments((prev) =>
+                          prev.map((row, i) =>
+                            i === idx ? { ...row, reference: e.target.value } : row
+                          )
                         )
-                      )
-                    }
-                    placeholder="Ref / Txn ID"
-                    className="col-span-3 px-2.5 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-lg focus:outline-none focus:border-[#2563EB]"
-                  />
-                  {splitPayments.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSplitPayments((prev) => prev.filter((_, i) => i !== idx));
-                        setActiveSplitIdx(0);
-                      }}
-                      className="col-span-1 text-[#64748B] hover:text-[#DC2626] flex justify-center"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  )}
+                      }
+                      placeholder="Ref / Txn ID"
+                      className={`${splitPayments.length > 1 ? 'col-span-5' : 'col-span-6'} sm:col-span-3 px-2.5 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-lg focus:outline-none focus:border-[#2563EB]`}
+                    />
+                    {splitPayments.length > 1 && (
+                      <button
+                        type="button"
+                        aria-label="Remove payment split"
+                        onClick={() => {
+                          setSplitPayments((prev) => prev.filter((_, i) => i !== idx));
+                          setActiveSplitIdx(0);
+                        }}
+                        className="col-span-1 text-[#64748B] hover:text-[#DC2626] flex items-center justify-center"
+                      >
+                        <X className="w-4 h-4" />
+                      </button>
+                    )}
+                  </div>
                 </div>
               ))}
             </div>
@@ -4310,7 +4371,12 @@ export function PosTerminalPage() {
                 className="inline-flex items-center gap-2 px-5 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold disabled:opacity-50 transition-colors shadow-xs"
               >
                 <CheckCircle2 className="w-4 h-4" />
-                {processingSale ? 'Completing Sale...' : 'Confirm & Print Receipt'}
+                <span>{processingSale ? 'Completing Sale...' : 'Confirm & Print Receipt'}</span>
+                {!processingSale && (
+                  <kbd className="hidden sm:inline px-1.5 py-0.5 rounded bg-white/15 border border-white/25 text-[10px] font-mono leading-none">
+                    Ctrl+↵
+                  </kbd>
+                )}
               </button>
             </div>
           </div>

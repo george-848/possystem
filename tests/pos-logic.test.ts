@@ -180,8 +180,9 @@ async function runTests() {
     'exempt'
   );
 
-  // 4. RBAC preset verification & 76 permissions
-  assert.equal(ALL_PERMISSION_IDS.length, 76);
+  // 4. RBAC preset verification & 85 unique permissions
+  assert.equal(ALL_PERMISSION_IDS.length, 85);
+  assert.equal(new Set(ALL_PERMISSION_IDS).size, ALL_PERMISSION_IDS.length);
   const superAdminPreset = DEFAULT_ROLE_PRESETS.find((r) => r.roleId === 'role_super_admin')!;
   const branchAdminPreset = DEFAULT_ROLE_PRESETS.find((r) => r.roleId === 'role_branch_admin')!;
   const supervisorPreset = DEFAULT_ROLE_PRESETS.find((r) => r.roleId === 'role_supervisor')!;

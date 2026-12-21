@@ -279,33 +279,46 @@ export function LoginPage() {
     }
   };
 
+  const otpVerifyingRef = useRef(false);
+
+  const verifyOtpCode = useCallback(
+    async (rawCode: string) => {
+      const cleanCode = rawCode.trim();
+      if (cleanCode.length !== 6) {
+        notify('error', 'Invalid Code', 'Enter the 6-digit code from your email.');
+        return;
+      }
+      if (otpVerifyingRef.current) return;
+      otpVerifyingRef.current = true;
+      setOtpVerifying(true);
+      setOtpStatusError('');
+      try {
+        await verifyGoogleOtp(cleanCode);
+        notify(
+          'success',
+          authProvider === 'password' ? 'Account Verified' : 'Device Verified',
+          authProvider === 'password'
+            ? 'Email verification complete. This device will be remembered for 3 days.'
+            : 'Google authentication verified. This device will be remembered for 3 days.'
+        );
+      } catch (err) {
+        const message = formatAuthErrorMessage(
+          err,
+          'Unable to verify verification code.'
+        );
+        setOtpStatusError(message);
+        notify('error', 'Verification Failed', message);
+      } finally {
+        otpVerifyingRef.current = false;
+        setOtpVerifying(false);
+      }
+    },
+    [authProvider, notify, verifyGoogleOtp]
+  );
+
   const handleVerifyGoogleOtp = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (otpCode.trim().length !== 6) {
-      notify('error', 'Invalid Code', 'Enter the 6-digit code from your email.');
-      return;
-    }
-    setOtpVerifying(true);
-    setOtpStatusError('');
-    try {
-      await verifyGoogleOtp(otpCode);
-      notify(
-        'success',
-        authProvider === 'password' ? 'Account Verified' : 'Device Verified',
-        authProvider === 'password'
-          ? 'Email verification complete. This device will be remembered for 3 days.'
-          : 'Google authentication verified. This device will be remembered for 3 days.'
-      );
-    } catch (err) {
-      const message = formatAuthErrorMessage(
-        err,
-        'Unable to verify verification code.'
-      );
-      setOtpStatusError(message);
-      notify('error', 'Verification Failed', message);
-    } finally {
-      setOtpVerifying(false);
-    }
+    await verifyOtpCode(otpCode);
   };
 
   const selectAuthMode = (mode: 'signin' | 'signup') => {
@@ -529,6 +542,9 @@ export function LoginPage() {
                       onChange={(val) => {
                         setOtpCode(val);
                         if (otpStatusError) setOtpStatusError('');
+                      }}
+                      onComplete={(completedCode) => {
+                        void verifyOtpCode(completedCode);
                       }}
                       autoFocus
                       disabled={otpVerifying}

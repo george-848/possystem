@@ -25,6 +25,10 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
+import {
+  OFFLINE_QUEUE_MANAGER_OPEN_EVENT,
+  OfflineQueueModal,
+} from './OfflineQueueModal';
 import { OfflineConnectivityBadge } from './OfflineStatusIndicator';
 import { OfflineSyncBanner, PWAInstallButton } from './PWAControls';
 import { WorkspaceBackdrop } from './WorkspaceBackdrop';
@@ -113,6 +117,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [queueModalOpen, setQueueModalOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const deferredSearchTerm = useDeferredValue(searchTerm);
   const [searchFocused, setSearchFocused] = useState(false);
@@ -176,6 +181,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     };
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
+  useEffect(() => {
+    const handleOpenQueue = () => setQueueModalOpen(true);
+    window.addEventListener(OFFLINE_QUEUE_MANAGER_OPEN_EVENT, handleOpenQueue);
+    return () => window.removeEventListener(OFFLINE_QUEUE_MANAGER_OPEN_EVENT, handleOpenQueue);
   }, []);
 
   const handleSyncOfflineQueue = useCallback(async () => {
@@ -786,6 +797,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 ? 'Syncing queued receipts...'
                 : `${queuedOfflineCount} queued checkout(s) awaiting sync`}
             </p>
+            {localQueuedCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setQueueModalOpen(true);
+                }}
+                className="w-full mt-1 py-1 px-2.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/35 text-amber-100 text-[11px] font-semibold transition-colors cursor-pointer"
+              >
+                Manage &amp; Backup Queue →
+              </button>
+            )}
           </div>
         )}
       </nav>
@@ -872,7 +895,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Main Content Shell (over faint shadowed transparent background scene) */}
         <div className="flex-1 flex flex-col min-w-0 relative overflow-x-clip">
           <WorkspaceBackdrop />
-          <header className="no-print sticky top-0 z-30 api-glass-header h-16 px-4 lg:px-6 flex items-center justify-between gap-3">
+          <header className="no-print sticky top-0 z-30 api-glass-header h-16 px-2.5 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-3">
             {/* Left: Sidebar Toggle + Breadcrumb & Page Title + Date */}
             <div className="flex items-center gap-3 min-w-0">
               <button
@@ -1001,15 +1024,27 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
               {/* Quick POS Launch Button */}
               {hasPermission('sales.create') && !location.pathname.startsWith('/pos') && (
-                <NavLink
-                  to="/pos"
-                  onMouseEnter={() => prefetchRouteModule('/pos')}
-                  onFocus={() => prefetchRouteModule('/pos')}
-                  className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
-                >
-                  <ShoppingCart className="w-3.5 h-3.5 enterprise-swing" />
-                  <span>Open POS</span>
-                </NavLink>
+                <>
+                  <NavLink
+                    to="/pos"
+                    onMouseEnter={() => prefetchRouteModule('/pos')}
+                    onFocus={() => prefetchRouteModule('/pos')}
+                    className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+                  >
+                    <ShoppingCart className="w-3.5 h-3.5 enterprise-swing" />
+                    <span>Open POS</span>
+                  </NavLink>
+                  <NavLink
+                    to="/pos"
+                    aria-label="Open POS Terminal"
+                    title="Open POS Terminal"
+                    onMouseEnter={() => prefetchRouteModule('/pos')}
+                    onFocus={() => prefetchRouteModule('/pos')}
+                    className="inline-flex xl:hidden items-center justify-center p-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-xs transition-colors"
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                  </NavLink>
+                </>
               )}
 
               {/* Global Offline Connectivity & Pending Queue Badge */}
@@ -1048,7 +1083,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 onClick={() => setHelpOpen(true)}
                 aria-label="Help & POS Shortcuts"
                 title="Help & Keyboard Shortcuts"
-                className="group p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-sky-600 dark:text-sky-400 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                className="hidden sm:inline-flex group p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-sky-600 dark:text-sky-400 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
               >
                 <HelpCircle className="w-4 h-4 enterprise-swing" />
               </button>
@@ -1341,6 +1376,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       </kbd>
                     </div>
                     <div className="flex items-center justify-between py-1 border-b border-[#E2E8F0] dark:border-slate-800">
+                      <span>Focus Product Search</span>
+                      <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
+                        F4
+                      </kbd>
+                    </div>
+                    <div className="flex items-center justify-between py-1 border-b border-[#E2E8F0] dark:border-slate-800">
                       <span>Hold / Park Active Cart</span>
                       <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
                         F8
@@ -1350,6 +1391,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       <span>Proceed to Payment Modal</span>
                       <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
                         F9
+                      </kbd>
+                    </div>
+                    <div className="flex items-center justify-between py-1 border-b border-[#E2E8F0] dark:border-slate-800">
+                      <span>Confirm &amp; Print (in Payment Modal)</span>
+                      <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
+                        Ctrl+↵
                       </kbd>
                     </div>
                     <div className="flex items-center justify-between py-1">
@@ -1392,6 +1439,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           </div>
           )}
         </AnimatePresence>
+
+        <OfflineQueueModal
+          open={queueModalOpen}
+          onClose={() => setQueueModalOpen(false)}
+          organizationId={activeOrgId}
+          organizationName={organization?.businessName}
+          settingId={systemSettings?.settingId}
+          currencySymbol={organization?.currencySymbol || 'GH₵'}
+          isOnline={isOnline}
+          branches={authorizedBranches}
+          onNotify={notify}
+        />
       </div>
     </MotionConfig>
   );

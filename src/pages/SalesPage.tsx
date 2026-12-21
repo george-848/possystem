@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Banknote, CheckCircle2, Printer, ReceiptText, Search, TrendingUp } from 'lucide-react';
+import { Banknote, CheckCircle2, Printer, ReceiptText, Search, TrendingUp, X } from 'lucide-react';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
 import { OfflineConnectivityBadge, ShiftSyncVisibilityPanel } from '../components/OfflineStatusIndicator';
 import { ReceiptModal } from '../components/ReceiptModal';
@@ -14,10 +14,66 @@ import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
-import { formatDateTime, formatMoney } from '../lib/money';
+import { formatDateTime, formatMoney, timestampToDate } from '../lib/money';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import { fetchSaleItems } from '../services/posService';
-import type { Sale, SaleItem } from '../types/pos';
+import type { PaymentMethod, Sale, SaleItem } from '../types/pos';
+
+type SalesDatePreset = 'allTime' | 'today' | 'last7' | 'last30' | 'thisYear' | 'custom';
+type SalesStatusFilter = 'all' | 'completed' | 'credit_partial' | 'refunded' | 'cancelled';
+type SalesSortOption = 'newest' | 'oldest' | 'highest_total' | 'lowest_total';
+
+const DATE_PRESET_LABELS: Record<SalesDatePreset, string> = {
+  allTime: 'All Time',
+  today: 'Today',
+  last7: 'Last 7 Days',
+  last30: 'Last 30 Days',
+  thisYear: 'This Year',
+  custom: 'Custom Range',
+};
+
+function matchesDatePreset(
+  ts: unknown,
+  preset: SalesDatePreset,
+  customStart: string,
+  customEnd: string
+): boolean {
+  if (preset === 'allTime') return true;
+  const date = timestampToDate(ts);
+  const ms = date.getTime();
+  if (!Number.isFinite(ms) || ms <= 0) return false;
+
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+  if (preset === 'today') return ms >= startOfToday.getTime() && ms <= endOfToday.getTime();
+  if (preset === 'last7') {
+    const start = new Date(startOfToday);
+    start.setDate(start.getDate() - 6);
+    return ms >= start.getTime() && ms <= endOfToday.getTime();
+  }
+  if (preset === 'last30') {
+    const start = new Date(startOfToday);
+    start.setDate(start.getDate() - 29);
+    return ms >= start.getTime() && ms <= endOfToday.getTime();
+  }
+  if (preset === 'thisYear') {
+    const start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+    return ms >= start.getTime() && ms <= endOfToday.getTime();
+  }
+  const startMs = customStart ? new Date(`${customStart}T00:00:00`).getTime() : 0;
+  const endMs = customEnd ? new Date(`${customEnd}T23:59:59.999`).getTime() : Number.POSITIVE_INFINITY;
+  return ms >= startMs && ms <= endMs;
+}
+
+function isCreditOrPartialSale(s: Sale): boolean {
+  return (s.creditBalanceMinor || 0) > 0 || s.paymentStatus === 'partial' || s.paymentStatus === 'credit';
+}
+
+function isRefundedSale(s: Sale): boolean {
+  return s.saleStatus === 'refunded' || s.saleStatus === 'partially_refunded';
+}
 
 export function SalesPage() {
   const {
@@ -71,6 +127,13 @@ export function SalesPage() {
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [branchFilter, setBranchFilter] = useState('active');
+  const [datePreset, setDatePreset] = useState<SalesDatePreset>('allTime');
+  const [customStart, setCustomStart] = useState('');
+  const [customEnd, setCustomEnd] = useState('');
+  const [statusFilter, setStatusFilter] = useState<SalesStatusFilter>('all');
+  const [paymentFilter, setPaymentFilter] = useState<'all' | PaymentMethod>('all');
+  const [sortBy, setSortBy] = useState<SalesSortOption>('newest');
+
   const [page, setPage] = useState(1);
   const pageSize = 25;
   const [selectedSaleId, setSelectedSaleId] = useState<string | null>(null);
@@ -84,13 +147,16 @@ export function SalesPage() {
     [branches]
   );
 
-  const filteredSales = useMemo(() => {
+  // Branch + date + payment + search scoped sales (before status chip filtering, so chip counts stay accurate)
+  const baseScopedSales = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     return sales.filter((s) => {
       if (!isSuperAdmin && s.branchId !== activeBranchId) return false;
       if (isSuperAdmin && branchFilter === 'active' && s.branchId !== activeBranchId) return false;
       if (isSuperAdmin && branchFilter !== 'all' && branchFilter !== 'active' && s.branchId !== branchFilter)
         return false;
+      if (paymentFilter !== 'all' && s.paymentMethod !== paymentFilter) return false;
+      if (!matchesDatePreset(s.createdAt, datePreset, customStart, customEnd)) return false;
       if (!q) return true;
       return (
         s.transactionNumber.toLowerCase().includes(q) ||
@@ -98,11 +164,62 @@ export function SalesPage() {
         (s.customerName && s.customerName.toLowerCase().includes(q))
       );
     });
-  }, [sales, isSuperAdmin, activeBranchId, branchFilter, deferredSearch]);
+  }, [
+    sales,
+    isSuperAdmin,
+    activeBranchId,
+    branchFilter,
+    paymentFilter,
+    datePreset,
+    customStart,
+    customEnd,
+    deferredSearch,
+  ]);
+
+  const statusCounts = useMemo(() => {
+    let completed = 0;
+    let creditPartial = 0;
+    let refunded = 0;
+    let cancelled = 0;
+    for (const s of baseScopedSales) {
+      if (s.saleStatus === 'completed') completed += 1;
+      if (isCreditOrPartialSale(s)) creditPartial += 1;
+      if (isRefundedSale(s)) refunded += 1;
+      if (s.saleStatus === 'cancelled') cancelled += 1;
+    }
+    return {
+      all: baseScopedSales.length,
+      completed,
+      credit_partial: creditPartial,
+      refunded,
+      cancelled,
+    };
+  }, [baseScopedSales]);
+
+  const filteredSales = useMemo(() => {
+    const list = baseScopedSales.filter((s) => {
+      if (statusFilter === 'completed' && s.saleStatus !== 'completed') return false;
+      if (statusFilter === 'credit_partial' && !isCreditOrPartialSale(s)) return false;
+      if (statusFilter === 'refunded' && !isRefundedSale(s)) return false;
+      if (statusFilter === 'cancelled' && s.saleStatus !== 'cancelled') return false;
+      return true;
+    });
+
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+      if (sortBy === 'oldest') {
+        return timestampToDate(a.createdAt).getTime() - timestampToDate(b.createdAt).getTime();
+      }
+      if (sortBy === 'highest_total') return b.totalMinor - a.totalMinor;
+      if (sortBy === 'lowest_total') return a.totalMinor - b.totalMinor;
+      return timestampToDate(b.createdAt).getTime() - timestampToDate(a.createdAt).getTime();
+    });
+    return sorted;
+  }, [baseScopedSales, statusFilter, sortBy]);
 
   useEffect(() => {
     setPage(1);
-  }, [search, branchFilter, activeBranchId]);
+  }, [deferredSearch, branchFilter, activeBranchId, datePreset, customStart, customEnd, statusFilter, paymentFilter, sortBy]);
 
   const paginatedSales = useMemo(() => {
     const start = (page - 1) * pageSize;
@@ -112,11 +229,19 @@ export function SalesPage() {
   const salesKpis = useMemo(() => {
     const completed = filteredSales.filter((s) => s.saleStatus === 'completed');
     const revenueMinor = completed.reduce((sum, s) => sum + s.totalMinor, 0);
+    const pendingCreditMinor = filteredSales.reduce(
+      (sum, s) =>
+        s.saleStatus !== 'cancelled' && s.saleStatus !== 'refunded'
+          ? sum + Math.max(0, s.creditBalanceMinor || 0)
+          : sum,
+      0
+    );
     const avgBasketMinor = completed.length > 0 ? Math.round(revenueMinor / completed.length) : 0;
     return {
       totalReceipts: filteredSales.length,
       completedCount: completed.length,
       revenueMinor,
+      pendingCreditMinor,
       avgBasketMinor,
     };
   }, [filteredSales]);
@@ -141,6 +266,21 @@ export function SalesPage() {
       notify('error', 'Failed to load receipt', err instanceof Error ? err.message : 'Error');
     }
   };
+
+  const statusChips: Array<{ id: SalesStatusFilter; label: string; count: number }> = [
+    { id: 'all', label: 'All', count: statusCounts.all },
+    { id: 'completed', label: 'Completed', count: statusCounts.completed },
+    { id: 'credit_partial', label: 'Credit / Partial', count: statusCounts.credit_partial },
+    { id: 'refunded', label: 'Refunded', count: statusCounts.refunded },
+    { id: 'cancelled', label: 'Cancelled', count: statusCounts.cancelled },
+  ];
+
+  const hasActiveFilters =
+    search.trim() !== '' ||
+    datePreset !== 'allTime' ||
+    statusFilter !== 'all' ||
+    paymentFilter !== 'all' ||
+    sortBy !== 'newest';
 
   return (
     <div className="space-y-4">
@@ -189,7 +329,11 @@ export function SalesPage() {
           value={formatMoney(salesKpis.revenueMinor, sym)}
           icon={<Banknote className="w-4 h-4" />}
           iconTone="blue"
-          subtitle="Completed receipts total"
+          subtitle={
+            salesKpis.pendingCreditMinor > 0
+              ? `${formatMoney(salesKpis.pendingCreditMinor, sym)} pending credit`
+              : 'Completed receipts total'
+          }
         />
         <KpiCard
           title="Completed Transactions"
@@ -207,32 +351,158 @@ export function SalesPage() {
         />
       </div>
 
-      <div className="api-glass-card p-3 flex flex-wrap items-center gap-2.5">
-        <div className="relative flex-1 min-w-[220px]">
-          <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search receipt number, cashier, or customer..."
-            className="w-full pl-10 pr-4 py-2 text-xs rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
-          />
-        </div>
-        {isSuperAdmin && (
+      {/* Filters, Date Presets, Payment Method & Sorting */}
+      <div className="api-glass-card p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search receipt number, cashier, or customer..."
+              className="w-full pl-10 pr-8 py-2 text-xs rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
           <select
-            value={branchFilter}
-            onChange={(e) => setBranchFilter(e.target.value)}
-            className="px-3.5 py-2 text-xs font-semibold rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            value={datePreset}
+            onChange={(e) => setDatePreset(e.target.value as SalesDatePreset)}
+            aria-label="Filter by date range"
+            className="px-3 py-2 text-xs font-semibold rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
           >
-            <option value="active">Active Branch Only</option>
-            <option value="all">All Branches</option>
-            {branches.map((b) => (
-              <option key={b.branchId} value={b.branchId}>
-                {b.branchCode} — {b.branchName}
+            {(Object.keys(DATE_PRESET_LABELS) as SalesDatePreset[]).map((key) => (
+              <option key={key} value={key}>
+                {DATE_PRESET_LABELS[key]}
               </option>
             ))}
           </select>
+
+          <select
+            value={paymentFilter}
+            onChange={(e) => setPaymentFilter(e.target.value as 'all' | PaymentMethod)}
+            aria-label="Filter by payment method"
+            className="px-3 py-2 text-xs font-semibold rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+          >
+            <option value="all">All Payments</option>
+            <option value="cash">Cash</option>
+            <option value="mobile_money">Mobile Money</option>
+            <option value="card">Card</option>
+            <option value="bank_transfer">Bank Transfer</option>
+            <option value="split">Split</option>
+            <option value="credit">Credit</option>
+            <option value="store_credit">Store Credit</option>
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SalesSortOption)}
+            aria-label="Sort sales"
+            className="px-3 py-2 text-xs font-semibold rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+          >
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="highest_total">Highest Total</option>
+            <option value="lowest_total">Lowest Total</option>
+          </select>
+
+          {isSuperAdmin && (
+            <select
+              value={branchFilter}
+              onChange={(e) => setBranchFilter(e.target.value)}
+              className="px-3 py-2 text-xs font-semibold rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            >
+              <option value="active">Active Branch Only</option>
+              <option value="all">All Branches</option>
+              {branches.map((b) => (
+                <option key={b.branchId} value={b.branchId}>
+                  {b.branchCode} — {b.branchName}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {datePreset === 'custom' && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
+              From
+              <input
+                type="date"
+                value={customStart}
+                onChange={(e) => setCustomStart(e.target.value)}
+                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              />
+            </label>
+            <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
+              To
+              <input
+                type="date"
+                value={customEnd}
+                onChange={(e) => setCustomEnd(e.target.value)}
+                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              />
+            </label>
+          </div>
         )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {statusChips.map((chip) => {
+              const active = statusFilter === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setStatusFilter(chip.id)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
+                      : 'bg-[#F5F7FB] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700 hover:border-[#2563EB]/50'
+                  }`}
+                >
+                  <span>{chip.label}</span>
+                  <span
+                    className={`font-mono tabular-nums text-[10px] px-1 rounded ${
+                      active
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {chip.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setDatePreset('allTime');
+                setCustomStart('');
+                setCustomEnd('');
+                setStatusFilter('all');
+                setPaymentFilter('all');
+                setSortBy('newest');
+              }}
+              className="text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer"
+            >
+              Reset filters
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="api-glass-card overflow-hidden">
@@ -297,7 +567,12 @@ export function SalesPage() {
                     </StatusBadge>
                   </td>
                   <td className="px-4 py-2.5 text-right font-mono text-xs font-bold tabular-nums text-[#172033] dark:text-white">
-                    {formatMoney(s.totalMinor, sym)}
+                    <div>{formatMoney(s.totalMinor, sym)}</div>
+                    {(s.creditBalanceMinor || 0) > 0 && s.saleStatus !== 'cancelled' && s.saleStatus !== 'refunded' && (
+                      <div className="text-[10px] font-medium text-amber-700 dark:text-amber-400">
+                        Due {formatMoney(s.creditBalanceMinor || 0, sym)}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-2.5 text-right">
                     <div className="inline-flex items-center justify-end gap-1.5">
@@ -328,7 +603,7 @@ export function SalesPage() {
                     <EmptyState
                       icon={<ReceiptText className="w-5 h-5" />}
                       title="No sales records found"
-                      description="No completed or pending sales match the current search and branch filters."
+                      description="No completed or pending sales match the current search, date, status, or payment filters."
                     />
                   </td>
                 </tr>
