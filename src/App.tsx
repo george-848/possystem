@@ -20,8 +20,12 @@ import { ToastProvider } from './contexts/ToastContext';
 import { scheduleCoreRoutePrefetch } from './lib/routePrefetch';
 
 import { LoginPage } from './pages/LoginPage';
-import { DashboardPage } from './pages/DashboardPage';
-import { PosTerminalPage } from './pages/PosTerminalPage';
+const DashboardPage = lazy(() =>
+  import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
+);
+const PosTerminalPage = lazy(() =>
+  import('./pages/PosTerminalPage').then((m) => ({ default: m.PosTerminalPage }))
+);
 
 const ForgotPasswordPage = lazy(() =>
   import('./pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))

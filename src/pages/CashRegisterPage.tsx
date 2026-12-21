@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   CheckCircle2,
@@ -6,11 +6,13 @@ import {
   Coins,
   Edit3,
   EyeOff,
+  FileText,
   History,
   Lock,
   Plus,
   Printer,
   RotateCcw,
+  Search,
   ShieldCheck,
   Wallet,
   X,
@@ -32,7 +34,7 @@ import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
-import { formatDateTime, formatMoney, fromMinorUnits, getDateKey, toMinorUnits } from '../lib/money';
+import { formatDateTime, formatMoney, fromMinorUnits, getDateKey, timestampToDate, toMinorUnits } from '../lib/money';
 import { isSuperAdminOrAccountOwner } from '../lib/permissions';
 import { getShiftExpenseSummary } from '../lib/shiftExpenses';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
@@ -72,6 +74,52 @@ const DRAWER_EXPENSE_CATEGORIES = [
   'Rent & Facility',
   'Miscellaneous',
 ];
+
+type SessionStatusChip = 'all' | 'open' | 'closed' | 'approved' | 'variance';
+type SessionSortOption = 'newest' | 'oldest' | 'largest_variance' | 'highest_expected';
+type SessionDatePreset = 'allTime' | 'today' | 'last7' | 'last30' | 'thisYear' | 'custom';
+
+const SESSION_DATE_LABELS: Record<SessionDatePreset, string> = {
+  allTime: 'All Time',
+  today: 'Today',
+  last7: 'Last 7 Days',
+  last30: 'Last 30 Days',
+  thisYear: 'This Year',
+  custom: 'Custom Range',
+};
+
+function matchesSessionDatePreset(
+  ts: unknown,
+  preset: SessionDatePreset,
+  customStart: string,
+  customEnd: string
+): boolean {
+  if (preset === 'allTime') return true;
+  const ms = timestampToDate(ts).getTime();
+  if (!Number.isFinite(ms) || ms <= 0) return false;
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+  if (preset === 'today') return ms >= startOfToday.getTime() && ms <= endOfToday.getTime();
+  if (preset === 'last7') {
+    const start = new Date(startOfToday);
+    start.setDate(start.getDate() - 6);
+    return ms >= start.getTime() && ms <= endOfToday.getTime();
+  }
+  if (preset === 'last30') {
+    const start = new Date(startOfToday);
+    start.setDate(start.getDate() - 29);
+    return ms >= start.getTime() && ms <= endOfToday.getTime();
+  }
+  if (preset === 'thisYear') {
+    const start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+    return ms >= start.getTime() && ms <= endOfToday.getTime();
+  }
+  const startMs = customStart ? new Date(`${customStart}T00:00:00`).getTime() : 0;
+  const endMs = customEnd ? new Date(`${customEnd}T23:59:59.999`).getTime() : Number.POSITIVE_INFINITY;
+  return ms >= startMs && ms <= endMs;
+}
 
 export function CashRegisterPage() {
   const {
@@ -142,6 +190,14 @@ export function CashRegisterPage() {
   const [editOpeningStr, setEditOpeningStr] = useState('');
   const [reopenTarget, setReopenTarget] = useState<CashSession | null>(null);
   const [reopenReason, setReopenReason] = useState('');
+  const [sessionSearch, setSessionSearch] = useState('');
+  const deferredSessionSearch = useDeferredValue(sessionSearch);
+  const [sessionStatusFilter, setSessionStatusFilter] = useState<SessionStatusChip>('all');
+  const [sessionDatePreset, setSessionDatePreset] = useState<SessionDatePreset>('allTime');
+  const [sessionCustomStart, setSessionCustomStart] = useState('');
+  const [sessionCustomEnd, setSessionCustomEnd] = useState('');
+  const [sessionSortBy, setSessionSortBy] = useState<SessionSortOption>('newest');
+  const [selectedSessionDetailId, setSelectedSessionDetailId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const pageSize = 20;
 
@@ -200,11 +256,106 @@ export function CashRegisterPage() {
     [cashSessions, activeBranchId]
   );
 
+  const baseScopedSessions = useMemo(() => {
+    const q = deferredSessionSearch.trim().toLowerCase();
+    return branchSessions.filter((cs) => {
+      if (
+        !matchesSessionDatePreset(
+          cs.openedAt,
+          sessionDatePreset,
+          sessionCustomStart,
+          sessionCustomEnd
+        )
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        (cs.cashierName || '').toLowerCase().includes(q) ||
+        cs.cashierId.toLowerCase().includes(q) ||
+        cs.sessionId.toLowerCase().includes(q) ||
+        (cs.reopenReason || '').toLowerCase().includes(q)
+      );
+    });
+  }, [
+    branchSessions,
+    deferredSessionSearch,
+    sessionDatePreset,
+    sessionCustomStart,
+    sessionCustomEnd,
+  ]);
+
+  const sessionStatusCounts = useMemo(() => {
+    let open = 0;
+    let closed = 0;
+    let approved = 0;
+    let variance = 0;
+    for (const cs of baseScopedSessions) {
+      if (cs.status === 'open') open += 1;
+      if (cs.status === 'closed') closed += 1;
+      if (cs.status === 'approved') approved += 1;
+      if ((cs.differenceMinor || 0) !== 0) variance += 1;
+    }
+    return {
+      all: baseScopedSessions.length,
+      open,
+      closed,
+      approved,
+      variance,
+    };
+  }, [baseScopedSessions]);
+
+  const filteredSessions = useMemo(() => {
+    const list = baseScopedSessions.filter((cs) => {
+      if (sessionStatusFilter === 'open' && cs.status !== 'open') return false;
+      if (sessionStatusFilter === 'closed' && cs.status !== 'closed') return false;
+      if (sessionStatusFilter === 'approved' && cs.status !== 'approved') return false;
+      if (sessionStatusFilter === 'variance' && (cs.differenceMinor || 0) === 0) return false;
+      return true;
+    });
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+      if (sessionSortBy === 'oldest') {
+        return timestampToDate(a.openedAt).getTime() - timestampToDate(b.openedAt).getTime();
+      }
+      if (sessionSortBy === 'largest_variance') {
+        return Math.abs(b.differenceMinor || 0) - Math.abs(a.differenceMinor || 0);
+      }
+      if (sessionSortBy === 'highest_expected') {
+        return b.expectedClosingBalanceMinor - a.expectedClosingBalanceMinor;
+      }
+      return timestampToDate(b.openedAt).getTime() - timestampToDate(a.openedAt).getTime();
+    });
+    return sorted;
+  }, [baseScopedSessions, sessionStatusFilter, sessionSortBy]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [
+    activeBranchId,
+    deferredSessionSearch,
+    sessionStatusFilter,
+    sessionDatePreset,
+    sessionCustomStart,
+    sessionCustomEnd,
+    sessionSortBy,
+  ]);
+
   const paginatedSessions = useMemo(() => {
-    const safePage = Math.min(page, Math.max(1, Math.ceil(branchSessions.length / pageSize)));
+    const safePage = Math.min(page, Math.max(1, Math.ceil(filteredSessions.length / pageSize)));
     const start = (safePage - 1) * pageSize;
-    return branchSessions.slice(start, start + pageSize);
-  }, [branchSessions, page]);
+    return filteredSessions.slice(start, start + pageSize);
+  }, [filteredSessions, page]);
+
+  const selectedSessionDetail = useMemo(
+    () => branchSessions.find((s) => s.sessionId === selectedSessionDetailId) || null,
+    [branchSessions, selectedSessionDetailId]
+  );
+
+  const selectedSessionExpenses = useMemo(
+    () => getShiftExpenseSummary(selectedSessionDetail, expenses),
+    [selectedSessionDetail, expenses]
+  );
 
   const openBranchSessions = useMemo(
     () => branchSessions.filter((c) => c.status === 'open'),
@@ -1039,94 +1190,195 @@ export function CashRegisterPage() {
         </form>
       )}
 
-      {/* Session History Table */}
-      <div className="api-glass-card overflow-hidden">
-        <div className="api-glass-header-strip px-4 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800">
-          <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-            Branch Cash Session History
-          </h3>
-          {isOwnerOrSuperAdmin && (
-            <span className="text-[11px] text-[#64748B] dark:text-slate-300">
-              Super Admin / Account Owner can reopen closed registers to adjust or add missing entries.
-            </span>
+      {/* Session History Filters, Cards, Table & Sticky Summary Panel */}
+      <div className="space-y-3">
+        <div className="api-glass-card p-3.5 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+              Branch Cash Session History
+            </h3>
+            {isOwnerOrSuperAdmin && (
+              <span className="text-[11px] text-[#64748B] dark:text-slate-300">
+                Super Admin / Account Owner can reopen closed registers to adjust entries.
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <div className="relative flex-1 min-w-[200px]">
+              <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={sessionSearch}
+                onChange={(e) => setSessionSearch(e.target.value)}
+                placeholder="Search cashier, shift ID, or reopen reason..."
+                className="w-full pl-9 pr-8 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+              />
+              {sessionSearch && (
+                <button
+                  type="button"
+                  onClick={() => setSessionSearch('')}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  aria-label="Clear shift search"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
+            </div>
+
+            <select
+              value={sessionDatePreset}
+              onChange={(e) => setSessionDatePreset(e.target.value as SessionDatePreset)}
+              aria-label="Filter shifts by date"
+              className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            >
+              {(Object.keys(SESSION_DATE_LABELS) as SessionDatePreset[]).map((key) => (
+                <option key={key} value={key}>
+                  {SESSION_DATE_LABELS[key]}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={sessionSortBy}
+              onChange={(e) => setSessionSortBy(e.target.value as SessionSortOption)}
+              aria-label="Sort shifts"
+              className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            >
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+              <option value="largest_variance">Largest Variance</option>
+              <option value="highest_expected">Highest Expected</option>
+            </select>
+          </div>
+
+          {sessionDatePreset === 'custom' && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
+                From
+                <input
+                  type="date"
+                  value={sessionCustomStart}
+                  onChange={(e) => setSessionCustomStart(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                />
+              </label>
+              <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
+                To
+                <input
+                  type="date"
+                  value={sessionCustomEnd}
+                  onChange={(e) => setSessionCustomEnd(e.target.value)}
+                  className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                />
+              </label>
+            </div>
           )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'All', count: sessionStatusCounts.all },
+                  { id: 'open', label: 'Open', count: sessionStatusCounts.open },
+                  { id: 'closed', label: 'Pending Approval', count: sessionStatusCounts.closed },
+                  { id: 'approved', label: 'Approved', count: sessionStatusCounts.approved },
+                  { id: 'variance', label: 'Has Variance', count: sessionStatusCounts.variance },
+                ] as Array<{ id: SessionStatusChip; label: string; count: number }>
+              ).map((chip) => {
+                const active = sessionStatusFilter === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    onClick={() => setSessionStatusFilter(chip.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
+                        : 'bg-[#F5F7FB] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700 hover:border-[#2563EB]/50'
+                    }`}
+                  >
+                    <span>{chip.label}</span>
+                    <span
+                      className={`font-mono tabular-nums text-[10px] px-1 rounded ${
+                        active
+                          ? 'bg-white/20 text-white'
+                          : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {chip.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            {(sessionSearch.trim() !== '' ||
+              sessionStatusFilter !== 'all' ||
+              sessionDatePreset !== 'allTime' ||
+              sessionSortBy !== 'newest') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSessionSearch('');
+                  setSessionStatusFilter('all');
+                  setSessionDatePreset('allTime');
+                  setSessionCustomStart('');
+                  setSessionCustomEnd('');
+                  setSessionSortBy('newest');
+                }}
+                className="text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer"
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
         </div>
-        {branchSessions.length === 0 ? (
-          <EmptyState
-            icon={<Wallet className="w-5 h-5" />}
-            title="No cash register sessions yet"
-            description="Open a new shift above to start tracking drawer floats, cash sales, and end-of-day variance."
-          />
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="api-glass-header-strip text-[11px] uppercase tracking-wider text-[#64748B] dark:text-slate-300 border-b border-[#E2E8F0] dark:border-slate-800">
-                  <tr>
-                    <th className="text-left px-4 py-3 font-semibold">Cashier</th>
-                    <th className="text-left px-4 py-3 font-semibold">Opened</th>
-                    <th className="text-right px-4 py-3 font-semibold">Opening</th>
-                    <th className="text-right px-4 py-3 font-semibold">Expected</th>
-                    <th className="text-right px-4 py-3 font-semibold">Actual</th>
-                    <th className="text-right px-4 py-3 font-semibold">Variance</th>
-                    <th className="text-left px-4 py-3 font-semibold">Status</th>
-                    <th className="text-right px-4 py-3 font-semibold">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-[13px]">
-                  {paginatedSessions.map((cs) => (
-                    <tr key={cs.sessionId} className="hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50 transition-colors">
-                      <td className="px-4 py-3 text-xs font-semibold text-[#172033] dark:text-white">
-                        <div>{cs.cashierName || cs.cashierId}</div>
-                        {(cs.blindClose || (cs.closingDenominations?.length || 0) > 0) && (
-                          <div className="text-[10px] font-normal text-[#64748B] dark:text-slate-400">
-                            {cs.blindClose ? 'Blind Count' : ''}
-                            {cs.blindClose && (cs.closingDenominations?.length || 0) > 0 ? ' · ' : ''}
-                            {(cs.closingDenominations?.length || 0) > 0
-                              ? `${cs.closingDenominations!.length} denoms tallied`
-                              : ''}
-                          </div>
-                        )}
-                        {(cs.reopenCount || 0) > 0 && (
-                          <div className="text-[10px] font-normal text-[#F59E0B] dark:text-amber-400">
-                            Reopened {cs.reopenCount}x
-                            {cs.reopenReason ? ` · ${cs.reopenReason}` : ''}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 font-mono tabular-nums text-xs text-[#64748B] dark:text-slate-300">
-                        {formatDateTime(cs.openedAt)}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#172033] dark:text-slate-200">
-                        {formatMoney(cs.openingBalanceMinor, sym)}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#172033] dark:text-slate-200">
-                        {cs.status === 'open' && orgBlindCloseEnforced ? (
-                          <span className="text-[11px] font-sans font-semibold text-amber-700 dark:text-amber-300">
-                            Hidden (Blind)
-                          </span>
-                        ) : (
-                          formatMoney(cs.expectedClosingBalanceMinor, sym)
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#172033] dark:text-slate-200">
-                        {cs.actualClosingBalanceMinor !== undefined
-                          ? formatMoney(cs.actualClosingBalanceMinor, sym)
-                          : '—'}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-right font-mono text-xs tabular-nums font-semibold ${
-                          (cs.differenceMinor || 0) === 0
-                            ? 'text-[#64748B] dark:text-slate-300'
-                            : 'text-[#DC2626] dark:text-red-400'
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div
+            className={`api-glass-card overflow-hidden ${
+              selectedSessionDetail ? 'lg:col-span-7' : 'lg:col-span-12'
+            }`}
+          >
+            {filteredSessions.length === 0 ? (
+              <EmptyState
+                icon={<Wallet className="w-5 h-5" />}
+                title={branchSessions.length === 0 ? 'No cash register sessions yet' : 'No shifts match filters'}
+                description={
+                  branchSessions.length === 0
+                    ? 'Open a new shift above to start tracking drawer floats, cash sales, and end-of-day variance.'
+                    : 'Adjust the search, date range, or status chips to see other shifts.'
+                }
+              />
+            ) : (
+              <>
+                {/* Mobile cards */}
+                <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                  {paginatedSessions.map((cs) => {
+                    const isSelected = selectedSessionDetailId === cs.sessionId;
+                    return (
+                      <div
+                        key={cs.sessionId}
+                        onClick={() =>
+                          setSelectedSessionDetailId((prev) =>
+                            prev === cs.sessionId ? null : cs.sessionId
+                          )
+                        }
+                        className={`p-3.5 space-y-2 cursor-pointer transition-colors ${
+                          isSelected
+                            ? 'bg-blue-50/70 dark:bg-blue-950/30'
+                            : 'hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50'
                         }`}
                       >
-                        {cs.differenceMinor !== undefined
-                          ? formatMoney(cs.differenceMinor, sym)
-                          : '—'}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-[#172033] dark:text-white truncate">
+                              {cs.cashierName || cs.cashierId}
+                            </p>
+                            <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
+                              {formatDateTime(cs.openedAt)}
+                            </p>
+                          </div>
                           <StatusBadge
                             tone={
                               cs.status === 'approved'
@@ -1142,107 +1394,467 @@ export function CashRegisterPage() {
                                 ? 'Closed'
                                 : 'Open'}
                           </StatusBadge>
-                          {getShiftPendingCount(cs) > 0 ? (
-                            <StatusBadge tone="warning">
-                              <span className="font-mono tabular-nums">
-                                {getShiftPendingCount(cs)} Waiting Sync
-                              </span>
-                            </StatusBadge>
-                          ) : cs.status === 'open' && !isOnline ? (
-                            <StatusBadge tone="warning">Offline</StatusBadge>
-                          ) : null}
                         </div>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          {(cs.status === 'closed' || cs.status === 'approved') && (
-                            <>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setReportTab('eod');
-                                  setReportSession(cs);
-                                }}
-                                className="api-pill-btn px-2.5 py-1 text-xs font-medium text-[#172033] dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
-                              >
-                                <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
-                                Print EOD
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setReportTab('sales');
-                                  setReportSession(cs);
-                                }}
-                                className="api-pill-btn px-2.5 py-1 text-xs font-medium text-[#172033] dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
-                              >
-                                <BarChart3 className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
-                                Sales Report
-                              </button>
-                            </>
-                          )}
-                          {cs.status === 'closed' && isOwnerOrSuperAdmin && (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => {
-                                setReopenTarget(cs);
-                                setReopenReason('');
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-900/60 whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
+                        <div className="grid grid-cols-3 gap-2 text-[11px] font-mono tabular-nums pt-0.5">
+                          <div>
+                            <span className="block text-[10px] font-sans text-slate-500">Opening</span>
+                            <span className="font-semibold text-[#172033] dark:text-slate-200">
+                              {formatMoney(cs.openingBalanceMinor, sym)}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] font-sans text-slate-500">Expected</span>
+                            <span className="font-semibold text-[#172033] dark:text-slate-200">
+                              {cs.status === 'open' && orgBlindCloseEnforced
+                                ? 'Hidden'
+                                : formatMoney(cs.expectedClosingBalanceMinor, sym)}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="block text-[10px] font-sans text-slate-500">Variance</span>
+                            <span
+                              className={`font-semibold ${
+                                (cs.differenceMinor || 0) === 0
+                                  ? 'text-slate-600 dark:text-slate-300'
+                                  : 'text-[#DC2626] dark:text-red-400'
+                              }`}
                             >
-                              <RotateCcw className="w-3 h-3" />
-                              Reopen
-                            </button>
-                          )}
-                          {cs.status === 'closed' && canApprove ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                void approveCashSession(
-                                  cs.sessionId,
-                                  cs.organizationId,
-                                  cs.branchId
-                                ).then(() =>
-                                  notify('success', 'Shift Approved', 'Cash session signed off.')
-                                )
-                              }
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#16A34A] hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                              Approve
-                            </button>
-                          ) : cs.status === 'approved' ? (
-                            <span className="text-xs font-medium text-[#16A34A] dark:text-emerald-400">Approved</span>
-                          ) : cs.status === 'open' && isOwnerOrSuperAdmin ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedOpenSessionId(cs.sessionId);
-                                setEditingOpening(false);
-                              }}
-                              className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 whitespace-nowrap shrink-0 cursor-pointer"
-                            >
-                              Manage
-                            </button>
-                          ) : cs.status === 'open' ? (
-                            <span className="text-xs text-[#64748B] dark:text-slate-400">—</span>
-                          ) : null}
+                              {cs.differenceMinor !== undefined
+                                ? formatMoney(cs.differenceMinor, sym)
+                                : '—'}
+                            </span>
+                          </div>
                         </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Desktop table */}
+                <div className="hidden md:block overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="api-glass-header-strip text-[11px] uppercase tracking-wider text-[#64748B] dark:text-slate-300 border-b border-[#E2E8F0] dark:border-slate-800">
+                      <tr>
+                        <th className="text-left px-4 py-3 font-semibold">Cashier</th>
+                        <th className="text-left px-4 py-3 font-semibold">Opened</th>
+                        {!selectedSessionDetail && (
+                          <th className="text-right px-4 py-3 font-semibold">Opening</th>
+                        )}
+                        <th className="text-right px-4 py-3 font-semibold">Expected</th>
+                        {!selectedSessionDetail && (
+                          <th className="text-right px-4 py-3 font-semibold">Actual</th>
+                        )}
+                        <th className="text-right px-4 py-3 font-semibold">Variance</th>
+                        <th className="text-left px-4 py-3 font-semibold">Status</th>
+                        <th className="text-right px-4 py-3 font-semibold">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-[13px]">
+                      {paginatedSessions.map((cs) => {
+                        const isSelected = selectedSessionDetailId === cs.sessionId;
+                        return (
+                          <tr
+                            key={cs.sessionId}
+                            data-active={isSelected ? 'true' : undefined}
+                            aria-selected={isSelected}
+                            onClick={() =>
+                              setSelectedSessionDetailId((prev) =>
+                                prev === cs.sessionId ? null : cs.sessionId
+                              )
+                            }
+                            className={`cursor-pointer transition-colors ${
+                              isSelected
+                                ? 'bg-blue-50/70 dark:bg-blue-950/30'
+                                : 'hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50'
+                            }`}
+                          >
+                            <td className="px-4 py-3 text-xs font-semibold text-[#172033] dark:text-white">
+                              <div>{cs.cashierName || cs.cashierId}</div>
+                              {(cs.blindClose || (cs.closingDenominations?.length || 0) > 0) && (
+                                <div className="text-[10px] font-normal text-[#64748B] dark:text-slate-400">
+                                  {cs.blindClose ? 'Blind Count' : ''}
+                                  {cs.blindClose && (cs.closingDenominations?.length || 0) > 0
+                                    ? ' · '
+                                    : ''}
+                                  {(cs.closingDenominations?.length || 0) > 0
+                                    ? `${cs.closingDenominations!.length} denoms tallied`
+                                    : ''}
+                                </div>
+                              )}
+                              {(cs.reopenCount || 0) > 0 && (
+                                <div className="text-[10px] font-normal text-[#F59E0B] dark:text-amber-400">
+                                  Reopened {cs.reopenCount}x
+                                  {cs.reopenReason ? ` · ${cs.reopenReason}` : ''}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-4 py-3 font-mono tabular-nums text-xs text-[#64748B] dark:text-slate-300">
+                              {formatDateTime(cs.openedAt)}
+                            </td>
+                            {!selectedSessionDetail && (
+                              <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#172033] dark:text-slate-200">
+                                {formatMoney(cs.openingBalanceMinor, sym)}
+                              </td>
+                            )}
+                            <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#172033] dark:text-slate-200">
+                              {cs.status === 'open' && orgBlindCloseEnforced ? (
+                                <span className="text-[11px] font-sans font-semibold text-amber-700 dark:text-amber-300">
+                                  Hidden (Blind)
+                                </span>
+                              ) : (
+                                formatMoney(cs.expectedClosingBalanceMinor, sym)
+                              )}
+                            </td>
+                            {!selectedSessionDetail && (
+                              <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#172033] dark:text-slate-200">
+                                {cs.actualClosingBalanceMinor !== undefined
+                                  ? formatMoney(cs.actualClosingBalanceMinor, sym)
+                                  : '—'}
+                              </td>
+                            )}
+                            <td
+                              className={`px-4 py-3 text-right font-mono text-xs tabular-nums font-semibold ${
+                                (cs.differenceMinor || 0) === 0
+                                  ? 'text-[#64748B] dark:text-slate-300'
+                                  : 'text-[#DC2626] dark:text-red-400'
+                              }`}
+                            >
+                              {cs.differenceMinor !== undefined
+                                ? formatMoney(cs.differenceMinor, sym)
+                                : '—'}
+                            </td>
+                            <td className="px-4 py-3">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <StatusBadge
+                                  tone={
+                                    cs.status === 'approved'
+                                      ? 'success'
+                                      : cs.status === 'closed'
+                                        ? 'warning'
+                                        : 'teal'
+                                  }
+                                >
+                                  {cs.status === 'approved'
+                                    ? 'Approved'
+                                    : cs.status === 'closed'
+                                      ? 'Closed'
+                                      : 'Open'}
+                                </StatusBadge>
+                                {getShiftPendingCount(cs) > 0 ? (
+                                  <StatusBadge tone="warning">
+                                    <span className="font-mono tabular-nums">
+                                      {getShiftPendingCount(cs)} Waiting Sync
+                                    </span>
+                                  </StatusBadge>
+                                ) : cs.status === 'open' && !isOnline ? (
+                                  <StatusBadge tone="warning">Offline</StatusBadge>
+                                ) : null}
+                              </div>
+                            </td>
+                            <td
+                              className="px-4 py-3 text-right"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                {(cs.status === 'closed' || cs.status === 'approved') && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setReportTab('eod');
+                                        setReportSession(cs);
+                                      }}
+                                      className="api-pill-btn px-2.5 py-1 text-xs font-medium text-[#172033] dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                                    >
+                                      <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                                      {selectedSessionDetail ? 'EOD' : 'Print EOD'}
+                                    </button>
+                                    {!selectedSessionDetail && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setReportTab('sales');
+                                          setReportSession(cs);
+                                        }}
+                                        className="api-pill-btn px-2.5 py-1 text-xs font-medium text-[#172033] dark:text-slate-200 whitespace-nowrap shrink-0 cursor-pointer"
+                                      >
+                                        <BarChart3 className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+                                        Sales Report
+                                      </button>
+                                    )}
+                                  </>
+                                )}
+                                {cs.status === 'closed' && isOwnerOrSuperAdmin && !selectedSessionDetail && (
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => {
+                                      setReopenTarget(cs);
+                                      setReopenReason('');
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-xs font-medium hover:bg-amber-100 dark:hover:bg-amber-900/60 whitespace-nowrap shrink-0 disabled:opacity-50 cursor-pointer"
+                                  >
+                                    <RotateCcw className="w-3 h-3" />
+                                    Reopen
+                                  </button>
+                                )}
+                                {cs.status === 'closed' && canApprove ? (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      void approveCashSession(
+                                        cs.sessionId,
+                                        cs.organizationId,
+                                        cs.branchId
+                                      ).then(() =>
+                                        notify('success', 'Shift Approved', 'Cash session signed off.')
+                                      )
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#16A34A] hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                    Approve
+                                  </button>
+                                ) : cs.status === 'approved' ? (
+                                  <span className="text-xs font-medium text-[#16A34A] dark:text-emerald-400">
+                                    Approved
+                                  </span>
+                                ) : cs.status === 'open' && isOwnerOrSuperAdmin ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedOpenSessionId(cs.sessionId);
+                                      setEditingOpening(false);
+                                    }}
+                                    className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 whitespace-nowrap shrink-0 cursor-pointer"
+                                  >
+                                    Manage
+                                  </button>
+                                ) : cs.status === 'open' ? (
+                                  <span className="text-xs text-[#64748B] dark:text-slate-400">—</span>
+                                ) : null}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <TablePagination
+                  page={page}
+                  pageSize={pageSize}
+                  totalItems={filteredSessions.length}
+                  onPageChange={setPage}
+                />
+              </>
+            )}
+          </div>
+
+          {/* Sticky Shift Summary Panel */}
+          {selectedSessionDetail && (
+            <div className="lg:col-span-5 api-glass-card p-4 space-y-3.5 lg:sticky lg:top-20">
+              <div className="flex items-start justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <FileText className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0" />
+                    <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
+                      {selectedSessionDetail.cashierName || selectedSessionDetail.cashierId}
+                    </h3>
+                    <StatusBadge
+                      tone={
+                        selectedSessionDetail.status === 'approved'
+                          ? 'success'
+                          : selectedSessionDetail.status === 'closed'
+                            ? 'warning'
+                            : 'teal'
+                      }
+                    >
+                      {selectedSessionDetail.status === 'approved'
+                        ? 'Approved'
+                        : selectedSessionDetail.status === 'closed'
+                          ? 'Closed'
+                          : 'Open'}
+                    </StatusBadge>
+                  </div>
+                  <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                    Opened {formatDateTime(selectedSessionDetail.openedAt)}
+                    {selectedSessionDetail.closedAt
+                      ? ` · Closed ${formatDateTime(selectedSessionDetail.closedAt)}`
+                      : ''}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSessionDetailId(null)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                  aria-label="Close shift details"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] p-2.5">
+                  <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    Opening Float
+                  </p>
+                  <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                    {formatMoney(selectedSessionDetail.openingBalanceMinor, sym)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] p-2.5">
+                  <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    Expected Balance
+                  </p>
+                  <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                    {selectedSessionDetail.status === 'open' && orgBlindCloseEnforced
+                      ? 'Hidden (Blind)'
+                      : formatMoney(selectedSessionDetail.expectedClosingBalanceMinor, sym)}
+                  </p>
+                </div>
+                <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] p-2.5">
+                  <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
+                    Actual Counted
+                  </p>
+                  <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                    {selectedSessionDetail.actualClosingBalanceMinor !== undefined
+                      ? formatMoney(selectedSessionDetail.actualClosingBalanceMinor, sym)
+                      : '—'}
+                  </p>
+                </div>
+                <div
+                  className={`rounded-xl border p-2.5 ${
+                    (selectedSessionDetail.differenceMinor || 0) !== 0
+                      ? 'border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30'
+                      : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
+                  }`}
+                >
+                  <p className="text-[10px] font-medium text-slate-600 dark:text-slate-300">
+                    Variance
+                  </p>
+                  <p
+                    className={`text-sm font-bold font-mono tabular-nums mt-0.5 ${
+                      (selectedSessionDetail.differenceMinor || 0) !== 0
+                        ? 'text-rose-700 dark:text-rose-400'
+                        : 'text-[#172033] dark:text-white'
+                    }`}
+                  >
+                    {selectedSessionDetail.differenceMinor !== undefined
+                      ? formatMoney(selectedSessionDetail.differenceMinor, sym)
+                      : '—'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-white/70 dark:bg-[#0B1320]/60 p-2.5 text-xs space-y-1">
+                <p className="font-semibold text-[#172033] dark:text-white">
+                  Shift Expenses ({selectedSessionExpenses.shiftExpenses.length})
+                </p>
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                  <span>Deducted from Till</span>
+                  <span>{formatMoney(selectedSessionExpenses.cashDrawerExpensesMinor, sym)}</span>
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                  <span>Total Shift Expenses</span>
+                  <span>{formatMoney(selectedSessionExpenses.totalShiftExpensesMinor, sym)}</span>
+                </div>
+              </div>
+
+              {(selectedSessionDetail.reopenCount || 0) > 0 && (
+                <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/70 dark:bg-amber-950/30 p-2.5 text-[11px] text-amber-800 dark:text-amber-200">
+                  Reopened {selectedSessionDetail.reopenCount}x
+                  {selectedSessionDetail.reopenReason
+                    ? ` · Reason: ${selectedSessionDetail.reopenReason}`
+                    : ''}
+                </div>
+              )}
+
+              {(selectedSessionDetail.closingDenominations?.length || 0) > 0 && (
+                <div className="space-y-1">
+                  <p className="text-[11px] font-bold text-[#172033] dark:text-white">
+                    Denomination Tally ({selectedSessionDetail.closingDenominations!.length})
+                  </p>
+                  <div className="max-h-36 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-white/70 dark:bg-[#0B1320]/60">
+                    {selectedSessionDetail.closingDenominations!.map((d) => (
+                      <div
+                        key={d.unitValueMinor}
+                        className="px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono tabular-nums"
+                      >
+                        <span className="text-slate-600 dark:text-slate-300">
+                          {d.label} × {d.count}
+                        </span>
+                        <span className="font-semibold text-[#172033] dark:text-white">
+                          {formatMoney(d.totalMinor, sym)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+                {(selectedSessionDetail.status === 'closed' ||
+                  selectedSessionDetail.status === 'approved') && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReportTab('eod');
+                        setReportSession(selectedSessionDetail);
+                      }}
+                      className="api-pill-btn px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                      Print EOD
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setReportTab('sales');
+                        setReportSession(selectedSessionDetail);
+                      }}
+                      className="api-pill-btn px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+                    >
+                      <BarChart3 className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
+                      Sales Report
+                    </button>
+                  </>
+                )}
+                {selectedSessionDetail.status === 'closed' && isOwnerOrSuperAdmin && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      setReopenTarget(selectedSessionDetail);
+                      setReopenReason('');
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-200 text-xs font-semibold cursor-pointer"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    Reopen
+                  </button>
+                )}
+                {selectedSessionDetail.status === 'closed' && canApprove && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void approveCashSession(
+                        selectedSessionDetail.sessionId,
+                        selectedSessionDetail.organizationId,
+                        selectedSessionDetail.branchId
+                      ).then(() => notify('success', 'Shift Approved', 'Cash session signed off.'))
+                    }
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#16A34A] hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Approve
+                  </button>
+                )}
+              </div>
             </div>
-            <TablePagination
-              page={page}
-              pageSize={pageSize}
-              totalItems={branchSessions.length}
-              onPageChange={setPage}
-            />
-          </>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Reopen Closed Cash Register Modal (Super Admin / Account Owner only) */}

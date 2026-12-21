@@ -1,12 +1,15 @@
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
   Clock,
   CreditCard,
+  FileText,
   Plus,
   Receipt,
+  Search,
   Wallet,
+  X,
   XCircle,
 } from 'lucide-react';
 import {
@@ -15,12 +18,11 @@ import {
   PageHeader,
   StatusBadge,
   TablePagination,
-  TableToolbar,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
-import { formatDateTime, formatMoney, getDateKey, toMinorUnits } from '../lib/money';
+import { formatDateTime, formatMoney, getDateKey, timestampToDate, toMinorUnits } from '../lib/money';
 import { createExpense, decideExpense } from '../services/operationsService';
 import type { Expense, ExpensePaymentSource } from '../types/pos';
 
@@ -43,6 +45,64 @@ const PAYMENT_SOURCE_LABELS: Record<ExpensePaymentSource, string> = {
   card: 'Card',
 };
 
+type ExpenseStatusChip = 'all' | 'pending' | 'approved' | 'rejected' | 'above_limit';
+type ExpenseSortOption = 'newest' | 'oldest' | 'highest_amount' | 'lowest_amount';
+type DateFilterPreset = 'allTime' | 'today' | 'last7' | 'last30' | 'thisMonth' | 'thisYear' | 'custom';
+
+const DATE_PRESET_LABELS: Record<DateFilterPreset, string> = {
+  allTime: 'All Time',
+  today: 'Today',
+  last7: 'Last 7 Days',
+  last30: 'Last 30 Days',
+  thisMonth: 'This Month',
+  thisYear: 'This Year',
+  custom: 'Custom Range',
+};
+
+function getExpenseTimeMs(exp: Expense): number {
+  if (exp.expenseDate && /^\d{4}-\d{2}-\d{2}$/.test(exp.expenseDate)) {
+    const parsed = new Date(`${exp.expenseDate}T12:00:00`).getTime();
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return timestampToDate(exp.createdAt).getTime();
+}
+
+function matchesDatePreset(
+  ms: number,
+  preset: DateFilterPreset,
+  customStart: string,
+  customEnd: string
+): boolean {
+  if (preset === 'allTime') return true;
+  if (!Number.isFinite(ms) || ms <= 0) return false;
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
+  const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+
+  if (preset === 'today') return ms >= startOfToday.getTime() && ms <= endOfToday.getTime();
+  if (preset === 'last7') {
+    const start = new Date(startOfToday);
+    start.setDate(start.getDate() - 6);
+    return ms >= start.getTime() && ms <= endOfToday.getTime();
+  }
+  if (preset === 'last30') {
+    const start = new Date(startOfToday);
+    start.setDate(start.getDate() - 29);
+    return ms >= start.getTime() && ms <= endOfToday.getTime();
+  }
+  if (preset === 'thisMonth') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+    return ms >= start.getTime() && ms <= endOfToday.getTime();
+  }
+  if (preset === 'thisYear') {
+    const start = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+    return ms >= start.getTime() && ms <= endOfToday.getTime();
+  }
+  const startMs = customStart ? new Date(`${customStart}T00:00:00`).getTime() : 0;
+  const endMs = customEnd ? new Date(`${customEnd}T23:59:59.999`).getTime() : Number.POSITIVE_INFINITY;
+  return ms >= startMs && ms <= endMs;
+}
+
 export default function ExpensesPage() {
   const {
     userProfile,
@@ -61,8 +121,16 @@ export default function ExpensesPage() {
   const approvalLimit = systemSettings?.expenseApprovalLimitMinor ?? 50000;
 
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [branchFilter, setBranchFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<ExpenseStatusChip>('all');
+  const [sourceFilter, setSourceFilter] = useState<'all' | ExpensePaymentSource>('all');
+  const [datePreset, setDatePreset] = useState<DateFilterPreset>('allTime');
+  const [customStart, setCustomStart] = useState('');
+  const [customEnd, setCustomEnd] = useState('');
+  const [sortBy, setSortBy] = useState<ExpenseSortOption>('newest');
+  const [selectedExpenseId, setSelectedExpenseId] = useState<string | null>(null);
+
   const [page, setPage] = useState(1);
   const pageSize = 20;
   const [modalOpen, setModalOpen] = useState(false);
@@ -100,18 +168,69 @@ export default function ExpensesPage() {
     return map;
   }, [authorizedBranches]);
 
-  const filteredExpenses = useMemo(() => {
-    const q = search.trim().toLowerCase();
+  const baseScopedExpenses = useMemo(() => {
+    const q = deferredSearch.trim().toLowerCase();
     return expenses.filter((e) => {
       if (branchFilter !== 'all' && e.branchId !== branchFilter) return false;
-      if (statusFilter !== 'all' && e.approvalStatus !== statusFilter) return false;
+      if (sourceFilter !== 'all' && e.paymentSource !== sourceFilter) return false;
+      if (!matchesDatePreset(getExpenseTimeMs(e), datePreset, customStart, customEnd)) return false;
       if (!q) return true;
+      const branchLabel = (branchMap.get(e.branchId) || '').toLowerCase();
+      const sourceLabel = e.paymentSource
+        ? (PAYMENT_SOURCE_LABELS[e.paymentSource] || e.paymentSource).toLowerCase()
+        : '';
       return (
         e.category.toLowerCase().includes(q) ||
-        e.description.toLowerCase().includes(q)
+        e.description.toLowerCase().includes(q) ||
+        (e.attachmentNote || '').toLowerCase().includes(q) ||
+        branchLabel.includes(q) ||
+        sourceLabel.includes(q)
       );
     });
-  }, [expenses, search, branchFilter, statusFilter]);
+  }, [expenses, branchFilter, sourceFilter, datePreset, customStart, customEnd, deferredSearch, branchMap]);
+
+  const statusCounts = useMemo(() => {
+    let pending = 0;
+    let approved = 0;
+    let rejected = 0;
+    let aboveLimit = 0;
+    for (const e of baseScopedExpenses) {
+      if (e.approvalStatus === 'pending') pending += 1;
+      if (e.approvalStatus === 'approved') approved += 1;
+      if (e.approvalStatus === 'rejected') rejected += 1;
+      if (e.amountMinor > approvalLimit) aboveLimit += 1;
+    }
+    return {
+      all: baseScopedExpenses.length,
+      pending,
+      approved,
+      rejected,
+      above_limit: aboveLimit,
+    };
+  }, [baseScopedExpenses, approvalLimit]);
+
+  const filteredExpenses = useMemo(() => {
+    const list = baseScopedExpenses.filter((e) => {
+      if (statusFilter === 'pending' && e.approvalStatus !== 'pending') return false;
+      if (statusFilter === 'approved' && e.approvalStatus !== 'approved') return false;
+      if (statusFilter === 'rejected' && e.approvalStatus !== 'rejected') return false;
+      if (statusFilter === 'above_limit' && e.amountMinor <= approvalLimit) return false;
+      return true;
+    });
+
+    const sorted = [...list];
+    sorted.sort((a, b) => {
+      if (sortBy === 'oldest') return getExpenseTimeMs(a) - getExpenseTimeMs(b);
+      if (sortBy === 'highest_amount') return b.amountMinor - a.amountMinor;
+      if (sortBy === 'lowest_amount') return a.amountMinor - b.amountMinor;
+      return getExpenseTimeMs(b) - getExpenseTimeMs(a);
+    });
+    return sorted;
+  }, [baseScopedExpenses, statusFilter, sortBy, approvalLimit]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [deferredSearch, branchFilter, statusFilter, sourceFilter, datePreset, customStart, customEnd, sortBy]);
 
   const paginatedExpenses = useMemo(() => {
     const safePage = Math.min(page, Math.max(1, Math.ceil(filteredExpenses.length / pageSize)));
@@ -130,6 +249,16 @@ export default function ExpensesPage() {
     }
     return { approved, pending, overLimit };
   }, [filteredExpenses, approvalLimit]);
+
+  const selectedExpense = useMemo(
+    () => expenses.find((e) => e.expenseId === selectedExpenseId) || null,
+    [expenses, selectedExpenseId]
+  );
+
+  const selectedLinkedSession = useMemo(() => {
+    if (!selectedExpense?.cashSessionId) return null;
+    return cashSessions.find((s) => s.sessionId === selectedExpense.cashSessionId) || null;
+  }, [selectedExpense, cashSessions]);
 
   const handleSubmitExpense = async (ev: React.FormEvent) => {
     ev.preventDefault();
@@ -221,8 +350,30 @@ export default function ExpensesPage() {
     }
   };
 
+  const statusChips: Array<{ id: ExpenseStatusChip; label: string; count: number }> = [
+    { id: 'all', label: 'All', count: statusCounts.all },
+    { id: 'pending', label: 'Pending', count: statusCounts.pending },
+    { id: 'approved', label: 'Approved', count: statusCounts.approved },
+    { id: 'rejected', label: 'Rejected', count: statusCounts.rejected },
+    { id: 'above_limit', label: 'Above Limit', count: statusCounts.above_limit },
+  ];
+
+  const hasActiveFilters =
+    search.trim() !== '' ||
+    branchFilter !== 'all' ||
+    statusFilter !== 'all' ||
+    sourceFilter !== 'all' ||
+    datePreset !== 'allTime' ||
+    sortBy !== 'newest';
+
+  const statusTone = (status: Expense['approvalStatus']) =>
+    status === 'approved' ? 'success' : status === 'rejected' ? 'danger' : 'warning';
+
+  const statusLabel = (status: Expense['approvalStatus']) =>
+    status === 'approved' ? 'Approved' : status === 'rejected' ? 'Rejected' : 'Pending';
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <PageHeader
         breadcrumb="Financial Operations"
         title="Branch Expenses"
@@ -283,171 +434,512 @@ export default function ExpensesPage() {
         />
       </div>
 
-      {/* Filters */}
-      <TableToolbar
-        search={search}
-        onSearchChange={(val) => {
-          setSearch(val);
-          setPage(1);
-        }}
-        searchPlaceholder="Search expense category or description..."
-        filters={
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={branchFilter}
-              onChange={(e) => {
-                setBranchFilter(e.target.value);
-                setPage(1);
-              }}
-              className="px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-            >
-              <option value="all">All Branches</option>
-              {authorizedBranches.map((b) => (
-                <option key={b.branchId} value={b.branchId}>
-                  {b.branchCode} — {b.branchName}
-                </option>
-              ))}
-            </select>
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-              className="px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-            >
-              <option value="all">All Statuses</option>
-              <option value="pending">Pending</option>
-              <option value="approved">Approved</option>
-              <option value="rejected">Rejected</option>
-            </select>
+      {/* Filters, Date Presets, Payment Source & Sort */}
+      <div className="api-glass-card p-3.5 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search category, description, voucher ref, or branch..."
+              className="w-full pl-9 pr-8 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={() => setSearch('')}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                aria-label="Clear search"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
-        }
-      />
 
-      {/* Table */}
-      <div className="api-glass-card overflow-hidden">
-        {filteredExpenses.length === 0 ? (
-          <EmptyState
-            icon={<CreditCard className="w-5 h-5" />}
-            title="No expenses recorded"
-            description="No operating expenses match the active branch, status, or search filters."
-          />
-        ) : (
-          <>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead className="api-glass-header-strip text-[11px] uppercase tracking-wider font-semibold text-[#64748B] dark:text-slate-300 border-b border-[#E2E8F0] dark:border-slate-800">
-                  <tr>
-                    <th className="py-3 px-4">Date</th>
-                    <th className="py-3 px-4">Category &amp; Description</th>
-                    <th className="py-3 px-4">Branch</th>
-                    <th className="py-3 px-4 text-right">Amount</th>
-                    <th className="py-3 px-4">Status</th>
-                    {canApprove && <th className="py-3 px-4 text-right">Decision</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-[13px]">
-                  {paginatedExpenses.map((exp) => (
-                    <tr key={exp.expenseId} className="hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50 transition-colors">
-                      <td className="py-3 px-4">
-                        <p className="font-mono font-medium text-[#172033] dark:text-white">{exp.expenseDate}</p>
-                        <p className="text-[11px] text-[#64748B] dark:text-slate-400 font-mono tabular-nums">
-                          {formatDateTime(exp.createdAt)}
-                        </p>
-                      </td>
-                      <td className="py-3 px-4">
-                        <p className="font-semibold text-[#172033] dark:text-white">{exp.category}</p>
-                        <p className="text-xs text-[#64748B] dark:text-slate-300">{exp.description}</p>
-                        <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
-                          {exp.paymentSource && (
-                            <span className="inline-flex items-center gap-1 text-[#172033] dark:text-slate-200">
-                              <Wallet className="w-3 h-3 text-[#F59E0B] dark:text-amber-400" />
-                              {PAYMENT_SOURCE_LABELS[exp.paymentSource] || exp.paymentSource}
-                              {exp.paymentSource === 'cash_drawer' && (
-                                <span
-                                  className={
-                                    exp.cashDeducted
-                                      ? 'text-[#16A34A] dark:text-emerald-400 font-medium'
-                                      : 'text-[#F59E0B] dark:text-amber-400'
-                                  }
-                                >
-                                  {exp.cashDeducted ? '(Deducted from shift)' : '(Not yet deducted)'}
+          <select
+            value={datePreset}
+            onChange={(e) => setDatePreset(e.target.value as DateFilterPreset)}
+            aria-label="Filter expenses by date"
+            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+          >
+            {(Object.keys(DATE_PRESET_LABELS) as DateFilterPreset[]).map((key) => (
+              <option key={key} value={key}>
+                {DATE_PRESET_LABELS[key]}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={sourceFilter}
+            onChange={(e) => setSourceFilter(e.target.value as 'all' | ExpensePaymentSource)}
+            aria-label="Filter expenses by payment source"
+            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+          >
+            <option value="all">All Sources</option>
+            <option value="cash_drawer">Cash Register (Till)</option>
+            <option value="petty_cash">Petty Cash / Safe</option>
+            <option value="mobile_money">Mobile Money</option>
+            <option value="bank_transfer">Bank Transfer</option>
+            <option value="card">Card</option>
+          </select>
+
+          <select
+            value={branchFilter}
+            onChange={(e) => setBranchFilter(e.target.value)}
+            aria-label="Filter expenses by branch"
+            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+          >
+            <option value="all">All Branches</option>
+            {authorizedBranches.map((b) => (
+              <option key={b.branchId} value={b.branchId}>
+                {b.branchCode} — {b.branchName}
+              </option>
+            ))}
+          </select>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as ExpenseSortOption)}
+            aria-label="Sort expenses"
+            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+          >
+            <option value="newest">Newest First</option>
+            <option value="oldest">Oldest First</option>
+            <option value="highest_amount">Highest Amount</option>
+            <option value="lowest_amount">Lowest Amount</option>
+          </select>
+        </div>
+
+        {datePreset === 'custom' && (
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
+              From
+              <input
+                type="date"
+                value={customStart}
+                onChange={(e) => setCustomStart(e.target.value)}
+                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              />
+            </label>
+            <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
+              To
+              <input
+                type="date"
+                value={customEnd}
+                onChange={(e) => setCustomEnd(e.target.value)}
+                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              />
+            </label>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {statusChips.map((chip) => {
+              const active = statusFilter === chip.id;
+              return (
+                <button
+                  key={chip.id}
+                  type="button"
+                  onClick={() => setStatusFilter(chip.id)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
+                      : 'bg-[#F5F7FB] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700 hover:border-[#2563EB]/50'
+                  }`}
+                >
+                  <span>{chip.label}</span>
+                  <span
+                    className={`font-mono tabular-nums text-[10px] px-1 rounded ${
+                      active
+                        ? 'bg-white/20 text-white'
+                        : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    {chip.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch('');
+                setBranchFilter('all');
+                setStatusFilter('all');
+                setSourceFilter('all');
+                setDatePreset('allTime');
+                setCustomStart('');
+                setCustomEnd('');
+                setSortBy('newest');
+              }}
+              className="text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer"
+            >
+              Reset filters
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Expense List & Sticky Voucher Detail Panel */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <div
+          className={`api-glass-card overflow-hidden ${
+            selectedExpense ? 'lg:col-span-7' : 'lg:col-span-12'
+          }`}
+        >
+          {filteredExpenses.length === 0 ? (
+            <EmptyState
+              icon={<CreditCard className="w-5 h-5" />}
+              title="No expenses recorded"
+              description="No operating expenses match the active search, date, source, or status filters."
+            />
+          ) : (
+            <>
+              {/* Mobile cards */}
+              <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                {paginatedExpenses.map((exp) => {
+                  const isSelected = selectedExpenseId === exp.expenseId;
+                  return (
+                    <div
+                      key={exp.expenseId}
+                      onClick={() =>
+                        setSelectedExpenseId((prev) =>
+                          prev === exp.expenseId ? null : exp.expenseId
+                        )
+                      }
+                      className={`p-3.5 space-y-2 cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-blue-50/70 dark:bg-blue-950/30'
+                          : 'hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-[#172033] dark:text-white truncate">
+                            {exp.category}
+                          </p>
+                          <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
+                            {exp.description}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="font-mono text-xs font-bold tabular-nums text-[#172033] dark:text-white">
+                            {formatMoney(exp.amountMinor, currency)}
+                          </p>
+                          <StatusBadge tone={statusTone(exp.approvalStatus)}>
+                            {statusLabel(exp.approvalStatus)}
+                          </StatusBadge>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+                        <span className="font-mono">{exp.expenseDate}</span>
+                        <span>{branchMap.get(exp.branchId) || exp.branchId}</span>
+                      </div>
+                      {canApprove && exp.approvalStatus === 'pending' && (
+                        <div
+                          className="flex items-center justify-end gap-1.5 pt-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => void handleDecision(exp, 'approved')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#16A34A] text-white text-[11px] font-semibold cursor-pointer"
+                          >
+                            <CheckCircle2 className="w-3 h-3" />
+                            Approve
+                          </button>
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => void handleDecision(exp, 'rejected')}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#DC2626] text-white text-[11px] font-semibold cursor-pointer"
+                          >
+                            <XCircle className="w-3 h-3" />
+                            Reject
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop table */}
+              <div className="hidden md:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead className="api-glass-header-strip text-[11px] uppercase tracking-wider font-semibold text-[#64748B] dark:text-slate-300 border-b border-[#E2E8F0] dark:border-slate-800">
+                    <tr>
+                      <th className="py-3 px-4">Date</th>
+                      <th className="py-3 px-4">Category &amp; Description</th>
+                      {!selectedExpense && <th className="py-3 px-4">Branch</th>}
+                      <th className="py-3 px-4 text-right">Amount</th>
+                      <th className="py-3 px-4">Status</th>
+                      {canApprove && <th className="py-3 px-4 text-right">Decision</th>}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-[13px]">
+                    {paginatedExpenses.map((exp) => {
+                      const isSelected = selectedExpenseId === exp.expenseId;
+                      return (
+                        <tr
+                          key={exp.expenseId}
+                          data-active={isSelected ? 'true' : undefined}
+                          aria-selected={isSelected}
+                          onClick={() =>
+                            setSelectedExpenseId((prev) =>
+                              prev === exp.expenseId ? null : exp.expenseId
+                            )
+                          }
+                          className={`cursor-pointer transition-colors ${
+                            isSelected
+                              ? 'bg-blue-50/70 dark:bg-blue-950/30'
+                              : 'hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50'
+                          }`}
+                        >
+                          <td className="py-3 px-4">
+                            <p className="font-mono text-xs font-medium text-[#172033] dark:text-white">
+                              {exp.expenseDate}
+                            </p>
+                            <p className="text-[11px] text-[#64748B] dark:text-slate-400 font-mono tabular-nums">
+                              {formatDateTime(exp.createdAt)}
+                            </p>
+                          </td>
+                          <td className="py-3 px-4">
+                            <p className="font-semibold text-xs text-[#172033] dark:text-white">
+                              {exp.category}
+                            </p>
+                            <p className="text-xs text-[#64748B] dark:text-slate-300">
+                              {exp.description}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
+                              {exp.paymentSource && (
+                                <span className="inline-flex items-center gap-1 text-[#172033] dark:text-slate-200">
+                                  <Wallet className="w-3 h-3 text-[#F59E0B] dark:text-amber-400" />
+                                  {PAYMENT_SOURCE_LABELS[exp.paymentSource] || exp.paymentSource}
+                                  {exp.paymentSource === 'cash_drawer' && (
+                                    <span
+                                      className={
+                                        exp.cashDeducted
+                                          ? 'text-[#16A34A] dark:text-emerald-400 font-medium'
+                                          : 'text-[#F59E0B] dark:text-amber-400'
+                                      }
+                                    >
+                                      {exp.cashDeducted ? '(Deducted)' : '(Pending)'}
+                                    </span>
+                                  )}
                                 </span>
                               )}
-                            </span>
-                          )}
-                          {exp.attachmentNote && <span>Voucher: {exp.attachmentNote}</span>}
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-xs text-[#172033] dark:text-slate-200">
-                        {branchMap.get(exp.branchId) || exp.branchId}
-                      </td>
-                      <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
-                        {formatMoney(exp.amountMinor, currency)}
-                        {exp.amountMinor > approvalLimit && (
-                          <span className="block text-[11px] font-sans text-[#F59E0B] dark:text-amber-400">
-                            Above standard limit
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3 px-4">
-                        <StatusBadge
-                          tone={
-                            exp.approvalStatus === 'approved'
-                              ? 'success'
-                              : exp.approvalStatus === 'rejected'
-                                ? 'danger'
-                                : 'warning'
-                          }
-                        >
-                          {exp.approvalStatus === 'approved'
-                            ? 'Approved'
-                            : exp.approvalStatus === 'rejected'
-                              ? 'Rejected'
-                              : 'Pending'}
-                        </StatusBadge>
-                      </td>
-                      {canApprove && (
-                        <td className="py-3 px-4 text-right">
-                          {exp.approvalStatus === 'pending' ? (
-                            <div className="inline-flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                disabled={submitting}
-                                onClick={() => void handleDecision(exp, 'approved')}
-                                className="p-1.5 rounded-lg bg-[#16A34A] text-white hover:bg-emerald-700 transition-colors cursor-pointer"
-                                title="Approve expense"
-                              >
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                disabled={submitting}
-                                onClick={() => void handleDecision(exp, 'rejected')}
-                                className="p-1.5 rounded-lg bg-[#DC2626] text-white hover:bg-red-700 transition-colors cursor-pointer"
-                                title="Reject expense"
-                              >
-                                <XCircle className="w-3.5 h-3.5" />
-                              </button>
+                              {exp.attachmentNote && <span>Voucher: {exp.attachmentNote}</span>}
                             </div>
-                          ) : (
-                            <span className="text-xs text-[#64748B] dark:text-slate-400">Settled</span>
+                          </td>
+                          {!selectedExpense && (
+                            <td className="py-3 px-4 text-xs text-[#172033] dark:text-slate-200">
+                              {branchMap.get(exp.branchId) || exp.branchId}
+                            </td>
                           )}
-                        </td>
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                          <td className="py-3 px-4 text-right font-mono text-xs tabular-nums font-semibold text-[#172033] dark:text-white">
+                            {formatMoney(exp.amountMinor, currency)}
+                            {exp.amountMinor > approvalLimit && (
+                              <span className="block text-[10px] font-sans text-[#F59E0B] dark:text-amber-400">
+                                Above standard limit
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 px-4">
+                            <StatusBadge tone={statusTone(exp.approvalStatus)}>
+                              {statusLabel(exp.approvalStatus)}
+                            </StatusBadge>
+                          </td>
+                          {canApprove && (
+                            <td
+                              className="py-3 px-4 text-right"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              {exp.approvalStatus === 'pending' ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={submitting}
+                                    onClick={() => void handleDecision(exp, 'approved')}
+                                    className="p-1.5 rounded-lg bg-[#16A34A] text-white hover:bg-emerald-700 transition-colors cursor-pointer"
+                                    title="Approve expense"
+                                  >
+                                    <CheckCircle2 className="w-3.5 h-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={submitting}
+                                    onClick={() => void handleDecision(exp, 'rejected')}
+                                    className="p-1.5 rounded-lg bg-[#DC2626] text-white hover:bg-red-700 transition-colors cursor-pointer"
+                                    title="Reject expense"
+                                  >
+                                    <XCircle className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="text-xs text-[#64748B] dark:text-slate-400">
+                                  Settled
+                                </span>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <TablePagination
+                page={page}
+                pageSize={pageSize}
+                totalItems={filteredExpenses.length}
+                onPageChange={setPage}
+              />
+            </>
+          )}
+        </div>
+
+        {/* Sticky Expense Voucher Detail Panel */}
+        {selectedExpense && (
+          <div className="lg:col-span-5 api-glass-card p-4 space-y-3.5 lg:sticky lg:top-20">
+            <div className="flex items-start justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <FileText className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0" />
+                  <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
+                    {selectedExpense.category}
+                  </h3>
+                  <StatusBadge tone={statusTone(selectedExpense.approvalStatus)}>
+                    {statusLabel(selectedExpense.approvalStatus)}
+                  </StatusBadge>
+                </div>
+                <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
+                  {selectedExpense.expenseDate} · {formatDateTime(selectedExpense.createdAt)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedExpenseId(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                aria-label="Close expense details"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
-            <TablePagination
-              page={page}
-              pageSize={pageSize}
-              totalItems={filteredExpenses.length}
-              onPageChange={setPage}
-            />
-          </>
+
+            <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] p-3 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Voucher Amount
+                </p>
+                <p className="text-lg font-bold font-mono tabular-nums text-[#172033] dark:text-white">
+                  {formatMoney(selectedExpense.amountMinor, currency)}
+                </p>
+              </div>
+              {selectedExpense.amountMinor > approvalLimit ? (
+                <StatusBadge tone="danger">Over Policy Limit</StatusBadge>
+              ) : (
+                <StatusBadge tone="teal">Within Limit</StatusBadge>
+              )}
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Description
+                </p>
+                <p className="text-slate-800 dark:text-slate-100 mt-0.5">
+                  {selectedExpense.description}
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Branch
+                  </p>
+                  <p className="text-slate-800 dark:text-slate-200 mt-0.5">
+                    {branchMap.get(selectedExpense.branchId) || selectedExpense.branchId}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Payment Source
+                  </p>
+                  <p className="text-slate-800 dark:text-slate-200 mt-0.5">
+                    {selectedExpense.paymentSource
+                      ? PAYMENT_SOURCE_LABELS[selectedExpense.paymentSource] ||
+                        selectedExpense.paymentSource
+                      : '—'}
+                  </p>
+                </div>
+              </div>
+
+              {selectedExpense.attachmentNote && (
+                <div>
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Receipt / Voucher Ref
+                  </p>
+                  <p className="font-mono text-slate-800 dark:text-slate-200 mt-0.5">
+                    {selectedExpense.attachmentNote}
+                  </p>
+                </div>
+              )}
+
+              {selectedExpense.paymentSource === 'cash_drawer' && (
+                <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-white/70 dark:bg-[#0B1320]/60 p-2.5 text-[11px] space-y-1">
+                  <p className="font-semibold text-[#172033] dark:text-white">
+                    Cash Register Deduction
+                  </p>
+                  <p
+                    className={
+                      selectedExpense.cashDeducted
+                        ? 'text-emerald-700 dark:text-emerald-400 font-medium'
+                        : 'text-amber-700 dark:text-amber-400 font-medium'
+                    }
+                  >
+                    {selectedExpense.cashDeducted
+                      ? 'Deducted from linked shift drawer.'
+                      : 'Not yet deducted from a cash shift.'}
+                  </p>
+                  {selectedLinkedSession && (
+                    <p className="text-slate-500 dark:text-slate-400 font-mono">
+                      Shift: {selectedLinkedSession.cashierName || selectedLinkedSession.cashierId} (
+                      {selectedLinkedSession.status})
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {canApprove && selectedExpense.approvalStatus === 'pending' && (
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleDecision(selectedExpense, 'rejected')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#DC2626] hover:bg-red-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  Reject
+                </button>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleDecision(selectedExpense, 'approved')}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#16A34A] hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  Approve Expense
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
 
