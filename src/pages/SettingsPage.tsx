@@ -38,6 +38,13 @@ interface ArchStage {
   status: string;
 }
 
+interface ArchService {
+  key: string;
+  name: string;
+  active: boolean;
+  detail: string;
+}
+
 export default function SettingsPage() {
   const { organization, systemSettings, userProfile, hasPermission } = useAuth();
   const { hasFeature, entitlements, entitlementsLoading } = useEntitlements();
@@ -121,6 +128,7 @@ export default function SettingsPage() {
 
   // Architecture status from Express backend
   const [archStages, setArchStages] = useState<ArchStage[]>([]);
+  const [archServices, setArchServices] = useState<ArchService[]>([]);
   const [archMeta, setArchMeta] = useState<{
     database?: string;
     authentication?: string;
@@ -188,10 +196,12 @@ export default function SettingsPage() {
           database?: string;
           authentication?: string;
           monetaryModel?: string;
-          stages: ArchStage[];
+          stages?: ArchStage[];
+          services?: ArchService[];
         };
       }>('/api/system/architecture');
       setArchStages(res.architecture?.stages || []);
+      setArchServices(res.architecture?.services || []);
       setArchMeta({
         database: res.architecture?.database,
         authentication: res.architecture?.authentication,
@@ -1210,113 +1220,273 @@ export default function SettingsPage() {
 
       {tab === 'barcode' && <BarcodePrintTab />}
 
-      {tab === 'architecture' && (
-        <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-5 max-w-3xl space-y-4">
-          <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 w-8 h-8 text-[#2563EB] dark:text-blue-400 shrink-0">
-                <Server className="w-4 h-4" />
-              </span>
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                Multi-Stage Architecture &amp; Deployment Readiness
-              </h3>
-            </div>
-            <button
-              type="button"
-              onClick={() => void loadArchitecture()}
-              disabled={archLoading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-50"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${archLoading ? 'animate-spin' : ''}`} />
-              Refresh
-            </button>
-          </div>
+      {tab === 'architecture' && (() => {
+        const workspaceModules: ArchService[] = [
+          {
+            key: 'restaurant',
+            name: 'Restaurant Mode',
+            active: Boolean(systemSettings?.restaurantModuleEnabled),
+            detail: systemSettings?.restaurantModuleEnabled
+              ? 'Dine-in, takeaway & delivery workflows active'
+              : 'Enable in Settings → Restaurant & Printers',
+          },
+          {
+            key: 'kds',
+            name: 'Kitchen & Bar Display (KDS)',
+            active: Boolean(
+              systemSettings?.restaurantModuleEnabled && systemSettings?.restaurantKdsEnabled
+            ),
+            detail:
+              systemSettings?.restaurantModuleEnabled && systemSettings?.restaurantKdsEnabled
+                ? 'Active in sidebar and ready for kitchen tickets'
+                : 'Requires Restaurant Mode + KDS toggle',
+          },
+          {
+            key: 'table_map',
+            name: 'Table Map & Tips',
+            active: Boolean(
+              systemSettings?.restaurantModuleEnabled &&
+                systemSettings?.restaurantOrderDetailsEnabled
+            ),
+            detail:
+              systemSettings?.restaurantModuleEnabled &&
+              systemSettings?.restaurantOrderDetailsEnabled
+                ? 'Linked with dining table setup'
+                : 'Requires Restaurant Mode + Tables & Order Details',
+          },
+          {
+            key: 'blind_close',
+            name: 'Blind Register Close',
+            active: Boolean(systemSettings?.blindCloseEnabled),
+            detail: systemSettings?.blindCloseEnabled
+              ? 'Cashiers enter counted cash blind'
+              : 'Standard open count enabled',
+          },
+          {
+            key: 'auto_accounting',
+            name: 'Auto-Post Accounting Ledger',
+            active: Boolean(accountingPlanEnabled && systemSettings?.autoPostAccounting),
+            detail: !accountingPlanEnabled
+              ? 'Not included in current plan'
+              : systemSettings?.autoPostAccounting
+                ? 'Sales & expenses post automatically'
+                : 'Manual ledger posting mode',
+          },
+          {
+            key: 'loyalty',
+            name: 'Loyalty & Store Credit',
+            active: Boolean(loyaltyPlanEnabled),
+            detail: loyaltyPlanEnabled
+              ? 'Points earning & redemption ready'
+              : 'Not included in current plan',
+          },
+          {
+            key: 'whatsapp_mode',
+            name: 'WhatsApp Delivery Mode',
+            active: systemSettings?.whatsappSendMode === 'cloud_api',
+            detail:
+              systemSettings?.whatsappSendMode === 'cloud_api'
+                ? 'Meta Cloud API auto-send enabled'
+                : 'One-click wa.me chat mode active',
+          },
+          {
+            key: 'low_stock',
+            name: 'Low-Stock Notifications',
+            active: Boolean(systemSettings?.lowStockNotificationsEnabled),
+            detail: systemSettings?.lowStockNotificationsEnabled
+              ? 'Alerts enabled for reorder thresholds'
+              : 'Low-stock alerts paused',
+          },
+        ];
 
-          {archLoading && archStages.length === 0 && (
-            <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-              Loading architecture readiness status...
-            </div>
-          )}
+        const allChecks = [...archServices, ...workspaceModules];
+        const activeCount = allChecks.filter((c) => c.active).length;
+        const inactiveCount = allChecks.length - activeCount;
 
-          {archError && (
-            <div className="rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-3.5 flex items-start justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
-              <div className="flex items-start gap-2">
-                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold">Could not load architecture readiness</p>
-                  <p className="mt-0.5 opacity-90">{archError}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => void loadArchitecture()}
-                className="px-2.5 py-1 rounded-lg bg-amber-200/70 dark:bg-amber-900/60 hover:bg-amber-200 dark:hover:bg-amber-800 font-semibold shrink-0"
-              >
-                Retry
-              </button>
-            </div>
-          )}
-
-          {archMeta && (archMeta.database || archMeta.authentication || archMeta.monetaryModel) && (
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-              {archMeta.database && (
-                <div className="rounded-lg border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Database
-                  </p>
-                  <p className="mt-1 font-medium text-[#172033] dark:text-slate-200">
-                    {archMeta.database}
-                  </p>
-                </div>
-              )}
-              {archMeta.authentication && (
-                <div className="rounded-lg border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Authentication
-                  </p>
-                  <p className="mt-1 font-medium text-[#172033] dark:text-slate-200">
-                    {archMeta.authentication}
-                  </p>
-                </div>
-              )}
-              {archMeta.monetaryModel && (
-                <div className="rounded-lg border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] p-3">
-                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                    Monetary Model
-                  </p>
-                  <p className="mt-1 font-medium text-[#172033] dark:text-slate-200">
-                    {archMeta.monetaryModel}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {archStages.length > 0 && (
-            <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
-              {archStages.map((s) => (
-                <div key={s.stage} className="py-2.5 flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                    <span className="text-xs font-medium text-[#172033] dark:text-slate-200">
-                      Stage {s.stage}: {s.name}
-                    </span>
+        return (
+          <div className="space-y-4 max-w-4xl">
+            <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 w-8 h-8 text-[#2563EB] dark:text-blue-400 shrink-0">
+                    <Server className="w-4 h-4" />
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+                      Multi-Stage Architecture &amp; Deployment Readiness
+                    </h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {activeCount} active ready · {inactiveCount} inactive / optional
+                    </p>
                   </div>
-                  <span className="text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-400 uppercase">
-                    {s.status}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void loadArchitecture()}
+                  disabled={archLoading}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${archLoading ? 'animate-spin' : ''}`} />
+                  Refresh
+                </button>
+              </div>
+
+              {archLoading && archStages.length === 0 && (
+                <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                  Loading architecture readiness status...
+                </div>
+              )}
+
+              {archError && (
+                <div className="rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-3.5 flex items-start justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">Could not load backend readiness</p>
+                      <p className="mt-0.5 opacity-90">{archError}</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void loadArchitecture()}
+                    className="px-2.5 py-1 rounded-lg bg-amber-200/70 dark:bg-amber-900/60 hover:bg-amber-200 dark:hover:bg-amber-800 font-semibold shrink-0"
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {archMeta &&
+                (archMeta.database || archMeta.authentication || archMeta.monetaryModel) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    {archMeta.database && (
+                      <div className="rounded-lg border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                          Database
+                        </p>
+                        <p className="mt-1 font-medium text-[#172033] dark:text-slate-200">
+                          {archMeta.database}
+                        </p>
+                      </div>
+                    )}
+                    {archMeta.authentication && (
+                      <div className="rounded-lg border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                          Authentication
+                        </p>
+                        <p className="mt-1 font-medium text-[#172033] dark:text-slate-200">
+                          {archMeta.authentication}
+                        </p>
+                      </div>
+                    )}
+                    {archMeta.monetaryModel && (
+                      <div className="rounded-lg border border-emerald-200/80 dark:border-emerald-900/50 bg-emerald-50/50 dark:bg-emerald-950/20 p-3">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                          Monetary Model
+                        </p>
+                        <p className="mt-1 font-medium text-[#172033] dark:text-slate-200">
+                          {archMeta.monetaryModel}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+              {archStages.length > 0 && (
+                <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                  {archStages.map((s) => (
+                    <div key={s.stage} className="py-2.5 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span className="text-xs font-medium text-[#172033] dark:text-slate-200">
+                          Stage {s.stage}: {s.name}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-400 uppercase shrink-0">
+                        {s.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Active & Inactive Services / Modules Readiness */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-5 space-y-3">
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-2.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                    Active &amp; Ready
+                  </h4>
+                  <span className="text-[11px] font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                    {activeCount}
                   </span>
                 </div>
-              ))}
-            </div>
-          )}
+                <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                  {allChecks
+                    .filter((item) => item.active)
+                    .map((item) => (
+                      <div key={item.key} className="py-2.5 flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-[#172033] dark:text-slate-100">
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {item.detail}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-mono font-bold text-emerald-700 dark:text-emerald-400 uppercase shrink-0">
+                          ACTIVE
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              </div>
 
-          {!archLoading && !archError && archStages.length === 0 && (
-            <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
-              No architecture stage data returned. Click Refresh to try again.
-            </p>
-          )}
-        </div>
-      )}
+              <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-5 space-y-3">
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-2.5">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">
+                    Inactive / Optional
+                  </h4>
+                  <span className="text-[11px] font-mono font-bold text-slate-500 dark:text-slate-400">
+                    {inactiveCount}
+                  </span>
+                </div>
+                <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                  {allChecks
+                    .filter((item) => !item.active)
+                    .map((item) => (
+                      <div key={item.key} className="py-2.5 flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0">
+                          <AlertCircle className="w-4 h-4 text-slate-400 dark:text-slate-500 shrink-0 mt-0.5" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-semibold text-[#172033] dark:text-slate-200">
+                              {item.name}
+                            </p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              {item.detail}
+                            </p>
+                          </div>
+                        </div>
+                        <span className="text-[10px] font-mono font-bold text-slate-500 dark:text-slate-400 uppercase shrink-0">
+                          INACTIVE
+                        </span>
+                      </div>
+                    ))}
+                  {inactiveCount === 0 && (
+                    <p className="py-4 text-center text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+                      All services and modules are active.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

@@ -260,12 +260,39 @@ function createLightweightVercelApiApp(): Express {
   );
 
   api.get('/system/architecture', requireFirebaseAuth, (req: AuthenticatedRequest, res: Response) => {
+    const emailConfigured = isEmailProviderConfigured();
+    const paystackConfigured = Boolean(process.env.PAYSTACK_SECRET_KEY?.trim());
+    const whatsappCloudConfigured = Boolean(
+      process.env.WHATSAPP_ACCESS_TOKEN?.trim() &&
+        process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()
+    );
+    const webhookSigningConfigured = Boolean(process.env.WEBHOOK_SIGNING_SECRET?.trim());
+    const dedicatedMode =
+      process.env.DEPLOYMENT_MODE?.trim().toLowerCase() === 'dedicated';
+
     res.json({
       requestId: req.requestId,
       architecture: {
         database: 'Managed Cloud Database (Multi-Tenant Isolation + Security Rules)',
         authentication: 'Managed Identity Authentication (Verified tokens + RBAC Middleware)',
         monetaryModel: 'Integer minor currency units (GHS / GH₵ pesewas)',
+        stages: [
+          { stage: 1, name: 'Multi-Tenant Schema, Firestore Security Rules & Entitlement Engine', status: 'completed' },
+          { stage: 2, name: 'Backend Tenant Verification, Feature Enforcement & POS Terminals', status: 'completed' },
+          { stage: 3, name: 'Self-Service Tenant Onboarding & UI Entitlement Gating', status: 'completed' },
+          { stage: 4, name: 'Paystack & Ghanaian Mobile Money Subscription Billing', status: 'completed' },
+          { stage: 5, name: 'Platform Super Admin Dashboard & Dedicated Deployment Config', status: 'completed' },
+        ],
+        services: [
+          { key: 'database', name: 'Cloud Firestore Multi-Tenant Database', active: true, detail: 'Tenant isolation & security rules ready' },
+          { key: 'auth', name: 'Firebase Auth & RBAC Middleware', active: true, detail: 'Verified identity tokens active' },
+          { key: 'customer_display', name: 'Live Customer Display Relay', active: true, detail: 'Branch-locked realtime sync ready' },
+          { key: 'email', name: 'Email / SMTP & OTP Delivery', active: emailConfigured, detail: emailConfigured ? 'SMTP / Resend configured' : 'Optional — not configured on server' },
+          { key: 'paystack', name: 'Paystack & MoMo Billing', active: paystackConfigured, detail: paystackConfigured ? 'Server secret key configured' : 'Optional — not configured on server' },
+          { key: 'whatsapp_cloud', name: 'Meta WhatsApp Cloud API', active: whatsappCloudConfigured, detail: whatsappCloudConfigured ? 'Global Cloud API keys configured' : 'Optional — uses wa.me links unless configured' },
+          { key: 'webhooks', name: 'ERP Webhook HMAC Signing', active: webhookSigningConfigured, detail: webhookSigningConfigured ? 'Signing secret configured' : 'Optional — unsigned unless secret is set' },
+          { key: 'dedicated', name: 'Dedicated Single-Tenant Mode', active: dedicatedMode, detail: dedicatedMode ? 'Running in dedicated tenant mode' : 'Running in shared multi-tenant SaaS mode' },
+        ],
       },
     });
   });
