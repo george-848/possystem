@@ -2,6 +2,10 @@ import crypto from 'crypto';
 import { type NextFunction, Router, type Response } from 'express';
 import { calculateOrderTotals } from '../../src/lib/money.ts';
 import {
+  firebaseProjectId,
+  firestoreDatabaseId,
+} from '../lib/firebaseAdmin.ts';
+import {
   type AuthenticatedRequest,
   requireFeature,
   requireFirebaseAuth,
@@ -51,6 +55,109 @@ apiRouter.post('/auth/verify', requireFirebaseAuth, (req: AuthenticatedRequest, 
   });
 });
 
+const REST_MEMBERSHIP_TTL_MS = 60_000;
+const restMembershipCache = new Map<string, { allowed: boolean; expiresAt: number }>();
+
+function extractBearerToken(req: AuthenticatedRequest): string | null {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return null;
+  const token = header.slice('Bearer '.length).trim();
+  return token || null;
+}
+
+function getFirestoreStringField(
+  fields: Record<string, unknown> | undefined,
+  key: string
+): string {
+  if (!fields || typeof fields !== 'object') return '';
+  const entry = fields[key];
+  if (entry && typeof entry === 'object' && 'stringValue' in entry) {
+    return String((entry as { stringValue?: unknown }).stringValue || '').trim();
+  }
+  return '';
+}
+
+async function fetchFirestoreDocWithUserToken(
+  token: string,
+  collectionName: string,
+  docId: string
+): Promise<Record<string, unknown> | null> {
+  if (!firebaseProjectId || !docId) return null;
+  const dbSegment = firestoreDatabaseId || '(default)';
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    firebaseProjectId
+  )}/databases/${encodeURIComponent(dbSegment)}/documents/${encodeURIComponent(
+    collectionName
+  )}/${encodeURIComponent(docId)}`;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 2500);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as { fields?: Record<string, unknown> };
+    return json.fields && typeof json.fields === 'object' ? json.fields : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+async function verifyCallerTenantAccessFallback(
+  req: AuthenticatedRequest,
+  organizationId: string
+): Promise<boolean> {
+  const uid = req.authUser?.uid;
+  const orgId = organizationId.trim();
+  if (!uid || !orgId) return false;
+
+  if (req.tenantContext) {
+    return req.tenantContext.tenantId === orgId;
+  }
+
+  const cacheKey = `${uid}::${orgId}`;
+  const cached = restMembershipCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.allowed;
+  }
+
+  const token = extractBearerToken(req);
+  if (!token) return false;
+
+  const userFields = await fetchFirestoreDocWithUserToken(token, 'users', uid);
+  let allowed =
+    getFirestoreStringField(userFields || undefined, 'organizationId') === orgId &&
+    getFirestoreStringField(userFields || undefined, 'accountStatus') === 'active';
+
+  if (!allowed) {
+    const membershipFields = await fetchFirestoreDocWithUserToken(
+      token,
+      'tenantMemberships',
+      `${orgId}_${uid}`
+    );
+    allowed =
+      getFirestoreStringField(membershipFields || undefined, 'tenantId') === orgId &&
+      getFirestoreStringField(membershipFields || undefined, 'status') === 'active';
+  }
+
+  if (restMembershipCache.size > 1000) {
+    const now = Date.now();
+    for (const [k, v] of restMembershipCache.entries()) {
+      if (v.expiresAt <= now) restMembershipCache.delete(k);
+    }
+  }
+  restMembershipCache.set(cacheKey, {
+    allowed,
+    expiresAt: Date.now() + (allowed ? REST_MEMBERSHIP_TTL_MS : 10_000),
+  });
+  return allowed;
+}
+
 apiRouter.post(
   '/pos/terminal-heartbeat',
   requireFirebaseAuth,
@@ -66,10 +173,11 @@ apiRouter.post(
       return;
     }
 
-    if (
-      req.tenantContext &&
-      req.tenantContext.tenantId !== parsed.data.organizationId
-    ) {
+    const authorizedForOrg = await verifyCallerTenantAccessFallback(
+      req,
+      parsed.data.organizationId
+    );
+    if (!authorizedForOrg) {
       res.status(403).json({
         error: 'Cross-tenant terminal heartbeat denied.',
         requestId: req.requestId,
@@ -136,6 +244,17 @@ apiRouter.get(
         return;
       }
 
+      if (!req.tenantContext) {
+        const authorizedForOrg = await verifyCallerTenantAccessFallback(req, targetOrgId);
+        if (!authorizedForOrg) {
+          res.status(403).json({
+            error: 'Cross-tenant terminal status access denied.',
+            requestId: req.requestId,
+          });
+          return;
+        }
+      }
+
       const terminals = await listTerminalStatusesServer({
         organizationId: targetOrgId,
         includeAllOrgs: false,
@@ -143,6 +262,14 @@ apiRouter.get(
       res.json({
         terminals,
         serverTimeIso: new Date().toISOString(),
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    if (!req.platformAdmin) {
+      res.status(403).json({
+        error: 'Platform Super Admin access required for cross-tenant terminal status.',
         requestId: req.requestId,
       });
       return;

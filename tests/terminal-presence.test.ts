@@ -7,6 +7,12 @@ import {
   TERMINAL_CLIENT_OFFLINE_THRESHOLD_MS,
 } from '../server/../src/services/terminalPresenceEvaluator.ts';
 import {
+  getAllOfflineTerminalPresences,
+  getOfflineSalesQueue,
+  getOfflineTerminalPresences,
+  isOfflineStorageKeyForOrg,
+} from '../src/lib/offlineQueue.ts';
+import {
   listTerminalStatusesServer,
   recordTerminalHeartbeatServer,
   resetTerminalPresenceMemoryForTests,
@@ -244,6 +250,152 @@ async function runTerminalPresenceTests() {
     serverClockOffsetMs
   );
   assert.equal(skewedEval[0].isOnline, false);
+
+  // 10. Strict fail-closed & cross-tenant isolation checks
+  resetTerminalPresenceMemoryForTests();
+  await recordTerminalHeartbeatServer(
+    {
+      tabId: 'shared_browser_tab_1',
+      organizationId: 'tenant_a',
+      organizationName: 'Tenant A Shop',
+      branchId: 'HQ',
+      branchName: 'Main Branch',
+      userId: 'uid_a_cashier',
+      userName: 'Alice A',
+      status: 'offline',
+      queuedCount: 3,
+    },
+    t0
+  );
+  await recordTerminalHeartbeatServer(
+    {
+      tabId: 'shared_browser_tab_1',
+      organizationId: 'tenant_b',
+      organizationName: 'Tenant B Market',
+      branchId: 'HQ',
+      branchName: 'Main Branch',
+      userId: 'uid_b_cashier',
+      userName: 'Bob B',
+      status: 'online',
+      queuedCount: 0,
+    },
+    t0
+  );
+
+  // Missing / empty organizationId must NEVER scan all tenants
+  assert.equal((await listTerminalStatusesServer({}, t0)).length, 0);
+  assert.equal((await listTerminalStatusesServer({ organizationId: '' }, t0)).length, 0);
+  assert.equal((await listTerminalStatusesServer({ organizationId: '   ' }, t0)).length, 0);
+
+  // Tenant A sees ONLY Tenant A's offline cashier; Tenant B sees ONLY Tenant B's online cashier
+  const tenantAOnly = await listTerminalStatusesServer({ organizationId: 'tenant_a' }, t0);
+  assert.equal(tenantAOnly.length, 1);
+  assert.equal(tenantAOnly[0].organizationId, 'tenant_a');
+  assert.equal(tenantAOnly[0].userName, 'Alice A');
+  assert.equal(tenantAOnly[0].isOnline, false);
+  assert.equal(tenantAOnly[0].queuedCount, 3);
+
+  const tenantBOnly = await listTerminalStatusesServer({ organizationId: 'tenant_b' }, t0);
+  assert.equal(tenantBOnly.length, 1);
+  assert.equal(tenantBOnly[0].organizationId, 'tenant_b');
+  assert.equal(tenantBOnly[0].userName, 'Bob B');
+  assert.equal(tenantBOnly[0].isOnline, true);
+  assert.equal(tenantBOnly[0].queuedCount, 0);
+
+  // Local storage queue/presence isolation & storage-key matching
+  const store = new Map<string, string>();
+  const mockStorage = {
+    get length() {
+      return store.size;
+    },
+    key(i: number) {
+      return Array.from(store.keys())[i] ?? null;
+    },
+    getItem(k: string) {
+      return store.get(k) ?? null;
+    },
+    setItem(k: string, v: string) {
+      store.set(k, String(v));
+    },
+    removeItem(k: string) {
+      store.delete(k);
+    },
+    clear() {
+      store.clear();
+    },
+  };
+  const prevWindow = (globalThis as { window?: unknown }).window;
+  (globalThis as { window?: unknown }).window = { localStorage: mockStorage };
+  try {
+    const freshIso = new Date().toISOString();
+    mockStorage.setItem(
+      'skymaxpos_offline_terminals_v1_tenant_a',
+      JSON.stringify({
+        tab_a: {
+          tabId: 'tab_a',
+          organizationId: 'tenant_a',
+          branchId: 'HQ',
+          userId: 'uid_a',
+          userName: 'Alice A',
+          isOnline: false,
+          queuedCount: 2,
+          updatedAtIso: freshIso,
+        },
+        injected_b: {
+          tabId: 'tab_b',
+          organizationId: 'tenant_b',
+          branchId: 'HQ',
+          userId: 'uid_b',
+          userName: 'Bob B',
+          isOnline: false,
+          queuedCount: 5,
+          updatedAtIso: freshIso,
+        },
+      })
+    );
+    mockStorage.setItem(
+      'skymaxpos_offline_terminals_v1_tenant_b',
+      JSON.stringify({
+        tab_b: {
+          tabId: 'tab_b',
+          organizationId: 'tenant_b',
+          branchId: 'HQ',
+          userId: 'uid_b',
+          userName: 'Bob B',
+          isOnline: false,
+          queuedCount: 1,
+          updatedAtIso: freshIso,
+        },
+      })
+    );
+    mockStorage.setItem(
+      'skymaxpos_offline_sales_v1_tenant_a',
+      JSON.stringify([
+        { queueId: 'q_a', organizationId: 'tenant_a', branchId: 'HQ', cashierId: 'uid_a', totalMinor: 100 },
+        { queueId: 'q_b_leak', organizationId: 'tenant_b', branchId: 'HQ', cashierId: 'uid_b', totalMinor: 999 },
+      ])
+    );
+
+    assert.equal(getOfflineTerminalPresences('').length, 0);
+    const localA = getOfflineTerminalPresences('tenant_a');
+    assert.equal(localA.length, 1);
+    assert.equal(localA[0].organizationId, 'tenant_a');
+    const localB = getOfflineTerminalPresences('tenant_b');
+    assert.equal(localB.length, 1);
+    assert.equal(localB[0].organizationId, 'tenant_b');
+    assert.equal(getAllOfflineTerminalPresences().length, 2);
+
+    const queueA = getOfflineSalesQueue('tenant_a');
+    assert.equal(queueA.length, 1);
+    assert.equal(queueA[0].queueId, 'q_a');
+
+    assert.equal(isOfflineStorageKeyForOrg('skymaxpos_offline_sales_v1_tenant_a', 'tenant_a'), true);
+    assert.equal(isOfflineStorageKeyForOrg('skymaxpos_offline_sales_v1_tenant_b', 'tenant_a'), false);
+    assert.equal(isOfflineStorageKeyForOrg('skymaxpos_offline_terminals_v1_tenant_a', 'tenant_a'), true);
+    assert.equal(isOfflineStorageKeyForOrg('skymaxpos_offline_terminals_v1_tenant_b', 'tenant_a'), false);
+  } finally {
+    (globalThis as { window?: unknown }).window = prevWindow;
+  }
 
   console.log('ALL TERMINAL PRESENCE TESTS PASSED');
 }

@@ -1,12 +1,16 @@
 import type { ComponentType } from 'react';
 import {
   ArrowLeftRight,
+  Barcode,
+  BellRing,
   BookOpen,
   Boxes,
   Briefcase,
   ChartNoAxesCombined,
+  ClipboardCheck,
   CreditCard,
   Crown,
+  DatabaseBackup,
   Factory,
   FileSpreadsheet,
   FileText,
@@ -14,6 +18,7 @@ import {
   Globe,
   HardDrive,
   Landmark,
+  Layers,
   LayoutDashboard,
   Package,
   ReceiptText,
@@ -24,6 +29,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   Store,
+  Table2,
   Tags,
   Truck,
   UserCheck,
@@ -196,12 +202,16 @@ export const STANDARD_NAV_ITEMS: RouteNavConfig[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view', section: 'Core' },
   { to: '/pos', label: 'POS Terminal', icon: ShoppingCart, permission: 'sales.create', section: 'Core' },
   { to: '/kds', label: 'Kitchen & Bar Display', icon: UtensilsCrossed, permission: 'sales.view', section: 'Core' },
+  { to: '/table-map', label: 'Table Map & Tips', icon: Table2, permission: 'sales.view', section: 'Core' },
   { to: '/cash-register', label: 'Cash Register', icon: Wallet, permission: 'cashSessions.view', section: 'Core' },
 
   // Catalog & Stock
   { to: '/products', label: 'Products & Catalog', icon: Package, permission: 'products.view', section: 'Catalog & Stock' },
+  { to: '/catalog-extensions', label: 'Variants & IMEI', icon: Layers, permission: 'products.view', section: 'Catalog & Stock' },
+  { to: '/barcode-labels', label: 'Barcode Labels', icon: Barcode, permission: 'products.view', section: 'Catalog & Stock' },
   { to: '/categories', label: 'Categories', icon: Tags, permission: 'products.view', section: 'Catalog & Stock' },
   { to: '/inventory', label: 'Branch Inventory', icon: Boxes, permission: 'inventory.view', section: 'Catalog & Stock' },
+  { to: '/stocktake', label: 'Physical Stocktake', icon: ClipboardCheck, permission: 'inventory.view', section: 'Catalog & Stock' },
   { to: '/locations', label: 'Warehouses & Locations', icon: Warehouse, permission: 'locations.view', section: 'Catalog & Stock' },
   {
     to: '/transfers',
@@ -214,6 +224,7 @@ export const STANDARD_NAV_ITEMS: RouteNavConfig[] = [
 
   // Transactions
   { to: '/sales', label: 'Sales & Receipts', icon: ReceiptText, permission: 'sales.view', section: 'Transactions' },
+  { to: '/customer-payments', label: 'Customer Payments', icon: CreditCard, permission: 'sales.view', section: 'Transactions' },
   { to: '/quotations', label: 'Quotations', icon: FileText, permission: 'sales.create', section: 'Transactions' },
   { to: '/vouchers', label: 'Gift Cards & Promos', icon: Gift, permission: 'sales.view', section: 'Transactions' },
   { to: '/refunds', label: 'Returns & Refunds', icon: RotateCcw, permission: 'sales.view', section: 'Transactions' },
@@ -235,10 +246,12 @@ export const STANDARD_NAV_ITEMS: RouteNavConfig[] = [
 
   // Administration
   { to: '/reports', label: 'Reports & Analytics', icon: ChartNoAxesCombined, permission: 'reports.view', section: 'Administration' },
+  { to: '/alerts-center', label: 'Alerts & Digests', icon: BellRing, permission: 'reports.view', section: 'Administration' },
   { to: '/branches', label: 'Branches', icon: Store, permission: 'branches.view', section: 'Administration' },
   { to: '/users', label: 'Staff & Access', icon: UserCheck, permission: 'users.view', section: 'Administration' },
   { to: '/roles', label: 'Roles & Permissions', icon: ShieldCheck, permission: 'roles.view', section: 'Administration' },
   { to: '/audit-logs', label: 'Audit Logs', icon: FileSpreadsheet, permission: 'auditLogs.view', section: 'Administration' },
+  { to: '/backup-center', label: 'Backup & Export', icon: DatabaseBackup, permission: 'settings.view', section: 'Administration' },
   { to: '/settings', label: 'System Settings', icon: Settings, permission: 'settings.view', section: 'Administration' },
   { to: '/billing', label: 'Plan & Billing', icon: Crown, permission: 'settings.view', section: 'Administration' },
   { to: '/documentation', label: 'User Guide & Docs', icon: BookOpen, permission: 'dashboard.view', section: 'Administration' },

@@ -52,6 +52,7 @@ import { formatDateTime, formatMoney } from '../lib/money';
 import {
   clearOfflineTerminalPresence,
   getOfflineSalesQueue,
+  isOfflineStorageKeyForOrg,
   OFFLINE_QUEUE_UPDATED_EVENT,
   upsertOfflineTerminalPresence,
 } from '../lib/offlineQueue';
@@ -62,6 +63,7 @@ import {
 } from '../services/brandMigrationService';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import {
+  retireTerminalPresenceForOrg,
   sendTerminalDisconnectKeepalive,
   syncTerminalHeartbeat,
 } from '../services/terminalPresenceService';
@@ -130,12 +132,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const profileRef = useRef<HTMLDivElement>(null);
 
   const activeOrgId = organization?.organizationId || userProfile?.organizationId || '';
+  const prevPresenceOrgIdRef = useRef<string>('');
   const canViewOrgOfflineTerminals =
-    isSuperAdmin ||
-    isPlatformAdmin ||
-    hasPermission('cashSessions.approve') ||
-    hasPermission('sales.approve') ||
-    hasPermission('reports.view');
+    Boolean(activeOrgId) &&
+    (isSuperAdmin ||
+      isPlatformAdmin ||
+      hasPermission('cashSessions.approve') ||
+      hasPermission('sales.approve') ||
+      hasPermission('reports.view'));
   const {
     isOnline,
     localQueuedCount,
@@ -143,7 +147,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     failedCount: failedOfflineCount,
     offlineTerminalCount,
   } = useOfflineQueueState(activeOrgId || undefined, {
-    includeAllOrgs: isPlatformAdmin && !activeOrgId,
+    includeAllOrgs: false,
     includeRemoteTerminals: canViewOrgOfflineTerminals,
   });
 
@@ -233,6 +237,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   }, [cashSessions, activeBranchId, userProfile?.uid]);
 
   useEffect(() => {
+    const prevOrgId = prevPresenceOrgIdRef.current;
+    if (prevOrgId && prevOrgId !== activeOrgId) {
+      retireTerminalPresenceForOrg(prevOrgId);
+    }
+    prevPresenceOrgIdRef.current = activeOrgId;
+
     if (!activeOrgId || !userProfile?.uid) return;
     const myLocalQueuedCount = getOfflineSalesQueue(activeOrgId).filter(
       (q) => q.cashierId === userProfile.uid
@@ -372,11 +382,22 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       }
     };
 
+    const onQueueEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ organizationId?: string }>).detail;
+      if (detail?.organizationId && detail.organizationId !== orgId) return;
+      ensurePollingWhileQueued();
+    };
+
+    const onStorageEvent = (event: StorageEvent) => {
+      if (event.key && !isOfflineStorageKeyForOrg(event.key, orgId)) return;
+      ensurePollingWhileQueued();
+    };
+
     window.addEventListener('online', onOnline);
     window.addEventListener('focus', onFocusOrVisible);
     document.addEventListener('visibilitychange', onFocusOrVisible);
-    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, ensurePollingWhileQueued);
-    window.addEventListener('storage', ensurePollingWhileQueued);
+    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, onQueueEvent);
+    window.addEventListener('storage', onStorageEvent);
 
     triggerAutoSync();
 
@@ -384,8 +405,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('focus', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
-      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, ensurePollingWhileQueued);
-      window.removeEventListener('storage', ensurePollingWhileQueued);
+      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, onQueueEvent);
+      window.removeEventListener('storage', onStorageEvent);
       stopPolling();
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
     };

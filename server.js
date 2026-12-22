@@ -2116,7 +2116,12 @@ function persistRecordBestEffort(docId, record) {
   }
 }
 async function recordTerminalHeartbeatServer(input, nowMs = Date.now()) {
-  const docId = makeDocId(input.organizationId, input.tabId);
+  const organizationId = (input.organizationId || "").trim();
+  const tabId = (input.tabId || "").trim();
+  if (!organizationId || !tabId) {
+    return null;
+  }
+  const docId = makeDocId(organizationId, tabId);
   if (input.status === "signed_out") {
     memoryRegistry.delete(docId);
     persistRecordBestEffort(docId, null);
@@ -2164,13 +2169,19 @@ async function recordTerminalHeartbeatServer(input, nowMs = Date.now()) {
   return toPublicDto(nextRecord, nowMs);
 }
 async function listTerminalStatusesServer(options, nowMs = Date.now()) {
+  const includeAllOrgs = Boolean(options.includeAllOrgs);
+  const targetOrgId = (options.organizationId || "").trim();
+  if (!includeAllOrgs && !targetOrgId) {
+    return [];
+  }
   if (adminDb && !isAdminFirestoreUnavailable()) {
     try {
-      const q = !options.includeAllOrgs && options.organizationId ? adminDb.collection(COLLECTION_NAME).where("organizationId", "==", options.organizationId) : adminDb.collection(COLLECTION_NAME);
+      const q = includeAllOrgs ? adminDb.collection(COLLECTION_NAME) : adminDb.collection(COLLECTION_NAME).where("organizationId", "==", targetOrgId);
       const snap = await withAdminTimeout(q.get(), 1800);
       for (const docSnap of snap.docs) {
         const remote = docSnap.data();
         if (!remote || !remote.organizationId || !remote.tabId) continue;
+        if (!includeAllOrgs && remote.organizationId !== targetOrgId) continue;
         const local = memoryRegistry.get(docSnap.id);
         if (!local || (remote.updatedAtMs || 0) > (local.updatedAtMs || 0)) {
           memoryRegistry.set(docSnap.id, remote);
@@ -2186,7 +2197,7 @@ async function listTerminalStatusesServer(options, nowMs = Date.now()) {
       persistRecordBestEffort(key, null);
       continue;
     }
-    if (!options.includeAllOrgs && record.organizationId !== options.organizationId) {
+    if (!includeAllOrgs && record.organizationId !== targetOrgId) {
       continue;
     }
     if (record.status === "disconnecting") {
@@ -3562,6 +3573,7 @@ import crypto7 from "crypto";
 import net from "net";
 import { Router as Router2 } from "express";
 import { FieldValue as FieldValue3 } from "firebase-admin/firestore";
+import { z as z2 } from "zod";
 
 // src/lib/whatsapp.ts
 function sanitizeWhatsAppPhone(rawPhone, defaultCountryCode = "233") {
@@ -3933,6 +3945,226 @@ extensionsRouter.post("/public/shop/:orgId/orders", async (req, res) => {
     });
   }
 });
+var ApiKeyGenerateSchema = z2.object({
+  organizationId: z2.string().min(2).max(128),
+  name: z2.string().min(2).max(80),
+  scopes: z2.array(z2.string().min(2).max(60)).min(1).max(20)
+});
+extensionsRouter.post(
+  "/integrations/api-keys/generate",
+  requireFirebaseAuth,
+  requireTenantAccess({ permission: "integrations.manage", allowStarterFallback: true }),
+  async (req, res) => {
+    const parsed = ApiKeyGenerateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid API key request.", requestId: req.requestId });
+      return;
+    }
+    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+      res.status(403).json({ error: "Cross-tenant API key request denied.", requestId: req.requestId });
+      return;
+    }
+    const rawSecret = `sk_live_${crypto7.randomBytes(24).toString("base64url")}`;
+    const keyHash = crypto7.createHash("sha256").update(rawSecret).digest("hex");
+    const keyPrefix = `${rawSecret.slice(0, 14)}...${rawSecret.slice(-4)}`;
+    res.status(201).json({
+      keyId: `key_${crypto7.randomBytes(8).toString("hex")}`,
+      name: parsed.data.name,
+      scopes: parsed.data.scopes,
+      keyPrefix,
+      keyHash,
+      secretKey: rawSecret,
+      createdAtIso: (/* @__PURE__ */ new Date()).toISOString(),
+      requestId: req.requestId
+    });
+  }
+);
+var CustomerPaymentInitSchema = z2.object({
+  organizationId: z2.string().min(2).max(128),
+  amountMinor: z2.number().int().min(100),
+  currency: z2.string().min(2).max(8).default("GHS"),
+  email: z2.string().email().optional(),
+  phone: z2.string().max(32).optional(),
+  source: z2.enum(["pos", "storefront"]).default("pos"),
+  reference: z2.string().min(4).max(100).optional()
+});
+extensionsRouter.post(
+  "/payments/initialize",
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req, res) => {
+    const parsed = CustomerPaymentInitSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid payment initialization payload.", requestId: req.requestId });
+      return;
+    }
+    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+      res.status(403).json({ error: "Cross-tenant payment initialization denied.", requestId: req.requestId });
+      return;
+    }
+    const reference = parsed.data.reference || `SKY-${parsed.data.source.toUpperCase()}-${Date.now().toString(36).toUpperCase()}-${crypto7.randomBytes(3).toString("hex").toUpperCase()}`;
+    const secret = process.env.PAYSTACK_SECRET_KEY?.trim();
+    if (!secret || !parsed.data.email) {
+      res.json({
+        mode: "manual_verification",
+        reference,
+        provider: secret ? "paystack" : "manual",
+        configured: Boolean(secret),
+        requestId: req.requestId
+      });
+      return;
+    }
+    try {
+      const response = await fetch("https://api.paystack.co/transaction/initialize", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secret}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          email: parsed.data.email,
+          amount: parsed.data.amountMinor,
+          currency: parsed.data.currency,
+          reference,
+          metadata: {
+            organizationId: parsed.data.organizationId,
+            source: parsed.data.source,
+            phone: parsed.data.phone || ""
+          }
+        }),
+        signal: AbortSignal.timeout(8e3)
+      });
+      const json = await response.json();
+      if (!response.ok || !json.status) {
+        res.status(502).json({
+          error: json.message || "Payment provider initialization failed.",
+          requestId: req.requestId
+        });
+        return;
+      }
+      res.json({
+        mode: "paystack_checkout",
+        configured: true,
+        provider: "paystack",
+        reference: json.data?.reference || reference,
+        authorizationUrl: json.data?.authorization_url,
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : "Unable to reach Paystack.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+var CustomerPaymentVerifySchema = z2.object({
+  organizationId: z2.string().min(2).max(128),
+  reference: z2.string().min(4).max(120)
+});
+extensionsRouter.post(
+  "/payments/verify",
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req, res) => {
+    const parsed = CustomerPaymentVerifySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid payment verification payload.", requestId: req.requestId });
+      return;
+    }
+    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+      res.status(403).json({ error: "Cross-tenant payment verification denied.", requestId: req.requestId });
+      return;
+    }
+    const secret = process.env.PAYSTACK_SECRET_KEY?.trim();
+    if (!secret) {
+      res.json({
+        verified: false,
+        mode: "manual_unconfigured",
+        reference: parsed.data.reference,
+        message: "PAYSTACK_SECRET_KEY is not configured on this server; verify manually via MoMo/Bank receipt.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    try {
+      const response = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(parsed.data.reference)}`,
+        {
+          method: "GET",
+          headers: { Authorization: `Bearer ${secret}` },
+          signal: AbortSignal.timeout(8e3)
+        }
+      );
+      const json = await response.json();
+      const verified = Boolean(response.ok && json.status && json.data?.status === "success");
+      res.json({
+        verified,
+        mode: "paystack",
+        reference: parsed.data.reference,
+        amountMinor: json.data?.amount,
+        currency: json.data?.currency,
+        channel: json.data?.channel,
+        paidAt: json.data?.paid_at,
+        message: verified ? "Payment verified with Paystack." : json.message || "Payment not confirmed yet.",
+        requestId: req.requestId
+      });
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : "Unable to verify payment.",
+        requestId: req.requestId
+      });
+    }
+  }
+);
+var AlertDigestEmailSchema = z2.object({
+  organizationId: z2.string().min(2).max(128),
+  recipients: z2.array(z2.string().email()).min(1).max(20),
+  subject: z2.string().min(3).max(180),
+  bodyText: z2.string().min(5).max(8e3)
+});
+extensionsRouter.post(
+  "/alerts/send-digest",
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req, res) => {
+    const parsed = AlertDigestEmailSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Invalid digest email request.", requestId: req.requestId });
+      return;
+    }
+    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+      res.status(403).json({ error: "Cross-tenant alert dispatch denied.", requestId: req.requestId });
+      return;
+    }
+    if (!isEmailProviderConfigured()) {
+      res.json({
+        sent: false,
+        mode: "preview_only",
+        recipientCount: parsed.data.recipients.length,
+        message: "Email provider is not configured on this server; digest saved as preview.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const htmlBody = `<div style="font-family:Arial,sans-serif;color:#172033;line-height:1.5;max-width:640px;margin:0 auto;padding:24px;border:1px solid #E2E8F0;border-radius:12px;">
+      <h2 style="margin:0 0 12px;color:#0F172A;">${escapeHtml(parsed.data.subject)}</h2>
+      <pre style="white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:#F8FAFC;padding:16px;border-radius:8px;border:1px solid #E2E8F0;margin:0;">${escapeHtml(parsed.data.bodyText)}</pre>
+    </div>`;
+    await sendEmail({
+      to: parsed.data.recipients.join(","),
+      subject: parsed.data.subject,
+      text: parsed.data.bodyText,
+      html: htmlBody
+    });
+    res.json({
+      sent: true,
+      mode: "smtp",
+      recipientCount: parsed.data.recipients.length,
+      requestId: req.requestId
+    });
+  }
+);
 
 // server/routes/otpApi.ts
 import { Router as Router3 } from "express";
@@ -6926,6 +7158,83 @@ apiRouter.post("/auth/verify", requireFirebaseAuth, (req, res) => {
     requestId: req.requestId
   });
 });
+var REST_MEMBERSHIP_TTL_MS = 6e4;
+var restMembershipCache = /* @__PURE__ */ new Map();
+function extractBearerToken(req) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith("Bearer ")) return null;
+  const token = header.slice("Bearer ".length).trim();
+  return token || null;
+}
+function getFirestoreStringField(fields, key) {
+  if (!fields || typeof fields !== "object") return "";
+  const entry = fields[key];
+  if (entry && typeof entry === "object" && "stringValue" in entry) {
+    return String(entry.stringValue || "").trim();
+  }
+  return "";
+}
+async function fetchFirestoreDocWithUserToken(token, collectionName, docId) {
+  if (!firebaseProjectId || !docId) return null;
+  const dbSegment = firestoreDatabaseId || "(default)";
+  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
+    firebaseProjectId
+  )}/databases/${encodeURIComponent(dbSegment)}/documents/${encodeURIComponent(
+    collectionName
+  )}/${encodeURIComponent(docId)}`;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 2500);
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal
+    });
+    if (!res.ok) return null;
+    const json = await res.json();
+    return json.fields && typeof json.fields === "object" ? json.fields : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+async function verifyCallerTenantAccessFallback(req, organizationId) {
+  const uid = req.authUser?.uid;
+  const orgId = organizationId.trim();
+  if (!uid || !orgId) return false;
+  if (req.tenantContext) {
+    return req.tenantContext.tenantId === orgId;
+  }
+  const cacheKey = `${uid}::${orgId}`;
+  const cached = restMembershipCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.allowed;
+  }
+  const token = extractBearerToken(req);
+  if (!token) return false;
+  const userFields = await fetchFirestoreDocWithUserToken(token, "users", uid);
+  let allowed = getFirestoreStringField(userFields || void 0, "organizationId") === orgId && getFirestoreStringField(userFields || void 0, "accountStatus") === "active";
+  if (!allowed) {
+    const membershipFields = await fetchFirestoreDocWithUserToken(
+      token,
+      "tenantMemberships",
+      `${orgId}_${uid}`
+    );
+    allowed = getFirestoreStringField(membershipFields || void 0, "tenantId") === orgId && getFirestoreStringField(membershipFields || void 0, "status") === "active";
+  }
+  if (restMembershipCache.size > 1e3) {
+    const now = Date.now();
+    for (const [k, v] of restMembershipCache.entries()) {
+      if (v.expiresAt <= now) restMembershipCache.delete(k);
+    }
+  }
+  restMembershipCache.set(cacheKey, {
+    allowed,
+    expiresAt: Date.now() + (allowed ? REST_MEMBERSHIP_TTL_MS : 1e4)
+  });
+  return allowed;
+}
 apiRouter.post(
   "/pos/terminal-heartbeat",
   requireFirebaseAuth,
@@ -6940,7 +7249,11 @@ apiRouter.post(
       });
       return;
     }
-    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+    const authorizedForOrg = await verifyCallerTenantAccessFallback(
+      req,
+      parsed.data.organizationId
+    );
+    if (!authorizedForOrg) {
       res.status(403).json({
         error: "Cross-tenant terminal heartbeat denied.",
         requestId: req.requestId
@@ -6990,6 +7303,16 @@ apiRouter.get(
         });
         return;
       }
+      if (!req.tenantContext) {
+        const authorizedForOrg = await verifyCallerTenantAccessFallback(req, targetOrgId);
+        if (!authorizedForOrg) {
+          res.status(403).json({
+            error: "Cross-tenant terminal status access denied.",
+            requestId: req.requestId
+          });
+          return;
+        }
+      }
       const terminals2 = await listTerminalStatusesServer({
         organizationId: targetOrgId,
         includeAllOrgs: false
@@ -6997,6 +7320,13 @@ apiRouter.get(
       res.json({
         terminals: terminals2,
         serverTimeIso: (/* @__PURE__ */ new Date()).toISOString(),
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (!req.platformAdmin) {
+      res.status(403).json({
+        error: "Platform Super Admin access required for cross-tenant terminal status.",
         requestId: req.requestId
       });
       return;

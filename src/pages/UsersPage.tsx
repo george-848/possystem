@@ -783,7 +783,7 @@ export default function UsersPage() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="api-glass-header-strip text-[#64748B] dark:text-slate-300 border-b border-[#E2E8F0] dark:border-slate-800 text-[11px] uppercase tracking-wider font-semibold">
@@ -862,6 +862,37 @@ export default function UsersPage() {
                   })}
                 </tbody>
               </table>
+            </div>
+            <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              {paginatedUsers.map((u) => {
+                const isSelf = u.uid === userProfile?.uid;
+                return (
+                  <div key={u.uid} className="p-3.5 space-y-2 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-[#172033] dark:text-white truncate">{u.fullName} {isSelf ? '(You)' : ''}</p>
+                        <p className="font-mono text-[11px] text-slate-500 truncate">{u.email}</p>
+                      </div>
+                      <StatusBadge tone={u.accountStatus === 'active' ? 'success' : 'danger'}>
+                        {u.accountStatus === 'active' ? 'Active' : 'Suspended'}
+                      </StatusBadge>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-slate-600 dark:text-slate-300 truncate">{roleMap.get(u.roleId) || u.roleId}</span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {canEdit && (
+                          <button type="button" onClick={() => openEditUser(u)} className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold">Edit</button>
+                        )}
+                        {canSuspend && !isSelf && (
+                          <button type="button" onClick={() => setConfirmSuspendUser(u)} className="px-2.5 py-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 text-[11px] font-semibold">
+                            {u.accountStatus === 'active' ? 'Suspend' : 'Activate'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
             <TablePagination
               page={page}

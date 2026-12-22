@@ -624,6 +624,7 @@ export function CashRegisterPage() {
 
       <ShiftSyncVisibilityPanel
         mode={isOwnerOrSuperAdmin ? 'admin' : 'cashier'}
+        organizationId={organization?.organizationId}
         isOnline={isOnline}
         queuedSales={queuedSales}
         offlineTerminals={offlineTerminals}

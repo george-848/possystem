@@ -32,6 +32,13 @@ const routePrefetchers: Record<string, () => Promise<unknown>> = {
   '/documentation': () => import('../pages/DocumentationPage'),
   '/platform-admin': () => import('../pages/PlatformAdminPage'),
   '/setup': () => import('../pages/OrganizationSetupPage'),
+  '/table-map': () => import('../pages/RestaurantTablesPage'),
+  '/catalog-extensions': () => import('../pages/CatalogExtensionsPage'),
+  '/barcode-labels': () => import('../pages/BarcodeLabelsPage'),
+  '/stocktake': () => import('../pages/StocktakePage'),
+  '/customer-payments': () => import('../pages/CustomerPaymentsPage'),
+  '/alerts-center': () => import('../pages/AlertsCenterPage'),
+  '/backup-center': () => import('../pages/BackupCenterPage'),
 };
 
 const prefetchedPaths = new Set<string>();

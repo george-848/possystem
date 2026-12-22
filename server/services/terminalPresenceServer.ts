@@ -184,7 +184,12 @@ export async function recordTerminalHeartbeatServer(
   input: ServerTerminalHeartbeatInput,
   nowMs = Date.now()
 ): Promise<PublicTerminalPresenceDto | null> {
-  const docId = makeDocId(input.organizationId, input.tabId);
+  const organizationId = (input.organizationId || '').trim();
+  const tabId = (input.tabId || '').trim();
+  if (!organizationId || !tabId) {
+    return null;
+  }
+  const docId = makeDocId(organizationId, tabId);
 
   if (input.status === 'signed_out') {
     memoryRegistry.delete(docId);
@@ -244,18 +249,24 @@ export async function listTerminalStatusesServer(
   },
   nowMs = Date.now()
 ): Promise<PublicTerminalPresenceDto[]> {
+  const includeAllOrgs = Boolean(options.includeAllOrgs);
+  const targetOrgId = (options.organizationId || '').trim();
+
+  // Fail closed: never scan all tenants when a specific organizationId is required
+  if (!includeAllOrgs && !targetOrgId) {
+    return [];
+  }
+
   if (adminDb && !isAdminFirestoreUnavailable()) {
     try {
-      const q =
-        !options.includeAllOrgs && options.organizationId
-          ? adminDb
-              .collection(COLLECTION_NAME)
-              .where('organizationId', '==', options.organizationId)
-          : adminDb.collection(COLLECTION_NAME);
+      const q = includeAllOrgs
+        ? adminDb.collection(COLLECTION_NAME)
+        : adminDb.collection(COLLECTION_NAME).where('organizationId', '==', targetOrgId);
       const snap = await withAdminTimeout(q.get(), 1800);
       for (const docSnap of snap.docs) {
         const remote = docSnap.data() as ServerTerminalPresenceRecord;
         if (!remote || !remote.organizationId || !remote.tabId) continue;
+        if (!includeAllOrgs && remote.organizationId !== targetOrgId) continue;
         const local = memoryRegistry.get(docSnap.id);
         if (!local || (remote.updatedAtMs || 0) > (local.updatedAtMs || 0)) {
           memoryRegistry.set(docSnap.id, remote);
@@ -275,7 +286,7 @@ export async function listTerminalStatusesServer(
       continue;
     }
 
-    if (!options.includeAllOrgs && record.organizationId !== options.organizationId) {
+    if (!includeAllOrgs && record.organizationId !== targetOrgId) {
       continue;
     }
 

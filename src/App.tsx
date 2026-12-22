@@ -78,6 +78,13 @@ const QuotationsPage = lazy(() => import('./pages/QuotationsPage'));
 const GiftCardsPromosPage = lazy(() => import('./pages/GiftCardsPromosPage'));
 const CustomerDisplayPage = lazy(() => import('./pages/CustomerDisplayPage'));
 const KitchenDisplayPage = lazy(() => import('./pages/KitchenDisplayPage'));
+const CatalogExtensionsPage = lazy(() => import('./pages/CatalogExtensionsPage'));
+const CustomerPaymentsPage = lazy(() => import('./pages/CustomerPaymentsPage'));
+const StocktakePage = lazy(() => import('./pages/StocktakePage'));
+const BarcodeLabelsPage = lazy(() => import('./pages/BarcodeLabelsPage'));
+const AlertsCenterPage = lazy(() => import('./pages/AlertsCenterPage'));
+const BackupCenterPage = lazy(() => import('./pages/BackupCenterPage'));
+const RestaurantTablesPage = lazy(() => import('./pages/RestaurantTablesPage'));
 
 function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
   const { isPlatformAdmin } = useEntitlements();
@@ -325,6 +332,14 @@ function AppRoutes() {
                 }
               />
               <Route
+                path="/table-map"
+                element={
+                  <PermissionRoute permission="sales.view">
+                    <RestaurantTablesPage />
+                  </PermissionRoute>
+                }
+              />
+              <Route
                 path="/cash-register"
                 element={
                   <PermissionRoute permission="cashSessions.view">
@@ -353,6 +368,54 @@ function AppRoutes() {
                 element={
                   <PermissionRoute permission="inventory.view">
                     <InventoryPage />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/catalog-extensions"
+                element={
+                  <PermissionRoute permission="products.view">
+                    <CatalogExtensionsPage />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/barcode-labels"
+                element={
+                  <PermissionRoute permission="products.view">
+                    <BarcodeLabelsPage />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/stocktake"
+                element={
+                  <PermissionRoute permission="inventory.view">
+                    <StocktakePage />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/customer-payments"
+                element={
+                  <PermissionRoute permission="sales.view">
+                    <CustomerPaymentsPage />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/alerts-center"
+                element={
+                  <PermissionRoute permission="reports.view">
+                    <AlertsCenterPage />
+                  </PermissionRoute>
+                }
+              />
+              <Route
+                path="/backup-center"
+                element={
+                  <PermissionRoute permission="settings.view">
+                    <BackupCenterPage />
                   </PermissionRoute>
                 }
               />

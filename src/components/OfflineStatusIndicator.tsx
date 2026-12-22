@@ -190,6 +190,7 @@ export function OfflineConnectivityBadge({
 interface ShiftSyncRow {
   key: string;
   sessionId?: string;
+  organizationId?: string;
   organizationName?: string;
   branchId: string;
   branchCode: string;
@@ -206,6 +207,7 @@ interface ShiftSyncRow {
 }
 
 interface BranchSyncSummary {
+  branchKey: string;
   branchId: string;
   branchCode: string;
   branchName: string;
@@ -217,6 +219,8 @@ interface BranchSyncSummary {
 
 export interface ShiftSyncVisibilityPanelProps {
   mode: 'admin' | 'cashier';
+  organizationId?: string;
+  allowCrossTenant?: boolean;
   isOnline: boolean;
   queuedSales: QueuedOfflineSale[];
   offlineTerminals?: OfflineTerminalPresence[];
@@ -232,6 +236,8 @@ export interface ShiftSyncVisibilityPanelProps {
 
 export function ShiftSyncVisibilityPanel({
   mode,
+  organizationId,
+  allowCrossTenant = false,
   isOnline,
   queuedSales,
   offlineTerminals = [],
@@ -244,38 +250,49 @@ export function ShiftSyncVisibilityPanel({
   onSyncNow,
   className = '',
 }: ShiftSyncVisibilityPanelProps) {
+  const targetOrgId = (organizationId || '').trim();
   const branchById = useMemo(
     () => new Map(branches.map((b) => [b.branchId, b])),
     [branches]
   );
 
   const relevantData = useMemo(() => {
+    const orgMatches = (itemOrgId?: string) => {
+      if (allowCrossTenant) return true;
+      if (!targetOrgId) return false;
+      return itemOrgId === targetOrgId;
+    };
+
+    const orgQueuedSales = queuedSales.filter((q) => orgMatches(q.organizationId));
+    const orgSessions = cashSessions.filter((cs) => orgMatches(cs.organizationId));
+    const orgTerminals = offlineTerminals.filter((t) => orgMatches(t.organizationId));
+
     const scopedQueue =
       mode === 'cashier' && currentUserId
-        ? queuedSales.filter(
+        ? orgQueuedSales.filter(
             (q) =>
               q.cashierId === currentUserId ||
               (activeBranchId ? q.branchId === activeBranchId && !q.cashierId : false)
           )
-        : queuedSales;
+        : orgQueuedSales;
 
     const scopedSessions =
       mode === 'cashier' && currentUserId
-        ? cashSessions.filter(
+        ? orgSessions.filter(
             (cs) =>
               cs.cashierId === currentUserId &&
               (!activeBranchId || cs.branchId === activeBranchId)
           )
-        : cashSessions;
+        : orgSessions;
 
     const scopedAffectedTerminals =
       mode === 'cashier' && currentUserId
-        ? offlineTerminals.filter(
+        ? orgTerminals.filter(
             (t) =>
               (!t.isOnline || (t.queuedCount || 0) > 0) &&
               (t.userId === currentUserId || !t.userId)
           )
-        : offlineTerminals.filter((t) => !t.isOnline || (t.queuedCount || 0) > 0);
+        : orgTerminals.filter((t) => !t.isOnline || (t.queuedCount || 0) > 0);
     const scopedOfflineTerminalsCount = scopedAffectedTerminals.filter(
       (t) => !t.isOnline
     ).length;
@@ -289,9 +306,11 @@ export function ShiftSyncVisibilityPanel({
       if (remotePending === 0 && !isOpenWhileOffline) continue;
 
       const br = branchById.get(cs.branchId);
-      rowMap.set(cs.sessionId, {
-        key: cs.sessionId,
+      const rowKey = `${cs.organizationId}::${cs.sessionId}`;
+      rowMap.set(rowKey, {
+        key: rowKey,
         sessionId: cs.sessionId,
+        organizationId: cs.organizationId,
         branchId: cs.branchId,
         branchCode: br?.branchCode || 'BR',
         branchName: br?.branchName || cs.branchId,
@@ -316,12 +335,16 @@ export function ShiftSyncVisibilityPanel({
       const termIsOffline = !term.isOnline;
       const activityIso = term.lastSeenIso || term.updatedAtIso;
       let existingRow: ShiftSyncRow | undefined = term.cashSessionId
-        ? rowMap.get(term.cashSessionId)
+        ? rowMap.get(`${term.organizationId}::${term.cashSessionId}`)
         : undefined;
 
       if (!existingRow) {
         for (const row of rowMap.values()) {
-          if (row.branchId === term.branchId && row.cashierId === term.userId) {
+          if (
+            row.organizationId === term.organizationId &&
+            row.branchId === term.branchId &&
+            row.cashierId === term.userId
+          ) {
             existingRow = row;
             break;
           }
@@ -330,7 +353,7 @@ export function ShiftSyncVisibilityPanel({
 
       if (existingRow) {
         if (termIsOffline) existingRow.isTerminalOffline = true;
-        if (!existingRow.organizationName && term.organizationName) {
+        if (allowCrossTenant && !existingRow.organizationName && term.organizationName) {
           existingRow.organizationName = term.organizationName;
         }
         existingRow.pendingCount = Math.max(existingRow.pendingCount, term.queuedCount || 0);
@@ -350,21 +373,24 @@ export function ShiftSyncVisibilityPanel({
 
       const matchedSession = scopedSessions.find(
         (cs) =>
-          (term.cashSessionId && cs.sessionId === term.cashSessionId) ||
-          (cs.status === 'open' &&
-            cs.branchId === term.branchId &&
-            cs.cashierId === term.userId)
+          cs.organizationId === term.organizationId &&
+          ((term.cashSessionId && cs.sessionId === term.cashSessionId) ||
+            (cs.status === 'open' &&
+              cs.branchId === term.branchId &&
+              cs.cashierId === term.userId))
       );
 
-      const rowKey =
-        matchedSession?.sessionId ||
-        term.cashSessionId ||
-        `${term.organizationId}::${term.branchId}::${term.userId || term.tabId}`;
+      const rowKey = matchedSession?.sessionId
+        ? `${term.organizationId}::${matchedSession.sessionId}`
+        : term.cashSessionId
+          ? `${term.organizationId}::${term.cashSessionId}`
+          : `${term.organizationId}::${term.branchId}::${term.userId || term.tabId}`;
 
       rowMap.set(rowKey, {
         key: rowKey,
         sessionId: matchedSession?.sessionId || term.cashSessionId,
-        organizationName: term.organizationName,
+        organizationId: term.organizationId,
+        organizationName: allowCrossTenant ? term.organizationName : undefined,
         branchId: term.branchId || 'HQ',
         branchCode: term.branchCode || br?.branchCode || 'BR',
         branchName: term.branchName || br?.branchName || term.branchId || 'Active Branch',
@@ -395,7 +421,9 @@ export function ShiftSyncVisibilityPanel({
     >();
 
     for (const item of scopedQueue) {
-      const key = item.cashSessionId || `${item.branchId}::${item.cashierId}`;
+      const key = item.cashSessionId
+        ? `${item.organizationId}::${item.cashSessionId}`
+        : `${item.organizationId}::${item.branchId}::${item.cashierId}`;
       const existing = localCountByKey.get(key);
       if (existing) {
         existing.count += 1;
@@ -434,15 +462,17 @@ export function ShiftSyncVisibilityPanel({
       } else {
         const matchedSession = scopedSessions.find(
           (cs) =>
-            cs.sessionId === local.sample.cashSessionId ||
-            (cs.status === 'open' &&
-              cs.branchId === local.sample.branchId &&
-              cs.cashierId === local.sample.cashierId)
+            cs.organizationId === local.sample.organizationId &&
+            (cs.sessionId === local.sample.cashSessionId ||
+              (cs.status === 'open' &&
+                cs.branchId === local.sample.branchId &&
+                cs.cashierId === local.sample.cashierId))
         );
         const br = branchById.get(local.sample.branchId);
         rowMap.set(key, {
           key,
           sessionId: matchedSession?.sessionId || local.sample.cashSessionId,
+          organizationId: local.sample.organizationId,
           branchId: local.sample.branchId,
           branchCode: br?.branchCode || 'BR',
           branchName: br?.branchName || local.sample.branchId,
@@ -471,14 +501,16 @@ export function ShiftSyncVisibilityPanel({
 
     const branchSummaryMap = new Map<string, BranchSyncSummary>();
     for (const row of shiftRows) {
-      const curr = branchSummaryMap.get(row.branchId);
+      const branchKey = `${row.organizationId || ''}::${row.branchId}`;
+      const curr = branchSummaryMap.get(branchKey);
       if (curr) {
         curr.affectedShiftsCount += 1;
         curr.pendingCount += row.pendingCount;
         curr.queuedTotalMinor += row.queuedTotalMinor;
         curr.hasOfflineTerminal = curr.hasOfflineTerminal || row.isTerminalOffline;
       } else {
-        branchSummaryMap.set(row.branchId, {
+        branchSummaryMap.set(branchKey, {
+          branchKey,
           branchId: row.branchId,
           branchCode: row.branchCode,
           branchName: row.branchName,
@@ -508,6 +540,8 @@ export function ShiftSyncVisibilityPanel({
     };
   }, [
     mode,
+    allowCrossTenant,
+    targetOrgId,
     isOnline,
     queuedSales,
     offlineTerminals,
@@ -623,7 +657,7 @@ export function ShiftSyncVisibilityPanel({
               </span>
               {relevantData.branchSummaries.map((bs) => (
                 <div
-                  key={bs.branchId}
+                  key={bs.branchKey}
                   className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-xs"
                 >
                   <Building2 className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -657,7 +691,7 @@ export function ShiftSyncVisibilityPanel({
                       <p className="text-xs font-bold text-[#172033] dark:text-white truncate">
                         {row.cashierName}
                       </p>
-                      {mode === 'admin' && row.organizationName && (
+                      {allowCrossTenant && mode === 'admin' && row.organizationName && (
                         <span className="text-[10.5px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#475569] dark:text-slate-300">
                           {row.organizationName}
                         </span>

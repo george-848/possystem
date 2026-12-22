@@ -1110,6 +1110,7 @@ export function DashboardPage() {
 
           <ShiftSyncVisibilityPanel
             mode="cashier"
+            organizationId={organization?.organizationId}
             isOnline={isOnline}
             queuedSales={queuedSales}
             offlineTerminals={offlineTerminals}
@@ -1584,6 +1585,7 @@ export function DashboardPage() {
 
         <ShiftSyncVisibilityPanel
           mode="admin"
+          organizationId={organization?.organizationId}
           isOnline={isOnline}
           queuedSales={queuedSales}
           offlineTerminals={offlineTerminals}

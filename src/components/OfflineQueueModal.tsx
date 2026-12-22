@@ -13,7 +13,9 @@ import {
 import { formatDateTime, formatMoney } from '../lib/money';
 import {
   buildOfflineQueueBackupJson,
+  getOfflineBroadcastChannel,
   getOfflineSalesQueue,
+  isOfflineStorageKeyForOrg,
   OFFLINE_QUEUE_UPDATED_EVENT,
   removeOfflineSale,
   type QueuedOfflineSale,
@@ -68,14 +70,48 @@ export function OfflineQueueModal({
   );
 
   useEffect(() => {
-    if (!open || !organizationId) return;
+    if (!open || !organizationId) {
+      setItems([]);
+      return;
+    }
     const refresh = () => {
       const next = getOfflineSalesQueue(organizationId);
       setItems([...next].reverse());
     };
+    const handleCustomEvent = (event: Event) => {
+      const detail = (event as CustomEvent<{ organizationId?: string }>).detail;
+      if (detail?.organizationId && detail.organizationId !== organizationId) {
+        return;
+      }
+      refresh();
+    };
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key && !isOfflineStorageKeyForOrg(event.key, organizationId)) {
+        return;
+      }
+      refresh();
+    };
+    const handleBroadcast = (event: MessageEvent<{ organizationId?: string }>) => {
+      const msgOrgId = event.data?.organizationId;
+      if (msgOrgId && msgOrgId !== organizationId) {
+        return;
+      }
+      refresh();
+    };
     refresh();
-    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refresh);
-    return () => window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refresh);
+    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, handleCustomEvent);
+    window.addEventListener('storage', handleStorage);
+    const channel = getOfflineBroadcastChannel();
+    if (channel) {
+      channel.addEventListener('message', handleBroadcast);
+    }
+    return () => {
+      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, handleCustomEvent);
+      window.removeEventListener('storage', handleStorage);
+      if (channel) {
+        channel.removeEventListener('message', handleBroadcast);
+      }
+    };
   }, [open, organizationId]);
 
   useEffect(() => {

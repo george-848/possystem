@@ -109,7 +109,10 @@ export default function PlatformAdminPage() {
     localQueuedCount,
     queuedCount: queuedOfflineCount,
     failedCount: failedOfflineCount,
-  } = useOfflineQueueState(undefined, { includeAllOrgs: true });
+  } = useOfflineQueueState(isPlatformAdmin ? undefined : organization?.organizationId, {
+    includeAllOrgs: isPlatformAdmin,
+    includeRemoteTerminals: isPlatformAdmin,
+  });
 
   const [tab, setTab] = useState<AdminTab>('tenants');
   const [loading, setLoading] = useState(true);
@@ -613,10 +616,12 @@ export default function PlatformAdminPage() {
 
       <ShiftSyncVisibilityPanel
         mode="admin"
+        organizationId={isPlatformAdmin ? undefined : organization?.organizationId}
+        allowCrossTenant={isPlatformAdmin}
         isOnline={isOnline}
         queuedSales={queuedSales}
         offlineTerminals={offlineTerminals}
-        cashSessions={cashSessions}
+        cashSessions={isPlatformAdmin ? [] : cashSessions}
         branches={branches}
         activeBranchId={activeBranchId}
         currencySymbol={organization?.currencySymbol || 'GH₵'}

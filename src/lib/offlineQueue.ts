@@ -85,9 +85,7 @@ export interface CachedCatalogSnapshot {
 }
 
 const QUEUE_KEY_PREFIX = 'skymaxpos_offline_sales_v1_';
-const LEGACY_QUEUE_KEY_PREFIX = 'sellar_offline_sales_v1_';
 const CATALOG_KEY_PREFIX = 'skymaxpos_offline_catalog_v1_';
-const LEGACY_CATALOG_KEY_PREFIX = 'sellar_offline_catalog_v1_';
 const TERMINALS_KEY_PREFIX = 'skymaxpos_offline_terminals_v1_';
 const TAB_ID_STORAGE_KEY = 'skymaxpos_terminal_tab_id_v1';
 const TERMINAL_PRESENCE_TTL_MS = 90_000;
@@ -120,6 +118,17 @@ export function getOfflineBroadcastChannel(): BroadcastChannel | null {
     return sharedBroadcastChannel;
   } catch {
     return null;
+  }
+}
+
+export function closeOfflineBroadcastChannel(): void {
+  if (!sharedBroadcastChannel) return;
+  try {
+    sharedBroadcastChannel.close();
+  } catch {
+    // Ignore close errors
+  } finally {
+    sharedBroadcastChannel = null;
   }
 }
 
@@ -156,20 +165,30 @@ function emitQueueUpdated(organizationId?: string) {
   }
 }
 
+export function isOfflineStorageKeyForOrg(
+  key: string | null | undefined,
+  organizationId: string
+): boolean {
+  if (!key || !organizationId) return false;
+  return (
+    key === `${QUEUE_KEY_PREFIX}${organizationId}` ||
+    key === `${TERMINALS_KEY_PREFIX}${organizationId}`
+  );
+}
+
 export function getOfflineSalesQueue(organizationId: string): QueuedOfflineSale[] {
   const storage = getStorage();
-  if (!storage || !organizationId) return [];
+  const orgId = (organizationId || '').trim();
+  if (!storage || !orgId) return [];
   try {
-    const newKey = `${QUEUE_KEY_PREFIX}${organizationId}`;
-    const legacyKey = `${LEGACY_QUEUE_KEY_PREFIX}${organizationId}`;
-    const raw = storage.getItem(newKey) || storage.getItem(legacyKey);
+    const raw = storage.getItem(`${QUEUE_KEY_PREFIX}${orgId}`);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (!storage.getItem(newKey) && Array.isArray(parsed)) {
-      storage.setItem(newKey, JSON.stringify(parsed));
-      storage.removeItem(legacyKey);
-    }
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is QueuedOfflineSale =>
+        Boolean(item) && typeof item === 'object' && item.organizationId === orgId
+    );
   } catch {
     return [];
   }
@@ -183,13 +202,8 @@ export function getAllOfflineSalesQueues(): QueuedOfflineSale[] {
   try {
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (!key) continue;
-      let orgId = '';
-      if (key.startsWith(QUEUE_KEY_PREFIX)) {
-        orgId = key.slice(QUEUE_KEY_PREFIX.length);
-      } else if (key.startsWith(LEGACY_QUEUE_KEY_PREFIX)) {
-        orgId = key.slice(LEGACY_QUEUE_KEY_PREFIX.length);
-      }
+      if (!key || !key.startsWith(QUEUE_KEY_PREFIX)) continue;
+      const orgId = key.slice(QUEUE_KEY_PREFIX.length);
       if (orgId && !seenOrgIds.has(orgId)) {
         seenOrgIds.add(orgId);
         results.push(...getOfflineSalesQueue(orgId));
@@ -205,7 +219,6 @@ function saveOfflineSalesQueue(organizationId: string, queue: QueuedOfflineSale[
   const storage = getStorage();
   if (!storage || !organizationId) return;
   storage.setItem(`${QUEUE_KEY_PREFIX}${organizationId}`, JSON.stringify(queue));
-  storage.removeItem(`${LEGACY_QUEUE_KEY_PREFIX}${organizationId}`);
   emitQueueUpdated(organizationId);
 }
 
@@ -263,7 +276,11 @@ export function buildOfflineQueueBackupJson(params: {
   return JSON.stringify(payload, null, 2);
 }
 
-function readPresenceMap(storage: Storage, key: string): Record<string, OfflineTerminalPresence> {
+function readPresenceMap(
+  storage: Storage,
+  key: string,
+  expectedOrganizationId?: string
+): Record<string, OfflineTerminalPresence> {
   try {
     const raw = storage.getItem(key);
     if (!raw) return {};
@@ -273,7 +290,11 @@ function readPresenceMap(storage: Storage, key: string): Record<string, OfflineT
     const cleaned: Record<string, OfflineTerminalPresence> = {};
     let changed = false;
     for (const [tabId, entry] of Object.entries(parsed)) {
-      if (!entry || typeof entry !== 'object') {
+      if (!entry || typeof entry !== 'object' || !entry.organizationId) {
+        changed = true;
+        continue;
+      }
+      if (expectedOrganizationId && entry.organizationId !== expectedOrganizationId) {
         changed = true;
         continue;
       }
@@ -298,19 +319,24 @@ function readPresenceMap(storage: Storage, key: string): Record<string, OfflineT
   }
 }
 
-export function getOfflineTerminalPresences(organizationId?: string): OfflineTerminalPresence[] {
+export function getOfflineTerminalPresences(organizationId: string): OfflineTerminalPresence[] {
+  const storage = getStorage();
+  const orgId = (organizationId || '').trim();
+  if (!storage || !orgId) return [];
+  const map = readPresenceMap(storage, `${TERMINALS_KEY_PREFIX}${orgId}`, orgId);
+  return Object.values(map).sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso));
+}
+
+export function getAllOfflineTerminalPresences(): OfflineTerminalPresence[] {
   const storage = getStorage();
   if (!storage) return [];
-  if (organizationId) {
-    const map = readPresenceMap(storage, `${TERMINALS_KEY_PREFIX}${organizationId}`);
-    return Object.values(map).sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso));
-  }
   const all: OfflineTerminalPresence[] = [];
   try {
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
       if (key && key.startsWith(TERMINALS_KEY_PREFIX)) {
-        const map = readPresenceMap(storage, key);
+        const orgId = key.slice(TERMINALS_KEY_PREFIX.length);
+        const map = readPresenceMap(storage, key, orgId || undefined);
         all.push(...Object.values(map));
       }
     }
@@ -327,7 +353,7 @@ export function upsertOfflineTerminalPresence(
   if (!storage || !presence.organizationId) return;
   const tabId = getOrCreateTabId();
   const key = `${TERMINALS_KEY_PREFIX}${presence.organizationId}`;
-  const map = readPresenceMap(storage, key);
+  const map = readPresenceMap(storage, key, presence.organizationId);
 
   if (presence.isOnline && presence.queuedCount === 0) {
     if (tabId in map) {
@@ -360,7 +386,7 @@ export function clearOfflineTerminalPresence(organizationId: string, tabId?: str
   if (!storage || !organizationId) return;
   const targetTabId = tabId || getOrCreateTabId();
   const key = `${TERMINALS_KEY_PREFIX}${organizationId}`;
-  const map = readPresenceMap(storage, key);
+  const map = readPresenceMap(storage, key, organizationId);
   if (!(targetTabId in map)) return;
   delete map[targetTabId];
   if (Object.keys(map).length === 0) {
@@ -391,16 +417,9 @@ export function loadOfflineCatalog(
   const storage = getStorage();
   if (!storage || !organizationId || !branchId) return null;
   try {
-    const newKey = `${CATALOG_KEY_PREFIX}${organizationId}_${branchId}`;
-    const legacyKey = `${LEGACY_CATALOG_KEY_PREFIX}${organizationId}_${branchId}`;
-    const raw = storage.getItem(newKey) || storage.getItem(legacyKey);
+    const raw = storage.getItem(`${CATALOG_KEY_PREFIX}${organizationId}_${branchId}`);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as CachedCatalogSnapshot;
-    if (!storage.getItem(newKey)) {
-      storage.setItem(newKey, raw);
-      storage.removeItem(legacyKey);
-    }
-    return parsed;
+    return JSON.parse(raw) as CachedCatalogSnapshot;
   } catch {
     return null;
   }

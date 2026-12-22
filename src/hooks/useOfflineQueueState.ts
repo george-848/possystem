@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   getAllOfflineSalesQueues,
+  getAllOfflineTerminalPresences,
   getOfflineBroadcastChannel,
   getOfflineSalesQueue,
   getOfflineTerminalPresences,
   getOrCreateTabId,
+  isOfflineStorageKeyForOrg,
   OFFLINE_QUEUE_UPDATED_EVENT,
   type OfflineTerminalPresence,
   type QueuedOfflineSale,
@@ -15,6 +17,7 @@ import { useOnlineStatus } from './useOnlineStatus';
 
 export interface ShiftOfflineGroup {
   key: string;
+  organizationId?: string;
   cashSessionId?: string;
   branchId: string;
   cashierId: string;
@@ -31,6 +34,7 @@ export interface ShiftOfflineGroup {
 
 export interface BranchOfflineGroup {
   branchId: string;
+  organizationId?: string;
   count: number;
   pendingCount: number;
   syncingCount: number;
@@ -48,69 +52,136 @@ export function useOfflineQueueState(
   const isOnline = useOnlineStatus();
   const includeAllOrgs = Boolean(options?.includeAllOrgs);
   const includeRemoteTerminals = options?.includeRemoteTerminals !== false;
+  const scopedOrgId = (organizationId || '').trim();
+  const scopeKey = includeAllOrgs
+    ? '__all_orgs__'
+    : scopedOrgId
+      ? `org:${scopedOrgId}`
+      : '__none__';
 
   const readQueuedSales = useCallback((): QueuedOfflineSale[] => {
     if (includeAllOrgs) return getAllOfflineSalesQueues();
-    return organizationId ? getOfflineSalesQueue(organizationId) : [];
-  }, [includeAllOrgs, organizationId]);
+    return scopedOrgId ? getOfflineSalesQueue(scopedOrgId) : [];
+  }, [includeAllOrgs, scopedOrgId]);
 
   const readLocalTerminals = useCallback((): OfflineTerminalPresence[] => {
     const list = includeAllOrgs
-      ? getOfflineTerminalPresences()
-      : organizationId
-        ? getOfflineTerminalPresences(organizationId)
+      ? getAllOfflineTerminalPresences()
+      : scopedOrgId
+        ? getOfflineTerminalPresences(scopedOrgId)
         : [];
     return list.map((item) => ({ ...item, source: 'local' as const }));
-  }, [includeAllOrgs, organizationId]);
+  }, [includeAllOrgs, scopedOrgId]);
 
-  const [queuedSales, setQueuedSales] = useState<QueuedOfflineSale[]>(readQueuedSales);
-  const [localTerminals, setLocalTerminals] =
-    useState<OfflineTerminalPresence[]>(readLocalTerminals);
-  const [remoteTerminals, setRemoteTerminals] = useState<OfflineTerminalPresence[]>([]);
+  const [queuedState, setQueuedState] = useState<{
+    scopeKey: string;
+    items: QueuedOfflineSale[];
+  }>(() => ({ scopeKey, items: readQueuedSales() }));
+
+  const [localState, setLocalState] = useState<{
+    scopeKey: string;
+    items: OfflineTerminalPresence[];
+  }>(() => ({ scopeKey, items: readLocalTerminals() }));
+
+  const [remoteState, setRemoteState] = useState<{
+    scopeKey: string;
+    items: OfflineTerminalPresence[];
+  }>({ scopeKey, items: [] });
 
   const refresh = useCallback(() => {
-    setQueuedSales(readQueuedSales());
-    setLocalTerminals(readLocalTerminals());
-  }, [readQueuedSales, readLocalTerminals]);
+    setQueuedState({ scopeKey, items: readQueuedSales() });
+    setLocalState({ scopeKey, items: readLocalTerminals() });
+  }, [scopeKey, readQueuedSales, readLocalTerminals]);
 
   useEffect(() => {
     refresh();
-    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refresh);
-    window.addEventListener('storage', refresh);
+
+    const handleCustomEvent = (event: Event) => {
+      if (!includeAllOrgs) {
+        if (!scopedOrgId) return;
+        const detail = (event as CustomEvent<{ organizationId?: string }>).detail;
+        if (detail?.organizationId && detail.organizationId !== scopedOrgId) {
+          return;
+        }
+      }
+      refresh();
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (!includeAllOrgs) {
+        if (!scopedOrgId) return;
+        if (event.key && !isOfflineStorageKeyForOrg(event.key, scopedOrgId)) {
+          return;
+        }
+      }
+      refresh();
+    };
+
+    const handleBroadcast = (event: MessageEvent<{ organizationId?: string }>) => {
+      if (!includeAllOrgs) {
+        if (!scopedOrgId) return;
+        const msgOrgId = event.data?.organizationId;
+        if (msgOrgId && msgOrgId !== scopedOrgId) {
+          return;
+        }
+      }
+      refresh();
+    };
+
+    window.addEventListener(OFFLINE_QUEUE_UPDATED_EVENT, handleCustomEvent);
+    window.addEventListener('storage', handleStorage);
     window.addEventListener('online', refresh);
     window.addEventListener('offline', refresh);
 
     const channel = getOfflineBroadcastChannel();
-    const handleBroadcast = () => {
-      refresh();
-    };
     if (channel) {
       channel.addEventListener('message', handleBroadcast);
     }
 
     return () => {
-      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, refresh);
-      window.removeEventListener('storage', refresh);
+      window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, handleCustomEvent);
+      window.removeEventListener('storage', handleStorage);
       window.removeEventListener('online', refresh);
       window.removeEventListener('offline', refresh);
       if (channel) {
         channel.removeEventListener('message', handleBroadcast);
       }
     };
-  }, [refresh]);
+  }, [refresh, includeAllOrgs, scopedOrgId]);
 
   useEffect(() => {
-    if (!includeRemoteTerminals) {
-      setRemoteTerminals([]);
+    if (!includeRemoteTerminals || (!includeAllOrgs && !scopedOrgId)) {
+      setRemoteState({ scopeKey, items: [] });
       return;
     }
     return subscribeRemoteTerminalStatuses(
-      { organizationId, includeAllOrgs },
+      { organizationId: scopedOrgId || undefined, includeAllOrgs },
       (list) => {
-        setRemoteTerminals(list);
+        setRemoteState({ scopeKey, items: list });
       }
     );
-  }, [organizationId, includeAllOrgs, includeRemoteTerminals]);
+  }, [scopedOrgId, includeAllOrgs, includeRemoteTerminals, scopeKey]);
+
+  const queuedSales = useMemo(() => {
+    if (queuedState.scopeKey !== scopeKey) return [];
+    if (includeAllOrgs) return queuedState.items;
+    if (!scopedOrgId) return [];
+    return queuedState.items.filter((item) => item.organizationId === scopedOrgId);
+  }, [queuedState, scopeKey, includeAllOrgs, scopedOrgId]);
+
+  const localTerminals = useMemo(() => {
+    if (localState.scopeKey !== scopeKey) return [];
+    if (includeAllOrgs) return localState.items;
+    if (!scopedOrgId) return [];
+    return localState.items.filter((item) => item.organizationId === scopedOrgId);
+  }, [localState, scopeKey, includeAllOrgs, scopedOrgId]);
+
+  const remoteTerminals = useMemo(() => {
+    if (remoteState.scopeKey !== scopeKey) return [];
+    if (includeAllOrgs) return remoteState.items;
+    if (!scopedOrgId) return [];
+    return remoteState.items.filter((item) => item.organizationId === scopedOrgId);
+  }, [remoteState, scopeKey, includeAllOrgs, scopedOrgId]);
 
   useEffect(() => {
     if (localTerminals.length === 0) return;
@@ -121,13 +192,19 @@ export function useOfflineQueueState(
   const myTabId = useMemo(() => getOrCreateTabId(), []);
 
   const mergedTerminals = useMemo(() => {
-    const byTab = new Map<string, OfflineTerminalPresence>();
+    const byOrgTab = new Map<string, OfflineTerminalPresence>();
 
     for (const remote of remoteTerminals) {
+      if (!includeAllOrgs && (!scopedOrgId || remote.organizationId !== scopedOrgId)) {
+        continue;
+      }
+      const key = `${remote.organizationId}::${remote.tabId}`;
+      const isMyOwnTab =
+        remote.tabId === myTabId &&
+        (!scopedOrgId || remote.organizationId === scopedOrgId);
       // Never mark the current browser tab as offline if its own network monitor is online
-      const effectiveIsOnline =
-        remote.tabId === myTabId && isOnline ? true : remote.isOnline;
-      byTab.set(remote.tabId, {
+      const effectiveIsOnline = isMyOwnTab && isOnline ? true : remote.isOnline;
+      byOrgTab.set(key, {
         ...remote,
         isOnline: effectiveIsOnline,
         source: 'remote',
@@ -135,13 +212,17 @@ export function useOfflineQueueState(
     }
 
     for (const local of localTerminals) {
-      const existing = byTab.get(local.tabId);
+      if (!includeAllOrgs && (!scopedOrgId || local.organizationId !== scopedOrgId)) {
+        continue;
+      }
+      const key = `${local.organizationId}::${local.tabId}`;
+      const existing = byOrgTab.get(key);
       if (existing) {
         const effectiveIsOnline =
           local.tabId === myTabId
             ? isOnline
             : local.isOnline && existing.isOnline;
-        byTab.set(local.tabId, {
+        byOrgTab.set(key, {
           ...existing,
           ...local,
           isOnline: effectiveIsOnline,
@@ -152,14 +233,14 @@ export function useOfflineQueueState(
           source: 'local',
         });
       } else {
-        byTab.set(local.tabId, { ...local, source: 'local' });
+        byOrgTab.set(key, { ...local, source: 'local' });
       }
     }
 
-    return Array.from(byTab.values()).sort((a, b) =>
+    return Array.from(byOrgTab.values()).sort((a, b) =>
       b.updatedAtIso.localeCompare(a.updatedAtIso)
     );
-  }, [remoteTerminals, localTerminals, myTabId, isOnline]);
+  }, [remoteTerminals, localTerminals, myTabId, isOnline, includeAllOrgs, scopedOrgId]);
 
   // Terminals that are offline OR remote terminals that reconnected and still hold queued receipts
   const affectedTerminals = useMemo(
@@ -175,20 +256,24 @@ export function useOfflineQueueState(
     [affectedTerminals]
   );
 
-  const localTabIds = useMemo(
-    () => new Set([myTabId, ...localTerminals.map((t) => t.tabId)]),
-    [myTabId, localTerminals]
-  );
+  const localOrgTabKeys = useMemo(() => {
+    const keys = new Set<string>(localTerminals.map((t) => `${t.organizationId}::${t.tabId}`));
+    if (scopedOrgId) {
+      keys.add(`${scopedOrgId}::${myTabId}`);
+    }
+    return keys;
+  }, [myTabId, localTerminals, scopedOrgId]);
 
   const remoteQueuedCount = useMemo(() => {
     let total = 0;
     for (const t of affectedTerminals) {
-      if (t.source === 'remote' && !localTabIds.has(t.tabId)) {
+      const key = `${t.organizationId}::${t.tabId}`;
+      if (t.source === 'remote' && !localOrgTabKeys.has(key)) {
         total += Math.max(0, t.queuedCount || 0);
       }
     }
     return total;
-  }, [affectedTerminals, localTabIds]);
+  }, [affectedTerminals, localOrgTabKeys]);
 
   const summary = useMemo(() => {
     let pendingCount = 0;
@@ -208,7 +293,9 @@ export function useOfflineQueueState(
       else if (item.syncStatus === 'failed') failedCount += 1;
       else pendingCount += 1;
 
-      const shiftKey = item.cashSessionId || `${item.branchId}::${item.cashierId}`;
+      const shiftKey = item.cashSessionId
+        ? `${item.organizationId}::${item.cashSessionId}`
+        : `${item.organizationId}::${item.branchId}::${item.cashierId}`;
       const existingShift = shiftMap.get(shiftKey);
       if (existingShift) {
         existingShift.count += 1;
@@ -229,6 +316,7 @@ export function useOfflineQueueState(
       } else {
         shiftMap.set(shiftKey, {
           key: shiftKey,
+          organizationId: item.organizationId,
           cashSessionId: item.cashSessionId,
           branchId: item.branchId,
           cashierId: item.cashierId,
@@ -244,7 +332,8 @@ export function useOfflineQueueState(
         });
       }
 
-      const existingBranch = branchMap.get(item.branchId);
+      const branchKey = `${item.organizationId}::${item.branchId}`;
+      const existingBranch = branchMap.get(branchKey);
       if (existingBranch) {
         existingBranch.count += 1;
         if (item.syncStatus === 'syncing') existingBranch.syncingCount += 1;
@@ -260,8 +349,9 @@ export function useOfflineQueueState(
         const cashierSet = new Set<string>();
         if (item.cashierName) cashierSet.add(item.cashierName);
         const shiftSet = new Set<string>([shiftKey]);
-        branchMap.set(item.branchId, {
+        branchMap.set(branchKey, {
           branchId: item.branchId,
+          organizationId: item.organizationId,
           count: 1,
           pendingCount: item.syncStatus === 'pending' ? 1 : 0,
           syncingCount: item.syncStatus === 'syncing' ? 1 : 0,
@@ -303,18 +393,20 @@ export function useOfflineQueueState(
     (session: CashSession): number => {
       const localCount = queuedSales.filter(
         (item) =>
-          item.cashSessionId === session.sessionId ||
-          (!item.cashSessionId &&
-            item.branchId === session.branchId &&
-            item.cashierId === session.cashierId)
+          item.organizationId === session.organizationId &&
+          (item.cashSessionId === session.sessionId ||
+            (!item.cashSessionId &&
+              item.branchId === session.branchId &&
+              item.cashierId === session.cashierId))
       ).length;
       const remoteTermCount = affectedTerminals
         .filter(
           (t) =>
-            t.cashSessionId === session.sessionId ||
-            (!t.cashSessionId &&
-              t.branchId === session.branchId &&
-              t.userId === session.cashierId)
+            t.organizationId === session.organizationId &&
+            (t.cashSessionId === session.sessionId ||
+              (!t.cashSessionId &&
+                t.branchId === session.branchId &&
+                t.userId === session.cashierId))
         )
         .reduce((max, t) => Math.max(max, t.queuedCount || 0), 0);
       const remoteSessionCount = Math.max(0, Number(session.offlinePendingCount || 0));

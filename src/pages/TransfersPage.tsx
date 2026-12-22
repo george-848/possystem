@@ -1824,7 +1824,7 @@ export default function TransfersPage() {
       {/* Stock In Transit View */}
       {activeTab === 'in_transit' ? (
         <div className="api-glass-card overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -1924,6 +1924,31 @@ export default function TransfersPage() {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+            {inTransitRows.map((row) => {
+              const trf = stockTransfers.find((t) => t.transferId === row.transferId);
+              return (
+                <div key={`${row.transferId}_${row.productId}`} className="p-3.5 space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-mono font-bold text-[#172033] dark:text-white">{row.transferNumber}</p>
+                      <p className="font-semibold text-slate-600 dark:text-slate-300 truncate">{row.productName}</p>
+                    </div>
+                    <StatusBadge tone={statusBadgeTone(row.status)} className="capitalize">{row.status.replace('_', ' ')}</StatusBadge>
+                  </div>
+                  <p className="text-[11px] text-slate-500">{row.sourceLocationName} → {row.destinationLocationName}</p>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-[#2563EB]">{row.inTransitBaseQty} in transit</span>
+                    {trf && canTransfer && canAccessBranch(trf.destinationBranchId) && (
+                      <button type="button" onClick={() => void openInspectModal(trf, true)} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">
+                        Receive
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       ) : activeTab === 'discrepancies' ? (

@@ -1600,7 +1600,7 @@ export function InventoryPage() {
           </div>
 
           <div className="api-glass-card overflow-hidden">
-            <div className="overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
                 <thead className="api-glass-header-strip text-xs text-slate-700 dark:text-slate-200">
                   <tr>
@@ -1720,6 +1720,35 @@ export function InventoryPage() {
                   )}
                 </tbody>
               </table>
+            </div>
+            <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              {paginatedStock.map((row) => (
+                <div key={row.product.productId} className="p-3.5 space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#172033] dark:text-white truncate">{row.product.name}</p>
+                      <p className="font-mono text-[11px] text-slate-500">{row.product.sku} · {row.locationBreakdown || 'Unassigned'}</p>
+                    </div>
+                    <StatusBadge tone={!row.norm.trackInventory ? 'neutral' : row.isOut ? 'danger' : row.isLow ? 'warning' : 'success'}>
+                      {!row.norm.trackInventory ? 'Service' : row.isOut ? 'Out' : row.isLow ? 'Low' : 'In Stock'}
+                    </StatusBadge>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold">
+                      {row.norm.trackInventory ? `${row.qty} ${row.norm.baseUnit}` : 'Untracked'} · {formatMoney(row.valuationMinor, sym)}
+                    </span>
+                    {canAdjust && row.norm.trackInventory && (
+                      <button
+                        type="button"
+                        onClick={() => openAdjustFor(row.product.productId, row.reorder, row.inventory?.storageLocation || '')}
+                        className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold"
+                      >
+                        Adjust
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
             <TablePagination
               page={stockPage}

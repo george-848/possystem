@@ -467,7 +467,7 @@ export default function QuotationsPage() {
           />
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <tr>
@@ -604,6 +604,30 @@ export default function QuotationsPage() {
                   })}
                 </tbody>
               </table>
+            </div>
+            <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              {paginatedQuotations.map((qt) => (
+                <div key={qt.quotationId} className="p-3.5 space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-mono font-bold text-[#172033] dark:text-white">{qt.quoteNumber}</p>
+                      <p className="text-slate-600 dark:text-slate-300">{qt.customerName} · Valid {qt.validUntil}</p>
+                    </div>
+                    <StatusBadge tone={statusTone(qt.status)}>{qt.status}</StatusBadge>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-sm">{formatMoney(qt.totalMinor, currency)}</span>
+                    <div className="flex items-center gap-1.5">
+                      <a href={buildQuoteShareUrl(qt)} target="_blank" rel="noopener noreferrer" className="api-pill-btn px-2 py-1 text-[11px] text-emerald-600 font-semibold">WhatsApp</a>
+                      {qt.status !== 'converted' && qt.status !== 'declined' && qt.status !== 'expired' && canCreate && (
+                        <button type="button" onClick={() => handleConvertToPos(qt)} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">
+                          To POS
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
             <TablePagination
               page={page}

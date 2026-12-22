@@ -540,7 +540,7 @@ export default function AccountingPage() {
       {/* TAB: CHART OF ACCOUNTS */}
       {tab === 'coa' && (
         <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
                 <tr>
@@ -584,6 +584,22 @@ export default function AccountingPage() {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+            {sortedAccounts.map((acc) => {
+              const tbRow = statements.trialBalance.rows.find((r) => r.accountId === acc.accountId);
+              return (
+                <div key={acc.accountId} className="p-3.5 flex items-center justify-between gap-2 text-xs">
+                  <div className="min-w-0">
+                    <p className="font-bold text-[#172033] dark:text-white truncate">{acc.name}</p>
+                    <p className="font-mono text-[11px] text-slate-500 capitalize">{acc.code} · {acc.type}</p>
+                  </div>
+                  <span className="font-mono font-bold text-[#172033] dark:text-white shrink-0">
+                    {formatMoney(tbRow?.netBalanceMinor ?? acc.openingBalanceMinor, sym)}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}

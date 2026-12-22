@@ -216,6 +216,11 @@ export default function ReportsPage() {
   } = useData();
   const { notify } = useToast();
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
+  const canViewOrgOffline =
+    isSuperAdmin ||
+    hasPermission('cashSessions.approve') ||
+    hasPermission('sales.approve') ||
+    hasPermission('reports.view');
   const {
     isOnline,
     queuedSales,
@@ -224,7 +229,9 @@ export default function ReportsPage() {
     localQueuedCount,
     queuedCount: queuedOfflineCount,
     failedCount: failedOfflineCount,
-  } = useOfflineQueueState(organization?.organizationId);
+  } = useOfflineQueueState(organization?.organizationId, {
+    includeRemoteTerminals: canViewOrgOffline,
+  });
 
   const handleManualSyncQueue = async () => {
     const orgId = organization?.organizationId;
@@ -1838,6 +1845,7 @@ export default function ReportsPage() {
 
       <ShiftSyncVisibilityPanel
         mode={isSuperAdmin ? 'admin' : 'cashier'}
+        organizationId={organization?.organizationId}
         isOnline={isOnline}
         queuedSales={queuedSales}
         offlineTerminals={offlineTerminals}

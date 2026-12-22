@@ -17,6 +17,8 @@ import {
   WebhookTestSchema,
   WhatsAppDispatchSchema,
 } from '../validation/schemas.ts';
+import { z } from 'zod';
+import { escapeHtml, isEmailProviderConfigured, sendEmail } from '../lib/mailer.ts';
 import type { StorefrontConfig } from '../../src/types/pos.ts';
 import { sanitizeWhatsAppPhone, buildWhatsAppUrl } from '../../src/lib/whatsapp.ts';
 
@@ -416,3 +418,256 @@ extensionsRouter.post('/public/shop/:orgId/orders', async (req: AuthenticatedReq
     });
   }
 });
+
+const ApiKeyGenerateSchema = z.object({
+  organizationId: z.string().min(2).max(128),
+  name: z.string().min(2).max(80),
+  scopes: z.array(z.string().min(2).max(60)).min(1).max(20),
+});
+
+extensionsRouter.post(
+  '/integrations/api-keys/generate',
+  requireFirebaseAuth,
+  requireTenantAccess({ permission: 'integrations.manage', allowStarterFallback: true }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = ApiKeyGenerateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid API key request.', requestId: req.requestId });
+      return;
+    }
+    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+      res.status(403).json({ error: 'Cross-tenant API key request denied.', requestId: req.requestId });
+      return;
+    }
+    const rawSecret = `sk_live_${crypto.randomBytes(24).toString('base64url')}`;
+    const keyHash = crypto.createHash('sha256').update(rawSecret).digest('hex');
+    const keyPrefix = `${rawSecret.slice(0, 14)}...${rawSecret.slice(-4)}`;
+    res.status(201).json({
+      keyId: `key_${crypto.randomBytes(8).toString('hex')}`,
+      name: parsed.data.name,
+      scopes: parsed.data.scopes,
+      keyPrefix,
+      keyHash,
+      secretKey: rawSecret,
+      createdAtIso: new Date().toISOString(),
+      requestId: req.requestId,
+    });
+  }
+);
+
+const CustomerPaymentInitSchema = z.object({
+  organizationId: z.string().min(2).max(128),
+  amountMinor: z.number().int().min(100),
+  currency: z.string().min(2).max(8).default('GHS'),
+  email: z.string().email().optional(),
+  phone: z.string().max(32).optional(),
+  source: z.enum(['pos', 'storefront']).default('pos'),
+  reference: z.string().min(4).max(100).optional(),
+});
+
+extensionsRouter.post(
+  '/payments/initialize',
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = CustomerPaymentInitSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid payment initialization payload.', requestId: req.requestId });
+      return;
+    }
+    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+      res.status(403).json({ error: 'Cross-tenant payment initialization denied.', requestId: req.requestId });
+      return;
+    }
+
+    const reference =
+      parsed.data.reference ||
+      `SKY-${parsed.data.source.toUpperCase()}-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+    const secret = process.env.PAYSTACK_SECRET_KEY?.trim();
+
+    if (!secret || !parsed.data.email) {
+      res.json({
+        mode: 'manual_verification',
+        reference,
+        provider: secret ? 'paystack' : 'manual',
+        configured: Boolean(secret),
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    try {
+      const response = await fetch('https://api.paystack.co/transaction/initialize', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${secret}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: parsed.data.email,
+          amount: parsed.data.amountMinor,
+          currency: parsed.data.currency,
+          reference,
+          metadata: {
+            organizationId: parsed.data.organizationId,
+            source: parsed.data.source,
+            phone: parsed.data.phone || '',
+          },
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const json = (await response.json()) as {
+        status?: boolean;
+        message?: string;
+        data?: { authorization_url?: string; reference?: string };
+      };
+      if (!response.ok || !json.status) {
+        res.status(502).json({
+          error: json.message || 'Payment provider initialization failed.',
+          requestId: req.requestId,
+        });
+        return;
+      }
+      res.json({
+        mode: 'paystack_checkout',
+        configured: true,
+        provider: 'paystack',
+        reference: json.data?.reference || reference,
+        authorizationUrl: json.data?.authorization_url,
+        requestId: req.requestId,
+      });
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Unable to reach Paystack.',
+        requestId: req.requestId,
+      });
+    }
+  }
+);
+
+const CustomerPaymentVerifySchema = z.object({
+  organizationId: z.string().min(2).max(128),
+  reference: z.string().min(4).max(120),
+});
+
+extensionsRouter.post(
+  '/payments/verify',
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = CustomerPaymentVerifySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid payment verification payload.', requestId: req.requestId });
+      return;
+    }
+    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+      res.status(403).json({ error: 'Cross-tenant payment verification denied.', requestId: req.requestId });
+      return;
+    }
+
+    const secret = process.env.PAYSTACK_SECRET_KEY?.trim();
+    if (!secret) {
+      res.json({
+        verified: false,
+        mode: 'manual_unconfigured',
+        reference: parsed.data.reference,
+        message: 'PAYSTACK_SECRET_KEY is not configured on this server; verify manually via MoMo/Bank receipt.',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `https://api.paystack.co/transaction/verify/${encodeURIComponent(parsed.data.reference)}`,
+        {
+          method: 'GET',
+          headers: { Authorization: `Bearer ${secret}` },
+          signal: AbortSignal.timeout(8000),
+        }
+      );
+      const json = (await response.json()) as {
+        status?: boolean;
+        message?: string;
+        data?: {
+          status?: string;
+          amount?: number;
+          currency?: string;
+          channel?: string;
+          paid_at?: string;
+        };
+      };
+      const verified = Boolean(response.ok && json.status && json.data?.status === 'success');
+      res.json({
+        verified,
+        mode: 'paystack',
+        reference: parsed.data.reference,
+        amountMinor: json.data?.amount,
+        currency: json.data?.currency,
+        channel: json.data?.channel,
+        paidAt: json.data?.paid_at,
+        message: verified ? 'Payment verified with Paystack.' : json.message || 'Payment not confirmed yet.',
+        requestId: req.requestId,
+      });
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Unable to verify payment.',
+        requestId: req.requestId,
+      });
+    }
+  }
+);
+
+const AlertDigestEmailSchema = z.object({
+  organizationId: z.string().min(2).max(128),
+  recipients: z.array(z.string().email()).min(1).max(20),
+  subject: z.string().min(3).max(180),
+  bodyText: z.string().min(5).max(8000),
+});
+
+extensionsRouter.post(
+  '/alerts/send-digest',
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = AlertDigestEmailSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid digest email request.', requestId: req.requestId });
+      return;
+    }
+    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+      res.status(403).json({ error: 'Cross-tenant alert dispatch denied.', requestId: req.requestId });
+      return;
+    }
+    if (!isEmailProviderConfigured()) {
+      res.json({
+        sent: false,
+        mode: 'preview_only',
+        recipientCount: parsed.data.recipients.length,
+        message: 'Email provider is not configured on this server; digest saved as preview.',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    const htmlBody = `<div style="font-family:Arial,sans-serif;color:#172033;line-height:1.5;max-width:640px;margin:0 auto;padding:24px;border:1px solid #E2E8F0;border-radius:12px;">
+      <h2 style="margin:0 0 12px;color:#0F172A;">${escapeHtml(parsed.data.subject)}</h2>
+      <pre style="white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:#F8FAFC;padding:16px;border-radius:8px;border:1px solid #E2E8F0;margin:0;">${escapeHtml(parsed.data.bodyText)}</pre>
+    </div>`;
+
+    await sendEmail({
+      to: parsed.data.recipients.join(','),
+      subject: parsed.data.subject,
+      text: parsed.data.bodyText,
+      html: htmlBody,
+    });
+
+    res.json({
+      sent: true,
+      mode: 'smtp',
+      recipientCount: parsed.data.recipients.length,
+      requestId: req.requestId,
+    });
+  }
+);
+

@@ -334,6 +334,40 @@ export async function reportTerminalSignedOut(organizationId?: string): Promise<
   }
 }
 
+export function retireTerminalPresenceForOrg(organizationId: string): void {
+  const orgId = (organizationId || '').trim();
+  if (!orgId) return;
+
+  clearOfflineTerminalPresence(orgId);
+
+  const tabId = getOrCreateTabId();
+  const docId = makeHeartbeatDocId(orgId, tabId);
+  createdHeartbeatIds.delete(docId);
+
+  const prevCtx = lastHeartbeatContext;
+  if (prevCtx && prevCtx.organizationId === orgId) {
+    lastHeartbeatContext = null;
+  }
+
+  if (!auth.currentUser || !getEffectiveOnlineStatus()) return;
+
+  void deleteDoc(doc(db, COLLECTION_NAME, docId)).catch(() => {});
+  void apiRequest('/api/pos/terminal-heartbeat', {
+    method: 'POST',
+    keepalive: true,
+    timeoutMs: 2000,
+    body: JSON.stringify({
+      tabId,
+      organizationId: orgId,
+      organizationName: prevCtx?.organizationId === orgId ? prevCtx.organizationName : undefined,
+      branchId: (prevCtx?.organizationId === orgId ? prevCtx.branchId : undefined) || 'HQ',
+      userName: prevCtx?.organizationId === orgId ? prevCtx.userName : undefined,
+      status: 'signed_out',
+      queuedCount: 0,
+    }),
+  }).catch(() => {});
+}
+
 function buildEmissionSignature(list: OfflineTerminalPresence[]): string {
   return list
     .map(
@@ -351,7 +385,10 @@ function evaluateAndEmit(sub: ScopeSubscriber, force = false): void {
     localNowMs,
     effectiveOffsetMs
   );
-  const merged = mergeRemoteTerminalLists(firestoreEvaluated, sub.expressTerminals);
+  const rawMerged = mergeRemoteTerminalLists(firestoreEvaluated, sub.expressTerminals);
+  const merged = sub.includeAllOrgs
+    ? rawMerged
+    : rawMerged.filter((t) => Boolean(sub.organizationId) && t.organizationId === sub.organizationId);
   const sig = buildEmissionSignature(merged);
   if (!force && sig === sub.lastEmittedSignature) {
     return;
@@ -396,7 +433,10 @@ async function pollExpressScope(sub: ScopeSubscriber): Promise<void> {
     }
 
     const list = Array.isArray(res?.terminals) ? res.terminals : [];
-    sub.expressTerminals = list.map((t) => ({
+    const scopedList = sub.includeAllOrgs
+      ? list
+      : list.filter((t) => t && t.organizationId === sub.organizationId);
+    sub.expressTerminals = scopedList.map((t) => ({
       ...t,
       source: 'remote',
     }));
@@ -436,6 +476,7 @@ function attachFirestoreListener(sub: ScopeSubscriber): void {
         const userId = typeof raw.userId === 'string' ? raw.userId : '';
         const branchId = typeof raw.branchId === 'string' ? raw.branchId : '';
         if (!orgId || !tabId || !userId || !branchId) continue;
+        if (!sub.includeAllOrgs && orgId !== sub.organizationId) continue;
 
         const updatedAtMs =
           timestampToMs(raw.updatedAt) ??

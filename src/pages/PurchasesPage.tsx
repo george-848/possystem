@@ -892,7 +892,7 @@ export default function PurchasesPage() {
 
       {/* PO Table */}
       <div className="api-glass-card overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
               <tr>
@@ -1070,6 +1070,33 @@ export default function PurchasesPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+          {paginatedPurchases.map((po) => {
+            const balance = Math.max(0, po.totalMinor - po.paidMinor);
+            return (
+              <div key={po.purchaseId} className="p-3.5 space-y-2 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-mono font-bold text-[#172033] dark:text-white">{po.purchaseNumber}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{po.supplierName || po.supplierId}</p>
+                  </div>
+                  <StatusBadge tone={statusTone(po.status)}>{po.status.replace('_', ' ')}</StatusBadge>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono">
+                    <strong>{formatMoney(po.totalMinor, currency)}</strong> · Bal {formatMoney(balance, currency)}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button type="button" onClick={() => void openPoDetail(po)} className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold">View</button>
+                    {(po.status === 'approved' || po.status === 'partially_received') && canApprove && (
+                      <button type="button" onClick={() => void openReceiveModal(po)} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">Receive</button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
         <TablePagination
           page={page}

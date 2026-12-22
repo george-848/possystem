@@ -16,6 +16,7 @@ import {
   summarizePayrollLines,
 } from '../src/lib/ghanaPayroll.ts';
 import {
+  closeOfflineBroadcastChannel,
   enqueueOfflineSale,
   getOfflineSalesQueue,
   loadOfflineCatalog,
@@ -418,6 +419,7 @@ async function runTests() {
     assert.equal(shouldQueueOfflineError(new Error('Insufficient stock for Milk.')), false);
     assert.equal(shouldQueueOfflineError(new Error('Missing or insufficient permissions.')), false);
   } finally {
+    closeOfflineBroadcastChannel();
     (globalThis as { window?: unknown }).window = prevWindow;
   }
 

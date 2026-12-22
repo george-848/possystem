@@ -311,6 +311,7 @@ export function SalesPage() {
 
       <ShiftSyncVisibilityPanel
         mode={canViewOrgOffline ? 'admin' : 'cashier'}
+        organizationId={organization?.organizationId}
         isOnline={isOnline}
         queuedSales={queuedSales}
         offlineTerminals={offlineTerminals}
@@ -506,7 +507,7 @@ export function SalesPage() {
       </div>
 
       <div className="api-glass-card overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="api-glass-header-strip text-xs text-slate-700 dark:text-slate-200">
               <tr>
@@ -610,6 +611,34 @@ export function SalesPage() {
               )}
             </tbody>
           </table>
+        </div>
+        <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+          {paginatedSales.map((s) => (
+            <div key={s.saleId} className="p-3.5 space-y-2 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-mono font-bold text-[#172033] dark:text-white">{s.transactionNumber}</p>
+                  <p className="text-[11px] text-slate-500">{s.customerName || 'Walk-in'} · {formatDateTime(s.createdAt)}</p>
+                </div>
+                <StatusBadge tone={s.saleStatus === 'completed' ? 'success' : s.saleStatus === 'cancelled' ? 'danger' : 'warning'}>
+                  {s.saleStatus.replace('_', ' ')}
+                </StatusBadge>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="font-mono font-bold text-sm text-[#172033] dark:text-white">{formatMoney(s.totalMinor, sym)}</p>
+                  <p className="text-[11px] capitalize text-slate-500">{s.paymentMethod.replace('_', ' ')} · {branchMap.get(s.branchId)?.branchCode || s.branchId}</p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button type="button" onClick={() => void handleOpenReceipt(s)} className="api-pill-btn px-2.5 py-1 text-xs font-semibold">View</button>
+                  <button type="button" onClick={() => void handleDirectPrintReceipt(s)} className="px-2.5 py-1 rounded-lg bg-[#2563EB] text-white text-xs font-semibold">Print</button>
+                </div>
+              </div>
+            </div>
+          ))}
+          {filteredSales.length === 0 && (
+            <div className="p-6 text-center text-xs text-slate-500">No sales records found.</div>
+          )}
         </div>
         <TablePagination
           page={page}

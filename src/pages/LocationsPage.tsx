@@ -1129,7 +1129,7 @@ export default function LocationsPage() {
             />
 
             <div className="api-glass-card overflow-hidden">
-              <div className="overflow-x-auto">
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0E1829] text-[#64748B] dark:text-slate-400">
@@ -1339,6 +1339,25 @@ export default function LocationsPage() {
                     )}
                   </tbody>
                 </table>
+              </div>
+              <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+                {paginatedInvRows.map((row) => (
+                  <div key={row.locationInventoryId} className="p-3.5 space-y-2 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-bold text-[#172033] dark:text-white truncate">{row.productName}</p>
+                        <p className="font-mono text-[11px] text-slate-500">{row.sku}{row.binLabel ? ` · Bin ${row.binLabel}` : ''}</p>
+                      </div>
+                      <StatusBadge tone={row.health === 'out' ? 'danger' : row.health === 'low' ? 'warning' : row.health === 'untracked' ? 'neutral' : 'success'}>
+                        {row.itemStatus === 'archived' ? 'Archived' : row.health === 'untracked' ? 'Untracked' : row.health === 'out' ? 'Out' : row.health === 'low' ? 'Low' : 'Healthy'}
+                      </StatusBadge>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 font-mono">
+                      <span>{row.qty} {row.baseUnit} · Avail {row.avail}</span>
+                      <span className="font-bold">{formatMoney(row.valueMinor, currency)}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
               <TablePagination
                 page={invPage}

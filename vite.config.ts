@@ -128,9 +128,19 @@ export default defineConfig(() => {
                 priority: 15,
               },
               {
-                name: 'vendor-docs',
-                test: /node_modules[\\/](pptxgenjs|write-excel-file|read-excel-file|jspdf|html2canvas)[\\/]/,
-                priority: 15,
+                name: 'vendor-pdf',
+                test: /node_modules[\\/](jspdf|html2canvas)[\\/]/,
+                priority: 18,
+              },
+              {
+                name: 'vendor-pptx',
+                test: /node_modules[\\/]pptxgenjs[\\/]/,
+                priority: 18,
+              },
+              {
+                name: 'vendor-excel',
+                test: /node_modules[\\/](write-excel-file|read-excel-file)[\\/]/,
+                priority: 18,
               },
             ],
           },

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import {
   CheckCircle2,
@@ -16,6 +16,10 @@ import {
   Truck,
 } from 'lucide-react';
 import { PageSkeleton } from '../components/PageSkeleton';
+import {
+  loadStorefrontEnhancements,
+  resolveDeliveryZoneFee,
+} from '../lib/extensionsStore';
 import { db } from '../lib/firebase';
 import { formatMoney } from '../lib/money';
 import {
@@ -57,6 +61,8 @@ function safeHexColor(raw?: string): string {
 
 export default function PublicShopPage() {
   const { orgId } = useParams<{ orgId: string }>();
+  const [searchParams] = useSearchParams();
+  const trackParam = (searchParams.get('track') || '').trim().toUpperCase();
 
   const [loading, setLoading] = useState(true);
   const [storefront, setStorefront] = useState<PublicStorefrontPayload | null>(null);
@@ -70,11 +76,27 @@ export default function PublicShopPage() {
   const [customerPhone, setCustomerPhone] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
   const [fulfillmentType, setFulfillmentType] = useState<'pickup' | 'delivery'>('pickup');
+  const [selectedZoneId, setSelectedZoneId] = useState('');
+  const [promoOrGiftCode, setPromoOrGiftCode] = useState('');
+  const [paymentReference, setPaymentReference] = useState('');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [confirmedOrder, setConfirmedOrder] = useState<StorefrontOrder | null>(null);
+
+  const enhancements = useMemo(
+    () => (orgId ? loadStorefrontEnhancements(orgId) : null),
+    [orgId]
+  );
+
+  const trackedDispatch = useMemo(() => {
+    if (!trackParam || !enhancements) return null;
+    const match = Object.entries(enhancements.orderDispatchByOrderId).find(
+      ([, info]) => info.trackingCode?.toUpperCase() === trackParam
+    );
+    return match ? { orderId: match[0], ...match[1] } : null;
+  }, [trackParam, enhancements]);
 
   useEffect(() => {
     let cancelled = false;
@@ -199,8 +221,15 @@ export default function PublicShopPage() {
     [cartItems]
   );
 
+  const deliveryZones = enhancements?.deliveryZones || [];
+  const activeZone =
+    deliveryZones.find((z) => z.zoneId === selectedZoneId) ||
+    (deliveryZones.length > 0 ? deliveryZones[0] : null);
+
   const deliveryFeeMinor =
-    fulfillmentType === 'delivery' && storefront ? storefront.deliveryFeeMinor : 0;
+    fulfillmentType === 'delivery' && storefront
+      ? resolveDeliveryZoneFee(storefront.deliveryFeeMinor, subtotalMinor, activeZone)
+      : 0;
   const totalMinor = subtotalMinor + deliveryFeeMinor;
 
   const updateCartQty = (item: StorefrontCatalogItem, delta: number) => {
@@ -250,6 +279,17 @@ export default function PublicShopPage() {
       lineTotalMinor: entry.item.sellingPriceMinor * entry.quantity,
     }));
 
+    const extraNotes = [
+      fulfillmentType === 'delivery' && activeZone
+        ? `Zone: ${activeZone.name} (${activeZone.etaMinutes})`
+        : '',
+      promoOrGiftCode.trim() ? `Promo/Gift Card: ${promoOrGiftCode.trim().toUpperCase()}` : '',
+      paymentReference.trim() ? `Payment Ref: ${paymentReference.trim()}` : '',
+      notes.trim(),
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
     try {
       let result: { orderId: string; orderNumber: string };
       try {
@@ -264,7 +304,7 @@ export default function PublicShopPage() {
               fulfillmentType,
               deliveryAddress:
                 fulfillmentType === 'delivery' ? deliveryAddress.trim() : undefined,
-              notes: notes.trim() || undefined,
+              notes: extraNotes || undefined,
               items: orderItems.map((i) => ({
                 productId: i.productId,
                 quantity: i.quantity,
@@ -283,7 +323,7 @@ export default function PublicShopPage() {
           fulfillmentType,
           deliveryAddress:
             fulfillmentType === 'delivery' ? deliveryAddress.trim() : undefined,
-          notes: notes.trim() || undefined,
+          notes: extraNotes || undefined,
           items: orderItems,
           subtotalMinor,
           deliveryFeeMinor,
@@ -419,6 +459,42 @@ export default function PublicShopPage() {
             </div>
           </div>
         </section>
+
+        {trackParam && (
+          <div className="api-glass-card p-4 border-l-4 border-[#2563EB] flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="space-y-0.5">
+              <p className="font-bold text-[#172033] dark:text-white flex items-center gap-1.5">
+                <Truck className="w-4 h-4 text-[#2563EB]" />
+                Order Tracking Lookup: <span className="font-mono">{trackParam}</span>
+              </p>
+              {trackedDispatch ? (
+                <p className="text-slate-600 dark:text-slate-300">
+                  Dispatch assigned{trackedDispatch.riderName ? ` to ${trackedDispatch.riderName}` : ''}
+                  {trackedDispatch.riderPhone ? ` (${trackedDispatch.riderPhone})` : ''}. Last updated{' '}
+                  {new Date(trackedDispatch.updatedAtIso).toLocaleString()}.
+                </p>
+              ) : (
+                <p className="text-slate-600 dark:text-slate-400">
+                  Order tracking reference received. Contact the store on WhatsApp for real-time rider status.
+                </p>
+              )}
+            </div>
+            {merchantPhoneDigits && (
+              <a
+                href={buildWhatsAppUrl(
+                  merchantPhoneDigits,
+                  `Hello ${storefront.storeName}, please share status for tracking code ${trackParam}.`
+                )}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                Ask Store
+              </a>
+            )}
+          </div>
+        )}
       </div>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -726,20 +802,70 @@ export default function PublicShopPage() {
                   )}
 
                   {fulfillmentType === 'delivery' && (
+                    <>
+                      {deliveryZones.length > 0 && (
+                        <div>
+                          <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
+                            Delivery Zone
+                          </label>
+                          <select
+                            value={activeZone?.zoneId || ''}
+                            onChange={(e) => setSelectedZoneId(e.target.value)}
+                            className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                          >
+                            {deliveryZones.map((z) => (
+                              <option key={z.zoneId} value={z.zoneId}>
+                                {z.name} — {formatMoney(z.feeMinor, sym)} ({z.etaMinutes})
+                                {z.freeAboveMinor ? ` · Free ≥ ${formatMoney(z.freeAboveMinor, sym)}` : ''}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                      <div>
+                        <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
+                          Delivery Address *
+                        </label>
+                        <textarea
+                          rows={2}
+                          required
+                          value={deliveryAddress}
+                          onChange={(e) => setDeliveryAddress(e.target.value)}
+                          placeholder="Digital address / street / landmark..."
+                          className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {(enhancements?.allowPromoCodes !== false || enhancements?.allowGiftCards !== false) && (
                     <div>
                       <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
-                        Delivery Address *
+                        Promo / Gift Card Code (optional)
                       </label>
-                      <textarea
-                        rows={2}
-                        required
-                        value={deliveryAddress}
-                        onChange={(e) => setDeliveryAddress(e.target.value)}
-                        placeholder="Digital address / street / landmark..."
-                        className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                      <input
+                        type="text"
+                        value={promoOrGiftCode}
+                        onChange={(e) => setPromoOrGiftCode(e.target.value.toUpperCase())}
+                        placeholder="SAVE10 or GC-XXXX"
+                        className="w-full px-3.5 py-2 text-sm font-mono uppercase border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                   )}
+
+                  <div>
+                    <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
+                      MoMo / Paystack Payment Ref {enhancements?.requireOnlinePaymentForDelivery && fulfillmentType === 'delivery' ? '*' : '(optional)'}
+                    </label>
+                    <input
+                      type="text"
+                      required={Boolean(enhancements?.requireOnlinePaymentForDelivery && fulfillmentType === 'delivery')}
+                      value={paymentReference}
+                      onChange={(e) => setPaymentReference(e.target.value)}
+                      placeholder="Transaction or Paystack reference"
+                      className="w-full px-3.5 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                    />
+                  </div>
 
                   <div>
                     <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">Order Notes</label>

@@ -10,6 +10,7 @@ import {
   Save,
 } from 'lucide-react';
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
+import { StorefrontEnhancementsPanel } from '../components/extensions/StorefrontEnhancementsPanel';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
@@ -321,7 +322,7 @@ export default function StorefrontPage() {
             Marking an order Completed deducts branch stock automatically
           </span>
         </div>
-        <div className="overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs">
             <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
               <tr>
@@ -438,7 +439,34 @@ export default function StorefrontPage() {
             </tbody>
           </table>
         </div>
+        <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+          {storefrontOrders.map((order) => (
+            <div key={order.orderId} className="p-3.5 space-y-2 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="font-mono font-bold text-[#2563EB]">{order.orderNumber}</p>
+                  <p className="font-semibold text-[#172033] dark:text-white">{order.customerName} · {order.customerPhone}</p>
+                </div>
+                <span className="capitalize font-semibold text-amber-600 dark:text-amber-400">{order.status}</span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono font-bold">{formatMoney(order.totalMinor, sym)}</span>
+                <span className="capitalize text-slate-500">{order.fulfillmentType}</span>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
+
+      {organization && (
+        <StorefrontEnhancementsPanel
+          organizationId={organization.organizationId}
+          currencySymbol={sym}
+          orders={storefrontOrders}
+          canManage={canManage}
+          onNotify={notify}
+        />
+      )}
     </div>
   );
 }

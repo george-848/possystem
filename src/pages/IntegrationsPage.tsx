@@ -13,6 +13,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
+import { IntegrationsEnhancementsPanel } from '../components/extensions/IntegrationsEnhancementsPanel';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
@@ -219,7 +220,7 @@ export default function IntegrationsPage() {
         <div className="api-glass-header-strip px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800">
           <h2 className="text-sm font-bold text-[#172033] dark:text-white">Configured Webhook Endpoints ({webhookEndpoints.length})</h2>
         </div>
-        <div className="overflow-x-auto">
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="api-glass-header-strip border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 uppercase">
               <tr>
@@ -306,6 +307,26 @@ export default function IntegrationsPage() {
             </tbody>
           </table>
         </div>
+        <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+          {webhookEndpoints.map((ep) => (
+            <div key={ep.endpointId} className="p-3.5 space-y-2 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-bold text-[#172033] dark:text-white truncate">{ep.name}</p>
+                  <p className="font-mono text-[11px] text-slate-500 truncate">{ep.targetUrl}</p>
+                </div>
+                <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${ep.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>
+                  {ep.isActive ? 'Active' : 'Paused'}
+                </span>
+              </div>
+              {canManage && (
+                <button type="button" onClick={() => void handleTestWebhook(ep)} className="px-2.5 py-1 rounded-lg bg-[#2563EB] text-white text-[11px] font-semibold">
+                  Send Test
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
       </div>
 
       <div className="api-glass-card overflow-hidden">
@@ -359,6 +380,16 @@ export default function IntegrationsPage() {
           </table>
         </div>
       </div>
+
+      {organization && (
+        <IntegrationsEnhancementsPanel
+          organizationId={organization.organizationId}
+          endpoints={webhookEndpoints}
+          deliveries={webhookDeliveries}
+          canManage={canManage}
+          onNotify={notify}
+        />
+      )}
 
       {modalOpen && (
         <div className="fixed inset-0 z-50 bg-[#0B1320]/72 backdrop-blur-xs flex items-center justify-center p-4">

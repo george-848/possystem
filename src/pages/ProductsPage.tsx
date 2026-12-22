@@ -833,6 +833,41 @@ export function ProductsPage() {
             </tbody>
           </table>
         </div>
+        <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+          {paginatedProducts.map((p) => {
+            const norm = normalizeProduct(p);
+            const priceMinor = (branchFilter !== 'all' ? branchInvInBranch.get(p.productId)?.sellingPriceMinor : undefined) ?? p.sellingPriceMinor;
+            return (
+              <div key={p.productId} onClick={() => setSelectedProductId(p.productId)} className="p-3.5 space-y-2 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-bold text-[#172033] dark:text-white truncate">{p.name}</p>
+                    <p className="font-mono text-[11px] text-slate-500">{p.sku} · {(p.categoryId && categoryMap.get(p.categoryId)) || 'Uncategorized'}</p>
+                  </div>
+                  <StatusBadge tone={p.status === 'active' ? 'success' : 'neutral'}>{p.status}</StatusBadge>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="font-mono font-bold text-sm text-[#172033] dark:text-white">
+                      {norm.canSell ? formatMoney(priceMinor, sym) : 'Non-POS'}
+                    </span>
+                    <span className="ml-2 font-mono text-slate-500">
+                      {norm.trackInventory ? `${stockInBranch.get(p.productId) ?? 0} ${norm.baseUnit}` : 'Service'}
+                    </span>
+                  </div>
+                  {canEdit && (
+                    <button type="button" onClick={(e) => { e.stopPropagation(); openEditModal(p); }} className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold">
+                      Edit
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+          {filteredProducts.length === 0 && (
+            <p className="p-6 text-center text-xs text-slate-500">No catalog items match your current filter.</p>
+          )}
+        </div>
         <TablePagination
           page={page}
           pageSize={pageSize}

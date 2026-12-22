@@ -587,7 +587,7 @@ export default function SuppliersPage() {
             selectedSupplier ? 'lg:col-span-7' : 'lg:col-span-12'
           }`}
         >
-          <div className="overflow-x-auto">
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold">
@@ -758,6 +758,31 @@ export default function SuppliersPage() {
                 )}
               </tbody>
             </table>
+          </div>
+          <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
+            {paginatedSuppliers.map((sup) => {
+              const m = supplierMetrics.get(sup.supplierId) || { orderCount: 0, totalMinor: 0, paidMinor: 0, latestPoMs: 0 };
+              const balanceDue = Math.max(0, m.totalMinor - m.paidMinor);
+              return (
+                <div key={sup.supplierId} onClick={() => setSelectedSupplierId((prev) => (prev === sup.supplierId ? null : sup.supplierId))} className="p-3.5 space-y-2 text-xs">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-bold text-[#172033] dark:text-white truncate">{sup.name}</p>
+                      <p className="text-[11px] text-slate-500">{sup.contactPerson || sup.phone || '—'}</p>
+                    </div>
+                    <StatusBadge tone={sup.status === 'active' ? 'success' : 'neutral'}>{sup.status}</StatusBadge>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-slate-600 dark:text-slate-300">
+                      Due: <strong className={balanceDue > 0 ? 'text-amber-600' : ''}>{formatMoney(balanceDue, currency)}</strong> · {m.orderCount} POs
+                    </span>
+                    {canManage && (
+                      <button type="button" onClick={(e) => { e.stopPropagation(); openEditModal(sup); }} className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold">Edit</button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
           <TablePagination
             page={page}
