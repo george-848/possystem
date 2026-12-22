@@ -1,11 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  AlertCircle,
   Building2,
   CheckCircle2,
   EyeOff,
   ImagePlus,
   MessageCircle,
+  RefreshCw,
   Save,
   Server,
   Settings as SettingsIcon,
@@ -37,7 +39,7 @@ interface ArchStage {
 }
 
 export default function SettingsPage() {
-  const { organization, systemSettings, hasPermission } = useAuth();
+  const { organization, systemSettings, userProfile, hasPermission } = useAuth();
   const { hasFeature, entitlements, entitlementsLoading } = useEntitlements();
   const { notify } = useToast();
 
@@ -119,6 +121,13 @@ export default function SettingsPage() {
 
   // Architecture status from Express backend
   const [archStages, setArchStages] = useState<ArchStage[]>([]);
+  const [archMeta, setArchMeta] = useState<{
+    database?: string;
+    authentication?: string;
+    monetaryModel?: string;
+  } | null>(null);
+  const [archLoading, setArchLoading] = useState(false);
+  const [archError, setArchError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!organization) return;
@@ -170,12 +179,39 @@ export default function SettingsPage() {
     setBlindCloseEnabled(Boolean(systemSettings.blindCloseEnabled));
   }, [systemSettings]);
 
+  const loadArchitecture = useCallback(async () => {
+    setArchLoading(true);
+    setArchError(null);
+    try {
+      const res = await apiRequest<{
+        architecture: {
+          database?: string;
+          authentication?: string;
+          monetaryModel?: string;
+          stages: ArchStage[];
+        };
+      }>('/api/system/architecture');
+      setArchStages(res.architecture?.stages || []);
+      setArchMeta({
+        database: res.architecture?.database,
+        authentication: res.architecture?.authentication,
+        monetaryModel: res.architecture?.monetaryModel,
+      });
+    } catch (err) {
+      setArchError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to reach the backend architecture endpoint.'
+      );
+    } finally {
+      setArchLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    if (tab !== 'architecture') return;
-    apiRequest<{ architecture: { stages: ArchStage[] } }>('/api/system/architecture')
-      .then((res) => setArchStages(res.architecture?.stages || []))
-      .catch(() => {});
-  }, [tab]);
+    if (tab !== 'architecture' || !userProfile?.uid) return;
+    void loadArchitecture();
+  }, [tab, userProfile?.uid, loadArchitecture]);
 
   const handleLogoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -1175,30 +1211,110 @@ export default function SettingsPage() {
       {tab === 'barcode' && <BarcodePrintTab />}
 
       {tab === 'architecture' && (
-        <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-5 max-w-3xl space-y-3">
-          <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-            <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 w-8 h-8 text-[#2563EB] dark:text-blue-400 shrink-0">
-              <Server className="w-4 h-4" />
-            </span>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-              Multi-Stage Architecture &amp; Deployment Readiness
-            </h3>
+        <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-5 max-w-3xl space-y-4">
+          <div className="flex items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 w-8 h-8 text-[#2563EB] dark:text-blue-400 shrink-0">
+                <Server className="w-4 h-4" />
+              </span>
+              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+                Multi-Stage Architecture &amp; Deployment Readiness
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadArchitecture()}
+              disabled={archLoading}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-50"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${archLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
           </div>
-          <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
-            {archStages.map((s) => (
-              <div key={s.stage} className="py-2.5 flex items-center justify-between gap-4">
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span className="text-xs font-medium text-[#172033] dark:text-slate-200">
-                    Stage {s.stage}: {s.name}
+
+          {archLoading && archStages.length === 0 && (
+            <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+              Loading architecture readiness status...
+            </div>
+          )}
+
+          {archError && (
+            <div className="rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-3.5 flex items-start justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
+              <div className="flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-semibold">Could not load architecture readiness</p>
+                  <p className="mt-0.5 opacity-90">{archError}</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => void loadArchitecture()}
+                className="px-2.5 py-1 rounded-lg bg-amber-200/70 dark:bg-amber-900/60 hover:bg-amber-200 dark:hover:bg-amber-800 font-semibold shrink-0"
+              >
+                Retry
+              </button>
+            </div>
+          )}
+
+          {archMeta && (archMeta.database || archMeta.authentication || archMeta.monetaryModel) && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+              {archMeta.database && (
+                <div className="rounded-lg border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Database
+                  </p>
+                  <p className="mt-1 font-medium text-[#172033] dark:text-slate-200">
+                    {archMeta.database}
+                  </p>
+                </div>
+              )}
+              {archMeta.authentication && (
+                <div className="rounded-lg border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Authentication
+                  </p>
+                  <p className="mt-1 font-medium text-[#172033] dark:text-slate-200">
+                    {archMeta.authentication}
+                  </p>
+                </div>
+              )}
+              {archMeta.monetaryModel && (
+                <div className="rounded-lg border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] p-3">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Monetary Model
+                  </p>
+                  <p className="mt-1 font-medium text-[#172033] dark:text-slate-200">
+                    {archMeta.monetaryModel}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+
+          {archStages.length > 0 && (
+            <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              {archStages.map((s) => (
+                <div key={s.stage} className="py-2.5 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span className="text-xs font-medium text-[#172033] dark:text-slate-200">
+                      Stage {s.stage}: {s.name}
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-400 uppercase">
+                    {s.status}
                   </span>
                 </div>
-                <span className="text-[11px] font-mono font-semibold text-emerald-700 dark:text-emerald-400 uppercase">
-                  {s.status}
-                </span>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
+
+          {!archLoading && !archError && archStages.length === 0 && (
+            <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+              No architecture stage data returned. Click Refresh to try again.
+            </p>
+          )}
         </div>
       )}
     </div>
