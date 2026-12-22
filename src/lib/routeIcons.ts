@@ -7,7 +7,6 @@ import {
   Boxes,
   Briefcase,
   ChartNoAxesCombined,
-  ClipboardCheck,
   CreditCard,
   Crown,
   DatabaseBackup,
@@ -211,7 +210,6 @@ export const STANDARD_NAV_ITEMS: RouteNavConfig[] = [
   { to: '/barcode-labels', label: 'Barcode Labels', icon: Barcode, permission: 'products.view', section: 'Catalog & Stock' },
   { to: '/categories', label: 'Categories', icon: Tags, permission: 'products.view', section: 'Catalog & Stock' },
   { to: '/inventory', label: 'Branch Inventory', icon: Boxes, permission: 'inventory.view', section: 'Catalog & Stock' },
-  { to: '/stocktake', label: 'Physical Stocktake', icon: ClipboardCheck, permission: 'inventory.view', section: 'Catalog & Stock' },
   { to: '/locations', label: 'Warehouses & Locations', icon: Warehouse, permission: 'locations.view', section: 'Catalog & Stock' },
   {
     to: '/transfers',

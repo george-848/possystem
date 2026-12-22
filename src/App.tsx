@@ -80,7 +80,6 @@ const CustomerDisplayPage = lazy(() => import('./pages/CustomerDisplayPage'));
 const KitchenDisplayPage = lazy(() => import('./pages/KitchenDisplayPage'));
 const CatalogExtensionsPage = lazy(() => import('./pages/CatalogExtensionsPage'));
 const CustomerPaymentsPage = lazy(() => import('./pages/CustomerPaymentsPage'));
-const StocktakePage = lazy(() => import('./pages/StocktakePage'));
 const BarcodeLabelsPage = lazy(() => import('./pages/BarcodeLabelsPage'));
 const AlertsCenterPage = lazy(() => import('./pages/AlertsCenterPage'));
 const BackupCenterPage = lazy(() => import('./pages/BackupCenterPage'));
@@ -389,11 +388,7 @@ function AppRoutes() {
               />
               <Route
                 path="/stocktake"
-                element={
-                  <PermissionRoute permission="inventory.view">
-                    <StocktakePage />
-                  </PermissionRoute>
-                }
+                element={<Navigate to="/inventory?tab=stocktakes" replace />}
               />
               <Route
                 path="/customer-payments"
