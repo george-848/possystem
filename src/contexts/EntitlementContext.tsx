@@ -156,7 +156,9 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
     [memberships]
   );
 
-  // Resolve live business names for all tenant memberships (never fall back to raw tenant IDs in UI)
+  const activeOrgIdForNames = organization?.organizationId || userProfile?.organizationId || '';
+
+  // Resolve live business names for secondary tenant memberships (active org already comes from AuthContext)
   useEffect(() => {
     if (!authReady || !firebaseUser?.uid || !membershipTenantIdsKey) {
       setMemberBusinessNames({});
@@ -164,7 +166,13 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
     }
 
     let cancelled = false;
-    const tenantIds = membershipTenantIdsKey.split('|').filter(Boolean);
+    const tenantIds = membershipTenantIdsKey
+      .split('|')
+      .filter((tid) => Boolean(tid) && tid !== activeOrgIdForNames);
+
+    if (tenantIds.length === 0) {
+      return;
+    }
 
     const unsubs = tenantIds.map((tid) =>
       onSnapshot(
@@ -214,7 +222,7 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
         unsub();
       }
     };
-  }, [authReady, firebaseUser?.uid, membershipTenantIdsKey]);
+  }, [authReady, firebaseUser?.uid, membershipTenantIdsKey, activeOrgIdForNames]);
 
   const activeUserUid = firebaseUser?.uid || '';
   const activeTenantId = userProfile?.organizationId || '';

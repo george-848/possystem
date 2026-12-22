@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { jsPDF } from 'jspdf';
 import {
   AlertCircle,
   BarChart3,
@@ -1124,7 +1123,8 @@ export function CashClosingReportModal({
     }
   };
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
+    const { jsPDF } = await import('jspdf');
     const safeLogo = sanitizeImageSrc(organization?.logoUrl);
     const { isData, fmt } = getLogoFormat(safeLogo || undefined);
     const variance = session.differenceMinor ?? 0;

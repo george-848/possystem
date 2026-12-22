@@ -24,9 +24,13 @@ export const WORKSPACE_SCOPES = [
 ] as const;
 
 const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-const provisionerApp =
-  getApps().find((a) => a.name === 'staff_provisioner') ||
-  initializeApp(firebaseConfig, 'staff_provisioner');
+
+function getProvisionerAuth() {
+  const provisionerApp =
+    getApps().find((a) => a.name === 'staff_provisioner') ||
+    initializeApp(firebaseConfig, 'staff_provisioner');
+  return getAuth(provisionerApp);
+}
 
 export const FIRESTORE_DATABASE_ID =
   (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId?.trim() ||
@@ -49,7 +53,6 @@ export const db = (() => {
   }
 })();
 export const auth = getAuth(app);
-const provisionerAuth = getAuth(provisionerApp);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -168,6 +171,7 @@ export async function provisionStaffAuthUser(params: {
   onAuthCreated: (uid: string) => Promise<void>;
 }): Promise<{ uid: string }> {
   let createdUser: import('firebase/auth').User | null = null;
+  const provisionerAuth = getProvisionerAuth();
 
   try {
     const cred = await createUserWithEmailAndPassword(

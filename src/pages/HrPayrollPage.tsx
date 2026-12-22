@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { jsPDF } from 'jspdf';
 import {
   Calendar,
   Check,
@@ -195,7 +194,8 @@ export default function HrPayrollPage() {
     );
   };
 
-  const handleDownloadPayslipPdf = (run: PayrollRun, line: PayrollRunLine) => {
+  const handleDownloadPayslipPdf = async (run: PayrollRun, line: PayrollRunLine) => {
+    const { jsPDF } = await import('jspdf');
     const doc = new jsPDF({ unit: 'pt', format: 'a4' });
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(14);

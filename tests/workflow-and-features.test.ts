@@ -501,6 +501,7 @@ function runWorkflowAndFeatureTests() {
   assert.equal(scheduleDoc.tableData?.rows[0][3], '5/6 (85%)');
 
   console.log('ALL WORKFLOW & FEATURE TESTS PASSED');
+  process.exit(0);
 }
 
 runWorkflowAndFeatureTests();

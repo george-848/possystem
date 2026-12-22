@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf';
 import {
   encodeBarcodeValue,
   getBarcodeBarRuns,
@@ -151,14 +150,16 @@ export function BarcodeLabelsSheet({
   );
 }
 
-export function downloadBarcodeLabelsPdf(params: {
+export async function downloadBarcodeLabelsPdf(params: {
   organization: Organization | null;
   items: BarcodeLabelItem[];
   config: BarcodeLabelConfig;
-}): void {
+}): Promise<void> {
   const { organization, items, config } = params;
   const labels = expandBarcodeLabels(items);
   if (labels.length === 0) return;
+
+  const { jsPDF } = await import('jspdf');
 
   const sym = organization?.currencySymbol || 'GH₵';
   const businessName = organization?.businessName || 'Multi-Branch POS System';

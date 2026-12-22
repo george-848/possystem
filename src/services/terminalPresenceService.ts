@@ -65,6 +65,7 @@ interface ScopeSubscriber {
   lastEmittedSignature: string;
   serverClockOffsetMs: number;
   firestoreUnsub: Unsubscribe | null;
+  lastFirestoreSnapMs: number;
   evalTimerId: number | null;
   expressTimerId: number | null;
   expressInFlight: boolean;
@@ -72,25 +73,40 @@ interface ScopeSubscriber {
   onVisible: () => void;
 }
 
-const EVAL_TICK_MS = 2_000;
-const EXPRESS_POLL_INTERVAL_MS = 6_000;
+const EVAL_TICK_MS = 5_000;
+const EXPRESS_POLL_INTERVAL_MS = 25_000;
+const FIRESTORE_FRESH_MS = 35_000;
+const TOKEN_CACHE_TTL_MS = 50 * 60_000;
 const COLLECTION_NAME = 'terminalHeartbeats';
 
 const scopeSubscribers = new Map<string, ScopeSubscriber>();
 const createdHeartbeatIds = new Set<string>();
 
 let cachedIdToken: string | null = null;
+let cachedIdTokenUid: string | null = null;
+let cachedIdTokenAtMs = 0;
 let lastHeartbeatContext: Omit<TerminalHeartbeatPayload, 'status' | 'queuedCount'> | null = null;
 
 async function refreshCachedToken(): Promise<string | null> {
   const user = auth.currentUser;
   if (!user) {
     cachedIdToken = null;
+    cachedIdTokenUid = null;
+    cachedIdTokenAtMs = 0;
     return null;
+  }
+  if (
+    cachedIdToken &&
+    cachedIdTokenUid === user.uid &&
+    Date.now() - cachedIdTokenAtMs < TOKEN_CACHE_TTL_MS
+  ) {
+    return cachedIdToken;
   }
   try {
     const token = await user.getIdToken();
     cachedIdToken = token;
+    cachedIdTokenUid = user.uid;
+    cachedIdTokenAtMs = Date.now();
     return token;
   } catch {
     return cachedIdToken;
@@ -467,6 +483,7 @@ function attachFirestoreListener(sub: ScopeSubscriber): void {
     targetQuery,
     (snap) => {
       const localNowMs = Date.now();
+      sub.lastFirestoreSnapMs = localNowMs;
       const seenDocIds = new Set<string>();
 
       for (const docSnap of snap.docs) {
@@ -579,6 +596,7 @@ export function subscribeRemoteTerminalStatuses(
       lastEmittedSignature: '',
       serverClockOffsetMs: 0,
       firestoreUnsub: null,
+      lastFirestoreSnapMs: 0,
       evalTimerId: null,
       expressTimerId: null,
       expressInFlight: false,
@@ -589,7 +607,9 @@ export function subscribeRemoteTerminalStatuses(
       onVisible: () => {
         if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
           evaluateAndEmit(newSub, true);
-          void pollExpressScope(newSub);
+          if (Date.now() - newSub.lastFirestoreSnapMs > FIRESTORE_FRESH_MS) {
+            void pollExpressScope(newSub);
+          }
         }
       },
     };
@@ -598,11 +618,17 @@ export function subscribeRemoteTerminalStatuses(
 
     if (typeof window !== 'undefined') {
       newSub.evalTimerId = window.setInterval(() => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          return;
+        }
         evaluateAndEmit(newSub);
       }, EVAL_TICK_MS);
 
       newSub.expressTimerId = window.setInterval(() => {
         if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+          return;
+        }
+        if (Date.now() - newSub.lastFirestoreSnapMs < FIRESTORE_FRESH_MS) {
           return;
         }
         void pollExpressScope(newSub);

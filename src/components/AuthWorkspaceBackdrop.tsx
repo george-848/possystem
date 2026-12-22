@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   BarChart3,
   Boxes,
@@ -14,7 +14,6 @@ import {
   Store,
   Wallet,
 } from 'lucide-react';
-import supermarketPosBackdrop from '../assets/images/supermarket_pos_warehouse_1796215878412.jpg';
 
 export type AuthBackdropMode = 'ambient' | 'preparing';
 
@@ -139,7 +138,6 @@ const PREP_BACKGROUND_ICONS = [
  * animations hold 60fps across desktop and mobile POS hardware.
  */
 export function AuthWorkspaceBackdrop({ mode = 'ambient' }: AuthWorkspaceBackdropProps) {
-  const [imageFailed, setImageFailed] = useState(false);
   const isPreparing = mode === 'preparing';
 
   return (
@@ -147,19 +145,6 @@ export function AuthWorkspaceBackdrop({ mode = 'ambient' }: AuthWorkspaceBackdro
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 overflow-hidden select-none bg-[#0A1526]"
     >
-      {/* Subtle drifting retail environment layer */}
-      {!imageFailed && (
-        <img
-          src={supermarketPosBackdrop}
-          alt=""
-          referrerPolicy="no-referrer"
-          onError={() => setImageFailed(true)}
-          className={`auth-kenburns absolute inset-0 w-full h-full object-cover transition-opacity duration-500 ${
-            isPreparing ? 'opacity-20' : 'opacity-25'
-          }`}
-        />
-      )}
-
       {/* Deep Navy Gradient Veil */}
       <div
         className={`absolute inset-0 transition-opacity duration-500 ${

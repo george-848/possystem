@@ -133,6 +133,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
   const activeOrgId = organization?.organizationId || userProfile?.organizationId || '';
   const prevPresenceOrgIdRef = useRef<string>('');
+  const currentPathnameRef = useRef<string>(location.pathname);
+  currentPathnameRef.current = location.pathname;
   const canViewOrgOfflineTerminals =
     Boolean(activeOrgId) &&
     (isSuperAdmin ||
@@ -248,17 +250,24 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       (q) => q.cashierId === userProfile.uid
     ).length;
 
-    const terminalLabel = location.pathname.startsWith('/pos')
-      ? 'POS Terminal'
-      : location.pathname.startsWith('/cash-register')
-        ? 'Cash Register'
-        : myOpenCashSessionId
-          ? 'Active Cashier Shift'
-          : isSuperAdmin
-            ? 'Admin / Branch Terminal'
-            : 'Branch Terminal';
+    const resolveTerminalLabel = (pathname: string) =>
+      pathname.startsWith('/pos')
+        ? 'POS Terminal'
+        : pathname.startsWith('/cash-register')
+          ? 'Cash Register'
+          : myOpenCashSessionId
+            ? 'Active Cashier Shift'
+            : isSuperAdmin
+              ? 'Admin / Branch Terminal'
+              : 'Branch Terminal';
 
-    const publishPresence = () => {
+    const publishPresence = (skipIfHidden = false) => {
+      if (skipIfHidden && typeof document !== 'undefined' && document.visibilityState === 'hidden') {
+        return;
+      }
+      const pathname = currentPathnameRef.current;
+      const terminalLabel = resolveTerminalLabel(pathname);
+
       upsertOfflineTerminalPresence({
         organizationId: activeOrgId,
         organizationName: organization?.businessName,
@@ -270,12 +279,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         roleName: userRole?.name,
         cashSessionId: myOpenCashSessionId,
         terminalName: terminalLabel,
-        route: location.pathname,
+        route: pathname,
         isOnline,
         queuedCount: myLocalQueuedCount,
       });
 
-      if (isOnline) {
+      if (isOnline && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
         void syncTerminalHeartbeat({
           organizationId: activeOrgId,
           organizationName: organization?.businessName,
@@ -286,29 +295,36 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           roleName: userRole?.name,
           cashSessionId: myOpenCashSessionId,
           terminalName: terminalLabel,
-          route: location.pathname,
+          route: pathname,
           status: 'online',
           queuedCount: myLocalQueuedCount,
         });
       }
     };
 
-    publishPresence();
+    publishPresence(false);
 
-    const heartbeatIntervalMs = isOnline ? 7000 : 15000;
-    const heartbeatId = window.setInterval(publishPresence, heartbeatIntervalMs);
+    const heartbeatIntervalMs = isOnline ? 25000 : 30000;
+    const heartbeatId = window.setInterval(() => publishPresence(true), heartbeatIntervalMs);
 
+    const handleVisible = () => {
+      if (document.visibilityState === 'visible') {
+        publishPresence(true);
+      }
+    };
     const handleCleanup = () => {
       if (getEffectiveOnlineStatus()) {
         clearOfflineTerminalPresence(activeOrgId);
         sendTerminalDisconnectKeepalive();
       }
     };
+    document.addEventListener('visibilitychange', handleVisible);
     window.addEventListener('pagehide', handleCleanup);
     window.addEventListener('beforeunload', handleCleanup);
 
     return () => {
       window.clearInterval(heartbeatId);
+      document.removeEventListener('visibilitychange', handleVisible);
       window.removeEventListener('pagehide', handleCleanup);
       window.removeEventListener('beforeunload', handleCleanup);
     };
@@ -325,7 +341,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     userRole?.name,
     isSuperAdmin,
     myOpenCashSessionId,
-    location.pathname,
     isOnline,
     localQueuedCount,
   ]);
@@ -758,9 +773,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       title={collapsed ? `${item.label}${isLocked ? ' (Locked)' : ''}` : undefined}
                       onMouseEnter={() => prefetchRouteModule(item.to)}
                       onFocus={() => prefetchRouteModule(item.to)}
+                      onTouchStart={() => prefetchRouteModule(item.to)}
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
-                        `group relative flex items-center rounded-xl text-[13px] transition-all whitespace-nowrap ${
+                        `group relative flex items-center rounded-xl text-[13px] transition-colors whitespace-nowrap ${
                           collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5'
                         } ${
                           isActive
@@ -1060,6 +1076,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     to="/pos"
                     onMouseEnter={() => prefetchRouteModule('/pos')}
                     onFocus={() => prefetchRouteModule('/pos')}
+                    onTouchStart={() => prefetchRouteModule('/pos')}
+                    onTouchStart={() => prefetchRouteModule('/pos')}
                     className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
                   >
                     <ShoppingCart className="w-3.5 h-3.5 enterprise-swing" />

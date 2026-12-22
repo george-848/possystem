@@ -315,21 +315,23 @@ export function subscribeCustomerDisplayState(
   };
 
   const onVisibilityOrFocus = () => {
-    if (document.visibilityState === 'hidden') return;
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     const local = readCustomerDisplayState(organizationId, branchId);
     if (local) emitIfNewer(local);
     requestCustomerDisplaySync(organizationId, branchId);
     void pollServer(false);
   };
   window.addEventListener('focus', onVisibilityOrFocus);
-  document.addEventListener('visibilitychange', onVisibilityOrFocus);
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', onVisibilityOrFocus);
+  }
 
   // Immediately ask any open POS tab in the same storage partition + fetch server relay
   requestCustomerDisplaySync(organizationId, branchId);
   void pollServer(true);
 
-  const pollTimer = window.setInterval(() => {
-    if (document.visibilityState === 'hidden') return;
+  const pollTimer = globalThis.setInterval(() => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
     const local = readCustomerDisplayState(organizationId, branchId);
     if (local && local.updatedAt > lastUpdatedAt) {
       emitIfNewer(local);
@@ -339,10 +341,12 @@ export function subscribeCustomerDisplayState(
 
   return () => {
     disposed = true;
-    window.clearInterval(pollTimer);
+    globalThis.clearInterval(pollTimer);
     window.removeEventListener('storage', onStorage);
     window.removeEventListener('focus', onVisibilityOrFocus);
-    document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+    if (typeof document !== 'undefined') {
+      document.removeEventListener('visibilitychange', onVisibilityOrFocus);
+    }
     if (channel) channel.close();
   };
 }

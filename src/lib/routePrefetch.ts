@@ -53,26 +53,30 @@ export function prefetchRouteModule(path: string): void {
   });
 }
 
-const CORE_PREFETCH_PATHS = [
-  '/products',
-  '/inventory',
-  '/sales',
-  '/reports',
-  '/customers',
-  '/expenses',
-  '/cash-register',
-  '/settings',
-];
+const CORE_PREFETCH_PATHS = ['/pos', '/dashboard'];
+
+function isConstrainedConnection(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const conn = (navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  }).connection;
+  if (!conn) return false;
+  if (conn.saveData) return true;
+  return conn.effectiveType === '2g' || conn.effectiveType === 'slow-2g';
+}
 
 export function scheduleCoreRoutePrefetch(): () => void {
-  if (typeof window === 'undefined') return () => {};
+  if (typeof window === 'undefined' || isConstrainedConnection()) return () => {};
   let cancelled = false;
+  const timers: number[] = [];
   const run = () => {
     if (cancelled) return;
     CORE_PREFETCH_PATHS.forEach((p, idx) => {
-      window.setTimeout(() => {
-        if (!cancelled) prefetchRouteModule(p);
-      }, idx * 45);
+      timers.push(
+        window.setTimeout(() => {
+          if (!cancelled) prefetchRouteModule(p);
+        }, idx * 400)
+      );
     });
   };
   const win = window as Window & {
@@ -80,15 +84,17 @@ export function scheduleCoreRoutePrefetch(): () => void {
     cancelIdleCallback?: (id: number) => void;
   };
   if (typeof win.requestIdleCallback === 'function') {
-    const idleId = win.requestIdleCallback(run, { timeout: 600 });
+    const idleId = win.requestIdleCallback(run, { timeout: 2500 });
     return () => {
       cancelled = true;
       win.cancelIdleCallback?.(idleId);
+      timers.forEach((t) => window.clearTimeout(t));
     };
   }
-  const timer = window.setTimeout(run, 250);
+  const timer = window.setTimeout(run, 1800);
   return () => {
     cancelled = true;
     window.clearTimeout(timer);
+    timers.forEach((t) => window.clearTimeout(t));
   };
 }

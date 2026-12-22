@@ -1,5 +1,3 @@
-import { jsPDF } from 'jspdf';
-
 export interface StructuredPdfOptions {
   title: string;
   organizationName: string;
@@ -15,7 +13,8 @@ export interface StructuredPdfOptions {
   footerNote?: string;
 }
 
-export function downloadStructuredPdf(options: StructuredPdfOptions): void {
+export async function downloadStructuredPdf(options: StructuredPdfOptions): Promise<void> {
+  const { jsPDF } = await import('jspdf');
   const format = options.paperFormat || 'a4';
   const orientation = options.orientation || 'portrait';
   const doc = new jsPDF({ unit: 'pt', format, orientation });

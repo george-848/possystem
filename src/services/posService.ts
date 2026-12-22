@@ -9,7 +9,6 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { jsPDF } from 'jspdf';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   calculateLineAmounts,
@@ -1788,14 +1787,15 @@ export async function processRefundDecision(params: {
   }
 }
 
-export function downloadReceiptPdf(params: {
+export async function downloadReceiptPdf(params: {
   organization: Organization;
   branch?: Branch | null;
   settings?: SystemSettings | null;
   sale: Sale;
   items: SaleItem[];
   paperSize?: 'thermal_80' | 'thermal_58' | 'a4_portrait';
-}): void {
+}): Promise<void> {
+  const { jsPDF } = await import('jspdf');
   const mode = params.paperSize || 'thermal_80';
   const sym = params.organization.currencySymbol || 'GH₵';
   const rf = resolveReceiptFields(params.settings);

@@ -94,8 +94,26 @@ export class ErrorOverlay extends HTMLElement {}
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
     if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
+      app.use(
+        express.static(distDir, {
+          setHeaders: (res, filePath) => {
+            const normalized = filePath.replace(/\\/g, '/');
+            if (normalized.includes('/assets/')) {
+              res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+            } else if (
+              normalized.endsWith('.html') ||
+              normalized.endsWith('/sw.js') ||
+              normalized.endsWith('/manifest.webmanifest')
+            ) {
+              res.setHeader('Cache-Control', 'no-cache');
+            } else if (/\.(?:png|jpe?g|webp|svg|ico|woff2?)$/i.test(normalized)) {
+              res.setHeader('Cache-Control', 'public, max-age=86400');
+            }
+          },
+        })
+      );
       app.get('*', (_req, res) => {
+        res.setHeader('Cache-Control', 'no-cache');
         res.sendFile(path.join(distDir, 'index.html'));
       });
     }

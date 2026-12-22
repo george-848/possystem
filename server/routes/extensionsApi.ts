@@ -295,6 +295,7 @@ extensionsRouter.get('/public/shop/:orgId', async (req: AuthenticatedRequest, re
       return;
     }
 
+    res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
     res.json({
       storefront: {
         organizationId: config.organizationId,

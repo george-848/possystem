@@ -210,60 +210,87 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const activeAccountStatus = userProfile?.accountStatus || '';
   const activeRoleId = userRole?.roleId || '';
   const branchIdsKey = (userProfile?.branchIds || []).join('|');
+  const scopeKey =
+    authReady && activeAccountStatus === 'active' && activeOrgId && activeRoleId
+      ? `${activeOrgId}::${isSuperAdmin ? 'all' : branchIdsKey}`
+      : '';
 
+  const subsRef = useRef<Map<string, () => void>>(new Map());
+  const activeScopeKeyRef = useRef<string>('');
+  const secondaryReadyRef = useRef<boolean>(false);
+
+  const setList = <T,>(
+    setter: React.Dispatch<React.SetStateAction<T[]>>,
+    next: T[]
+  ) => {
+    setter((prev) => (prev.length === 0 && next.length === 0 ? prev : next));
+  };
+
+  // Tear down & reset all collections only when auth/org/branch scope changes
   useEffect(() => {
-    if (!authReady || activeAccountStatus !== 'active' || !activeOrgId || !activeRoleId) {
-      setRoles([]);
-      setUsers([]);
-      setInvitations([]);
-      setCategories([]);
-      setUnitsOfMeasure([]);
-      setProducts([]);
-      setBranchInventory([]);
-      setInventoryLocations([]);
-      setLocationInventory([]);
-      setStockMovements([]);
-      setStockConsumptions([]);
-      setStockConversions([]);
-      setStockBatches([]);
-      setStocktakes([]);
-      setSales([]);
-      setCustomers([]);
-      setCustomerCreditPayments([]);
-      setSuppliers([]);
-      setPurchases([]);
-      setStockTransfers([]);
-      setRefunds([]);
-      setCashSessions([]);
-      setExpenses([]);
-      setAuditLogs([]);
-      setNotifications([]);
-      setDailySummaries([]);
-      setAccountingAccounts([]);
-      setJournalEntries([]);
-      setBankReconciliations([]);
-      setEmployees([]);
-      setLeaveRequests([]);
-      setPayrollRuns([]);
-      setFixedAssets([]);
-      setStorefrontConfigs([]);
-      setStorefrontOrders([]);
-      setCrmLeads([]);
-      setCrmQuotes([]);
-      setQuotations([]);
-      setGiftCards([]);
-      setPromoCodes([]);
-      setManufacturingBoms([]);
-      setProductionRuns([]);
-      setCustomReports([]);
-      setWebhookEndpoints([]);
-      setWebhookDeliveries([]);
-      setPrinters([]);
-      setOrderTickets([]);
-      setPrintJobs([]);
+    const subs = subsRef.current;
+
+    if (!scopeKey) {
+      for (const u of subs.values()) u();
+      subs.clear();
+      activeScopeKeyRef.current = '';
+      secondaryReadyRef.current = false;
+      setList(setRoles, []);
+      setList(setUsers, []);
+      setList(setInvitations, []);
+      setList(setCategories, []);
+      setList(setUnitsOfMeasure, []);
+      setList(setProducts, []);
+      setList(setBranchInventory, []);
+      setList(setInventoryLocations, []);
+      setList(setLocationInventory, []);
+      setList(setStockMovements, []);
+      setList(setStockConsumptions, []);
+      setList(setStockConversions, []);
+      setList(setStockBatches, []);
+      setList(setStocktakes, []);
+      setList(setSales, []);
+      setList(setCustomers, []);
+      setList(setCustomerCreditPayments, []);
+      setList(setSuppliers, []);
+      setList(setPurchases, []);
+      setList(setStockTransfers, []);
+      setList(setRefunds, []);
+      setList(setCashSessions, []);
+      setList(setExpenses, []);
+      setList(setAuditLogs, []);
+      setList(setNotifications, []);
+      setList(setDailySummaries, []);
+      setList(setAccountingAccounts, []);
+      setList(setJournalEntries, []);
+      setList(setBankReconciliations, []);
+      setList(setEmployees, []);
+      setList(setLeaveRequests, []);
+      setList(setPayrollRuns, []);
+      setList(setFixedAssets, []);
+      setList(setStorefrontConfigs, []);
+      setList(setStorefrontOrders, []);
+      setList(setCrmLeads, []);
+      setList(setCrmQuotes, []);
+      setList(setQuotations, []);
+      setList(setGiftCards, []);
+      setList(setPromoCodes, []);
+      setList(setManufacturingBoms, []);
+      setList(setProductionRuns, []);
+      setList(setCustomReports, []);
+      setList(setWebhookEndpoints, []);
+      setList(setWebhookDeliveries, []);
+      setList(setPrinters, []);
+      setList(setOrderTickets, []);
+      setList(setPrintJobs, []);
       setLoadingData(false);
       return;
     }
+
+    for (const u of subs.values()) u();
+    subs.clear();
+    activeScopeKeyRef.current = scopeKey;
+    secondaryReadyRef.current = false;
 
     setLoadingData(true);
     const orgId = activeOrgId;
@@ -271,9 +298,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const filterBranch = <T extends { branchId: string }>(rows: T[]) =>
       isSuperAdmin ? rows : rows.filter((r) => allowedBranches.has(r.branchId));
 
-    const unsubs: Array<() => void> = [];
     let disposed = false;
-    let secondaryTimer: ReturnType<typeof setTimeout> | null = null;
 
     const finishLoading = () => {
       setLoadingData((prev) => (prev ? false : prev));
@@ -289,17 +314,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       maxDocs = 400,
       useTransition = false
     ) => {
-      if (disposed) return;
+      if (disposed || subs.has(colName)) return;
       const q = query(
         collection(db, colName),
         where('organizationId', '==', orgId),
         limit(maxDocs)
       );
-      unsubs.push(
+      subs.set(
+        colName,
         onSnapshot(
           q,
           (snap) => {
-            const docs = snap.docs.map((d) => d.data());
+            const docs = snap.empty ? [] : snap.docs.map((d) => d.data());
             if (useTransition) {
               startTransition(() => {
                 onData(docs);
@@ -318,22 +344,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     };
 
     // Tier 1: Critical-path POS, Dashboard, & Header Search data attached immediately
-    safeSub('roles', (d) => setRoles(d as Role[]), 100);
-    safeSub('categories', (d) => setCategories(d as Category[]), 200);
-    safeSub('unitsOfMeasure', (d) => setUnitsOfMeasure(d as UnitOfMeasure[]), 200);
-    safeSub('products', (d) => setProducts(d as Product[]), 500);
-    safeSub('branchInventory', (d) => setBranchInventory(filterBranch(d as BranchInventory[])), 800);
-    safeSub('inventoryLocations', (d) => setInventoryLocations(filterBranch(d as InventoryLocation[])), 200);
-    safeSub('locationInventory', (d) => setLocationInventory(filterBranch(d as LocationInventory[])), 1000);
-    safeSub('sales', (d) => setSales(sortByCreatedDesc(filterBranch(d as Sale[]))), 500);
-    safeSub('customers', (d) => setCustomers(d as Customer[]), 400);
+    safeSub('roles', (d) => setList(setRoles, d as Role[]), 100);
+    safeSub('categories', (d) => setList(setCategories, d as Category[]), 200);
+    safeSub('unitsOfMeasure', (d) => setList(setUnitsOfMeasure, d as UnitOfMeasure[]), 200);
+    safeSub('products', (d) => setList(setProducts, d as Product[]), 500);
+    safeSub('branchInventory', (d) => setList(setBranchInventory, filterBranch(d as BranchInventory[])), 800);
+    safeSub('inventoryLocations', (d) => setList(setInventoryLocations, filterBranch(d as InventoryLocation[])), 200);
+    safeSub('locationInventory', (d) => setList(setLocationInventory, filterBranch(d as LocationInventory[])), 1000);
+    safeSub('sales', (d) => setList(setSales, sortByCreatedDesc(filterBranch(d as Sale[]))), 500);
+    safeSub('customers', (d) => setList(setCustomers, d as Customer[]), 400);
     safeSub(
       'cashSessions',
       (d) => {
         const list = filterBranch(d as CashSession[]);
         const keyed = list.map((item) => ({ item, ms: getTimestampMs(item.openedAt) }));
         keyed.sort((a, b) => b.ms - a.ms);
-        setCashSessions(keyed.map((k) => k.item));
+        setList(setCashSessions, keyed.map((k) => k.item));
       },
       300
     );
@@ -344,22 +370,22 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         const scoped = isSuperAdmin
           ? list
           : list.filter((n) => !n.branchId || allowedBranches.has(n.branchId));
-        setNotifications(sortByCreatedDesc(scoped));
+        setList(setNotifications, sortByCreatedDesc(scoped));
       },
       200
     );
 
-    // Tier 2: Secondary operational & module collections deferred past first paint and updated in transitions
-    const attachSecondaryListeners = () => {
+    // Tier 2 base collections deferred past first paint so POS/Dashboard render immediately
+    const attachBaseSecondary = () => {
       if (disposed) return;
-
-      safeSub('stockMovements', (d) => setStockMovements(sortByCreatedDesc(filterBranch(d as StockMovement[]))), 400, true);
-      safeSub('stockConsumptions', (d) => setStockConsumptions(sortByCreatedDesc(filterBranch(d as StockConsumption[]))), 300, true);
-      safeSub('stockConversions', (d) => setStockConversions(sortByCreatedDesc(filterBranch(d as StockConversion[]))), 300, true);
-      safeSub('manufacturingBoms', (d) => setManufacturingBoms(d as ManufacturingBom[]), 200, true);
-      safeSub('stockBatches', (d) => setStockBatches(sortByCreatedDesc(filterBranch(d as StockBatch[]))), 400, true);
-      safeSub('stocktakes', (d) => setStocktakes(sortByCreatedDesc(filterBranch(d as StocktakeSession[]))), 200, true);
-      safeSub('customerCreditPayments', (d) => setCustomerCreditPayments(sortByCreatedDesc(d as CustomerCreditPayment[])), 300, true);
+      secondaryReadyRef.current = true;
+      safeSub('stockMovements', (d) => setList(setStockMovements, sortByCreatedDesc(filterBranch(d as StockMovement[]))), 400, true);
+      safeSub('stockConsumptions', (d) => setList(setStockConsumptions, sortByCreatedDesc(filterBranch(d as StockConsumption[]))), 300, true);
+      safeSub('stockConversions', (d) => setList(setStockConversions, sortByCreatedDesc(filterBranch(d as StockConversion[]))), 300, true);
+      safeSub('manufacturingBoms', (d) => setList(setManufacturingBoms, d as ManufacturingBom[]), 200, true);
+      safeSub('stockBatches', (d) => setList(setStockBatches, sortByCreatedDesc(filterBranch(d as StockBatch[]))), 400, true);
+      safeSub('stocktakes', (d) => setList(setStocktakes, sortByCreatedDesc(filterBranch(d as StocktakeSession[]))), 200, true);
+      safeSub('customerCreditPayments', (d) => setList(setCustomerCreditPayments, sortByCreatedDesc(d as CustomerCreditPayment[])), 300, true);
       safeSub(
         'stockTransfers',
         (d) => {
@@ -371,135 +397,140 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                   allowedBranches.has(t.sourceBranchId) ||
                   allowedBranches.has(t.destinationBranchId)
               );
-          setStockTransfers(sortByCreatedDesc(scoped));
+          setList(setStockTransfers, sortByCreatedDesc(scoped));
         },
         300,
         true
       );
-      safeSub('refunds', (d) => setRefunds(sortByCreatedDesc(filterBranch(d as Refund[]))), 300, true);
-      safeSub('branchDailySummaries', (d) => setDailySummaries(filterBranch(d as BranchDailySummary[])), 400, true);
-      safeSub('quotations', (d) => setQuotations(sortByCreatedDesc(filterBranch(d as Quotation[]))), 300, true);
-      safeSub('giftCards', (d) => setGiftCards(sortByCreatedDesc(d as GiftCard[])), 300, true);
-      safeSub('promoCodes', (d) => setPromoCodes(sortByCreatedDesc(d as PromoCode[])), 200, true);
-
-      if (canViewUsers) {
-        safeSub('users', (d) => setUsers(d as UserProfile[]), 300, true);
-        safeSub('invitations', (d) => setInvitations(sortByCreatedDesc(d as Invitation[])), 200, true);
-      } else {
-        setUsers([]);
-        setInvitations([]);
-      }
-
-      if (canViewSuppliers) {
-        safeSub('suppliers', (d) => setSuppliers(d as Supplier[]), 200, true);
-      } else {
-        setSuppliers([]);
-      }
-
-      if (canViewPurchases) {
-        safeSub('purchases', (d) => setPurchases(sortByCreatedDesc(filterBranch(d as Purchase[]))), 300, true);
-      } else {
-        setPurchases([]);
-      }
-
-      if (canViewExpenses) {
-        safeSub('expenses', (d) => setExpenses(sortByCreatedDesc(filterBranch(d as Expense[]))), 300, true);
-      } else {
-        setExpenses([]);
-      }
-
-      if (canViewAudit) {
-        safeSub('auditLogs', (d) => setAuditLogs(sortByCreatedDesc(d as AuditLog[])), 400, true);
-      } else {
-        setAuditLogs([]);
-      }
-
-      if (canViewAccounting) {
-        safeSub('accountingAccounts', (d) => setAccountingAccounts(d as AccountingAccount[]), 200, true);
-        safeSub('journalEntries', (d) => setJournalEntries(sortByCreatedDesc(d as JournalEntry[])), 400, true);
-        safeSub('bankReconciliations', (d) => setBankReconciliations(sortByCreatedDesc(d as BankReconciliation[])), 200, true);
-      } else {
-        setAccountingAccounts([]);
-        setJournalEntries([]);
-        setBankReconciliations([]);
-      }
-
-      if (canViewHr) {
-        safeSub('employees', (d) => setEmployees(d as Employee[]), 300, true);
-        safeSub('leaveRequests', (d) => setLeaveRequests(sortByCreatedDesc(d as LeaveRequest[])), 300, true);
-        safeSub('payrollRuns', (d) => setPayrollRuns(sortByCreatedDesc(d as PayrollRun[])), 200, true);
-      } else {
-        setEmployees([]);
-        setLeaveRequests([]);
-        setPayrollRuns([]);
-      }
-
-      if (canViewAssets) {
-        safeSub('fixedAssets', (d) => setFixedAssets(filterBranch(d as FixedAsset[])), 300, true);
-      } else {
-        setFixedAssets([]);
-      }
-
-      if (canViewStorefront) {
-        safeSub('storefrontConfigs', (d) => setStorefrontConfigs(d as StorefrontConfig[]), 10, true);
-        safeSub('storefrontOrders', (d) => setStorefrontOrders(sortByCreatedDesc(d as StorefrontOrder[])), 400, true);
-      } else {
-        setStorefrontConfigs([]);
-        setStorefrontOrders([]);
-      }
-
-      if (canViewCrm) {
-        safeSub('crmLeads', (d) => setCrmLeads(sortByCreatedDesc(filterBranch(d as CrmLead[]))), 300, true);
-        safeSub('crmQuotes', (d) => setCrmQuotes(sortByCreatedDesc(filterBranch(d as CrmQuote[]))), 300, true);
-      } else {
-        setCrmLeads([]);
-        setCrmQuotes([]);
-      }
-
-      if (canViewManufacturing) {
-        safeSub('productionRuns', (d) => setProductionRuns(sortByCreatedDesc(filterBranch(d as ProductionRun[]))), 300, true);
-      } else {
-        setProductionRuns([]);
-      }
-
-      if (canViewReports) {
-        safeSub('customReports', (d) => setCustomReports(sortByCreatedDesc(d as CustomReportTemplate[])), 100, true);
-      } else {
-        setCustomReports([]);
-      }
-
-      if (canViewIntegrations) {
-        safeSub('webhookEndpoints', (d) => setWebhookEndpoints(d as WebhookEndpoint[]), 100, true);
-        safeSub('webhookDeliveries', (d) => setWebhookDeliveries(sortByCreatedDesc(d as WebhookDelivery[])), 300, true);
-      } else {
-        setWebhookEndpoints([]);
-        setWebhookDeliveries([]);
-      }
-
-      if (restaurantModuleEnabled) {
-        safeSub('printers', (d) => setPrinters(filterBranch(d as PrinterStation[])), 100);
-        safeSub('orderTickets', (d) => setOrderTickets(sortByCreatedDesc(filterBranch(d as OrderTicket[]))), 200);
-        safeSub('printJobs', (d) => setPrintJobs(sortByCreatedDesc(filterBranch(d as PrintJob[]))), 200, true);
-      } else {
-        setPrinters([]);
-        setOrderTickets([]);
-        setPrintJobs([]);
-      }
+      safeSub('refunds', (d) => setList(setRefunds, sortByCreatedDesc(filterBranch(d as Refund[]))), 300, true);
+      safeSub('branchDailySummaries', (d) => setList(setDailySummaries, filterBranch(d as BranchDailySummary[])), 400, true);
+      safeSub('quotations', (d) => setList(setQuotations, sortByCreatedDesc(filterBranch(d as Quotation[]))), 300, true);
+      safeSub('giftCards', (d) => setList(setGiftCards, sortByCreatedDesc(d as GiftCard[])), 300, true);
+      safeSub('promoCodes', (d) => setList(setPromoCodes, sortByCreatedDesc(d as PromoCode[])), 200, true);
     };
 
-    secondaryTimer = setTimeout(attachSecondaryListeners, 65);
+    const win = typeof window !== 'undefined'
+      ? (window as Window & {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+          cancelIdleCallback?: (id: number) => void;
+        })
+      : null;
+    let idleId: number | null = null;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    if (win && typeof win.requestIdleCallback === 'function') {
+      idleId = win.requestIdleCallback(attachBaseSecondary, { timeout: 600 });
+    } else {
+      fallbackTimer = setTimeout(attachBaseSecondary, 200);
+    }
 
     return () => {
       disposed = true;
       clearTimeout(loadingFailsafeTimer);
-      if (secondaryTimer) clearTimeout(secondaryTimer);
-      for (const u of unsubs) u();
+      if (idleId !== null && win?.cancelIdleCallback) win.cancelIdleCallback(idleId);
+      if (fallbackTimer) clearTimeout(fallbackTimer);
+      for (const u of subs.values()) u();
+      subs.clear();
+      secondaryReadyRef.current = false;
+    };
+  }, [scopeKey, activeOrgId, branchIdsKey, isSuperAdmin]);
+
+  // Incrementally sync permission- and module-gated listeners WITHOUT tearing down existing ones
+  useEffect(() => {
+    if (!scopeKey || activeScopeKeyRef.current !== scopeKey) return;
+
+    const subs = subsRef.current;
+    const orgId = activeOrgId;
+    const allowedBranches = new Set(branchIdsKey ? branchIdsKey.split('|') : []);
+    const filterBranch = <T extends { branchId: string }>(rows: T[]) =>
+      isSuperAdmin ? rows : rows.filter((r) => allowedBranches.has(r.branchId));
+
+    let disposed = false;
+
+    const syncListener = <T,>(
+      enabled: boolean,
+      colName: string,
+      setter: React.Dispatch<React.SetStateAction<T[]>>,
+      transform: (docs: unknown[]) => T[],
+      maxDocs = 300,
+      useTransition = true
+    ) => {
+      if (!enabled) {
+        const existing = subs.get(colName);
+        if (existing) {
+          existing();
+          subs.delete(colName);
+        }
+        setList(setter, []);
+        return;
+      }
+      if (disposed || subs.has(colName)) return;
+      const q = query(
+        collection(db, colName),
+        where('organizationId', '==', orgId),
+        limit(maxDocs)
+      );
+      subs.set(
+        colName,
+        onSnapshot(
+          q,
+          (snap) => {
+            const docs = snap.empty ? [] : snap.docs.map((d) => d.data());
+            const next = transform(docs);
+            if (useTransition) {
+              startTransition(() => {
+                setList(setter, next);
+              });
+            } else {
+              setList(setter, next);
+            }
+          },
+          (err) => {
+            console.warn(`Listener warning on ${colName}:`, err.message);
+          }
+        )
+      );
+    };
+
+    const runSync = () => {
+      if (disposed) return;
+      syncListener(canViewUsers, 'users', setUsers, (d) => d as UserProfile[], 300);
+      syncListener(canViewUsers, 'invitations', setInvitations, (d) => sortByCreatedDesc(d as Invitation[]), 200);
+      syncListener(canViewSuppliers, 'suppliers', setSuppliers, (d) => d as Supplier[], 200);
+      syncListener(canViewPurchases, 'purchases', setPurchases, (d) => sortByCreatedDesc(filterBranch(d as Purchase[])), 300);
+      syncListener(canViewExpenses, 'expenses', setExpenses, (d) => sortByCreatedDesc(filterBranch(d as Expense[])), 300);
+      syncListener(canViewAudit, 'auditLogs', setAuditLogs, (d) => sortByCreatedDesc(d as AuditLog[]), 400);
+      syncListener(canViewAccounting, 'accountingAccounts', setAccountingAccounts, (d) => d as AccountingAccount[], 200);
+      syncListener(canViewAccounting, 'journalEntries', setJournalEntries, (d) => sortByCreatedDesc(d as JournalEntry[]), 400);
+      syncListener(canViewAccounting, 'bankReconciliations', setBankReconciliations, (d) => sortByCreatedDesc(d as BankReconciliation[]), 200);
+      syncListener(canViewHr, 'employees', setEmployees, (d) => d as Employee[], 300);
+      syncListener(canViewHr, 'leaveRequests', setLeaveRequests, (d) => sortByCreatedDesc(d as LeaveRequest[]), 300);
+      syncListener(canViewHr, 'payrollRuns', setPayrollRuns, (d) => sortByCreatedDesc(d as PayrollRun[]), 200);
+      syncListener(canViewAssets, 'fixedAssets', setFixedAssets, (d) => filterBranch(d as FixedAsset[]), 300);
+      syncListener(canViewStorefront, 'storefrontConfigs', setStorefrontConfigs, (d) => d as StorefrontConfig[], 10);
+      syncListener(canViewStorefront, 'storefrontOrders', setStorefrontOrders, (d) => sortByCreatedDesc(d as StorefrontOrder[]), 400);
+      syncListener(canViewCrm, 'crmLeads', setCrmLeads, (d) => sortByCreatedDesc(filterBranch(d as CrmLead[])), 300);
+      syncListener(canViewCrm, 'crmQuotes', setCrmQuotes, (d) => sortByCreatedDesc(filterBranch(d as CrmQuote[])), 300);
+      syncListener(canViewManufacturing, 'productionRuns', setProductionRuns, (d) => sortByCreatedDesc(filterBranch(d as ProductionRun[])), 300);
+      syncListener(canViewReports, 'customReports', setCustomReports, (d) => sortByCreatedDesc(d as CustomReportTemplate[]), 100);
+      syncListener(canViewIntegrations, 'webhookEndpoints', setWebhookEndpoints, (d) => d as WebhookEndpoint[], 100);
+      syncListener(canViewIntegrations, 'webhookDeliveries', setWebhookDeliveries, (d) => sortByCreatedDesc(d as WebhookDelivery[]), 300);
+      syncListener(restaurantModuleEnabled, 'printers', setPrinters, (d) => filterBranch(d as PrinterStation[]), 100, false);
+      syncListener(restaurantModuleEnabled, 'orderTickets', setOrderTickets, (d) => sortByCreatedDesc(filterBranch(d as OrderTicket[])), 200, false);
+      syncListener(restaurantModuleEnabled, 'printJobs', setPrintJobs, (d) => sortByCreatedDesc(filterBranch(d as PrintJob[])), 200, true);
+    };
+
+    const timer = secondaryReadyRef.current ? null : setTimeout(runSync, 220);
+    if (secondaryReadyRef.current) {
+      runSync();
+    }
+
+    return () => {
+      disposed = true;
+      if (timer) clearTimeout(timer);
     };
   }, [
-    authReady,
+    scopeKey,
     activeOrgId,
-    activeAccountStatus,
-    activeRoleId,
     branchIdsKey,
     isSuperAdmin,
     canViewUsers,

@@ -264,9 +264,9 @@ export function ReceiptModal({
               </button>
               <button
                 type="button"
-                onClick={() =>
-                  downloadReceiptPdf({ organization, branch, settings, sale, items })
-                }
+                onClick={() => {
+                  void downloadReceiptPdf({ organization, branch, settings, sale, items });
+                }}
                 className="api-pill-btn px-2.5 py-1.5 text-xs whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />

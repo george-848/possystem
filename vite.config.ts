@@ -49,8 +49,32 @@ export default defineConfig(() => {
         workbox: {
           maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
+          globIgnores: [
+            '**/jspdf*.js',
+            '**/html2canvas*.js',
+            '**/vendor-pdf-*.js',
+            '**/vendor-pptx-*.js',
+            '**/vendor-excel-*.js',
+            '**/vendor-scanner-*.js',
+            '**/DocumentationPage-*.js',
+            '**/PlatformAdminPage-*.js',
+          ],
           navigateFallbackDenylist: [/^\/api\//, /^\/downloads\//],
           runtimeCaching: [
+            {
+              urlPattern: /\/assets\/.*\.(?:js|css|jpg|jpeg|png|webp|svg|woff2?)$/i,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'app-lazy-assets-cache',
+                expiration: {
+                  maxEntries: 80,
+                  maxAgeSeconds: 60 * 60 * 24 * 30,
+                },
+                cacheableResponse: {
+                  statuses: [0, 200],
+                },
+              },
+            },
             {
               urlPattern: /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\/.*/i,
               handler: 'CacheFirst',
@@ -68,7 +92,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),
@@ -97,11 +121,17 @@ export default defineConfig(() => {
       },
     },
     build: {
+      assetsInlineLimit: 4096,
       chunkSizeWarningLimit: 750,
       rolldownOptions: {
         output: {
           codeSplitting: {
             groups: [
+              {
+                name: 'vite-preload',
+                test: /vite[\\/]preload-helper|commonjsHelpers/,
+                priority: 50,
+              },
               {
                 name: 'vendor-react',
                 test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/,
@@ -126,11 +156,6 @@ export default defineConfig(() => {
                 name: 'vendor-scanner',
                 test: /node_modules[\\/]@zxing[\\/]/,
                 priority: 15,
-              },
-              {
-                name: 'vendor-pdf',
-                test: /node_modules[\\/](jspdf|html2canvas)[\\/]/,
-                priority: 18,
               },
               {
                 name: 'vendor-pptx',

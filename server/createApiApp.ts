@@ -11,6 +11,7 @@ import {
   attachRequestContext,
   type AuthenticatedRequest,
 } from './middleware/auth.ts';
+import { gzipCompression } from './middleware/gzipCompression.ts';
 import { apiRouter } from './routes/api.ts';
 
 export function createApiApp(): Express {
@@ -23,6 +24,7 @@ export function createApiApp(): Express {
 
   const app = express();
   app.set('trust proxy', 1);
+  app.use(gzipCompression);
   app.use(
     express.json({
       limit: '1mb',

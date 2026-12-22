@@ -52,7 +52,6 @@ import {
   sendGoogleOtpCode,
   verifyGoogleOtpCode,
 } from '../lib/otpAuthClient';
-import { apiRequest } from '../services/auditService';
 import {
   claimInvitationForCurrentUser,
   recordUserLastLogin,
@@ -243,7 +242,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoadingProfile(true);
       setGoogleOtpChecking(true);
       void evaluateGoogleOtpStatus(user);
-      void apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
     });
     return () => unsub();
   }, [evaluateGoogleOtpStatus]);
@@ -396,17 +394,17 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ? ((snap.data() as Partial<UserProfile>).organizationId || '')
           : '';
 
-        // When online, briefly hold back stale cached or optimistic snapshots of users/{uid}
-        // so we don't fire org-scoped listeners for an outdated or uncommitted organizationId.
+        // Only hold back cached snapshots briefly when actively switching tenants
+        // (expectedOrgId set in sessionStorage does not match the cached profile yet).
         const isUnconfirmedOnline =
           (snap.metadata.fromCache || snap.metadata.hasPendingWrites) &&
           (typeof navigator === 'undefined' || navigator.onLine !== false);
         const mismatchExpected = Boolean(expectedOrgId && cachedOrgId !== expectedOrgId);
-        if (isUnconfirmedOnline && (mismatchExpected || snap.metadata.fromCache)) {
+        if (isUnconfirmedOnline && mismatchExpected) {
           if (offlineCacheTimer) clearTimeout(offlineCacheTimer);
           offlineCacheTimer = setTimeout(() => {
             void processProfileSnapshot(snap);
-          }, mismatchExpected ? 350 : 1200);
+          }, 350);
           return;
         }
 
@@ -582,8 +580,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error('Unauthorized branch selection.');
       }
       setActiveBranchState(branchId);
-      // Background backend verification without blocking UI branch switch
-      void apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
     },
     [userProfile, userRole]
   );

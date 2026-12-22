@@ -11,7 +11,6 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import { jsPDF } from 'jspdf';
 import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   calculateOrderTotals,
@@ -561,11 +560,12 @@ export async function updateQuotationStatus(params: {
   }
 }
 
-export function downloadQuotationPdf(params: {
+export async function downloadQuotationPdf(params: {
   organization: Organization;
   branch?: Branch | null;
   quotation: Quotation;
-}): void {
+}): Promise<void> {
+  const { jsPDF } = await import('jspdf');
   const { organization, branch, quotation } = params;
   const sym = organization.currencySymbol || 'GH₵';
   const docPdf = new jsPDF({ unit: 'pt', format: 'a4', orientation: 'portrait' });

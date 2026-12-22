@@ -10,12 +10,14 @@ let effectiveOnline = readNavigatorOnline();
 let serverClockOffsetMs = 0;
 let inFlightProbe: Promise<boolean> | null = null;
 let lastProbeStartedAt = 0;
+let lastSuccessAt = 0;
 let pollTimerId: number | null = null;
 let browserListenersAttached = false;
 
-const ONLINE_PROBE_INTERVAL_MS = 8_000;
-const OFFLINE_RETRY_INTERVAL_MS = 3_500;
+const ONLINE_PROBE_INTERVAL_MS = 30_000;
+const OFFLINE_RETRY_INTERVAL_MS = 8_000;
 const PROBE_TIMEOUT_MS = 2_500;
+const FRESH_SUCCESS_SKIP_MS = 20_000;
 
 function notifyListeners(): void {
   for (const listener of listeners) {
@@ -43,6 +45,10 @@ function scheduleNextPoll(): void {
       document.visibilityState === 'visible' ||
       !effectiveOnline
     ) {
+      if (effectiveOnline && Date.now() - lastSuccessAt < FRESH_SUCCESS_SKIP_MS) {
+        scheduleNextPoll();
+        return;
+      }
       void probeConnectivityNow({ force: true });
     } else {
       scheduleNextPoll();
@@ -68,10 +74,11 @@ export function getServerClockOffsetMs(): number {
 }
 
 export function reportConnectivitySuccess(serverTimeIso?: string): void {
+  lastSuccessAt = Date.now();
   if (serverTimeIso) {
     const serverMs = Date.parse(serverTimeIso);
     if (Number.isFinite(serverMs)) {
-      serverClockOffsetMs = serverMs - Date.now();
+      serverClockOffsetMs = serverMs - lastSuccessAt;
     }
   }
   if (readNavigatorOnline()) {
@@ -111,7 +118,7 @@ export async function probeConnectivityNow(options?: {
 
   lastProbeStartedAt = now;
   const controller = new AbortController();
-  const timer = window.setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  const timer = globalThis.setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
 
   inFlightProbe = (async () => {
     try {
@@ -154,9 +161,9 @@ export async function probeConnectivityNow(options?: {
       setEffectiveOnline(false);
       return false;
     } finally {
-      window.clearTimeout(timer);
+      globalThis.clearTimeout(timer);
       inFlightProbe = null;
-      scheduleNextPoll();
+      reschedulePollTimer();
     }
   })();
 
