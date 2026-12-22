@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import { type NextFunction, Router, type Response } from 'express';
+import { z } from 'zod';
 import { calculateOrderTotals } from '../../src/lib/money.ts';
 import {
   firebaseProjectId,
@@ -281,6 +282,195 @@ apiRouter.get(
     res.json({
       terminals,
       serverTimeIso: new Date().toISOString(),
+      requestId: req.requestId,
+    });
+  }
+);
+
+const CUSTOMER_DISPLAY_TTL_MS = 2 * 60 * 60 * 1000;
+const CUSTOMER_DISPLAY_MAX_ENTRIES = 500;
+
+const CustomerDisplayLineSchema = z.object({
+  productId: z.string().min(1).max(160),
+  productName: z.string().min(1).max(240),
+  unitCode: z.string().max(32).optional(),
+  quantity: z.number().finite().min(0).max(1_000_000),
+  unitPriceMinor: z.number().finite().min(0).max(100_000_000_000),
+  discountMinor: z.number().finite().min(0).max(100_000_000_000),
+  lineTotalMinor: z.number().finite().min(0).max(100_000_000_000),
+});
+
+const CustomerDisplayPayloadSchema = z.object({
+  organizationId: z.string().min(1).max(128),
+  branchId: z.string().min(1).max(128),
+  organizationName: z.string().min(1).max(200),
+  branchName: z.string().min(1).max(200),
+  currencySymbol: z.string().min(1).max(16),
+  logoUrl: z.string().max(2048).optional(),
+  status: z.enum(['idle', 'active_cart', 'completed']),
+  customerName: z.string().max(160).optional(),
+  transactionNumber: z.string().max(80).optional(),
+  items: z.array(CustomerDisplayLineSchema).max(500),
+  subtotalMinor: z.number().finite().min(0).max(100_000_000_000),
+  discountMinor: z.number().finite().min(0).max(100_000_000_000),
+  promoCode: z.string().max(80).optional(),
+  promoDiscountMinor: z.number().finite().min(0).max(100_000_000_000).optional(),
+  loyaltyDiscountMinor: z.number().finite().min(0).max(100_000_000_000).optional(),
+  taxMinor: z.number().finite().min(0).max(100_000_000_000),
+  totalMinor: z.number().finite().min(0).max(100_000_000_000),
+  tenderedMinor: z.number().finite().min(0).max(100_000_000_000).optional(),
+  changeMinor: z.number().finite().min(0).max(100_000_000_000).optional(),
+  updatedAt: z.number().finite().positive(),
+});
+
+type CustomerDisplaySnapshot = z.infer<typeof CustomerDisplayPayloadSchema>;
+
+const customerDisplayStore = new Map<
+  string,
+  { payload: CustomerDisplaySnapshot; expiresAt: number }
+>();
+
+function pruneCustomerDisplayStore(now: number): void {
+  for (const [key, entry] of customerDisplayStore.entries()) {
+    if (entry.expiresAt <= now) {
+      customerDisplayStore.delete(key);
+    }
+  }
+  if (customerDisplayStore.size > CUSTOMER_DISPLAY_MAX_ENTRIES) {
+    const entries = Array.from(customerDisplayStore.entries()).sort(
+      (a, b) => a[1].payload.updatedAt - b[1].payload.updatedAt
+    );
+    const removeCount = customerDisplayStore.size - CUSTOMER_DISPLAY_MAX_ENTRIES;
+    for (let i = 0; i < removeCount; i++) {
+      customerDisplayStore.delete(entries[i][0]);
+    }
+  }
+}
+
+function isCallerAllowedForBranch(
+  req: AuthenticatedRequest,
+  branchId: string
+): boolean {
+  if (!req.tenantContext) return true;
+  if (req.tenantContext.isOrgSuperAdmin) return true;
+  return req.tenantContext.branchIds.includes(branchId);
+}
+
+apiRouter.post(
+  '/pos/customer-display',
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = CustomerDisplayPayloadSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Invalid customer display payload.',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    const data = parsed.data;
+    const authorizedForOrg = await verifyCallerTenantAccessFallback(
+      req,
+      data.organizationId
+    );
+    if (!authorizedForOrg || !isCallerAllowedForBranch(req, data.branchId)) {
+      res.status(403).json({
+        error: 'Cross-tenant or unauthorized branch customer display publish denied.',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    const now = Date.now();
+    const key = `${data.organizationId}::${data.branchId}`;
+    const existing = customerDisplayStore.get(key);
+    if (existing && existing.payload.updatedAt > data.updatedAt) {
+      res.json({
+        ok: true,
+        ignoredStale: true,
+        updatedAt: existing.payload.updatedAt,
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    pruneCustomerDisplayStore(now);
+    customerDisplayStore.set(key, {
+      payload: data,
+      expiresAt: now + CUSTOMER_DISPLAY_TTL_MS,
+    });
+
+    res.json({
+      ok: true,
+      updatedAt: data.updatedAt,
+      requestId: req.requestId,
+    });
+  }
+);
+
+apiRouter.get(
+  '/pos/customer-display',
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    const organizationId =
+      typeof req.query.organizationId === 'string'
+        ? req.query.organizationId.trim()
+        : '';
+    const branchId =
+      typeof req.query.branchId === 'string' ? req.query.branchId.trim() : '';
+    const sinceRaw = Number(req.query.since);
+    const since = Number.isFinite(sinceRaw) && sinceRaw > 0 ? sinceRaw : 0;
+
+    if (!organizationId || !branchId) {
+      res.status(400).json({
+        error: 'organizationId and branchId are required.',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    const authorizedForOrg = await verifyCallerTenantAccessFallback(
+      req,
+      organizationId
+    );
+    if (!authorizedForOrg || !isCallerAllowedForBranch(req, branchId)) {
+      res.status(403).json({
+        error: 'Cross-tenant or unauthorized branch customer display read denied.',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    const now = Date.now();
+    const key = `${organizationId}::${branchId}`;
+    const entry = customerDisplayStore.get(key);
+    if (!entry || entry.expiresAt <= now) {
+      if (entry) customerDisplayStore.delete(key);
+      res.json({
+        ok: true,
+        payload: null,
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    if (since > 0 && entry.payload.updatedAt <= since) {
+      res.json({
+        ok: true,
+        unchanged: true,
+        updatedAt: entry.payload.updatedAt,
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    res.json({
+      ok: true,
+      payload: entry.payload,
+      updatedAt: entry.payload.updatedAt,
       requestId: req.requestId,
     });
   }

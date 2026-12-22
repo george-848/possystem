@@ -1,34 +1,78 @@
-import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Monitor, ShoppingBag, Tag } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { CheckCircle2, Monitor, RefreshCw, ShoppingBag, Tag } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import {
   type CustomerDisplayPayload,
+  fetchCustomerDisplayStateFromServer,
   readCustomerDisplayState,
+  requestCustomerDisplaySync,
   subscribeCustomerDisplayState,
 } from '../lib/customerDisplayChannel';
 import { formatMoney } from '../lib/money';
 import { sanitizeImageSrc } from '../lib/url';
 
 export default function CustomerDisplayPage() {
-  const { organization, activeBranchId, activeBranch } = useAuth();
-  const [payload, setPayload] = useState<CustomerDisplayPayload | null>(() =>
-    organization && activeBranchId
-      ? readCustomerDisplayState(organization.organizationId, activeBranchId)
-      : null
+  const { organization, authorizedBranches, activeBranchId, activeBranch } = useAuth();
+  const [searchParams] = useSearchParams();
+  const [payload, setPayload] = useState<CustomerDisplayPayload | null>(null);
+  const [syncing, setSyncing] = useState(false);
+
+  const requestedOrgId = (searchParams.get('org') || '').trim();
+  const requestedBranchId = (searchParams.get('branch') || '').trim();
+
+  // Strictly enforce tenant isolation: ignore any ?org= param that doesn't match the signed-in org
+  const targetOrgId = organization?.organizationId || '';
+  const orgParamMismatch = Boolean(
+    requestedOrgId && targetOrgId && requestedOrgId !== targetOrgId
   );
 
+  const targetBranch = useMemo(() => {
+    if (requestedBranchId && !orgParamMismatch) {
+      const matched = authorizedBranches.find((b) => b.branchId === requestedBranchId);
+      if (matched) return matched;
+    }
+    return activeBranch || null;
+  }, [requestedBranchId, orgParamMismatch, authorizedBranches, activeBranch]);
+
+  const targetBranchId = targetBranch?.branchId || activeBranchId || '';
+
   useEffect(() => {
-    if (!organization || !activeBranchId) return;
-    return subscribeCustomerDisplayState(
-      organization.organizationId,
-      activeBranchId,
-      (next) => setPayload(next)
-    );
-  }, [organization, activeBranchId]);
+    if (!targetOrgId || !targetBranchId) {
+      setPayload(null);
+      return;
+    }
+    const localInitial = readCustomerDisplayState(targetOrgId, targetBranchId);
+    setPayload(localInitial);
+
+    return subscribeCustomerDisplayState(targetOrgId, targetBranchId, (next) => {
+      setPayload(next);
+    });
+  }, [targetOrgId, targetBranchId]);
+
+  const handleManualSync = useCallback(async () => {
+    if (!targetOrgId || !targetBranchId || syncing) return;
+    setSyncing(true);
+    try {
+      requestCustomerDisplaySync(targetOrgId, targetBranchId);
+      const local = readCustomerDisplayState(targetOrgId, targetBranchId);
+      if (local) setPayload((prev) => (!prev || local.updatedAt >= prev.updatedAt ? local : prev));
+      const serverPayload = await fetchCustomerDisplayStateFromServer(targetOrgId, targetBranchId, 0);
+      if (serverPayload) {
+        setPayload((prev) =>
+          !prev || serverPayload.updatedAt >= prev.updatedAt ? serverPayload : prev
+        );
+      }
+    } catch {
+      // Ignore transient errors
+    } finally {
+      setSyncing(false);
+    }
+  }, [targetOrgId, targetBranchId, syncing]);
 
   const sym = payload?.currencySymbol || organization?.currencySymbol || 'GH₵';
   const businessName = payload?.organizationName || organization?.businessName || 'SkymaxPOS';
-  const branchName = payload?.branchName || activeBranch?.branchName || 'Main Register';
+  const branchName = payload?.branchName || targetBranch?.branchName || 'Main Register';
   const logoSrc = sanitizeImageSrc(payload?.logoUrl || organization?.logoUrl);
   const status = payload?.status || 'idle';
   const items = payload?.items || [];
@@ -56,23 +100,36 @@ export default function CustomerDisplayPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-semibold shrink-0">
-          <span
-            className={`w-2.5 h-2.5 rounded-full ${
-              status === 'completed'
-                ? 'bg-emerald-400'
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => void handleManualSync()}
+            disabled={syncing || !targetOrgId || !targetBranchId}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800/80 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition-colors disabled:opacity-50"
+            title="Refresh cart from POS register"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${syncing ? 'animate-spin' : ''}`} />
+            Re-sync
+          </button>
+
+          <div className="flex items-center gap-2 text-xs font-semibold">
+            <span
+              className={`w-2.5 h-2.5 rounded-full ${
+                status === 'completed'
+                  ? 'bg-emerald-400'
+                  : status === 'active_cart'
+                    ? 'bg-blue-400 animate-pulse'
+                    : 'bg-slate-400'
+              }`}
+            />
+            <span className="text-slate-200">
+              {status === 'completed'
+                ? 'Sale Completed'
                 : status === 'active_cart'
-                  ? 'bg-blue-400 animate-pulse'
-                  : 'bg-slate-400'
-            }`}
-          />
-          <span className="text-slate-200">
-            {status === 'completed'
-              ? 'Sale Completed'
-              : status === 'active_cart'
-                ? 'Live Checkout'
-                : 'Ready for Next Customer'}
-          </span>
+                  ? 'Live Checkout'
+                  : 'Ready for Next Customer'}
+            </span>
+          </div>
         </div>
       </header>
 
@@ -115,6 +172,9 @@ export default function CustomerDisplayPage() {
               <p className="text-sm text-slate-400 max-w-md">
                 Your scanned items, applied promo discounts, taxes, and payment totals will appear
                 here in real time as the cashier rings up your order.
+              </p>
+              <p className="text-xs text-slate-500 pt-2">
+                Listening to register: <span className="text-slate-300 font-medium">{branchName}</span>
               </p>
             </div>
           ) : (

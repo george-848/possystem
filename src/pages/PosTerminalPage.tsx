@@ -67,7 +67,11 @@ import {
   type ScannerInputConfig,
 } from '../lib/barcode';
 import { getEarliestBatchHint } from '../lib/batchFefo';
-import { publishCustomerDisplayState } from '../lib/customerDisplayChannel';
+import {
+  type CustomerDisplayPayload,
+  publishCustomerDisplayState,
+  subscribeCustomerDisplaySyncRequests,
+} from '../lib/customerDisplayChannel';
 import { loadDiningTables, saveDiningTables } from '../lib/extensionsStore';
 import type { DiningTable } from '../types/extensions';
 import {
@@ -1824,14 +1828,17 @@ export function PosTerminalPage() {
   ]);
 
   // Live second-screen customer display broadcast
+  const latestCustomerDisplayPayloadRef = useRef<CustomerDisplayPayload | null>(null);
+
   useEffect(() => {
     if (!organization?.organizationId || !activeBranchId) return;
     const orgId = organization.organizationId;
     const orgName = organization.businessName;
     const branchName = activeBranch?.branchName || 'POS Counter';
 
+    let payload: CustomerDisplayPayload;
     if (receiptSale) {
-      publishCustomerDisplayState({
+      payload = {
         organizationId: orgId,
         branchId: activeBranchId,
         organizationName: orgName,
@@ -1860,12 +1867,9 @@ export function PosTerminalPage() {
         tenderedMinor: receiptSale.amountTenderedMinor,
         changeMinor: receiptSale.changeMinor,
         updatedAt: Date.now(),
-      });
-      return;
-    }
-
-    if (cart.length > 0) {
-      publishCustomerDisplayState({
+      };
+    } else if (cart.length > 0) {
+      payload = {
         organizationId: orgId,
         branchId: activeBranchId,
         organizationName: orgName,
@@ -1894,25 +1898,27 @@ export function PosTerminalPage() {
         taxMinor: totals.taxMinor,
         totalMinor: netPayableDueMinor,
         updatedAt: Date.now(),
-      });
-      return;
+      };
+    } else {
+      payload = {
+        organizationId: orgId,
+        branchId: activeBranchId,
+        organizationName: orgName,
+        branchName,
+        currencySymbol: sym,
+        logoUrl: organization.logoUrl,
+        status: 'idle',
+        items: [],
+        subtotalMinor: 0,
+        discountMinor: 0,
+        taxMinor: 0,
+        totalMinor: 0,
+        updatedAt: Date.now(),
+      };
     }
 
-    publishCustomerDisplayState({
-      organizationId: orgId,
-      branchId: activeBranchId,
-      organizationName: orgName,
-      branchName,
-      currencySymbol: sym,
-      logoUrl: organization.logoUrl,
-      status: 'idle',
-      items: [],
-      subtotalMinor: 0,
-      discountMinor: 0,
-      taxMinor: 0,
-      totalMinor: 0,
-      updatedAt: Date.now(),
-    });
+    latestCustomerDisplayPayloadRef.current = payload;
+    publishCustomerDisplayState(payload);
   }, [
     organization?.organizationId,
     organization?.businessName,
@@ -1930,6 +1936,23 @@ export function PosTerminalPage() {
     loyaltyDiscountMinor,
     netPayableDueMinor,
   ]);
+
+  useEffect(() => {
+    if (!organization?.organizationId || !activeBranchId) return;
+    return subscribeCustomerDisplaySyncRequests(
+      organization.organizationId,
+      activeBranchId,
+      () => {
+        const current = latestCustomerDisplayPayloadRef.current;
+        if (current) {
+          publishCustomerDisplayState(
+            { ...current, updatedAt: Date.now() },
+            { immediateServerSync: true }
+          );
+        }
+      }
+    );
+  }, [organization?.organizationId, activeBranchId]);
 
   const handleApplyPromoCode = async () => {
     if (!organization) return;
@@ -2910,11 +2933,24 @@ export function PosTerminalPage() {
                 </span>
               </button>
               <a
-                href="/customer-display"
+                href={
+                  organization?.organizationId && activeBranchId
+                    ? `/customer-display?org=${encodeURIComponent(organization.organizationId)}&branch=${encodeURIComponent(activeBranchId)}`
+                    : '/customer-display'
+                }
                 target="_blank"
-                rel="noopener noreferrer"
+                rel="noopener"
+                onClick={() => {
+                  const current = latestCustomerDisplayPayloadRef.current;
+                  if (current) {
+                    publishCustomerDisplayState(
+                      { ...current, updatedAt: Date.now() },
+                      { immediateServerSync: true }
+                    );
+                  }
+                }}
                 className="api-pill-btn px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap"
-                title="Open dual-screen customer display window"
+                title="Open dual-screen customer display window locked to this branch"
               >
                 <ExternalLink className="w-3.5 h-3.5 text-[#0D9488]" />
                 Customer Screen
