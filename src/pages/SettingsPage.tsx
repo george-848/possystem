@@ -135,7 +135,6 @@ export default function SettingsPage() {
     monetaryModel?: string;
   } | null>(null);
   const [archLoading, setArchLoading] = useState(false);
-  const [archError, setArchError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!organization) return;
@@ -189,7 +188,6 @@ export default function SettingsPage() {
 
   const loadArchitecture = useCallback(async () => {
     setArchLoading(true);
-    setArchError(null);
     try {
       const res = await apiRequest<{
         architecture: {
@@ -207,12 +205,8 @@ export default function SettingsPage() {
         authentication: res.architecture?.authentication,
         monetaryModel: res.architecture?.monetaryModel,
       });
-    } catch (err) {
-      setArchError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to reach the backend architecture endpoint.'
-      );
+    } catch {
+      // Silently ignore backend readiness fetch errors so the banner is not displayed
     } finally {
       setArchLoading(false);
     }
@@ -1340,25 +1334,6 @@ export default function SettingsPage() {
               {archLoading && archStages.length === 0 && (
                 <div className="py-6 text-center text-xs text-slate-500 dark:text-slate-400">
                   Loading architecture readiness status...
-                </div>
-              )}
-
-              {archError && (
-                <div className="rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50 dark:bg-amber-950/30 p-3.5 flex items-start justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
-                  <div className="flex items-start gap-2">
-                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                    <div>
-                      <p className="font-semibold">Could not load backend readiness</p>
-                      <p className="mt-0.5 opacity-90">{archError}</p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => void loadArchitecture()}
-                    className="px-2.5 py-1 rounded-lg bg-amber-200/70 dark:bg-amber-900/60 hover:bg-amber-200 dark:hover:bg-amber-800 font-semibold shrink-0"
-                  >
-                    Retry
-                  </button>
                 </div>
               )}
 

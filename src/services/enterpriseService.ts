@@ -1027,11 +1027,73 @@ export async function updateStorefrontOrderStatus(params: {
   order: StorefrontOrder;
   nextStatus: StorefrontOrderStatus;
   deductStockOnComplete?: boolean;
-}): Promise<void> {
+}): Promise<{ deductedCount: number; deductedTotalUnits: number; skippedItems: string[] }> {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Authentication required.');
 
   try {
+    const shouldMaybeDeduct =
+      Boolean(params.deductStockOnComplete) &&
+      params.nextStatus === 'completed' &&
+      params.order.status !== 'completed';
+
+    const locationById = new Map<
+      string,
+      { name: string; isDefault: boolean; isSellableLocation: boolean; status: string }
+    >();
+    const preMatchedLocInvByProduct = new Map<string, string[]>();
+
+    if (shouldMaybeDeduct) {
+      const orderProductIds = new Set(
+        params.order.items.map((it) => it.productId).filter(Boolean)
+      );
+
+      if (orderProductIds.size > 0) {
+        const [locsSnap, locInvSnap] = await Promise.all([
+          getDocs(
+            query(
+              collection(db, 'inventoryLocations'),
+              where('organizationId', '==', params.order.organizationId),
+              where('branchId', '==', params.order.branchId)
+            )
+          ),
+          getDocs(
+            query(
+              collection(db, 'locationInventory'),
+              where('organizationId', '==', params.order.organizationId),
+              where('branchId', '==', params.order.branchId)
+            )
+          ),
+        ]);
+
+        for (const locDoc of locsSnap.docs) {
+          const d = locDoc.data();
+          locationById.set(locDoc.id, {
+            name: String(d.name || locDoc.id),
+            isDefault: Boolean(d.isDefault),
+            isSellableLocation: d.isSellableLocation !== false,
+            status: String(d.status || 'active'),
+          });
+        }
+
+        for (const liDoc of locInvSnap.docs) {
+          const d = liDoc.data();
+          const pid = String(d.productId || '');
+          if (!orderProductIds.has(pid)) continue;
+          if (d.status === 'archived') continue;
+          const list = preMatchedLocInvByProduct.get(pid) || [];
+          list.push(liDoc.id);
+          preMatchedLocInvByProduct.set(pid, list);
+        }
+      }
+    }
+
+    const summary = {
+      deductedCount: 0,
+      deductedTotalUnits: 0,
+      skippedItems: [] as string[],
+    };
+
     await runTransaction(db, async (tx) => {
       const orderRef = doc(db, 'storefrontOrders', params.order.orderId);
       const orderSnap = await tx.get(orderRef);
@@ -1043,38 +1105,178 @@ export async function updateStorefrontOrderStatus(params: {
         params.nextStatus === 'completed' &&
         current.status !== 'completed'
       ) {
-        const invEntries = await Promise.all(
-          current.items.map(async (item) => {
-            const invId = `${current.branchId}_${item.productId}`;
-            const invRef = doc(db, 'branchInventory', invId);
-            const snap = await tx.get(invRef);
-            return { item, invRef, snap };
+        // Aggregate quantities by productId so duplicate lines never overwrite each other
+        const aggregatedItems = new Map<
+          string,
+          { productId: string; name: string; quantity: number }
+        >();
+        for (const item of current.items) {
+          const qty = roundStockQty(Number(item.quantity || 0));
+          if (!item.productId || qty <= 0) continue;
+          const existing = aggregatedItems.get(item.productId);
+          if (existing) {
+            existing.quantity = roundStockQty(existing.quantity + qty);
+          } else {
+            aggregatedItems.set(item.productId, {
+              productId: item.productId,
+              name: item.productName || item.productId,
+              quantity: qty,
+            });
+          }
+        }
+
+        const itemEntries = Array.from(aggregatedItems.values());
+
+        // Perform all transactional reads before any writes
+        const readResults = await Promise.all(
+          itemEntries.map(async (entry) => {
+            const invRef = doc(db, 'branchInventory', `${current.branchId}_${entry.productId}`);
+            const locDocIds =
+              current.branchId === params.order.branchId
+                ? preMatchedLocInvByProduct.get(entry.productId) || []
+                : [];
+            const [invSnap, ...locSnaps] = await Promise.all([
+              tx.get(invRef),
+              ...locDocIds.map((id) => tx.get(doc(db, 'locationInventory', id))),
+            ]);
+            const locEntries = locSnaps
+              .map((snap, idx) => ({
+                id: locDocIds[idx],
+                ref: doc(db, 'locationInventory', locDocIds[idx]),
+                snap,
+              }))
+              .filter(
+                (l) => l.snap.exists() && l.snap.data()?.status !== 'archived'
+              );
+            return { entry, invRef, invSnap, locEntries };
           })
         );
-        for (const entry of invEntries) {
-          if (!entry.snap.exists()) continue;
-          const prevQty = Number(entry.snap.data().quantityAvailable || 0);
-          const newQty = Math.max(0, prevQty - entry.item.quantity);
-          tx.update(entry.invRef, {
-            quantityAvailable: newQty,
-            updatedAt: serverTimestamp(),
-          });
-          const movId = makeId('mov');
-          tx.set(doc(db, 'stockMovements', movId), {
-            movementId: movId,
-            organizationId: current.organizationId,
-            branchId: current.branchId,
-            productId: entry.item.productId,
-            movementType: 'sale',
-            quantity: -entry.item.quantity,
-            previousQuantity: prevQty,
-            newQuantity: newQty,
-            referenceType: 'storefront_order',
-            referenceId: current.orderId,
-            reason: `Online storefront order ${current.orderNumber}`,
-            performedBy: uid,
-            createdAt: serverTimestamp(),
-          });
+
+        const getLocationRank = (locationId: string) => {
+          const loc = locationById.get(locationId);
+          const isActive = !loc || loc.status === 'active';
+          const isDefault = Boolean(loc?.isDefault);
+          const isSellable = loc ? loc.isSellableLocation : true;
+          if (!isActive) return 4;
+          if (isDefault && isSellable) return 0;
+          if (isSellable) return 1;
+          if (isDefault) return 2;
+          return 3;
+        };
+
+        for (const { entry, invRef, invSnap, locEntries } of readResults) {
+          if (locEntries.length > 0) {
+            const rows = locEntries.map((l) => {
+              const data = l.snap.data()!;
+              const locationId = String(data.locationId || '');
+              const prevOnHand = roundStockQty(Number(data.quantityOnHand || 0));
+              const reservedQty = roundStockQty(Number(data.reservedQuantity || 0));
+              return {
+                ref: l.ref,
+                locationId,
+                locationName: locationById.get(locationId)?.name || locationId,
+                prevOnHand,
+                newOnHand: prevOnHand,
+                reservedQty,
+                rank: getLocationRank(locationId),
+              };
+            });
+
+            rows.sort((a, b) => a.rank - b.rank || b.prevOnHand - a.prevOnHand);
+
+            let remaining = entry.quantity;
+            let productDeducted = 0;
+
+            for (const row of rows) {
+              if (remaining <= 0) break;
+              const take = roundStockQty(Math.min(Math.max(0, row.prevOnHand), remaining));
+              if (take <= 0) continue;
+
+              row.newOnHand = roundStockQty(Math.max(0, row.prevOnHand - take));
+              const newAvailable = roundStockQty(Math.max(0, row.newOnHand - row.reservedQty));
+              remaining = roundStockQty(remaining - take);
+              productDeducted = roundStockQty(productDeducted + take);
+
+              tx.update(row.ref, {
+                quantityOnHand: row.newOnHand,
+                availableQuantity: newAvailable,
+                updatedAt: serverTimestamp(),
+              });
+
+              const movId = makeId('mov');
+              tx.set(doc(db, 'stockMovements', movId), {
+                movementId: movId,
+                organizationId: current.organizationId,
+                branchId: current.branchId,
+                locationId: row.locationId,
+                locationName: row.locationName,
+                productId: entry.productId,
+                movementType: 'sale',
+                quantity: -take,
+                previousQuantity: row.prevOnHand,
+                newQuantity: row.newOnHand,
+                referenceType: 'storefront_order',
+                referenceId: current.orderId,
+                referenceNumber: current.orderNumber,
+                reason: `Online storefront order ${current.orderNumber}`,
+                performedBy: uid,
+                createdAt: serverTimestamp(),
+              });
+            }
+
+            if (productDeducted > 0) {
+              const branchTotal = roundStockQty(
+                rows.reduce((sum, r) => sum + r.newOnHand, 0)
+              );
+              if (invSnap.exists()) {
+                tx.update(invRef, {
+                  quantityAvailable: Math.max(0, branchTotal),
+                  updatedAt: serverTimestamp(),
+                });
+              }
+              summary.deductedCount += 1;
+              summary.deductedTotalUnits = roundStockQty(
+                summary.deductedTotalUnits + productDeducted
+              );
+            } else {
+              summary.skippedItems.push(entry.name);
+            }
+          } else if (invSnap.exists()) {
+            const prevQty = roundStockQty(Number(invSnap.data()!.quantityAvailable || 0));
+            const take = roundStockQty(Math.min(Math.max(0, prevQty), entry.quantity));
+            if (take > 0) {
+              const newQty = roundStockQty(Math.max(0, prevQty - take));
+              tx.update(invRef, {
+                quantityAvailable: newQty,
+                updatedAt: serverTimestamp(),
+              });
+              const movId = makeId('mov');
+              tx.set(doc(db, 'stockMovements', movId), {
+                movementId: movId,
+                organizationId: current.organizationId,
+                branchId: current.branchId,
+                productId: entry.productId,
+                movementType: 'sale',
+                quantity: -take,
+                previousQuantity: prevQty,
+                newQuantity: newQty,
+                referenceType: 'storefront_order',
+                referenceId: current.orderId,
+                referenceNumber: current.orderNumber,
+                reason: `Online storefront order ${current.orderNumber}`,
+                performedBy: uid,
+                createdAt: serverTimestamp(),
+              });
+              summary.deductedCount += 1;
+              summary.deductedTotalUnits = roundStockQty(
+                summary.deductedTotalUnits + take
+              );
+            } else {
+              summary.skippedItems.push(entry.name);
+            }
+          } else {
+            summary.skippedItems.push(entry.name);
+          }
         }
       }
 
@@ -1084,6 +1286,8 @@ export async function updateStorefrontOrderStatus(params: {
         updatedAt: serverTimestamp(),
       });
     });
+
+    return summary;
   } catch (error) {
     handleFirestoreError(
       error,

@@ -17,6 +17,7 @@ import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
 import { normalizeProduct } from '../lib/inventoryEngineMath';
 import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
+import { computeConsolidatedBranchStock } from '../lib/multiLocationInventory';
 import {
   buildStorefrontOrderWhatsAppMessage,
   buildWhatsAppUrl,
@@ -26,11 +27,18 @@ import {
   saveStorefrontConfig,
   updateStorefrontOrderStatus,
 } from '../services/enterpriseService';
-import type { StorefrontCatalogItem, StorefrontOrderStatus } from '../types/pos';
+import type { StorefrontCatalogItem, StorefrontOrder, StorefrontOrderStatus } from '../types/pos';
 
 export default function StorefrontPage() {
   const { organization, systemSettings, authorizedBranches, activeBranchId, hasPermission } = useAuth();
-  const { products, categories, branchInventory, storefrontConfigs, storefrontOrders } = useData();
+  const {
+    products,
+    categories,
+    branchInventory,
+    locationInventory,
+    storefrontConfigs,
+    storefrontOrders,
+  } = useData();
   const { notify } = useToast();
 
   const sym = organization?.currencySymbol || 'GH₵';
@@ -50,6 +58,7 @@ export default function StorefrontPage() {
   const [deliveryEnabled, setDeliveryEnabled] = useState(true);
   const [defaultBranchId, setDefaultBranchId] = useState(activeBranchId);
   const [saving, setSaving] = useState(false);
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
   const [copiedUrl, setCopiedUrl] = useState(false);
 
   useEffect(() => {
@@ -84,13 +93,19 @@ export default function StorefrontPage() {
       .map((p) => {
         const inv = invMap.get(p.productId);
         const norm = normalizeProduct(p);
+        const consolidated = computeConsolidatedBranchStock({
+          branchId,
+          productId: p.productId,
+          locationInventory,
+          branchInventory,
+        });
         return {
           productId: p.productId,
           name: p.name,
           sku: p.sku,
           categoryName: p.categoryId ? categoryMap.get(p.categoryId) : undefined,
           sellingPriceMinor: inv?.sellingPriceMinor ?? p.sellingPriceMinor,
-          availableQty: norm.trackInventory ? Math.max(0, inv?.quantityAvailable ?? 0) : 9999,
+          availableQty: norm.trackInventory ? Math.max(0, consolidated.totalAvailable) : 9999,
           trackInventory: norm.trackInventory,
         };
       });
@@ -146,6 +161,54 @@ export default function StorefrontPage() {
       window.setTimeout(() => setCopiedUrl(false), 1800);
     } catch {
       notify('info', 'Storefront Link', fullShopUrl);
+    }
+  };
+
+  const handleOrderStatusChange = async (
+    order: StorefrontOrder,
+    nextStatus: StorefrontOrderStatus
+  ) => {
+    if (updatingOrderId === order.orderId) return;
+    setUpdatingOrderId(order.orderId);
+    try {
+      const result = await updateStorefrontOrderStatus({
+        order,
+        nextStatus,
+        deductStockOnComplete: nextStatus === 'completed',
+      });
+      if (nextStatus === 'completed') {
+        const skippedNote =
+          result.skippedItems.length > 0
+            ? ` No stock deducted for: ${result.skippedItems.join(', ')} (missing or zero stock).`
+            : '';
+        if (result.deductedCount > 0) {
+          notify(
+            'success',
+            `Order ${order.orderNumber} Completed`,
+            `Deducted ${result.deductedTotalUnits} unit(s) across ${result.deductedCount} product(s).${skippedNote}`
+          );
+        } else {
+          notify(
+            'info',
+            `Order ${order.orderNumber} Completed`,
+            `Order marked completed.${skippedNote || ' No eligible inventory rows were found to deduct.'}`
+          );
+        }
+      } else {
+        notify(
+          'success',
+          'Order Status Updated',
+          `${order.orderNumber} is now ${nextStatus}.`
+        );
+      }
+    } catch (err) {
+      notify(
+        'error',
+        'Order Update Failed',
+        err instanceof Error ? err.message : 'Could not update order status.'
+      );
+    } finally {
+      setUpdatingOrderId(null);
     }
   };
 
@@ -411,15 +474,12 @@ export default function StorefrontPage() {
                           <select
                             aria-label={`Order ${order.orderNumber} status`}
                             value={order.status}
+                            disabled={updatingOrderId === order.orderId}
                             onChange={(e) => {
                               const next = e.target.value as StorefrontOrderStatus;
-                              void updateStorefrontOrderStatus({
-                                order,
-                                nextStatus: next,
-                                deductStockOnComplete: next === 'completed',
-                              });
+                              void handleOrderStatusChange(order, next);
                             }}
-                            className="px-2.5 py-1 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                            className="px-2.5 py-1 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] disabled:opacity-50"
                           >
                             <option value="pending">Pending</option>
                             <option value="confirmed">Confirmed</option>
@@ -445,21 +505,78 @@ export default function StorefrontPage() {
           </table>
         </div>
         <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
-          {storefrontOrders.map((order) => (
-            <div key={order.orderId} className="p-3.5 space-y-2 text-xs">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <p className="font-mono font-bold text-[#2563EB]">{order.orderNumber}</p>
-                  <p className="font-semibold text-[#172033] dark:text-white">{order.customerName} · {order.customerPhone}</p>
+          {storefrontOrders.map((order) => {
+            const waDigits = sanitizeWhatsAppPhone(
+              order.customerPhone,
+              systemSettings?.whatsappDefaultCountryCode || '233'
+            );
+            const waMsg = buildStorefrontOrderWhatsAppMessage({
+              storeName: storeName || organization?.businessName || 'Store',
+              currencySymbol: sym,
+              order,
+              businessPhone:
+                whatsappOrderPhone.trim() ||
+                systemSettings?.whatsappBusinessPhone ||
+                organization?.phone,
+              template: systemSettings?.whatsappOrderTemplate,
+            });
+            const waHref = buildWhatsAppUrl(waDigits, waMsg);
+
+            return (
+              <div key={order.orderId} className="p-3.5 space-y-2 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-mono font-bold text-[#2563EB] dark:text-blue-400">{order.orderNumber}</p>
+                    <p className="font-semibold text-[#172033] dark:text-white">{order.customerName} · {order.customerPhone}</p>
+                  </div>
+                  <span
+                    className={`capitalize font-semibold ${
+                      order.status === 'completed'
+                        ? 'text-emerald-700 dark:text-emerald-400'
+                        : order.status === 'cancelled'
+                          ? 'text-rose-700 dark:text-rose-400'
+                          : 'text-amber-700 dark:text-amber-400'
+                    }`}
+                  >
+                    {order.status}
+                  </span>
                 </div>
-                <span className="capitalize font-semibold text-amber-600 dark:text-amber-400">{order.status}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-[#172033] dark:text-white">{formatMoney(order.totalMinor, sym)}</span>
+                  <span className="capitalize text-slate-500 dark:text-slate-400">{order.fulfillmentType}</span>
+                </div>
+                <div className="flex items-center justify-end gap-1.5 pt-1">
+                  <a
+                    href={waHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    title="Send WhatsApp update to customer"
+                    className="p-1.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                  </a>
+                  {canManage && order.status !== 'completed' && order.status !== 'cancelled' && (
+                    <select
+                      aria-label={`Order ${order.orderNumber} status`}
+                      value={order.status}
+                      disabled={updatingOrderId === order.orderId}
+                      onChange={(e) => {
+                        const next = e.target.value as StorefrontOrderStatus;
+                        void handleOrderStatusChange(order, next);
+                      }}
+                      className="px-2.5 py-1 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] disabled:opacity-50"
+                    >
+                      <option value="pending">Pending</option>
+                      <option value="confirmed">Confirmed</option>
+                      <option value="dispatched">Dispatched</option>
+                      <option value="completed">Completed (Deduct Stock)</option>
+                      <option value="cancelled">Cancelled</option>
+                    </select>
+                  )}
+                </div>
               </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono font-bold">{formatMoney(order.totalMinor, sym)}</span>
-                <span className="capitalize text-slate-500">{order.fulfillmentType}</span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
