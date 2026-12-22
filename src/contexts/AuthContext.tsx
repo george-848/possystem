@@ -560,14 +560,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return branches.filter((b) => userProfile.branchIds.includes(b.branchId));
   }, [branches, isSuperAdmin, userProfile]);
 
-  // Keep activeBranchId valid and synchronized
+  // Keep activeBranchId valid and synchronized (remember last selected branch per org + user)
   useEffect(() => {
     if (!userProfile || authorizedBranches.length === 0) return;
     const isCurrentAllowed = authorizedBranches.some(
       (b) => b.branchId === activeBranchId
     );
     if (!isCurrentAllowed) {
+      let savedBranchId = '';
+      if (userProfile.organizationId && userProfile.uid) {
+        try {
+          savedBranchId =
+            window.localStorage.getItem(
+              `skymaxpos_last_branch_${userProfile.organizationId}_${userProfile.uid}`
+            ) || '';
+        } catch {
+          savedBranchId = '';
+        }
+      }
       const def =
+        (savedBranchId && authorizedBranches.find((b) => b.branchId === savedBranchId)) ||
         authorizedBranches.find((b) => b.branchId === userProfile.defaultBranchId) ||
         authorizedBranches[0];
       if (def) {
@@ -582,6 +594,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error('Unauthorized branch selection.');
       }
       setActiveBranchState(branchId);
+      if (userProfile.organizationId && userProfile.uid) {
+        try {
+          window.localStorage.setItem(
+            `skymaxpos_last_branch_${userProfile.organizationId}_${userProfile.uid}`,
+            branchId
+          );
+        } catch {
+          // Ignore storage errors
+        }
+      }
       // Background backend verification without blocking UI branch switch
       void apiRequest('/api/auth/verify', { method: 'POST' }).catch(() => {});
     },

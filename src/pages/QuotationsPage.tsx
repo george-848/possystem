@@ -38,7 +38,11 @@ import {
   resolveProductTaxCategory,
   toMinorUnits,
 } from '../lib/money';
-import { buildWhatsAppUrl, sanitizeWhatsAppPhone } from '../lib/whatsapp';
+import {
+  buildProformaQuoteWhatsAppMessage,
+  buildWhatsAppUrl,
+  sanitizeWhatsAppPhone,
+} from '../lib/whatsapp';
 import {
   createQuotation,
   downloadQuotationPdf,
@@ -337,21 +341,13 @@ export default function QuotationsPage() {
 
   const buildQuoteShareUrl = (quote: Quotation) => {
     const phoneDigits = sanitizeWhatsAppPhone(quote.customerPhone, defaultCountryCode);
-    const msg = [
-      `*Proforma Invoice ${quote.quoteNumber}* — ${organization?.businessName || 'SkymaxPOS'}`,
-      `Customer: ${quote.customerName}`,
-      `Valid Until: ${quote.validUntil}`,
-      '',
-      ...quote.items.map(
-        (it) =>
-          `• ${it.productName} (${it.quantity} ${it.unitCode || 'PCS'}) — ${formatMoney(it.lineTotalMinor, currency)}`
-      ),
-      '',
-      `*Total: ${formatMoney(quote.totalMinor, currency)}*`,
-      quote.notes ? `Notes: ${quote.notes}` : null,
-    ]
-      .filter(Boolean)
-      .join('\n');
+    const msg = buildProformaQuoteWhatsAppMessage({
+      businessName: organization?.businessName || 'SkymaxPOS',
+      currencySymbol: currency,
+      quotation: quote,
+      businessPhone: systemSettings?.whatsappBusinessPhone || organization?.phone,
+      template: systemSettings?.whatsappQuoteTemplate,
+    });
     return buildWhatsAppUrl(phoneDigits, msg);
   };
 

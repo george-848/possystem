@@ -305,6 +305,12 @@ export const WhatsAppDispatchSchema = z.object({
   organizationId: z.string().min(2).max(128).regex(ID_REGEX),
   recipientPhone: z.string().trim().min(7).max(30),
   message: z.string().trim().min(1).max(3000),
+  sendMode: z.enum(['wa_me', 'cloud_api']).optional(),
+  phoneNumberId: z
+    .string()
+    .trim()
+    .regex(/^\d{6,32}$/, 'Phone Number ID must contain digits only.')
+    .optional(),
 });
 
 export const WebhookTestSchema = z.object({

@@ -136,6 +136,8 @@ export function ReceiptModal({
     sale,
     items,
     footer: settings?.whatsappReceiptFooter || settings?.receiptFooter,
+    businessPhone: settings?.whatsappBusinessPhone || organization.phone,
+    template: settings?.whatsappReceiptTemplate,
   });
 
   const handleDispatchWhatsApp = async () => {
@@ -153,27 +155,32 @@ export function ReceiptModal({
     setWaSending(true);
     try {
       const res = await apiRequest<{
-        status: 'sent' | 'wa_me_fallback';
-        waMeUrl?: string;
-        detail?: string;
+        dispatched: boolean;
+        mode: string;
+        waUrl?: string;
+        providerError?: string;
       }>('/api/integrations/whatsapp-notify', {
         method: 'POST',
         body: JSON.stringify({
-          phone: cleanPhone,
+          organizationId: organization.organizationId,
+          recipientPhone: cleanPhone,
           message: receiptMessage,
-          defaultCountryCode,
+          sendMode: settings?.whatsappSendMode,
+          ...(settings?.whatsappPhoneNumberId && settings.whatsappPhoneNumberId.length >= 6
+            ? { phoneNumberId: settings.whatsappPhoneNumberId }
+            : {}),
         }),
       });
-      if (res.status === 'sent') {
+      if (res.dispatched) {
         notify('success', 'WhatsApp Receipt Sent', `Delivered via Cloud API to +${cleanPhone}.`);
         setWaFallbackUrl(null);
       } else {
-        setWaFallbackUrl(res.waMeUrl || directWaUrl);
-        notify('info', 'WhatsApp Ready', 'Click"Open WhatsApp Chat" below to send the receipt.');
+        setWaFallbackUrl(res.waUrl || directWaUrl);
+        notify('info', 'WhatsApp Ready', 'Click "Open WhatsApp Chat" below to send the receipt.');
       }
     } catch {
       setWaFallbackUrl(directWaUrl);
-      notify('info', 'WhatsApp Ready', 'Click"Open WhatsApp Chat" below to send the receipt.');
+      notify('info', 'WhatsApp Ready', 'Click "Open WhatsApp Chat" below to send the receipt.');
     } finally {
       setWaSending(false);
     }

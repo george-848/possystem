@@ -6,6 +6,7 @@ import {
   Bell,
   Building2,
   ChevronDown,
+  ChevronRight,
   Crown,
   HelpCircle,
   Keyboard,
@@ -116,6 +117,21 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       return false;
     }
   });
+  const [collapsedSections, setCollapsedSections] = useState<Record<string, boolean>>(() => {
+    try {
+      const raw = window.localStorage.getItem('lb_sidebar_collapsed_sections');
+      if (raw) return JSON.parse(raw) as Record<string, boolean>;
+    } catch {
+      // Ignore storage errors
+    }
+    return {
+      'CRM & Production': true,
+      'Enterprise Suite': true,
+      Administration: true,
+    };
+  });
+  const [showLockedModules, setShowLockedModules] = useState(false);
+  const [navFilter, setNavFilter] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -437,14 +453,26 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     [isSuperAdmin, isPlatformAdmin, memberships]
   );
 
-  const visibleNavItems = useMemo(() => {
+  const toggleSectionCollapsed = useCallback((sectionName: string) => {
+    setCollapsedSections((prev) => {
+      const next = { ...prev, [sectionName]: !prev[sectionName] };
+      try {
+        window.localStorage.setItem('lb_sidebar_collapsed_sections', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const { visibleNavItems, lockedModuleCount } = useMemo(() => {
     const kdsActive = Boolean(
       systemSettings?.restaurantModuleEnabled && systemSettings?.restaurantKdsEnabled
     );
     const tableMapActive = Boolean(
       systemSettings?.restaurantModuleEnabled && systemSettings?.restaurantOrderDetailsEnabled
     );
-    const base = STANDARD_NAV_ITEMS.filter((item) => {
+    const permitted = STANDARD_NAV_ITEMS.filter((item) => {
       if (item.to === '/kds' && !kdsActive) return false;
       if (item.to === '/table-map' && !tableMapActive) return false;
       if (item.anyPermissions?.length) {
@@ -452,27 +480,46 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       }
       return hasPermission(item.permission);
     });
+
+    let lockedCount = 0;
+    const base = permitted.filter((item) => {
+      const reqFeature = ROUTE_FEATURE_REQUIREMENTS[item.to];
+      const isLocked = Boolean(reqFeature && !hasFeature(reqFeature));
+      if (isLocked) {
+        lockedCount += 1;
+        return showLockedModules || isPlatformAdmin || location.pathname.startsWith(item.to);
+      }
+      return true;
+    });
+
     if (isPlatformAdmin) {
       base.push(PLATFORM_ADMIN_NAV_ITEM);
     }
-    return base;
+    return { visibleNavItems: base, lockedModuleCount: lockedCount };
   }, [
     hasPermission,
+    hasFeature,
     isPlatformAdmin,
+    showLockedModules,
+    location.pathname,
     systemSettings?.restaurantModuleEnabled,
     systemSettings?.restaurantKdsEnabled,
     systemSettings?.restaurantOrderDetailsEnabled,
   ]);
 
   const sections = useMemo(() => {
+    const q = navFilter.trim().toLowerCase();
     const map = new Map<RouteNavConfig['section'], RouteNavConfig[]>();
     for (const item of visibleNavItems) {
+      if (q && !item.label.toLowerCase().includes(q) && !item.section.toLowerCase().includes(q)) {
+        continue;
+      }
       const list = map.get(item.section) || [];
       list.push(item);
       map.set(item.section, list);
     }
     return Array.from(map.entries());
-  }, [visibleNavItems]);
+  }, [visibleNavItems, navFilter]);
 
   const unreadCount = useMemo(() => {
     if (!userProfile) return 0;
@@ -731,84 +778,145 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Navigation Sections */}
-      <nav className={`flex-1 overflow-y-auto py-3.5 space-y-4 ${collapsed ? 'px-2' : 'px-3'}`}>
+      <nav className={`flex-1 overflow-y-auto py-3.5 space-y-3 ${collapsed ? 'px-2' : 'px-3'}`}>
+        {!collapsed && visibleNavItems.length > 12 && (
+          <div className="relative px-0.5 mb-1">
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={navFilter}
+              onChange={(e) => setNavFilter(e.target.value)}
+              placeholder="Filter menu..."
+              aria-label="Filter navigation menu"
+              className="w-full pl-8 pr-7 py-1.5 text-xs rounded-lg bg-white/[0.06] border border-white/[0.1] text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-blue-400/70 focus:bg-white/[0.09]"
+            />
+            {navFilter && (
+              <button
+                type="button"
+                onClick={() => setNavFilter('')}
+                aria-label="Clear menu filter"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+        )}
+
         {sections.map(([sectionName, items]) => {
           const categoryTheme = CATEGORY_COLOR_MAP[sectionName];
+          const hasActiveRoute = items.some((i) => location.pathname.startsWith(i.to));
+          const isFiltering = navFilter.trim().length > 0;
+          const isSectionCollapsed =
+            !collapsed && !isFiltering && !hasActiveRoute && Boolean(collapsedSections[sectionName]);
+
           return (
             <div key={sectionName}>
               {!collapsed && (
-                <div className="px-2.5 mb-1.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleSectionCollapsed(sectionName)}
+                  className="w-full px-2 mb-1 flex items-center gap-1.5 group cursor-pointer"
+                >
+                  {isSectionCollapsed ? (
+                    <ChevronRight className={`w-3 h-3 shrink-0 ${categoryTheme.sidebarSectionClass}`} />
+                  ) : (
+                    <ChevronDown className={`w-3 h-3 shrink-0 ${categoryTheme.sidebarSectionClass}`} />
+                  )}
                   <p
-                    className={`text-[10px] font-semibold uppercase tracking-[0.09em] shrink-0 ${categoryTheme.sidebarSectionClass}`}
+                    className={`text-[10px] font-semibold uppercase tracking-[0.09em] shrink-0 ${categoryTheme.sidebarSectionClass} group-hover:text-white transition-colors`}
                   >
                     {sectionName}
                   </p>
                   <span aria-hidden="true" className="h-px flex-1 bg-white/[0.07]" />
+                  {isSectionCollapsed && (
+                    <span className="text-[10px] font-mono tabular-nums text-slate-400 shrink-0">
+                      {items.length}
+                    </span>
+                  )}
+                </button>
+              )}
+              {!isSectionCollapsed && (
+                <div className="space-y-0.5">
+                  {items.map((item) => {
+                    const Icon = item.icon;
+                    const reqFeature = ROUTE_FEATURE_REQUIREMENTS[item.to];
+                    const isLocked = Boolean(reqFeature && !hasFeature(reqFeature));
+                    return (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        title={collapsed ? `${item.label}${isLocked ? ' (Locked)' : ''}` : undefined}
+                        onMouseEnter={() => prefetchRouteModule(item.to)}
+                        onFocus={() => prefetchRouteModule(item.to)}
+                        onClick={() => setMobileMenuOpen(false)}
+                        className={({ isActive }) =>
+                          `group relative flex items-center rounded-xl text-[13px] transition-all whitespace-nowrap ${
+                            collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5'
+                          } ${
+                            isActive
+                              ? 'text-white font-semibold'
+                              : 'font-medium text-slate-300/90 hover:bg-white/[0.07] hover:text-white'
+                          }`
+                        }
+                      >
+                        {({ isActive }) => (
+                          <>
+                            {isActive && (
+                              <motion.span
+                                layoutId={isMobileDrawer ? 'navMobileActive' : 'navDesktopActive'}
+                                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                                className={`absolute inset-0 rounded-xl ${categoryTheme.sidebarActiveBarClass}`}
+                              />
+                            )}
+                            <span
+                              className={`relative z-10 w-[28px] h-[28px] rounded-lg flex items-center justify-center shrink-0 transition-all ${
+                                isActive
+                                  ? categoryTheme.sidebarActiveChipClass
+                                  : categoryTheme.sidebarChipClass
+                              }`}
+                            >
+                              <Icon
+                                className={`w-3.5 h-3.5 enterprise-swing ${
+                                  isActive ? 'text-white' : categoryTheme.sidebarIconClass
+                                }`}
+                              />
+                            </span>
+                            {!collapsed && <span className="relative z-10 truncate flex-1">{item.label}</span>}
+                            {isLocked &&
+                              (collapsed ? (
+                                <Lock className="w-2.5 h-2.5 text-amber-300 absolute top-1 right-1 z-10" />
+                              ) : (
+                                <span className="relative z-10 inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-500/15 border border-amber-400/30 shrink-0">
+                                  <Lock className="w-3 h-3 text-amber-300" />
+                                </span>
+                              ))}
+                          </>
+                        )}
+                      </NavLink>
+                    );
+                  })}
                 </div>
               )}
-              <div className="space-y-0.5">
-                {items.map((item) => {
-                  const Icon = item.icon;
-                  const reqFeature = ROUTE_FEATURE_REQUIREMENTS[item.to];
-                  const isLocked = Boolean(reqFeature && !hasFeature(reqFeature));
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      title={collapsed ? `${item.label}${isLocked ? ' (Locked)' : ''}` : undefined}
-                      onMouseEnter={() => prefetchRouteModule(item.to)}
-                      onFocus={() => prefetchRouteModule(item.to)}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={({ isActive }) =>
-                        `group relative flex items-center rounded-xl text-[13px] transition-all whitespace-nowrap ${
-                          collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5'
-                        } ${
-                          isActive
-                            ? 'text-white font-semibold'
-                            : 'font-medium text-slate-300/90 hover:bg-white/[0.07] hover:text-white'
-                        }`
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          {isActive && (
-                            <motion.span
-                              layoutId={isMobileDrawer ? 'navMobileActive' : 'navDesktopActive'}
-                              transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                              className={`absolute inset-0 rounded-xl ${categoryTheme.sidebarActiveBarClass}`}
-                            />
-                          )}
-                          <span
-                            className={`relative z-10 w-[28px] h-[28px] rounded-lg flex items-center justify-center shrink-0 transition-all ${
-                              isActive
-                                ? categoryTheme.sidebarActiveChipClass
-                                : categoryTheme.sidebarChipClass
-                            }`}
-                          >
-                            <Icon
-                              className={`w-3.5 h-3.5 enterprise-swing ${
-                                isActive ? 'text-white' : categoryTheme.sidebarIconClass
-                              }`}
-                            />
-                          </span>
-                          {!collapsed && <span className="relative z-10 truncate flex-1">{item.label}</span>}
-                          {isLocked &&
-                            (collapsed ? (
-                              <Lock className="w-2.5 h-2.5 text-amber-300 absolute top-1 right-1 z-10" />
-                            ) : (
-                              <span className="relative z-10 inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-500/15 border border-amber-400/30 shrink-0">
-                                <Lock className="w-3 h-3 text-amber-300" />
-                              </span>
-                            ))}
-                        </>
-                      )}
-                    </NavLink>
-                  );
-                })}
-              </div>
             </div>
           );
         })}
+
+        {!collapsed && lockedModuleCount > 0 && !isPlatformAdmin && (
+          <button
+            type="button"
+            onClick={() => setShowLockedModules((prev) => !prev)}
+            className="w-full px-2.5 py-2 rounded-xl border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] text-[11px] font-medium text-slate-300 flex items-center justify-between gap-2 transition-colors cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="w-3 h-3 text-amber-300/80" />
+              {showLockedModules ? 'Hide plan-locked modules' : 'Show plan-locked modules'}
+            </span>
+            <span className="font-mono tabular-nums text-[10px] text-slate-400">
+              {lockedModuleCount}
+            </span>
+          </button>
+        )}
 
         {/* Honest Offline Queue Indicator (only shown when offline, terminal offline, or queued items exist) */}
         {!collapsed && (!isOnline || queuedOfflineCount > 0 || offlineTerminalCount > 0) && (

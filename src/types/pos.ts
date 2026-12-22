@@ -772,7 +772,14 @@ export interface SystemSettings {
   taxIncludedInPrice?: boolean;
   taxDisplayMode?: TaxDisplayMode;
   whatsappDefaultCountryCode?: string;
+  whatsappBusinessPhone?: string;
+  whatsappSendMode?: 'wa_me' | 'cloud_api';
+  whatsappPhoneNumberId?: string;
   whatsappReceiptFooter?: string;
+  whatsappReceiptTemplate?: string;
+  whatsappQuoteTemplate?: string;
+  whatsappOrderTemplate?: string;
+  whatsappDebtReminderTemplate?: string;
   supervisorOverridePinHash?: string;
   loyaltyEarnRateBps?: number;
   loyaltyPointValueMinor?: number;

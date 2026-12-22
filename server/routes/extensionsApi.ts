@@ -85,7 +85,13 @@ extensionsRouter.post(
       return;
     }
 
-    const { organizationId, recipientPhone, message } = parsed.data;
+    const {
+      organizationId,
+      recipientPhone,
+      message,
+      sendMode,
+      phoneNumberId: requestedPhoneNumberId,
+    } = parsed.data;
     if (req.tenantContext && req.tenantContext.tenantId !== organizationId) {
       res.status(403).json({
         error: 'Cross-tenant WhatsApp dispatch denied.',
@@ -97,8 +103,24 @@ extensionsRouter.post(
     const digits = sanitizeWhatsAppPhone(recipientPhone);
     const waUrl = buildWhatsAppUrl(digits, message);
 
-    const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
-    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+    if (sendMode === 'wa_me') {
+      res.json({
+        dispatched: false,
+        mode: 'wa_me_fallback',
+        waUrl,
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    const safeOrgEnvKey = organizationId.replace(/[^a-zA-Z0-9]/g, '_').toUpperCase();
+    const token =
+      process.env[`WHATSAPP_ACCESS_TOKEN_${safeOrgEnvKey}`]?.trim() ||
+      process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+    const phoneNumberId =
+      requestedPhoneNumberId?.trim() ||
+      process.env[`WHATSAPP_PHONE_NUMBER_ID_${safeOrgEnvKey}`]?.trim() ||
+      process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
 
     if (!token || !phoneNumberId || !digits) {
       res.json({

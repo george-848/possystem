@@ -192,9 +192,37 @@ export async function updateSystemSettings(
     const cleanCc = updates.whatsappDefaultCountryCode.replace(/\D/g, '').slice(0, 8);
     payload.whatsappDefaultCountryCode = cleanCc || deleteField();
   }
+  if (updates.whatsappBusinessPhone !== undefined) {
+    const cleanWaPhone = updates.whatsappBusinessPhone.trim().slice(0, 32);
+    payload.whatsappBusinessPhone = cleanWaPhone || deleteField();
+  }
+  if (updates.whatsappSendMode !== undefined) {
+    payload.whatsappSendMode =
+      updates.whatsappSendMode === 'cloud_api' ? 'cloud_api' : 'wa_me';
+  }
+  if (updates.whatsappPhoneNumberId !== undefined) {
+    const cleanId = updates.whatsappPhoneNumberId.replace(/\D/g, '').slice(0, 32);
+    payload.whatsappPhoneNumberId = cleanId || deleteField();
+  }
   if (updates.whatsappReceiptFooter !== undefined) {
     const cleanWaFooter = updates.whatsappReceiptFooter.trim().slice(0, 240);
     payload.whatsappReceiptFooter = cleanWaFooter || deleteField();
+  }
+  if (updates.whatsappReceiptTemplate !== undefined) {
+    const cleanTpl = updates.whatsappReceiptTemplate.trim().slice(0, 2000);
+    payload.whatsappReceiptTemplate = cleanTpl || deleteField();
+  }
+  if (updates.whatsappQuoteTemplate !== undefined) {
+    const cleanTpl = updates.whatsappQuoteTemplate.trim().slice(0, 2000);
+    payload.whatsappQuoteTemplate = cleanTpl || deleteField();
+  }
+  if (updates.whatsappOrderTemplate !== undefined) {
+    const cleanTpl = updates.whatsappOrderTemplate.trim().slice(0, 2000);
+    payload.whatsappOrderTemplate = cleanTpl || deleteField();
+  }
+  if (updates.whatsappDebtReminderTemplate !== undefined) {
+    const cleanTpl = updates.whatsappDebtReminderTemplate.trim().slice(0, 1500);
+    payload.whatsappDebtReminderTemplate = cleanTpl || deleteField();
   }
   if (updates.supervisorOverridePinHash !== undefined) {
     const cleanHash = updates.supervisorOverridePinHash.trim().slice(0, 128);

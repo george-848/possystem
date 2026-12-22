@@ -20,7 +20,11 @@ import {
 } from '../lib/extensionsStore';
 import { formatDateTime, formatMoney } from '../lib/money';
 import { buildOwnerDailyDigest, formatOwnerDigestWhatsAppText } from '../lib/ownerDigest';
-import { buildWhatsAppUrl, sanitizeWhatsAppPhone } from '../lib/whatsapp';
+import {
+  buildDebtReminderWhatsAppMessage,
+  buildWhatsAppUrl,
+  sanitizeWhatsAppPhone,
+} from '../lib/whatsapp';
 import { apiRequest } from '../services/auditService';
 import type { AlertExecutionLog, AlertScheduleConfig } from '../types/extensions';
 
@@ -228,7 +232,14 @@ export default function AlertsCenterPage() {
             <h4 className="font-bold text-[#172033] dark:text-white">Customer Debt Reminders ({indebtedCustomers.length})</h4>
             <div className="max-h-40 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800">
               {indebtedCustomers.slice(0, 10).map((c) => {
-                const msg = `Hello ${c.fullName}, this is a friendly reminder from ${organization?.businessName || 'our store'} regarding your open balance of ${formatMoney(c.creditBalanceMinor || 0, sym)}. Thank you!`;
+                const msg = buildDebtReminderWhatsAppMessage({
+                  businessName: organization?.businessName || 'our store',
+                  customerName: c.fullName,
+                  balanceFormatted: formatMoney(c.creditBalanceMinor || 0, sym),
+                  businessPhone:
+                    systemSettings?.whatsappBusinessPhone || organization?.phone,
+                  template: systemSettings?.whatsappDebtReminderTemplate,
+                });
                 const waUrl = buildWhatsAppUrl(sanitizeWhatsAppPhone(c.phone, systemSettings?.whatsappDefaultCountryCode || '233'), msg);
                 return (
                   <div key={c.customerId} className="py-2 flex items-center justify-between gap-2">

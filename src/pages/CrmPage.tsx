@@ -278,6 +278,8 @@ export default function CrmPage() {
       businessName: organization.businessName,
       currencySymbol: sym,
       quote,
+      businessPhone: systemSettings?.whatsappBusinessPhone || organization.phone,
+      template: systemSettings?.whatsappQuoteTemplate,
     });
     setDispatchingQuoteId(quote.quoteId);
     try {
@@ -289,6 +291,11 @@ export default function CrmPage() {
             organizationId: organization.organizationId,
             recipientPhone: digits,
             message,
+            sendMode: systemSettings?.whatsappSendMode,
+            ...(systemSettings?.whatsappPhoneNumberId &&
+            systemSettings.whatsappPhoneNumberId.length >= 6
+              ? { phoneNumberId: systemSettings.whatsappPhoneNumberId }
+              : {}),
           }),
         }
       );
@@ -502,6 +509,9 @@ export default function CrmPage() {
                         businessName: organization?.businessName || 'SkymaxPOS Store',
                         currencySymbol: sym,
                         quote,
+                        businessPhone:
+                          systemSettings?.whatsappBusinessPhone || organization?.phone,
+                        template: systemSettings?.whatsappQuoteTemplate,
                       })
                     );
                     return (

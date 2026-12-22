@@ -345,6 +345,11 @@ export default function StorefrontPage() {
                   storeName: storeName || organization?.businessName || 'Store',
                   currencySymbol: sym,
                   order,
+                  businessPhone:
+                    whatsappOrderPhone.trim() ||
+                    systemSettings?.whatsappBusinessPhone ||
+                    organization?.phone,
+                  template: systemSettings?.whatsappOrderTemplate,
                 });
                 const waHref = buildWhatsAppUrl(waDigits, waMsg);
 
