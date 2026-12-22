@@ -260,6 +260,19 @@ function createLightweightVercelApiApp(): Express {
   );
 
   api.get('/system/architecture', requireFirebaseAuth, (req: AuthenticatedRequest, res: Response) => {
+    const allowedEmails = (process.env.PLATFORM_ADMIN_EMAILS || '')
+      .split(',')
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean);
+    const callerEmail = (req.authUser?.email || '').trim().toLowerCase();
+    if (!callerEmail || !req.authUser?.emailVerified || !allowedEmails.includes(callerEmail)) {
+      res.status(403).json({
+        error: 'Platform Super Admin access required.',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
     const emailConfigured = isEmailProviderConfigured();
     const paystackConfigured = Boolean(process.env.PAYSTACK_SECRET_KEY?.trim());
     const whatsappCloudConfigured = Boolean(

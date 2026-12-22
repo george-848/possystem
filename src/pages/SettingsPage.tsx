@@ -47,7 +47,7 @@ interface ArchService {
 
 export default function SettingsPage() {
   const { organization, systemSettings, userProfile, hasPermission } = useAuth();
-  const { hasFeature, entitlements, entitlementsLoading } = useEntitlements();
+  const { hasFeature, entitlements, entitlementsLoading, isPlatformAdmin } = useEntitlements();
   const { notify } = useToast();
 
   const isReadOnlySubscription = Boolean(
@@ -219,9 +219,13 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
-    if (tab !== 'architecture' || !userProfile?.uid) return;
+    if (tab === 'architecture' && !entitlementsLoading && !isPlatformAdmin) {
+      setTab('org');
+      return;
+    }
+    if (tab !== 'architecture' || !isPlatformAdmin || !userProfile?.uid) return;
     void loadArchitecture();
-  }, [tab, userProfile?.uid, loadArchitecture]);
+  }, [tab, isPlatformAdmin, entitlementsLoading, userProfile?.uid, loadArchitecture]);
 
   const handleLogoFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -479,17 +483,19 @@ export default function SettingsPage() {
           >
             Barcode Print Generation
           </button>
-          <button
-            type="button"
-            onClick={() => setTab('architecture')}
-            className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-              tab === 'architecture'
-                ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white hover:border-[#E2E8F0] dark:hover:border-slate-700'
-            }`}
-          >
-            Architecture &amp; Readiness
-          </button>
+          {isPlatformAdmin && (
+            <button
+              type="button"
+              onClick={() => setTab('architecture')}
+              className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
+                tab === 'architecture'
+                  ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400'
+                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white hover:border-[#E2E8F0] dark:hover:border-slate-700'
+              }`}
+            >
+              Architecture &amp; Readiness
+            </button>
+          )}
         </nav>
       </div>
 
@@ -1220,7 +1226,7 @@ export default function SettingsPage() {
 
       {tab === 'barcode' && <BarcodePrintTab />}
 
-      {tab === 'architecture' && (() => {
+      {tab === 'architecture' && isPlatformAdmin && (() => {
         const workspaceModules: ArchService[] = [
           {
             key: 'restaurant',

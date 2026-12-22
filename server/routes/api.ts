@@ -613,7 +613,7 @@ apiRouter.post(
   }
 );
 
-apiRouter.get('/system/architecture', requireFirebaseAuth, (req: AuthenticatedRequest, res: Response) => {
+apiRouter.get('/system/architecture', requireFirebaseAuth, requirePlatformAdmin, (req: AuthenticatedRequest, res: Response) => {
   const emailConfigured = isEmailProviderConfigured();
   const paystackConfigured = Boolean(process.env.PAYSTACK_SECRET_KEY?.trim());
   const whatsappCloudConfigured = Boolean(

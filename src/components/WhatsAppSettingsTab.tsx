@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ExternalLink,
+  HelpCircle,
   MessageCircle,
   RotateCcw,
   Save,
   Send,
   ShieldCheck,
 } from 'lucide-react';
+import { WhatsAppSetupWizardModal } from './WhatsAppSetupWizardModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatMoney } from '../lib/money';
@@ -64,6 +66,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
 
   const [activeTemplateKey, setActiveTemplateKey] = useState<TemplateKey>('receipt');
   const [saving, setSaving] = useState(false);
+  const [wizardOpen, setWizardOpen] = useState(false);
 
   const [testPhone, setTestPhone] = useState('');
   const [testing, setTesting] = useState(false);
@@ -337,16 +340,26 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
               </p>
             </div>
           </div>
-          {canManage && (
+          <div className="flex flex-wrap items-center gap-2">
             <button
-              type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs whitespace-nowrap transition-colors disabled:opacity-50"
+              type="button"
+              onClick={() => setWizardOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-emerald-400 text-[#172033] dark:text-slate-100 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
             >
-              <Save className="w-3.5 h-3.5" />
-              {saving ? 'Saving...' : 'Save WhatsApp Settings'}
+              <HelpCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              Meta Setup Guide
             </button>
-          )}
+            {canManage && (
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs whitespace-nowrap transition-colors disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {saving ? 'Saving...' : 'Save WhatsApp Settings'}
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -429,16 +442,25 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
         </div>
 
         {sendMode === 'cloud_api' && (
-          <div className="flex items-start gap-2.5 p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/60 text-xs text-slate-700 dark:text-slate-200">
-            <ShieldCheck className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
-            <div className="space-y-0.5">
-              <p className="font-semibold text-[#172033] dark:text-white">
-                Access Tokens stay on the server for security
-              </p>
-              <p>
-                Meta Cloud API uses <span className="font-mono">WHATSAPP_ACCESS_TOKEN_{envSuffix}</span> for this business (or falls back to the global <span className="font-mono">WHATSAPP_ACCESS_TOKEN</span>). If unavailable, messages gracefully fall back to <span className="font-mono">wa.me</span>.
-              </p>
+          <div className="flex flex-wrap items-start justify-between gap-3 p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/80 dark:border-blue-900/60 text-xs text-slate-700 dark:text-slate-200">
+            <div className="flex items-start gap-2.5 flex-1 min-w-[220px]">
+              <ShieldCheck className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
+              <div className="space-y-0.5">
+                <p className="font-semibold text-[#172033] dark:text-white">
+                  Access Tokens stay on the server for security
+                </p>
+                <p>
+                  Meta Cloud API uses <span className="font-mono">WHATSAPP_ACCESS_TOKEN_{envSuffix}</span> for this business (or falls back to the global <span className="font-mono">WHATSAPP_ACCESS_TOKEN</span>). If unavailable, messages gracefully fall back to <span className="font-mono">wa.me</span>.
+                </p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setWizardOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-[11px] font-semibold shrink-0 cursor-pointer"
+            >
+              Open Setup Wizard
+            </button>
           </div>
         )}
       </div>
@@ -565,6 +587,23 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
           </div>
         </div>
       </div>
+      <WhatsAppSetupWizardModal
+        open={wizardOpen}
+        onClose={() => setWizardOpen(false)}
+        envSuffix={envSuffix}
+        businessName={organization?.businessName || 'Your Business'}
+        initialPhoneNumberId={phoneNumberId}
+        canManage={canManage}
+        onApplyPhoneNumberId={(nextPhoneId, switchToCloudApi) => {
+          if (switchToCloudApi) setSendMode('cloud_api');
+          if (nextPhoneId) setPhoneNumberId(nextPhoneId);
+          notify(
+            'info',
+            'Settings Updated',
+            'Click "Save WhatsApp Settings" to save your Cloud API preferences.'
+          );
+        }}
+      />
     </form>
   );
 }
