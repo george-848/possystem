@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Building2,
   CheckCircle2,
@@ -46,7 +47,30 @@ export default function SettingsPage() {
   const loyaltyPlanEnabled = hasFeature('loyalty_credit');
   const accountingPlanEnabled = hasFeature('accounting_hr_assets');
 
-  const [tab, setTab] = useState<'org' | 'pos' | 'restaurant' | 'whatsapp' | 'barcode' | 'architecture'>('org');
+  const [searchParams] = useSearchParams();
+  const resolveSettingsTab = (
+    raw: string | null
+  ): 'org' | 'pos' | 'restaurant' | 'whatsapp' | 'barcode' | 'architecture' => {
+    if (
+      raw === 'pos' ||
+      raw === 'restaurant' ||
+      raw === 'whatsapp' ||
+      raw === 'barcode' ||
+      raw === 'architecture'
+    ) {
+      return raw;
+    }
+    return 'org';
+  };
+  const [tab, setTab] = useState<'org' | 'pos' | 'restaurant' | 'whatsapp' | 'barcode' | 'architecture'>(() =>
+    resolveSettingsTab(searchParams.get('tab'))
+  );
+  useEffect(() => {
+    const param = searchParams.get('tab');
+    if (param) {
+      setTab(resolveSettingsTab(param));
+    }
+  }, [searchParams]);
   const [saving, setSaving] = useState(false);
 
   // Organization settings

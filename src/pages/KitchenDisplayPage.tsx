@@ -10,6 +10,7 @@ import {
   Printer,
   RotateCcw,
   Settings,
+  Table2,
   UtensilsCrossed,
   Volume2,
   Wine,
@@ -27,6 +28,7 @@ import {
   getOrderTypeLabel,
   getStationTypeLabel,
   isRestaurantKdsActive,
+  isRestaurantOrderDetailsActive,
 } from '../lib/restaurantRouting';
 import { isSuperAdminOrAccountOwner } from '../lib/permissions';
 import { reprintOrderTicket, updateOrderTicketStatus } from '../services/restaurantService';
@@ -86,6 +88,7 @@ export function KitchenDisplayPage() {
   const { notify } = useToast();
 
   const kdsActive = isRestaurantKdsActive(systemSettings);
+  const tableMapActive = isRestaurantOrderDetailsActive(systemSettings);
   const warningMinutes = getKdsWarningMinutes(systemSettings);
   const isOwnerOrAdmin = isSuperAdminOrAccountOwner({
     user: userProfile,
@@ -276,11 +279,11 @@ export function KitchenDisplayPage() {
             This workspace is currently in standard retail mode. An Owner or Admin can turn on the Restaurant &amp; Kitchen Display module inside System Settings.
           </p>
           <Link
-            to="/settings"
+            to="/settings?tab=restaurant"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold"
           >
             <Settings className="w-3.5 h-3.5" />
-            Open System Settings
+            Open Restaurant Settings
           </Link>
         </div>
       </div>
@@ -295,6 +298,15 @@ export function KitchenDisplayPage() {
         breadcrumb="Core / Kitchen & Bar Display"
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {tableMapActive && (
+              <Link
+                to="/table-map"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <Table2 className="w-3.5 h-3.5 text-emerald-600" />
+                Table Map
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setShowAllDay((v) => !v)}

@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   SlidersHorizontal,
+  Table2,
   Tag,
   Trash2,
   UserPlus,
@@ -67,6 +68,8 @@ import {
 } from '../lib/barcode';
 import { getEarliestBatchHint } from '../lib/batchFefo';
 import { publishCustomerDisplayState } from '../lib/customerDisplayChannel';
+import { loadDiningTables, saveDiningTables } from '../lib/extensionsStore';
+import type { DiningTable } from '../types/extensions';
 import {
   computeBomCostAndAvailability,
   computeBundleCostMarginAndAvailability,
@@ -255,6 +258,40 @@ export function PosTerminalPage() {
   const restaurantOrderDetailsActive = isRestaurantOrderDetailsActive(systemSettings);
   const restaurantDispatchActive =
     isRestaurantKdsActive(systemSettings) || isRestaurantPrinterRoutingActive(systemSettings);
+  const [branchDiningTables, setBranchDiningTables] = useState<DiningTable[]>([]);
+
+  useEffect(() => {
+    if (!restaurantOrderDetailsActive || !organization?.organizationId) {
+      setBranchDiningTables([]);
+      return;
+    }
+    const targetBranch = activeBranchId || 'main';
+    const refresh = () => {
+      setBranchDiningTables(
+        loadDiningTables(organization.organizationId).filter((t) => t.branchId === targetBranch)
+      );
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [restaurantOrderDetailsActive, organization?.organizationId, activeBranchId]);
+
+  useEffect(() => {
+    if (!restaurantOrderDetailsActive) return;
+    const params = new URLSearchParams(location.search);
+    const paramOrderType = params.get('orderType');
+    const paramTable = params.get('table');
+    if (
+      paramOrderType === 'dine_in' ||
+      paramOrderType === 'takeaway' ||
+      paramOrderType === 'delivery'
+    ) {
+      setOrderType(paramOrderType);
+    }
+    if (paramTable) {
+      setTableNumber(paramTable.slice(0, 40));
+    }
+  }, [location.search, restaurantOrderDetailsActive]);
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [priceTier, setPriceTier] = useState<PriceTier>('retail');
   const [loyaltyPointsInput, setLoyaltyPointsInput] = useState('0');
@@ -2571,6 +2608,28 @@ export function PosTerminalPage() {
         });
       }
 
+      if (restaurantOrderDetailsActive && orderType === 'dine_in' && tableNumber.trim()) {
+        const cleanedTable = tableNumber.trim().toUpperCase();
+        const targetBranch = activeBranchId || 'main';
+        const allOrgTables = loadDiningTables(organization.organizationId);
+        let changed = false;
+        const nextOrgTables = allOrgTables.map((t) => {
+          if (
+            t.branchId === targetBranch &&
+            t.tableNumber.toUpperCase() === cleanedTable &&
+            t.status === 'available'
+          ) {
+            changed = true;
+            return { ...t, status: 'occupied' as const, openedAtIso: new Date().toISOString() };
+          }
+          return t;
+        });
+        if (changed) {
+          saveDiningTables(organization.organizationId, nextOrgTables);
+          setBranchDiningTables(nextOrgTables.filter((t) => t.branchId === targetBranch));
+        }
+      }
+
       setReceiptSale(syntheticSale);
       setReceiptItems(res.items);
       setCart([]);
@@ -3715,14 +3774,35 @@ export function PosTerminalPage() {
                 ))}
               </div>
               {orderType === 'dine_in' && (
-                <input
-                  type="text"
-                  value={tableNumber}
-                  onChange={(e) => setTableNumber(e.target.value.slice(0, 40))}
-                  placeholder="Table #"
-                  maxLength={40}
-                  className="flex-1 min-w-[70px] px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-amber-500"
-                />
+                <div className="flex items-center gap-1 flex-1 min-w-[100px]">
+                  <input
+                    type="text"
+                    list="pos-configured-dining-tables"
+                    value={tableNumber}
+                    onChange={(e) => setTableNumber(e.target.value.slice(0, 40))}
+                    placeholder={branchDiningTables.length > 0 ? 'Select or type table' : 'Table #'}
+                    maxLength={40}
+                    className="flex-1 min-w-[70px] px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-amber-500"
+                  />
+                  {branchDiningTables.length > 0 && (
+                    <datalist id="pos-configured-dining-tables">
+                      {branchDiningTables.map((t) => (
+                        <option
+                          key={t.tableId}
+                          value={t.tableNumber}
+                          label={`${t.zone} · ${t.capacity} seats · ${t.status.replace('_', ' ')}`}
+                        />
+                      ))}
+                    </datalist>
+                  )}
+                  <Link
+                    to="/table-map"
+                    title="Open Table Map & Tips"
+                    className="p-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 shrink-0"
+                  >
+                    <Table2 className="w-3.5 h-3.5" />
+                  </Link>
+                </div>
               )}
             </div>
           )}

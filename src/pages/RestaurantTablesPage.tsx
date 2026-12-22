@@ -1,9 +1,13 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   CheckCircle2,
   Coins,
   Plus,
+  Settings,
+  ShoppingCart,
   Split,
+  Table2,
   Trash2,
   Users,
   UtensilsCrossed,
@@ -19,6 +23,10 @@ import {
   saveStaffTips,
 } from '../lib/extensionsStore';
 import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
+import {
+  isRestaurantKdsActive,
+  isRestaurantOrderDetailsActive,
+} from '../lib/restaurantRouting';
 import type { DiningTable, DiningTableStatus, StaffTipRecord, TableSplitShare } from '../types/extensions';
 
 const TABLE_TONE: Record<DiningTableStatus, 'success' | 'info' | 'warning' | 'neutral'> = {
@@ -29,16 +37,34 @@ const TABLE_TONE: Record<DiningTableStatus, 'success' | 'info' | 'warning' | 'ne
 };
 
 export default function RestaurantTablesPage() {
-  const { organization, activeBranchId } = useAuth();
+  const { organization, systemSettings, activeBranchId, activeBranch } = useAuth();
   const { notify } = useToast();
 
   const orgId = organization?.organizationId || '';
   const branchId = activeBranchId || 'main';
   const sym = organization?.currencySymbol || 'GH₵';
+  const tableMapActive = isRestaurantOrderDetailsActive(systemSettings);
+  const kdsActive = isRestaurantKdsActive(systemSettings);
 
-  const [tables, setTables] = useState<DiningTable[]>(() => loadDiningTables(orgId));
-  const [tips, setTips] = useState<StaffTipRecord[]>(() => loadStaffTips(orgId));
+  const [allTables, setAllTables] = useState<DiningTable[]>(() => loadDiningTables(orgId));
+  const [allTips, setAllTips] = useState<StaffTipRecord[]>(() => loadStaffTips(orgId));
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setAllTables(loadDiningTables(orgId));
+    setAllTips(loadStaffTips(orgId));
+    setSelectedTableId(null);
+  }, [orgId, branchId]);
+
+  const tables = useMemo(
+    () => allTables.filter((t) => t.branchId === branchId),
+    [allTables, branchId]
+  );
+
+  const tips = useMemo(
+    () => allTips.filter((t) => t.branchId === branchId),
+    [allTips, branchId]
+  );
 
   // Add table form
   const [tableNumber, setTableNumber] = useState('');
@@ -55,36 +81,41 @@ export default function RestaurantTablesPage() {
   const [tipAmountStr, setTipAmountStr] = useState('20.00');
   const [tipMethod, setTipMethod] = useState<StaffTipRecord['paymentMethod']>('cash');
 
-  const persistTables = (next: DiningTable[]) => {
-    setTables(next);
+  const persistAllTables = (next: DiningTable[]) => {
+    setAllTables(next);
     saveDiningTables(orgId, next);
   };
 
-  const persistTips = (next: StaffTipRecord[]) => {
-    setTips(next);
+  const persistAllTips = (next: StaffTipRecord[]) => {
+    setAllTips(next);
     saveStaffTips(orgId, next);
   };
 
   const handleAddTable = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tableNumber.trim()) return;
+    const cleaned = tableNumber.trim().toUpperCase();
+    if (!cleaned) return;
+    if (tables.some((t) => t.tableNumber.toUpperCase() === cleaned)) {
+      notify('error', 'Duplicate Table', `Table ${cleaned} already exists in this branch.`);
+      return;
+    }
     const t: DiningTable = {
       tableId: `tbl_${Date.now().toString(36)}`,
       organizationId: orgId,
       branchId,
-      tableNumber: tableNumber.trim().toUpperCase(),
+      tableNumber: cleaned,
       zone: zone.trim() || 'Main Hall',
-      capacity: Math.max(1, Math.round(Number(capacity) || 4)),
+      capacity: Math.max(1, Math.min(30, Math.round(Number(capacity) || 4))),
       status: 'available',
     };
-    persistTables([...tables, t]);
+    persistAllTables([...allTables, t]);
     setTableNumber('');
     notify('success', 'Table Added', `Table ${t.tableNumber} added to ${t.zone}.`);
   };
 
   const handleStatusChange = (tableId: string, status: DiningTableStatus) => {
-    persistTables(
-      tables.map((t) =>
+    persistAllTables(
+      allTables.map((t) =>
         t.tableId === tableId
           ? {
               ...t,
@@ -94,6 +125,11 @@ export default function RestaurantTablesPage() {
           : t
       )
     );
+  };
+
+  const handleRemoveTable = (tableId: string) => {
+    persistAllTables(allTables.filter((x) => x.tableId !== tableId));
+    if (selectedTableId === tableId) setSelectedTableId(null);
   };
 
   const handleComputeSplits = () => {
@@ -120,7 +156,7 @@ export default function RestaurantTablesPage() {
       paymentMethod: tipMethod,
       createdAtIso: new Date().toISOString(),
     };
-    persistTips([entry, ...tips]);
+    persistAllTips([entry, ...allTips]);
     setTipServer('');
     notify('success', 'Tip Recorded', `${formatMoney(amountMinor, sym)} logged for ${entry.serverName}.`);
   };
@@ -137,17 +173,73 @@ export default function RestaurantTablesPage() {
   const totalTipsMinor = tips.reduce((s, t) => s + t.amountMinor, 0);
   const occupiedCount = tables.filter((t) => t.status === 'occupied' || t.status === 'bill_requested').length;
 
+  if (!tableMapActive) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="Table Map, Split Bills & Tips"
+          subtitle="Manage dine-in floor zones, table occupancy, equal bill splits, and server tips."
+          breadcrumb="Core / Table Map"
+          icon={<Table2 className="w-5 h-5" />}
+        />
+        <div className="api-glass-card p-8 max-w-lg mx-auto text-center space-y-3">
+          <UtensilsCrossed className="w-10 h-10 text-amber-500 mx-auto" />
+          <h2 className="text-base font-bold text-[#172033] dark:text-white">
+            Restaurant Table Map is Disabled
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            This workspace is currently in standard retail mode. An Owner or Admin can enable the Restaurant Module and <strong>Tables, Order Details &amp; Notes</strong> inside System Settings &rarr; Restaurant &amp; Printers.
+          </p>
+          <Link
+            to="/settings?tab=restaurant"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold"
+          >
+            <Settings className="w-3.5 h-3.5" />
+            Open Restaurant Settings
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <PageHeader
         title="Table Map, Split Bills & Tips"
-        subtitle="Manage dine-in floor zones, table occupancy statuses, equal guest bill splits, and server tip tracking."
+        subtitle={`Live floor zones, table statuses, bill splits, and tips for ${activeBranch?.branchName || 'this branch'}.`}
         breadcrumb="Core / Table Map"
-        icon={<UtensilsCrossed className="w-5 h-5" />}
+        icon={<Table2 className="w-5 h-5" />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/pos"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold"
+            >
+              <ShoppingCart className="w-3.5 h-3.5" />
+              POS Terminal
+            </Link>
+            {kdsActive && (
+              <Link
+                to="/kds"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-xs font-semibold text-[#172033] dark:text-white"
+              >
+                <UtensilsCrossed className="w-3.5 h-3.5 text-amber-500" />
+                Kitchen &amp; Bar Display
+              </Link>
+            )}
+            <Link
+              to="/settings?tab=restaurant"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-xs font-semibold text-slate-700 dark:text-slate-200"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              Table Settings
+            </Link>
+          </div>
+        }
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <KpiCard title="Total Tables" value={tables.length} icon={<UtensilsCrossed className="w-4 h-4" />} iconTone="blue" />
+        <KpiCard title="Total Tables" value={tables.length} icon={<Table2 className="w-4 h-4" />} iconTone="blue" />
         <KpiCard title="Occupied / Check" value={occupiedCount} icon={<Users className="w-4 h-4" />} iconTone={occupiedCount > 0 ? 'warning' : 'success'} />
         <KpiCard title="Available" value={tables.filter((t) => t.status === 'available').length} icon={<CheckCircle2 className="w-4 h-4" />} iconTone="success" />
         <KpiCard title="Tips Logged" value={formatMoney(totalTipsMinor, sym)} icon={<Coins className="w-4 h-4" />} iconTone="teal" />
@@ -209,7 +301,7 @@ export default function RestaurantTablesPage() {
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          persistTables(tables.filter((x) => x.tableId !== t.tableId));
+                          handleRemoveTable(t.tableId);
                         }}
                         className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
                         aria-label="Remove table"
@@ -217,14 +309,28 @@ export default function RestaurantTablesPage() {
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
+                    <Link
+                      to={`/pos?orderType=dine_in&table=${encodeURIComponent(t.tableNumber)}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="w-full inline-flex items-center justify-center gap-1.5 py-1.5 rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300 text-[11px] font-semibold hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
+                    >
+                      <ShoppingCart className="w-3 h-3" />
+                      Take Order for {t.tableNumber}
+                    </Link>
                   </div>
                 ))}
             </div>
           </div>
         ))}
         {tables.length === 0 && (
-          <div className="api-glass-card p-8 text-center text-xs text-slate-500">
-            No dining tables added yet. Add your first table above to build your floor map.
+          <div className="api-glass-card p-8 text-center text-xs text-slate-500 space-y-2">
+            <p>No dining tables added for this branch yet. Add your first table above or in Restaurant &amp; Printers settings.</p>
+            <Link
+              to="/settings?tab=restaurant"
+              className="inline-flex items-center gap-1 text-[#2563EB] dark:text-blue-400 font-semibold hover:underline"
+            >
+              <Settings className="w-3.5 h-3.5" /> Go to Restaurant &amp; Printers Settings
+            </Link>
           </div>
         )}
       </div>

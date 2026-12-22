@@ -441,8 +441,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     const kdsActive = Boolean(
       systemSettings?.restaurantModuleEnabled && systemSettings?.restaurantKdsEnabled
     );
+    const tableMapActive = Boolean(
+      systemSettings?.restaurantModuleEnabled && systemSettings?.restaurantOrderDetailsEnabled
+    );
     const base = STANDARD_NAV_ITEMS.filter((item) => {
       if (item.to === '/kds' && !kdsActive) return false;
+      if (item.to === '/table-map' && !tableMapActive) return false;
       if (item.anyPermissions?.length) {
         return item.anyPermissions.some((perm) => hasPermission(perm));
       }
@@ -452,7 +456,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       base.push(PLATFORM_ADMIN_NAV_ITEM);
     }
     return base;
-  }, [hasPermission, isPlatformAdmin, systemSettings?.restaurantModuleEnabled, systemSettings?.restaurantKdsEnabled]);
+  }, [
+    hasPermission,
+    isPlatformAdmin,
+    systemSettings?.restaurantModuleEnabled,
+    systemSettings?.restaurantKdsEnabled,
+    systemSettings?.restaurantOrderDetailsEnabled,
+  ]);
 
   const sections = useMemo(() => {
     const map = new Map<RouteNavConfig['section'], RouteNavConfig[]>();
