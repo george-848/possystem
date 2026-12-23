@@ -50,10 +50,7 @@ import {
   SwingIndicator,
 } from '../components/AnalyticsPrimitives';
 import { DashboardStockNotificationPanel } from '../components/DashboardStockNotificationPanel';
-import {
-  OfflineConnectivityBadge,
-  ShiftSyncVisibilityPanel,
-} from '../components/OfflineStatusIndicator';
+import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
 import {
   EmptyState,
   KpiCard,
@@ -1023,7 +1020,6 @@ export function DashboardPage() {
   const {
     isOnline,
     queuedSales,
-    offlineTerminals,
     offlineTerminalCount,
     localQueuedCount,
     queuedCount: queuedOfflineCount,
@@ -1106,21 +1102,6 @@ export function DashboardPage() {
                 )}
               </>
             }
-          />
-
-          <ShiftSyncVisibilityPanel
-            mode="cashier"
-            organizationId={organization?.organizationId}
-            isOnline={isOnline}
-            queuedSales={queuedSales}
-            offlineTerminals={offlineTerminals}
-            cashSessions={cashSessions}
-            branches={branches}
-            activeBranchId={activeBranchId}
-            currencySymbol={sym}
-            currentUserId={userProfile?.uid}
-            syncing={syncingOfflineQueue}
-            onSyncNow={() => void handleManualSyncQueue()}
           />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1583,21 +1564,6 @@ export function DashboardPage() {
           }
         />
 
-        <ShiftSyncVisibilityPanel
-          mode="admin"
-          organizationId={organization?.organizationId}
-          isOnline={isOnline}
-          queuedSales={queuedSales}
-          offlineTerminals={offlineTerminals}
-          cashSessions={scopedCashSessions}
-          branches={dashboardScopeBranches}
-          activeBranchId={activeBranchId}
-          currencySymbol={sym}
-          currentUserId={userProfile?.uid}
-          syncing={syncingOfflineQueue}
-          onSyncNow={() => void handleManualSyncQueue()}
-        />
-
         {/* Executive Financial Command Card */}
         <motion.section
           initial={{ opacity: 0, y: 6 }}
@@ -1679,20 +1645,18 @@ export function DashboardPage() {
                 <span className="font-semibold text-slate-200">Operational Queue</span>
                 <span
                   className={`font-mono text-[11px] ${
-                    !isOnline || queuedOfflineCount > 0 || offlineTerminalCount > 0
+                    !isOnline || queuedOfflineCount > 0
                       ? 'text-amber-300 font-semibold'
                       : 'text-sky-200'
                   }`}
                 >
                   {!isOnline
                     ? `Offline · ${queuedOfflineCount} queued`
-                    : offlineTerminalCount > 0
-                      ? `${offlineTerminalCount} shift offline · ${queuedOfflineCount} queued`
-                      : queuedOfflineCount > 0
-                        ? `${queuedOfflineCount} shift receipt(s) syncing`
-                        : pendingTotal > 0
-                          ? `${pendingTotal} awaiting action`
-                          : 'All queues clear'}
+                    : queuedOfflineCount > 0
+                      ? `${queuedOfflineCount} receipt(s) syncing`
+                      : pendingTotal > 0
+                        ? `${pendingTotal} awaiting action`
+                        : 'All queues clear'}
                 </span>
               </div>
               <div className="grid grid-cols-2 gap-2">

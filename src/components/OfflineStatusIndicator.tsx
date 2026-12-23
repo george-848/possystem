@@ -44,7 +44,7 @@ export function OfflineConnectivityBadge({
   className = '',
 }: OfflineConnectivityBadgeProps) {
   const handleManage = onManageQueue || openOfflineQueueManager;
-  if (isOnline && queuedCount === 0 && offlineTerminalCount === 0 && !showWhenOnline) {
+  if (isOnline && queuedCount === 0 && !showWhenOnline) {
     return null;
   }
 
@@ -55,7 +55,7 @@ export function OfflineConnectivityBadge({
       <div
         role="status"
         aria-live="polite"
-        title="Device is offline. Sales queue locally and live shift sync is paused until connection returns."
+        title="Device is offline. Sales queue locally until connection returns."
         className={`inline-flex items-center gap-2 rounded-lg border border-amber-300 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/70 text-amber-950 dark:text-amber-100 font-semibold whitespace-nowrap shrink-0 shadow-2xs ${paddingClass} ${className}`}
       >
         <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
@@ -119,19 +119,6 @@ export function OfflineConnectivityBadge({
         <span className="font-mono tabular-nums font-bold">
           Pending: {queuedCount}
         </span>
-        {offlineTerminalCount > 0 && (
-          <>
-            <span
-              className={`h-3 w-px ${
-                hasFailure ? 'bg-rose-300 dark:bg-rose-700' : 'bg-blue-300 dark:bg-blue-700'
-              }`}
-              aria-hidden="true"
-            />
-            <span className="font-mono tabular-nums text-amber-700 dark:text-amber-300">
-              {offlineTerminalCount} Offline
-            </span>
-          </>
-        )}
         {onSyncNow && !syncing && (
           <button
             type="button"
@@ -152,28 +139,10 @@ export function OfflineConnectivityBadge({
     );
   }
 
-  if (offlineTerminalCount > 0) {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        title={`${offlineTerminalCount} cashier terminal/shift(s) are currently offline. Live shift visibility is paused until they reconnect.`}
-        className={`inline-flex items-center gap-2 rounded-lg border border-amber-300 dark:border-amber-700/80 bg-amber-50 dark:bg-amber-950/70 text-amber-950 dark:text-amber-100 font-semibold whitespace-nowrap shrink-0 shadow-2xs ${paddingClass} ${className}`}
-      >
-        <WifiOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-        <span className="font-mono tabular-nums">
-          {offlineTerminalCount} Shift{offlineTerminalCount === 1 ? '' : 's'} Offline
-        </span>
-        <span className="h-3 w-px bg-amber-300 dark:bg-amber-700/80" aria-hidden="true" />
-        <span className="font-mono tabular-nums font-bold">Queue: 0</span>
-      </div>
-    );
-  }
-
   return (
     <div
       role="status"
-      title="Connected — live POS transactions and shift telemetry are up to date."
+      title="Connected — online and synced."
       className={`inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800/70 bg-emerald-50/85 dark:bg-emerald-950/45 text-[#15803D] dark:text-emerald-300 font-semibold whitespace-nowrap shrink-0 ${paddingClass} ${className}`}
     >
       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" aria-hidden="true" />

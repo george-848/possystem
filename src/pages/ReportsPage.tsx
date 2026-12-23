@@ -41,7 +41,7 @@ import {
 } from '../components/AnalyticsPrimitives';
 import { FeatureGate } from '../components/FeatureGate';
 import { InventoryReportsSuite } from '../components/InventoryReportsSuite';
-import { OfflineConnectivityBadge, ShiftSyncVisibilityPanel } from '../components/OfflineStatusIndicator';
+import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
 import { PrintOptionsModal, type PrintDocumentPayload } from '../components/PrintOptionsModal';
 import { useAuth } from '../contexts/AuthContext';
@@ -224,7 +224,6 @@ export default function ReportsPage() {
   const {
     isOnline,
     queuedSales,
-    offlineTerminals,
     offlineTerminalCount,
     localQueuedCount,
     queuedCount: queuedOfflineCount,
@@ -1842,21 +1841,6 @@ export default function ReportsPage() {
           }
         />
       </div>
-
-      <ShiftSyncVisibilityPanel
-        mode={isSuperAdmin ? 'admin' : 'cashier'}
-        organizationId={organization?.organizationId}
-        isOnline={isOnline}
-        queuedSales={queuedSales}
-        offlineTerminals={offlineTerminals}
-        cashSessions={cashSessions}
-        branches={authorizedBranches.length > 0 ? authorizedBranches : branches}
-        activeBranchId={activeBranchId}
-        currencySymbol={currency}
-        syncing={syncingOfflineQueue}
-        onSyncNow={() => void handleManualSyncQueue()}
-        className="no-print"
-      />
 
       {/* Unified Tabs & Cross-Application Filter Control Panel */}
       <div className="no-print api-glass-card overflow-hidden">

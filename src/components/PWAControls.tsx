@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Download, RefreshCw, Wifi, WifiOff } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { useEntitlements } from '../contexts/EntitlementContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 
@@ -39,50 +38,19 @@ export function OfflineSyncBanner({
 }: {
   syncing?: boolean;
 }) {
-  const { userProfile, organization, isSuperAdmin, hasPermission } = useAuth();
-  const { isPlatformAdmin } = useEntitlements();
+  const { userProfile, organization } = useAuth();
   const orgId = organization?.organizationId || userProfile?.organizationId || '';
-  const canViewOrgOfflineTerminals =
-    Boolean(orgId) &&
-    (isSuperAdmin ||
-      isPlatformAdmin ||
-      hasPermission('cashSessions.approve') ||
-      hasPermission('sales.approve') ||
-      hasPermission('reports.view'));
   const {
     isOnline,
     queuedCount,
-    offlineTerminals,
-    offlineTerminalCount,
-    shiftGroups,
-    branchGroups,
   } = useOfflineQueueState(orgId || undefined, {
     includeAllOrgs: false,
-    includeRemoteTerminals: canViewOrgOfflineTerminals,
+    includeRemoteTerminals: false,
   });
 
-  if (isOnline && queuedCount === 0 && offlineTerminalCount === 0) return null;
+  if (isOnline && queuedCount === 0) return null;
 
-  const offlineOnlyTerminals = offlineTerminals.filter((t) => !t.isOnline);
-  const offlineBranchSummary =
-    offlineOnlyTerminals.length > 0
-      ? ` (${Array.from(
-          new Set(
-            offlineOnlyTerminals.map(
-              (t) => `${t.branchName || t.branchCode || t.branchId} · ${t.userName || 'Cashier'}`
-            )
-          )
-        )
-          .slice(0, 3)
-          .join(', ')}${offlineOnlyTerminals.length > 3 ? ` +${offlineOnlyTerminals.length - 3} more` : ''})`
-      : '';
-
-  const shiftContextNote =
-    shiftGroups.length > 0
-      ? ` (${shiftGroups.length} cashier shift${shiftGroups.length === 1 ? '' : 's'} across ${Math.max(1, branchGroups.length)} branch${branchGroups.length === 1 ? '' : 'es'} waiting to sync)`
-      : offlineBranchSummary;
-
-  const showOfflineVisual = !isOnline || offlineTerminalCount > 0;
+  const showOfflineVisual = !isOnline;
 
   return (
     <div
@@ -102,11 +70,7 @@ export function OfflineSyncBanner({
         )}
         {!isOnline ? (
           <span>
-            Offline Mode Active — Live shift visibility is paused{shiftContextNote}. Checkouts queue safely and sync once internet returns.
-          </span>
-        ) : offlineTerminalCount > 0 ? (
-          <span>
-            {offlineTerminalCount} Cashier Terminal{offlineTerminalCount === 1 ? '' : 's'} Offline — Live shift visibility is paused{shiftContextNote} and waiting for sync.
+            Offline Mode Active — Checkouts queue safely and sync once internet returns.
           </span>
         ) : syncing ? (
           <span>
@@ -115,19 +79,14 @@ export function OfflineSyncBanner({
           </span>
         ) : (
           <span>
-            {queuedCount} offline POS transaction{queuedCount === 1 ? '' : 's'}{' '}
-            queued{shiftContextNote} — live shift totals update once sync completes.
+            {queuedCount} offline POS transaction{queuedCount === 1 ? '' : 's'} queued and waiting to sync.
           </span>
         )}
       </div>
 
       <div className="flex items-center gap-2 tabular-nums">
         <span className="font-mono font-semibold">
-          {!isOnline
-            ? `Offline · ${queuedCount} queued`
-            : offlineTerminalCount > 0
-              ? `${offlineTerminalCount} offline · ${queuedCount} queued`
-              : `${queuedCount} queued`}
+          {!isOnline ? `Offline · ${queuedCount} queued` : `${queuedCount} queued`}
         </span>
       </div>
     </div>

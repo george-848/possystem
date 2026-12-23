@@ -21,16 +21,12 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import {
-  OfflineConnectivityBadge,
-  ShiftSyncVisibilityPanel,
-} from '../components/OfflineStatusIndicator';
+import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
 import { KpiCard, PageHeader } from '../components/ui/EnterprisePrimitives';
 import { PageSkeleton } from '../components/PageSkeleton';
 import PlatformMaintenancePanel from '../components/PlatformMaintenancePanel';
 import PlatformTenantFeaturesPanel from '../components/PlatformTenantFeaturesPanel';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
@@ -93,18 +89,14 @@ export default function PlatformAdminPage() {
   const {
     firebaseUser,
     organization,
-    branches,
-    activeBranchId,
     systemSettings,
   } = useAuth();
-  const { cashSessions } = useData();
   const { isPlatformAdmin } = useEntitlements();
   const { notify } = useToast();
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
   const {
     isOnline,
     queuedSales,
-    offlineTerminals,
     offlineTerminalCount,
     localQueuedCount,
     queuedCount: queuedOfflineCount,
@@ -612,21 +604,6 @@ export default function PlatformAdminPage() {
             </button>
           </div>
         }
-      />
-
-      <ShiftSyncVisibilityPanel
-        mode="admin"
-        organizationId={isPlatformAdmin ? undefined : organization?.organizationId}
-        allowCrossTenant={isPlatformAdmin}
-        isOnline={isOnline}
-        queuedSales={queuedSales}
-        offlineTerminals={offlineTerminals}
-        cashSessions={isPlatformAdmin ? [] : cashSessions}
-        branches={branches}
-        activeBranchId={activeBranchId}
-        currencySymbol={organization?.currencySymbol || 'GH₵'}
-        syncing={syncingOfflineQueue}
-        onSyncNow={() => void handleManualSyncQueue()}
       />
 
       {/* KPI Strip */}

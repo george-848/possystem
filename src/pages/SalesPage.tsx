@@ -1,7 +1,7 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Banknote, CheckCircle2, Printer, ReceiptText, Search, TrendingUp, X } from 'lucide-react';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
-import { OfflineConnectivityBadge, ShiftSyncVisibilityPanel } from '../components/OfflineStatusIndicator';
+import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
 import { ReceiptModal } from '../components/ReceiptModal';
 import {
   EmptyState,
@@ -96,7 +96,6 @@ export function SalesPage() {
   const {
     isOnline,
     queuedSales,
-    offlineTerminals,
     offlineTerminalCount,
     localQueuedCount,
     queuedCount: queuedOfflineCount,
@@ -307,21 +306,6 @@ export function SalesPage() {
             </StatusBadge>
           </div>
         }
-      />
-
-      <ShiftSyncVisibilityPanel
-        mode={canViewOrgOffline ? 'admin' : 'cashier'}
-        organizationId={organization?.organizationId}
-        isOnline={isOnline}
-        queuedSales={queuedSales}
-        offlineTerminals={offlineTerminals}
-        cashSessions={cashSessions}
-        branches={branches}
-        activeBranchId={activeBranchId}
-        currencySymbol={sym}
-        currentUserId={userProfile?.uid}
-        syncing={syncingOfflineQueue}
-        onSyncNow={() => void handleManualSyncQueue()}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">

@@ -18,10 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { CashClosingReportModal, type ShiftReportViewMode } from '../components/CashClosingReportModal';
-import {
-  OfflineConnectivityBadge,
-  ShiftSyncVisibilityPanel,
-} from '../components/OfflineStatusIndicator';
+import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
 import {
   EmptyState,
   KpiCard,
@@ -620,29 +617,6 @@ export function CashRegisterPage() {
             )}
           </div>
         }
-      />
-
-      <ShiftSyncVisibilityPanel
-        mode={isOwnerOrSuperAdmin ? 'admin' : 'cashier'}
-        organizationId={organization?.organizationId}
-        isOnline={isOnline}
-        queuedSales={queuedSales}
-        offlineTerminals={offlineTerminals}
-        cashSessions={isOwnerOrSuperAdmin ? cashSessions : branchSessions}
-        branches={
-          authorizedBranches.length > 0
-            ? authorizedBranches
-            : branches.length > 0
-              ? branches
-              : activeBranch
-                ? [activeBranch]
-                : []
-        }
-        activeBranchId={activeBranchId}
-        currencySymbol={sym}
-        currentUserId={userProfile?.uid}
-        syncing={syncingOfflineQueue}
-        onSyncNow={() => void handleManualSyncQueue()}
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">

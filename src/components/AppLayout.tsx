@@ -826,17 +826,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           );
         })}
 
-        {/* Honest Offline Queue Indicator (only shown when offline, terminal offline, or queued items exist) */}
-        {!collapsed && (!isOnline || queuedOfflineCount > 0 || offlineTerminalCount > 0) && (
+        {/* Offline Queue Indicator (only shown when this device is offline or has queued items) */}
+        {!collapsed && (!isOnline || queuedOfflineCount > 0) && (
           <div className="rounded-xl border border-amber-400/35 bg-gradient-to-br from-amber-500/15 to-[#162844]/90 p-3 text-xs space-y-1.5 shadow-sm">
             <div className="flex items-center gap-2 font-semibold text-amber-300">
               <WifiOff className="w-3.5 h-3.5 shrink-0" />
               <span>
-                {!isOnline
-                  ? 'Offline Mode Active'
-                  : offlineTerminalCount > 0
-                    ? `${offlineTerminalCount} Shift Terminal Offline`
-                    : 'Pending Offline Sync'}
+                {!isOnline ? 'Offline Mode Active' : 'Pending Offline Sync'}
               </span>
             </div>
             <p className="text-[11px] text-slate-200/85 tabular-nums">
