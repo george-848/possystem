@@ -2,7 +2,6 @@ import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Banknote,
-  CalendarClock,
   CheckCircle2,
   ClipboardList,
   Clock,
@@ -12,12 +11,15 @@ import {
   Printer,
   RotateCcw,
   Search,
-  Trash2,
   Wallet,
-  X,
   XCircle,
 } from 'lucide-react';
 import { PrintOptionsModal } from '../components/PrintOptionsModal';
+import { PurchaseCreateModal } from '../components/purchases/PurchaseCreateModal';
+import { PurchaseDetailModal } from '../components/purchases/PurchaseDetailModal';
+import { PurchaseReceiveModal } from '../components/purchases/PurchaseReceiveModal';
+import { PurchaseReturnModal } from '../components/purchases/PurchaseReturnModal';
+import { PurchasePaymentModal } from '../components/purchases/PurchasePaymentModal';
 import {
   EmptyState,
   KpiCard,
@@ -1106,878 +1108,95 @@ export default function PurchasesPage() {
         />
       </div>
 
-      {/* Create PO Modal */}
-      {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
-            <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
-              <span className="api-medallion w-8 h-8 shrink-0">
-                <ClipboardList className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-              </span>
-              <h3 className="text-base font-bold text-[#172033] dark:text-white">Create Purchase Order</h3>
-            </div>
+      <PurchaseCreateModal
+        open={createOpen}
+        currency={currency}
+        poBranchId={poBranchId}
+        setPoBranchId={setPoBranchId}
+        poLocationId={poLocationId}
+        setPoLocationId={setPoLocationId}
+        authorizedBranches={authorizedBranches}
+        inventoryLocations={inventoryLocations}
+        products={products}
+        activeProducts={activeProducts}
+        productById={productById}
+        activeSuppliers={activeSuppliers}
+        supplierId={supplierId}
+        setSupplierId={setSupplierId}
+        canManageSuppliers={canManageSuppliers}
+        showQuickSupplier={showQuickSupplier}
+        setShowQuickSupplier={setShowQuickSupplier}
+        quickSupplierName={quickSupplierName}
+        setQuickSupplierName={setQuickSupplierName}
+        quickSupplierPhone={quickSupplierPhone}
+        setQuickSupplierPhone={setQuickSupplierPhone}
+        savingSupplier={savingSupplier}
+        onQuickCreateSupplier={() => void handleQuickCreateSupplier()}
+        invoiceNumber={invoiceNumber}
+        setInvoiceNumber={setInvoiceNumber}
+        paymentTermsDays={paymentTermsDays}
+        setPaymentTermsDays={setPaymentTermsDays}
+        poDueDate={poDueDate}
+        setPoDueDate={setPoDueDate}
+        lines={lines}
+        setLines={setLines}
+        draftSummary={draftSummary}
+        submitting={submitting}
+        resolveDefaultReceiveLocationId={resolveDefaultReceiveLocationId}
+        checkProductForLocation={checkProductForLocation}
+        addDraftLine={addDraftLine}
+        updateLineProduct={updateLineProduct}
+        updateLineUnit={updateLineUnit}
+        onClose={() => setCreateOpen(false)}
+        onSubmit={(submitNow) => void handleCreatePo(submitNow)}
+      />
 
-            <div className="space-y-3 mb-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                    Receiving Branch *
-                  </label>
-                  <select
-                    value={poBranchId}
-                    onChange={(e) => {
-                      const nextBranch = e.target.value;
-                      setPoBranchId(nextBranch);
-                      setPoLocationId(resolveDefaultReceiveLocationId(nextBranch));
-                      const allowedIds = new Set(
-                        products
-                          .filter((p) => isProductAvailableAtBranch(p, nextBranch) && normalizeProduct(p).canPurchase)
-                          .map((p) => p.productId)
-                      );
-                      setLines((prev) => prev.filter((l) => allowedIds.has(l.productId)));
-                    }}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  >
-                    {authorizedBranches.map((b) => (
-                      <option key={b.branchId} value={b.branchId}>
-                        {b.branchCode} — {b.branchName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                    Receiving Warehouse / Location *
-                  </label>
-                  <select
-                    value={poLocationId}
-                    onChange={(e) => setPoLocationId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  >
-                    {inventoryLocations.filter(
-                      (l) => l.branchId === poBranchId && l.status === 'active'
-                    ).length === 0 ? (
-                      <option value="">Default Branch Location</option>
-                    ) : (
-                      inventoryLocations
-                        .filter((l) => l.branchId === poBranchId && l.status === 'active')
-                        .map((loc) => (
-                          <option key={loc.locationId} value={loc.locationId}>
-                            {loc.code} — {loc.name}
-                            {loc.isDefault ? ' (Default)' : ''}
-                          </option>
-                        ))
-                    )}
-                  </select>
-                </div>
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">
-                      Supplier *
-                    </label>
-                    {canManageSuppliers && (
-                      <button
-                        type="button"
-                        onClick={() => setShowQuickSupplier((v) => !v)}
-                        className="text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer"
-                      >
-                        {showQuickSupplier ? 'Use Existing' : '+ Quick Add'}
-                      </button>
-                    )}
-                  </div>
-                  {activeSuppliers.length === 0 && !showQuickSupplier ? (
-                    <div className="px-3 py-2 text-xs bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl text-amber-800 dark:text-amber-300">
-                      No active suppliers yet.{' '}
-                      <Link to="/suppliers" className="font-semibold underline">
-                        Add Supplier
-                      </Link>
-                    </div>
-                  ) : (
-                    <select
-                      value={supplierId}
-                      onChange={(e) => setSupplierId(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                    >
-                      <option value="">Select supplier...</option>
-                      {activeSuppliers.map((s) => (
-                        <option key={s.supplierId} value={s.supplierId}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                    Supplier Invoice #
-                  </label>
-                  <input
-                    type="text"
-                    value={invoiceNumber}
-                    onChange={(e) => setInvoiceNumber(e.target.value)}
-                    placeholder="Optional reference"
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                    Payment Terms
-                  </label>
-                  <select
-                    value={paymentTermsDays}
-                    onChange={(e) => {
-                      const days = Number(e.target.value);
-                      setPaymentTermsDays(days);
-                      setPoDueDate(addDaysToKey(getDateKey(), days));
-                    }}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  >
-                    <option value={0}>Immediate (Due on Receipt)</option>
-                    <option value={7}>Net 7 Days</option>
-                    <option value={14}>Net 14 Days</option>
-                    <option value={30}>Net 30 Days</option>
-                    <option value={45}>Net 45 Days</option>
-                    <option value={60}>Net 60 Days</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                    Payment Due Date
-                  </label>
-                  <input
-                    type="date"
-                    value={poDueDate}
-                    onChange={(e) => setPoDueDate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-              </div>
-            </div>
+      <PurchaseDetailModal
+        detailPo={detailPo}
+        detailItems={detailItems}
+        loadingItems={loadingItems}
+        currency={currency}
+        branchMap={branchMap}
+        canCreate={canCreate}
+        canApprove={canApprove}
+        submitting={submitting}
+        statusTone={statusTone}
+        onOpenReturn={openPurchaseReturnModal}
+        onPrintPo={() => setPrintPoOpen(true)}
+        onOpenReceive={(po) => void openReceiveModal(po)}
+        onClose={() => setDetailPo(null)}
+      />
 
-            {showQuickSupplier && canManageSuppliers && (
-              <div className="mb-4 p-3 rounded-xl bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/50 flex flex-col sm:flex-row items-end gap-2">
-                <div className="flex-1 w-full">
-                  <label className="block text-[11px] font-semibold text-emerald-900 dark:text-emerald-300 mb-1">
-                    New Supplier Name *
-                  </label>
-                  <input
-                    type="text"
-                    value={quickSupplierName}
-                    onChange={(e) => setQuickSupplierName(e.target.value)}
-                    placeholder="e.g. Accra Wholesale Ltd."
-                    className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 border border-[#E2E8F0] dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <div className="sm:w-44 w-full">
-                  <label className="block text-[11px] font-semibold text-emerald-900 dark:text-emerald-300 mb-1">
-                    Phone (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={quickSupplierPhone}
-                    onChange={(e) => setQuickSupplierPhone(e.target.value)}
-                    placeholder="+233..."
-                    className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 border border-[#E2E8F0] dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <button
-                  type="button"
-                  disabled={savingSupplier}
-                  onClick={() => void handleQuickCreateSupplier()}
-                  className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold whitespace-nowrap disabled:opacity-50 cursor-pointer"
-                >
-                  {savingSupplier ? 'Saving...' : 'Save Supplier'}
-                </button>
-              </div>
-            )}
+      <PurchaseReceiveModal
+        receiveModalPo={receiveModalPo}
+        loadingReceiveItems={loadingReceiveItems}
+        receiveLines={receiveLines}
+        setReceiveLines={setReceiveLines}
+        receiveLocationId={receiveLocationId}
+        setReceiveLocationId={setReceiveLocationId}
+        inventoryLocations={inventoryLocations}
+        currency={currency}
+        landedCostStr={landedCostStr}
+        setLandedCostStr={setLandedCostStr}
+        submitting={submitting}
+        checkProductForLocation={checkProductForLocation}
+        onClose={() => setReceiveModalPo(null)}
+        onSubmit={(e) => void handleConfirmReceiveLines(e)}
+      />
 
-            <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl overflow-hidden mb-4">
-              <div className="api-glass-header-strip px-3.5 py-2.5 flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Order Line Items</span>
-                <button
-                  type="button"
-                  disabled={activeProducts.length === 0}
-                  onClick={addDraftLine}
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline disabled:opacity-40 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add Line
-                </button>
-              </div>
-              {activeProducts.length === 0 ? (
-                <div className="p-5 text-center text-xs text-slate-600 dark:text-slate-300">
-                  No purchasable items in catalog yet.{' '}
-                  <Link to="/products" className="font-semibold text-[#2563EB] dark:text-blue-400 underline">
-                    Add a purchasable item first
-                  </Link>{' '}
-                  to populate purchase order lines.
-                </div>
-              ) : (
-                <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
-                  {lines.map((line, idx) => {
-                    const lineProd = productById.get(line.productId);
-                    const purchaseUnits = lineProd ? getPurchaseUnitsForProduct(lineProd) : [];
-                    const unitOptions =
-                      purchaseUnits.length > 0
-                        ? purchaseUnits
-                        : lineProd
-                          ? normalizeProduct(lineProd).units
-                          : [];
-                    const baseTotal =
-                      line.quantity > 0
-                        ? convertToBaseQty(line.quantity, line.conversionFactor, line.allowDecimalQty)
-                        : 0;
-                    const lineLocCheck = poLocationId
-                      ? checkProductForLocation({
-                          branchId: poBranchId,
-                          locationId: poLocationId,
-                          productId: line.productId,
-                          productName: line.productName,
-                        })
-                      : null;
-                    return (
-                      <div key={idx} className="p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                        <div className="sm:col-span-3">
-                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
-                            Item
-                          </label>
-                          <select
-                            value={line.productId}
-                            onChange={(e) => updateLineProduct(idx, e.target.value)}
-                            className={`w-full px-2.5 py-1.5 text-sm border rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] ${
-                              lineLocCheck && !lineLocCheck.allowed
-                                ? 'border-rose-500 dark:border-rose-500'
-                                : 'border-[#E2E8F0] dark:border-slate-700'
-                            }`}
-                          >
-                            {activeProducts.map((p) => {
-                              const optCheck = poLocationId
-                                ? checkProductForLocation({
-                                    branchId: poBranchId,
-                                    locationId: poLocationId,
-                                    productId: p.productId,
-                                    productName: p.name,
-                                  })
-                                : null;
-                              const tag =
-                                optCheck?.outcome === 'conflict_other_location'
-                                  ? ` — @ ${optCheck.existingLocationNames.join(', ')}`
-                                  : optCheck?.outcome === 'existing_same_location'
-                                    ? ' — In this location'
-                                    : '';
-                              return (
-                                <option key={p.productId} value={p.productId}>
-                                  {p.name} ({p.sku}){tag}
-                                </option>
-                              );
-                            })}
-                          </select>
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
-                            Purchase Unit
-                          </label>
-                          <select
-                            value={line.unitCode}
-                            onChange={(e) => updateLineUnit(idx, e.target.value)}
-                            className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                          >
-                            {unitOptions.map((u) => (
-                              <option key={u.unitCode} value={u.unitCode}>
-                                {u.unitCode} (×{u.conversionFactor})
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
-                            Qty ({line.unitCode})
-                          </label>
-                          <input
-                            type="number"
-                            min={line.allowDecimalQty ? '0.01' : '1'}
-                            step={line.allowDecimalQty ? '0.01' : '1'}
-                            value={line.quantity || ''}
-                            onChange={(e) => {
-                              const parsed = Number.parseFloat(e.target.value);
-                              setLines((prev) =>
-                                prev.map((l, i) =>
-                                  i === idx
-                                    ? {
-                                        ...l,
-                                        quantity: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
-                                      }
-                                    : l
-                                )
-                              );
-                            }}
-                            className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                          />
-                        </div>
-                        <div className="sm:col-span-2">
-                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
-                            Cost / {line.unitCode}
-                          </label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={line.unitCostStr}
-                            onChange={(e) =>
-                              setLines((prev) =>
-                                prev.map((l, i) =>
-                                  i === idx ? { ...l, unitCostStr: e.target.value } : l
-                                )
-                              )
-                            }
-                            className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                          />
-                        </div>
-                        <div className="sm:col-span-1">
-                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
-                            Disc.
-                          </label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={line.discountStr}
-                            onChange={(e) =>
-                              setLines((prev) =>
-                                prev.map((l, i) =>
-                                  i === idx ? { ...l, discountStr: e.target.value } : l
-                                )
-                              )
-                            }
-                            className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                          />
-                        </div>
-                        <div className="sm:col-span-1">
-                          <label className="block text-[11px] font-medium text-slate-600 dark:text-slate-300 mb-1">
-                            Tax
-                          </label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            min="0"
-                            value={line.taxStr}
-                            onChange={(e) =>
-                              setLines((prev) =>
-                                prev.map((l, i) => (i === idx ? { ...l, taxStr: e.target.value } : l))
-                              )
-                            }
-                            className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                          />
-                        </div>
-                        <div className="sm:col-span-1 flex justify-end">
-                          <button
-                            type="button"
-                            onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
-                            className="p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-xl cursor-pointer"
-                            aria-label="Remove line"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                        <div className="sm:col-span-12 space-y-1">
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
-                            Base receipt: <strong className="text-[#172033] dark:text-slate-200">{baseTotal} {line.baseUnit}</strong>
-                            {line.conversionFactor !== 1 && ` (${line.quantity} ${line.unitCode} × ${line.conversionFactor})`}
-                            {lineLocCheck?.outcome === 'existing_same_location' && (
-                              <span className="ml-2 text-emerald-700 dark:text-emerald-400 font-sans font-medium">
-                                · Will add quantity to existing stock in this location
-                              </span>
-                            )}
-                            {lineLocCheck?.outcome === 'new_to_locations' && poLocationId && (
-                              <span className="ml-2 text-[#2563EB] dark:text-blue-400 font-sans font-medium">
-                                · New to this location (will be added on receipt)
-                              </span>
-                            )}
-                          </div>
-                          {lineLocCheck && !lineLocCheck.allowed && (
-                            <p className="text-[11px] font-medium text-rose-700 dark:text-rose-300 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 rounded-lg px-2.5 py-1">
-                              {lineLocCheck.message}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 mb-5">
-              <div className="flex flex-wrap gap-4 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
-                <span>Subtotal: {formatMoney(draftSummary.subtotal, currency)}</span>
-                <span>Discount: -{formatMoney(draftSummary.discount, currency)}</span>
-                <span>Tax: {formatMoney(draftSummary.tax, currency)}</span>
-              </div>
-              <div className="text-sm font-bold text-[#172033] dark:text-white font-mono tabular-nums">
-                Total: {formatMoney(draftSummary.total, currency)}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleCreatePo(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-white disabled:opacity-50 cursor-pointer"
-              >
-                Save Draft
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleCreatePo(true)}
-                className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                {submitting ? 'Submitting...' : 'Submit for Approval'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* PO Detail Modal */}
-      {detailPo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
-            <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
-              <div>
-                <h3 className="text-base font-bold text-[#172033] dark:text-white font-mono">
-                  {detailPo.purchaseNumber}
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                  {detailPo.supplierName} · {branchMap.get(detailPo.branchId) || detailPo.branchId}
-                </p>
-              </div>
-              <StatusBadge tone={statusTone(detailPo.status)}>
-                {detailPo.status.replace('_', ' ')}
-              </StatusBadge>
-            </div>
-
-            {loadingItems ? (
-              <p className="py-8 text-center text-sm text-slate-600 dark:text-slate-300">Loading order items...</p>
-            ) : (
-              <table className="w-full text-left border-collapse mb-4">
-                <thead>
-                  <tr className="border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                    <th className="py-2">Product</th>
-                    <th className="py-2 text-right">Qty / Unit</th>
-                    <th className="py-2 text-right">Received</th>
-                    <th className="py-2 text-right">Unit Cost</th>
-                    <th className="py-2 text-right">Line Total</th>
-                    {(detailPo.status === 'received' || detailPo.status === 'partially_received') &&
-                      canCreate && <th className="py-2 text-right">Return</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-sm">
-                  {detailItems.map((it) => {
-                    const factor = it.conversionFactor && it.conversionFactor > 0 ? it.conversionFactor : 1;
-                    const baseTotal = it.baseQuantity ?? roundStockQty(it.quantity * factor);
-                    const recQty = roundStockQty(Number(it.receivedQuantity || 0));
-                    return (
-                      <tr key={it.itemId}>
-                        <td className="py-2 font-medium text-[#172033] dark:text-white">{it.productName}</td>
-                        <td className="py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
-                          {it.quantity} {it.unitCode || ''}
-                          {factor !== 1 && (
-                            <span className="block text-[10px] text-slate-500 dark:text-slate-400">
-                              ({baseTotal} base)
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-200">
-                          {recQty} / {it.quantity} {it.unitCode || ''}
-                        </td>
-                        <td className="py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
-                          {formatMoney(it.unitCostMinor, currency)}
-                        </td>
-                        <td className="py-2 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
-                          {formatMoney(it.lineTotalMinor, currency)}
-                        </td>
-                        {(detailPo.status === 'received' || detailPo.status === 'partially_received') &&
-                          canCreate && (
-                            <td className="py-2 text-right">
-                              {recQty > 0 ? (
-                                <button
-                                  type="button"
-                                  onClick={() => openPurchaseReturnModal(detailPo, it)}
-                                  className="api-pill-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 cursor-pointer"
-                                  title="Return items to supplier"
-                                >
-                                  <RotateCcw className="w-3 h-3" />
-                                  Return
-                                </button>
-                              ) : (
-                                <span className="text-[11px] text-slate-400">—</span>
-                              )}
-                            </td>
-                          )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-
-            <div className="border-t border-[#E2E8F0] dark:border-slate-800 pt-3 flex flex-wrap items-center justify-between gap-2 text-sm mb-5">
-              <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-300">
-                <span>
-                  Paid: <strong className="font-mono tabular-nums text-[#172033] dark:text-white">{formatMoney(detailPo.paidMinor, currency)}</strong>
-                </span>
-                {detailPo.dueDate && (
-                  <span className="inline-flex items-center gap-1 text-xs font-mono">
-                    <CalendarClock className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
-                    Due: {detailPo.dueDate}
-                  </span>
-                )}
-              </div>
-              <span className="font-bold text-[#172033] dark:text-white font-mono tabular-nums">
-                Total: {formatMoney(detailPo.totalMinor, currency)}
-              </span>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <button
-                type="button"
-                disabled={loadingItems}
-                onClick={() => setPrintPoOpen(true)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-50 cursor-pointer"
-              >
-                <Printer className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-                Print PO
-              </button>
-              <button
-                type="button"
-                onClick={() => setDetailPo(null)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-              >
-                Close
-              </button>
-              {(detailPo.status === 'approved' || detailPo.status === 'partially_received') &&
-                canApprove && (
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => void openReceiveModal(detailPo)}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                  >
-                    {detailPo.status === 'partially_received'
-                      ? 'Receive Remaining Backorder'
-                      : 'Receive Goods Into Stock'}
-                  </button>
-                )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Line-by-Line Partial Goods Receiving Modal */}
-      {receiveModalPo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <form
-            onSubmit={(e) => void handleConfirmReceiveLines(e)}
-            className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto space-y-4"
-          >
-            <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-[#172033] dark:text-white flex items-center gap-2">
-                  <PackageCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                  Receive Purchase Order Items
-                </h3>
-                <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
-                  {receiveModalPo.purchaseNumber} · {receiveModalPo.supplierName} · Enter partial or full quantities received now.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReceiveModalPo(null)}
-                className="api-pill-btn p-1.5 cursor-pointer"
-                aria-label="Close receiving modal"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {loadingReceiveItems ? (
-              <p className="py-8 text-center text-sm text-slate-600 dark:text-slate-300">
-                Loading purchase order lines...
-              </p>
-            ) : (
-              <>
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="text-slate-600 dark:text-slate-300">
-                    Unreceived items stay on <strong className="text-[#172033] dark:text-white">Backorder (Partially Received)</strong> until delivered.
-                  </span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setReceiveLines((prev) =>
-                          prev.map((r) => ({ ...r, receiveNowStr: String(r.remaining) }))
-                        )
-                      }
-                      className="text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer"
-                    >
-                      Fill All Remaining
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setReceiveLines((prev) => prev.map((r) => ({ ...r, receiveNowStr: '0' })))
-                      }
-                      className="text-xs font-semibold text-slate-500 hover:underline cursor-pointer"
-                    >
-                      Zero All
-                    </button>
-                  </div>
-                </div>
-
-                <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl overflow-hidden">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200">
-                      <tr>
-                        <th className="py-2.5 px-3">Product</th>
-                        <th className="py-2.5 px-3 text-right">Ordered</th>
-                        <th className="py-2.5 px-3 text-right">Already Received</th>
-                        <th className="py-2.5 px-3 text-right">Remaining</th>
-                        <th className="py-2.5 px-3 text-right">Receive Now</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
-                      {receiveLines.map((row, idx) => {
-                        const qtyNow = Math.max(0, Number.parseFloat(row.receiveNowStr) || 0);
-                        const recLocCheck =
-                          receiveLocationId && qtyNow > 0
-                            ? checkProductForLocation({
-                                branchId: receiveModalPo.branchId,
-                                locationId: receiveLocationId,
-                                productId: row.productId,
-                                productName: row.productName,
-                              })
-                            : null;
-                        return (
-                        <tr key={row.itemId}>
-                          <td className="py-2.5 px-3 font-medium text-[#172033] dark:text-white">
-                            {row.productName}
-                            <span className="block text-[10px] font-mono text-slate-500 dark:text-slate-400">
-                              Unit: {row.unitCode}
-                            </span>
-                            {recLocCheck && !recLocCheck.allowed && (
-                              <span className="block mt-1 text-[10px] font-medium text-rose-700 dark:text-rose-300">
-                                {recLocCheck.message}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
-                            {row.ordered}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
-                            {row.alreadyReceived}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-300">
-                            {row.remaining}
-                          </td>
-                          <td className="py-2.5 px-3 text-right">
-                            <input
-                              type="number"
-                              min="0"
-                              max={row.remaining}
-                              step={row.allowDecimal ? '0.01' : '1'}
-                              disabled={row.remaining <= 0}
-                              value={row.receiveNowStr}
-                              onChange={(e) => {
-                                const val = e.target.value;
-                                setReceiveLines((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx ? { ...item, receiveNowStr: val } : item
-                                  )
-                                );
-                              }}
-                              className="w-24 px-2.5 py-1.5 text-right text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:opacity-50 focus:outline-none focus:border-[#2563EB]"
-                            />
-                          </td>
-                        </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                      Receiving Warehouse / Location *
-                    </label>
-                    <select
-                      value={receiveLocationId}
-                      onChange={(e) => setReceiveLocationId(e.target.value)}
-                      className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                    >
-                      {inventoryLocations.filter(
-                        (l) => l.branchId === receiveModalPo.branchId && l.status === 'active'
-                      ).length === 0 ? (
-                        <option value="">Default Branch Location</option>
-                      ) : (
-                        inventoryLocations
-                          .filter(
-                            (l) => l.branchId === receiveModalPo.branchId && l.status === 'active'
-                          )
-                          .map((loc) => (
-                            <option key={loc.locationId} value={loc.locationId}>
-                              {loc.code} — {loc.name}
-                              {loc.isDefault ? ' (Default)' : ''}
-                            </option>
-                          ))
-                      )}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                      Freight / Landed Cost for This Receipt ({currency})
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={landedCostStr}
-                      onChange={(e) => setLandedCostStr(e.target.value)}
-                      className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-                </div>
-              </>
-            )}
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setReceiveModalPo(null)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting || loadingReceiveItems}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                {submitting ? 'Posting Receipt...' : 'Post Receipt Into Stock'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Purchase Return Modal */}
-      {returnTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
-            <h3 className="text-base font-bold text-[#172033] dark:text-white mb-1">
-              Return Stock to Supplier
-            </h3>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mb-4">
-              {returnTarget.po.purchaseNumber} · <strong>{returnTarget.item.productName}</strong>
-            </p>
-            <form onSubmit={(e) => void handleSubmitPurchaseReturn(e)} className="space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                    Return Unit
-                  </label>
-                  <select
-                    value={returnUnitCode}
-                    onChange={(e) => setReturnUnitCode(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  >
-                    {(() => {
-                      const prod = productById.get(returnTarget.item.productId);
-                      const list = prod ? normalizeProduct(prod).units : [];
-                      if (list.length === 0) {
-                        const code = returnTarget.item.unitCode || 'PCS';
-                        return <option value={code}>{code}</option>;
-                      }
-                      return list.map((u) => (
-                        <option key={u.unitCode} value={u.unitCode}>
-                          {u.unitCode} (×{u.conversionFactor})
-                        </option>
-                      ));
-                    })()}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                    Return Quantity *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    required
-                    value={returnQtyStr}
-                    onChange={(e) => setReturnQtyStr(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-              </div>
-              {(() => {
-                const prod = productById.get(returnTarget.item.productId);
-                const norm = prod ? normalizeProduct(prod) : null;
-                const matched = norm?.units.find((u) => u.unitCode === returnUnitCode);
-                const factor = matched?.conversionFactor || returnTarget.item.conversionFactor || 1;
-                const qtyNum = Number(returnQtyStr);
-                if (!Number.isFinite(qtyNum) || qtyNum <= 0) return null;
-                const baseDeduct = convertToBaseQty(qtyNum, factor, true);
-                return (
-                  <p className="text-[11px] font-mono text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/50 rounded-xl px-3 py-2">
-                    Deducts {baseDeduct} {norm?.baseUnit || 'base units'} from branch stock.
-                  </p>
-                );
-              })()}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                  Reason *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={returnReason}
-                  onChange={(e) => setReturnReason(e.target.value)}
-                  placeholder="Damaged on arrival, wrong batch, expired..."
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setReturnTarget(null)}
-                  className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                >
-                  {submitting ? 'Posting...' : 'Confirm Return'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <PurchaseReturnModal
+        returnTarget={returnTarget}
+        productById={productById}
+        returnUnitCode={returnUnitCode}
+        setReturnUnitCode={setReturnUnitCode}
+        returnQtyStr={returnQtyStr}
+        setReturnQtyStr={setReturnQtyStr}
+        returnReason={returnReason}
+        setReturnReason={setReturnReason}
+        submitting={submitting}
+        onClose={() => setReturnTarget(null)}
+        onSubmit={(e) => void handleSubmitPurchaseReturn(e)}
+      />
 
       <PrintOptionsModal
         open={printPoOpen && Boolean(detailPo)}
@@ -2017,52 +1236,15 @@ export default function PurchasesPage() {
         }
       />
 
-      {/* Supplier Payment Modal */}
-      {paymentModalPo && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
-            <h3 className="text-base font-bold text-[#172033] dark:text-white mb-1">Record Supplier Payment</h3>
-            <p className="text-xs text-slate-600 dark:text-slate-300 mb-4">
-              {paymentModalPo.purchaseNumber} · Balance due:{' '}
-              <span className="font-mono font-semibold text-[#172033] dark:text-white">
-                {formatMoney(paymentModalPo.totalMinor - paymentModalPo.paidMinor, currency)}
-              </span>
-            </p>
-            <form onSubmit={(e) => void handleRecordPayment(e)} className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
-                  Payment Amount ({organization?.currency || 'GHS'})
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  required
-                  value={paymentAmountStr}
-                  onChange={(e) => setPaymentAmountStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setPaymentModalPo(null)}
-                  className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer"
-                >
-                  Save Payment
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <PurchasePaymentModal
+        paymentModalPo={paymentModalPo}
+        currency={currency}
+        paymentAmountStr={paymentAmountStr}
+        setPaymentAmountStr={setPaymentAmountStr}
+        submitting={submitting}
+        onClose={() => setPaymentModalPo(null)}
+        onSubmit={(e) => void handleRecordPayment(e)}
+      />
     </div>
   );
 }

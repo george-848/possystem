@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useDeferredValue, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -24,9 +24,12 @@ import {
   Trash2,
   UserCheck,
   Warehouse,
-  X,
 } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
+import { LocationFormModal } from '../components/locations/LocationFormModal';
+import { LocationCustomTypeModal } from '../components/locations/LocationCustomTypeModal';
+import { LocationAccessModal } from '../components/locations/LocationAccessModal';
+import { LocationQuickAdjustModal } from '../components/locations/LocationQuickAdjustModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
@@ -137,6 +140,7 @@ export default function LocationsPage() {
 
   // Overview filters
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
   const [branchFilter, setBranchFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
@@ -181,12 +185,14 @@ export default function LocationsPage() {
   // Location Details state
   const [detailTab, setDetailTab] = useState<'inventory' | 'alerts' | 'transfers' | 'movements'>('inventory');
   const [invSearch, setInvSearch] = useState('');
+  const deferredInvSearch = useDeferredValue(invSearch);
   const [invArchiveFilter, setInvArchiveFilter] = useState<'active' | 'archived' | 'all'>('active');
   const [invHealthFilter, setInvHealthFilter] = useState<'all' | 'healthy' | 'low' | 'out'>('all');
   const [invSort, setInvSort] = useState<'name' | 'qty_desc' | 'qty_asc' | 'value_desc'>('name');
   const [invPage, setInvPage] = useState(1);
 
   const [movSearch, setMovSearch] = useState('');
+  const deferredMovSearch = useDeferredValue(movSearch);
   const [movTypeFilter, setMovTypeFilter] = useState('all');
   const [movDateFrom, setMovDateFrom] = useState('');
   const [movDateTo, setMovDateTo] = useState('');
@@ -293,7 +299,7 @@ export default function LocationsPage() {
   }, [branches, inventoryLocations]);
 
   const filteredSummaries = useMemo(() => {
-    const needle = search.trim().toLowerCase();
+    const needle = deferredSearch.trim().toLowerCase();
     return locationSummaries.filter((s) => {
       if (branchFilter !== 'all' && s.location.branchId !== branchFilter) return false;
       if (typeFilter !== 'all' && s.location.locationType !== typeFilter) return false;
@@ -304,7 +310,7 @@ export default function LocationsPage() {
       }
       return true;
     });
-  }, [locationSummaries, branchFilter, typeFilter, statusFilter, search]);
+  }, [locationSummaries, branchFilter, typeFilter, statusFilter, deferredSearch]);
 
   const paginatedSummaries = useMemo(() => {
     const start = (page - 1) * pageSize;
@@ -401,7 +407,7 @@ export default function LocationsPage() {
   );
 
   const selectedInventoryRows = useMemo(() => {
-    const needle = invSearch.trim().toLowerCase();
+    const needle = deferredInvSearch.trim().toLowerCase();
     const filtered = allSelectedInventoryRows.filter((r) => {
       if (invArchiveFilter !== 'all' && r.itemStatus !== invArchiveFilter) return false;
       if (invArchiveFilter !== 'archived' && invHealthFilter !== 'all' && r.health !== invHealthFilter) {
@@ -421,7 +427,7 @@ export default function LocationsPage() {
       return a.productName.localeCompare(b.productName);
     });
     return filtered;
-  }, [allSelectedInventoryRows, invSearch, invArchiveFilter, invHealthFilter, invSort]);
+  }, [allSelectedInventoryRows, deferredInvSearch, invArchiveFilter, invHealthFilter, invSort]);
 
   const paginatedInvRows = useMemo(() => {
     const start = (invPage - 1) * 15;
@@ -457,7 +463,7 @@ export default function LocationsPage() {
 
   const filteredLocationMovements = useMemo(() => {
     if (!selectedLocation) return [];
-    const needle = movSearch.trim().toLowerCase();
+    const needle = deferredMovSearch.trim().toLowerCase();
     const rows = stockMovements.filter((m) => {
       const belongs =
         m.locationId === selectedLocation.locationId ||
@@ -489,7 +495,7 @@ export default function LocationsPage() {
   }, [
     selectedLocation,
     stockMovements,
-    movSearch,
+    deferredMovSearch,
     movTypeFilter,
     movDateFrom,
     movDateTo,
@@ -1613,89 +1619,19 @@ export default function LocationsPage() {
           </div>
         )}
 
-        {/* Quick Stock Adjust Modal */}
-        {adjustTarget && (
-          <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-            <form
-              onSubmit={handleQuickAdjustSubmit}
-              className="w-full max-w-md api-glass-card p-5 space-y-4"
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                    Adjust Location Stock
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    {adjustTarget.productName} · {selectedLocation.name} (Current: {adjustTarget.currentQty} {adjustTarget.baseUnit})
-                  </p>
-                </div>
-                <button type="button" onClick={() => setAdjustTarget(null)} className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { id: 'add', label: 'Add (+)' },
-                  { id: 'reduce', label: 'Reduce (-)' },
-                  { id: 'set', label: 'Set Exact' },
-                ].map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setAdjustMode(opt.id as typeof adjustMode)}
-                    className={`py-2 rounded-lg text-xs font-semibold border ${
-                      adjustMode === opt.id
-                        ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                        : 'border-[#E2E8F0] dark:border-slate-700'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">
-                  Quantity ({adjustTarget.baseUnit})
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  required
-                  value={adjustQty}
-                  onChange={(e) => setAdjustQty(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1">Reason / Reference</label>
-                <input
-                  type="text"
-                  value={adjustReason}
-                  onChange={(e) => setAdjustReason(e.target.value)}
-                  placeholder="Cycle count reconciliation, damage, restock..."
-                  className="w-full px-3 py-2 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setAdjustTarget(null)}
-                  className="api-pill-btn px-3 py-1.5 text-xs font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="px-4 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold disabled:opacity-50"
-                >
-                  {submitting ? 'Saving...' : 'Save Adjustment'}
-                </button>
-              </div>
-            </form>
-          </div>
-        )}
+        <LocationQuickAdjustModal
+          adjustTarget={adjustTarget}
+          locationName={selectedLocation.name}
+          adjustMode={adjustMode}
+          setAdjustMode={setAdjustMode}
+          adjustQty={adjustQty}
+          setAdjustQty={setAdjustQty}
+          adjustReason={adjustReason}
+          setAdjustReason={setAdjustReason}
+          submitting={submitting}
+          onClose={() => setAdjustTarget(null)}
+          onSubmit={handleQuickAdjustSubmit}
+        />
           </div>
         )
       ) : (
@@ -2004,413 +1940,73 @@ export default function LocationsPage() {
     </div>
   )}
 
-      {/* Create / Edit Location Modal */}
-      {formOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <form
-            onSubmit={handleSaveLocation}
-            className="w-full max-w-xl api-glass-card p-5 space-y-4 my-6"
-          >
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <div>
-                <h2 className="text-base font-bold text-[#172033] dark:text-white">
-                  {editingLocation ? `Edit Location · ${editingLocation.name}` : 'Create Inventory Location'}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Organisation: {organization?.businessName || 'Current Tenant'} (automatically inherited)
-                </p>
-              </div>
-              <button type="button" onClick={() => setFormOpen(false)} className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <LocationFormModal
+        open={formOpen}
+        editingLocation={editingLocation}
+        organization={organization}
+        authorizedBranches={authorizedBranches}
+        branchesById={branchesById}
+        inventoryLocations={inventoryLocations}
+        users={users}
+        usersById={usersById}
+        customTypes={customTypes}
+        formBranchId={formBranchId}
+        setFormBranchId={setFormBranchId}
+        formType={formType}
+        setFormType={setFormType}
+        formCustomType={formCustomType}
+        setFormCustomType={setFormCustomType}
+        formName={formName}
+        setFormName={setFormName}
+        formCode={formCode}
+        setFormCode={setFormCode}
+        formManagerUserId={formManagerUserId}
+        setFormManagerUserId={setFormManagerUserId}
+        setFormManagerName={setFormManagerName}
+        formStatus={formStatus}
+        setFormStatus={setFormStatus}
+        formAddress={formAddress}
+        setFormAddress={setFormAddress}
+        formDescription={formDescription}
+        setFormDescription={setFormDescription}
+        formIsDefault={formIsDefault}
+        setFormIsDefault={setFormIsDefault}
+        formIsSellable={formIsSellable}
+        setFormIsSellable={setFormIsSellable}
+        formAllowNegative={formAllowNegative}
+        setFormAllowNegative={setFormAllowNegative}
+        submitting={submitting}
+        onClose={() => setFormOpen(false)}
+        onSubmit={handleSaveLocation}
+      />
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <label className="block font-semibold mb-1">Branch *</label>
-                <select
-                  required
-                  disabled={Boolean(editingLocation)}
-                  value={formBranchId}
-                  onChange={(e) => {
-                    const nextBrId = e.target.value;
-                    setFormBranchId(nextBrId);
-                    if (!editingLocation) {
-                      const br = branchesById.get(nextBrId);
-                      setFormCode(
-                        generateLocationCode(
-                          br?.branchCode || 'BR',
-                          formType,
-                          inventoryLocations.map((l) => l.code)
-                        )
-                      );
-                    }
-                  }}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] disabled:opacity-60"
-                >
-                  {authorizedBranches.map((b) => (
-                    <option key={b.branchId} value={b.branchId}>
-                      {b.branchCode} · {b.branchName}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Location Type *</label>
-                <select
-                  value={formType}
-                  onChange={(e) => {
-                    const nextType = e.target.value as PresetLocationType;
-                    setFormType(nextType);
-                    const meta = PRESET_LOCATION_TYPES.find((t) => t.value === nextType);
-                    if (!editingLocation) {
-                      const br = branchesById.get(formBranchId);
-                      setFormCode(
-                        generateLocationCode(
-                          br?.branchCode || 'BR',
-                          nextType,
-                          inventoryLocations.map((l) => l.code)
-                        )
-                      );
-                      if (meta) setFormIsSellable(meta.defaultSellable);
-                    }
-                  }}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-                >
-                  {PRESET_LOCATION_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+      <LocationCustomTypeModal
+        open={customTypeOpen}
+        customTypes={customTypes}
+        newCustomTypeName={newCustomTypeName}
+        setNewCustomTypeName={setNewCustomTypeName}
+        submitting={submitting}
+        onClose={() => setCustomTypeOpen(false)}
+        onSubmit={handleAddCustomType}
+      />
 
-              {formType === 'other' && (
-                <div className="sm:col-span-2">
-                  <label className="block font-semibold mb-1">Custom Location Type Name *</label>
-                  <input
-                    type="text"
-                    required
-                    list="org-custom-location-types"
-                    value={formCustomType}
-                    onChange={(e) => setFormCustomType(e.target.value)}
-                    placeholder="e.g., Bonded Annex, Pharmacy Vault, Wholesale Depot"
-                    className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-                  />
-                  <datalist id="org-custom-location-types">
-                    {customTypes.map((ct) => (
-                      <option key={ct} value={ct} />
-                    ))}
-                  </datalist>
-                </div>
-              )}
-
-              <div>
-                <label className="block font-semibold mb-1">Location Name *</label>
-                <input
-                  type="text"
-                  required
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  placeholder="e.g., Cold Room A, Main Warehouse"
-                  className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-                />
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Location Code *</label>
-                <input
-                  type="text"
-                  required
-                  value={formCode}
-                  onChange={(e) => setFormCode(e.target.value.toUpperCase())}
-                  placeholder="ACC-WH-01"
-                  className="w-full px-3 py-2 font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-                />
-              </div>
-
-              <div>
-                <label className="block font-semibold mb-1">Location Manager (Optional)</label>
-                <select
-                  value={formManagerUserId}
-                  onChange={(e) => {
-                    const uid = e.target.value;
-                    setFormManagerUserId(uid);
-                    const u = usersById.get(uid);
-                    if (u) setFormManagerName(u.fullName);
-                  }}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-                >
-                  <option value="">-- Select Staff Manager --</option>
-                  {users.map((u) => (
-                    <option key={u.uid} value={u.uid}>
-                      {u.fullName} ({u.email})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Status</label>
-                <select
-                  value={formStatus}
-                  onChange={(e) => setFormStatus(e.target.value as 'active' | 'inactive')}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-                >
-                  <option value="active">Active</option>
-                  <option value="inactive">Inactive</option>
-                </select>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block font-semibold mb-1">Physical Address (Optional)</label>
-                <input
-                  type="text"
-                  value={formAddress}
-                  onChange={(e) => setFormAddress(e.target.value)}
-                  placeholder="Building / aisle / street address"
-                  className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block font-semibold mb-1">Description</label>
-                <textarea
-                  rows={2}
-                  value={formDescription}
-                  onChange={(e) => setFormDescription(e.target.value)}
-                  placeholder="Purpose of this storage area, temperature control, bin structure..."
-                  className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-                />
-              </div>
-
-              <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-                <label className="flex items-center gap-2 p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-800 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formIsDefault}
-                    onChange={(e) => setFormIsDefault(e.target.checked)}
-                  />
-                  <span>Default Branch Location</span>
-                </label>
-                <label className="flex items-center gap-2 p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-800 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formIsSellable}
-                    onChange={(e) => setFormIsSellable(e.target.checked)}
-                  />
-                  <span>POS Sellable</span>
-                </label>
-                <label className="flex items-center gap-2 p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-800 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={formAllowNegative}
-                    onChange={(e) => setFormAllowNegative(e.target.checked)}
-                  />
-                  <span>Allow Negative Stock</span>
-                </label>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setFormOpen(false)}
-                className="api-pill-btn px-3.5 py-2 text-xs font-medium"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold disabled:opacity-50"
-              >
-                {submitting ? 'Saving...' : editingLocation ? 'Update Location' : 'Create Location'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Custom Location Type Modal */}
-      {customTypeOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form onSubmit={handleAddCustomType} className="w-full max-w-md api-glass-card p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                Custom Location Types
-              </h3>
-              <button type="button" onClick={() => setCustomTypeOpen(false)} className="p-1">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            {customTypes.length > 0 && (
-              <div className="flex flex-wrap gap-1.5">
-                {customTypes.map((ct) => (
-                  <StatusBadge key={ct} tone="teal">
-                    {ct}
-                  </StatusBadge>
-                ))}
-              </div>
-            )}
-            <div>
-              <label className="block text-xs font-semibold mb-1">New Custom Location Type</label>
-              <input
-                type="text"
-                required
-                value={newCustomTypeName}
-                onChange={(e) => setNewCustomTypeName(e.target.value)}
-                placeholder="e.g., Refrigerated Bay, Packaging Zone"
-                className="w-full px-3 py-2 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setCustomTypeOpen(false)}
-                className="api-pill-btn px-3 py-1.5 text-xs"
-              >
-                Close
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-4 py-1.5 rounded-lg bg-[#2563EB] text-white text-xs font-semibold"
-              >
-                Add Type
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Location Access & Staff Permissions Modal */}
-      {accessLocation && (
-        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <form
-            onSubmit={handleSaveAccessConfig}
-            className="w-full max-w-2xl api-glass-card p-5 space-y-4 my-6"
-          >
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <div>
-                <h3 className="text-base font-bold text-[#172033] dark:text-white">
-                  Staff & Location Permissions · {accessLocation.name}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  Assign responsible manager, authorized staff, and granular location actions.
-                </p>
-              </div>
-              <button type="button" onClick={() => setAccessLocation(null)} className="p-1">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div>
-                <label className="block font-semibold mb-1">Location Manager</label>
-                <select
-                  value={accessManagerUserId}
-                  onChange={(e) => {
-                    const uid = e.target.value;
-                    setAccessManagerUserId(uid);
-                    const u = usersById.get(uid);
-                    setAccessManagerName(u?.fullName || '');
-                  }}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-                >
-                  <option value="">-- Unassigned --</option>
-                  {users.map((u) => (
-                    <option key={u.uid} value={u.uid}>
-                      {u.fullName} ({u.email})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-semibold mb-1">Manager Display Name</label>
-                <input
-                  type="text"
-                  value={accessManagerName}
-                  onChange={(e) => setAccessManagerName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320]"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-              <p className="text-xs font-semibold text-[#172033] dark:text-white">
-                Assigned Staff & Granular Actions
-              </p>
-              {users.length === 0 ? (
-                <p className="text-xs text-slate-500">No staff users found in this organization.</p>
-              ) : (
-                users.map((u) => {
-                  const isAssigned = accessAssignedUsers.includes(u.uid);
-                  const userActions = accessPermMatrix[u.uid] || [];
-                  return (
-                    <div
-                      key={u.uid}
-                      className="p-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-800 space-y-2 text-xs"
-                    >
-                      <label className="flex items-center justify-between cursor-pointer">
-                        <span className="flex items-center gap-2 font-semibold">
-                          <input
-                            type="checkbox"
-                            checked={isAssigned}
-                            onChange={() => handleToggleUserAssignment(u.uid)}
-                          />
-                          {u.fullName}
-                          <span className="font-normal text-slate-500">({u.email})</span>
-                        </span>
-                        {isAssigned && <StatusBadge tone="success">Assigned</StatusBadge>}
-                      </label>
-                      {isAssigned && (
-                        <div className="flex flex-wrap gap-2 pl-5">
-                          {ALL_LOCATION_ACTIONS.map((item) => {
-                            const checked = userActions.includes(item.action);
-                            return (
-                              <label
-                                key={item.action}
-                                className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] cursor-pointer ${
-                                  checked
-                                    ? 'bg-blue-50 border-blue-300 text-blue-700 dark:bg-blue-950/60 dark:border-blue-700 dark:text-blue-300'
-                                    : 'border-[#E2E8F0] dark:border-slate-700 text-slate-600 dark:text-slate-300'
-                                }`}
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={checked}
-                                  onChange={() => handleToggleUserAction(u.uid, item.action)}
-                                />
-                                {item.label}
-                              </label>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
-              )}
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setAccessLocation(null)}
-                className="api-pill-btn px-3.5 py-2 text-xs"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-4 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold disabled:opacity-50"
-              >
-                {submitting ? 'Saving...' : 'Save Permissions'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <LocationAccessModal
+        accessLocation={accessLocation}
+        users={users}
+        usersById={usersById}
+        accessManagerUserId={accessManagerUserId}
+        setAccessManagerUserId={setAccessManagerUserId}
+        accessManagerName={accessManagerName}
+        setAccessManagerName={setAccessManagerName}
+        accessAssignedUsers={accessAssignedUsers}
+        accessPermMatrix={accessPermMatrix}
+        allLocationActions={ALL_LOCATION_ACTIONS}
+        submitting={submitting}
+        onToggleUserAssignment={handleToggleUserAssignment}
+        onToggleUserAction={handleToggleUserAction}
+        onClose={() => setAccessLocation(null)}
+        onSubmit={handleSaveAccessConfig}
+      />
 
       {/* Activate / Deactivate Confirmation */}
       <ConfirmDialog

@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { CashClosingReportModal, type ShiftReportViewMode } from '../components/CashClosingReportModal';
+import { CashRegisterReopenModal } from '../components/cash-register/CashRegisterReopenModal';
 import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
 import {
   EmptyState,
@@ -1833,85 +1834,18 @@ export function CashRegisterPage() {
       </div>
 
       {/* Reopen Closed Cash Register Modal (Super Admin / Account Owner only) */}
-      {reopenTarget && isOwnerOrSuperAdmin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/70 backdrop-blur-xs p-4">
-          <form
-            onSubmit={(e) => void handleConfirmReopen(e)}
-            className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
-          >
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 text-[#F59E0B] dark:text-amber-400 flex items-center justify-center shrink-0">
-                  <RotateCcw className="w-4 h-4" />
-                </span>
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                  Reopen Closed Cash Register
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setReopenTarget(null);
-                  setReopenReason('');
-                }}
-                className="p-1.5 rounded-lg text-[#64748B] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
-                aria-label="Close reopen modal"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2.5 text-xs text-[#64748B] dark:text-slate-300">
-              <p>
-                Reopen{' '}
-                <strong className="text-[#172033] dark:text-white">
-                  {reopenTarget.cashierName || reopenTarget.cashierId}
-                </strong>
-                &apos;s closed cash shift so missing sales, refunds, cash deposits/withdrawals, or
-                opening float corrections can be recorded before closing again.
-              </p>
-              <div className="p-3 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex justify-between font-mono tabular-nums text-[#172033] dark:text-slate-100">
-                <span>Previous Expected:</span>
-                <span className="font-semibold">{formatMoney(reopenTarget.expectedClosingBalanceMinor, sym)}</span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
-                Reason for Reopening (optional)
-              </label>
-              <input
-                type="text"
-                maxLength={300}
-                value={reopenReason}
-                onChange={(e) => setReopenReason(e.target.value)}
-                placeholder="e.g. Missed cash deposit or correction before final close"
-                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => {
-                  setReopenTarget(null);
-                  setReopenReason('');
-                }}
-                className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busy}
-                className="px-4 py-2 text-xs font-semibold bg-[#F59E0B] hover:bg-amber-600 text-white rounded-lg shadow-xs disabled:opacity-50 transition-colors cursor-pointer"
-              >
-                {busy ? 'Reopening...' : 'Reopen Register'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <CashRegisterReopenModal
+        target={isOwnerOrSuperAdmin ? reopenTarget : null}
+        currencySymbol={sym}
+        reopenReason={reopenReason}
+        busy={busy}
+        onReasonChange={setReopenReason}
+        onClose={() => {
+          setReopenTarget(null);
+          setReopenReason('');
+        }}
+        onSubmit={(e) => void handleConfirmReopen(e)}
+      />
 
       <CashClosingReportModal
         open={Boolean(reportSession)}

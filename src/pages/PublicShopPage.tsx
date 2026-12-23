@@ -1,32 +1,28 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { doc, getDoc } from 'firebase/firestore';
 import {
-  CheckCircle2,
   MapPin,
   MessageCircle,
-  Minus,
-  Package,
-  Plus,
-  Search,
   ShoppingBag,
   ShoppingCart,
   Store,
-  Trash2,
   Truck,
 } from 'lucide-react';
 import { PageSkeleton } from '../components/PageSkeleton';
+import {
+  ShopCartSidebar,
+  type ShopCartEntry,
+} from '../components/storefront/ShopCartSidebar';
+import { ShopOrderConfirmation } from '../components/storefront/ShopOrderConfirmation';
+import { ShopProductGrid } from '../components/storefront/ShopProductGrid';
 import {
   loadStorefrontEnhancements,
   resolveDeliveryZoneFee,
 } from '../lib/extensionsStore';
 import { db } from '../lib/firebase';
 import { formatMoney } from '../lib/money';
-import {
-  buildStorefrontOrderWhatsAppMessage,
-  buildWhatsAppUrl,
-  sanitizeWhatsAppPhone,
-} from '../lib/whatsapp';
+import { buildWhatsAppUrl, sanitizeWhatsAppPhone } from '../lib/whatsapp';
 import { apiRequest, isBackendFallbackError } from '../services/auditService';
 import { submitPublicStorefrontOrder } from '../services/enterpriseService';
 import type {
@@ -49,9 +45,32 @@ interface PublicStorefrontPayload {
   currencySymbol?: string;
 }
 
-interface CartEntry {
-  item: StorefrontCatalogItem;
-  quantity: number;
+interface SavedShopCustomer {
+  name?: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+}
+
+const SHOP_CUSTOMER_STORAGE_KEY = 'skymaxpos_shop_customer_v1';
+
+function readSavedCustomer(): SavedShopCustomer {
+  try {
+    const raw = window.localStorage.getItem(SHOP_CUSTOMER_STORAGE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as SavedShopCustomer;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function saveCustomer(data: SavedShopCustomer): void {
+  try {
+    window.localStorage.setItem(SHOP_CUSTOMER_STORAGE_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage quota or private browsing errors
+  }
 }
 
 function safeHexColor(raw?: string): string {
@@ -70,19 +89,25 @@ export default function PublicShopPage() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
-  const [cart, setCart] = useState<Record<string, CartEntry>>({});
+  const [cart, setCart] = useState<Record<string, ShopCartEntry>>({});
 
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [customerEmail, setCustomerEmail] = useState('');
+  const initialCustomer = useMemo(() => readSavedCustomer(), []);
+  const [customerName, setCustomerName] = useState(initialCustomer.name || '');
+  const [customerPhone, setCustomerPhone] = useState(initialCustomer.phone || '');
+  const [customerEmail, setCustomerEmail] = useState(initialCustomer.email || '');
   const [fulfillmentType, setFulfillmentType] = useState<'pickup' | 'delivery'>('pickup');
   const [selectedZoneId, setSelectedZoneId] = useState('');
   const [promoOrGiftCode, setPromoOrGiftCode] = useState('');
   const [paymentReference, setPaymentReference] = useState('');
-  const [deliveryAddress, setDeliveryAddress] = useState('');
+  const [deliveryAddress, setDeliveryAddress] = useState(initialCustomer.address || '');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<{
+    customerName?: string;
+    customerPhone?: string;
+    deliveryAddress?: string;
+  }>({});
   const [confirmedOrder, setConfirmedOrder] = useState<StorefrontOrder | null>(null);
 
   const enhancements = useMemo(
@@ -211,6 +236,17 @@ export default function PublicShopPage() {
   }, [storefront?.publishedCatalog, searchTerm, selectedCategory]);
 
   const cartItems = useMemo(() => Object.values(cart), [cart]);
+  const totalCartCount = useMemo(
+    () => cartItems.reduce((sum, entry) => sum + entry.quantity, 0),
+    [cartItems]
+  );
+  const cartQuantities = useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const entry of cartItems) {
+      map[entry.item.productId] = entry.quantity;
+    }
+    return map;
+  }, [cartItems]);
 
   const subtotalMinor = useMemo(
     () =>
@@ -232,7 +268,7 @@ export default function PublicShopPage() {
       : 0;
   const totalMinor = subtotalMinor + deliveryFeeMinor;
 
-  const updateCartQty = (item: StorefrontCatalogItem, delta: number) => {
+  const updateCartQty = useCallback((item: StorefrontCatalogItem, delta: number) => {
     setCart((prev) => {
       const existing = prev[item.productId];
       const currentQty = existing ? existing.quantity : 0;
@@ -249,24 +285,34 @@ export default function PublicShopPage() {
         [item.productId]: { item, quantity: nextQty },
       };
     });
-  };
+  }, []);
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!storefront || cartItems.length === 0) return;
+
+    const nextFieldErrors: {
+      customerName?: string;
+      customerPhone?: string;
+      deliveryAddress?: string;
+    } = {};
     if (customerName.trim().length < 2) {
-      setSubmitError('Please enter your full name.');
-      return;
+      nextFieldErrors.customerName = 'Please enter your full name.';
     }
-    if (customerPhone.trim().length < 7) {
-      setSubmitError('Please enter a valid phone / WhatsApp number.');
-      return;
+    const phoneDigits = sanitizeWhatsAppPhone(customerPhone);
+    if (phoneDigits.length < 7) {
+      nextFieldErrors.customerPhone = 'Please enter a valid phone / WhatsApp number.';
     }
     if (fulfillmentType === 'delivery' && !deliveryAddress.trim()) {
-      setSubmitError('Please provide a delivery address.');
+      nextFieldErrors.deliveryAddress = 'Please provide a delivery address.';
+    }
+    if (Object.keys(nextFieldErrors).length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setSubmitError('Please fix the highlighted checkout details.');
       return;
     }
 
+    setFieldErrors({});
     setSubmitting(true);
     setSubmitError(null);
 
@@ -283,7 +329,9 @@ export default function PublicShopPage() {
       fulfillmentType === 'delivery' && activeZone
         ? `Zone: ${activeZone.name} (${activeZone.etaMinutes})`
         : '',
-      promoOrGiftCode.trim() ? `Promo/Gift Card: ${promoOrGiftCode.trim().toUpperCase()}` : '',
+      promoOrGiftCode.trim()
+        ? `Promo/Gift Card: ${promoOrGiftCode.trim().toUpperCase()}`
+        : '',
       paymentReference.trim() ? `Payment Ref: ${paymentReference.trim()}` : '',
       notes.trim(),
     ]
@@ -331,6 +379,13 @@ export default function PublicShopPage() {
         });
       }
 
+      saveCustomer({
+        name: customerName.trim(),
+        phone: customerPhone.trim(),
+        email: customerEmail.trim(),
+        address: deliveryAddress.trim(),
+      });
+
       const placedOrder: StorefrontOrder = {
         orderId: result.orderId,
         orderNumber: result.orderNumber,
@@ -342,7 +397,7 @@ export default function PublicShopPage() {
         fulfillmentType,
         deliveryAddress:
           fulfillmentType === 'delivery' ? deliveryAddress.trim() : undefined,
-        notes: notes.trim() || undefined,
+        notes: extraNotes || undefined,
         items: orderItems,
         subtotalMinor,
         deliveryFeeMinor,
@@ -352,6 +407,9 @@ export default function PublicShopPage() {
 
       setConfirmedOrder(placedOrder);
       setCart({});
+      setPromoOrGiftCode('');
+      setPaymentReference('');
+      setNotes('');
     } catch (err) {
       setSubmitError(
         err instanceof Error ? err.message : 'Unable to submit order. Please try again.'
@@ -394,21 +452,10 @@ export default function PublicShopPage() {
   }
 
   const merchantPhoneDigits = sanitizeWhatsAppPhone(storefront.whatsappOrderPhone);
-  const waConfirmUrl = confirmedOrder
-    ? buildWhatsAppUrl(
-        merchantPhoneDigits,
-        buildStorefrontOrderWhatsAppMessage({
-          storeName: storefront.storeName,
-          currencySymbol: sym,
-          order: confirmedOrder,
-        })
-      )
-    : '#';
 
   return (
-    <div className="min-h-screen bg-[#F4F5F6] dark:bg-[#101214] text-[#0F172A] dark:text-white pb-12">
+    <div className="min-h-screen bg-[#F4F5F6] dark:bg-[#101214] text-[#0F172A] dark:text-white pb-24 lg:pb-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 space-y-4">
-        {/* Crisp Header */}
         <header className="api-glass-header rounded-2xl px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
           <div className="group flex items-center gap-3 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-teal-500 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
@@ -434,7 +481,6 @@ export default function PublicShopPage() {
           </div>
         </header>
 
-        {/* Enterprise Navy Hero Showcase Banner */}
         <section
           className="api-hero-card p-5 sm:p-7"
           style={
@@ -498,408 +544,108 @@ export default function PublicShopPage() {
       </div>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-8 space-y-4">
-          <div className="text-center sm:text-left">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-600 dark:text-slate-400">
-              CHOOSE YOUR ITEMS
-            </p>
-            <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-              Select products below to add them to your order bag
-            </p>
-          </div>
-
-          <div className="api-glass-card p-3 flex flex-col sm:flex-row gap-2.5">
-            <div className="relative flex-1">
-              <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search products by name or SKU..."
-                className="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-            <select
-              value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
-              className="px-4 py-2 text-sm font-medium rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
-            >
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat === 'all' ? 'All Categories' : cat}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {filteredCatalog.length === 0 ? (
-            <div className="api-glass-card p-10 text-center text-sm text-slate-600 dark:text-slate-400">
-              No products match your search criteria.
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredCatalog.map((item) => {
-                const inCart = cart[item.productId]?.quantity || 0;
-                const isTracked = item.trackInventory !== false;
-                const outOfStock = isTracked && item.availableQty <= 0;
-                return (
-                  <div
-                    key={item.productId}
-                    className="api-glass-card corp-card-hover group p-4 flex flex-col justify-between gap-3.5 relative text-center"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span
-                        className={`text-[11px] font-mono font-semibold tabular-nums px-2.5 py-0.5 rounded-full ${
-                          !isTracked
-                            ? 'bg-indigo-100 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
-                            : outOfStock
-                              ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
-                              : 'bg-emerald-100 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300'
-                        }`}
-                      >
-                        {!isTracked ? 'Available' : outOfStock ? 'Out of stock' : `${item.availableQty} in stock`}
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#E2E8F0] dark:bg-slate-800 text-slate-800 dark:text-slate-300">
-                        {item.categoryName || 'Catalog'}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col items-center">
-                      <div className="api-medallion w-14 h-14 mb-2.5 text-[#2563EB] dark:text-blue-400">
-                        <Package className="w-6 h-6" />
-                      </div>
-                      <h2 className="font-bold text-[#172033] dark:text-white text-sm leading-snug">
-                        {item.name}
-                      </h2>
-                      {item.sku && (
-                        <p className="text-[11px] font-mono text-slate-600 dark:text-slate-400 mt-0.5">
-                          SKU: {item.sku}
-                        </p>
-                      )}
-                      <p className="text-base font-extrabold font-mono tabular-nums text-[#2563EB] dark:text-blue-400 mt-2">
-                        {formatMoney(item.sellingPriceMinor, sym)}
-                      </p>
-                    </div>
-
-                    <div className="pt-1 flex items-center justify-center">
-                      {inCart > 0 ? (
-                        <div className="inline-flex items-center gap-2 bg-white dark:bg-[#0F172A] border border-slate-200 dark:border-slate-700 rounded-xl p-1 shadow-xs">
-                          <button
-                            type="button"
-                            onClick={() => updateCartQty(item, -1)}
-                            className="w-7 h-7 rounded-lg inline-flex items-center justify-center hover:bg-[#EFF6FF] dark:hover:bg-slate-800"
-                            aria-label="Decrease quantity"
-                          >
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span className="px-2 text-xs font-mono font-bold tabular-nums">
-                            {inCart}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => updateCartQty(item, 1)}
-                            disabled={isTracked && inCart >= item.availableQty}
-                            className="w-7 h-7 rounded-lg inline-flex items-center justify-center hover:bg-[#EFF6FF] dark:hover:bg-slate-800 disabled:opacity-40"
-                            aria-label="Increase quantity"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={outOfStock}
-                          onClick={() => updateCartQty(item, 1)}
-                          className="api-pill-btn w-full py-2 px-4 text-xs font-semibold text-[#172033] dark:text-white disabled:opacity-40"
-                        >
-                          <span>Add to Bag</span>
-                          <span>→</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+        <ShopProductGrid
+          categories={categories}
+          selectedCategory={selectedCategory}
+          onSelectCategory={setSelectedCategory}
+          searchTerm={searchTerm}
+          onSearchTermChange={setSearchTerm}
+          filteredCatalog={filteredCatalog}
+          cartQuantities={cartQuantities}
+          onUpdateQty={updateCartQty}
+          currencySymbol={sym}
+        />
 
         <aside className="lg:col-span-4 space-y-4">
           {confirmedOrder && (
-            <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl p-5 space-y-3">
-              <div className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                <div>
-                  <h3 className="font-bold text-sm text-emerald-900 dark:text-emerald-200">
-                    Order Placed: {confirmedOrder.orderNumber}
-                  </h3>
-                  <p className="text-xs text-emerald-700 dark:text-emerald-300 mt-0.5">
-                    Thank you, {confirmedOrder.customerName}. Total due:{' '}
-                    <span className="font-mono font-bold">
-                      {formatMoney(confirmedOrder.totalMinor, sym)}
-                    </span>
-                  </p>
-                </div>
-              </div>
-              {merchantPhoneDigits && (
-                <a
-                  href={waConfirmUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  Send Order via WhatsApp
-                </a>
-              )}
-              <button
-                type="button"
-                onClick={() => setConfirmedOrder(null)}
-                className="w-full text-xs font-medium text-emerald-700 dark:text-emerald-300 underline"
-              >
-                Start a New Order
-              </button>
-            </div>
+            <ShopOrderConfirmation
+              order={confirmedOrder}
+              storeName={storefront.storeName}
+              currencySymbol={sym}
+              whatsappOrderPhone={storefront.whatsappOrderPhone}
+              onStartNewOrder={() => setConfirmedOrder(null)}
+            />
           )}
 
-          <div className="api-glass-card p-5 space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="font-bold text-sm flex items-center gap-2 text-[#172033] dark:text-white">
-                <span className="api-medallion w-7 h-7 text-[#2563EB] dark:text-blue-400">
-                  <ShoppingCart className="w-3.5 h-3.5" />
-                </span>
-                Your Bag ({cartItems.reduce((s, c) => s + c.quantity, 0)})
-              </h2>
-              {cartItems.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setCart({})}
-                  className="text-xs font-semibold text-rose-600 hover:underline inline-flex items-center gap-1"
-                >
-                  <Trash2 className="w-3.5 h-3.5" /> Clear
-                </button>
-              )}
-            </div>
-
-            {cartItems.length === 0 ? (
-              <p className="text-xs text-slate-500 dark:text-slate-400 py-6 text-center border border-dashed border-[#E2E8F0] dark:border-slate-700 rounded-2xl">
-                Select products from the catalog to place an order.
-              </p>
-            ) : (
-              <>
-                <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 max-h-60 overflow-y-auto">
-                  {cartItems.map(({ item, quantity }) => (
-                    <div
-                      key={item.productId}
-                      className="py-2.5 flex items-center justify-between gap-2 text-xs"
-                    >
-                      <div className="min-w-0">
-                        <p className="font-semibold truncate text-[#172033] dark:text-white">{item.name}</p>
-                        <p className="text-slate-600 dark:text-slate-400 font-mono tabular-nums">
-                          {quantity} × {formatMoney(item.sellingPriceMinor, sym)}
-                        </p>
-                      </div>
-                      <span className="font-mono font-semibold tabular-nums">
-                        {formatMoney(item.sellingPriceMinor * quantity, sym)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 space-y-1.5 text-xs">
-                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                    <span>Subtotal</span>
-                    <span className="font-mono tabular-nums">
-                      {formatMoney(subtotalMinor, sym)}
-                    </span>
-                  </div>
-                  {fulfillmentType === 'delivery' && (
-                    <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                      <span>Delivery Fee</span>
-                      <span className="font-mono tabular-nums">
-                        {formatMoney(deliveryFeeMinor, sym)}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex justify-between font-bold text-sm pt-1 border-t border-[#E2E8F0] dark:border-slate-800">
-                    <span>Total</span>
-                    <span className="font-mono tabular-nums text-[#2563EB] dark:text-blue-400">
-                      {formatMoney(totalMinor, sym)}
-                    </span>
-                  </div>
-                </div>
-
-                <form onSubmit={handleCheckout} className="space-y-3 pt-2">
-                  <div>
-                    <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">Full Name *</label>
-                    <input
-                      type="text"
-                      required
-                      value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Ama Mensah"
-                      className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
-                      Phone / WhatsApp *
-                    </label>
-                    <input
-                      type="tel"
-                      required
-                      value={customerPhone}
-                      onChange={(e) => setCustomerPhone(e.target.value)}
-                      placeholder="024 000 0000"
-                      className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">Email (optional)</label>
-                    <input
-                      type="email"
-                      value={customerEmail}
-                      onChange={(e) => setCustomerEmail(e.target.value)}
-                      placeholder="customer@example.com"
-                      className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-
-                  {(storefront.pickupEnabled || storefront.deliveryEnabled) && (
-                    <div>
-                      <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
-                        Fulfillment Method
-                      </label>
-                      <div className="grid grid-cols-2 gap-2">
-                        {storefront.pickupEnabled && (
-                          <button
-                            type="button"
-                            onClick={() => setFulfillmentType('pickup')}
-                            className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
-                              fulfillmentType === 'pickup'
-                                ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300'
-                                : 'border-[#E2E8F0] dark:border-slate-700'
-                            }`}
-                          >
-                            Store Pickup
-                          </button>
-                        )}
-                        {storefront.deliveryEnabled && (
-                          <button
-                            type="button"
-                            onClick={() => setFulfillmentType('delivery')}
-                            className={`py-2 px-3 rounded-xl text-xs font-semibold border transition-colors ${
-                              fulfillmentType === 'delivery'
-                                ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300'
-                                : 'border-[#E2E8F0] dark:border-slate-700'
-                            }`}
-                          >
-                            Delivery
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {fulfillmentType === 'delivery' && (
-                    <>
-                      {deliveryZones.length > 0 && (
-                        <div>
-                          <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
-                            Delivery Zone
-                          </label>
-                          <select
-                            value={activeZone?.zoneId || ''}
-                            onChange={(e) => setSelectedZoneId(e.target.value)}
-                            className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
-                          >
-                            {deliveryZones.map((z) => (
-                              <option key={z.zoneId} value={z.zoneId}>
-                                {z.name} — {formatMoney(z.feeMinor, sym)} ({z.etaMinutes})
-                                {z.freeAboveMinor ? ` · Free ≥ ${formatMoney(z.freeAboveMinor, sym)}` : ''}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      )}
-                      <div>
-                        <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
-                          Delivery Address *
-                        </label>
-                        <textarea
-                          rows={2}
-                          required
-                          value={deliveryAddress}
-                          onChange={(e) => setDeliveryAddress(e.target.value)}
-                          placeholder="Digital address / street / landmark..."
-                          className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
-                        />
-                      </div>
-                    </>
-                  )}
-
-                  {(enhancements?.allowPromoCodes !== false || enhancements?.allowGiftCards !== false) && (
-                    <div>
-                      <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
-                        Promo / Gift Card Code (optional)
-                      </label>
-                      <input
-                        type="text"
-                        value={promoOrGiftCode}
-                        onChange={(e) => setPromoOrGiftCode(e.target.value.toUpperCase())}
-                        placeholder="SAVE10 or GC-XXXX"
-                        className="w-full px-3.5 py-2 text-sm font-mono uppercase border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
-                      />
-                    </div>
-                  )}
-
-                  <div>
-                    <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">
-                      MoMo / Paystack Payment Ref {enhancements?.requireOnlinePaymentForDelivery && fulfillmentType === 'delivery' ? '*' : '(optional)'}
-                    </label>
-                    <input
-                      type="text"
-                      required={Boolean(enhancements?.requireOnlinePaymentForDelivery && fulfillmentType === 'delivery')}
-                      value={paymentReference}
-                      onChange={(e) => setPaymentReference(e.target.value)}
-                      placeholder="Transaction or Paystack reference"
-                      className="w-full px-3.5 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold mb-1 text-slate-700 dark:text-slate-200">Order Notes</label>
-                    <input
-                      type="text"
-                      value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
-                      placeholder="Preferred pickup time or delivery instructions"
-                      className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-
-                  {submitError && (
-                    <p className="text-xs text-rose-600 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 rounded-xl p-2.5">
-                      {submitError}
-                    </p>
-                  )}
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="w-full py-2.5 rounded-xl text-sm font-semibold text-white shadow-sm disabled:opacity-50"
-                    style={{ backgroundColor: brandColor }}
-                  >
-                    {submitting
-                      ? 'Submitting Order...'
-                      : `Place Order (${formatMoney(totalMinor, sym)})`}
-                  </button>
-                </form>
-              </>
+          <ShopCartSidebar
+            brandColor={brandColor}
+            currencySymbol={sym}
+            pickupEnabled={storefront.pickupEnabled}
+            deliveryEnabled={storefront.deliveryEnabled}
+            allowPromoCodes={enhancements?.allowPromoCodes !== false}
+            allowGiftCards={enhancements?.allowGiftCards !== false}
+            requireOnlinePaymentForDelivery={Boolean(
+              enhancements?.requireOnlinePaymentForDelivery
             )}
-          </div>
+            deliveryZones={deliveryZones}
+            activeZone={activeZone}
+            onSelectZoneId={setSelectedZoneId}
+            cartItems={cartItems}
+            subtotalMinor={subtotalMinor}
+            deliveryFeeMinor={deliveryFeeMinor}
+            totalMinor={totalMinor}
+            onUpdateQty={updateCartQty}
+            onClearCart={() => setCart({})}
+            customerName={customerName}
+            onCustomerNameChange={(v) => {
+              setCustomerName(v);
+              if (fieldErrors.customerName) {
+                setFieldErrors((prev) => ({ ...prev, customerName: undefined }));
+              }
+            }}
+            customerPhone={customerPhone}
+            onCustomerPhoneChange={(v) => {
+              setCustomerPhone(v);
+              if (fieldErrors.customerPhone) {
+                setFieldErrors((prev) => ({ ...prev, customerPhone: undefined }));
+              }
+            }}
+            customerEmail={customerEmail}
+            onCustomerEmailChange={setCustomerEmail}
+            fulfillmentType={fulfillmentType}
+            onFulfillmentTypeChange={setFulfillmentType}
+            deliveryAddress={deliveryAddress}
+            onDeliveryAddressChange={(v) => {
+              setDeliveryAddress(v);
+              if (fieldErrors.deliveryAddress) {
+                setFieldErrors((prev) => ({ ...prev, deliveryAddress: undefined }));
+              }
+            }}
+            promoOrGiftCode={promoOrGiftCode}
+            onPromoOrGiftCodeChange={setPromoOrGiftCode}
+            paymentReference={paymentReference}
+            onPaymentReferenceChange={setPaymentReference}
+            notes={notes}
+            onNotesChange={setNotes}
+            fieldErrors={fieldErrors}
+            submitError={submitError}
+            submitting={submitting}
+            onSubmit={handleCheckout}
+          />
         </aside>
       </main>
+
+      {/* Sticky mobile checkout bar */}
+      {totalCartCount > 0 && (
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 p-3 bg-white/95 dark:bg-[#0B1320]/95 backdrop-blur border-t border-[#E2E8F0] dark:border-slate-800 shadow-lg">
+          <button
+            type="button"
+            onClick={() => {
+              document
+                .getElementById('shop-checkout-panel')
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }}
+            className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-white text-sm font-bold shadow-sm cursor-pointer"
+            style={{ backgroundColor: brandColor }}
+          >
+            <span className="inline-flex items-center gap-2">
+              <ShoppingCart className="w-4 h-4" />
+              View Bag ({totalCartCount})
+            </span>
+            <span className="font-mono tabular-nums">{formatMoney(totalMinor, sym)}</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }

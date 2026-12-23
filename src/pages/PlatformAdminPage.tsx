@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -19,20 +19,22 @@ import {
   SlidersHorizontal,
   Trash2,
   WifiOff,
-  X,
 } from 'lucide-react';
 import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
 import { KpiCard, PageHeader } from '../components/ui/EnterprisePrimitives';
 import { PageSkeleton } from '../components/PageSkeleton';
 import PlatformMaintenancePanel from '../components/PlatformMaintenancePanel';
 import PlatformTenantFeaturesPanel from '../components/PlatformTenantFeaturesPanel';
+import { PlatformPlansTab } from '../components/platform-admin/PlatformPlansTab';
+import { PlatformOverridesTab } from '../components/platform-admin/PlatformOverridesTab';
+import { PlatformCreateTenantModal } from '../components/platform-admin/PlatformCreateTenantModal';
+import { PlatformManageSubscriptionModal } from '../components/platform-admin/PlatformManageSubscriptionModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import {
-  FEATURE_CATALOG,
   getPlanById,
   resolveSubscriptionLifecycle,
 } from '../lib/entitlements';
@@ -246,9 +248,11 @@ export default function PlatformAdminPage() {
     [overview?.usages]
   );
 
+  const deferredSearchTerm = useDeferredValue(searchTerm);
+
   const filteredTenants = useMemo(() => {
     const list = overview?.tenants || [];
-    const q = searchTerm.trim().toLowerCase();
+    const q = deferredSearchTerm.trim().toLowerCase();
     if (!q) return list;
     return list.filter(
       (t) =>
@@ -256,7 +260,7 @@ export default function PlatformAdminPage() {
         t.ownerEmail.toLowerCase().includes(q) ||
         t.tenantId.toLowerCase().includes(q)
     );
-  }, [overview?.tenants, searchTerm]);
+  }, [overview?.tenants, deferredSearchTerm]);
 
   if (!isPlatformAdmin) {
     return (
@@ -859,298 +863,19 @@ export default function PlatformAdminPage() {
 
       {/* TAB 2: PLANS & FEATURES */}
       {overview && tab === 'plans' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-4 space-y-2.5">
-            {(overview.plans || []).map((p) => {
-              const selected = p.planId === editingPlanId;
-              return (
-                <button
-                  key={p.planId}
-                  type="button"
-                  onClick={() => handleSelectPlanForEdit(p)}
-                  className={`w-full text-left p-4 rounded-2xl border transition-all ${
-                    selected
-                      ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-md'
-                      : 'api-glass-card corp-card-hover text-[#172033] dark:text-slate-100'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm">{p.name}</span>
-                    <span className="text-xs font-mono opacity-85">
-                      {p.isCustomPricing && p.monthlyPriceMinor <= 0
-                        ? 'Custom'
-                        : `${formatMoney(p.monthlyPriceMinor, 'GH₵')}/mo`}
-                    </span>
-                  </div>
-                  <p className={`text-xs mt-0.5 ${selected ? 'text-blue-100' : 'text-slate-600 dark:text-slate-400'}`}>
-                    {p.tagline}
-                  </p>
-                </button>
-              );
-            })}
-          </div>
-
-          {planDraft && (
-            <form
-              onSubmit={handleSavePlanConfig}
-              className="lg:col-span-8 api-glass-card p-5 space-y-4"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-                <div>
-                  <h2 className="text-base font-bold text-[#172033] dark:text-white">
-                    Configure {planDraft.name} Plan
-                  </h2>
-                  <p className="text-xs text-slate-600 dark:text-slate-300">
-                    Changes propagate immediately to the Entitlement Engine and Billing checkout.
-                  </p>
-                </div>
-                <button
-                  type="submit"
-                  disabled={savingPlan}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 whitespace-nowrap"
-                >
-                  {savingPlan && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  Save Plan Configuration
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                    Monthly Price (GH₵)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={monthlyPriceInput}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setMonthlyPriceInput(val);
-                      setPlanDraft({
-                        ...planDraft,
-                        monthlyPriceMinor: toMinorUnits(val),
-                      });
-                    }}
-                    className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                    Annual Price (GH₵)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={annualPriceInput}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setAnnualPriceInput(val);
-                      setPlanDraft({
-                        ...planDraft,
-                        annualPriceMinor: toMinorUnits(val),
-                      });
-                    }}
-                    className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                    Trial Days
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={planDraft.trialDays}
-                    onChange={(e) =>
-                      setPlanDraft({
-                        ...planDraft,
-                        trialDays: Math.max(0, Number.parseInt(e.target.value || '0', 10) || 0),
-                      })
-                    }
-                    className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                    Grace Period Days
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    value={planDraft.gracePeriodDays}
-                    onChange={(e) =>
-                      setPlanDraft({
-                        ...planDraft,
-                        gracePeriodDays: Math.max(
-                          0,
-                          Number.parseInt(e.target.value || '0', 10) || 0
-                        ),
-                      })
-                    }
-                    className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(planDraft.isCustomPricing)}
-                      onChange={(e) =>
-                        setPlanDraft({
-                          ...planDraft,
-                          isCustomPricing: e.target.checked,
-                        })
-                      }
-                      className="rounded border-[#E2E8F0] dark:border-slate-600 bg-white dark:bg-[#0B1320] text-[#2563EB] accent-[#2563EB] focus:ring-[#2563EB]"
-                    />
-                    Custom Quote Pricing (Talk to Sales instead of self-serve Paystack checkout when price is 0)
-                  </label>
-                </div>
-              </div>
-
-              <div>
-                <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2">
-                  Usage Limits (Leave Blank for Unlimited)
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                  <div>
-                    <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Max Branches</label>
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder="Unlimited"
-                      value={formatLimitInput(planDraft.limits.maxBranches)}
-                      onChange={(e) =>
-                        setPlanDraft({
-                          ...planDraft,
-                          limits: {
-                            ...planDraft.limits,
-                            maxBranches: parseNullableLimit(e.target.value),
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Max Terminals</label>
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder="Unlimited"
-                      value={formatLimitInput(planDraft.limits.maxTerminals)}
-                      onChange={(e) =>
-                        setPlanDraft({
-                          ...planDraft,
-                          limits: {
-                            ...planDraft.limits,
-                            maxTerminals: parseNullableLimit(e.target.value),
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Max Staff</label>
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder="Unlimited"
-                      value={formatLimitInput(planDraft.limits.maxStaff)}
-                      onChange={(e) =>
-                        setPlanDraft({
-                          ...planDraft,
-                          limits: {
-                            ...planDraft.limits,
-                            maxStaff: parseNullableLimit(e.target.value),
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Max Products</label>
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder="Unlimited"
-                      value={formatLimitInput(planDraft.limits.maxProducts)}
-                      onChange={(e) =>
-                        setPlanDraft({
-                          ...planDraft,
-                          limits: {
-                            ...planDraft.limits,
-                            maxProducts: parseNullableLimit(e.target.value),
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Fair-Use Cap</label>
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder="Optional"
-                      value={formatLimitInput(planDraft.limits.fairUseProductCap)}
-                      onChange={(e) =>
-                        setPlanDraft({
-                          ...planDraft,
-                          limits: {
-                            ...planDraft.limits,
-                            fairUseProductCap: parseNullableLimit(e.target.value) ?? undefined,
-                          },
-                        })
-                      }
-                      className="w-full px-3 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div>
-                <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2">
-                  Entitled Features
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {FEATURE_CATALOG.map((feat) => {
-                    const checked = Boolean(planDraft.features?.[feat.key]);
-                    return (
-                      <label
-                        key={feat.key}
-                        className="flex items-start gap-2.5 p-2.5 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]/60 hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/60 cursor-pointer transition-colors"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={checked}
-                          onChange={(e) =>
-                            setPlanDraft({
-                              ...planDraft,
-                              features: {
-                                ...planDraft.features,
-                                [feat.key]: e.target.checked,
-                              },
-                            })
-                          }
-                          className="mt-0.5 rounded border-[#E2E8F0] dark:border-slate-600 bg-white dark:bg-[#0B1320] text-[#2563EB] accent-[#2563EB] focus:ring-[#2563EB]"
-                        />
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold text-[#172033] dark:text-slate-100">{feat.label}</div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400">{feat.description}</div>
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            </form>
-          )}
-        </div>
+        <PlatformPlansTab
+          plans={overview.plans || []}
+          editingPlanId={editingPlanId}
+          planDraft={planDraft}
+          monthlyPriceInput={monthlyPriceInput}
+          annualPriceInput={annualPriceInput}
+          savingPlan={savingPlan}
+          onSelectPlan={handleSelectPlanForEdit}
+          onPlanDraftChange={setPlanDraft}
+          onMonthlyPriceInputChange={setMonthlyPriceInput}
+          onAnnualPriceInputChange={setAnnualPriceInput}
+          onSubmit={handleSavePlanConfig}
+        />
       )}
 
       {/* TAB 2B: PER-TENANT FEATURES & MODULES */}
@@ -1165,186 +890,16 @@ export default function PlatformAdminPage() {
 
       {/* TAB 3: FEATURE OVERRIDES */}
       {overview && tab === 'overrides' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <form
-            onSubmit={handleGrantOverride}
-            className="lg:col-span-5 api-glass-card p-5 space-y-3.5 h-fit"
-          >
-            <div>
-              <h2 className="text-base font-bold text-[#172033] dark:text-white">
-                Grant Temporary Feature / Quota Override
-              </h2>
-              <p className="text-xs text-slate-600 dark:text-slate-300">
-                Unlock specific features or raise quotas temporarily for trials, migrations, or
-                onboarding exceptions.
-              </p>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                Target Tenant
-              </label>
-              <select
-                value={overrideForm.tenantId}
-                onChange={(e) => setOverrideForm({ ...overrideForm, tenantId: e.target.value })}
-                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                required
-              >
-                <option value="">Select tenant...</option>
-                {(overview.tenants || []).map((t) => (
-                  <option key={t.tenantId} value={t.tenantId}>
-                    {t.businessName} ({t.currentPlanId})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Feature</label>
-                <select
-                  value={overrideForm.featureKey}
-                  onChange={(e) =>
-                    setOverrideForm({
-                      ...overrideForm,
-                      featureKey: e.target.value as FeatureKey,
-                    })
-                  }
-                  className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                >
-                  {FEATURE_CATALOG.map((f) => (
-                    <option key={f.key} value={f.key}>
-                      {f.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                  Duration (Days)
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  max="365"
-                  value={overrideForm.durationDays}
-                  onChange={(e) =>
-                    setOverrideForm({ ...overrideForm, durationDays: e.target.value })
-                  }
-                  className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">
-                  Override Max Branches
-                </label>
-                <input
-                  type="number"
-                  placeholder="Optional"
-                  value={overrideForm.maxBranches}
-                  onChange={(e) =>
-                    setOverrideForm({ ...overrideForm, maxBranches: e.target.value })
-                  }
-                  className="w-full px-3 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-slate-600 dark:text-slate-400 mb-1">Override Max Staff</label>
-                <input
-                  type="number"
-                  placeholder="Optional"
-                  value={overrideForm.maxStaff}
-                  onChange={(e) => setOverrideForm({ ...overrideForm, maxStaff: e.target.value })}
-                  className="w-full px-3 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 font-mono focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                Audit Reason
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. 14-day pilot for warehouse module"
-                value={overrideForm.reason}
-                onChange={(e) => setOverrideForm({ ...overrideForm, reason: e.target.value })}
-                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={grantingOverride}
-              className="w-full py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-60"
-            >
-              {grantingOverride ? 'Granting...' : 'Grant Temporary Override'}
-            </button>
-          </form>
-
-          <div className="lg:col-span-7 api-glass-card overflow-hidden">
-            <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800">
-              <h2 className="text-sm font-bold text-[#172033] dark:text-white">Active & Historical Overrides</h2>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
-                    <th className="px-4 py-2.5">Tenant & Feature</th>
-                    <th className="px-4 py-2.5">Reason</th>
-                    <th className="px-4 py-2.5">Expires</th>
-                    <th className="px-4 py-2.5 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
-                  {(overview.overrides || []).length === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
-                        No feature overrides configured.
-                      </td>
-                    </tr>
-                  ) : (
-                    (overview.overrides || []).map((ov) => (
-                      <tr key={ov.overrideId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
-                        <td className="px-4 py-2.5">
-                          <div className="font-semibold text-[#172033] dark:text-slate-100">
-                            {tenantNameMap.get(ov.tenantId) || ov.tenantId}
-                          </div>
-                          <div className="text-xs font-mono text-slate-500 dark:text-slate-400">
-                            {ov.featureKey || 'Quota override'} · {ov.status}
-                          </div>
-                        </td>
-                        <td className="px-4 py-2.5 text-xs text-slate-700 dark:text-slate-300">{ov.reason}</td>
-                        <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400">
-                          {ov.expiresAt && new Date(ov.expiresAt).getUTCFullYear() >= 2090
-                            ? 'Permanent'
-                            : formatDateTime(ov.expiresAt)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right">
-                          {ov.status === 'active' ? (
-                            <button
-                              type="button"
-                              onClick={() => void handleRevokeOverride(ov.overrideId)}
-                              className="px-3 py-1 rounded-xl border border-rose-300 dark:border-rose-800/60 text-xs font-semibold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                            >
-                              Revoke
-                            </button>
-                          ) : (
-                            <span className="text-xs text-slate-400 dark:text-slate-500">Revoked</span>
-                          )}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <PlatformOverridesTab
+          tenants={overview.tenants || []}
+          overrides={overview.overrides || []}
+          tenantNameMap={tenantNameMap}
+          overrideForm={overrideForm}
+          grantingOverride={grantingOverride}
+          onOverrideFormChange={setOverrideForm}
+          onGrantOverride={handleGrantOverride}
+          onRevokeOverride={(overrideId) => void handleRevokeOverride(overrideId)}
+        />
       )}
 
       {/* TAB 4: PAYMENTS & EXPIRIES */}
@@ -1592,318 +1147,26 @@ export default function PlatformAdminPage() {
       )}
 
       {/* REGISTER TENANT MODAL */}
-      {showCreateTenant && (
-        <div className="fixed inset-0 z-50 bg-[#0B1320]/72 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleCreateTenant}
-            className="api-glass-card rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-8 h-8 text-[#2563EB] dark:text-blue-400 shrink-0">
-                  <Building2 className="w-4 h-4" />
-                </span>
-                <h2 className="text-base font-bold text-[#172033] dark:text-white">Register Business Tenant</h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowCreateTenant(false)}
-                className="p-1.5 rounded-xl text-slate-500 hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="sm:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                  Business Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={newTenantForm.businessName}
-                  onChange={(e) =>
-                    setNewTenantForm({ ...newTenantForm, businessName: e.target.value })
-                  }
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Owner Email</label>
-                <input
-                  type="email"
-                  required
-                  value={newTenantForm.ownerEmail}
-                  onChange={(e) =>
-                    setNewTenantForm({ ...newTenantForm, ownerEmail: e.target.value })
-                  }
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Owner Name</label>
-                <input
-                  type="text"
-                  value={newTenantForm.ownerName}
-                  onChange={(e) =>
-                    setNewTenantForm({ ...newTenantForm, ownerName: e.target.value })
-                  }
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                  Subscription Plan
-                </label>
-                <select
-                  value={newTenantForm.planId}
-                  onChange={(e) => setNewTenantForm({ ...newTenantForm, planId: e.target.value })}
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                >
-                  {(overview?.plans || []).map((p) => (
-                    <option key={p.planId} value={p.planId}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                  Initial Status
-                </label>
-                <select
-                  value={newTenantForm.status}
-                  onChange={(e) =>
-                    setNewTenantForm({
-                      ...newTenantForm,
-                      status: e.target.value as 'trial' | 'active',
-                    })
-                  }
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                >
-                  <option value="trial">Trial Period</option>
-                  <option value="active">Active Paid</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                  Billing Cycle
-                </label>
-                <select
-                  value={newTenantForm.billingCycle}
-                  onChange={(e) =>
-                    setNewTenantForm({
-                      ...newTenantForm,
-                      billingCycle: e.target.value as BillingCycle,
-                    })
-                  }
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                >
-                  <option value="monthly">Monthly</option>
-                  <option value="annual">Annual</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                  Deployment Mode
-                </label>
-                <select
-                  value={newTenantForm.deploymentMode}
-                  onChange={(e) =>
-                    setNewTenantForm({
-                      ...newTenantForm,
-                      deploymentMode: e.target.value as 'shared' | 'dedicated',
-                    })
-                  }
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                >
-                  <option value="shared">Shared Multi-Tenant SaaS</option>
-                  <option value="dedicated">Dedicated Enterprise GCP</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setShowCreateTenant(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={creatingTenant}
-                className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs disabled:opacity-60 transition-colors"
-              >
-                {creatingTenant ? 'Provisioning...' : 'Create Tenant'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <PlatformCreateTenantModal
+        open={showCreateTenant}
+        plans={overview?.plans || []}
+        form={newTenantForm}
+        creating={creatingTenant}
+        onFormChange={setNewTenantForm}
+        onClose={() => setShowCreateTenant(false)}
+        onSubmit={handleCreateTenant}
+      />
 
       {/* MANAGE SUBSCRIPTION MODAL */}
-      {manageTenant && (
-        <div className="fixed inset-0 z-50 bg-[#0B1320]/72 backdrop-blur-xs flex items-center justify-center p-4">
-          <form
-            onSubmit={handleSaveAssignment}
-            className="api-glass-card rounded-2xl w-full max-w-lg p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto"
-          >
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <div>
-                <h2 className="text-base font-bold text-[#172033] dark:text-white">
-                  Manage Subscription — {manageTenant.businessName}
-                </h2>
-                <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Assign plan, change lifecycle status, or set custom Enterprise quotas.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setManageTenant(null)}
-                className="p-1.5 rounded-xl text-slate-500 hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Plan</label>
-                <select
-                  value={assignForm.planId}
-                  onChange={(e) => setAssignForm({ ...assignForm, planId: e.target.value })}
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                >
-                  {(overview?.plans || []).map((p) => (
-                    <option key={p.planId} value={p.planId}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">Status</label>
-                <select
-                  value={assignForm.status}
-                  onChange={(e) =>
-                    setAssignForm({
-                      ...assignForm,
-                      status: e.target.value as SubscriptionStatus,
-                    })
-                  }
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                >
-                  <option value="trial">Trial</option>
-                  <option value="active">Active</option>
-                  <option value="grace_period">Grace Period</option>
-                  <option value="expired">Expired</option>
-                  <option value="suspended">Suspended</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                  Billing Cycle
-                </label>
-                <select
-                  value={assignForm.billingCycle}
-                  onChange={(e) =>
-                    setAssignForm({
-                      ...assignForm,
-                      billingCycle: e.target.value as BillingCycle,
-                    })
-                  }
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                >
-                  <option value="monthly">Monthly</option>
-                  <option value="annual">Annual</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 dark:text-slate-200 mb-1">
-                  Period Length (Days)
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  value={assignForm.periodDays}
-                  onChange={(e) => setAssignForm({ ...assignForm, periodDays: e.target.value })}
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl font-mono focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-2">
-                Custom Tenant Limit Overrides (Optional, e.g. Enterprise)
-              </h3>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div>
-                  <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">Branches</label>
-                  <input
-                    type="number"
-                    placeholder="Plan default"
-                    value={assignForm.maxBranches}
-                    onChange={(e) => setAssignForm({ ...assignForm, maxBranches: e.target.value })}
-                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl font-mono focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">Terminals</label>
-                  <input
-                    type="number"
-                    placeholder="Plan default"
-                    value={assignForm.maxTerminals}
-                    onChange={(e) =>
-                      setAssignForm({ ...assignForm, maxTerminals: e.target.value })
-                    }
-                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl font-mono focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">Staff</label>
-                  <input
-                    type="number"
-                    placeholder="Plan default"
-                    value={assignForm.maxStaff}
-                    onChange={(e) => setAssignForm({ ...assignForm, maxStaff: e.target.value })}
-                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl font-mono focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">Products</label>
-                  <input
-                    type="number"
-                    placeholder="Plan default"
-                    value={assignForm.maxProducts}
-                    onChange={(e) => setAssignForm({ ...assignForm, maxProducts: e.target.value })}
-                    className="w-full px-3 py-1.5 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl font-mono focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setManageTenant(null)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={savingAssignment}
-                className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs disabled:opacity-60 transition-colors"
-              >
-                {savingAssignment ? 'Saving...' : 'Apply Subscription'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <PlatformManageSubscriptionModal
+        tenant={manageTenant}
+        plans={overview?.plans || []}
+        form={assignForm}
+        saving={savingAssignment}
+        onFormChange={setAssignForm}
+        onClose={() => setManageTenant(null)}
+        onSubmit={handleSaveAssignment}
+      />
     </div>
   );
 }

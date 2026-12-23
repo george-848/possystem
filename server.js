@@ -1997,9 +1997,177 @@ async function requirePlatformAdmin(req, res, next) {
   }
 }
 
+// server/middleware/gzipCompression.ts
+import zlib from "zlib";
+var COMPRESSIBLE_CONTENT_TYPE_RE = /^(?:text\/(?!event-stream)|application\/(?:json|javascript|x-javascript|xml|manifest\+json)|image\/svg\+xml)/i;
+var MIN_COMPRESS_BYTES = 1024;
+function isAcceptingGzip(req) {
+  const header = req.headers["accept-encoding"];
+  if (!header) return false;
+  const value = Array.isArray(header) ? header.join(",") : header;
+  return /\bgzip\b/i.test(value);
+}
+function appendVaryAcceptEncoding(res) {
+  const existing = res.getHeader("Vary");
+  if (!existing) {
+    res.setHeader("Vary", "Accept-Encoding");
+    return;
+  }
+  const value = Array.isArray(existing) ? existing.join(", ") : String(existing);
+  if (!/accept-encoding/i.test(value)) {
+    res.setHeader("Vary", `${value}, Accept-Encoding`);
+  }
+}
+function shouldCompress(res, bodyLengthHint) {
+  if (res.statusCode < 200 || res.statusCode === 204 || res.statusCode === 206 || res.statusCode === 304) {
+    return false;
+  }
+  if (res.getHeader("Content-Encoding")) {
+    return false;
+  }
+  const cacheControl = String(res.getHeader("Cache-Control") ?? "");
+  if (/no-transform/i.test(cacheControl)) {
+    return false;
+  }
+  const contentType = String(res.getHeader("Content-Type") ?? "").trim();
+  if (!COMPRESSIBLE_CONTENT_TYPE_RE.test(contentType)) {
+    return false;
+  }
+  const contentLengthHeader = res.getHeader("Content-Length");
+  const knownLength = contentLengthHeader !== void 0 && contentLengthHeader !== null ? Number(contentLengthHeader) : bodyLengthHint;
+  if (typeof knownLength === "number" && Number.isFinite(knownLength) && knownLength < MIN_COMPRESS_BYTES) {
+    return false;
+  }
+  return true;
+}
+function gzipCompression(req, res, next) {
+  if (req.method === "HEAD" || !isAcceptingGzip(req)) {
+    next();
+    return;
+  }
+  const origWrite = res.write.bind(res);
+  const origEnd = res.end.bind(res);
+  const origWriteHead = res.writeHead.bind(res);
+  let decided = false;
+  let gzipStream = null;
+  let ended = false;
+  const initCompression = (bodyLengthHint) => {
+    if (decided) return gzipStream;
+    decided = true;
+    if (!shouldCompress(res, bodyLengthHint)) {
+      return null;
+    }
+    appendVaryAcceptEncoding(res);
+    res.removeHeader("Content-Length");
+    res.setHeader("Content-Encoding", "gzip");
+    const stream = zlib.createGzip({ level: 5 });
+    stream.on("data", (chunk) => {
+      if (!res.destroyed) {
+        origWrite(chunk);
+      }
+    });
+    stream.on("end", () => {
+      if (!ended && !res.writableEnded) {
+        ended = true;
+        origEnd();
+      }
+    });
+    stream.on("error", () => {
+      if (!res.writableEnded) {
+        ended = true;
+        origEnd();
+      }
+    });
+    res.on("close", () => {
+      if (!stream.destroyed) {
+        stream.destroy();
+      }
+    });
+    gzipStream = stream;
+    return stream;
+  };
+  res.writeHead = function patchedWriteHead(statusCode, ...args) {
+    let statusMessage;
+    let headers;
+    if (typeof args[0] === "string") {
+      statusMessage = args[0];
+      headers = args[1];
+    } else if (args[0] && typeof args[0] === "object") {
+      headers = args[0];
+    }
+    if (headers && !Array.isArray(headers)) {
+      for (const [key, val] of Object.entries(headers)) {
+        if (val !== void 0) {
+          res.setHeader(key, val);
+        }
+      }
+    }
+    res.statusCode = statusCode;
+    if (!decided && shouldCompress(res)) {
+      initCompression();
+    }
+    if (gzipStream) {
+      res.removeHeader("Content-Length");
+    }
+    if (statusMessage !== void 0) {
+      return origWriteHead(statusCode, statusMessage);
+    }
+    return origWriteHead(statusCode);
+  };
+  res.write = function patchedWrite(chunk, encodingOrCb, cb) {
+    if (ended) return false;
+    const encoding = typeof encodingOrCb === "string" ? encodingOrCb : void 0;
+    const callback = typeof encodingOrCb === "function" ? encodingOrCb : cb;
+    const stream = initCompression();
+    if (stream) {
+      if (typeof chunk === "string") {
+        return stream.write(chunk, encoding ?? "utf8", callback);
+      }
+      return stream.write(chunk, callback);
+    }
+    if (encoding !== void 0) {
+      return origWrite(chunk, encoding, callback);
+    }
+    return origWrite(chunk, callback);
+  };
+  res.end = function patchedEnd(chunk, encodingOrCb, cb) {
+    if (ended) return res;
+    const hasChunk = chunk !== void 0 && chunk !== null && typeof chunk !== "function";
+    const encoding = typeof encodingOrCb === "string" ? encodingOrCb : void 0;
+    const callback = typeof chunk === "function" ? chunk : typeof encodingOrCb === "function" ? encodingOrCb : cb;
+    const hintLength = hasChunk ? Buffer.isBuffer(chunk) ? chunk.length : typeof chunk === "string" ? Buffer.byteLength(chunk, encoding ?? "utf8") : void 0 : 0;
+    const stream = initCompression(hintLength);
+    if (stream) {
+      if (callback) {
+        res.once("finish", callback);
+      }
+      if (hasChunk) {
+        if (typeof chunk === "string") {
+          stream.end(chunk, encoding ?? "utf8");
+        } else {
+          stream.end(chunk);
+        }
+      } else {
+        stream.end();
+      }
+      return res;
+    }
+    ended = true;
+    if (!hasChunk) {
+      return origEnd(callback);
+    }
+    if (encoding !== void 0) {
+      return origEnd(chunk, encoding, callback);
+    }
+    return origEnd(chunk, callback);
+  };
+  next();
+}
+
 // server/routes/api.ts
 import crypto8 from "crypto";
 import { Router as Router6 } from "express";
+import { z as z3 } from "zod";
 
 // src/lib/money.ts
 function calculateOrderTotals(items, orderDiscountMinor, defaultTaxRateBps, taxIncludedInPrice = false) {
@@ -2469,7 +2637,9 @@ var AdminDatabaseCleanSchema = z.object({
 var WhatsAppDispatchSchema = z.object({
   organizationId: z.string().min(2).max(128).regex(ID_REGEX),
   recipientPhone: z.string().trim().min(7).max(30),
-  message: z.string().trim().min(1).max(3e3)
+  message: z.string().trim().min(1).max(3e3),
+  sendMode: z.enum(["wa_me", "cloud_api"]).optional(),
+  phoneNumberId: z.string().trim().regex(/^\d{6,32}$/, "Phone Number ID must contain digits only.").optional()
 });
 var WebhookTestSchema = z.object({
   organizationId: z.string().min(2).max(128).regex(ID_REGEX),
@@ -3576,6 +3746,59 @@ import { FieldValue as FieldValue3 } from "firebase-admin/firestore";
 import { z as z2 } from "zod";
 
 // src/lib/whatsapp.ts
+var DEFAULT_WHATSAPP_TEMPLATES = {
+  receipt: [
+    "*{{businessName}}*",
+    "{{branchLine}}",
+    "Receipt #: {{receiptNumber}}",
+    "Customer: {{customerName}}",
+    "",
+    "*Items:*",
+    "{{items}}",
+    "",
+    "Subtotal: {{subtotal}}",
+    "{{discountLine}}",
+    "{{loyaltyLine}}",
+    "{{taxLine}}",
+    "*Total: {{total}}*",
+    "{{storeCreditLine}}",
+    "{{creditBalanceLine}}",
+    "Method: {{paymentMethod}}",
+    "",
+    "{{footer}}",
+    "{{businessPhoneLine}}"
+  ].join("\n"),
+  quote: [
+    "*Quotation {{quoteNumber}}* \u2014 {{businessName}}",
+    "Prepared for: {{customerName}}",
+    "Valid until: {{validUntil}}",
+    "",
+    "*Line Items:*",
+    "{{items}}",
+    "",
+    "*Estimated Total: {{total}}*",
+    "{{notesLine}}",
+    "{{businessPhoneLine}}"
+  ].join("\n"),
+  order: [
+    "*Order {{orderNumber}}* \u2014 {{businessName}}",
+    "Customer: {{customerName}} ({{customerPhone}})",
+    "Fulfillment: {{fulfillmentType}}",
+    "{{addressLine}}",
+    "",
+    "{{items}}",
+    "",
+    "*Total: {{total}}*",
+    "{{businessPhoneLine}}"
+  ].join("\n"),
+  debtReminder: [
+    "Hello {{customerName}},",
+    "This is a friendly reminder from *{{businessName}}* regarding your open balance of *{{balance}}*.",
+    "Please reach out if you have any questions or would like to arrange payment.",
+    "{{businessPhoneLine}}",
+    "Thank you!"
+  ].join("\n")
+};
 function sanitizeWhatsAppPhone(rawPhone, defaultCountryCode = "233") {
   if (!rawPhone) return "";
   let digits = rawPhone.replace(/\D/g, "");
@@ -3645,7 +3868,13 @@ extensionsRouter.post(
       });
       return;
     }
-    const { organizationId, recipientPhone, message } = parsed.data;
+    const {
+      organizationId,
+      recipientPhone,
+      message,
+      sendMode,
+      phoneNumberId: requestedPhoneNumberId
+    } = parsed.data;
     if (req.tenantContext && req.tenantContext.tenantId !== organizationId) {
       res.status(403).json({
         error: "Cross-tenant WhatsApp dispatch denied.",
@@ -3655,8 +3884,18 @@ extensionsRouter.post(
     }
     const digits = sanitizeWhatsAppPhone(recipientPhone);
     const waUrl = buildWhatsAppUrl(digits, message);
-    const token = process.env.WHATSAPP_ACCESS_TOKEN?.trim();
-    const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
+    if (sendMode === "wa_me") {
+      res.json({
+        dispatched: false,
+        mode: "wa_me_fallback",
+        waUrl,
+        requestId: req.requestId
+      });
+      return;
+    }
+    const safeOrgEnvKey = organizationId.replace(/[^a-zA-Z0-9]/g, "_").toUpperCase();
+    const token = process.env[`WHATSAPP_ACCESS_TOKEN_${safeOrgEnvKey}`]?.trim() || process.env.WHATSAPP_ACCESS_TOKEN?.trim();
+    const phoneNumberId = requestedPhoneNumberId?.trim() || process.env[`WHATSAPP_PHONE_NUMBER_ID_${safeOrgEnvKey}`]?.trim() || process.env.WHATSAPP_PHONE_NUMBER_ID?.trim();
     if (!token || !phoneNumberId || !digits) {
       res.json({
         dispatched: false,
@@ -3812,6 +4051,7 @@ extensionsRouter.get("/public/shop/:orgId", async (req, res) => {
       res.status(404).json({ error: "This storefront is currently offline.", requestId: req.requestId });
       return;
     }
+    res.setHeader("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
     res.json({
       storefront: {
         organizationId: config.organizationId,
@@ -7341,6 +7581,166 @@ apiRouter.get(
     });
   }
 );
+var CUSTOMER_DISPLAY_TTL_MS = 2 * 60 * 60 * 1e3;
+var CUSTOMER_DISPLAY_MAX_ENTRIES = 500;
+var CustomerDisplayLineSchema = z3.object({
+  productId: z3.string().min(1).max(160),
+  productName: z3.string().min(1).max(240),
+  unitCode: z3.string().max(32).optional(),
+  quantity: z3.number().finite().min(0).max(1e6),
+  unitPriceMinor: z3.number().finite().min(0).max(1e11),
+  discountMinor: z3.number().finite().min(0).max(1e11),
+  lineTotalMinor: z3.number().finite().min(0).max(1e11)
+});
+var CustomerDisplayPayloadSchema = z3.object({
+  organizationId: z3.string().min(1).max(128),
+  branchId: z3.string().min(1).max(128),
+  organizationName: z3.string().min(1).max(200),
+  branchName: z3.string().min(1).max(200),
+  currencySymbol: z3.string().min(1).max(16),
+  logoUrl: z3.string().max(2048).optional(),
+  status: z3.enum(["idle", "active_cart", "completed"]),
+  customerName: z3.string().max(160).optional(),
+  transactionNumber: z3.string().max(80).optional(),
+  items: z3.array(CustomerDisplayLineSchema).max(500),
+  subtotalMinor: z3.number().finite().min(0).max(1e11),
+  discountMinor: z3.number().finite().min(0).max(1e11),
+  promoCode: z3.string().max(80).optional(),
+  promoDiscountMinor: z3.number().finite().min(0).max(1e11).optional(),
+  loyaltyDiscountMinor: z3.number().finite().min(0).max(1e11).optional(),
+  taxMinor: z3.number().finite().min(0).max(1e11),
+  totalMinor: z3.number().finite().min(0).max(1e11),
+  tenderedMinor: z3.number().finite().min(0).max(1e11).optional(),
+  changeMinor: z3.number().finite().min(0).max(1e11).optional(),
+  updatedAt: z3.number().finite().positive()
+});
+var customerDisplayStore = /* @__PURE__ */ new Map();
+function pruneCustomerDisplayStore(now) {
+  for (const [key, entry] of customerDisplayStore.entries()) {
+    if (entry.expiresAt <= now) {
+      customerDisplayStore.delete(key);
+    }
+  }
+  if (customerDisplayStore.size > CUSTOMER_DISPLAY_MAX_ENTRIES) {
+    const entries = Array.from(customerDisplayStore.entries()).sort(
+      (a, b) => a[1].payload.updatedAt - b[1].payload.updatedAt
+    );
+    const removeCount = customerDisplayStore.size - CUSTOMER_DISPLAY_MAX_ENTRIES;
+    for (let i = 0; i < removeCount; i++) {
+      customerDisplayStore.delete(entries[i][0]);
+    }
+  }
+}
+function isCallerAllowedForBranch(req, branchId) {
+  if (!req.tenantContext) return true;
+  if (req.tenantContext.isOrgSuperAdmin) return true;
+  return req.tenantContext.branchIds.includes(branchId);
+}
+apiRouter.post(
+  "/pos/customer-display",
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req, res) => {
+    const parsed = CustomerDisplayPayloadSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: "Invalid customer display payload.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const data = parsed.data;
+    const authorizedForOrg = await verifyCallerTenantAccessFallback(
+      req,
+      data.organizationId
+    );
+    if (!authorizedForOrg || !isCallerAllowedForBranch(req, data.branchId)) {
+      res.status(403).json({
+        error: "Cross-tenant or unauthorized branch customer display publish denied.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const now = Date.now();
+    const key = `${data.organizationId}::${data.branchId}`;
+    const existing = customerDisplayStore.get(key);
+    if (existing && existing.payload.updatedAt > data.updatedAt) {
+      res.json({
+        ok: true,
+        ignoredStale: true,
+        updatedAt: existing.payload.updatedAt,
+        requestId: req.requestId
+      });
+      return;
+    }
+    pruneCustomerDisplayStore(now);
+    customerDisplayStore.set(key, {
+      payload: data,
+      expiresAt: now + CUSTOMER_DISPLAY_TTL_MS
+    });
+    res.json({
+      ok: true,
+      updatedAt: data.updatedAt,
+      requestId: req.requestId
+    });
+  }
+);
+apiRouter.get(
+  "/pos/customer-display",
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req, res) => {
+    const organizationId = typeof req.query.organizationId === "string" ? req.query.organizationId.trim() : "";
+    const branchId = typeof req.query.branchId === "string" ? req.query.branchId.trim() : "";
+    const sinceRaw = Number(req.query.since);
+    const since = Number.isFinite(sinceRaw) && sinceRaw > 0 ? sinceRaw : 0;
+    if (!organizationId || !branchId) {
+      res.status(400).json({
+        error: "organizationId and branchId are required.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const authorizedForOrg = await verifyCallerTenantAccessFallback(
+      req,
+      organizationId
+    );
+    if (!authorizedForOrg || !isCallerAllowedForBranch(req, branchId)) {
+      res.status(403).json({
+        error: "Cross-tenant or unauthorized branch customer display read denied.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const now = Date.now();
+    const key = `${organizationId}::${branchId}`;
+    const entry = customerDisplayStore.get(key);
+    if (!entry || entry.expiresAt <= now) {
+      if (entry) customerDisplayStore.delete(key);
+      res.json({
+        ok: true,
+        payload: null,
+        requestId: req.requestId
+      });
+      return;
+    }
+    if (since > 0 && entry.payload.updatedAt <= since) {
+      res.json({
+        ok: true,
+        unchanged: true,
+        updatedAt: entry.payload.updatedAt,
+        requestId: req.requestId
+      });
+      return;
+    }
+    res.json({
+      ok: true,
+      payload: entry.payload,
+      updatedAt: entry.payload.updatedAt,
+      requestId: req.requestId
+    });
+  }
+);
 apiRouter.post(
   "/pos/verify-checkout",
   requireFirebaseAuth,
@@ -7459,7 +7859,14 @@ apiRouter.post(
     res.send(csv);
   }
 );
-apiRouter.get("/system/architecture", requireFirebaseAuth, (req, res) => {
+apiRouter.get("/system/architecture", requireFirebaseAuth, requirePlatformAdmin, (req, res) => {
+  const emailConfigured = isEmailProviderConfigured();
+  const paystackConfigured = Boolean(process.env.PAYSTACK_SECRET_KEY?.trim());
+  const whatsappCloudConfigured = Boolean(
+    process.env.WHATSAPP_ACCESS_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()
+  );
+  const webhookSigningConfigured = Boolean(process.env.WEBHOOK_SIGNING_SECRET?.trim());
+  const dedicatedMode = process.env.DEPLOYMENT_MODE?.trim().toLowerCase() === "dedicated";
   res.json({
     requestId: req.requestId,
     architecture: {
@@ -7472,6 +7879,16 @@ apiRouter.get("/system/architecture", requireFirebaseAuth, (req, res) => {
         { stage: 3, name: "Self-Service Tenant Onboarding & UI Entitlement Gating", status: "completed" },
         { stage: 4, name: "Paystack & Ghanaian Mobile Money Subscription Billing", status: "completed" },
         { stage: 5, name: "Platform Super Admin Dashboard & Dedicated Deployment Config", status: "completed" }
+      ],
+      services: [
+        { key: "database", name: "Cloud Firestore Multi-Tenant Database", active: true, detail: "Tenant isolation & security rules ready" },
+        { key: "auth", name: "Firebase Auth & RBAC Middleware", active: true, detail: "Verified identity tokens active" },
+        { key: "customer_display", name: "Live Customer Display Relay", active: true, detail: "Branch-locked realtime sync ready" },
+        { key: "email", name: "Email / SMTP & OTP Delivery", active: emailConfigured, detail: emailConfigured ? "SMTP / Resend configured" : "Optional \u2014 not configured on server" },
+        { key: "paystack", name: "Paystack & MoMo Billing", active: paystackConfigured, detail: paystackConfigured ? "Server secret key configured" : "Optional \u2014 not configured on server" },
+        { key: "whatsapp_cloud", name: "Meta WhatsApp Cloud API", active: whatsappCloudConfigured, detail: whatsappCloudConfigured ? "Global Cloud API keys configured" : "Optional \u2014 uses wa.me links unless configured" },
+        { key: "webhooks", name: "ERP Webhook HMAC Signing", active: webhookSigningConfigured, detail: webhookSigningConfigured ? "Signing secret configured" : "Optional \u2014 unsigned unless secret is set" },
+        { key: "dedicated", name: "Dedicated Single-Tenant Mode", active: dedicatedMode, detail: dedicatedMode ? "Running in dedicated tenant mode" : "Running in shared multi-tenant SaaS mode" }
       ]
     }
   });
@@ -7594,6 +8011,7 @@ function createApiApp() {
   });
   const app = express();
   app.set("trust proxy", 1);
+  app.use(gzipCompression);
   app.use(
     express.json({
       limit: "1mb",
@@ -7710,8 +8128,22 @@ export class ErrorOverlay extends HTMLElement {}
   } else {
     const distDir = path2.resolve(process.cwd(), "dist");
     if (fs2.existsSync(distDir)) {
-      app.use(express2.static(distDir));
+      app.use(
+        express2.static(distDir, {
+          setHeaders: (res, filePath) => {
+            const normalized = filePath.replace(/\\/g, "/");
+            if (normalized.includes("/assets/")) {
+              res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+            } else if (normalized.endsWith(".html") || normalized.endsWith("/sw.js") || normalized.endsWith("/manifest.webmanifest")) {
+              res.setHeader("Cache-Control", "no-cache");
+            } else if (/\.(?:png|jpe?g|webp|svg|ico|woff2?)$/i.test(normalized)) {
+              res.setHeader("Cache-Control", "public, max-age=86400");
+            }
+          }
+        })
+      );
       app.get("*", (_req, res) => {
+        res.setHeader("Cache-Control", "no-cache");
         res.sendFile(path2.join(distDir, "index.html"));
       });
     }

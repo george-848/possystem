@@ -1,10 +1,7 @@
 import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  AlertTriangle,
   ArrowLeftRight,
-  ArrowRight,
-  Building2,
   CheckCircle2,
   Eye,
   Lock,
@@ -16,21 +13,25 @@ import {
   RotateCcw,
   Search,
   Send,
-  ShieldAlert,
-  Trash2,
   Truck,
   Warehouse,
-  X,
   XCircle,
 } from 'lucide-react';
 import { PrintOptionsModal, type PrintDocumentPayload } from '../components/PrintOptionsModal';
+import { TransferRejectModal } from '../components/transfers/TransferRejectModal';
+import { TransferResolveDiscrepancyModal } from '../components/transfers/TransferResolveDiscrepancyModal';
+import { TransferDispatchCheckpointModal } from '../components/transfers/TransferDispatchCheckpointModal';
+import { TransfersInTransitTab } from '../components/transfers/TransfersInTransitTab';
+import { TransfersDiscrepanciesTab } from '../components/transfers/TransfersDiscrepanciesTab';
+import { TransferCreateModal } from '../components/transfers/TransferCreateModal';
+import { TransferInspectReceiveModal } from '../components/transfers/TransferInspectReceiveModal';
+import { QuickCreateLocationModal } from '../components/transfers/QuickCreateLocationModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
 import {
-  convertToBaseQty,
   normalizeProduct,
   roundStockQty,
 } from '../lib/inventoryEngineMath';
@@ -39,15 +40,12 @@ import {
   canUserAccessLocation,
   computeInTransitRows,
   hasLocationPermission,
-  PRESET_LOCATION_TYPES,
   validateTransferRequest,
 } from '../lib/multiLocationInventory';
 import {
   buildTransferRouteSummary,
   filterStockTransfersByLocation,
-  formatBranchAddressSummary,
   getBranchStorageLocations,
-  resolveDestinationBranchProduct,
   type TransferDirectionFilter,
 } from '../lib/transferLocations';
 import {
@@ -1823,243 +1821,32 @@ export default function TransfersPage() {
 
       {/* Stock In Transit View */}
       {activeTab === 'in_transit' ? (
-        <div className="api-glass-card overflow-hidden">
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  <th className="py-3 px-4">Transfer # &amp; Type</th>
-                  <th className="py-3 px-4">Product</th>
-                  <th className="py-3 px-4">Source &rarr; Destination</th>
-                  <th className="py-3 px-4 text-right">Dispatched</th>
-                  <th className="py-3 px-4 text-right">Received</th>
-                  <th className="py-3 px-4 text-right">In Transit</th>
-                  <th className="py-3 px-4">ETA &amp; Status</th>
-                  <th className="py-3 px-4 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-xs">
-                {loadingTransitItems && inTransitRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-500 dark:text-slate-400">
-                      Loading in-transit inventory ledger...
-                    </td>
-                  </tr>
-                ) : inTransitRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="py-12 text-center text-slate-500 dark:text-slate-400">
-                      <Truck className="w-8 h-8 mx-auto text-[#2563EB] dark:text-blue-400 mb-2" />
-                      No stock is currently in transit for the selected filters.
-                    </td>
-                  </tr>
-                ) : (
-                  inTransitRows.map((row) => {
-                    const trf = stockTransfers.find((t) => t.transferId === row.transferId);
-                    return (
-                      <tr key={`${row.transferId}_${row.productId}`} className="align-middle">
-                        <td className="py-3 px-4">
-                          <p className="font-mono font-semibold text-[#172033] dark:text-slate-100">
-                            {row.transferNumber}
-                          </p>
-                          <StatusBadge
-                            tone={row.transferType === 'intra_branch' ? 'teal' : 'blue'}
-                            className="mt-1"
-                          >
-                            {row.transferType === 'intra_branch' ? 'Internal' : 'Inter-Branch'}
-                          </StatusBadge>
-                        </td>
-                        <td className="py-3 px-4 font-semibold text-[#172033] dark:text-slate-100">
-                          {row.productName}
-                        </td>
-                        <td className="py-3 px-4">
-                          <p className="text-slate-700 dark:text-slate-200 font-medium">
-                            {row.sourceLocationName} &rarr; {row.destinationLocationName}
-                          </p>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {row.branchName}
-                          </p>
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono text-slate-700 dark:text-slate-300">
-                          {row.dispatchedEnteredQty} {row.unitCode}
-                          <span className="block text-[10px] text-slate-500">
-                            ({row.dispatchedBaseQty} base)
-                          </span>
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono text-emerald-700 dark:text-emerald-400">
-                          {row.receivedBaseQty}
-                        </td>
-                        <td className="py-3 px-4 text-right font-mono font-bold text-[#2563EB] dark:text-blue-400">
-                          {row.inTransitBaseQty}
-                          {(row.damagedQty > 0 || row.missingQty > 0) && (
-                            <span className="block text-[10px] text-amber-600 dark:text-amber-400 font-normal">
-                              dmg {row.damagedQty} / miss {row.missingQty}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3 px-4">
-                          <StatusBadge tone={statusBadgeTone(row.status)} className="capitalize">
-                            {row.status.replace('_', ' ')}
-                          </StatusBadge>
-                          {row.expectedArrivalDate && (
-                            <p className="text-[11px] text-slate-500 font-mono mt-1">
-                              ETA: {row.expectedArrivalDate}
-                            </p>
-                          )}
-                        </td>
-                        <td className="py-3 px-4 text-right">
-                          {trf && canTransfer && canAccessBranch(trf.destinationBranchId) && (
-                            <button
-                              type="button"
-                              onClick={() => void openInspectModal(trf, true)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"
-                            >
-                              <PackageCheck className="w-3.5 h-3.5" />
-                              Receive
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-          <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
-            {inTransitRows.map((row) => {
-              const trf = stockTransfers.find((t) => t.transferId === row.transferId);
-              return (
-                <div key={`${row.transferId}_${row.productId}`} className="p-3.5 space-y-2 text-xs">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="font-mono font-bold text-[#172033] dark:text-white">{row.transferNumber}</p>
-                      <p className="font-semibold text-slate-600 dark:text-slate-300 truncate">{row.productName}</p>
-                    </div>
-                    <StatusBadge tone={statusBadgeTone(row.status)} className="capitalize">{row.status.replace('_', ' ')}</StatusBadge>
-                  </div>
-                  <p className="text-[11px] text-slate-500">{row.sourceLocationName} → {row.destinationLocationName}</p>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono font-bold text-[#2563EB]">{row.inTransitBaseQty} in transit</span>
-                    {trf && canTransfer && canAccessBranch(trf.destinationBranchId) && (
-                      <button type="button" onClick={() => void openInspectModal(trf, true)} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">
-                        Receive
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        <TransfersInTransitTab
+          loadingTransitItems={loadingTransitItems}
+          inTransitRows={inTransitRows}
+          stockTransfers={stockTransfers}
+          canTransfer={canTransfer}
+          canAccessBranch={canAccessBranch}
+          statusBadgeTone={statusBadgeTone}
+          onOpenReceive={(trf) => void openInspectModal(trf, true)}
+        />
       ) : activeTab === 'discrepancies' ? (
         /* Open Discrepancies View */
-        <div className="api-glass-card overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  <th className="py-3 px-4">Transfer #</th>
-                  <th className="py-3 px-4">Route</th>
-                  <th className="py-3 px-4">Discrepancy Notes</th>
-                  <th className="py-3 px-4">Item Variances</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-xs">
-                {discrepancyTransfers.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-12 text-center text-slate-500 dark:text-slate-400">
-                      <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-600 dark:text-emerald-400 mb-2" />
-                      All transfers are reconciled with no open stock discrepancies.
-                    </td>
-                  </tr>
-                ) : (
-                  discrepancyTransfers.map((trf) => {
-                    const items = transferItemsByTransferId[trf.transferId] || [];
-                    const variances = items.filter(
-                      (it) =>
-                        (it.damagedQuantity || 0) > 0 ||
-                        (it.missingQuantity || 0) > 0 ||
-                        it.requestedQuantity - (it.receivedQuantity || 0) > 0.0001
-                    );
-                    return (
-                      <tr key={trf.transferId} className="align-top">
-                        <td className="py-3 px-4">
-                          <p className="font-mono font-semibold text-[#172033] dark:text-slate-100">
-                            {trf.transferNumber}
-                          </p>
-                          <p className="text-[11px] text-slate-500 font-mono">
-                            {formatDateTime(trf.createdAt)}
-                          </p>
-                        </td>
-                        <td className="py-3 px-4">
-                          <p className="font-semibold text-[#172033] dark:text-slate-100">
-                            {resolveSourceLocationLabel(trf)} &rarr;{' '}
-                            {resolveDestinationLocationLabel(trf)}
-                          </p>
-                          <p className="text-[11px] text-slate-500">
-                            {branchNameMap.get(trf.sourceBranchId)}
-                            {trf.sourceBranchId !== trf.destinationBranchId
-                              ? ` → ${branchNameMap.get(trf.destinationBranchId)}`
-                              : ' (Intra-Branch)'}
-                          </p>
-                        </td>
-                        <td className="py-3 px-4 text-slate-700 dark:text-slate-300 max-w-xs">
-                          {trf.discrepancyNotes || trf.notes || 'Short / damaged delivery reported'}
-                        </td>
-                        <td className="py-3 px-4">
-                          {variances.length === 0 ? (
-                            <span className="text-slate-400">Open transfer inspect to view</span>
-                          ) : (
-                            <ul className="space-y-0.5">
-                              {variances.map((it) => (
-                                <li key={it.itemId} className="font-mono text-[11px]">
-                                  {it.productName}: req {it.requestedQuantity}, rec{' '}
-                                  {it.receivedQuantity}
-                                  {it.damagedQuantity ? `, dmg ${it.damagedQuantity}` : ''}
-                                  {it.missingQuantity ? `, miss ${it.missingQuantity}` : ''}
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </td>
-                        <td className="py-3 px-4">
-                          <StatusBadge tone="warning" className="capitalize">
-                            {trf.status.replace('_', ' ')}
-                          </StatusBadge>
-                        </td>
-                        <td className="py-3 px-4 text-right space-x-1.5">
-                          <button
-                            type="button"
-                            onClick={() => void openInspectModal(trf, false)}
-                            className="api-pill-btn px-2.5 py-1 text-xs font-semibold"
-                          >
-                            Inspect
-                          </button>
-                          {(canApprove || canTransfer) && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setDiscrepancyModalTransfer(trf);
-                                setDiscrepancyAction('accept_variance');
-                                setDiscrepancyResolveNotes('');
-                              }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
-                            >
-                              <AlertTriangle className="w-3 h-3" />
-                              Resolve Variance
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <TransfersDiscrepanciesTab
+          discrepancyTransfers={discrepancyTransfers}
+          transferItemsByTransferId={transferItemsByTransferId}
+          branchNameMap={branchNameMap}
+          canApprove={canApprove}
+          canTransfer={canTransfer}
+          resolveSourceLocationLabel={resolveSourceLocationLabel}
+          resolveDestinationLocationLabel={resolveDestinationLocationLabel}
+          onInspect={(trf) => void openInspectModal(trf, false)}
+          onResolveVariance={(trf) => {
+            setDiscrepancyModalTransfer(trf);
+            setDiscrepancyAction('accept_variance');
+            setDiscrepancyResolveNotes('');
+          }}
+        />
       ) : (
         /* Transfers Table */
         <div className="api-glass-card overflow-hidden">
@@ -2346,1435 +2133,153 @@ export default function TransfersPage() {
         </div>
       )}
 
-      {/* Create Transfer Modal */}
-      {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto my-auto">
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3.5 mb-4">
-              <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
-                  <ArrowLeftRight className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-                </span>
-                <div>
-                  <h3 className="text-base font-bold text-[#172033] dark:text-white">
-                    {transferType === 'intra_branch'
-                      ? 'Create Internal Location Transfer (Intra-Branch)'
-                      : 'Create Inter-Branch Stock Transfer'}
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    {transferType === 'intra_branch'
-                      ? 'Move inventory between warehouses, cold rooms, or retail stores inside the same branch.'
-                      : 'Transfer stock from a location in one branch to a receiving location in another branch.'}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <TransferCreateModal
+        open={createOpen}
+        transferType={transferType}
+        hasIntraLocations={hasIntraLocations}
+        canInterTransfer={canInterTransfer}
+        interBranchAllowed={interBranchAllowed}
+        hasTwoActiveBranches={hasTwoActiveBranches}
+        authorizedBranches={authorizedBranches}
+        branches={branches}
+        sourceBranchId={sourceBranchId}
+        sourceLocationId={sourceLocationId}
+        sourceBranchObj={sourceBranchObj}
+        activeSourceLocations={activeSourceLocations}
+        destinationBranchId={destinationBranchId}
+        destinationLocationId={destinationLocationId}
+        destinationBranchObj={destinationBranchObj}
+        activeDestinationLocations={activeDestinationLocations}
+        locationsById={locationsById}
+        transferDate={transferDate}
+        setTransferDate={setTransferDate}
+        expectedArrivalDate={expectedArrivalDate}
+        setExpectedArrivalDate={setExpectedArrivalDate}
+        dispatchCarrier={dispatchCarrier}
+        setDispatchCarrier={setDispatchCarrier}
+        notes={notes}
+        setNotes={setNotes}
+        clientValidation={clientValidation}
+        lines={lines}
+        setLines={setLines}
+        productSearch={productSearch}
+        setProductSearch={setProductSearch}
+        searchedProducts={searchedProducts}
+        activeProducts={activeProducts}
+        productById={productById}
+        products={products}
+        branchInventory={branchInventory}
+        submitting={submitting}
+        buildDraftLine={buildDraftTransferLine}
+        getSourceAvailableQty={getSourceAvailableQty}
+        onTransferTypeChange={handleTransferTypeChange}
+        onSourceBranchChange={handleSourceBranchChange}
+        onDestinationBranchChange={handleDestinationBranchChange}
+        setSourceLocationId={setSourceLocationId}
+        setSourceLocation={setSourceLocation}
+        setDestinationLocationId={setDestinationLocationId}
+        setDestinationLocation={setDestinationLocation}
+        onClose={() => setCreateOpen(false)}
+        onSubmit={(submitNow, completeNow) => void handleCreateTransfer(submitNow, completeNow)}
+      />
 
-            {/* Transfer Type Switcher */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-4">
-              <button
-                type="button"
-                disabled={!hasIntraLocations}
-                onClick={() => handleTransferTypeChange('intra_branch')}
-                className={`p-3 rounded-xl border text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
-                  transferType === 'intra_branch'
-                    ? 'border-[#0D9488] bg-teal-50/70 dark:bg-teal-950/30 ring-1 ring-[#0D9488]'
-                    : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
-                }`}
-              >
-                <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-white">
-                  <Warehouse className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
-                  Intra-Branch (Internal Location Transfer)
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                  {hasIntraLocations
-                    ? 'Same branch — moves stock directly without transit or carrier tracking.'
-                    : 'Add at least two active locations in a branch to enable internal transfers.'}
-                </p>
-              </button>
+      <TransferRejectModal
+        transfer={rejectModalTransfer}
+        onClose={() => setRejectModalTransfer(null)}
+        reason={rejectReason}
+        setReason={setRejectReason}
+        submitting={submitting}
+        onConfirm={(transfer, reason) => void handleTransition(transfer, 'reject', reason)}
+      />
 
-              <button
-                type="button"
-                disabled={!canInterTransfer || !interBranchAllowed || !hasTwoActiveBranches}
-                onClick={() => handleTransferTypeChange('inter_branch')}
-                className={`p-3 rounded-xl border text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
-                  transferType === 'inter_branch'
-                    ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/30 ring-1 ring-[#2563EB]'
-                    : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#172033] dark:text-white">
-                  <span className="inline-flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-                    Inter-Branch Transfer
-                  </span>
-                  {!interBranchAllowed && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
-                      <Lock className="w-3 h-3" />
-                      Professional+
-                    </span>
-                  )}
-                </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
-                  {!interBranchAllowed
-                    ? 'Upgrade to Professional or higher to transfer stock between different branches.'
-                    : !hasTwoActiveBranches
-                      ? 'Add at least two active branches to transfer stock between branches.'
-                      : 'Between two distinct branches — tracked via warehouse & transit checkpoints.'}
-                </p>
-              </button>
-            </div>
+      <TransferResolveDiscrepancyModal
+        transfer={discrepancyModalTransfer}
+        onClose={() => setDiscrepancyModalTransfer(null)}
+        sourceLabel={discrepancyModalTransfer ? resolveSourceLocationLabel(discrepancyModalTransfer) : ''}
+        destinationLabel={discrepancyModalTransfer ? resolveDestinationLocationLabel(discrepancyModalTransfer) : ''}
+        action={discrepancyAction}
+        setAction={setDiscrepancyAction}
+        notes={discrepancyResolveNotes}
+        setNotes={setDiscrepancyResolveNotes}
+        submitting={submitting}
+        onSubmit={(e) => void handleResolveDiscrepancy(e)}
+      />
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-              {/* Origin Card */}
-              <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 bg-[#F5F7FB] dark:bg-[#0B1320] space-y-2.5">
-                <p className="text-xs font-semibold text-[#172033] dark:text-slate-200">
-                  Origin (Source Branch &amp; Location)
-                </p>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    {transferType === 'intra_branch' ? 'Branch *' : 'Source Branch *'}
-                  </label>
-                  <select
-                    value={sourceBranchId}
-                    onChange={(e) => handleSourceBranchChange(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  >
-                    {authorizedBranches.map((b) => (
-                      <option key={b.branchId} value={b.branchId}>
-                        {b.branchCode} — {b.branchName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+      <TransferDispatchCheckpointModal
+        transfer={locationModalTransfer}
+        mode={locationModalMode}
+        onClose={() => setLocationModalTransfer(null)}
+        sourceLabel={locationModalTransfer ? resolveSourceLocationLabel(locationModalTransfer) : ''}
+        destinationLabel={locationModalTransfer ? resolveDestinationLocationLabel(locationModalTransfer) : ''}
+        checkpointPresets={TRANSIT_CHECKPOINT_PRESETS}
+        locFormSource={locFormSource}
+        setLocFormSource={setLocFormSource}
+        locFormDest={locFormDest}
+        setLocFormDest={setLocFormDest}
+        locFormTransit={locFormTransit}
+        setLocFormTransit={setLocFormTransit}
+        locFormCarrier={locFormCarrier}
+        setLocFormCarrier={setLocFormCarrier}
+        locFormEta={locFormEta}
+        setLocFormEta={setLocFormEta}
+        locFormNotes={locFormNotes}
+        setLocFormNotes={setLocFormNotes}
+        submitting={submitting}
+        onSubmit={(e) => void handleSaveLocationOrDispatch(e)}
+      />
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Source Warehouse / Location *
-                  </label>
-                  <select
-                    value={sourceLocationId}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
-                      setSourceLocationId(nextId);
-                      const locObj = locationsById.get(nextId);
-                      setSourceLocation(locObj?.name || '');
-                      if (transferType === 'intra_branch' && destinationLocationId === nextId) {
-                        const alt = activeSourceLocations.find((l) => l.locationId !== nextId);
-                        setDestinationLocationId(alt?.locationId || '');
-                        setDestinationLocation(alt?.name || '');
-                      }
-                    }}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  >
-                    {activeSourceLocations.length === 0 ? (
-                      <option value="">No active locations in this branch</option>
-                    ) : (
-                      activeSourceLocations.map((loc) => (
-                        <option key={loc.locationId} value={loc.locationId}>
-                          {loc.code} — {loc.name} ({loc.locationType.replace(/_/g, ' ')})
-                        </option>
-                      ))
-                    )}
-                  </select>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                    {formatBranchAddressSummary(sourceBranchObj) || 'Branch address not configured'}
-                  </p>
-                </div>
-              </div>
+      <TransferInspectReceiveModal
+        activeTransfer={activeTransfer}
+        activeRouteSummary={activeRouteSummary}
+        transferItems={transferItems}
+        receiveMode={receiveMode}
+        receiveDestLocationId={receiveDestLocationId}
+        setReceiveDestLocationId={setReceiveDestLocationId}
+        setReceiveDestLocation={setReceiveDestLocation}
+        discrepancyNotes={discrepancyNotes}
+        setDiscrepancyNotes={setDiscrepancyNotes}
+        receiptInputs={receiptInputs}
+        setReceiptInputs={setReceiptInputs}
+        activeTransferItemId={activeTransferItemId}
+        setActiveTransferItemId={setActiveTransferItemId}
+        activeInventoryLocations={activeInventoryLocations}
+        locationsById={locationsById}
+        branchesById={branchesById}
+        products={products}
+        branchInventory={branchInventory}
+        canTransfer={canTransfer}
+        canAccessBranch={canAccessBranch}
+        submitting={submitting}
+        resolveTransferType={resolveTransferType}
+        resolveSourceLocationLabel={resolveSourceLocationLabel}
+        resolveDestinationLocationLabel={resolveDestinationLocationLabel}
+        statusBadgeTone={statusBadgeTone}
+        onClose={() => setActiveTransfer(null)}
+        onOpenWaybill={(trf, items) => void handleOpenWaybill(trf, items)}
+        onConfirmReceive={(e) => void handleConfirmReceive(e)}
+        onTransition={(trf, action) => void handleTransition(trf, action)}
+        onUpdateTransitLocation={(trf) => {
+          setActiveTransfer(null);
+          openLocationModal(trf, 'update_location');
+        }}
+      />
 
-              {/* Destination Card */}
-              <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 bg-[#F5F7FB] dark:bg-[#0B1320] space-y-2.5">
-                <p className="text-xs font-semibold text-[#172033] dark:text-slate-200">
-                  Destination (Receiving Branch &amp; Location)
-                </p>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Destination Branch *
-                  </label>
-                  <select
-                    value={transferType === 'intra_branch' ? sourceBranchId : destinationBranchId}
-                    disabled={transferType === 'intra_branch'}
-                    onChange={(e) => handleDestinationBranchChange(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 disabled:opacity-65 focus:outline-none focus:border-[#2563EB]"
-                  >
-                    {(transferType === 'intra_branch'
-                      ? branches.filter((b) => b.branchId === sourceBranchId)
-                      : branches.filter((b) => b.branchId !== sourceBranchId && b.status !== 'suspended')
-                    ).map((b) => (
-                      <option key={b.branchId} value={b.branchId}>
-                        {b.branchCode} — {b.branchName}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Destination Warehouse / Location *
-                  </label>
-                  <select
-                    value={destinationLocationId}
-                    onChange={(e) => {
-                      const nextId = e.target.value;
-                      setDestinationLocationId(nextId);
-                      setDestinationLocation(locationsById.get(nextId)?.name || '');
-                    }}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  >
-                    {activeDestinationLocations.length === 0 ? (
-                      <option value="">No eligible destination location</option>
-                    ) : (
-                      activeDestinationLocations.map((loc) => (
-                        <option key={loc.locationId} value={loc.locationId}>
-                          {loc.code} — {loc.name} ({loc.locationType.replace(/_/g, ' ')})
-                        </option>
-                      ))
-                    )}
-                  </select>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                    {transferType === 'intra_branch'
-                      ? 'Same-branch transfer (source and destination cannot match)'
-                      : formatBranchAddressSummary(destinationBranchObj) ||
-                        'Branch address not configured'}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            <div
-              className={`grid grid-cols-1 gap-3 mb-4 ${
-                transferType === 'intra_branch' ? 'sm:grid-cols-2' : 'sm:grid-cols-2 lg:grid-cols-4'
-              }`}
-            >
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Transfer Date
-                </label>
-                <input
-                  type="date"
-                  value={transferDate}
-                  onChange={(e) => setTransferDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-              {transferType !== 'intra_branch' && (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Expected Arrival Date
-                    </label>
-                    <input
-                      type="date"
-                      value={expectedArrivalDate}
-                      onChange={(e) => setExpectedArrivalDate(e.target.value)}
-                      className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Carrier / Handler
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={120}
-                      value={dispatchCarrier}
-                      onChange={(e) => setDispatchCarrier(e.target.value)}
-                      placeholder="e.g., Forklift / Van #2"
-                      className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-                </>
-              )}
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Notes / Reason *
-                </label>
-                <input
-                  type="text"
-                  maxLength={400}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Replenishment or shelf restock"
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-            </div>
-
-            {!clientValidation.valid && (
-              <div className="mb-4 rounded-xl border border-rose-200 dark:border-rose-800/70 bg-rose-50 dark:bg-rose-950/30 p-3 text-xs text-rose-800 dark:text-rose-300 space-y-1">
-                <div className="font-semibold flex items-center gap-1.5">
-                  <ShieldAlert className="w-4 h-4 shrink-0" />
-                  Transfer Validation Checks:
-                </div>
-                <ul className="list-disc pl-5 space-y-0.5">
-                  {clientValidation.errors.map((err, i) => (
-                    <li key={i}>{err}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl overflow-hidden mb-5">
-              <div className="api-glass-header-strip px-3.5 py-2.5 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-[#172033] dark:text-slate-200">
-                  Transfer Items ({lines.length})
-                </span>
-                <div className="flex items-center gap-2">
-                  <div className="relative">
-                    <Search className="w-3 h-3 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={productSearch}
-                      onChange={(e) => setProductSearch(e.target.value)}
-                      placeholder="Filter product list..."
-                      className="pl-7 pr-2.5 py-1 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const usedIds = new Set(lines.map((l) => l.productId));
-                      const p =
-                        searchedProducts.find((sp) => !usedIds.has(sp.productId)) ||
-                        searchedProducts[0] ||
-                        activeProducts[0];
-                      if (p) {
-                        setLines((prev) => [buildDraftTransferLine(p, 1), ...prev]);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline whitespace-nowrap"
-                  >
-                    <Plus className="w-3.5 h-3.5" /> Add Item
-                  </button>
-                </div>
-              </div>
-              <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 bg-white dark:bg-[#111C2E]">
-                {lines.map((line, idx) => {
-                  const avail = getSourceAvailableQty(
-                    sourceBranchId,
-                    sourceLocationId,
-                    line.productId
-                  );
-                  const lineProd = productById.get(line.productId);
-                  const lineUnits = lineProd
-                    ? normalizeProduct(lineProd).units.filter((u) => u.isActive)
-                    : [];
-                  const baseTransferQty =
-                    line.requestedQuantity > 0
-                      ? convertToBaseQty(
-                          line.requestedQuantity,
-                          line.conversionFactor,
-                          line.allowDecimalQty
-                        )
-                      : 0;
-                  const remainingAfter = roundStockQty(avail - baseTransferQty, 4);
-                  const effectiveDestBranchId =
-                    transferType === 'intra_branch' ? sourceBranchId : destinationBranchId;
-                  const destQty = destinationLocationId
-                    ? getSourceAvailableQty(
-                        effectiveDestBranchId,
-                        destinationLocationId,
-                        line.productId
-                      )
-                    : 0;
-                  const destMatch =
-                    transferType === 'inter_branch' && destinationBranchId
-                      ? resolveDestinationBranchProduct({
-                          sourceProductId: line.productId,
-                          sourceProductName: line.productName,
-                          destinationBranchId,
-                          products,
-                          branchInventory,
-                        })
-                      : null;
-
-                  return (
-                    <div key={idx} className="p-3 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-                      <div className="sm:col-span-5">
-                        <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
-                          Product (Available at source:{' '}
-                          <span className="font-mono font-semibold text-[#172033] dark:text-slate-200">
-                            {avail} {line.baseUnit}
-                          </span>
-                          )
-                        </label>
-                        <select
-                          value={line.productId}
-                          onChange={(e) => {
-                            const prod = activeProducts.find((p) => p.productId === e.target.value);
-                            if (!prod) return;
-                            setLines((prev) =>
-                              prev.map((l, i) => (i === idx ? buildDraftTransferLine(prod, 1) : l))
-                            );
-                          }}
-                          className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                        >
-                          {line.productId &&
-                            !searchedProducts.some((p) => p.productId === line.productId) && (
-                              <option value={line.productId}>
-                                {line.productName}
-                              </option>
-                            )}
-                          {searchedProducts.map((p) => (
-                            <option key={p.productId} value={p.productId}>
-                              {p.name} ({p.sku})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="sm:col-span-3">
-                        <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
-                          Unit of Measure
-                        </label>
-                        <select
-                          value={line.unitCode}
-                          onChange={(e) => {
-                            const selected = lineUnits.find((u) => u.unitCode === e.target.value);
-                            if (!selected) return;
-                            setLines((prev) =>
-                              prev.map((l, i) =>
-                                i === idx
-                                  ? {
-                                      ...l,
-                                      unitCode: selected.unitCode,
-                                      unitName: selected.unitName,
-                                      conversionFactor: selected.conversionFactor,
-                                    }
-                                  : l
-                              )
-                            );
-                          }}
-                          className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                        >
-                          {lineUnits.map((u) => (
-                            <option key={u.unitCode} value={u.unitCode}>
-                              {u.unitCode} (&times;{u.conversionFactor} {line.baseUnit})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div className="sm:col-span-3">
-                        <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
-                          Qty ({line.unitCode})
-                        </label>
-                        <input
-                          type="number"
-                          min={line.allowDecimalQty ? '0.01' : '1'}
-                          step={line.allowDecimalQty ? '0.01' : '1'}
-                          value={line.requestedQuantity || ''}
-                          onChange={(e) => {
-                            const parsed = Number.parseFloat(e.target.value);
-                            setLines((prev) =>
-                              prev.map((l, i) =>
-                                i === idx
-                                  ? {
-                                      ...l,
-                                      requestedQuantity: Number.isFinite(parsed)
-                                        ? Math.max(0, parsed)
-                                        : 0,
-                                    }
-                                  : l
-                              )
-                            );
-                          }}
-                          className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl font-mono focus:outline-none focus:border-[#2563EB]"
-                        />
-                      </div>
-                      <div className="sm:col-span-1 flex justify-end">
-                        <button
-                          type="button"
-                          onClick={() => setLines((prev) => prev.filter((_, i) => i !== idx))}
-                          className="p-1.5 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg transition-colors"
-                          title="Remove item"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                      <p className="sm:col-span-12 text-[11px] text-slate-600 dark:text-slate-400">
-                        Equivalent base qty:{' '}
-                        <strong className="font-mono">
-                          {baseTransferQty} {line.baseUnit}
-                        </strong>
-                        {' · '}
-                        Remaining source stock after transfer:{' '}
-                        <strong
-                          className={`font-mono ${
-                            remainingAfter < 0
-                              ? 'text-rose-600 dark:text-rose-400'
-                              : 'text-emerald-700 dark:text-emerald-400'
-                          }`}
-                        >
-                          {remainingAfter} {line.baseUnit}
-                        </strong>
-                        {destinationLocationId && (
-                          <>
-                            {' · '}
-                            Destination current stock:{' '}
-                            <strong className="font-mono">
-                              {destQty} {line.baseUnit}
-                            </strong>
-                            {destMatch?.matchType === 'new_to_branch'
-                              ? ' (auto-registers in destination branch on receipt)'
-                              : ''}
-                          </>
-                        )}
-                      </p>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-end gap-3 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={submitting || !clientValidation.valid}
-                onClick={() => void handleCreateTransfer(false, false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-100 disabled:opacity-50"
-              >
-                Save Draft
-              </button>
-              {transferType === 'intra_branch' ? (
-                <button
-                  type="button"
-                  disabled={submitting || !clientValidation.valid}
-                  onClick={() => void handleCreateTransfer(false, true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  {submitting ? 'Moving Stock...' : 'Complete Internal Transfer'}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={submitting || !clientValidation.valid}
-                  onClick={() => void handleCreateTransfer(true, false)}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
-                >
-                  Submit for Approval
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Mandatory Rejection Reason Modal */}
-      {rejectModalTransfer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void handleTransition(rejectModalTransfer, 'reject', rejectReason);
-            }}
-            className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
-          >
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                Reject Transfer — {rejectModalTransfer.transferNumber}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setRejectModalTransfer(null)}
-                className="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Mandatory Rejection Reason *
-              </label>
-              <textarea
-                rows={3}
-                required
-                maxLength={400}
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Explain why this transfer request is being rejected..."
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-rose-500"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setRejectModalTransfer(null)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting || !rejectReason.trim()}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold disabled:opacity-50"
-              >
-                Confirm Rejection
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Resolve Discrepancy Modal */}
-      {discrepancyModalTransfer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <form
-            onSubmit={(e) => void handleResolveDiscrepancy(e)}
-            className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4"
-          >
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <div>
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                  Resolve Discrepancy — {discrepancyModalTransfer.transferNumber}
-                </h3>
-                <p className="text-xs text-slate-500">
-                  {resolveSourceLocationLabel(discrepancyModalTransfer)} &rarr;{' '}
-                  {resolveDestinationLocationLabel(discrepancyModalTransfer)}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDiscrepancyModalTransfer(null)}
-                className="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-white"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                Resolution Action *
-              </label>
-              {(
-                [
-                  {
-                    value: 'accept_variance',
-                    title: 'Accept Variance & Complete Transfer',
-                    desc: 'Close out transfer with received quantities recorded and variance logged.',
-                  },
-                  {
-                    value: 'return_to_source',
-                    title: 'Return Unreceived Variance to Source Location',
-                    desc: 'Restore unreceived units back into the origin warehouse/location on-hand balance.',
-                  },
-                  {
-                    value: 'write_off',
-                    title: 'Write Off Missing / Damaged Variance',
-                    desc: 'Record shrinkage / transit loss movement and mark transfer completed.',
-                  },
-                ] as const
-              ).map((opt) => (
-                <label
-                  key={opt.value}
-                  className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer ${
-                    discrepancyAction === opt.value
-                      ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/30'
-                      : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    name="discrepancyAction"
-                    checked={discrepancyAction === opt.value}
-                    onChange={() => setDiscrepancyAction(opt.value)}
-                    className="mt-0.5"
-                  />
-                  <div>
-                    <p className="text-xs font-semibold text-[#172033] dark:text-white">
-                      {opt.title}
-                    </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400">{opt.desc}</p>
-                  </div>
-                </label>
-              ))}
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Resolution Notes
-              </label>
-              <input
-                type="text"
-                maxLength={300}
-                value={discrepancyResolveNotes}
-                onChange={(e) => setDiscrepancyResolveNotes(e.target.value)}
-                placeholder="Investigation outcome, claim reference, or supervisor sign-off"
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100"
-              />
-            </div>
-
-            <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setDiscrepancyModalTransfer(null)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold disabled:opacity-50"
-              >
-                {submitting ? 'Resolving...' : 'Confirm Resolution'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Dispatch / Live Transit Location Checkpoint Modal */}
-      {locationModalTransfer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <form
-            onSubmit={(e) => void handleSaveLocationOrDispatch(e)}
-            className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
-          >
-            <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
-                  <Truck className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-                </span>
-                <div>
-                  <h3 className="text-sm font-bold text-[#172033] dark:text-white">
-                    {locationModalMode === 'dispatch'
-                      ? `Confirm Dispatch — ${locationModalTransfer.transferNumber}`
-                      : `Update Transit Location — ${locationModalTransfer.transferNumber}`}
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    {resolveSourceLocationLabel(locationModalTransfer)} &rarr;{' '}
-                    {resolveDestinationLocationLabel(locationModalTransfer)}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLocationModalTransfer(null)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {locationModalMode === 'dispatch' && (
-              <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/60 rounded-xl px-3.5 py-2.5 text-xs text-blue-950 dark:text-blue-200">
-                Dispatching deducts stock from{' '}
-                <strong>{resolveSourceLocationLabel(locationModalTransfer)}</strong> and tracks those units as{' '}
-                <strong>Inventory In Transit</strong> until received at{' '}
-                <strong>{resolveDestinationLocationLabel(locationModalTransfer)}</strong>.
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Origin Pick Zone / Location
-                </label>
-                <input
-                  type="text"
-                  maxLength={120}
-                  value={locFormSource}
-                  onChange={(e) => setLocFormSource(e.target.value)}
-                  disabled={locationModalMode === 'update_location'}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-[#F5F7FB] dark:disabled:bg-slate-800/50 disabled:text-slate-500 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Destination Location / Put-Away
-                </label>
-                <input
-                  type="text"
-                  maxLength={120}
-                  value={locFormDest}
-                  onChange={(e) => setLocFormDest(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Current Transit Checkpoint *
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={160}
-                value={locFormTransit}
-                onChange={(e) => setLocFormTransit(e.target.value)}
-                placeholder="e.g., En route to Retail Store / Nkawkaw Transit Hub"
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
-              />
-              <div className="flex flex-wrap gap-1.5 mt-2">
-                {TRANSIT_CHECKPOINT_PRESETS.map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => setLocFormTransit(preset)}
-                    className="api-pill-btn px-2.5 py-1 text-[11px]"
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Carrier / Handler
-                </label>
-                <input
-                  type="text"
-                  maxLength={120}
-                  value={locFormCarrier}
-                  onChange={(e) => setLocFormCarrier(e.target.value)}
-                  placeholder="Driver / Van / Staff Name"
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Estimated Arrival (ETA)
-                </label>
-                <input
-                  type="text"
-                  maxLength={64}
-                  value={locFormEta}
-                  onChange={(e) => setLocFormEta(e.target.value)}
-                  placeholder="e.g., Today 17:00"
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Dispatch / Route Notes
-              </label>
-              <input
-                type="text"
-                maxLength={400}
-                value={locFormNotes}
-                onChange={(e) => setLocFormNotes(e.target.value)}
-                placeholder="Optional seal number or route remarks"
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
-              />
-            </div>
-
-            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
-              <button
-                type="button"
-                onClick={() => setLocationModalTransfer(null)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-sm transition-colors disabled:opacity-50"
-              >
-                <Send className="w-3.5 h-3.5" />
-                {submitting
-                  ? 'Saving...'
-                  : locationModalMode === 'dispatch'
-                    ? 'Confirm Dispatch & Deduct Source'
-                    : 'Save Transit Location'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Inspect / Receive Modal */}
-      {activeTransfer && activeRouteSummary && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
-            <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3.5 mb-4">
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="text-base font-bold text-[#172033] dark:text-white font-mono">
-                    {activeTransfer.transferNumber}
-                  </h3>
-                  <StatusBadge
-                    tone={resolveTransferType(activeTransfer) === 'intra_branch' ? 'teal' : 'blue'}
-                  >
-                    {resolveTransferType(activeTransfer) === 'intra_branch'
-                      ? 'Internal Location Transfer'
-                      : 'Inter-Branch Transfer'}
-                  </StatusBadge>
-                </div>
-                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-                  Created {formatDateTime(activeTransfer.createdAt)}
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
-                <StatusBadge tone={statusBadgeTone(activeTransfer.status)} className="capitalize">
-                  {activeTransfer.status.replace('_', ' ')}
-                </StatusBadge>
-                <button
-                  type="button"
-                  onClick={() => void handleOpenWaybill(activeTransfer, transferItems)}
-                  className="api-pill-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold"
-                >
-                  <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
-                  Waybill
-                </button>
-              </div>
-            </div>
-
-            {/* Route Banner */}
-            {resolveTransferType(activeTransfer) === 'intra_branch' &&
-            !['dispatched', 'in_transit', 'partially_received'].includes(activeTransfer.status) ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 text-xs">
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                    1. Origin Location
-                  </p>
-                  <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
-                    {resolveSourceLocationLabel(activeTransfer)}
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {activeRouteSummary.originBranchLabel}
-                  </p>
-                </div>
-                <div className="md:border-l border-[#E2E8F0] dark:border-slate-800 md:pl-3">
-                  <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
-                    <ArrowRight className="w-3 h-3" />
-                    2. Destination Location (Direct Internal Move)
-                  </p>
-                  <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
-                    {resolveDestinationLocationLabel(activeTransfer)}
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {activeRouteSummary.destinationBranchLabel}
-                  </p>
-                </div>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 text-xs">
-                <div>
-                  <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                    1. Origin Location
-                  </p>
-                  <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
-                    {resolveSourceLocationLabel(activeTransfer)}
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {activeRouteSummary.originBranchLabel}
-                  </p>
-                </div>
-
-                <div className="md:border-l md:border-r border-[#E2E8F0] dark:border-slate-800 md:px-3">
-                  <p className="text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 flex items-center gap-1">
-                    <ArrowRight className="w-3 h-3" />
-                    2. Transit Checkpoint
-                  </p>
-                  <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
-                    {activeRouteSummary.transitCheckpoint}
-                  </p>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-mono">
-                    Carrier: {activeRouteSummary.carrier} · ETA:{' '}
-                    {activeTransfer.expectedArrivalDate || activeRouteSummary.eta}
-                  </p>
-                </div>
-
-                <div>
-                  <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                    3. Destination Location
-                  </p>
-                  <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
-                    {resolveDestinationLocationLabel(activeTransfer)}
-                  </p>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {activeRouteSummary.destinationBranchLabel}
-                  </p>
-                </div>
-              </div>
-            )}
-
-            <form onSubmit={(e) => void handleConfirmReceive(e)}>
-              {receiveMode && (
-                <div className="mb-4 p-3 rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-emerald-950 dark:text-emerald-300 mb-1">
-                      Receiving Warehouse / Location
-                    </label>
-                    <select
-                      value={receiveDestLocationId}
-                      onChange={(e) => {
-                        const nextId = e.target.value;
-                        setReceiveDestLocationId(nextId);
-                        const locName = locationsById.get(nextId)?.name || '';
-                        if (locName) {
-                          setReceiveDestLocation(locName);
-                          setReceiptInputs((prev) => {
-                            const updated = { ...prev };
-                            for (const id of Object.keys(updated)) {
-                              updated[id] = { ...updated[id], destinationLocation: locName };
-                            }
-                            return updated;
-                          });
-                        }
-                      }}
-                      className="w-full px-3 py-2 text-sm border border-emerald-300 dark:border-emerald-800 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-emerald-600"
-                    >
-                      {activeInventoryLocations
-                        .filter((l) => l.branchId === activeTransfer.destinationBranchId)
-                        .map((loc) => (
-                          <option key={loc.locationId} value={loc.locationId}>
-                            {loc.code} — {loc.name}
-                          </option>
-                        ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-emerald-950 dark:text-emerald-300 mb-1">
-                      Discrepancy / Receiving Notes
-                    </label>
-                    <input
-                      type="text"
-                      maxLength={300}
-                      value={discrepancyNotes}
-                      onChange={(e) => setDiscrepancyNotes(e.target.value)}
-                      placeholder="Optional note on shortages or damaged cartons"
-                      className="w-full px-3 py-2 text-sm border border-emerald-300 dark:border-emerald-800 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
-                    />
-                  </div>
-                </div>
-              )}
-
-              <div className="overflow-x-auto border border-[#E2E8F0] dark:border-slate-800 rounded-xl mb-5">
-                <table className="w-full text-left border-collapse">
-                  <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 text-xs">
-                    <tr>
-                      <th className="py-2.5 px-3 font-semibold">Product</th>
-                      <th className="py-2.5 px-3 font-semibold">Put-Away Bin</th>
-                      <th className="py-2.5 px-3 font-semibold text-right">Dispatched</th>
-                      <th className="py-2.5 px-3 font-semibold text-right">Received Good</th>
-                      <th className="py-2.5 px-3 font-semibold text-right">Damaged</th>
-                      <th className="py-2.5 px-3 font-semibold text-right">Missing / Short</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-xs bg-white dark:bg-[#111C2E]">
-                    {transferItems.map((it) => {
-                      const remaining = Math.max(
-                        0,
-                        roundStockQty(
-                          it.requestedQuantity -
-                            (it.receivedQuantity || 0) -
-                            (it.damagedQuantity || 0) -
-                            (it.missingQuantity || 0)
-                        )
-                      );
-                      const input = receiptInputs[it.itemId] || {
-                        receivedQuantity: it.receivedQuantity,
-                        damagedQuantity: it.damagedQuantity,
-                        missingQuantity: it.missingQuantity || 0,
-                        destinationLocation:
-                          it.destinationLocation || activeRouteSummary.destinationZone,
-                      };
-                      const isIntra = resolveTransferType(activeTransfer) === 'intra_branch';
-                      const destMatch = isIntra
-                        ? null
-                        : resolveDestinationBranchProduct({
-                            sourceProductId: it.productId,
-                            sourceProductName: it.productName,
-                            destinationBranchId: activeTransfer.destinationBranchId,
-                            products,
-                            branchInventory,
-                          });
-                      const isItemActive = activeTransferItemId === it.itemId;
-                      return (
-                        <tr
-                          key={it.itemId}
-                          data-active={isItemActive ? 'true' : undefined}
-                          data-active-tone={isItemActive && receiveMode ? 'teal' : undefined}
-                          aria-selected={isItemActive}
-                          onClick={() => setActiveTransferItemId(it.itemId)}
-                          onFocusCapture={() => setActiveTransferItemId(it.itemId)}
-                          className="cursor-pointer transition-colors"
-                        >
-                          <td className="py-2.5 px-3 font-medium text-[#172033] dark:text-slate-100">
-                            <div>{it.productName}</div>
-                            {destMatch?.matchType === 'new_to_branch' && (
-                              <div className="text-[10px] font-normal text-blue-600 dark:text-blue-400">
-                                Will register product in receiving branch on receipt
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400">
-                            {receiveMode ? (
-                              <input
-                                type="text"
-                                list="receive-dest-zones"
-                                maxLength={80}
-                                value={input.destinationLocation}
-                                onChange={(e) =>
-                                  setReceiptInputs((prev) => ({
-                                    ...prev,
-                                    [it.itemId]: {
-                                      ...input,
-                                      destinationLocation: e.target.value,
-                                    },
-                                  }))
-                                }
-                                className="w-28 px-2 py-1 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                              />
-                            ) : (
-                              it.destinationLocation || activeRouteSummary.destinationZone
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-slate-700 dark:text-slate-300">
-                            {it.requestedQuantity} {it.unitCode || ''}
-                            {(it.conversionFactor || 1) !== 1 && (
-                              <span className="block text-[10px] text-slate-500 dark:text-slate-400">
-                                ({roundStockQty(it.requestedQuantity * (it.conversionFactor || 1))} base)
-                              </span>
-                            )}
-                            {receiveMode && remaining < it.requestedQuantity && (
-                              <span className="block text-[10px] text-amber-600 dark:text-amber-400">
-                                rem: {remaining}
-                              </span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-[#172033] dark:text-slate-100">
-                            {receiveMode ? (
-                              <input
-                                type="number"
-                                min={0}
-                                step="0.01"
-                                max={remaining}
-                                value={input.receivedQuantity}
-                                onChange={(e) => {
-                                  const parsed = Number.parseFloat(e.target.value);
-                                  setReceiptInputs((prev) => ({
-                                    ...prev,
-                                    [it.itemId]: {
-                                      ...input,
-                                      receivedQuantity: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
-                                    },
-                                  }));
-                                }}
-                                className="w-20 px-2 py-1 text-right border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                              />
-                            ) : (
-                              `${it.receivedQuantity} ${it.unitCode || ''}`.trim()
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-[#172033] dark:text-slate-100">
-                            {receiveMode ? (
-                              <input
-                                type="number"
-                                min={0}
-                                step="0.01"
-                                max={remaining}
-                                value={input.damagedQuantity}
-                                onChange={(e) => {
-                                  const parsed = Number.parseFloat(e.target.value);
-                                  setReceiptInputs((prev) => ({
-                                    ...prev,
-                                    [it.itemId]: {
-                                      ...input,
-                                      damagedQuantity: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
-                                    },
-                                  }));
-                                }}
-                                className="w-20 px-2 py-1 text-right border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                              />
-                            ) : (
-                              `${it.damagedQuantity} ${it.unitCode || ''}`.trim()
-                            )}
-                          </td>
-                          <td className="py-2.5 px-3 text-right font-mono text-[#172033] dark:text-slate-100">
-                            {receiveMode ? (
-                              <input
-                                type="number"
-                                min={0}
-                                step="0.01"
-                                max={remaining}
-                                value={input.missingQuantity}
-                                onChange={(e) => {
-                                  const parsed = Number.parseFloat(e.target.value);
-                                  setReceiptInputs((prev) => ({
-                                    ...prev,
-                                    [it.itemId]: {
-                                      ...input,
-                                      missingQuantity: Number.isFinite(parsed) ? Math.max(0, parsed) : 0,
-                                    },
-                                  }));
-                                }}
-                                className="w-20 px-2 py-1 text-right border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                              />
-                            ) : (
-                              `${it.missingQuantity || 0} ${it.unitCode || ''}`.trim()
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-                <datalist id="receive-dest-zones">
-                  {getBranchStorageLocations(
-                    branchesById.get(activeTransfer.destinationBranchId)
-                  ).map((zone) => (
-                    <option key={zone} value={zone} />
-                  ))}
-                </datalist>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setActiveTransfer(null)}
-                  className="api-pill-btn px-4 py-2 text-xs font-semibold"
-                >
-                  Close
-                </button>
-                {(activeTransfer.status === 'draft' ||
-                  activeTransfer.status === 'pending_approval' ||
-                  activeTransfer.status === 'approved') &&
-                  canTransfer && (
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => void handleTransition(activeTransfer, 'cancel')}
-                      className="px-4 py-2 rounded-xl border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-400 text-xs font-semibold hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors"
-                    >
-                      Cancel Transfer
-                    </button>
-                  )}
-                {(activeTransfer.status === 'draft' ||
-                  activeTransfer.status === 'pending_approval' ||
-                  activeTransfer.status === 'approved') &&
-                  resolveTransferType(activeTransfer) === 'intra_branch' &&
-                  canTransfer &&
-                  canAccessBranch(activeTransfer.sourceBranchId) && (
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => void handleTransition(activeTransfer, 'complete_intra')}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors"
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {submitting ? 'Completing...' : 'Complete Internal Transfer'}
-                    </button>
-                  )}
-                {(activeTransfer.status === 'dispatched' ||
-                  activeTransfer.status === 'in_transit' ||
-                  activeTransfer.status === 'partially_received') &&
-                  !receiveMode &&
-                  resolveTransferType(activeTransfer) !== 'intra_branch' &&
-                  canTransfer && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const target = activeTransfer;
-                        setActiveTransfer(null);
-                        openLocationModal(target, 'update_location');
-                      }}
-                      className="api-pill-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#2563EB] dark:text-blue-400"
-                    >
-                      <Navigation className="w-3.5 h-3.5" />
-                      Update Transit Location
-                    </button>
-                  )}
-                {receiveMode && (
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors"
-                  >
-                    {submitting ? 'Receiving...' : 'Confirm Receipt & Reconcile Stock'}
-                  </button>
-                )}
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {quickLocOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl my-auto">
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3.5 mb-4">
-              <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
-                  <Warehouse className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
-                </span>
-                <div>
-                  <h3 className="text-base font-bold text-[#172033] dark:text-white">
-                    Add Internal Location
-                  </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-400">
-                    Create a second stock location inside your branch to transfer products internally.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setQuickLocOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={(e) => void handleQuickCreateLocation(e)} className="space-y-3.5">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Branch *
-                </label>
-                <select
-                  value={quickLocBranchId}
-                  onChange={(e) => setQuickLocBranchId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#0D9488]"
-                >
-                  {authorizedActiveBranches.map((b) => (
-                    <option key={b.branchId} value={b.branchId}>
-                      {b.branchCode} — {b.branchName}
-                    </option>
-                  ))}
-                </select>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-                  Current locations in this branch:{' '}
-                  {activeInventoryLocations
-                    .filter((l) => l.branchId === quickLocBranchId)
-                    .map((l) => l.name)
-                    .join(', ') || 'None yet'}
-                </p>
-              </div>
-
-              <div>
-                <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1.5">
-                  Quick Presets
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {(
-                    [
-                      { name: 'Sales Floor', type: 'sales_floor' as PresetLocationType, sellable: true },
-                      { name: 'Stockroom', type: 'stockroom' as PresetLocationType, sellable: false },
-                      { name: 'Cold Room', type: 'cold_room' as PresetLocationType, sellable: false },
-                      { name: 'Bar', type: 'other' as PresetLocationType, sellable: true },
-                      { name: 'Kitchen', type: 'other' as PresetLocationType, sellable: false },
-                    ]
-                  ).map((preset) => (
-                    <button
-                      key={preset.name}
-                      type="button"
-                      onClick={() => {
-                        setQuickLocName(preset.name);
-                        setQuickLocType(preset.type);
-                        setQuickLocSellable(preset.sellable);
-                      }}
-                      className="px-2.5 py-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-[#0D9488] text-[11px] font-medium text-[#172033] dark:text-slate-200 transition-colors"
-                    >
-                      {preset.name}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Location Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    minLength={2}
-                    maxLength={120}
-                    value={quickLocName}
-                    onChange={(e) => setQuickLocName(e.target.value)}
-                    placeholder="e.g. Sales Floor or Bar"
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#0D9488]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Location Type
-                  </label>
-                  <select
-                    value={quickLocType}
-                    onChange={(e) => {
-                      const next = e.target.value as PresetLocationType;
-                      setQuickLocType(next);
-                      const meta = PRESET_LOCATION_TYPES.find((t) => t.value === next);
-                      if (meta) setQuickLocSellable(meta.defaultSellable);
-                    }}
-                    className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#0D9488]"
-                  >
-                    {PRESET_LOCATION_TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={quickLocSellable}
-                  onChange={(e) => setQuickLocSellable(e.target.checked)}
-                  className="rounded border-slate-300 text-[#0D9488] focus:ring-[#0D9488]"
-                />
-                Allow POS selling directly from this location
-              </label>
-
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Note: Storage zones typed under Branches are only text labels. Internal locations created here track separate stock balances for transfers.
-              </p>
-
-              <div className="flex items-center justify-between gap-3 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-                <Link
-                  to="/locations"
-                  className="text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"
-                >
-                  Open All Locations
-                </Link>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setQuickLocOpen(false)}
-                    className="api-pill-btn px-3.5 py-2 text-xs font-semibold"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={quickLocSubmitting}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-50"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    {quickLocSubmitting ? 'Saving...' : 'Create Location'}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+      <QuickCreateLocationModal
+        open={quickLocOpen}
+        quickLocBranchId={quickLocBranchId}
+        setQuickLocBranchId={setQuickLocBranchId}
+        quickLocName={quickLocName}
+        setQuickLocName={setQuickLocName}
+        quickLocType={quickLocType}
+        setQuickLocType={setQuickLocType}
+        quickLocSellable={quickLocSellable}
+        setQuickLocSellable={setQuickLocSellable}
+        quickLocSubmitting={quickLocSubmitting}
+        authorizedActiveBranches={authorizedActiveBranches}
+        activeInventoryLocations={activeInventoryLocations}
+        onClose={() => setQuickLocOpen(false)}
+        onSubmit={(e) => void handleQuickCreateLocation(e)}
+      />
 
       <PrintOptionsModal
         open={waybillOpen}
