@@ -1077,7 +1077,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     onMouseEnter={() => prefetchRouteModule('/pos')}
                     onFocus={() => prefetchRouteModule('/pos')}
                     onTouchStart={() => prefetchRouteModule('/pos')}
-                    onTouchStart={() => prefetchRouteModule('/pos')}
                     className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
                   >
                     <ShoppingCart className="w-3.5 h-3.5 enterprise-swing" />
@@ -1089,6 +1088,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     title="Open POS Terminal"
                     onMouseEnter={() => prefetchRouteModule('/pos')}
                     onFocus={() => prefetchRouteModule('/pos')}
+                    onTouchStart={() => prefetchRouteModule('/pos')}
                     className="inline-flex xl:hidden items-center justify-center p-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-xs transition-colors"
                   >
                     <ShoppingCart className="w-4 h-4" />
