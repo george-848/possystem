@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Boxes,
@@ -12,18 +12,17 @@ import {
   Printer,
   Send,
   Trash2,
-  X,
   XCircle,
 } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
-import { PrintOptionsModal, type PrintDocumentPayload } from '../components/PrintOptionsModal';
+import type { PrintDocumentPayload } from '../components/PrintOptionsModal';
+import type { BomDraftRow } from '../components/manufacturing/BomFormModal';
 import { KpiCard, PageHeader, StatusBadge } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import {
   computeBomCostAndAvailability,
-  ITEM_CLASSIFICATION_LABELS,
   normalizeProduct,
   roundStockQty,
 } from '../lib/inventoryEngineMath';
@@ -49,13 +48,12 @@ import type {
   ProductionRunStatus,
 } from '../types/pos';
 
-interface BomDraftRow {
-  productId: string;
-  unitCode: string;
-  conversionFactor: number;
-  quantityPerUnit: string;
-  isOptional: boolean;
-}
+const BomFormModal = lazy(() => import('../components/manufacturing/BomFormModal'));
+const ProductionOrderModal = lazy(() => import('../components/manufacturing/ProductionOrderModal'));
+const CompleteProductionModal = lazy(() => import('../components/manufacturing/CompleteProductionModal'));
+const PrintOptionsModal = lazy(() =>
+  import('../components/PrintOptionsModal').then((m) => ({ default: m.PrintOptionsModal }))
+);
 
 export default function ManufacturingPage() {
   const { organization, activeBranchId, activeBranch, authorizedBranches, hasPermission } = useAuth();
@@ -1112,620 +1110,119 @@ export default function ManufacturingPage() {
 
       {/* BOM Create / Edit Modal */}
       {bomModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0B1320]/72 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="api-glass-card rounded-2xl w-full max-w-2xl p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
-                  <Factory className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-                </span>
-                <h2 className="font-bold text-sm text-[#172033] dark:text-white">
-                  {editingBom ? `Edit BOM Recipe — ${editingBom.outputProductName}` : 'Create Bill of Materials (BOM)'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setBomModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleSaveBom} className="space-y-3.5 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Finished Output Product *
-                  </label>
-                  <select
-                    required
-                    disabled={Boolean(editingBom)}
-                    value={outputProductId}
-                    onChange={(e) => handleOutputProductChange(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
-                  >
-                    <option value="">Select finished product...</option>
-                    {products.map((p) => (
-                      <option key={p.productId} value={p.productId}>
-                        {p.name} ({p.sku}) — {ITEM_CLASSIFICATION_LABELS[normalizeProduct(p).itemType]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Workflow Type *
-                  </label>
-                  <select
-                    value={workflowType}
-                    onChange={(e) => setWorkflowType(e.target.value as BomWorkflowType)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  >
-                    <option value="production_bom">Batch Production / Assembly BOM</option>
-                    <option value="sale_deduction">POS Sale Auto-Deduction (Recipe)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Output Unit
-                  </label>
-                  <select
-                    value={outputUnitCode}
-                    onChange={(e) => setOutputUnitCode(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  >
-                    {(() => {
-                      const outProd = productMap.get(outputProductId);
-                      const units = outProd ? normalizeProduct(outProd).units : [];
-                      if (units.length === 0) return <option value="PCS">PCS</option>;
-                      return units.map((u) => (
-                        <option key={u.unitCode} value={u.unitCode}>
-                          {u.unitCode}
-                        </option>
-                      ));
-                    })()}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Batch Yield Qty *
-                  </label>
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    required
-                    value={batchYieldQty}
-                    onChange={(e) => setBatchYieldQty(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Overhead ({sym})
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={overheadCostStr}
-                    onChange={(e) => setOverheadCostStr(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Version / Eff. Date
-                  </label>
-                  <div className="flex gap-1.5">
-                    <input
-                      type="number"
-                      min="1"
-                      value={bomVersion}
-                      onChange={(e) => setBomVersion(e.target.value)}
-                      className="w-14 px-2 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                      title="Recipe Version"
-                    />
-                    <input
-                      type="date"
-                      value={effectiveDate}
-                      onChange={(e) => setEffectiveDate(e.target.value)}
-                      className="flex-1 min-w-0 px-2 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isDefaultBom}
-                  onChange={(e) => setIsDefaultBom(e.target.checked)}
-                  className="rounded border-slate-300 text-[#2563EB] focus:ring-[#2563EB]"
-                />
-                Set as default active recipe for this product
-              </label>
-
-              <div className="space-y-2 border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3 bg-[#F5F7FB]/50 dark:bg-[#0B1320]/40">
-                <div className="flex items-center justify-between">
-                  <label className="font-semibold text-slate-700 dark:text-slate-300">
-                    Recipe Components (Raw Materials, Packaging, Sub-Components)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setBomRows((prev) => [
-                        {
-                          productId: '',
-                          unitCode: 'PCS',
-                          conversionFactor: 1,
-                          quantityPerUnit: '1',
-                          isOptional: false,
-                        },
-                        ...prev,
-                      ])
-                    }
-                    className="text-[#2563EB] dark:text-blue-400 font-semibold hover:underline cursor-pointer"
-                  >
-                    + Add Material
-                  </button>
-                </div>
-                {bomRows.map((row, idx) => {
-                  const compProd = productMap.get(row.productId);
-                  const compNorm = compProd ? normalizeProduct(compProd) : null;
-                  const unitChoices = compNorm ? compNorm.units.filter((u) => u.isActive) : [];
-                  return (
-                    <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                      <select
-                        required
-                        value={row.productId}
-                        onChange={(e) => handleComponentProductChange(idx, e.target.value)}
-                        className="col-span-5 px-2.5 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                      >
-                        <option value="">Select component...</option>
-                        {products
-                          .filter(
-                            (p) =>
-                              p.productId !== outputProductId &&
-                              (normalizeProduct(p).isBomComponent || p.productId === row.productId)
-                          )
-                          .map((p) => (
-                            <option key={p.productId} value={p.productId}>
-                              {p.name} ({p.sku})
-                            </option>
-                          ))}
-                      </select>
-                      <select
-                        value={row.unitCode}
-                        onChange={(e) => handleComponentUnitChange(idx, e.target.value)}
-                        className="col-span-3 px-2 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                      >
-                        {unitChoices.length === 0 ? (
-                          <option value={row.unitCode || 'PCS'}>{row.unitCode || 'PCS'}</option>
-                        ) : (
-                          unitChoices.map((u) => (
-                            <option key={u.unitCode} value={u.unitCode}>
-                              {u.unitCode} (×{u.conversionFactor})
-                            </option>
-                          ))
-                        )}
-                      </select>
-                      <input
-                        type="number"
-                        step="0.0001"
-                        min="0.0001"
-                        required
-                        value={row.quantityPerUnit}
-                        onChange={(e) =>
-                          setBomRows((prev) =>
-                            prev.map((r, i) =>
-                              i === idx ? { ...r, quantityPerUnit: e.target.value } : r
-                            )
-                          )
-                        }
-                        className="col-span-2 px-2 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                        placeholder="Qty"
-                      />
-                      <label className="col-span-1 flex items-center justify-center gap-1 text-[10px] text-slate-600 dark:text-slate-400 cursor-pointer" title="Optional ingredient">
-                        <input
-                          type="checkbox"
-                          checked={row.isOptional}
-                          onChange={(e) =>
-                            setBomRows((prev) =>
-                              prev.map((r, i) =>
-                                i === idx ? { ...r, isOptional: e.target.checked } : r
-                              )
-                            )
-                          }
-                        />
-                        Opt
-                      </label>
-                      {bomRows.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setBomRows((prev) => prev.filter((_, i) => i !== idx))
-                          }
-                          className="col-span-1 text-rose-500 flex justify-center hover:text-rose-600 cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Live Cost & Availability Preview */}
-              <div className="bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                <div className="space-y-0.5">
-                  <p className="text-slate-600 dark:text-slate-400">
-                    Material Cost/Batch:{' '}
-                    <strong className="font-mono text-[#172033] dark:text-white">
-                      {formatMoney(draftBomPreview.materialCostPerBatchMinor, sym)}
-                    </strong>{' '}
-                    · Est. Unit Cost:{' '}
-                    <strong className="font-mono text-teal-700 dark:text-teal-400">
-                      {formatMoney(draftBomPreview.estimatedUnitCostMinor, sym)}
-                    </strong>
-                  </p>
-                  {draftBomPreview.missingIngredients.length > 0 && (
-                    <p className="text-amber-700 dark:text-amber-400">
-                      Branch shortfall: {draftBomPreview.missingIngredients.join(', ')}
-                    </p>
-                  )}
-                </div>
-                <span className="font-mono font-semibold text-[#2563EB] dark:text-blue-400">
-                  Max buildable at branch: {draftBomPreview.maxUnitsAvailable}
-                </span>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Notes</label>
-                <input
-                  value={bomNotes}
-                  onChange={(e) => setBomNotes(e.target.value)}
-                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setBomModalOpen(false)}
-                  className="api-pill-btn px-4 py-2 font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingBom}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  {savingBom ? 'Saving...' : editingBom ? 'Update BOM Recipe' : 'Save BOM Recipe'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <BomFormModal
+            open={bomModalOpen}
+            editingBom={editingBom}
+            outputProductId={outputProductId}
+            outputUnitCode={outputUnitCode}
+            workflowType={workflowType}
+            bomVersion={bomVersion}
+            effectiveDate={effectiveDate}
+            isDefaultBom={isDefaultBom}
+            batchYieldQty={batchYieldQty}
+            overheadCostStr={overheadCostStr}
+            bomNotes={bomNotes}
+            bomRows={bomRows}
+            savingBom={savingBom}
+            products={products}
+            productMap={productMap}
+            draftBomPreview={draftBomPreview}
+            sym={sym}
+            onClose={() => setBomModalOpen(false)}
+            onSubmit={handleSaveBom}
+            onOutputProductChange={handleOutputProductChange}
+            onOutputUnitCodeChange={setOutputUnitCode}
+            onWorkflowTypeChange={setWorkflowType}
+            onBatchYieldQtyChange={setBatchYieldQty}
+            onOverheadCostStrChange={setOverheadCostStr}
+            onBomVersionChange={setBomVersion}
+            onEffectiveDateChange={setEffectiveDate}
+            onIsDefaultBomChange={setIsDefaultBom}
+            onBomNotesChange={setBomNotes}
+            onAddRow={() =>
+              setBomRows((prev) => [
+                {
+                  productId: '',
+                  unitCode: 'PCS',
+                  conversionFactor: 1,
+                  quantityPerUnit: '1',
+                  isOptional: false,
+                },
+                ...prev,
+              ])
+            }
+            onComponentProductChange={handleComponentProductChange}
+            onComponentUnitChange={handleComponentUnitChange}
+            onRowQtyChange={(idx, value) =>
+              setBomRows((prev) =>
+                prev.map((r, i) => (i === idx ? { ...r, quantityPerUnit: value } : r))
+              )
+            }
+            onRowOptionalChange={(idx, value) =>
+              setBomRows((prev) =>
+                prev.map((r, i) => (i === idx ? { ...r, isOptional: value } : r))
+              )
+            }
+            onRemoveRow={(idx) =>
+              setBomRows((prev) => prev.filter((_, i) => i !== idx))
+            }
+          />
+        </Suspense>
       )}
 
       {/* New Production Order / Direct Batch Execution Modal */}
       {runModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0B1320]/72 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="api-glass-card rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
-                  <Play className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-                </span>
-                <h2 className="font-bold text-sm text-[#172033] dark:text-white">
-                  {runMode === 'execute_now' ? 'Execute Production Batch Now' : 'Create Production Order'}
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => setRunModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleSubmitOrderOrRun} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setRunMode('order')}
-                  className={`py-2 px-3 rounded-xl font-semibold border transition-colors cursor-pointer ${
-                    runMode === 'order'
-                      ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                      : 'bg-white dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700'
-                  }`}
-                >
-                  Staged Order
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setRunMode('execute_now')}
-                  className={`py-2 px-3 rounded-xl font-semibold border transition-colors cursor-pointer ${
-                    runMode === 'execute_now'
-                      ? 'bg-emerald-600 text-white border-emerald-600'
-                      : 'bg-white dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700'
-                  }`}
-                >
-                  Execute Immediately
-                </button>
-              </div>
-
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">BOM Recipe *</label>
-                <select
-                  required
-                  value={selectedBomId}
-                  onChange={(e) => setSelectedBomId(e.target.value)}
-                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                >
-                  {manufacturingBoms
-                    .filter((b) => b.status === 'active')
-                    .map((b) => (
-                      <option key={b.bomId} value={b.bomId}>
-                        {b.outputProductName} (Yield {b.batchYieldQuantity} {b.outputUnitCode || 'UNIT'}/batch)
-                      </option>
-                    ))}
-                </select>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Batches Multiplier *
-                  </label>
-                  <input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    required
-                    value={batchesCount}
-                    onChange={(e) => setBatchesCount(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                {runMode === 'order' ? (
-                  <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Initial Stage
-                    </label>
-                    <select
-                      value={initialOrderStatus}
-                      onChange={(e) =>
-                        setInitialOrderStatus(
-                          e.target.value as Extract<
-                            ProductionRunStatus,
-                            'draft' | 'pending_approval' | 'planned' | 'in_progress'
-                          >
-                        )
-                      }
-                      className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                    >
-                      <option value="draft">Draft</option>
-                      <option value="pending_approval">Pending Approval</option>
-                      <option value="planned">Planned</option>
-                      <option value="in_progress">In Progress</option>
-                    </select>
-                  </div>
-                ) : (
-                  <div>
-                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Wastage Qty
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={directWastageQty}
-                      onChange={(e) => setDirectWastageQty(e.target.value)}
-                      className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Lot / Batch # (optional)
-                  </label>
-                  <input
-                    value={batchNumber}
-                    onChange={(e) => setBatchNumber(e.target.value)}
-                    placeholder="LOT-2026-01"
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Expiry Date (optional)
-                  </label>
-                  <input
-                    type="date"
-                    value={expiryDate}
-                    onChange={(e) => setExpiryDate(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-              </div>
-
-              {runMode === 'order' && (
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Order Notes
-                  </label>
-                  <input
-                    value={orderNotes}
-                    onChange={(e) => setOrderNotes(e.target.value)}
-                    placeholder="Shift instructions or prep notes"
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-              )}
-
-              <p className="text-[11px] text-slate-600 dark:text-slate-400">
-                {runMode === 'order'
-                  ? 'Raw materials remain untouched until the production order is marked Completed.'
-                  : 'Immediately deducts raw materials and registers an active FEFO batch if Batch # & Expiry Date are provided.'}
-              </p>
-              <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setRunModalOpen(false)}
-                  className="api-pill-btn px-4 py-2 font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                {runMode === 'order' && (
-                  <button
-                    type="submit"
-                    disabled={runningProd}
-                    onClick={() => {
-                      printOnCreateRef.current = true;
-                    }}
-                    className="api-pill-btn inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold text-[#172033] dark:text-white disabled:opacity-50 cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
-                    Create &amp; Print
-                  </button>
-                )}
-                <button
-                  type="submit"
-                  disabled={runningProd}
-                  onClick={() => {
-                    printOnCreateRef.current = false;
-                  }}
-                  className="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  {runningProd
-                    ? 'Processing...'
-                    : runMode === 'execute_now'
-                      ? 'Complete Production Run'
-                      : 'Create Production Order'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <ProductionOrderModal
+            open={runModalOpen}
+            runMode={runMode}
+            initialOrderStatus={initialOrderStatus}
+            selectedBomId={selectedBomId}
+            batchesCount={batchesCount}
+            directWastageQty={directWastageQty}
+            batchNumber={batchNumber}
+            expiryDate={expiryDate}
+            orderNotes={orderNotes}
+            runningProd={runningProd}
+            manufacturingBoms={manufacturingBoms}
+            onClose={() => setRunModalOpen(false)}
+            onSubmit={handleSubmitOrderOrRun}
+            onRunModeChange={setRunMode}
+            onSelectedBomIdChange={setSelectedBomId}
+            onBatchesCountChange={setBatchesCount}
+            onInitialOrderStatusChange={setInitialOrderStatus}
+            onDirectWastageQtyChange={setDirectWastageQty}
+            onBatchNumberChange={setBatchNumber}
+            onExpiryDateChange={setExpiryDate}
+            onOrderNotesChange={setOrderNotes}
+            onSetPrintOnCreate={(shouldPrint) => {
+              printOnCreateRef.current = shouldPrint;
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Complete Production Order Modal */}
       {completeTarget && (
-        <div className="fixed inset-0 z-50 bg-[#0B1320]/72 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="api-glass-card rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
-            <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <div>
-                <h2 className="font-bold text-sm text-[#172033] dark:text-white">
-                  Complete Production Order — {completeTarget.runNumber}
-                </h2>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  {completeTarget.outputProductName} (Planned: {completeTarget.plannedQuantity ?? 0}{' '}
-                  {completeTarget.unitCode || 'UNIT'})
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCompleteTarget(null)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <form onSubmit={handleCompleteProductionOrder} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Actual Good Output *
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0.01"
-                    required
-                    value={actualOutputStr}
-                    onChange={(e) => setActualOutputStr(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Wastage / Scrap Qty
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    value={wastageStr}
-                    onChange={(e) => setWastageStr(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Lot / Batch #
-                  </label>
-                  <input
-                    value={completeBatchNum}
-                    onChange={(e) => setCompleteBatchNum(e.target.value)}
-                    placeholder="LOT-..."
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Expiry Date
-                  </label>
-                  <input
-                    type="date"
-                    value={completeExpiry}
-                    onChange={(e) => setCompleteExpiry(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Completion Notes
-                </label>
-                <input
-                  value={completeNotes}
-                  onChange={(e) => setCompleteNotes(e.target.value)}
-                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
-                />
-              </div>
-              <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
-                Completing deducts recipe components proportionally (output + wastage) and credits finished stock with weighted average cost.
-              </p>
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setCompleteTarget(null)}
-                  className="api-pill-btn px-4 py-2 font-semibold cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={transitioningId === completeTarget.runId}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  {transitioningId === completeTarget.runId ? 'Completing...' : 'Post Output & Deduct Materials'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+        <Suspense fallback={null}>
+          <CompleteProductionModal
+            target={completeTarget}
+            actualOutputStr={actualOutputStr}
+            wastageStr={wastageStr}
+            completeBatchNum={completeBatchNum}
+            completeExpiry={completeExpiry}
+            completeNotes={completeNotes}
+            transitioningId={transitioningId}
+            onClose={() => setCompleteTarget(null)}
+            onSubmit={handleCompleteProductionOrder}
+            onActualOutputStrChange={setActualOutputStr}
+            onWastageStrChange={setWastageStr}
+            onCompleteBatchNumChange={setCompleteBatchNum}
+            onCompleteExpiryChange={setCompleteExpiry}
+            onCompleteNotesChange={setCompleteNotes}
+          />
+        </Suspense>
       )}
 
       <ConfirmDialog
@@ -1749,11 +1246,15 @@ export default function ManufacturingPage() {
         }}
       />
 
-      <PrintOptionsModal
-        open={printOpen}
-        onClose={() => setPrintOpen(false)}
-        document={printDoc}
-      />
+      {printOpen && (
+        <Suspense fallback={null}>
+          <PrintOptionsModal
+            open={printOpen}
+            onClose={() => setPrintOpen(false)}
+            document={printDoc}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

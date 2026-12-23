@@ -4,7 +4,6 @@ import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Activity,
   AlertTriangle,
-  ArrowLeftRight,
   ArrowRight,
   BarChart2,
   Building2,
@@ -16,7 +15,6 @@ import {
   Package,
   PlusCircle,
   ReceiptText,
-  RotateCcw,
   ShoppingBag,
   ShoppingCart,
   TrendingUp,
@@ -31,8 +29,6 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  ComposedChart,
-  Line,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -42,14 +38,14 @@ import {
 } from 'recharts';
 import {
   AnimatedCounter,
-  AnimatedSegmentedControl,
   CORP_EASE,
   CorporateChartCard,
   CorporateChartTooltip,
-  RadialArcGauge,
   SwingIndicator,
 } from '../components/AnalyticsPrimitives';
 import { DashboardStockNotificationPanel } from '../components/DashboardStockNotificationPanel';
+import { DashboardFinancialCommandCard } from '../components/dashboard/DashboardFinancialCommandCard';
+import { DashboardPerformanceCharts } from '../components/dashboard/DashboardPerformanceCharts';
 import { DashboardPerformanceBreakdowns } from '../components/dashboard/DashboardPerformanceBreakdowns';
 import { DashboardRecentActivityPanel } from '../components/dashboard/DashboardRecentActivityPanel';
 import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
@@ -1567,177 +1563,23 @@ export function DashboardPage() {
         />
 
         {/* Executive Financial Command Card */}
-        <motion.section
-          initial={{ opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22, ease: CORP_EASE }}
-          aria-label="Executive Financial Summary"
-          className="api-hero-card relative overflow-hidden p-5 sm:p-6"
-        >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(56,189,248,0.18),transparent_48%),radial-gradient(circle_at_bottom_left,rgba(13,148,136,0.16),transparent_45%)]"
-          />
-          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-            {/* Left: Net Operating Profit & Cost Structure */}
-            <div className="lg:col-span-5 space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center px-2.5 py-1 rounded-md bg-white/10 border border-white/15 text-[11px] font-semibold text-sky-200 uppercase tracking-wider">
-                  {isSuperAdmin ? 'Executive Consolidated Ledger' : `${activeBranch?.branchCode || 'Branch'} Command`}
-                </span>
-                <SwingIndicator
-                  current={financials.netProfitMinor}
-                  previous={prevFinancials.netProfitMinor}
-                  pill
-                  onDark
-                />
-              </div>
-
-              <div>
-                <p className="text-xs font-medium text-slate-300">Net Operating Profit</p>
-                <div className="text-[28px] sm:text-[34px] font-bold tracking-tight tabular-nums text-white leading-tight mt-0.5">
-                  <AnimatedCounter
-                    value={financials.netProfitMinor}
-                    formatter={(v) => formatMoney(Math.round(v), sym)}
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-300 font-mono tabular-nums pt-1">
-                <span>
-                  Today: <strong className="text-white">{formatMoney(todayStats.todayRevMinor, sym)}</strong>
-                </span>
-                <span>
-                  COGS: <strong className="text-slate-100">{formatMoney(financials.cogsMinor, sym)}</strong>
-                </span>
-                <span>
-                  Expenses: <strong className="text-amber-300">{formatMoney(financials.expensesMinor, sym)}</strong>
-                </span>
-              </div>
-            </div>
-
-            {/* Center: Gross Margin Gauge & Order Economics */}
-            <div className="lg:col-span-3 flex items-center gap-4 border-y lg:border-y-0 lg:border-x border-white/10 py-4 lg:py-0 lg:px-5">
-              <RadialArcGauge
-                percentage={financials.grossMarginPct}
-                color="#14B8A6"
-                trackColor="rgba(255,255,255,0.14)"
-                size={88}
-                strokeWidth={8}
-                onDark
-              />
-              <div className="space-y-1.5 min-w-0">
-                <p className="text-xs font-semibold text-teal-200 uppercase tracking-wider">
-                  Gross Margin
-                </p>
-                <p className="text-xs text-slate-300 font-mono tabular-nums truncate">
-                  Avg Ticket:{' '}
-                  <strong className="text-white">{formatMoney(financials.aovMinor, sym)}</strong>
-                </p>
-                <p className="text-xs text-slate-300 font-mono tabular-nums truncate">
-                  Refunds:{' '}
-                  <strong className="text-rose-300">{formatMoney(financials.refundsMinor, sym)}</strong>
-                </p>
-              </div>
-            </div>
-
-            {/* Right: Operational Approvals & Quick Action Links */}
-            <div className="lg:col-span-4 space-y-2">
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="font-semibold text-slate-200">Operational Queue</span>
-                <span
-                  className={`font-mono text-[11px] ${
-                    !isOnline || queuedOfflineCount > 0
-                      ? 'text-amber-300 font-semibold'
-                      : 'text-sky-200'
-                  }`}
-                >
-                  {!isOnline
-                    ? `Offline · ${queuedOfflineCount} queued`
-                    : queuedOfflineCount > 0
-                      ? `${queuedOfflineCount} receipt(s) syncing`
-                      : pendingTotal > 0
-                        ? `${pendingTotal} awaiting action`
-                        : 'All queues clear'}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <Link
-                  to="/purchases"
-                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-500/12 hover:bg-sky-500/22 border border-sky-400/25 transition-colors"
-                >
-                  <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
-                    <ShoppingBag className="w-3.5 h-3.5 text-sky-300 enterprise-swing shrink-0" />
-                    Purchases
-                  </span>
-                  <span
-                    className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
-                      pendingApprovals.purchases > 0
-                        ? 'bg-sky-400/25 text-sky-100'
-                        : 'text-slate-200'
-                    }`}
-                  >
-                    {pendingApprovals.purchases}
-                  </span>
-                </Link>
-                <Link
-                  to="/transfers"
-                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-teal-500/12 hover:bg-teal-500/22 border border-teal-400/25 transition-colors"
-                >
-                  <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
-                    <ArrowLeftRight className="w-3.5 h-3.5 text-teal-300 enterprise-swing shrink-0" />
-                    Transfers
-                  </span>
-                  <span
-                    className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
-                      pendingApprovals.transfers > 0
-                        ? 'bg-teal-400/25 text-teal-100'
-                        : 'text-slate-200'
-                    }`}
-                  >
-                    {pendingApprovals.transfers}
-                  </span>
-                </Link>
-                <Link
-                  to="/expenses"
-                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-rose-500/12 hover:bg-rose-500/22 border border-rose-400/25 transition-colors"
-                >
-                  <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
-                    <CreditCard className="w-3.5 h-3.5 text-rose-300 enterprise-swing shrink-0" />
-                    Expenses
-                  </span>
-                  <span
-                    className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
-                      pendingApprovals.expenses > 0
-                        ? 'bg-rose-400/25 text-rose-100'
-                        : 'text-slate-200'
-                    }`}
-                  >
-                    {pendingApprovals.expenses}
-                  </span>
-                </Link>
-                <Link
-                  to="/refunds"
-                  className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/12 hover:bg-amber-500/22 border border-amber-400/25 transition-colors"
-                >
-                  <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
-                    <RotateCcw className="w-3.5 h-3.5 text-amber-300 enterprise-swing shrink-0" />
-                    Refunds
-                  </span>
-                  <span
-                    className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
-                      pendingApprovals.refunds > 0
-                        ? 'bg-amber-400/25 text-amber-100'
-                        : 'text-slate-200'
-                    }`}
-                  >
-                    {pendingApprovals.refunds}
-                  </span>
-                </Link>
-              </div>
-            </div>
-          </div>
-        </motion.section>
+        <DashboardFinancialCommandCard
+          currencySymbol={sym}
+          isSuperAdmin={isSuperAdmin}
+          activeBranchCode={activeBranch?.branchCode}
+          netProfitMinor={financials.netProfitMinor}
+          prevNetProfitMinor={prevFinancials.netProfitMinor}
+          todayRevMinor={todayStats.todayRevMinor}
+          cogsMinor={financials.cogsMinor}
+          expensesMinor={financials.expensesMinor}
+          grossMarginPct={financials.grossMarginPct}
+          aovMinor={financials.aovMinor}
+          refundsMinor={financials.refundsMinor}
+          isOnline={isOnline}
+          queuedOfflineCount={queuedOfflineCount}
+          pendingTotal={pendingTotal}
+          pendingApprovals={pendingApprovals}
+        />
 
         {/* 4 Core Executive KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1885,402 +1727,27 @@ export function DashboardPage() {
         />
 
         {/* A. Revenue & Sales Performance + B. Branch Performance */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          <CorporateChartCard
-            className="lg:col-span-8"
-            accentTone="blue"
-            kicker="Revenue & Order Telemetry"
-            icon={
-              <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
-                <TrendingUp className="w-4 h-4 enterprise-swing" />
-              </span>
-            }
-            title="Revenue and Sales Performance"
-            subtitle={`Comparing ${perfGranularity} revenue, volume & margin (${organization?.currency || 'GHS'})`}
-            rightSlot={
-              <div className="flex flex-wrap items-center gap-2">
-                <AnimatedSegmentedControl
-                  layoutId="dashPerfGranularity"
-                  value={perfGranularity}
-                  onChange={setPerfGranularity}
-                  options={[
-                    { key: 'daily', label: 'Daily' },
-                    { key: 'weekly', label: 'Weekly' },
-                    { key: 'monthly', label: 'Monthly' },
-                    { key: 'yearly', label: 'Yearly' },
-                  ]}
-                />
-                <AnimatedSegmentedControl
-                  layoutId="dashPerfMetric"
-                  value={perfMetricView}
-                  onChange={setPerfMetricView}
-                  options={[
-                    { key: 'rev_tx', label: 'Revenue & Orders' },
-                    { key: 'profit_exp', label: 'Profit & Expenses' },
-                    { key: 'margin', label: 'Margin %' },
-                  ]}
-                />
-              </div>
-            }
-          >
-            <div className="px-4 pt-3 pb-2 border-b border-[#E2E8F0] dark:border-slate-800/80 bg-[#F8FAFC]/70 dark:bg-slate-900/35 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex flex-wrap items-center gap-4 font-medium text-[#475569] dark:text-slate-300">
-                {perfMetricView === 'rev_tx' && (
-                  <>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-[#2563EB]" />
-                      Revenue ({sym})
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-[#0D9488]" />
-                      Sales Transactions
-                    </span>
-                  </>
-                )}
-                {perfMetricView === 'profit_exp' && (
-                  <>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-[#16A34A]" />
-                      Gross Profit
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-[#F59E0B]" />
-                      Expenses
-                    </span>
-                  </>
-                )}
-                {perfMetricView === 'margin' && (
-                  <>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-[#2563EB]" />
-                      Revenue ({sym})
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-2.5 h-2.5 rounded-sm bg-[#16A34A]" />
-                      Gross Margin %
-                    </span>
-                  </>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[11.5px]">
-                <span className="text-[#475569] dark:text-slate-400">
-                  Gross Profit:{' '}
-                  <strong className="text-[#16A34A] dark:text-emerald-400">
-                    {formatMoney(financials.grossProfitMinor, sym)}
-                  </strong>
-                </span>
-                <span className="text-[#475569] dark:text-slate-400">
-                  Net Operating:{' '}
-                  <strong className="text-[#172033] dark:text-white">
-                    {formatMoney(financials.netProfitMinor, sym)}
-                  </strong>
-                </span>
-              </div>
-            </div>
-
-            <div className="p-4 h-72 flex-1">
-              <div
-                key={`${perfGranularity}_${perfMetricView}`}
-                className="w-full h-full"
-              >
-                  {perfMetricView === 'rev_tx' && (
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                      <ComposedChart data={performanceSeries}>
-                        <defs>
-                          <linearGradient id="perfRevGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#2563EB" stopOpacity={0.32} />
-                            <stop offset="95%" stopColor="#2563EB" stopOpacity={0.02} />
-                          </linearGradient>
-                          <linearGradient id="perfTxBarGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#14B8A6" stopOpacity={0.95} />
-                            <stop offset="100%" stopColor="#0F766E" stopOpacity={0.8} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
-                        <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
-                        <YAxis
-                          yAxisId="left"
-                          tick={chartAxisTick}
-                          tickFormatter={compactAxisNumber}
-                          axisLine={false}
-                          tickLine={false}
-                          width={46}
-                        />
-                        <YAxis
-                          yAxisId="right"
-                          orientation="right"
-                          tick={chartAxisTick}
-                          axisLine={false}
-                          tickLine={false}
-                          allowDecimals={false}
-                          width={34}
-                        />
-                        <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
-                        <Area
-                          yAxisId="left"
-                          type="monotone"
-                          dataKey="revenue"
-                          name={`Revenue (${sym})`}
-                          stroke="#2563EB"
-                          fill="url(#perfRevGrad)"
-                          strokeWidth={2.5}
-                          activeDot={{ r: 5, fill: '#2563EB', stroke: '#FFFFFF', strokeWidth: 2 }}
-                        />
-                        <Bar
-                          yAxisId="right"
-                          dataKey="txCount"
-                          name="Transactions"
-                          fill="url(#perfTxBarGrad)"
-                          radius={[5, 5, 0, 0]}
-                          barSize={14}
-                        />
-                      </ComposedChart>
-                    </ResponsiveContainer>
-                  )}
-
-                  {perfMetricView === 'profit_exp' && (
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                      <AreaChart data={performanceSeries}>
-                        <defs>
-                          <linearGradient id="perfProfGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#16A34A" stopOpacity={0.32} />
-                            <stop offset="95%" stopColor="#16A34A" stopOpacity={0.02} />
-                          </linearGradient>
-                          <linearGradient id="perfExpGrad" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor="#F59E0B" stopOpacity={0.28} />
-                            <stop offset="95%" stopColor="#F59E0B" stopOpacity={0.02} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
-                        <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
-                        <YAxis
-                          tick={chartAxisTick}
-                          tickFormatter={compactAxisNumber}
-                          axisLine={false}
-                          tickLine={false}
-                          width={46}
-                        />
-                        <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
-                        <Area
-                          type="monotone"
-                          dataKey="grossProfit"
-                          name={`Gross Profit (${sym})`}
-                          stroke="#16A34A"
-                          fill="url(#perfProfGrad)"
-                          strokeWidth={2.5}
-                          activeDot={{ r: 5, fill: '#16A34A', stroke: '#FFFFFF', strokeWidth: 2 }}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="expenses"
-                          name={`Expenses (${sym})`}
-                          stroke="#F59E0B"
-                          fill="url(#perfExpGrad)"
-                          strokeWidth={2}
-                          activeDot={{ r: 5, fill: '#F59E0B', stroke: '#FFFFFF', strokeWidth: 2 }}
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  )}
-
-                  {perfMetricView === 'margin' && (
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                      <ComposedChart data={performanceSeries}>
-                        <defs>
-                          <linearGradient id="perfMarginRevBar" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#3B82F6" stopOpacity={0.95} />
-                            <stop offset="100%" stopColor="#1D4ED8" stopOpacity={0.82} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
-                        <XAxis dataKey="label" tick={chartAxisTick} axisLine={false} tickLine={false} />
-                        <YAxis
-                          yAxisId="left"
-                          tick={chartAxisTick}
-                          tickFormatter={compactAxisNumber}
-                          axisLine={false}
-                          tickLine={false}
-                          width={46}
-                        />
-                        <YAxis
-                          yAxisId="right"
-                          orientation="right"
-                          domain={[0, 100]}
-                          tick={chartAxisTick}
-                          axisLine={false}
-                          tickLine={false}
-                          unit="%"
-                          width={40}
-                        />
-                        <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
-                        <Bar
-                          yAxisId="left"
-                          dataKey="revenue"
-                          name={`Revenue (${sym})`}
-                          fill="url(#perfMarginRevBar)"
-                          radius={[5, 5, 0, 0]}
-                          barSize={18}
-                        />
-                        <Line
-                          yAxisId="right"
-                          type="monotone"
-                          dataKey="marginPct"
-                          name="Gross Margin %"
-                          stroke="#16A34A"
-                          strokeWidth={2.5}
-                          dot={{ r: 3, fill: '#16A34A' }}
-                          activeDot={{ r: 5, fill: '#16A34A', stroke: '#FFFFFF', strokeWidth: 2 }}
-                        />
-                      </ComposedChart>
-                    </ResponsiveContainer>
-                  )}
-              </div>
-            </div>
-          </CorporateChartCard>
-
-          {/* B. Branch Performance */}
-          <CorporateChartCard
-            className="lg:col-span-4"
-            accentTone="teal"
-            kicker={isSuperAdmin ? 'Network Comparison' : 'Branch Team'}
-            icon={
-              <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0D9488] to-[#0F766E] text-white shadow-sm shadow-teal-600/25 flex items-center justify-center shrink-0">
-                <Building2 className="w-4 h-4 enterprise-swing" />
-              </span>
-            }
-            title={isSuperAdmin ? 'Branch Performance' : 'Cashier Performance'}
-            subtitle={
-              isSuperAdmin
-                ? 'Revenue & transaction volume by branch'
-                : 'Sales volume by cashier in active branch'
-            }
-            rightSlot={
-              isSuperAdmin && (
-                <Link
-                  to="/branches"
-                  className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-[#172033] dark:text-white"
-                >
-                  <Building2 className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
-                  Branches
-                </Link>
-              )
-            }
-          >
-            <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-              <div className="h-44">
-                <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={0}>
-                  <BarChart data={secondaryBarData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke={chartGridStroke} vertical={false} />
-                    <XAxis dataKey="name" tick={chartAxisTick} axisLine={false} tickLine={false} />
-                    <YAxis
-                      tick={chartAxisTick}
-                      tickFormatter={compactAxisNumber}
-                      axisLine={false}
-                      tickLine={false}
-                      width={42}
-                    />
-                    <Tooltip content={<CorporateChartTooltip currencySymbol={sym} />} />
-                    <Bar dataKey="revenue" name={`Revenue (${sym})`} radius={[6, 6, 0, 0]} maxBarSize={32}>
-                      {secondaryBarData.map((entry, idx) => {
-                        const isSelectedBranch =
-                          isSuperAdmin &&
-                          'branchId' in entry &&
-                          entry.branchId === activeBranchId;
-                        return (
-                          <Cell
-                            key={entry.name}
-                            fill={
-                              isSelectedBranch
-                                ? '#0D9488'
-                                : CHART_PALETTE[idx % CHART_PALETTE.length]
-                            }
-                          />
-                        );
-                      })}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-
-              {isSuperAdmin && branchChartData.length > 0 && (
-                <div className="space-y-2 border-t border-[#E2E8F0] dark:border-slate-800 pt-3">
-                  {branchChartData.slice(0, 4).map((b) => {
-                    const isCurrent = b.branchId === activeBranchId;
-                    const sharePct =
-                      financials.revenueMinor > 0
-                        ? Math.round((b.revenueMinor / financials.revenueMinor) * 100)
-                        : 0;
-                    return (
-                      <button
-                        key={b.branchId}
-                        type="button"
-                        onClick={() => void setActiveBranchId(b.branchId)}
-                        className={`w-full text-left px-3 py-2 rounded-lg border transition-all space-y-1.5 ${
-                          isCurrent
-                            ? 'bg-teal-50/80 dark:bg-teal-950/45 text-[#172033] dark:text-white border-teal-300 dark:border-teal-700 shadow-2xs'
-                            : 'bg-[#F5F7FB] dark:bg-slate-900/50 border-[#E2E8F0] dark:border-slate-800 text-[#172033] dark:text-slate-200 hover:border-[#94A3B8]'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-semibold truncate inline-flex items-center gap-1.5">
-                            <span
-                              className={`w-2 h-2 rounded-full shrink-0 ${
-                                isCurrent ? 'bg-[#0D9488]' : 'bg-[#2563EB]'
-                              }`}
-                            />
-                            {b.fullName} ({b.name}) · {b.salesCount} txns
-                          </span>
-                          <span className="font-mono font-bold tabular-nums shrink-0 text-[#172033] dark:text-white">
-                            {formatMoney(b.revenueMinor, sym)} ({sharePct}%)
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full rounded-full bg-[#E2E8F0] dark:bg-slate-800 overflow-hidden">
-                          <div
-                            style={{ width: `${Math.max(4, sharePct)}%` }}
-                            className={`h-full rounded-full ${
-                              isCurrent
-                                ? 'bg-gradient-to-r from-[#0D9488] to-[#14B8A6]'
-                                : 'bg-gradient-to-r from-[#2563EB] to-[#3B82F6]'
-                            }`}
-                          />
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-
-              {!isSuperAdmin && cashierLeaderboard.length > 0 && (
-                <div className="space-y-2 border-t border-[#E2E8F0] dark:border-slate-800 pt-3">
-                  {cashierLeaderboard.slice(0, 4).map((c) => {
-                    const sharePct =
-                      financials.revenueMinor > 0
-                        ? Math.round((c.totalMinor / financials.revenueMinor) * 100)
-                        : 0;
-                    return (
-                      <div key={c.name} className="space-y-1 px-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-semibold text-[#172033] dark:text-slate-200 truncate">
-                            {c.name} · {c.count} sales
-                          </span>
-                          <span className="font-mono font-bold text-[#2563EB] dark:text-blue-400 tabular-nums shrink-0">
-                            {formatMoney(c.totalMinor, sym)}
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full rounded-full bg-[#E2E8F0] dark:bg-slate-800 overflow-hidden">
-                          <div
-                            style={{ width: `${Math.max(4, sharePct)}%` }}
-                            className="h-full rounded-full bg-gradient-to-r from-[#2563EB] to-[#0D9488]"
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </CorporateChartCard>
-        </div>
+        <DashboardPerformanceCharts
+          currencySymbol={sym}
+          currencyCode={organization?.currency || 'GHS'}
+          chartGridStroke={chartGridStroke}
+          chartAxisTick={chartAxisTick}
+          compactAxisNumber={compactAxisNumber}
+          perfGranularity={perfGranularity}
+          onGranularityChange={setPerfGranularity}
+          perfMetricView={perfMetricView}
+          onMetricViewChange={setPerfMetricView}
+          performanceSeries={performanceSeries}
+          revenueMinor={financials.revenueMinor}
+          grossProfitMinor={financials.grossProfitMinor}
+          netProfitMinor={financials.netProfitMinor}
+          isSuperAdmin={isSuperAdmin}
+          activeBranchId={activeBranchId}
+          onSelectBranch={(branchId) => void setActiveBranchId(branchId)}
+          secondaryBarData={secondaryBarData}
+          branchChartData={branchChartData}
+          cashierLeaderboard={cashierLeaderboard}
+        />
 
         <DashboardPerformanceBreakdowns
           currencySymbol={sym}

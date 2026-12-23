@@ -52,12 +52,19 @@ export default defineConfig(() => {
           globIgnores: [
             '**/jspdf*.js',
             '**/html2canvas*.js',
+            '**/index.es-*.js',
             '**/vendor-pdf-*.js',
             '**/vendor-pptx-*.js',
             '**/vendor-excel-*.js',
             '**/vendor-scanner-*.js',
+            '**/vendor-charts-*.js',
             '**/DocumentationPage-*.js',
             '**/PlatformAdminPage-*.js',
+            '**/ReportsPage-*.js',
+            '**/InventoryPage-*.js',
+            '**/ManufacturingPage-*.js',
+            '**/AccountingPage-*.js',
+            '**/HrPayrollPage-*.js',
           ],
           navigateFallbackDenylist: [/^\/api\//, /^\/downloads\//],
           runtimeCaching: [
@@ -165,6 +172,11 @@ export default defineConfig(() => {
               {
                 name: 'vendor-excel',
                 test: /node_modules[\\/](write-excel-file|read-excel-file)[\\/]/,
+                priority: 18,
+              },
+              {
+                name: 'vendor-pdf',
+                test: /node_modules[\\/](jspdf|html2canvas|canvg|dompurify)[\\/]/,
                 priority: 18,
               },
             ],

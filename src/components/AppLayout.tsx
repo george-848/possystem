@@ -2,27 +2,22 @@ import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useSt
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
-  ArrowLeft,
   Bell,
-  Building2,
   ChevronDown,
   Crown,
   HelpCircle,
   Keyboard,
   KeyRound,
-  Lock,
   LogOut,
   Menu,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
-  PlusCircle,
   Search,
   Settings,
   ShoppingCart,
   Sun,
   Wallet,
-  WifiOff,
   X,
 } from 'lucide-react';
 import {
@@ -31,6 +26,7 @@ import {
 } from './OfflineQueueModal';
 import { OfflineConnectivityBadge } from './OfflineStatusIndicator';
 import { OfflineSyncBanner, PWAInstallButton } from './PWAControls';
+import { SidebarNav } from './SidebarNav';
 import { WorkspaceBackdrop } from './WorkspaceBackdrop';
 import { prefetchRouteModule } from '../lib/routePrefetch';
 import { useAuth } from '../contexts/AuthContext';
@@ -45,7 +41,6 @@ import {
   type RouteNavConfig,
 } from '../lib/routeIcons';
 import { sanitizeImageSrc } from '../lib/url';
-import { ROUTE_FEATURE_REQUIREMENTS } from '../lib/entitlements';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import { getEffectiveOnlineStatus } from '../hooks/useOnlineStatus';
 import { formatDateTime, formatMoney } from '../lib/money';
@@ -427,7 +422,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     };
   }, [activeOrgId, handleSyncOfflineQueue]);
 
-  const toggleSidebarCollapse = () => {
+  const toggleSidebarCollapse = useCallback(() => {
     setSidebarCollapsed((prev) => {
       const next = !prev;
       try {
@@ -437,12 +432,40 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       }
       return next;
     });
-  };
+  }, []);
+
+  // Global Ctrl+B / Cmd+B shortcut to toggle desktop sidebar, and Escape to close mobile drawer
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+          return;
+        }
+        e.preventDefault();
+        toggleSidebarCollapse();
+        return;
+      }
+      if (e.key === 'Escape' && mobileMenuOpen) {
+        setMobileMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [toggleSidebarCollapse, mobileMenuOpen]);
 
   const safeOrgLogo = sanitizeImageSrc(organization?.logoUrl);
   useEffect(() => {
     setLogoError(false);
   }, [organization?.logoUrl]);
+
+  const handleLogoError = useCallback(() => setLogoError(true), []);
+  const handleCloseMobile = useCallback(() => setMobileMenuOpen(false), []);
+  const handleOpenQueue = useCallback(() => setQueueModalOpen(true), []);
+  const handleLogout = useCallback(() => {
+    void logout();
+  }, [logout]);
 
   const canCreateBusiness = useMemo(
     () =>
@@ -631,7 +654,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const handleTenantSwitch = async (nextTenantId: string) => {
+  const handleTenantSwitch = useCallback(async (nextTenantId: string) => {
     if (!nextTenantId || nextTenantId === organization?.organizationId) return;
     setSwitchingTenant(true);
     try {
@@ -643,271 +666,46 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     } finally {
       setSwitchingTenant(false);
     }
+  }, [organization?.organizationId, switchTenant, businessNamesById, notify]);
+
+  const sidebarSharedProps = {
+    sections,
+    organizationId: organization?.organizationId,
+    businessName: organization?.businessName || 'SkymaxPOS',
+    safeOrgLogo,
+    logoError,
+    onLogoError: handleLogoError,
+    roleLabel: userRole?.name || 'Operations',
+    planName: entitlements?.plan.name,
+    memberships,
+    businessNamesById,
+    deploymentMode,
+    canCreateBusiness,
+    switchingTenant,
+    onTenantSwitch: handleTenantSwitch,
+    hasFeature,
+    isOnline,
+    queuedOfflineCount,
+    localQueuedCount,
+    syncingOfflineQueue,
+    userInitials,
+    userFullName: userProfile?.fullName || 'User',
+    userRoleOrEmail: userRole?.name || userProfile?.email || '',
+    onCloseMobile: handleCloseMobile,
+    onOpenQueue: handleOpenQueue,
+    onLogout: handleLogout,
   };
-
-  const renderSidebar = (collapsed: boolean, isMobileDrawer = false) => (
-    <div
-      className={`api-glass-sidebar flex flex-col h-full text-white transition-[width] duration-150 ${
-        isMobileDrawer ? 'w-[272px]' : collapsed ? 'w-[74px]' : 'w-[264px]'
-      }`}
-    >
-      {/* Navy Brand Header */}
-      <div
-        className={`py-4 border-b border-white/[0.09] shrink-0 space-y-3 bg-gradient-to-b from-white/[0.03] to-transparent ${
-          collapsed ? 'px-2.5' : 'px-4'
-        }`}
-      >
-        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-3'}`}>
-          {isMobileDrawer && (
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(false)}
-              aria-label="Close navigation menu"
-              className="p-1.5 -ml-1 rounded-lg text-slate-300 hover:bg-white/10 hover:text-white border border-transparent hover:border-white/15 transition-colors shrink-0"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-          )}
-          {safeOrgLogo && !logoError ? (
-            <div
-              title={organization?.businessName || 'SkymaxPOS'}
-              className="w-10 h-10 rounded-xl border border-white/20 bg-white shadow-sm shadow-black/25 overflow-hidden shrink-0"
-            >
-              <img
-                src={safeOrgLogo}
-                alt={organization?.businessName || 'Organization Logo'}
-                referrerPolicy="no-referrer"
-                onError={() => setLogoError(true)}
-                className="w-full h-full object-contain p-1"
-              />
-            </div>
-          ) : (
-            <div
-              title={organization?.businessName || 'SkymaxPOS'}
-              className="group w-10 h-10 rounded-xl bg-gradient-to-br from-[#3B82F6] via-[#2563EB] to-[#0D9488] border border-blue-300/35 shadow-md shadow-blue-950/50 flex items-center justify-center text-white shrink-0"
-            >
-              <Building2 className="w-[18px] h-[18px] enterprise-swing" />
-            </div>
-          )}
-          {!collapsed && (
-            <div className="min-w-0 flex-1">
-              <p className="font-display text-[15px] font-bold text-white truncate leading-tight tracking-tight">
-                {organization?.businessName || 'SkymaxPOS'}
-              </p>
-              <p className="text-[11px] font-medium text-sky-200/75 truncate mt-0.5">
-                {userRole?.name || 'Operations'}
-                {entitlements && ` · ${entitlements.plan.name}`}
-              </p>
-            </div>
-          )}
-        </div>
-
-        {!collapsed && (memberships.length > 1 || (deploymentMode === 'shared' && canCreateBusiness)) && (
-          <div className="flex items-center gap-1.5 p-1 rounded-xl bg-white/[0.05] border border-white/[0.09]">
-            {memberships.length > 1 && (
-              <select
-                aria-label="Switch Business Workspace"
-                disabled={switchingTenant}
-                value={organization?.organizationId || ''}
-                onChange={(e) => void handleTenantSwitch(e.target.value)}
-                className="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-medium bg-[#0E1E36] border border-white/[0.12] hover:border-blue-400/50 rounded-lg text-slate-100 truncate focus:outline-none focus:border-blue-400"
-              >
-                {memberships.map((m, idx) => {
-                  const displayName =
-                    (m.tenantId === organization?.organizationId
-                      ? organization.businessName
-                      : businessNamesById[m.tenantId]) || `Business ${idx + 1}`;
-                  return (
-                    <option key={m.membershipId} value={m.tenantId} className="bg-[#0B1628] text-white">
-                      {displayName}
-                    </option>
-                  );
-                })}
-              </select>
-            )}
-            {deploymentMode === 'shared' && canCreateBusiness && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  navigate('/setup');
-                }}
-                title="Register another retail business"
-                className={`group inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold text-white bg-gradient-to-r from-[#2563EB] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] border border-white/20 rounded-lg shadow-xs shrink-0 whitespace-nowrap transition-all ${
-                  memberships.length <= 1 ? 'w-full' : ''
-                }`}
-              >
-                <PlusCircle className="w-3.5 h-3.5 text-white enterprise-swing" />
-                {memberships.length <= 1 ? 'New Business' : 'Add'}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* Navigation Sections */}
-      <nav className={`flex-1 overflow-y-auto py-3.5 space-y-4 ${collapsed ? 'px-2' : 'px-3'}`}>
-        {sections.map(([sectionName, items]) => {
-          const categoryTheme = CATEGORY_COLOR_MAP[sectionName];
-          return (
-            <div key={sectionName}>
-              {!collapsed && (
-                <div className="px-2.5 mb-1.5 flex items-center gap-2">
-                  <p
-                    className={`text-[10px] font-semibold uppercase tracking-[0.09em] shrink-0 ${categoryTheme.sidebarSectionClass}`}
-                  >
-                    {sectionName}
-                  </p>
-                  <span aria-hidden="true" className="h-px flex-1 bg-white/[0.07]" />
-                </div>
-              )}
-              <div className="space-y-0.5">
-                {items.map((item) => {
-                  const Icon = item.icon;
-                  const reqFeature = ROUTE_FEATURE_REQUIREMENTS[item.to];
-                  const isLocked = Boolean(reqFeature && !hasFeature(reqFeature));
-                  return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      title={collapsed ? `${item.label}${isLocked ? ' (Locked)' : ''}` : undefined}
-                      onMouseEnter={() => prefetchRouteModule(item.to)}
-                      onFocus={() => prefetchRouteModule(item.to)}
-                      onTouchStart={() => prefetchRouteModule(item.to)}
-                      onClick={() => setMobileMenuOpen(false)}
-                      className={({ isActive }) =>
-                        `group relative flex items-center rounded-xl text-[13px] transition-colors whitespace-nowrap ${
-                          collapsed ? 'justify-center px-0 py-2' : 'gap-2.5 px-2.5 py-1.5'
-                        } ${
-                          isActive
-                            ? 'text-white font-semibold'
-                            : 'font-medium text-slate-300/90 hover:bg-white/[0.07] hover:text-white'
-                        }`
-                      }
-                    >
-                      {({ isActive }) => (
-                        <>
-                          {isActive && (
-                            <motion.span
-                              layoutId={isMobileDrawer ? 'navMobileActive' : 'navDesktopActive'}
-                              transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                              className={`absolute inset-0 rounded-xl ${categoryTheme.sidebarActiveBarClass}`}
-                            />
-                          )}
-                          <span
-                            className={`relative z-10 w-[28px] h-[28px] rounded-lg flex items-center justify-center shrink-0 transition-all ${
-                              isActive
-                                ? categoryTheme.sidebarActiveChipClass
-                                : categoryTheme.sidebarChipClass
-                            }`}
-                          >
-                            <Icon
-                              className={`w-3.5 h-3.5 enterprise-swing ${
-                                isActive ? 'text-white' : categoryTheme.sidebarIconClass
-                              }`}
-                            />
-                          </span>
-                          {!collapsed && <span className="relative z-10 truncate flex-1">{item.label}</span>}
-                          {isLocked &&
-                            (collapsed ? (
-                              <Lock className="w-2.5 h-2.5 text-amber-300 absolute top-1 right-1 z-10" />
-                            ) : (
-                              <span className="relative z-10 inline-flex items-center justify-center w-5 h-5 rounded-md bg-amber-500/15 border border-amber-400/30 shrink-0">
-                                <Lock className="w-3 h-3 text-amber-300" />
-                              </span>
-                            ))}
-                        </>
-                      )}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-
-        {/* Offline Queue Indicator (only shown when this device is offline or has queued items) */}
-        {!collapsed && (!isOnline || queuedOfflineCount > 0) && (
-          <div className="rounded-xl border border-amber-400/35 bg-gradient-to-br from-amber-500/15 to-[#162844]/90 p-3 text-xs space-y-1.5 shadow-sm">
-            <div className="flex items-center gap-2 font-semibold text-amber-300">
-              <WifiOff className="w-3.5 h-3.5 shrink-0" />
-              <span>
-                {!isOnline ? 'Offline Mode Active' : 'Pending Offline Sync'}
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-200/85 tabular-nums">
-              {syncingOfflineQueue
-                ? 'Syncing queued receipts...'
-                : `${queuedOfflineCount} queued checkout(s) awaiting sync`}
-            </p>
-            {localQueuedCount > 0 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setMobileMenuOpen(false);
-                  setQueueModalOpen(true);
-                }}
-                className="w-full mt-1 py-1 px-2.5 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/35 text-amber-100 text-[11px] font-semibold transition-colors cursor-pointer"
-              >
-                Manage &amp; Backup Queue →
-              </button>
-            )}
-          </div>
-        )}
-      </nav>
-
-      {/* Bottom Profile & Logout Footer */}
-      <div
-        className={`py-3 border-t border-white/[0.09] space-y-2 shrink-0 bg-gradient-to-t from-black/25 to-transparent ${
-          collapsed ? 'px-2' : 'px-3'
-        }`}
-      >
-        {!collapsed ? (
-          <div className="px-2.5 py-2 rounded-xl bg-white/[0.05] border border-white/[0.09] flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#3B82F6] to-[#0D9488] border border-white/25 shadow-xs text-white text-xs font-bold flex items-center justify-center shrink-0">
-              {userInitials}
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-white truncate">
-                {userProfile?.fullName || 'User'}
-              </p>
-              <p className="text-[11px] text-sky-200/70 truncate">
-                {userRole?.name || userProfile?.email}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => void logout()}
-              title="Sign Out"
-              aria-label="Sign Out"
-              className="p-1.5 rounded-lg text-slate-300 hover:text-rose-200 hover:bg-rose-500/20 border border-transparent hover:border-rose-400/30 transition-colors shrink-0"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => void logout()}
-            title="Sign Out"
-            aria-label="Sign Out"
-            className="group w-full flex items-center justify-center py-2 rounded-xl text-slate-300 hover:bg-rose-500/15 hover:text-rose-200 border border-transparent hover:border-rose-400/25 transition-all"
-          >
-            <span className="w-[28px] h-[28px] rounded-lg bg-white/[0.06] border border-white/[0.09] text-rose-300 group-hover:bg-rose-600 group-hover:text-white flex items-center justify-center shrink-0 transition-all">
-              <LogOut className="w-3.5 h-3.5 enterprise-swing" />
-            </span>
-          </button>
-        )}
-      </div>
-    </div>
-  );
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="min-h-screen flex bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100">
         {/* Fixed Desktop Navy Sidebar (excluded from faint background scene) */}
         <aside className="no-print hidden lg:block shrink-0 sticky top-0 h-screen z-20">
-          {renderSidebar(sidebarCollapsed, false)}
+          <SidebarNav
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={toggleSidebarCollapse}
+            {...sidebarSharedProps}
+          />
         </aside>
 
         {/* Responsive Mobile Drawer */}
@@ -918,18 +716,18 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.18 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
                 className="fixed inset-0 bg-[#14243A]/60 backdrop-blur-[2px]"
-                onClick={() => setMobileMenuOpen(false)}
+                onClick={handleCloseMobile}
               />
               <motion.div
-                initial={{ x: -272 }}
+                initial={{ x: -276 }}
                 animate={{ x: 0 }}
-                exit={{ x: -272 }}
-                transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-                className="relative z-10 h-full"
+                exit={{ x: -276 }}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className="relative z-10 h-full will-change-transform"
               >
-                {renderSidebar(false, true)}
+                <SidebarNav collapsed={false} isMobileDrawer {...sidebarSharedProps} />
               </motion.div>
             </div>
           )}
@@ -944,7 +742,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 rounded-lg text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                className="lg:hidden p-2 rounded-lg text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 aria-label="Open navigation menu"
               >
                 <Menu className="w-5 h-5" />
@@ -952,9 +750,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={toggleSidebarCollapse}
-                className="hidden lg:inline-flex p-2 rounded-lg text-[#2563EB] dark:text-blue-400 hover:bg-blue-50/80 dark:hover:bg-slate-800 hover:text-[#1D4ED8] dark:hover:text-blue-300 transition-colors"
-                aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                className="hidden lg:inline-flex p-2 rounded-lg text-[#2563EB] dark:text-blue-400 hover:bg-blue-50/80 dark:hover:bg-slate-800 hover:text-[#1D4ED8] dark:hover:text-blue-300 transition-colors cursor-pointer"
+                aria-label={sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
+                title={sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
               >
                 {sidebarCollapsed ? (
                   <PanelLeftOpen className="w-4 h-4 enterprise-swing" />
@@ -1442,6 +1240,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                       <span>Confirm &amp; Print (in Payment Modal)</span>
                       <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
                         Ctrl+↵
+                      </kbd>
+                    </div>
+                    <div className="flex items-center justify-between py-1 border-b border-[#E2E8F0] dark:border-slate-800">
+                      <span>Toggle Sidebar (Desktop)</span>
+                      <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
+                        Ctrl+B
                       </kbd>
                     </div>
                     <div className="flex items-center justify-between py-1">

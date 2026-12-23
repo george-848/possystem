@@ -1,22 +1,5 @@
-import { useDeferredValue, useMemo, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import {
-  Area,
-  AreaChart,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ComposedChart,
-  Line,
-  Pie,
-  PieChart,
-  ReferenceLine,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import { Suspense, lazy, useDeferredValue, useMemo, useState } from 'react';
+import { MotionConfig, motion } from 'motion/react';
 import {
   BarChart3,
   Download,
@@ -33,25 +16,50 @@ import {
   X,
 } from 'lucide-react';
 import {
-  AnimatedCounter,
   AnimatedSegmentedControl,
   CORP_EASE,
-  CorporateChartTooltip,
-  SwingIndicator,
 } from '../components/AnalyticsPrimitives';
 import { FeatureGate } from '../components/FeatureGate';
-import { InventoryReportsSuite } from '../components/InventoryReportsSuite';
 import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
+import { TabPanelFallback } from '../components/TabPanelFallback';
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
-import { PrintOptionsModal, type PrintDocumentPayload } from '../components/PrintOptionsModal';
-import { ReportsAgingTab } from '../components/reports/ReportsAgingTab';
-import { ReportsCustomBuilderTab } from '../components/reports/ReportsCustomBuilderTab';
-import { ReportsFinancialTab } from '../components/reports/ReportsFinancialTab';
-import { ReportsInventoryTab } from '../components/reports/ReportsInventoryTab';
-import { ReportsOperationsTab } from '../components/reports/ReportsOperationsTab';
+import type { PrintDocumentPayload } from '../components/PrintOptionsModal';
 import { ReportsOverviewTab } from '../components/reports/ReportsOverviewTab';
-import { ReportsProductsTab } from '../components/reports/ReportsProductsTab';
-import { ReportsSalesTab } from '../components/reports/ReportsSalesTab';
+
+const PrintOptionsModal = lazy(() =>
+  import('../components/PrintOptionsModal').then((m) => ({ default: m.PrintOptionsModal }))
+);
+const ReportsAgingTab = lazy(() =>
+  import('../components/reports/ReportsAgingTab').then((m) => ({ default: m.ReportsAgingTab }))
+);
+const ReportsCustomBuilderTab = lazy(() =>
+  import('../components/reports/ReportsCustomBuilderTab').then((m) => ({
+    default: m.ReportsCustomBuilderTab,
+  }))
+);
+const ReportsFinancialTab = lazy(() =>
+  import('../components/reports/ReportsFinancialTab').then((m) => ({
+    default: m.ReportsFinancialTab,
+  }))
+);
+const ReportsInventoryTab = lazy(() =>
+  import('../components/reports/ReportsInventoryTab').then((m) => ({
+    default: m.ReportsInventoryTab,
+  }))
+);
+const ReportsOperationsTab = lazy(() =>
+  import('../components/reports/ReportsOperationsTab').then((m) => ({
+    default: m.ReportsOperationsTab,
+  }))
+);
+const ReportsProductsTab = lazy(() =>
+  import('../components/reports/ReportsProductsTab').then((m) => ({
+    default: m.ReportsProductsTab,
+  }))
+);
+const ReportsSalesTab = lazy(() =>
+  import('../components/reports/ReportsSalesTab').then((m) => ({ default: m.ReportsSalesTab }))
+);
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { useTheme } from '../contexts/ThemeContext';
@@ -2097,151 +2105,159 @@ export default function ReportsPage() {
         />
       )}
 
-      {tab === 'sales' && (
-        <ReportsSalesTab
-          currency={currency}
-          currencyCode={currencyCode}
-          taxLabel={taxLabel}
-          taxInclusive={taxInclusive}
-          chartGridStroke={chartGridStroke}
-          chartAxisTick={chartAxisTick}
-          emptyPieFill={emptyPieFill}
-          financialSummary={financialSummary}
-          prevFinancialSummary={prevFinancialSummary}
-          hourlyTrafficData={hourlyTrafficData}
-          paymentMethodAnalytics={paymentMethodAnalytics}
-          filteredSales={filteredSales}
-          filteredCustomers={filteredCustomers}
-          filteredRefunds={filteredRefunds}
-          branchMap={branchMap}
-        />
+      {tab !== 'overview' && (
+        <Suspense fallback={<TabPanelFallback label="Loading report view..." />}>
+          {tab === 'sales' && (
+            <ReportsSalesTab
+              currency={currency}
+              currencyCode={currencyCode}
+              taxLabel={taxLabel}
+              taxInclusive={taxInclusive}
+              chartGridStroke={chartGridStroke}
+              chartAxisTick={chartAxisTick}
+              emptyPieFill={emptyPieFill}
+              financialSummary={financialSummary}
+              prevFinancialSummary={prevFinancialSummary}
+              hourlyTrafficData={hourlyTrafficData}
+              paymentMethodAnalytics={paymentMethodAnalytics}
+              filteredSales={filteredSales}
+              filteredCustomers={filteredCustomers}
+              filteredRefunds={filteredRefunds}
+              branchMap={branchMap}
+            />
+          )}
+
+          {tab === 'products' && (
+            <ReportsProductsTab
+              currency={currency}
+              categorySalesBreakdown={categorySalesBreakdown}
+              slowMovingInventory={slowMovingInventory}
+              productSalesVelocity={productSalesVelocity}
+            />
+          )}
+
+          {tab === 'inventory' && (
+            <ReportsInventoryTab
+              currency={currency}
+              currencyCode={currencyCode}
+              canExport={canExport}
+              range={range}
+              branchFilter={branchFilter}
+              categoryFilter={categoryFilter}
+              cashierFilter={cashierFilter}
+              searchQuery={searchQuery}
+              authorizedBranches={authorizedBranches}
+              products={products}
+              categories={categories}
+              branchInventory={branchInventory}
+              inventoryLocations={inventoryLocations}
+              locationInventory={locationInventory}
+              stockMovements={stockMovements}
+              stockConsumptions={stockConsumptions}
+              stockConversions={stockConversions}
+              stockBatches={stockBatches}
+              stockTransfers={stockTransfers}
+              manufacturingBoms={manufacturingBoms}
+              productionRuns={productionRuns}
+              stocktakes={stocktakes}
+              users={users}
+              productSalesVelocity={productSalesVelocity}
+              slowMovingInventory={slowMovingInventory}
+              organizationName={organization?.businessName || 'SkymaxPOS'}
+              onPrintSuiteDoc={setSuitePrintDoc}
+              chartGridStroke={chartGridStroke}
+              chartAxisTick={chartAxisTick}
+              inventoryValuation={inventoryValuation}
+              inventoryByCategoryChart={inventoryByCategoryChart}
+              filteredMovementsCount={filteredMovements.length}
+              stockMovementSummary={stockMovementSummary}
+              filteredInventory={filteredInventory}
+              productMap={productMap}
+              branchMap={branchMap}
+            />
+          )}
+
+          {tab === 'financial' && (
+            <ReportsFinancialTab
+              currency={currency}
+              taxLabel={taxLabel}
+              taxInclusive={taxInclusive}
+              chartGridStroke={chartGridStroke}
+              chartAxisTick={chartAxisTick}
+              financialSummary={financialSummary}
+              prevFinancialSummary={prevFinancialSummary}
+              timelineSeries={timelineSeries}
+              filteredExpensesCount={filteredExpenses.length}
+              expenseByCategory={expenseByCategory}
+              filteredCashSessions={filteredCashSessions}
+              branchMap={branchMap}
+            />
+          )}
+
+          {tab === 'operations' && (
+            <ReportsOperationsTab
+              currency={currency}
+              branchPerformance={branchPerformance}
+              cashierPerformance={cashierPerformance}
+              suppliersCount={suppliers.length}
+              procurementAnalytics={procurementAnalytics}
+              filteredAuditLogs={filteredAuditLogs}
+            />
+          )}
+
+          {tab === 'aging' && (
+            <ReportsAgingTab
+              currency={currency}
+              branchMap={branchMap}
+              arAgingReport={arAgingReport}
+              apAgingReport={apAgingReport}
+              ease={CORP_EASE}
+            />
+          )}
+
+          {tab === 'custom' && (
+            <ReportsCustomBuilderTab
+              ease={CORP_EASE}
+              datasetSchemas={CUSTOM_DATASET_SCHEMAS}
+              customDataset={customDataset}
+              onDatasetChange={handleCustomDatasetChange}
+              customSortBy={customSortBy}
+              setCustomSortBy={setCustomSortBy}
+              customSortDir={customSortDir}
+              setCustomSortDir={setCustomSortDir}
+              customColumns={customColumns}
+              setCustomColumns={setCustomColumns}
+              customTemplateName={customTemplateName}
+              setCustomTemplateName={setCustomTemplateName}
+              savingTemplate={savingTemplate}
+              onSaveTemplate={(e) => void handleSaveCustomTemplate(e)}
+              customReports={customReports}
+              onLoadTemplate={(tpl) => {
+                setCustomDataset(tpl.dataset);
+                setCustomColumns(tpl.selectedColumns);
+                setCustomSortBy(tpl.sortBy || '');
+                setCustomSortDir(tpl.sortDirection);
+                notify('info', 'Template Loaded', `Applied "${tpl.name}".`);
+              }}
+              onDeleteTemplate={(reportId) => void deleteCustomReportTemplate(reportId)}
+              customBuiltReport={customBuiltReport}
+            />
+          )}
+        </Suspense>
       )}
 
-      {tab === 'products' && (
-        <ReportsProductsTab
-          currency={currency}
-          categorySalesBreakdown={categorySalesBreakdown}
-          slowMovingInventory={slowMovingInventory}
-          productSalesVelocity={productSalesVelocity}
-        />
+      {(printOpen || Boolean(suitePrintDoc)) && (
+        <Suspense fallback={null}>
+          <PrintOptionsModal
+            open={printOpen || Boolean(suitePrintDoc)}
+            onClose={() => {
+              setPrintOpen(false);
+              setSuitePrintDoc(null);
+            }}
+            document={suitePrintDoc || (printOpen ? buildReportDocument() : null)}
+          />
+        </Suspense>
       )}
-
-      {tab === 'inventory' && (
-        <ReportsInventoryTab
-          currency={currency}
-          currencyCode={currencyCode}
-          canExport={canExport}
-          range={range}
-          branchFilter={branchFilter}
-          categoryFilter={categoryFilter}
-          cashierFilter={cashierFilter}
-          searchQuery={searchQuery}
-          authorizedBranches={authorizedBranches}
-          products={products}
-          categories={categories}
-          branchInventory={branchInventory}
-          inventoryLocations={inventoryLocations}
-          locationInventory={locationInventory}
-          stockMovements={stockMovements}
-          stockConsumptions={stockConsumptions}
-          stockConversions={stockConversions}
-          stockBatches={stockBatches}
-          stockTransfers={stockTransfers}
-          manufacturingBoms={manufacturingBoms}
-          productionRuns={productionRuns}
-          stocktakes={stocktakes}
-          users={users}
-          productSalesVelocity={productSalesVelocity}
-          slowMovingInventory={slowMovingInventory}
-          organizationName={organization?.businessName || 'SkymaxPOS'}
-          onPrintSuiteDoc={setSuitePrintDoc}
-          chartGridStroke={chartGridStroke}
-          chartAxisTick={chartAxisTick}
-          inventoryValuation={inventoryValuation}
-          inventoryByCategoryChart={inventoryByCategoryChart}
-          filteredMovementsCount={filteredMovements.length}
-          stockMovementSummary={stockMovementSummary}
-          filteredInventory={filteredInventory}
-          productMap={productMap}
-          branchMap={branchMap}
-        />
-      )}
-
-      {tab === 'financial' && (
-        <ReportsFinancialTab
-          currency={currency}
-          taxLabel={taxLabel}
-          taxInclusive={taxInclusive}
-          chartGridStroke={chartGridStroke}
-          chartAxisTick={chartAxisTick}
-          financialSummary={financialSummary}
-          prevFinancialSummary={prevFinancialSummary}
-          timelineSeries={timelineSeries}
-          filteredExpensesCount={filteredExpenses.length}
-          expenseByCategory={expenseByCategory}
-          filteredCashSessions={filteredCashSessions}
-          branchMap={branchMap}
-        />
-      )}
-
-      {tab === 'operations' && (
-        <ReportsOperationsTab
-          currency={currency}
-          branchPerformance={branchPerformance}
-          cashierPerformance={cashierPerformance}
-          suppliersCount={suppliers.length}
-          procurementAnalytics={procurementAnalytics}
-          filteredAuditLogs={filteredAuditLogs}
-        />
-      )}
-
-      {tab === 'aging' && (
-        <ReportsAgingTab
-          currency={currency}
-          branchMap={branchMap}
-          arAgingReport={arAgingReport}
-          apAgingReport={apAgingReport}
-          ease={CORP_EASE}
-        />
-      )}
-
-      {tab === 'custom' && (
-        <ReportsCustomBuilderTab
-          ease={CORP_EASE}
-          datasetSchemas={CUSTOM_DATASET_SCHEMAS}
-          customDataset={customDataset}
-          onDatasetChange={handleCustomDatasetChange}
-          customSortBy={customSortBy}
-          setCustomSortBy={setCustomSortBy}
-          customSortDir={customSortDir}
-          setCustomSortDir={setCustomSortDir}
-          customColumns={customColumns}
-          setCustomColumns={setCustomColumns}
-          customTemplateName={customTemplateName}
-          setCustomTemplateName={setCustomTemplateName}
-          savingTemplate={savingTemplate}
-          onSaveTemplate={(e) => void handleSaveCustomTemplate(e)}
-          customReports={customReports}
-          onLoadTemplate={(tpl) => {
-            setCustomDataset(tpl.dataset);
-            setCustomColumns(tpl.selectedColumns);
-            setCustomSortBy(tpl.sortBy || '');
-            setCustomSortDir(tpl.sortDirection);
-            notify('info', 'Template Loaded', `Applied "${tpl.name}".`);
-          }}
-          onDeleteTemplate={(reportId) => void deleteCustomReportTemplate(reportId)}
-          customBuiltReport={customBuiltReport}
-        />
-      )}
-
-      <PrintOptionsModal
-        open={printOpen || Boolean(suitePrintDoc)}
-        onClose={() => {
-          setPrintOpen(false);
-          setSuitePrintDoc(null);
-        }}
-        document={suitePrintDoc || (printOpen ? buildReportDocument() : null)}
-      />
     </div>
     </MotionConfig>
   );

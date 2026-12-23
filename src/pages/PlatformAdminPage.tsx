@@ -1,4 +1,4 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
@@ -23,12 +23,30 @@ import {
 import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
 import { KpiCard, PageHeader } from '../components/ui/EnterprisePrimitives';
 import { PageSkeleton } from '../components/PageSkeleton';
-import PlatformMaintenancePanel from '../components/PlatformMaintenancePanel';
-import PlatformTenantFeaturesPanel from '../components/PlatformTenantFeaturesPanel';
-import { PlatformPlansTab } from '../components/platform-admin/PlatformPlansTab';
-import { PlatformOverridesTab } from '../components/platform-admin/PlatformOverridesTab';
-import { PlatformCreateTenantModal } from '../components/platform-admin/PlatformCreateTenantModal';
-import { PlatformManageSubscriptionModal } from '../components/platform-admin/PlatformManageSubscriptionModal';
+import { TabPanelFallback } from '../components/TabPanelFallback';
+
+const PlatformMaintenancePanel = lazy(() => import('../components/PlatformMaintenancePanel'));
+const PlatformTenantFeaturesPanel = lazy(() => import('../components/PlatformTenantFeaturesPanel'));
+const PlatformPlansTab = lazy(() =>
+  import('../components/platform-admin/PlatformPlansTab').then((m) => ({
+    default: m.PlatformPlansTab,
+  }))
+);
+const PlatformOverridesTab = lazy(() =>
+  import('../components/platform-admin/PlatformOverridesTab').then((m) => ({
+    default: m.PlatformOverridesTab,
+  }))
+);
+const PlatformCreateTenantModal = lazy(() =>
+  import('../components/platform-admin/PlatformCreateTenantModal').then((m) => ({
+    default: m.PlatformCreateTenantModal,
+  }))
+);
+const PlatformManageSubscriptionModal = lazy(() =>
+  import('../components/platform-admin/PlatformManageSubscriptionModal').then((m) => ({
+    default: m.PlatformManageSubscriptionModal,
+  }))
+);
 import { useAuth } from '../contexts/AuthContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
@@ -863,43 +881,49 @@ export default function PlatformAdminPage() {
 
       {/* TAB 2: PLANS & FEATURES */}
       {overview && tab === 'plans' && (
-        <PlatformPlansTab
-          plans={overview.plans || []}
-          editingPlanId={editingPlanId}
-          planDraft={planDraft}
-          monthlyPriceInput={monthlyPriceInput}
-          annualPriceInput={annualPriceInput}
-          savingPlan={savingPlan}
-          onSelectPlan={handleSelectPlanForEdit}
-          onPlanDraftChange={setPlanDraft}
-          onMonthlyPriceInputChange={setMonthlyPriceInput}
-          onAnnualPriceInputChange={setAnnualPriceInput}
-          onSubmit={handleSavePlanConfig}
-        />
+        <Suspense fallback={<TabPanelFallback label="Loading plans..." />}>
+          <PlatformPlansTab
+            plans={overview.plans || []}
+            editingPlanId={editingPlanId}
+            planDraft={planDraft}
+            monthlyPriceInput={monthlyPriceInput}
+            annualPriceInput={annualPriceInput}
+            savingPlan={savingPlan}
+            onSelectPlan={handleSelectPlanForEdit}
+            onPlanDraftChange={setPlanDraft}
+            onMonthlyPriceInputChange={setMonthlyPriceInput}
+            onAnnualPriceInputChange={setAnnualPriceInput}
+            onSubmit={handleSavePlanConfig}
+          />
+        </Suspense>
       )}
 
       {/* TAB 2B: PER-TENANT FEATURES & MODULES */}
       {overview && tab === 'tenant_features' && (
-        <PlatformTenantFeaturesPanel
-          overview={overview}
-          selectedTenantId={featuresTenantId}
-          onSelectTenant={setFeaturesTenantId}
-          onReload={loadOverview}
-        />
+        <Suspense fallback={<TabPanelFallback label="Loading tenant features..." />}>
+          <PlatformTenantFeaturesPanel
+            overview={overview}
+            selectedTenantId={featuresTenantId}
+            onSelectTenant={setFeaturesTenantId}
+            onReload={loadOverview}
+          />
+        </Suspense>
       )}
 
       {/* TAB 3: FEATURE OVERRIDES */}
       {overview && tab === 'overrides' && (
-        <PlatformOverridesTab
-          tenants={overview.tenants || []}
-          overrides={overview.overrides || []}
-          tenantNameMap={tenantNameMap}
-          overrideForm={overrideForm}
-          grantingOverride={grantingOverride}
-          onOverrideFormChange={setOverrideForm}
-          onGrantOverride={handleGrantOverride}
-          onRevokeOverride={(overrideId) => void handleRevokeOverride(overrideId)}
-        />
+        <Suspense fallback={<TabPanelFallback label="Loading overrides..." />}>
+          <PlatformOverridesTab
+            tenants={overview.tenants || []}
+            overrides={overview.overrides || []}
+            tenantNameMap={tenantNameMap}
+            overrideForm={overrideForm}
+            grantingOverride={grantingOverride}
+            onOverrideFormChange={setOverrideForm}
+            onGrantOverride={handleGrantOverride}
+            onRevokeOverride={(overrideId) => void handleRevokeOverride(overrideId)}
+          />
+        </Suspense>
       )}
 
       {/* TAB 4: PAYMENTS & EXPIRIES */}
@@ -1134,39 +1158,49 @@ export default function PlatformAdminPage() {
 
       {/* TAB 7: TENANT & DB MAINTENANCE */}
       {overview && tab === 'maintenance' && (
-        <PlatformMaintenancePanel
-          tenants={overview.tenants || []}
-          selectedTenantId={maintenanceTenantId}
-          onSelectTenantId={(id) => {
-            setMaintenanceTenantId(id);
-            setMaintenanceFocus(null);
-          }}
-          focusSection={maintenanceFocus}
-          onAfterMutation={loadOverview}
-        />
+        <Suspense fallback={<TabPanelFallback label="Loading maintenance console..." />}>
+          <PlatformMaintenancePanel
+            tenants={overview.tenants || []}
+            selectedTenantId={maintenanceTenantId}
+            onSelectTenantId={(id) => {
+              setMaintenanceTenantId(id);
+              setMaintenanceFocus(null);
+            }}
+            focusSection={maintenanceFocus}
+            onAfterMutation={loadOverview}
+          />
+        </Suspense>
       )}
 
       {/* REGISTER TENANT MODAL */}
-      <PlatformCreateTenantModal
-        open={showCreateTenant}
-        plans={overview?.plans || []}
-        form={newTenantForm}
-        creating={creatingTenant}
-        onFormChange={setNewTenantForm}
-        onClose={() => setShowCreateTenant(false)}
-        onSubmit={handleCreateTenant}
-      />
+      {showCreateTenant && (
+        <Suspense fallback={null}>
+          <PlatformCreateTenantModal
+            open={showCreateTenant}
+            plans={overview?.plans || []}
+            form={newTenantForm}
+            creating={creatingTenant}
+            onFormChange={setNewTenantForm}
+            onClose={() => setShowCreateTenant(false)}
+            onSubmit={handleCreateTenant}
+          />
+        </Suspense>
+      )}
 
       {/* MANAGE SUBSCRIPTION MODAL */}
-      <PlatformManageSubscriptionModal
-        tenant={manageTenant}
-        plans={overview?.plans || []}
-        form={assignForm}
-        saving={savingAssignment}
-        onFormChange={setAssignForm}
-        onClose={() => setManageTenant(null)}
-        onSubmit={handleSaveAssignment}
-      />
+      {manageTenant && (
+        <Suspense fallback={null}>
+          <PlatformManageSubscriptionModal
+            tenant={manageTenant}
+            plans={overview?.plans || []}
+            form={assignForm}
+            saving={savingAssignment}
+            onFormChange={setAssignForm}
+            onClose={() => setManageTenant(null)}
+            onSubmit={handleSaveAssignment}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
