@@ -258,6 +258,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [webhookDeliveries, setWebhookDeliveries] = useState<WebhookDelivery[]>([]);
 
   const [loadingData, setLoadingData] = useState(false);
+  const [inventoryLocationsLoaded, setInventoryLocationsLoaded] = useState(false);
 
   const canViewUsers = hasPermission('users.view');
   const canViewAudit = hasPermission('auditLogs.view');
@@ -383,6 +384,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setList(setPrinters, []);
       setList(setOrderTickets, []);
       setList(setPrintJobs, []);
+      setInventoryLocationsLoaded(false);
       setLoadingData(false);
       return;
     }
@@ -393,6 +395,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     secondaryReadyRef.current = false;
 
     setLoadingData(true);
+    setInventoryLocationsLoaded(false);
     const orgId = activeOrgId;
     const allowedBranches = new Set(branchIdsKey ? branchIdsKey.split('|') : []);
     const filterBranch = <T extends { branchId: string }>(rows: T[]) =>
@@ -460,14 +463,39 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       attach(Boolean(orderByField && !unorderedFallbackCols.has(colName)));
     };
 
+    const initialPath = location.pathname.toLowerCase();
+    const needsLocationsImmediately =
+      initialPath.startsWith('/pos') ||
+      initialPath.startsWith('/inventory') ||
+      initialPath.startsWith('/locations');
+
+    const attachLocations = (useTransition: boolean) => {
+      safeSub(
+        'inventoryLocations',
+        (d) => {
+          setList(setInventoryLocations, filterBranch(d as InventoryLocation[]));
+          setInventoryLocationsLoaded(true);
+        },
+        200,
+        useTransition
+      );
+      safeSub(
+        'locationInventory',
+        (d) => setList(setLocationInventory, filterBranch(d as LocationInventory[])),
+        1000,
+        useTransition
+      );
+    };
+
     // Tier 1: Critical-path POS, Dashboard, & Header Search data attached immediately
     safeSub('roles', (d) => setList(setRoles, d as Role[]), 100);
     safeSub('categories', (d) => setList(setCategories, d as Category[]), 200);
     safeSub('unitsOfMeasure', (d) => setList(setUnitsOfMeasure, d as UnitOfMeasure[]), 200);
     safeSub('products', (d) => setList(setProducts, d as Product[]), 500);
     safeSub('branchInventory', (d) => setList(setBranchInventory, filterBranch(d as BranchInventory[])), 800);
-    safeSub('inventoryLocations', (d) => setList(setInventoryLocations, filterBranch(d as InventoryLocation[])), 200);
-    safeSub('locationInventory', (d) => setList(setLocationInventory, filterBranch(d as LocationInventory[])), 1000);
+    if (needsLocationsImmediately) {
+      attachLocations(true);
+    }
     safeSub('sales', (d) => setList(setSales, sortByCreatedDesc(filterBranch(d as Sale[]))), 500, false, 'createdAt');
     safeSub('customers', (d) => setList(setCustomers, d as Customer[]), 400);
     safeSub(
@@ -500,6 +528,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const attachBaseSecondary = () => {
       if (disposed) return;
       secondaryReadyRef.current = true;
+      if (!needsLocationsImmediately) {
+        attachLocations(true);
+      }
       safeSub('stockMovements', (d) => setList(setStockMovements, sortByCreatedDesc(filterBranch(d as StockMovement[]))), 400, true, 'createdAt');
       safeSub('stockConsumptions', (d) => setList(setStockConsumptions, sortByCreatedDesc(filterBranch(d as StockConsumption[]))), 300, true);
       safeSub('stockConversions', (d) => setList(setStockConversions, sortByCreatedDesc(filterBranch(d as StockConversion[]))), 300, true);
@@ -703,7 +734,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       !organization ||
       !activeOrgId ||
       branches.length === 0 ||
-      loadingData
+      loadingData ||
+      !inventoryLocationsLoaded
     ) {
       return;
     }
@@ -732,6 +764,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     activeOrgId,
     branches,
     inventoryLocations,
+    inventoryLocationsLoaded,
     products,
     loadingData,
   ]);

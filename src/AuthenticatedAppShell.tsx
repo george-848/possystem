@@ -189,21 +189,17 @@ function AppRoutes() {
   } = useAuth();
   const { deploymentMode } = useEntitlements();
 
-  const isAuthenticatedActive = Boolean(
+  const shouldPrefetchCoreRoutes = Boolean(
     authReady &&
       firebaseUser &&
-      !googleOtpChecking &&
       !googleOtpRequired &&
-      !loadingProfile &&
-      !loadingRole &&
-      userProfile?.accountStatus === 'active' &&
-      userRole
+      (!userProfile || userProfile.accountStatus === 'active')
   );
 
   useEffect(() => {
-    if (!isAuthenticatedActive) return;
+    if (!shouldPrefetchCoreRoutes) return;
     return scheduleCoreRoutePrefetch();
-  }, [isAuthenticatedActive]);
+  }, [shouldPrefetchCoreRoutes]);
 
   if (!authReady || (firebaseUser && (googleOtpChecking || loadingProfile || loadingRole))) {
     const prepTitle = !authReady

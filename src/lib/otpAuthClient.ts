@@ -131,7 +131,8 @@ export function saveStoredTrustProof(
 async function postJson<T>(
   path: string,
   body: unknown,
-  idToken?: string
+  idToken?: string,
+  timeoutMs = 15000
 ): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -139,11 +140,35 @@ async function postJson<T>(
   if (idToken) {
     headers.Authorization = `Bearer ${idToken}`;
   }
-  const response = await fetch(path, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify(body),
-  });
+  const controller =
+    typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timeoutId =
+    controller && timeoutMs > 0
+      ? window.setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(body),
+      signal: controller?.signal,
+    });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new OtpApiError('Verification request timed out. Please try again.', {
+        status: 504,
+        code: 'otp_timeout',
+      });
+    }
+    throw err;
+  } finally {
+    if (timeoutId !== null) {
+      window.clearTimeout(timeoutId);
+    }
+  }
+
   const rawText = await response.text().catch(() => '');
   let data: {
     error?: string;
@@ -188,7 +213,8 @@ export function checkGoogleOtpStatus(
   return postJson<GoogleOtpStatusResponse>(
     '/api/auth/google-otp/status',
     { deviceId, trustProof, accountKind },
-    idToken
+    idToken,
+    8000
   );
 }
 

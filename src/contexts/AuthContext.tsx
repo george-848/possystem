@@ -141,10 +141,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [googleOtpTrustedUntil, setGoogleOtpTrustedUntil] = useState<number | null>(null);
   const googleChallengeTokenRef = useRef<string | undefined>(undefined);
   const evaluatedPasswordOtpKeyRef = useRef<string | null>(null);
+  const otpEvalInFlightRef = useRef<Map<string, Promise<void>>>(new Map());
+  const lastAuthUidRef = useRef<string | null>(null);
   const [passwordOtpTrigger, setPasswordOtpTrigger] = useState(0);
 
   useEffect(() => {
     return subscribeGmailToken(setGmailConnected);
+  }, []);
+
+  const hasValidLocalTrustProof = useCallback((uid: string) => {
+    const storedTrust = getStoredTrustProof(uid);
+    if (
+      storedTrust?.trustProof &&
+      typeof storedTrust.expiresAtMs === 'number' &&
+      storedTrust.expiresAtMs > Date.now()
+    ) {
+      return storedTrust;
+    }
+    return null;
   }, []);
 
   const evaluateGoogleOtpStatus = useCallback(async (user: FirebaseUser | null) => {
@@ -156,77 +170,89 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setGoogleOtpTrustedUntil(null);
       googleChallengeTokenRef.current = undefined;
       evaluatedPasswordOtpKeyRef.current = null;
+      otpEvalInFlightRef.current.clear();
       return;
     }
 
-    setGoogleOtpChecking(true);
-    try {
-      const tokenResult = await user.getIdTokenResult();
-      const provider = tokenResult.signInProvider || '';
-      setAuthProvider(provider || null);
-
-      // Email/Password logins evaluate OTP after userProfile/role load so admin-created staff skip OTP
-      if (provider === 'password') {
-        return;
-      }
-
-      if (provider !== 'google.com') {
-        setGoogleOtpRequired(false);
-        setGoogleOtpChecking(false);
-        return;
-      }
-
-      const storedTrust = getStoredTrustProof(user.uid);
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        // Never lock out an offline POS session that is already trusted locally
-        setGoogleOtpRequired(false);
-        setGoogleOtpTrustedUntil(storedTrust?.expiresAtMs ?? null);
-        setGoogleOtpChecking(false);
-        return;
-      }
-
-      const hasValidLocalTrust = Boolean(
-        storedTrust?.trustProof &&
-          typeof storedTrust.expiresAtMs === 'number' &&
-          storedTrust.expiresAtMs > Date.now()
-      );
-      if (hasValidLocalTrust && storedTrust) {
-        // Optimistically unlock workspace for repeat trusted-device logins;
-        // still confirm server-side in the background so revocations take effect.
-        setGoogleOtpRequired(false);
-        setGoogleOtpTrustedUntil(storedTrust.expiresAtMs);
-        setGoogleOtpChecking(false);
-      }
-
-      const deviceId = getOrCreateTrustedDeviceId();
-      const status = await checkGoogleOtpStatus(
-        tokenResult.token,
-        deviceId,
-        storedTrust?.trustProof
-      );
-      setGoogleOtpEmailConfigured(status.emailConfigured);
-      setGoogleOtpMaskedEmail(status.maskedEmail || user.email || '');
-      setGoogleOtpTrustedUntil(status.trustedUntil);
-      setGoogleOtpRequired(Boolean(status.otpRequired));
-      setGoogleOtpChecking(false);
-    } catch {
-      const isGoogleUser = user.providerData.some((p) => p.providerId === 'google.com');
-      const storedTrust = getStoredTrustProof(user.uid);
-      if (!isGoogleUser || storedTrust) {
-        setGoogleOtpRequired(false);
-        setGoogleOtpTrustedUntil(storedTrust?.expiresAtMs ?? null);
-      } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        setGoogleOtpRequired(false);
-      } else {
-        setGoogleOtpRequired(true);
-        setGoogleOtpMaskedEmail(user.email || '');
-      }
-      setGoogleOtpChecking(false);
+    const existingPromise = otpEvalInFlightRef.current.get(user.uid);
+    if (existingPromise) {
+      return existingPromise;
     }
-  }, []);
+
+    const storedTrustSync = hasValidLocalTrustProof(user.uid);
+    if (storedTrustSync) {
+      // Optimistically keep workspace unlocked on repeat trusted-device logins;
+      // still confirm server-side in the background so revocations take effect.
+      setGoogleOtpRequired(false);
+      setGoogleOtpTrustedUntil(storedTrustSync.expiresAtMs);
+      setGoogleOtpChecking(false);
+    } else {
+      setGoogleOtpChecking(true);
+    }
+
+    const runPromise = (async () => {
+      try {
+        const tokenResult = await user.getIdTokenResult();
+        const provider = tokenResult.signInProvider || '';
+        setAuthProvider(provider || null);
+
+        // Email/Password logins evaluate OTP after userProfile/role load so admin-created staff skip OTP
+        if (provider === 'password') {
+          return;
+        }
+
+        if (provider !== 'google.com') {
+          setGoogleOtpRequired(false);
+          setGoogleOtpChecking(false);
+          return;
+        }
+
+        const storedTrust = getStoredTrustProof(user.uid);
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          // Never lock out an offline POS session that is already trusted locally
+          setGoogleOtpRequired(false);
+          setGoogleOtpTrustedUntil(storedTrust?.expiresAtMs ?? null);
+          setGoogleOtpChecking(false);
+          return;
+        }
+
+        const deviceId = getOrCreateTrustedDeviceId();
+        const status = await checkGoogleOtpStatus(
+          tokenResult.token,
+          deviceId,
+          storedTrust?.trustProof
+        );
+        setGoogleOtpEmailConfigured(status.emailConfigured);
+        setGoogleOtpMaskedEmail(status.maskedEmail || user.email || '');
+        setGoogleOtpTrustedUntil(status.trustedUntil);
+        setGoogleOtpRequired(Boolean(status.otpRequired));
+        setGoogleOtpChecking(false);
+      } catch {
+        const isGoogleUser = user.providerData.some((p) => p.providerId === 'google.com');
+        const storedTrust = getStoredTrustProof(user.uid);
+        if (!isGoogleUser || storedTrust) {
+          setGoogleOtpRequired(false);
+          setGoogleOtpTrustedUntil(storedTrust?.expiresAtMs ?? null);
+        } else if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setGoogleOtpRequired(false);
+        } else {
+          setGoogleOtpRequired(true);
+          setGoogleOtpMaskedEmail(user.email || '');
+        }
+        setGoogleOtpChecking(false);
+      } finally {
+        otpEvalInFlightRef.current.delete(user.uid);
+      }
+    })();
+
+    otpEvalInFlightRef.current.set(user.uid, runPromise);
+    return runPromise;
+  }, [hasValidLocalTrustProof]);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      const nextUid = user?.uid ?? null;
+      lastAuthUidRef.current = nextUid;
       setFirebaseUser(user);
       setAuthUserVersion((v) => v + 1);
       setAuthReady(true);
@@ -249,15 +275,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setGoogleOtpTrustedUntil(null);
         googleChallengeTokenRef.current = undefined;
         evaluatedPasswordOtpKeyRef.current = null;
+        otpEvalInFlightRef.current.clear();
         loginLoggedUidRef.current = null;
         return;
       }
       setLoadingProfile(true);
-      setGoogleOtpChecking(true);
+      const validTrust = hasValidLocalTrustProof(user.uid);
+      if (validTrust) {
+        setGoogleOtpRequired(false);
+        setGoogleOtpTrustedUntil(validTrust.expiresAtMs);
+        setGoogleOtpChecking(false);
+      } else {
+        setGoogleOtpChecking(true);
+      }
       void evaluateGoogleOtpStatus(user);
     });
     return () => unsub();
-  }, [evaluateGoogleOtpStatus]);
+  }, [evaluateGoogleOtpStatus, hasValidLocalTrustProof]);
 
   // Listen to user profile document (wait for server confirmation when online so stale IndexedDB cache never queries the wrong org)
   useEffect(() => {
@@ -619,7 +653,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const signInWithGoogle = useCallback(async () => {
-    setGoogleOtpChecking(true);
     try {
       const result = await signInWithPopup(auth, googleProvider);
       const credential = GoogleAuthProvider.credentialFromResult(result);
@@ -628,8 +661,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       const activeUser = auth.currentUser || result.user;
       setAuthProvider('google.com');
-      setFirebaseUser(activeUser);
-      setAuthUserVersion((v) => v + 1);
+      if (lastAuthUidRef.current !== activeUser.uid) {
+        lastAuthUidRef.current = activeUser.uid;
+        setFirebaseUser(activeUser);
+        setAuthUserVersion((v) => v + 1);
+      }
       await evaluateGoogleOtpStatus(activeUser);
     } catch (err) {
       setGoogleOtpChecking(false);
@@ -638,18 +674,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [evaluateGoogleOtpStatus]);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
-    setGoogleOtpChecking(true);
     evaluatedPasswordOtpKeyRef.current = null;
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      const activeUser = auth.currentUser || cred.user;
       setAuthProvider('password');
-      setFirebaseUser(auth.currentUser || cred.user);
-      setAuthUserVersion((v) => v + 1);
+      if (!hasValidLocalTrustProof(activeUser.uid)) {
+        setGoogleOtpChecking(true);
+      }
+      if (lastAuthUidRef.current !== activeUser.uid) {
+        lastAuthUidRef.current = activeUser.uid;
+        setFirebaseUser(activeUser);
+        setAuthUserVersion((v) => v + 1);
+      }
     } catch (err) {
       setGoogleOtpChecking(false);
       throw err;
     }
-  }, []);
+  }, [hasValidLocalTrustProof]);
 
   const signUpWithEmail = useCallback(
     async (email: string, password: string, fullName: string): Promise<void> => {
@@ -660,9 +702,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (fullName.trim()) {
           await updateProfile(cred.user, { displayName: fullName.trim() });
         }
+        const activeUser = auth.currentUser || cred.user;
         setAuthProvider('password');
-        setFirebaseUser(auth.currentUser || cred.user);
-        setAuthUserVersion((v) => v + 1);
+        if (lastAuthUidRef.current !== activeUser.uid) {
+          lastAuthUidRef.current = activeUser.uid;
+          setFirebaseUser(activeUser);
+          setAuthUserVersion((v) => v + 1);
+        }
       } catch (err) {
         setGoogleOtpChecking(false);
         throw err;
@@ -793,7 +839,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     let cancelled = false;
-    setGoogleOtpChecking(true);
+    const validLocalTrust = hasValidLocalTrustProof(firebaseUser.uid);
+    if (validLocalTrust) {
+      // Optimistically unlock trusted returning owner/admin browsers while confirming server-side
+      setGoogleOtpRequired(false);
+      setGoogleOtpTrustedUntil(validLocalTrust.expiresAtMs);
+      setGoogleOtpChecking(false);
+    } else {
+      setGoogleOtpChecking(true);
+    }
 
     const runCheck = async () => {
       try {
@@ -853,6 +907,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     userRole,
     pendingInvitation,
     passwordOtpTrigger,
+    hasValidLocalTrustProof,
   ]);
 
   const hasExistingRegistration = useMemo(
