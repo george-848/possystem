@@ -58,7 +58,7 @@ import { PosPaymentModal } from '../components/pos/PosPaymentModal';
 import { PosQuickCustomerModal } from '../components/pos/PosQuickCustomerModal';
 import { PosShortcutBar } from '../components/pos/PosShortcutBar';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
@@ -188,7 +188,7 @@ export function PosTerminalPage() {
     manufacturingBoms,
     stockBatches,
     printers,
-  } = useData();
+  } = useCoreData();
   const { terminals, entitlements, entitlementsLoading, memberships, hasFeature } = useEntitlements();
   const { notify } = useToast();
   const location = useLocation();

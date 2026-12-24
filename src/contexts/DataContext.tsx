@@ -1,8 +1,10 @@
 import React, { createContext, startTransition, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import {
   collection,
   limit,
   onSnapshot,
+  orderBy,
   query,
   where,
 } from 'firebase/firestore';
@@ -60,10 +62,9 @@ import type {
 } from '../types/pos';
 import { useAuth } from './AuthContext';
 
-interface DataContextValue {
+export interface CoreDataContextValue {
   roles: Role[];
   users: UserProfile[];
-  invitations: Invitation[];
   categories: Category[];
   unitsOfMeasure: UnitOfMeasure[];
   products: Product[];
@@ -84,9 +85,21 @@ interface DataContextValue {
   refunds: Refund[];
   cashSessions: CashSession[];
   expenses: Expense[];
-  auditLogs: AuditLog[];
   notifications: AppNotification[];
   dailySummaries: BranchDailySummary[];
+  quotations: Quotation[];
+  giftCards: GiftCard[];
+  promoCodes: PromoCode[];
+  manufacturingBoms: ManufacturingBom[];
+  printers: PrinterStation[];
+  orderTickets: OrderTicket[];
+  printJobs: PrintJob[];
+  loadingData: boolean;
+}
+
+export interface BackOfficeDataContextValue {
+  invitations: Invitation[];
+  auditLogs: AuditLog[];
   accountingAccounts: AccountingAccount[];
   journalEntries: JournalEntry[];
   bankReconciliations: BankReconciliation[];
@@ -98,21 +111,73 @@ interface DataContextValue {
   storefrontOrders: StorefrontOrder[];
   crmLeads: CrmLead[];
   crmQuotes: CrmQuote[];
-  quotations: Quotation[];
-  giftCards: GiftCard[];
-  promoCodes: PromoCode[];
-  manufacturingBoms: ManufacturingBom[];
   productionRuns: ProductionRun[];
   customReports: CustomReportTemplate[];
   webhookEndpoints: WebhookEndpoint[];
   webhookDeliveries: WebhookDelivery[];
-  printers: PrinterStation[];
-  orderTickets: OrderTicket[];
-  printJobs: PrintJob[];
-  loadingData: boolean;
 }
 
-const DataContext = createContext<DataContextValue | undefined>(undefined);
+export type DataContextValue = CoreDataContextValue & BackOfficeDataContextValue;
+
+type BackOfficeGroup =
+  | 'users_admin'
+  | 'audit'
+  | 'accounting'
+  | 'hr'
+  | 'assets'
+  | 'storefront'
+  | 'crm'
+  | 'manufacturing'
+  | 'custom_reports'
+  | 'integrations';
+
+const ALL_BACKOFFICE_GROUPS: readonly BackOfficeGroup[] = [
+  'users_admin',
+  'audit',
+  'accounting',
+  'hr',
+  'assets',
+  'storefront',
+  'crm',
+  'manufacturing',
+  'custom_reports',
+  'integrations',
+];
+
+function getRequiredBackOfficeGroups(pathname: string): BackOfficeGroup[] {
+  const path = pathname.toLowerCase();
+  if (path.startsWith('/backup')) {
+    return [...ALL_BACKOFFICE_GROUPS];
+  }
+  const groups: BackOfficeGroup[] = [];
+  if (path.startsWith('/users')) groups.push('users_admin');
+  if (path.startsWith('/audit-logs') || path.startsWith('/dashboard') || path.startsWith('/reports')) {
+    groups.push('audit');
+  }
+  if (path.startsWith('/accounting')) groups.push('accounting');
+  if (path.startsWith('/hr') || path.startsWith('/reports')) groups.push('hr');
+  if (path.startsWith('/assets')) groups.push('assets');
+  if (path.startsWith('/storefront')) groups.push('storefront');
+  if (path.startsWith('/crm')) groups.push('crm');
+  if (path.startsWith('/manufacturing') || path.startsWith('/reports')) groups.push('manufacturing');
+  if (path.startsWith('/reports')) groups.push('custom_reports');
+  if (path.startsWith('/integrations')) groups.push('integrations');
+  return groups;
+}
+
+const CoreDataContext = createContext<CoreDataContextValue | undefined>(undefined);
+const BackOfficeDataContext = createContext<BackOfficeDataContextValue | undefined>(undefined);
+
+// Remember collections whose composite index isn't deployed yet so we transparently fall back
+// to unordered queries + client-side sort once per session without console noise.
+const unorderedFallbackCols = new Set<string>();
+
+function isMissingIndexError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const code = String((err as { code?: unknown }).code || '');
+  const message = String((err as { message?: unknown }).message || '').toLowerCase();
+  return code === 'failed-precondition' || message.includes('requires an index');
+}
 
 function getTimestampMs(val: unknown): number {
   if (!val) return 0;
@@ -138,10 +203,11 @@ function sortByCreatedDesc<T extends { createdAt?: unknown }>(rows: T[]): T[] {
 
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const { authReady, userProfile, userRole, organization, systemSettings, branches, isSuperAdmin, hasPermission } = useAuth();
+  const location = useLocation();
 
+  // Core / Operational state
   const [roles, setRoles] = useState<Role[]>([]);
   const [users, setUsers] = useState<UserProfile[]>([]);
-  const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [unitsOfMeasure, setUnitsOfMeasure] = useState<UnitOfMeasure[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -162,10 +228,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [refunds, setRefunds] = useState<Refund[]>([]);
   const [cashSessions, setCashSessions] = useState<CashSession[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
-  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [dailySummaries, setDailySummaries] = useState<BranchDailySummary[]>([]);
+  const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [giftCards, setGiftCards] = useState<GiftCard[]>([]);
+  const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
+  const [manufacturingBoms, setManufacturingBoms] = useState<ManufacturingBom[]>([]);
+  const [printers, setPrinters] = useState<PrinterStation[]>([]);
+  const [orderTickets, setOrderTickets] = useState<OrderTicket[]>([]);
+  const [printJobs, setPrintJobs] = useState<PrintJob[]>([]);
 
+  // Back-Office (route-activated, sticky per org scope) state
+  const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [accountingAccounts, setAccountingAccounts] = useState<AccountingAccount[]>([]);
   const [journalEntries, setJournalEntries] = useState<JournalEntry[]>([]);
   const [bankReconciliations, setBankReconciliations] = useState<BankReconciliation[]>([]);
@@ -177,17 +252,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [storefrontOrders, setStorefrontOrders] = useState<StorefrontOrder[]>([]);
   const [crmLeads, setCrmLeads] = useState<CrmLead[]>([]);
   const [crmQuotes, setCrmQuotes] = useState<CrmQuote[]>([]);
-  const [quotations, setQuotations] = useState<Quotation[]>([]);
-  const [giftCards, setGiftCards] = useState<GiftCard[]>([]);
-  const [promoCodes, setPromoCodes] = useState<PromoCode[]>([]);
-  const [manufacturingBoms, setManufacturingBoms] = useState<ManufacturingBom[]>([]);
   const [productionRuns, setProductionRuns] = useState<ProductionRun[]>([]);
   const [customReports, setCustomReports] = useState<CustomReportTemplate[]>([]);
   const [webhookEndpoints, setWebhookEndpoints] = useState<WebhookEndpoint[]>([]);
   const [webhookDeliveries, setWebhookDeliveries] = useState<WebhookDelivery[]>([]);
-  const [printers, setPrinters] = useState<PrinterStation[]>([]);
-  const [orderTickets, setOrderTickets] = useState<OrderTicket[]>([]);
-  const [printJobs, setPrintJobs] = useState<PrintJob[]>([]);
 
   const [loadingData, setLoadingData] = useState(false);
 
@@ -214,6 +282,38 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     authReady && activeAccountStatus === 'active' && activeOrgId && activeRoleId
       ? `${activeOrgId}::${isSuperAdmin ? 'all' : branchIdsKey}`
       : '';
+
+  // Sticky set of back-office groups visited in the current org scope
+  const [activatedGroups, setActivatedGroups] = useState<Set<BackOfficeGroup>>(() => new Set());
+  const prevGroupScopeRef = useRef<string>('');
+
+  useEffect(() => {
+    if (!scopeKey) {
+      prevGroupScopeRef.current = '';
+      setActivatedGroups((prev) => (prev.size === 0 ? prev : new Set()));
+      return;
+    }
+    const needed = getRequiredBackOfficeGroups(location.pathname);
+    if (prevGroupScopeRef.current !== scopeKey) {
+      prevGroupScopeRef.current = scopeKey;
+      setActivatedGroups(new Set(needed));
+      return;
+    }
+    if (needed.length === 0) return;
+    setActivatedGroups((prev) => {
+      let changed = false;
+      for (const g of needed) {
+        if (!prev.has(g)) {
+          changed = true;
+          break;
+        }
+      }
+      if (!changed) return prev;
+      const next = new Set(prev);
+      for (const g of needed) next.add(g);
+      return next;
+    });
+  }, [scopeKey, location.pathname]);
 
   const subsRef = useRef<Map<string, () => void>>(new Map());
   const activeScopeKeyRef = useRef<string>('');
@@ -312,35 +412,52 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       colName: string,
       onData: (docs: unknown[]) => void,
       maxDocs = 400,
-      useTransition = false
+      useTransition = false,
+      orderByField?: string
     ) => {
       if (disposed || subs.has(colName)) return;
-      const q = query(
-        collection(db, colName),
-        where('organizationId', '==', orgId),
-        limit(maxDocs)
-      );
-      subs.set(
-        colName,
-        onSnapshot(
-          q,
-          (snap) => {
-            const docs = snap.empty ? [] : snap.docs.map((d) => d.data());
-            if (useTransition) {
-              startTransition(() => {
+
+      const attach = (useOrder: boolean) => {
+        if (disposed) return;
+        const constraints =
+          useOrder && orderByField
+            ? [where('organizationId', '==', orgId), orderBy(orderByField, 'desc'), limit(maxDocs)]
+            : [where('organizationId', '==', orgId), limit(maxDocs)];
+        const q = query(collection(db, colName), ...constraints);
+        subs.set(
+          colName,
+          onSnapshot(
+            q,
+            (snap) => {
+              const docs = snap.empty ? [] : snap.docs.map((d) => d.data());
+              if (useTransition) {
+                startTransition(() => {
+                  onData(docs);
+                });
+              } else {
                 onData(docs);
-              });
-            } else {
-              onData(docs);
+              }
+              finishLoading();
+            },
+            (err) => {
+              if (useOrder && orderByField && isMissingIndexError(err)) {
+                unorderedFallbackCols.add(colName);
+                const prevUnsub = subs.get(colName);
+                if (prevUnsub) {
+                  prevUnsub();
+                  subs.delete(colName);
+                }
+                attach(false);
+                return;
+              }
+              console.warn(`Listener warning on ${colName}:`, err.message);
+              finishLoading();
             }
-            finishLoading();
-          },
-          (err) => {
-            console.warn(`Listener warning on ${colName}:`, err.message);
-            finishLoading();
-          }
-        )
-      );
+          )
+        );
+      };
+
+      attach(Boolean(orderByField && !unorderedFallbackCols.has(colName)));
     };
 
     // Tier 1: Critical-path POS, Dashboard, & Header Search data attached immediately
@@ -351,7 +468,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     safeSub('branchInventory', (d) => setList(setBranchInventory, filterBranch(d as BranchInventory[])), 800);
     safeSub('inventoryLocations', (d) => setList(setInventoryLocations, filterBranch(d as InventoryLocation[])), 200);
     safeSub('locationInventory', (d) => setList(setLocationInventory, filterBranch(d as LocationInventory[])), 1000);
-    safeSub('sales', (d) => setList(setSales, sortByCreatedDesc(filterBranch(d as Sale[]))), 500);
+    safeSub('sales', (d) => setList(setSales, sortByCreatedDesc(filterBranch(d as Sale[]))), 500, false, 'createdAt');
     safeSub('customers', (d) => setList(setCustomers, d as Customer[]), 400);
     safeSub(
       'cashSessions',
@@ -361,7 +478,9 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         keyed.sort((a, b) => b.ms - a.ms);
         setList(setCashSessions, keyed.map((k) => k.item));
       },
-      300
+      300,
+      false,
+      'openedAt'
     );
     safeSub(
       'notifications',
@@ -372,14 +491,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           : list.filter((n) => !n.branchId || allowedBranches.has(n.branchId));
         setList(setNotifications, sortByCreatedDesc(scoped));
       },
-      200
+      200,
+      false,
+      'createdAt'
     );
 
-    // Tier 2 base collections deferred past first paint so POS/Dashboard render immediately
+    // Tier 2 base operational collections deferred past first paint so POS/Dashboard render immediately
     const attachBaseSecondary = () => {
       if (disposed) return;
       secondaryReadyRef.current = true;
-      safeSub('stockMovements', (d) => setList(setStockMovements, sortByCreatedDesc(filterBranch(d as StockMovement[]))), 400, true);
+      safeSub('stockMovements', (d) => setList(setStockMovements, sortByCreatedDesc(filterBranch(d as StockMovement[]))), 400, true, 'createdAt');
       safeSub('stockConsumptions', (d) => setList(setStockConsumptions, sortByCreatedDesc(filterBranch(d as StockConsumption[]))), 300, true);
       safeSub('stockConversions', (d) => setList(setStockConversions, sortByCreatedDesc(filterBranch(d as StockConversion[]))), 300, true);
       safeSub('manufacturingBoms', (d) => setList(setManufacturingBoms, d as ManufacturingBom[]), 200, true);
@@ -400,9 +521,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           setList(setStockTransfers, sortByCreatedDesc(scoped));
         },
         300,
-        true
+        true,
+        'createdAt'
       );
-      safeSub('refunds', (d) => setList(setRefunds, sortByCreatedDesc(filterBranch(d as Refund[]))), 300, true);
+      safeSub('refunds', (d) => setList(setRefunds, sortByCreatedDesc(filterBranch(d as Refund[]))), 300, true, 'createdAt');
       safeSub('branchDailySummaries', (d) => setList(setDailySummaries, filterBranch(d as BranchDailySummary[])), 400, true);
       safeSub('quotations', (d) => setList(setQuotations, sortByCreatedDesc(filterBranch(d as Quotation[]))), 300, true);
       safeSub('giftCards', (d) => setList(setGiftCards, sortByCreatedDesc(d as GiftCard[])), 300, true);
@@ -434,7 +556,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     };
   }, [scopeKey, activeOrgId, branchIdsKey, isSuperAdmin]);
 
-  // Incrementally sync permission- and module-gated listeners WITHOUT tearing down existing ones
+  // Incrementally sync core permission-gated & route-activated back-office listeners
+  // WITHOUT tearing down existing listeners when navigating or toggling permissions.
   useEffect(() => {
     if (!scopeKey || activeScopeKeyRef.current !== scopeKey) return;
 
@@ -452,7 +575,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setter: React.Dispatch<React.SetStateAction<T[]>>,
       transform: (docs: unknown[]) => T[],
       maxDocs = 300,
-      useTransition = true
+      useTransition = true,
+      orderByField?: string
     ) => {
       if (!enabled) {
         const existing = subs.get(colName);
@@ -464,59 +588,78 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         return;
       }
       if (disposed || subs.has(colName)) return;
-      const q = query(
-        collection(db, colName),
-        where('organizationId', '==', orgId),
-        limit(maxDocs)
-      );
-      subs.set(
-        colName,
-        onSnapshot(
-          q,
-          (snap) => {
-            const docs = snap.empty ? [] : snap.docs.map((d) => d.data());
-            const next = transform(docs);
-            if (useTransition) {
-              startTransition(() => {
+
+      const attach = (useOrder: boolean) => {
+        if (disposed) return;
+        const constraints =
+          useOrder && orderByField
+            ? [where('organizationId', '==', orgId), orderBy(orderByField, 'desc'), limit(maxDocs)]
+            : [where('organizationId', '==', orgId), limit(maxDocs)];
+        const q = query(collection(db, colName), ...constraints);
+        subs.set(
+          colName,
+          onSnapshot(
+            q,
+            (snap) => {
+              const docs = snap.empty ? [] : snap.docs.map((d) => d.data());
+              const next = transform(docs);
+              if (useTransition) {
+                startTransition(() => {
+                  setList(setter, next);
+                });
+              } else {
                 setList(setter, next);
-              });
-            } else {
-              setList(setter, next);
+              }
+            },
+            (err) => {
+              if (useOrder && orderByField && isMissingIndexError(err)) {
+                unorderedFallbackCols.add(colName);
+                const prevUnsub = subs.get(colName);
+                if (prevUnsub) {
+                  prevUnsub();
+                  subs.delete(colName);
+                }
+                attach(false);
+                return;
+              }
+              console.warn(`Listener warning on ${colName}:`, err.message);
             }
-          },
-          (err) => {
-            console.warn(`Listener warning on ${colName}:`, err.message);
-          }
-        )
-      );
+          )
+        );
+      };
+
+      attach(Boolean(orderByField && !unorderedFallbackCols.has(colName)));
     };
 
     const runSync = () => {
       if (disposed) return;
+      // Core permission-gated operational data (used in Header search / Dashboard / POS / Refunds)
       syncListener(canViewUsers, 'users', setUsers, (d) => d as UserProfile[], 300);
-      syncListener(canViewUsers, 'invitations', setInvitations, (d) => sortByCreatedDesc(d as Invitation[]), 200);
       syncListener(canViewSuppliers, 'suppliers', setSuppliers, (d) => d as Supplier[], 200);
-      syncListener(canViewPurchases, 'purchases', setPurchases, (d) => sortByCreatedDesc(filterBranch(d as Purchase[])), 300);
-      syncListener(canViewExpenses, 'expenses', setExpenses, (d) => sortByCreatedDesc(filterBranch(d as Expense[])), 300);
-      syncListener(canViewAudit, 'auditLogs', setAuditLogs, (d) => sortByCreatedDesc(d as AuditLog[]), 400);
-      syncListener(canViewAccounting, 'accountingAccounts', setAccountingAccounts, (d) => d as AccountingAccount[], 200);
-      syncListener(canViewAccounting, 'journalEntries', setJournalEntries, (d) => sortByCreatedDesc(d as JournalEntry[]), 400);
-      syncListener(canViewAccounting, 'bankReconciliations', setBankReconciliations, (d) => sortByCreatedDesc(d as BankReconciliation[]), 200);
-      syncListener(canViewHr, 'employees', setEmployees, (d) => d as Employee[], 300);
-      syncListener(canViewHr, 'leaveRequests', setLeaveRequests, (d) => sortByCreatedDesc(d as LeaveRequest[]), 300);
-      syncListener(canViewHr, 'payrollRuns', setPayrollRuns, (d) => sortByCreatedDesc(d as PayrollRun[]), 200);
-      syncListener(canViewAssets, 'fixedAssets', setFixedAssets, (d) => filterBranch(d as FixedAsset[]), 300);
-      syncListener(canViewStorefront, 'storefrontConfigs', setStorefrontConfigs, (d) => d as StorefrontConfig[], 10);
-      syncListener(canViewStorefront, 'storefrontOrders', setStorefrontOrders, (d) => sortByCreatedDesc(d as StorefrontOrder[]), 400);
-      syncListener(canViewCrm, 'crmLeads', setCrmLeads, (d) => sortByCreatedDesc(filterBranch(d as CrmLead[])), 300);
-      syncListener(canViewCrm, 'crmQuotes', setCrmQuotes, (d) => sortByCreatedDesc(filterBranch(d as CrmQuote[])), 300);
-      syncListener(canViewManufacturing, 'productionRuns', setProductionRuns, (d) => sortByCreatedDesc(filterBranch(d as ProductionRun[])), 300);
-      syncListener(canViewReports, 'customReports', setCustomReports, (d) => sortByCreatedDesc(d as CustomReportTemplate[]), 100);
-      syncListener(canViewIntegrations, 'webhookEndpoints', setWebhookEndpoints, (d) => d as WebhookEndpoint[], 100);
-      syncListener(canViewIntegrations, 'webhookDeliveries', setWebhookDeliveries, (d) => sortByCreatedDesc(d as WebhookDelivery[]), 300);
+      syncListener(canViewPurchases, 'purchases', setPurchases, (d) => sortByCreatedDesc(filterBranch(d as Purchase[])), 300, true, 'createdAt');
+      syncListener(canViewExpenses, 'expenses', setExpenses, (d) => sortByCreatedDesc(filterBranch(d as Expense[])), 300, true, 'createdAt');
       syncListener(restaurantModuleEnabled, 'printers', setPrinters, (d) => filterBranch(d as PrinterStation[]), 100, false);
       syncListener(restaurantModuleEnabled, 'orderTickets', setOrderTickets, (d) => sortByCreatedDesc(filterBranch(d as OrderTicket[])), 200, false);
       syncListener(restaurantModuleEnabled, 'printJobs', setPrintJobs, (d) => sortByCreatedDesc(filterBranch(d as PrintJob[])), 200, true);
+
+      // Route-activated Back-Office groups (attached only when user visits matching routes; sticky per session)
+      syncListener(canViewUsers && activatedGroups.has('users_admin'), 'invitations', setInvitations, (d) => sortByCreatedDesc(d as Invitation[]), 200);
+      syncListener(canViewAudit && activatedGroups.has('audit'), 'auditLogs', setAuditLogs, (d) => sortByCreatedDesc(d as AuditLog[]), 400, true, 'createdAt');
+      syncListener(canViewAccounting && activatedGroups.has('accounting'), 'accountingAccounts', setAccountingAccounts, (d) => d as AccountingAccount[], 200);
+      syncListener(canViewAccounting && activatedGroups.has('accounting'), 'journalEntries', setJournalEntries, (d) => sortByCreatedDesc(d as JournalEntry[]), 400, true, 'createdAt');
+      syncListener(canViewAccounting && activatedGroups.has('accounting'), 'bankReconciliations', setBankReconciliations, (d) => sortByCreatedDesc(d as BankReconciliation[]), 200);
+      syncListener(canViewHr && activatedGroups.has('hr'), 'employees', setEmployees, (d) => d as Employee[], 300);
+      syncListener(canViewHr && activatedGroups.has('hr'), 'leaveRequests', setLeaveRequests, (d) => sortByCreatedDesc(d as LeaveRequest[]), 300);
+      syncListener((canViewHr || canViewReports) && activatedGroups.has('hr'), 'payrollRuns', setPayrollRuns, (d) => sortByCreatedDesc(d as PayrollRun[]), 200);
+      syncListener(canViewAssets && activatedGroups.has('assets'), 'fixedAssets', setFixedAssets, (d) => filterBranch(d as FixedAsset[]), 300);
+      syncListener(canViewStorefront && activatedGroups.has('storefront'), 'storefrontConfigs', setStorefrontConfigs, (d) => d as StorefrontConfig[], 10);
+      syncListener(canViewStorefront && activatedGroups.has('storefront'), 'storefrontOrders', setStorefrontOrders, (d) => sortByCreatedDesc(d as StorefrontOrder[]), 400, true, 'createdAt');
+      syncListener(canViewCrm && activatedGroups.has('crm'), 'crmLeads', setCrmLeads, (d) => sortByCreatedDesc(filterBranch(d as CrmLead[])), 300);
+      syncListener(canViewCrm && activatedGroups.has('crm'), 'crmQuotes', setCrmQuotes, (d) => sortByCreatedDesc(filterBranch(d as CrmQuote[])), 300);
+      syncListener((canViewManufacturing || canViewReports) && activatedGroups.has('manufacturing'), 'productionRuns', setProductionRuns, (d) => sortByCreatedDesc(filterBranch(d as ProductionRun[])), 300, true, 'createdAt');
+      syncListener(canViewReports && activatedGroups.has('custom_reports'), 'customReports', setCustomReports, (d) => sortByCreatedDesc(d as CustomReportTemplate[]), 100);
+      syncListener(canViewIntegrations && activatedGroups.has('integrations'), 'webhookEndpoints', setWebhookEndpoints, (d) => d as WebhookEndpoint[], 100);
+      syncListener(canViewIntegrations && activatedGroups.has('integrations'), 'webhookDeliveries', setWebhookDeliveries, (d) => sortByCreatedDesc(d as WebhookDelivery[]), 300, true, 'createdAt');
     };
 
     const timer = secondaryReadyRef.current ? null : setTimeout(runSync, 220);
@@ -547,6 +690,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     canViewReports,
     canViewIntegrations,
     restaurantModuleEnabled,
+    activatedGroups,
   ]);
 
   const migratedOrgsRef = useRef<Set<string>>(new Set());
@@ -592,11 +736,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     loadingData,
   ]);
 
-  const contextValue = useMemo<DataContextValue>(
+  const coreValue = useMemo<CoreDataContextValue>(
     () => ({
       roles,
       users,
-      invitations,
       categories,
       unitsOfMeasure,
       products,
@@ -617,28 +760,12 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       refunds,
       cashSessions,
       expenses,
-      auditLogs,
       notifications,
       dailySummaries,
-      accountingAccounts,
-      journalEntries,
-      bankReconciliations,
-      employees,
-      leaveRequests,
-      payrollRuns,
-      fixedAssets,
-      storefrontConfigs,
-      storefrontOrders,
-      crmLeads,
-      crmQuotes,
       quotations,
       giftCards,
       promoCodes,
       manufacturingBoms,
-      productionRuns,
-      customReports,
-      webhookEndpoints,
-      webhookDeliveries,
       printers,
       orderTickets,
       printJobs,
@@ -647,7 +774,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     [
       roles,
       users,
-      invitations,
       categories,
       unitsOfMeasure,
       products,
@@ -668,9 +794,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       refunds,
       cashSessions,
       expenses,
-      auditLogs,
       notifications,
       dailySummaries,
+      quotations,
+      giftCards,
+      promoCodes,
+      manufacturingBoms,
+      printers,
+      orderTickets,
+      printJobs,
+      loadingData,
+    ]
+  );
+
+  const backOfficeValue = useMemo<BackOfficeDataContextValue>(
+    () => ({
+      invitations,
+      auditLogs,
       accountingAccounts,
       journalEntries,
       bankReconciliations,
@@ -682,30 +822,58 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       storefrontOrders,
       crmLeads,
       crmQuotes,
-      quotations,
-      giftCards,
-      promoCodes,
-      manufacturingBoms,
       productionRuns,
       customReports,
       webhookEndpoints,
       webhookDeliveries,
-      printers,
-      orderTickets,
-      printJobs,
-      loadingData,
+    }),
+    [
+      invitations,
+      auditLogs,
+      accountingAccounts,
+      journalEntries,
+      bankReconciliations,
+      employees,
+      leaveRequests,
+      payrollRuns,
+      fixedAssets,
+      storefrontConfigs,
+      storefrontOrders,
+      crmLeads,
+      crmQuotes,
+      productionRuns,
+      customReports,
+      webhookEndpoints,
+      webhookDeliveries,
     ]
   );
 
   return (
-    <DataContext.Provider value={contextValue}>
-      {children}
-    </DataContext.Provider>
+    <CoreDataContext.Provider value={coreValue}>
+      <BackOfficeDataContext.Provider value={backOfficeValue}>
+        {children}
+      </BackOfficeDataContext.Provider>
+    </CoreDataContext.Provider>
   );
 }
 
-export function useData() {
-  const ctx = useContext(DataContext);
-  if (!ctx) throw new Error('useData must be used within DataProvider');
+/** Hot operational POS / Catalog / Inventory / Sales data — immune to back-office updates. */
+export function useCoreData(): CoreDataContextValue {
+  const ctx = useContext(CoreDataContext);
+  if (!ctx) throw new Error('useCoreData must be used within DataProvider');
   return ctx;
+}
+
+/** Route-activated back-office collections (Accounting, HR, CRM, Audit, Storefront, etc.). */
+export function useBackOfficeData(): BackOfficeDataContextValue {
+  const ctx = useContext(BackOfficeDataContext);
+  if (!ctx) throw new Error('useBackOfficeData must be used within DataProvider');
+  return ctx;
+}
+
+/** Backwards-compatible combined hook merging core + back-office contexts. */
+export function useData(): DataContextValue {
+  const core = useCoreData();
+  const backOffice = useBackOfficeData();
+  return useMemo(() => ({ ...core, ...backOffice }), [core, backOffice]);
 }

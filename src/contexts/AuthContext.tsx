@@ -185,6 +185,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
+      const hasValidLocalTrust = Boolean(
+        storedTrust?.trustProof &&
+          typeof storedTrust.expiresAtMs === 'number' &&
+          storedTrust.expiresAtMs > Date.now()
+      );
+      if (hasValidLocalTrust && storedTrust) {
+        // Optimistically unlock workspace for repeat trusted-device logins;
+        // still confirm server-side in the background so revocations take effect.
+        setGoogleOtpRequired(false);
+        setGoogleOtpTrustedUntil(storedTrust.expiresAtMs);
+        setGoogleOtpChecking(false);
+      }
+
       const deviceId = getOrCreateTrustedDeviceId();
       const status = await checkGoogleOtpStatus(
         tokenResult.token,
@@ -300,44 +313,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUserProfile(null);
       try {
         const emailLower = (firebaseUser.email || '').toLowerCase();
-        if (emailLower && firebaseUser.emailVerified) {
-          let matchedInvitation: Invitation | null = null;
-          const invSnap = await getDocs(
-            query(
-              collection(db, 'invitations'),
-              where('email', '==', emailLower),
-              where('status', '==', 'pending')
-            )
-          ).catch((err) => {
-            console.warn('Invitation query failed:', err);
-            return null;
-          });
-          if (cancelled) return;
-          if (invSnap && !invSnap.empty) {
-            matchedInvitation = invSnap.docs[0].data() as Invitation;
-          } else {
-            const inviteParam = new URLSearchParams(window.location.search).get('invite')?.trim();
-            if (inviteParam) {
-              const directInvSnap = await getDoc(doc(db, 'invitations', inviteParam)).catch(() => null);
-              if (cancelled) return;
-              if (directInvSnap?.exists()) {
-                const invData = directInvSnap.data() as Invitation;
-                if (invData.status === 'pending' && invData.email.toLowerCase() === emailLower) {
-                  matchedInvitation = invData;
-                }
-              }
-            }
-          }
-          if (matchedInvitation) {
-            setPendingInvitation(matchedInvitation);
-            setHasExistingOrgOrMembership(false);
-            setNeedsOrgSetup(false);
-            setLoadingProfile(false);
-            return;
-          }
-        }
+        const canCheckInvite = Boolean(emailLower && firebaseUser.emailVerified);
+        const inviteParam = canCheckInvite
+          ? new URLSearchParams(window.location.search).get('invite')?.trim() || ''
+          : '';
 
-        const [ownedOrgsSnap, memberSnap] = await Promise.all([
+        const [invSnap, directInvSnap, ownedOrgsSnap, memberSnap] = await Promise.all([
+          canCheckInvite
+            ? getDocs(
+                query(
+                  collection(db, 'invitations'),
+                  where('email', '==', emailLower),
+                  where('status', '==', 'pending')
+                )
+              ).catch((err) => {
+                console.warn('Invitation query failed:', err);
+                return null;
+              })
+            : Promise.resolve(null),
+          inviteParam
+            ? getDoc(doc(db, 'invitations', inviteParam)).catch(() => null)
+            : Promise.resolve(null),
           getDocs(
             query(
               collection(db, 'organizations'),
@@ -354,6 +350,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           ).catch(() => null),
         ]);
         if (cancelled) return;
+
+        let matchedInvitation: Invitation | null = null;
+        if (invSnap && !invSnap.empty) {
+          matchedInvitation = invSnap.docs[0].data() as Invitation;
+        } else if (directInvSnap?.exists()) {
+          const invData = directInvSnap.data() as Invitation;
+          if (invData.status === 'pending' && invData.email.toLowerCase() === emailLower) {
+            matchedInvitation = invData;
+          }
+        }
+
+        if (matchedInvitation) {
+          setPendingInvitation(matchedInvitation);
+          setHasExistingOrgOrMembership(false);
+          setNeedsOrgSetup(false);
+          setLoadingProfile(false);
+          return;
+        }
 
         setHasExistingOrgOrMembership(
           Boolean(ownedOrgsSnap && !ownedOrgsSnap.empty) ||

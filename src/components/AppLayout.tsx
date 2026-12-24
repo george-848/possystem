@@ -30,7 +30,7 @@ import { SidebarNav } from './SidebarNav';
 import { WorkspaceBackdrop } from './WorkspaceBackdrop';
 import { prefetchRouteModule } from '../lib/routePrefetch';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
@@ -87,7 +87,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     users,
     cashSessions,
     loadingData,
-  } = useData();
+  } = useCoreData();
   const {
     entitlements,
     entitlementsLoading,
