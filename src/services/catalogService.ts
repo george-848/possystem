@@ -22,11 +22,13 @@ import {
   roundStockQty,
 } from '../lib/inventoryEngineMath';
 import type {
+  BranchInventory,
   BundleComponent,
   BundleDeductionMode,
   Category,
   InventoryLocation,
   ItemClassification,
+  LocationInventory,
   ManufacturingBom,
   Product,
   ProductUnitConfig,
@@ -762,13 +764,37 @@ export async function updateProduct(
   }
 }
 
+export interface DuplicateProductResult {
+  productId: string;
+  copiedLocationIds: string[];
+  copiedLocationNames: string[];
+}
+
 export async function duplicateProduct(
   source: Product,
   organizationId: string
-): Promise<string> {
-  const existingSnap = await getDocs(
-    query(collection(db, 'products'), where('organizationId', '==', organizationId))
-  );
+): Promise<DuplicateProductResult> {
+  const [existingSnap, sourceLocInvSnap, sourceBranchInvSnap, orgLocationsSnap] = await Promise.all([
+    getDocs(query(collection(db, 'products'), where('organizationId', '==', organizationId))),
+    getDocs(
+      query(
+        collection(db, 'locationInventory'),
+        where('organizationId', '==', organizationId),
+        where('productId', '==', source.productId)
+      )
+    ),
+    getDocs(
+      query(
+        collection(db, 'branchInventory'),
+        where('organizationId', '==', organizationId),
+        where('productId', '==', source.productId)
+      )
+    ),
+    getDocs(
+      query(collection(db, 'inventoryLocations'), where('organizationId', '==', organizationId))
+    ),
+  ]);
+
   const existingNameKeys = new Set(
     existingSnap.docs
       .map((d) => (typeof d.data().name === 'string' ? normalizeProductNameKey(d.data().name) : ''))
@@ -782,10 +808,112 @@ export async function duplicateProduct(
     counter += 1;
   }
   const randomSuffix = Math.random().toString(36).slice(2, 6).toUpperCase();
-  return createProduct(organizationId, {
+  const newSku = `${source.sku.trim().toUpperCase()}-COPY-${randomSuffix}`;
+
+  const locationsById = new Map<string, InventoryLocation>();
+  const locationsByBranch = new Map<string, InventoryLocation[]>();
+  for (const locDoc of orgLocationsSnap.docs) {
+    const loc = locDoc.data() as InventoryLocation;
+    if (!loc.locationId) continue;
+    locationsById.set(loc.locationId, loc);
+    const branchList = locationsByBranch.get(loc.branchId);
+    if (branchList) {
+      branchList.push(loc);
+    } else {
+      locationsByBranch.set(loc.branchId, [loc]);
+    }
+  }
+
+  const allowedBranchSet =
+    source.availableBranchIds && source.availableBranchIds.length > 0
+      ? new Set(source.availableBranchIds)
+      : null;
+
+  const sourceBranchInvByBranch = new Map<string, BranchInventory>();
+  for (const biDoc of sourceBranchInvSnap.docs) {
+    const bi = biDoc.data() as BranchInventory;
+    if (!bi.branchId) continue;
+    if (allowedBranchSet && !allowedBranchSet.has(bi.branchId)) continue;
+    sourceBranchInvByBranch.set(bi.branchId, bi);
+  }
+
+  const safeNonNegInt = (value: unknown, fallback: number): number => {
+    const num = Number(value);
+    const fb = Number.isFinite(fallback) ? fallback : 0;
+    return Math.max(0, Math.round(Number.isFinite(num) ? num : fb));
+  };
+  const safeNonNegStock = (value: unknown, fallback: number): number => {
+    const num = Number(value);
+    const fb = Number.isFinite(fallback) ? fallback : 0;
+    return Math.max(0, roundStockQty(Number.isFinite(num) ? num : fb));
+  };
+
+  interface CopiedLocationEntry {
+    locationId: string;
+    locationName: string;
+    branchId: string;
+    isDefault: boolean;
+    reorderLevel: number;
+    costPriceMinor: number;
+    sellingPriceMinor: number;
+    binLabel?: string;
+  }
+
+  const copiedLocMap = new Map<string, CopiedLocationEntry>();
+  for (const liDoc of sourceLocInvSnap.docs) {
+    const li = liDoc.data() as LocationInventory;
+    if (li.status === 'archived') continue;
+    if (!li.locationId || !li.branchId) continue;
+    if (allowedBranchSet && !allowedBranchSet.has(li.branchId)) continue;
+    const loc = locationsById.get(li.locationId);
+    if (!loc) continue;
+    copiedLocMap.set(li.locationId, {
+      locationId: loc.locationId,
+      locationName: loc.name || loc.locationId,
+      branchId: loc.branchId,
+      isDefault: Boolean(loc.isDefault),
+      reorderLevel: safeNonNegStock(li.reorderLevel, source.minimumStock),
+      costPriceMinor: safeNonNegInt(li.costPriceMinor, source.costPriceMinor),
+      sellingPriceMinor: safeNonNegInt(li.sellingPriceMinor, source.sellingPriceMinor),
+      binLabel: li.binLabel?.trim() || undefined,
+    });
+  }
+
+  // Fallback for legacy products that only have branchInventory without locationInventory rows.
+  if (copiedLocMap.size === 0 && sourceBranchInvByBranch.size > 0) {
+    for (const [branchId, bi] of sourceBranchInvByBranch.entries()) {
+      const branchLocs = (locationsByBranch.get(branchId) || []).filter(
+        (l) => l.status === 'active'
+      );
+      const defaultLoc =
+        branchLocs.find((l) => l.isDefault) ||
+        branchLocs[0] ||
+        locationsById.get(getDefaultLocationId(branchId));
+      if (!defaultLoc) continue;
+      copiedLocMap.set(defaultLoc.locationId, {
+        locationId: defaultLoc.locationId,
+        locationName: defaultLoc.name || defaultLoc.locationId,
+        branchId: defaultLoc.branchId,
+        isDefault: Boolean(defaultLoc.isDefault),
+        reorderLevel: safeNonNegStock(bi.reorderLevel, source.minimumStock),
+        costPriceMinor: safeNonNegInt(bi.costPriceMinor, source.costPriceMinor),
+        sellingPriceMinor: safeNonNegInt(bi.sellingPriceMinor, source.sellingPriceMinor),
+      });
+    }
+  }
+
+  const copiedLocations = Array.from(copiedLocMap.values()).sort((a, b) => {
+    if (a.branchId !== b.branchId) return a.branchId.localeCompare(b.branchId);
+    if (a.isDefault !== b.isDefault) return a.isDefault ? -1 : 1;
+    return a.locationName.localeCompare(b.locationName);
+  });
+
+  // Intentionally omit initialBranchId so createProduct does not write an opening_stock movement
+  // or attach the copy to an unintended default location.
+  const newProductId = await createProduct(organizationId, {
     categoryId: source.categoryId,
     name: candidateName,
-    sku: `${source.sku}-COPY-${randomSuffix}`,
+    sku: newSku,
     description: source.description,
     brand: source.brand,
     itemType: source.itemType,
@@ -816,6 +944,103 @@ export async function duplicateProduct(
     minimumStock: source.minimumStock,
     availableBranchIds: source.availableBranchIds,
   });
+
+  if (copiedLocations.length > 0 || sourceBranchInvByBranch.size > 0) {
+    const primaryLocationByBranch = new Map<string, CopiedLocationEntry>();
+    for (const loc of copiedLocations) {
+      if (!primaryLocationByBranch.has(loc.branchId)) {
+        primaryLocationByBranch.set(loc.branchId, loc);
+      }
+    }
+
+    const branchIdsToWrite = new Set<string>([
+      ...primaryLocationByBranch.keys(),
+      ...sourceBranchInvByBranch.keys(),
+    ]);
+
+    const ops: Array<(batch: ReturnType<typeof writeBatch>) => void> = [];
+
+    for (const branchId of branchIdsToWrite) {
+      const sourceBi = sourceBranchInvByBranch.get(branchId);
+      const primaryLoc = primaryLocationByBranch.get(branchId);
+      const inventoryId = `${branchId}_${newProductId}`;
+      const rawStorage = primaryLoc?.locationName || sourceBi?.storageLocation?.trim();
+      const storageLocation = rawStorage ? rawStorage.slice(0, 80) : undefined;
+      ops.push((batch) => {
+        batch.set(
+          doc(db, 'branchInventory', inventoryId),
+          cleanOptional({
+            inventoryId,
+            organizationId,
+            branchId,
+            productId: newProductId,
+            quantityAvailable: 0,
+            reorderLevel: safeNonNegStock(
+              sourceBi?.reorderLevel ?? primaryLoc?.reorderLevel,
+              source.minimumStock
+            ),
+            costPriceMinor: safeNonNegInt(
+              sourceBi?.costPriceMinor ?? primaryLoc?.costPriceMinor,
+              source.costPriceMinor
+            ),
+            sellingPriceMinor: safeNonNegInt(
+              sourceBi?.sellingPriceMinor ?? primaryLoc?.sellingPriceMinor,
+              source.sellingPriceMinor
+            ),
+            storageLocation,
+            updatedAt: serverTimestamp(),
+          })
+        );
+      });
+    }
+
+    for (const loc of copiedLocations) {
+      const locInvId = getLocationInventoryDocId(loc.locationId, newProductId);
+      ops.push((batch) => {
+        batch.set(
+          doc(db, 'locationInventory', locInvId),
+          cleanOptional({
+            locationInventoryId: locInvId,
+            organizationId,
+            branchId: loc.branchId,
+            locationId: loc.locationId,
+            productId: newProductId,
+            sku: newSku,
+            quantityOnHand: 0,
+            reservedQuantity: 0,
+            availableQuantity: 0,
+            damagedQuantity: 0,
+            inTransitQuantity: 0,
+            expiredQuantity: 0,
+            reorderLevel: loc.reorderLevel,
+            costPriceMinor: loc.costPriceMinor,
+            sellingPriceMinor: loc.sellingPriceMinor,
+            binLabel: loc.binLabel,
+            status: 'active',
+            updatedAt: serverTimestamp(),
+          })
+        );
+      });
+    }
+
+    try {
+      for (let i = 0; i < ops.length; i += 400) {
+        const batch = writeBatch(db);
+        for (const apply of ops.slice(i, i + 400)) {
+          apply(batch);
+        }
+        await batch.commit();
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `locationInventory/${newProductId}`);
+    }
+  }
+
+  return {
+    productId: newProductId,
+    copiedLocationIds: copiedLocations.map((l) => l.locationId),
+    copiedLocationNames: copiedLocations.map((l) => l.locationName),
+  };
 }
 
 export async function safeArchiveProduct(params: {

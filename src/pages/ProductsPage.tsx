@@ -320,8 +320,12 @@ export function ProductsPage() {
   const handleDuplicate = async (p: Product) => {
     if (!organization) return;
     try {
-      await duplicateProduct(p, organization.organizationId);
-      notify('success', 'Item Duplicated', `Created copy of "${p.name}".`);
+      const result = await duplicateProduct(p, organization.organizationId);
+      const locationSuffix =
+        result.copiedLocationNames.length > 0
+          ? ` in ${result.copiedLocationNames.join(', ')}`
+          : '';
+      notify('success', 'Item Duplicated', `Created copy of "${p.name}"${locationSuffix}.`);
     } catch (err) {
       notify('error', 'Duplicate Failed', err instanceof Error ? err.message : 'Unable to duplicate item.');
     }
