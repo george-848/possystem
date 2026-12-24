@@ -9,17 +9,14 @@ import {
   Eye,
   EyeOff,
   Lock,
-  LogIn,
   Mail,
   MailCheck,
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
-  Store,
   User,
 } from 'lucide-react';
 import supermarketPosBackdrop from '../assets/images/supermarket_pos_warehouse_1796215878412.jpg';
-import { AuthWorkspaceBackdrop } from '../components/AuthWorkspaceBackdrop';
 import { CORP_EASE } from '../components/AnalyticsPrimitives';
 import { OtpCodeInput } from '../components/OtpCodeInput';
 import { useAuth } from '../contexts/AuthContext';
@@ -349,8 +346,8 @@ export function LoginPage() {
               ? 'Workspace Registration Check'
               : 'No Registered Business Found'
     : authMode === 'signup'
-      ? 'Register Business'
-      : 'Sign In';
+      ? 'Create your store'
+      : 'Welcome back';
 
   const panelSubtitle = firebaseUser
     ? googleOtpRequired
@@ -363,135 +360,111 @@ export function LoginPage() {
             ? 'Your account is ready. Continue to configure your business workspace.'
             : 'We checked our registry for this account and found no active store profile.'
     : authMode === 'signup'
-      ? 'Create a new business owner account and launch your workspace with a 14-day trial.'
-      : 'Sign in to access your POS registers, inventory, and branch reports.';
+      ? 'Set up your business owner account with a 14-day free trial.'
+      : '';
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="relative min-h-screen bg-[#0A1526] flex items-center justify-center p-3 sm:p-6 lg:p-8 overflow-x-hidden overflow-y-auto">
-        <AuthWorkspaceBackdrop mode={submitting || Boolean(firebaseUser && loadingProfile) ? 'preparing' : 'ambient'} />
-
-        {/* Balanced Two-Column Enterprise Auth Frame */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22, ease: CORP_EASE }}
-          className="relative z-10 w-full max-w-[960px] grid grid-cols-1 lg:grid-cols-12 items-stretch rounded-2xl overflow-hidden bg-white dark:bg-[#111C2E] border border-[#1E3352]/80 shadow-2xl"
-        >
-          {/* Left Navy Retail Showcase (Desktop) */}
-          <div className="relative hidden lg:flex lg:col-span-6 xl:col-span-7 flex-col justify-between p-9 bg-[#14243A] text-white overflow-hidden">
-            {!backdropFailed ? (
-              <img
-                src={supermarketPosBackdrop}
-                alt="Supermarket point-of-sale checkout counters, retail shelves, and wholesale warehouse aisles"
-                referrerPolicy="no-referrer"
-                onError={() => setBackdropFailed(true)}
-                className="absolute inset-0 w-full h-full object-cover object-center opacity-70"
-              />
-            ) : (
-              <svg
-                className="pointer-events-none absolute inset-0 w-full h-full opacity-15 text-blue-200"
-                aria-hidden="true"
-              >
-                <defs>
-                  <pattern id="login-fallback-grid" width="36" height="36" patternUnits="userSpaceOnUse">
-                    <path d="M 36 0 L 0 0 0 36" fill="none" stroke="currentColor" strokeWidth="0.75" />
-                  </pattern>
-                </defs>
-                <rect width="100%" height="100%" fill="url(#login-fallback-grid)" />
-              </svg>
-            )}
-
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-b from-[#14243A]/68 via-[#14243A]/32 to-[#14243A]/88"
+      <div className="min-h-screen w-full grid grid-cols-1 lg:grid-cols-2 bg-white dark:bg-[#0B1320]">
+        {/* Left Full-Bleed Editorial Retail Panel (Desktop) */}
+        <div className="relative hidden lg:flex flex-col justify-between p-12 xl:p-14 bg-[#0D1624] text-white overflow-hidden">
+          {!backdropFailed ? (
+            <img
+              src={supermarketPosBackdrop}
+              alt="Modern supermarket point-of-sale checkout counters and organized retail shelves"
+              referrerPolicy="no-referrer"
+              onError={() => setBackdropFailed(true)}
+              className="absolute inset-0 w-full h-full object-cover object-center opacity-75"
             />
+          ) : (
+            <svg
+              className="pointer-events-none absolute inset-0 w-full h-full opacity-15 text-blue-200"
+              aria-hidden="true"
+            >
+              <defs>
+                <pattern id="login-fallback-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+                  <path d="M 40 0 L 0 0 0 40" fill="none" stroke="currentColor" strokeWidth="0.75" />
+                </pattern>
+              </defs>
+              <rect width="100%" height="100%" fill="url(#login-fallback-grid)" />
+            </svg>
+          )}
 
-            {/* Top Brand Lockup */}
-            <div className="relative z-10 flex items-center">
-              <div className="group inline-flex items-center gap-3 px-3.5 py-2 rounded-xl bg-[#1E3352]/85 border border-white/15">
-                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/30 flex items-center justify-center shrink-0">
-                  <Building2 className="w-4 h-4 enterprise-swing" />
-                </div>
-                <span className="text-sm font-bold tracking-wide text-white whitespace-nowrap">
-                  SkymaxPOS
-                </span>
-              </div>
+          {/* Deep Navy-Charcoal Editorial Scrim */}
+          <div
+            aria-hidden="true"
+            className="absolute inset-0 bg-gradient-to-b from-[#0A1320]/90 via-[#0E1A2C]/58 to-[#09121F]/94"
+          />
+
+          {/* Clean Unboxed Brand Wordmark */}
+          <div className="relative z-10 flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-white text-[#0D1624] flex items-center justify-center shrink-0">
+              <Building2 className="w-4 h-4" />
             </div>
-
-            {/* Bottom Editorial Narrative & Operational Pillars */}
-            <div className="relative z-10 space-y-5 pt-16">
-              <div className="space-y-3 max-w-lg">
-                <span className="inline-flex items-center px-3 py-1 rounded-md bg-[#1E3352] border border-white/15 text-[11px] font-semibold tracking-wide text-blue-200">
-                  Enterprise Multi-Branch Retail · Inventory &amp; Finance
-                </span>
-                <h2 className="text-3xl xl:text-[2.1rem] font-bold leading-[1.16] tracking-tight text-white">
-                  Precision retail control across every register and branch.
-                </h2>
-                <p className="text-sm text-slate-300 leading-relaxed max-w-md">
-                  Run high-speed checkout, reconcile cash shifts with shift expenses, track
-                  inter-branch stock transfers, and enforce supervisor approval limits from one
-                  unified ledger.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-3 gap-5 pt-5 border-t border-white/15">
-                <div>
-                  <p className="text-xs font-semibold text-white">Offline-Ready POS</p>
-                  <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-                    Barcode, wholesale tiers &amp; split tenders
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-white">Branch Stock Control</p>
-                  <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-                    Cycle counts, batches &amp; PO receiving
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs font-semibold text-white">Role Governance</p>
-                  <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-                    PIN overrides &amp; audit trail
-                  </p>
-                </div>
-              </div>
-            </div>
+            <span className="text-[17px] font-bold tracking-tight text-white whitespace-nowrap">
+              SkymaxPOS
+            </span>
           </div>
 
-          {/* Right Crisp Authentication Panel */}
-          <div className="relative lg:col-span-6 xl:col-span-5 min-w-0 bg-white dark:bg-[#111C2E] p-4 sm:p-7 flex flex-col justify-center overflow-hidden">
-            {(submitting || Boolean(firebaseUser && loadingProfile)) && (
-              <div
-                aria-hidden="true"
-                className="absolute top-0 inset-x-0 h-1 bg-[#E2E8F0] dark:bg-slate-800 overflow-hidden"
-              >
-                <div className="auth-progress-sweep h-full w-1/2 bg-gradient-to-r from-[#2563EB] via-[#0D9488] to-[#3B82F6]" />
-              </div>
-            )}
-            {/* Compact Brand Header for Mobile / Tablet */}
-            <div className="group flex lg:hidden items-center gap-3 pb-3 mb-4 border-b border-[#E2E8F0] dark:border-slate-800">
-              <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
-                <Building2 className="w-4 h-4 enterprise-swing" />
-              </div>
-              <div className="min-w-0">
-                <p className="text-sm font-bold text-[#172033] dark:text-white tracking-wide truncate">
-                  SkymaxPOS
-                </p>
-                <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate">
-                  Multi-Branch Retail &amp; Inventory
-                </p>
-              </div>
+          {/* Bottom Editorial Headline & Unboxed Capabilities */}
+          <div className="relative z-10 max-w-lg space-y-5">
+            <div className="space-y-3">
+              <h2 className="text-4xl xl:text-[2.65rem] font-bold leading-[1.12] tracking-tight text-white">
+                Precision retail control across every branch.
+              </h2>
+              <p className="text-[15px] text-slate-300/90 leading-relaxed max-w-md">
+                Fast checkout, shift reconciliation, stock transfers, and role-based oversight from one unified ledger.
+              </p>
             </div>
 
-            <div className="mb-4">
-              <h1 className="text-xl sm:text-2xl font-bold text-[#172033] dark:text-white tracking-tight">
+            <div className="pt-5 border-t border-white/15 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium tracking-wide text-slate-200/90">
+              <span>Offline POS</span>
+              <span aria-hidden="true" className="text-slate-400">·</span>
+              <span>Branch Inventory</span>
+              <span aria-hidden="true" className="text-slate-400">·</span>
+              <span>Role Controls</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Right Crisp Airy Sign-In Surface */}
+        <motion.div
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: CORP_EASE }}
+          className="relative flex flex-col justify-center min-h-screen px-6 py-10 sm:px-12 lg:px-14 bg-white dark:bg-[#0B1320] overflow-x-hidden"
+        >
+          {(submitting || Boolean(firebaseUser && loadingProfile)) && (
+            <div
+              aria-hidden="true"
+              className="absolute top-0 inset-x-0 h-1 bg-[#E2E8F0] dark:bg-slate-800 overflow-hidden"
+            >
+              <div className="auth-progress-sweep h-full w-1/2 bg-gradient-to-r from-[#2563EB] via-[#0D9488] to-[#3B82F6]" />
+            </div>
+          )}
+
+          <div className="w-full max-w-[390px] mx-auto">
+            {/* Compact Unboxed Brand Header for Mobile / Tablet */}
+            <div className="flex lg:hidden items-center gap-2.5 mb-8">
+              <div className="w-8 h-8 rounded-lg bg-[#0D1624] dark:bg-white text-white dark:text-[#0D1624] flex items-center justify-center shrink-0">
+                <Building2 className="w-4 h-4" />
+              </div>
+              <span className="text-[16px] font-bold text-[#0F172A] dark:text-white tracking-tight">
+                SkymaxPOS
+              </span>
+            </div>
+
+            <div className={panelSubtitle ? 'mb-6' : 'mb-5'}>
+              <h1 className="text-[28px] sm:text-[32px] font-bold text-[#0F172A] dark:text-white tracking-tight leading-tight">
                 {panelTitle}
               </h1>
-              <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 leading-relaxed">
-                {submitting
-                  ? 'Authenticating credentials and preparing your workspace...'
-                  : panelSubtitle}
-              </p>
+              {(submitting || panelSubtitle) && (
+                <p className="text-sm text-[#64748B] dark:text-slate-400 mt-1.5 leading-relaxed">
+                  {submitting
+                    ? 'Authenticating credentials and preparing your workspace...'
+                    : panelSubtitle}
+                </p>
+              )}
             </div>
 
             {/* Google Email OTP Verification Gate (Untrusted or >3 Days Old Device) */}
@@ -733,7 +706,7 @@ export function LoginPage() {
 
             {/* Unauthenticated Sign-In / Sign-Up View */}
             {!firebaseUser && (
-              <div className="space-y-3.5 min-w-0">
+              <div className="space-y-5 min-w-0">
                 {hasInviteLink && (
                   <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 flex items-start gap-2.5">
                     <MailCheck className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
@@ -750,53 +723,59 @@ export function LoginPage() {
                   </div>
                 )}
 
-                <div className="space-y-1.5">
-                  <div
-                    role="tablist"
-                    aria-label="Account access mode"
-                    className="flex items-center gap-1 p-1 bg-[#F1F5F9] dark:bg-[#0B1320] rounded-xl border border-[#CBD5E1] dark:border-slate-700"
+                {/* Minimal Underline Tabs */}
+                <div
+                  role="tablist"
+                  aria-label="Account access mode"
+                  className="flex items-center gap-6 border-b border-[#E2E8F0] dark:border-slate-800"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === 'signin'}
+                    onClick={() => selectAuthMode('signin')}
+                    className={`relative pb-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-t cursor-pointer ${
+                      authMode === 'signin'
+                        ? 'text-[#2563EB] dark:text-blue-400 font-semibold'
+                        : 'text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-slate-200'
+                    }`}
                   >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={authMode === 'signin'}
-                      onClick={() => selectAuthMode('signin')}
-                      className={`flex-auto inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] py-1.5 px-2.5 sm:px-3 rounded-lg text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] ${
-                        authMode === 'signin'
-                          ? 'bg-[#2563EB] text-white shadow-xs'
-                          : 'text-[#334155] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#16243A] hover:text-[#172033] dark:hover:text-white'
-                      }`}
-                    >
-                      <LogIn className="w-3.5 h-3.5 shrink-0" />
-                      <span>Sign In</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={authMode === 'signup'}
-                      onClick={() => selectAuthMode('signup')}
-                      className={`flex-auto inline-flex items-center justify-center gap-1.5 min-h-[38px] sm:min-h-[40px] py-1.5 px-2.5 sm:px-3 rounded-lg text-xs sm:text-[13px] font-semibold whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] ${
-                        authMode === 'signup'
-                          ? 'bg-[#0D9488] text-white shadow-xs'
-                          : 'text-[#334155] dark:text-slate-300 hover:bg-white/80 dark:hover:bg-[#16243A] hover:text-[#172033] dark:hover:text-white'
-                      }`}
-                    >
-                      <Store className="w-3.5 h-3.5 shrink-0" />
-                      <span>Register Business</span>
-                    </button>
-                  </div>
-                  <p className="text-[11px] font-medium text-[#475569] dark:text-slate-300 px-0.5 leading-snug">
-                    {authMode === 'signin'
-                      ? 'Existing owners, branch admins & staff · Use your registered account'
-                      : 'New business owner setup · Email verification · 14-day free trial'}
-                  </p>
+                    Sign In
+                    {authMode === 'signin' && (
+                      <motion.span
+                        layoutId="loginModeUnderline"
+                        transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                        className="absolute inset-x-0 -bottom-px h-[2px] bg-[#2563EB] dark:bg-blue-400 rounded-full"
+                      />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMode === 'signup'}
+                    onClick={() => selectAuthMode('signup')}
+                    className={`relative pb-2.5 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] rounded-t cursor-pointer ${
+                      authMode === 'signup'
+                        ? 'text-[#0D9488] dark:text-teal-400 font-semibold'
+                        : 'text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-slate-200'
+                    }`}
+                  >
+                    Register Business
+                    {authMode === 'signup' && (
+                      <motion.span
+                        layoutId="loginModeUnderline"
+                        transition={{ type: 'spring', stiffness: 480, damping: 36 }}
+                        className="absolute inset-x-0 -bottom-px h-[2px] bg-[#0D9488] dark:bg-teal-400 rounded-full"
+                      />
+                    )}
+                  </button>
                 </div>
 
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => void handleGoogleLogin()}
-                  className="w-full min-h-[40px] py-2 px-3.5 api-pill-btn text-[#172033] dark:text-slate-200 text-xs sm:text-sm font-semibold disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2.5 w-full min-h-[44px] py-2.5 px-4 rounded-lg border border-[#CBD5E1] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-[#16243A] text-[#0F172A] dark:text-slate-100 text-sm font-medium transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] cursor-pointer"
                 >
                   <svg
                     version="1.1"
@@ -835,14 +814,14 @@ export function LoginPage() {
                 </button>
 
                 <div className="relative flex items-center">
-                  <div className="flex-grow border-t border-[#E2E8F0] dark:border-slate-700/80" />
-                  <span className="shrink mx-3 text-[11px] font-medium text-[#64748B] dark:text-slate-400">
-                    {authMode === 'signup' ? 'Or register with email' : 'Or sign in with email'}
+                  <div className="flex-grow border-t border-[#E2E8F0] dark:border-slate-800" />
+                  <span className="shrink mx-3 text-xs text-[#64748B] dark:text-slate-500">
+                    or
                   </span>
-                  <div className="flex-grow border-t border-[#E2E8F0] dark:border-slate-700/80" />
+                  <div className="flex-grow border-t border-[#E2E8F0] dark:border-slate-800" />
                 </div>
 
-                <form onSubmit={(e) => void handleEmailAuth(e)} className="space-y-2.5">
+                <form onSubmit={(e) => void handleEmailAuth(e)} className="space-y-3.5">
                   {authMode === 'signup' && (
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
@@ -992,7 +971,7 @@ export function LoginPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className={`inline-flex items-center justify-center gap-2 w-full min-h-[40px] sm:min-h-[42px] py-2 px-4 rounded-lg text-white text-xs sm:text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 ${
+                    className={`inline-flex items-center justify-center gap-2 w-full min-h-[44px] py-2.5 px-4 rounded-lg text-white text-sm font-semibold shadow-xs transition-colors disabled:opacity-50 cursor-pointer ${
                       authMode === 'signup'
                         ? 'bg-[#0D9488] hover:bg-[#0F766E]'
                         : 'bg-[#2563EB] hover:bg-[#1D4ED8]'
@@ -1001,44 +980,21 @@ export function LoginPage() {
                     <span className="truncate">
                       {submitting
                         ? authMode === 'signup'
-                          ? 'Creating Business Account...'
+                          ? 'Creating Account...'
                           : 'Signing In...'
                         : authMode === 'signup'
-                          ? 'Register Business Account'
-                          : 'Sign In to Workspace'}
+                          ? 'Create Business Account'
+                          : 'Sign In'}
                     </span>
                     {!submitting && <ArrowRight className="w-4 h-4 shrink-0" />}
                   </button>
                 </form>
 
-                <div className="pt-2 border-t border-[#E2E8F0] dark:border-slate-800 space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="text-[#475569] dark:text-slate-300">
-                      {authMode === 'signin'
-                        ? 'Opening a new retail business?'
-                        : 'Already have a workspace or staff account?'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => selectAuthMode(authMode === 'signin' ? 'signup' : 'signin')}
-                      className={`ml-auto inline-flex items-center gap-1 font-semibold hover:underline whitespace-nowrap shrink-0 ${
-                        authMode === 'signin'
-                          ? 'text-[#0D9488] dark:text-teal-400'
-                          : 'text-[#2563EB] dark:text-blue-400'
-                      }`}
-                    >
-                      <span>
-                        {authMode === 'signin' ? 'Register Business' : 'Sign In Instead'}
-                      </span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  {authMode === 'signup' && (
-                    <p className="text-[11px] text-[#64748B] dark:text-slate-400 leading-relaxed">
-                      Verify your email with a 6-digit code after registration to configure your store branches.
-                    </p>
-                  )}
-                </div>
+                {authMode === 'signup' && (
+                  <p className="text-xs text-[#64748B] dark:text-slate-400 leading-relaxed text-center">
+                    You will verify your email with a 6-digit code before setting up branches.
+                  </p>
+                )}
               </div>
             )}
           </div>

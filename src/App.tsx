@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense } from 'react';
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { MotionConfig } from 'motion/react';
 import { ErrorBoundary } from './components/ErrorBoundary';
@@ -11,9 +11,10 @@ import { PageSkeleton } from './components/PageSkeleton';
 import { WorkspacePrepScreen } from './components/AuthWorkspaceBackdrop';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
+import { lazyWithRetry } from './lib/lazyWithRetry';
 
-const PublicShopPage = lazy(() => import('./pages/PublicShopPage'));
-const AuthenticatedAppShell = lazy(() => import('./AuthenticatedAppShell'));
+const PublicShopPage = lazyWithRetry(() => import('./pages/PublicShopPage'));
+const AuthenticatedAppShell = lazyWithRetry(() => import('./AuthenticatedAppShell'));
 
 export default function App() {
   return (

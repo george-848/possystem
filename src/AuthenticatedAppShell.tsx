@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
 import { AppLayout } from './components/AppLayout';
@@ -7,71 +7,72 @@ import { FeatureGate } from './components/FeatureGate';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { DataProvider } from './contexts/DataContext';
 import { EntitlementProvider, useEntitlements } from './contexts/EntitlementContext';
+import { lazyWithRetry } from './lib/lazyWithRetry';
 import { scheduleCoreRoutePrefetch } from './lib/routePrefetch';
 
 import { LoginPage } from './pages/LoginPage';
-const DashboardPage = lazy(() =>
+const DashboardPage = lazyWithRetry(() =>
   import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
 );
-const PosTerminalPage = lazy(() =>
+const PosTerminalPage = lazyWithRetry(() =>
   import('./pages/PosTerminalPage').then((m) => ({ default: m.PosTerminalPage }))
 );
-const ForgotPasswordPage = lazy(() =>
+const ForgotPasswordPage = lazyWithRetry(() =>
   import('./pages/ForgotPasswordPage').then((m) => ({ default: m.ForgotPasswordPage }))
 );
-const OrganizationSetupPage = lazy(() =>
+const OrganizationSetupPage = lazyWithRetry(() =>
   import('./pages/OrganizationSetupPage').then((m) => ({ default: m.OrganizationSetupPage }))
 );
-const CashRegisterPage = lazy(() =>
+const CashRegisterPage = lazyWithRetry(() =>
   import('./pages/CashRegisterPage').then((m) => ({ default: m.CashRegisterPage }))
 );
-const ProductsPage = lazy(() =>
+const ProductsPage = lazyWithRetry(() =>
   import('./pages/ProductsPage').then((m) => ({ default: m.ProductsPage }))
 );
-const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
-const InventoryPage = lazy(() =>
+const CategoriesPage = lazyWithRetry(() => import('./pages/CategoriesPage'));
+const InventoryPage = lazyWithRetry(() =>
   import('./pages/InventoryPage').then((m) => ({ default: m.InventoryPage }))
 );
-const LocationsPage = lazy(() => import('./pages/LocationsPage'));
-const SalesPage = lazy(() =>
+const LocationsPage = lazyWithRetry(() => import('./pages/LocationsPage'));
+const SalesPage = lazyWithRetry(() =>
   import('./pages/SalesPage').then((m) => ({ default: m.SalesPage }))
 );
-const RefundsPage = lazy(() =>
+const RefundsPage = lazyWithRetry(() =>
   import('./pages/RefundsPage').then((m) => ({ default: m.RefundsPage }))
 );
-const PurchasesPage = lazy(() => import('./pages/PurchasesPage'));
-const SuppliersPage = lazy(() => import('./pages/SuppliersPage'));
-const CustomersPage = lazy(() => import('./pages/CustomersPage'));
-const TransfersPage = lazy(() => import('./pages/TransfersPage'));
-const ExpensesPage = lazy(() => import('./pages/ExpensesPage'));
-const ReportsPage = lazy(() => import('./pages/ReportsPage'));
-const BranchesPage = lazy(() => import('./pages/BranchesPage'));
-const UsersPage = lazy(() => import('./pages/UsersPage'));
-const RolesPermissionsPage = lazy(() => import('./pages/RolesPermissionsPage'));
-const AuditLogsPage = lazy(() => import('./pages/AuditLogsPage'));
-const SettingsPage = lazy(() => import('./pages/SettingsPage'));
-const BillingPage = lazy(() => import('./pages/BillingPage'));
-const PlatformAdminPage = lazy(() => import('./pages/PlatformAdminPage'));
-const AccountingPage = lazy(() => import('./pages/AccountingPage'));
-const HrPayrollPage = lazy(() => import('./pages/HrPayrollPage'));
-const AssetsPage = lazy(() => import('./pages/AssetsPage'));
-const StorefrontPage = lazy(() => import('./pages/StorefrontPage'));
-const CrmPage = lazy(() => import('./pages/CrmPage'));
-const ManufacturingPage = lazy(() => import('./pages/ManufacturingPage'));
-const IntegrationsPage = lazy(() => import('./pages/IntegrationsPage'));
-const DocumentationPage = lazy(() =>
+const PurchasesPage = lazyWithRetry(() => import('./pages/PurchasesPage'));
+const SuppliersPage = lazyWithRetry(() => import('./pages/SuppliersPage'));
+const CustomersPage = lazyWithRetry(() => import('./pages/CustomersPage'));
+const TransfersPage = lazyWithRetry(() => import('./pages/TransfersPage'));
+const ExpensesPage = lazyWithRetry(() => import('./pages/ExpensesPage'));
+const ReportsPage = lazyWithRetry(() => import('./pages/ReportsPage'));
+const BranchesPage = lazyWithRetry(() => import('./pages/BranchesPage'));
+const UsersPage = lazyWithRetry(() => import('./pages/UsersPage'));
+const RolesPermissionsPage = lazyWithRetry(() => import('./pages/RolesPermissionsPage'));
+const AuditLogsPage = lazyWithRetry(() => import('./pages/AuditLogsPage'));
+const SettingsPage = lazyWithRetry(() => import('./pages/SettingsPage'));
+const BillingPage = lazyWithRetry(() => import('./pages/BillingPage'));
+const PlatformAdminPage = lazyWithRetry(() => import('./pages/PlatformAdminPage'));
+const AccountingPage = lazyWithRetry(() => import('./pages/AccountingPage'));
+const HrPayrollPage = lazyWithRetry(() => import('./pages/HrPayrollPage'));
+const AssetsPage = lazyWithRetry(() => import('./pages/AssetsPage'));
+const StorefrontPage = lazyWithRetry(() => import('./pages/StorefrontPage'));
+const CrmPage = lazyWithRetry(() => import('./pages/CrmPage'));
+const ManufacturingPage = lazyWithRetry(() => import('./pages/ManufacturingPage'));
+const IntegrationsPage = lazyWithRetry(() => import('./pages/IntegrationsPage'));
+const DocumentationPage = lazyWithRetry(() =>
   import('./pages/DocumentationPage').then((m) => ({ default: m.DocumentationPage }))
 );
-const QuotationsPage = lazy(() => import('./pages/QuotationsPage'));
-const GiftCardsPromosPage = lazy(() => import('./pages/GiftCardsPromosPage'));
-const CustomerDisplayPage = lazy(() => import('./pages/CustomerDisplayPage'));
-const KitchenDisplayPage = lazy(() => import('./pages/KitchenDisplayPage'));
-const CatalogExtensionsPage = lazy(() => import('./pages/CatalogExtensionsPage'));
-const CustomerPaymentsPage = lazy(() => import('./pages/CustomerPaymentsPage'));
-const BarcodeLabelsPage = lazy(() => import('./pages/BarcodeLabelsPage'));
-const AlertsCenterPage = lazy(() => import('./pages/AlertsCenterPage'));
-const BackupCenterPage = lazy(() => import('./pages/BackupCenterPage'));
-const RestaurantTablesPage = lazy(() => import('./pages/RestaurantTablesPage'));
+const QuotationsPage = lazyWithRetry(() => import('./pages/QuotationsPage'));
+const GiftCardsPromosPage = lazyWithRetry(() => import('./pages/GiftCardsPromosPage'));
+const CustomerDisplayPage = lazyWithRetry(() => import('./pages/CustomerDisplayPage'));
+const KitchenDisplayPage = lazyWithRetry(() => import('./pages/KitchenDisplayPage'));
+const CatalogExtensionsPage = lazyWithRetry(() => import('./pages/CatalogExtensionsPage'));
+const CustomerPaymentsPage = lazyWithRetry(() => import('./pages/CustomerPaymentsPage'));
+const BarcodeLabelsPage = lazyWithRetry(() => import('./pages/BarcodeLabelsPage'));
+const AlertsCenterPage = lazyWithRetry(() => import('./pages/AlertsCenterPage'));
+const BackupCenterPage = lazyWithRetry(() => import('./pages/BackupCenterPage'));
+const RestaurantTablesPage = lazyWithRetry(() => import('./pages/RestaurantTablesPage'));
 
 function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
   const { isPlatformAdmin } = useEntitlements();
