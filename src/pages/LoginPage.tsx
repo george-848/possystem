@@ -18,6 +18,7 @@ import {
   ShoppingCart,
   Store,
   User,
+  Wifi,
 } from 'lucide-react';
 import { CORP_EASE } from '../components/AnalyticsPrimitives';
 import { OtpCodeInput } from '../components/OtpCodeInput';
@@ -436,8 +437,8 @@ export function LoginPage() {
                 </span>
               </div>
 
-              <div className="space-y-2.5 max-w-lg">
-                <h2 className="text-[1.6rem] xl:text-[1.8rem] font-bold leading-[1.18] tracking-[-0.02em] text-white">
+              <div className="space-y-2.5 max-w-xl">
+                <h2 className="text-[1.75rem] xl:text-[1.95rem] font-bold leading-[1.18] tracking-[-0.02em] text-white">
                   One Business. Multiple Locations. Unified Management.
                 </h2>
                 <p className="text-[13.5px] leading-relaxed text-slate-400">
@@ -445,25 +446,30 @@ export function LoginPage() {
                 </p>
 
                 {/* Capability Strip directly below subtitle, above cards */}
-                <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[10.5px] font-semibold tracking-[0.11em] text-slate-300/90 uppercase">
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShoppingCart className="w-3.5 h-3.5 text-[#38BDF8]" />
+                <div className="pt-1 flex flex-nowrap items-center gap-x-1.5 xl:gap-x-2 text-[9px] xl:text-[10px] font-semibold tracking-[0.05em] xl:tracking-[0.07em] text-slate-300/90 uppercase whitespace-nowrap">
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <ShoppingCart className="w-3 h-3 text-[#38BDF8] shrink-0" />
                     Sales
                   </span>
-                  <span aria-hidden="true" className="text-slate-600">•</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Boxes className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                  <span aria-hidden="true" className="text-slate-600 shrink-0">•</span>
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <Boxes className="w-3 h-3 text-[#2DD4BF] shrink-0" />
                     Inventory
                   </span>
-                  <span aria-hidden="true" className="text-slate-600">•</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <Store className="w-3.5 h-3.5 text-[#60A5FA]" />
+                  <span aria-hidden="true" className="text-slate-600 shrink-0">•</span>
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <Store className="w-3 h-3 text-[#60A5FA] shrink-0" />
                     Branches
                   </span>
-                  <span aria-hidden="true" className="text-slate-600">•</span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <BarChart3 className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                  <span aria-hidden="true" className="text-slate-600 shrink-0">•</span>
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <BarChart3 className="w-3 h-3 text-[#2DD4BF] shrink-0" />
                     Reporting
+                  </span>
+                  <span aria-hidden="true" className="text-slate-600 shrink-0">•</span>
+                  <span className="inline-flex items-center gap-1 shrink-0">
+                    <Wifi className="w-3 h-3 text-[#38BDF8] shrink-0" />
+                    Online &amp; Offline
                   </span>
                 </div>
               </div>
