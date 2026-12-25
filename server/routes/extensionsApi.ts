@@ -18,7 +18,11 @@ import {
   WhatsAppDispatchSchema,
 } from '../validation/schemas.ts';
 import { z } from 'zod';
-import { escapeHtml, isEmailProviderConfigured, sendEmail } from '../lib/mailer.ts';
+import {
+  buildAlertDigestEmail,
+  isEmailProviderConfigured,
+  sendEmail,
+} from '../lib/mailer.ts';
 import type { StorefrontConfig } from '../../src/types/pos.ts';
 import { sanitizeWhatsAppPhone, buildWhatsAppUrl } from '../../src/lib/whatsapp.ts';
 
@@ -673,16 +677,16 @@ extensionsRouter.post(
       return;
     }
 
-    const htmlBody = `<div style="font-family:Arial,sans-serif;color:#172033;line-height:1.5;max-width:640px;margin:0 auto;padding:24px;border:1px solid #E2E8F0;border-radius:12px;">
-      <h2 style="margin:0 0 12px;color:#0F172A;">${escapeHtml(parsed.data.subject)}</h2>
-      <pre style="white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:#F8FAFC;padding:16px;border-radius:8px;border:1px solid #E2E8F0;margin:0;">${escapeHtml(parsed.data.bodyText)}</pre>
-    </div>`;
+    const emailContent = buildAlertDigestEmail({
+      subject: parsed.data.subject,
+      bodyText: parsed.data.bodyText,
+    });
 
     await sendEmail({
       to: parsed.data.recipients.join(','),
-      subject: parsed.data.subject,
-      text: parsed.data.bodyText,
-      html: htmlBody,
+      subject: emailContent.subject,
+      text: emailContent.text,
+      html: emailContent.html,
     });
 
     res.json({

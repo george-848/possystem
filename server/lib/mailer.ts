@@ -191,6 +191,24 @@ export async function sendEmail(input: EmailSendInput): Promise<EmailSendResult>
   }
 }
 
+export const SKYMAX_EMAIL_LOGO_URL = 'https://i.imgur.com/qp4tkqX.png';
+
+function buildEmailLogoHeaderHtml(brandLabel: string, labelColor: string): string {
+  const safeBrand = escapeHtml(brandLabel);
+  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0;">
+                <tr>
+                  <td valign="middle" style="padding-right:10px;">
+                    <img src="${SKYMAX_EMAIL_LOGO_URL}" alt="${safeBrand}" height="38" style="display:block;border:0;outline:none;text-decoration:none;height:38px;width:auto;max-width:110px;border-radius:8px;" />
+                  </td>
+                  <td valign="middle">
+                    <p style="margin:0;font-size:13px;font-weight:700;letter-spacing:0.06em;color:${labelColor};text-transform:uppercase;line-height:1.2;">
+                      ${safeBrand}
+                    </p>
+                  </td>
+                </tr>
+              </table>`;
+}
+
 function buildStyledSecurityEmailHtml(params: {
   brandLabel: string;
   title: string;
@@ -221,10 +239,8 @@ function buildStyledSecurityEmailHtml(params: {
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
           <tr>
             <td style="background-color:${params.headerBg};padding:20px 26px;">
-              <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:0.06em;color:#e0f2fe;text-transform:uppercase;">
-                ${escapeHtml(params.brandLabel)}
-              </p>
-              <h1 style="margin:6px 0 0;font-size:20px;font-weight:700;color:#ffffff;line-height:1.3;">
+              ${buildEmailLogoHeaderHtml(params.brandLabel, '#e0f2fe')}
+              <h1 style="margin:10px 0 0;font-size:20px;font-weight:700;color:#ffffff;line-height:1.3;">
                 ${escapeHtml(params.title)}
               </h1>
             </td>
@@ -366,3 +382,150 @@ export function buildPasswordResetOtpEmail(params: {
 
   return { subject, html, text };
 }
+
+export function buildStaffInvitationEmail(params: {
+  recipientEmail: string;
+  recipientName: string;
+  organizationName: string;
+  roleName: string;
+  branchSummary: string;
+  inviteUrl: string;
+}): { subject: string; html: string; text: string } {
+  const safeOrg = escapeHtml(params.organizationName);
+  const safeName = escapeHtml(params.recipientName);
+  const safeRole = escapeHtml(params.roleName);
+  const safeBranches = escapeHtml(params.branchSummary);
+  const safeRecipient = escapeHtml(params.recipientEmail);
+  const safeUrl = escapeHtml(params.inviteUrl);
+  const subject = `Staff Invitation: Join ${params.organizationName} on SkymaxPOS`;
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#eef2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eef2f7;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:540px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
+          <tr>
+            <td style="background-color:#0f172a;padding:20px 26px;">
+              ${buildEmailLogoHeaderHtml('SkymaxPOS', '#38bdf8')}
+              <h1 style="margin:10px 0 0;font-size:20px;font-weight:700;color:#ffffff;line-height:1.3;">
+                You're invited to ${safeOrg}
+              </h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 26px 20px;background-color:#ffffff;">
+              <p style="margin:0 0 12px;font-size:14px;color:#0f172a;font-weight:600;">Hello ${safeName},</p>
+              <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">
+                An administrator has invited you to join <strong>${safeOrg}</strong> on SkymaxPOS.
+              </p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">
+                <tr>
+                  <td style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;">
+                    <p style="margin:0 0 6px;font-size:13px;color:#0f172a;line-height:1.5;">
+                      <strong>Role:</strong> ${safeRole}
+                    </p>
+                    <p style="margin:0;font-size:13px;color:#0f172a;line-height:1.5;">
+                      <strong>Branch Access:</strong> ${safeBranches}
+                    </p>
+                  </td>
+                </tr>
+              </table>
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px;">
+                <tr>
+                  <td align="center" style="border-radius:8px;background-color:#059669;">
+                    <a href="${safeUrl}" style="background-color:#059669;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;display:inline-block;">
+                      Accept Staff Invitation
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0;font-size:13px;line-height:1.55;color:#475569;">
+                Sign in using your verified email address (<strong>${safeRecipient}</strong>) to activate your account.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 26px;">
+              <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">
+                This invitation was sent to ${safeRecipient} via SkymaxPOS. If you were not expecting it, you can safely ignore this email.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  const text = [
+    `You're invited to ${params.organizationName} on SkymaxPOS`,
+    '',
+    `Hello ${params.recipientName},`,
+    `An administrator has invited you to join ${params.organizationName} on SkymaxPOS.`,
+    `Role: ${params.roleName}`,
+    `Branch Access: ${params.branchSummary}`,
+    `Accept Staff Invitation: ${params.inviteUrl}`,
+    '',
+    `Sign in using your verified email address (${params.recipientEmail}) to activate your account.`,
+  ].join('\n');
+
+  return { subject, html, text };
+}
+
+export function buildAlertDigestEmail(params: {
+  subject: string;
+  bodyText: string;
+}): { subject: string; html: string; text: string } {
+  const safeSubject = escapeHtml(params.subject);
+  const safeBody = escapeHtml(params.bodyText);
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>${safeSubject}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#eef2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eef2f7;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:620px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
+          <tr>
+            <td style="background-color:#0f172a;padding:20px 26px;">
+              ${buildEmailLogoHeaderHtml('SkymaxPOS', '#38bdf8')}
+              <h1 style="margin:10px 0 0;font-size:18px;font-weight:700;color:#ffffff;line-height:1.3;">
+                ${safeSubject}
+              </h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:22px 26px;background-color:#ffffff;">
+              <pre style="white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;font-size:13px;line-height:1.55;background:#f8fafc;padding:16px;border-radius:8px;border:1px solid #e2e8f0;margin:0;color:#0f172a;">${safeBody}</pre>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 26px;">
+              <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">
+                Automated daily digest sent by SkymaxPOS.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+
+  return { subject: params.subject, html, text: params.bodyText };
+}
+

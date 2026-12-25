@@ -409,8 +409,8 @@ export function LoginPage() {
           <div className="hidden lg:flex lg:col-span-6 flex-col justify-center gap-7 pr-3">
             <div className="space-y-5">
               {/* SkymaxPOS Logo + Wordmark */}
-              <div className="flex items-center gap-3">
-                <SkymaxLogo className="h-12 w-auto max-w-[128px]" roundedClassName="rounded-xl" />
+              <div className="flex items-center gap-3.5">
+                <SkymaxLogo className="h-16 w-auto max-w-[176px]" roundedClassName="rounded-xl" />
                 <span className="text-[19px] font-bold tracking-tight text-white whitespace-nowrap">
                   Skymax<span className="text-[#38BDF8]">POS</span>
                 </span>

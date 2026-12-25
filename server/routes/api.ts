@@ -24,7 +24,11 @@ import {
   InvitationEmailSchema,
   TerminalHeartbeatSchema,
 } from '../validation/schemas.ts';
-import { escapeHtml, isEmailProviderConfigured, sendEmail } from '../lib/mailer.ts';
+import {
+  buildStaffInvitationEmail,
+  isEmailProviderConfigured,
+  sendEmail,
+} from '../lib/mailer.ts';
 import { billingRouter } from './billingApi.ts';
 import { extensionsRouter } from './extensionsApi.ts';
 import { otpRouter } from './otpApi.ts';
@@ -714,34 +718,20 @@ apiRouter.post(
 
     try {
       const safeUrl = parsedUrl.toString();
-      const html = `
-        <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;">
-          <h2 style="margin:0 0 12px;">You're invited to ${escapeHtml(organizationName)}</h2>
-          <p>Hello ${escapeHtml(recipientName)},</p>
-          <p>An administrator has invited you to join <strong>${escapeHtml(organizationName)}</strong> on Multi-Branch POS System.</p>
-          <p><strong>Role:</strong> ${escapeHtml(roleName)}<br/><strong>Branch Access:</strong> ${escapeHtml(branchSummary)}</p>
-          <p style="margin:24px 0;">
-            <a href="${escapeHtml(safeUrl)}" style="background:#059669;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
-              Accept Staff Invitation
-            </a>
-          </p>
-          <p style="font-size:13px;color:#475569;">Sign in using your verified email address (<strong>${escapeHtml(recipientEmail)}</strong>) to activate your account.</p>
-        </div>
-      `;
-      const text = [
-        `You're invited to ${organizationName}`,
-        '',
-        `Hello ${recipientName},`,
-        `Role: ${roleName}`,
-        `Branch Access: ${branchSummary}`,
-        `Accept Staff Invitation: ${safeUrl}`,
-      ].join('\n');
+      const emailContent = buildStaffInvitationEmail({
+        recipientEmail,
+        recipientName,
+        organizationName,
+        roleName,
+        branchSummary,
+        inviteUrl: safeUrl,
+      });
 
       const delivery = await sendEmail({
         to: recipientEmail,
-        subject: `Staff Invitation: Join ${organizationName} on Multi-Branch POS System`,
-        html,
-        text,
+        subject: emailContent.subject,
+        html: emailContent.html,
+        text: emailContent.text,
         fromName: organizationName,
       });
 

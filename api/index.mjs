@@ -168,6 +168,22 @@ async function sendEmail(input) {
     };
   }
 }
+var SKYMAX_EMAIL_LOGO_URL = "https://i.imgur.com/qp4tkqX.png";
+function buildEmailLogoHeaderHtml(brandLabel, labelColor) {
+  const safeBrand = escapeHtml(brandLabel);
+  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0;">
+                <tr>
+                  <td valign="middle" style="padding-right:10px;">
+                    <img src="${SKYMAX_EMAIL_LOGO_URL}" alt="${safeBrand}" height="38" style="display:block;border:0;outline:none;text-decoration:none;height:38px;width:auto;max-width:110px;border-radius:8px;" />
+                  </td>
+                  <td valign="middle">
+                    <p style="margin:0;font-size:13px;font-weight:700;letter-spacing:0.06em;color:${labelColor};text-transform:uppercase;line-height:1.2;">
+                      ${safeBrand}
+                    </p>
+                  </td>
+                </tr>
+              </table>`;
+}
 function buildStyledSecurityEmailHtml(params) {
   const safeCode = escapeHtml(params.code);
   const safeRecipient = escapeHtml(params.recipientEmail);
@@ -185,10 +201,8 @@ function buildStyledSecurityEmailHtml(params) {
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
           <tr>
             <td style="background-color:${params.headerBg};padding:20px 26px;">
-              <p style="margin:0;font-size:12px;font-weight:700;letter-spacing:0.06em;color:#e0f2fe;text-transform:uppercase;">
-                ${escapeHtml(params.brandLabel)}
-              </p>
-              <h1 style="margin:6px 0 0;font-size:20px;font-weight:700;color:#ffffff;line-height:1.3;">
+              ${buildEmailLogoHeaderHtml(params.brandLabel, "#e0f2fe")}
+              <h1 style="margin:10px 0 0;font-size:20px;font-weight:700;color:#ffffff;line-height:1.3;">
                 ${escapeHtml(params.title)}
               </h1>
             </td>
@@ -299,6 +313,92 @@ function buildPasswordResetOtpEmail(params) {
     "If you did not request a password reset, you can safely ignore this email and your current password will remain unchanged.",
     "",
     "If you need help, you can reply directly to this message."
+  ].join("\n");
+  return { subject, html, text };
+}
+function buildStaffInvitationEmail(params) {
+  const safeOrg = escapeHtml(params.organizationName);
+  const safeName = escapeHtml(params.recipientName);
+  const safeRole = escapeHtml(params.roleName);
+  const safeBranches = escapeHtml(params.branchSummary);
+  const safeRecipient = escapeHtml(params.recipientEmail);
+  const safeUrl = escapeHtml(params.inviteUrl);
+  const subject = `Staff Invitation: Join ${params.organizationName} on SkymaxPOS`;
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#eef2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eef2f7;padding:24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:540px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
+          <tr>
+            <td style="background-color:#0f172a;padding:20px 26px;">
+              ${buildEmailLogoHeaderHtml("SkymaxPOS", "#38bdf8")}
+              <h1 style="margin:10px 0 0;font-size:20px;font-weight:700;color:#ffffff;line-height:1.3;">
+                You're invited to ${safeOrg}
+              </h1>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:24px 26px 20px;background-color:#ffffff;">
+              <p style="margin:0 0 12px;font-size:14px;color:#0f172a;font-weight:600;">Hello ${safeName},</p>
+              <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">
+                An administrator has invited you to join <strong>${safeOrg}</strong> on SkymaxPOS.
+              </p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">
+                <tr>
+                  <td style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;">
+                    <p style="margin:0 0 6px;font-size:13px;color:#0f172a;line-height:1.5;">
+                      <strong>Role:</strong> ${safeRole}
+                    </p>
+                    <p style="margin:0;font-size:13px;color:#0f172a;line-height:1.5;">
+                      <strong>Branch Access:</strong> ${safeBranches}
+                    </p>
+                  </td>
+                </tr>
+              </table>
+              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px;">
+                <tr>
+                  <td align="center" style="border-radius:8px;background-color:#059669;">
+                    <a href="${safeUrl}" style="background-color:#059669;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;display:inline-block;">
+                      Accept Staff Invitation
+                    </a>
+                  </td>
+                </tr>
+              </table>
+              <p style="margin:0;font-size:13px;line-height:1.55;color:#475569;">
+                Sign in using your verified email address (<strong>${safeRecipient}</strong>) to activate your account.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 26px;">
+              <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">
+                This invitation was sent to ${safeRecipient} via SkymaxPOS. If you were not expecting it, you can safely ignore this email.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+  const text = [
+    `You're invited to ${params.organizationName} on SkymaxPOS`,
+    "",
+    `Hello ${params.recipientName},`,
+    `An administrator has invited you to join ${params.organizationName} on SkymaxPOS.`,
+    `Role: ${params.roleName}`,
+    `Branch Access: ${params.branchSummary}`,
+    `Accept Staff Invitation: ${params.inviteUrl}`,
+    "",
+    `Sign in using your verified email address (${params.recipientEmail}) to activate your account.`
   ].join("\n");
   return { subject, html, text };
 }
@@ -1256,7 +1356,9 @@ var AdminDatabaseCleanSchema = z.object({
 var WhatsAppDispatchSchema = z.object({
   organizationId: z.string().min(2).max(128).regex(ID_REGEX),
   recipientPhone: z.string().trim().min(7).max(30),
-  message: z.string().trim().min(1).max(3e3)
+  message: z.string().trim().min(1).max(3e3),
+  sendMode: z.enum(["wa_me", "cloud_api"]).optional(),
+  phoneNumberId: z.string().trim().regex(/^\d{6,32}$/, "Phone Number ID must contain digits only.").optional()
 });
 var WebhookTestSchema = z.object({
   organizationId: z.string().min(2).max(128).regex(ID_REGEX),
@@ -1968,33 +2070,19 @@ function createLightweightVercelApiApp() {
       }
       try {
         const safeUrl = parsedUrl.toString();
-        const html = `
-          <div style="font-family:sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;">
-            <h2 style="margin:0 0 12px;">You're invited to ${escapeHtml(organizationName)}</h2>
-            <p>Hello ${escapeHtml(recipientName)},</p>
-            <p>An administrator has invited you to join <strong>${escapeHtml(organizationName)}</strong> on Multi-Branch POS System.</p>
-            <p><strong>Role:</strong> ${escapeHtml(roleName)}<br/><strong>Branch Access:</strong> ${escapeHtml(branchSummary)}</p>
-            <p style="margin:24px 0;">
-              <a href="${escapeHtml(safeUrl)}" style="background:#059669;color:#ffffff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
-                Accept Staff Invitation
-              </a>
-            </p>
-            <p style="font-size:13px;color:#475569;">Sign in using your verified email address (<strong>${escapeHtml(recipientEmail)}</strong>) to activate your account.</p>
-          </div>
-        `;
-        const text = [
-          `You're invited to ${organizationName}`,
-          "",
-          `Hello ${recipientName},`,
-          `Role: ${roleName}`,
-          `Branch Access: ${branchSummary}`,
-          `Accept Staff Invitation: ${safeUrl}`
-        ].join("\n");
+        const emailContent = buildStaffInvitationEmail({
+          recipientEmail,
+          recipientName,
+          organizationName,
+          roleName,
+          branchSummary,
+          inviteUrl: safeUrl
+        });
         const delivery = await sendEmail({
           to: recipientEmail,
-          subject: `Staff Invitation: Join ${organizationName} on Multi-Branch POS System`,
-          html,
-          text,
+          subject: emailContent.subject,
+          html: emailContent.html,
+          text: emailContent.text,
           fromName: organizationName
         });
         res.json({
@@ -2013,12 +2101,45 @@ function createLightweightVercelApiApp() {
     }
   );
   api.get("/system/architecture", requireFirebaseAuth, (req, res) => {
+    const allowedEmails = (process.env.PLATFORM_ADMIN_EMAILS || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean);
+    const callerEmail = (req.authUser?.email || "").trim().toLowerCase();
+    if (!callerEmail || !req.authUser?.emailVerified || !allowedEmails.includes(callerEmail)) {
+      res.status(403).json({
+        error: "Platform Super Admin access required.",
+        requestId: req.requestId
+      });
+      return;
+    }
+    const emailConfigured = isEmailProviderConfigured();
+    const paystackConfigured = Boolean(process.env.PAYSTACK_SECRET_KEY?.trim());
+    const whatsappCloudConfigured = Boolean(
+      process.env.WHATSAPP_ACCESS_TOKEN?.trim() && process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()
+    );
+    const webhookSigningConfigured = Boolean(process.env.WEBHOOK_SIGNING_SECRET?.trim());
+    const dedicatedMode = process.env.DEPLOYMENT_MODE?.trim().toLowerCase() === "dedicated";
     res.json({
       requestId: req.requestId,
       architecture: {
         database: "Managed Cloud Database (Multi-Tenant Isolation + Security Rules)",
         authentication: "Managed Identity Authentication (Verified tokens + RBAC Middleware)",
-        monetaryModel: "Integer minor currency units (GHS / GH\u20B5 pesewas)"
+        monetaryModel: "Integer minor currency units (GHS / GH\u20B5 pesewas)",
+        stages: [
+          { stage: 1, name: "Multi-Tenant Schema, Firestore Security Rules & Entitlement Engine", status: "completed" },
+          { stage: 2, name: "Backend Tenant Verification, Feature Enforcement & POS Terminals", status: "completed" },
+          { stage: 3, name: "Self-Service Tenant Onboarding & UI Entitlement Gating", status: "completed" },
+          { stage: 4, name: "Paystack & Ghanaian Mobile Money Subscription Billing", status: "completed" },
+          { stage: 5, name: "Platform Super Admin Dashboard & Dedicated Deployment Config", status: "completed" }
+        ],
+        services: [
+          { key: "database", name: "Cloud Firestore Multi-Tenant Database", active: true, detail: "Tenant isolation & security rules ready" },
+          { key: "auth", name: "Firebase Auth & RBAC Middleware", active: true, detail: "Verified identity tokens active" },
+          { key: "customer_display", name: "Live Customer Display Relay", active: true, detail: "Branch-locked realtime sync ready" },
+          { key: "email", name: "Email / SMTP & OTP Delivery", active: emailConfigured, detail: emailConfigured ? "SMTP / Resend configured" : "Optional \u2014 not configured on server" },
+          { key: "paystack", name: "Paystack & MoMo Billing", active: paystackConfigured, detail: paystackConfigured ? "Server secret key configured" : "Optional \u2014 not configured on server" },
+          { key: "whatsapp_cloud", name: "Meta WhatsApp Cloud API", active: whatsappCloudConfigured, detail: whatsappCloudConfigured ? "Global Cloud API keys configured" : "Optional \u2014 uses wa.me links unless configured" },
+          { key: "webhooks", name: "ERP Webhook HMAC Signing", active: webhookSigningConfigured, detail: webhookSigningConfigured ? "Signing secret configured" : "Optional \u2014 unsigned unless secret is set" },
+          { key: "dedicated", name: "Dedicated Single-Tenant Mode", active: dedicatedMode, detail: dedicatedMode ? "Running in dedicated tenant mode" : "Running in shared multi-tenant SaaS mode" }
+        ]
       }
     });
   });
