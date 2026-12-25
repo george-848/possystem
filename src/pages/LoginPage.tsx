@@ -436,42 +436,42 @@ export function LoginPage() {
                 </span>
               </div>
 
-              <div className="space-y-3 max-w-lg">
-                <h2 className="text-[2rem] xl:text-[2.25rem] font-bold leading-[1.12] tracking-[-0.025em] text-white">
+              <div className="space-y-2.5 max-w-lg">
+                <h2 className="text-[1.6rem] xl:text-[1.8rem] font-bold leading-[1.18] tracking-[-0.02em] text-white">
                   One Business. Multiple Locations. Unified Management.
                 </h2>
-                <p className="text-[14px] leading-relaxed text-slate-400">
-                  Manage sales, inventory, branch operations, stock transfers, and business performance through one intelligent, centralized platform.
+                <p className="text-[13.5px] leading-relaxed text-slate-400">
+                  Manage sales, inventory, branch operations, and business performance through one intelligent, centralized platform with offline capabilities, real-time synchronization, and seamless multi-branch connectivity.
                 </p>
+
+                {/* Capability Strip directly below subtitle, above cards */}
+                <div className="pt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[10.5px] font-semibold tracking-[0.11em] text-slate-300/90 uppercase">
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShoppingCart className="w-3.5 h-3.5 text-[#38BDF8]" />
+                    Sales
+                  </span>
+                  <span aria-hidden="true" className="text-slate-600">•</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Boxes className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                    Inventory
+                  </span>
+                  <span aria-hidden="true" className="text-slate-600">•</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <Store className="w-3.5 h-3.5 text-[#60A5FA]" />
+                    Branches
+                  </span>
+                  <span aria-hidden="true" className="text-slate-600">•</span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <BarChart3 className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                    Reporting
+                  </span>
+                </div>
               </div>
             </div>
 
             {/* Live Interactive Dashboard Chart Preview */}
             <div>
               <LoginTelemetryPreview />
-            </div>
-
-            {/* Bottom Capability Strip */}
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase">
-              <span className="inline-flex items-center gap-1.5">
-                <ShoppingCart className="w-3.5 h-3.5 text-[#38BDF8]" />
-                Sales
-              </span>
-              <span aria-hidden="true" className="text-slate-600">•</span>
-              <span className="inline-flex items-center gap-1.5">
-                <Boxes className="w-3.5 h-3.5 text-[#2DD4BF]" />
-                Inventory
-              </span>
-              <span aria-hidden="true" className="text-slate-600">•</span>
-              <span className="inline-flex items-center gap-1.5">
-                <Store className="w-3.5 h-3.5 text-[#60A5FA]" />
-                Branches
-              </span>
-              <span aria-hidden="true" className="text-slate-600">•</span>
-              <span className="inline-flex items-center gap-1.5">
-                <BarChart3 className="w-3.5 h-3.5 text-[#2DD4BF]" />
-                Reporting
-              </span>
             </div>
           </div>
 
