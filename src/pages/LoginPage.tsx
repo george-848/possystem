@@ -4,6 +4,8 @@ import { motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowRight,
+  BarChart3,
+  Boxes,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -13,6 +15,8 @@ import {
   RefreshCw,
   ShieldAlert,
   ShieldCheck,
+  ShoppingCart,
+  Store,
   User,
 } from 'lucide-react';
 import { CORP_EASE } from '../components/AnalyticsPrimitives';
@@ -432,12 +436,12 @@ export function LoginPage() {
                 </span>
               </div>
 
-              <div className="space-y-3 max-w-md">
-                <h2 className="text-[2.2rem] xl:text-[2.45rem] font-bold leading-[1.1] tracking-[-0.025em] text-white">
-                  Built for fast registers and real-time branches.
+              <div className="space-y-3 max-w-lg">
+                <h2 className="text-[2rem] xl:text-[2.25rem] font-bold leading-[1.12] tracking-[-0.025em] text-white">
+                  One Business. Multiple Locations. Unified Management.
                 </h2>
-                <p className="text-[14.5px] leading-relaxed text-slate-400">
-                  Multi-branch checkout, live stock transfers, shift reconciliation, and role-based oversight inside one unified command ledger.
+                <p className="text-[14px] leading-relaxed text-slate-400">
+                  Manage sales, inventory, branch operations, stock transfers, and business performance through one intelligent, centralized platform.
                 </p>
               </div>
             </div>
@@ -445,6 +449,29 @@ export function LoginPage() {
             {/* Live Interactive Dashboard Chart Preview */}
             <div>
               <LoginTelemetryPreview />
+            </div>
+
+            {/* Bottom Capability Strip */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] font-semibold tracking-[0.12em] text-slate-400 uppercase">
+              <span className="inline-flex items-center gap-1.5">
+                <ShoppingCart className="w-3.5 h-3.5 text-[#38BDF8]" />
+                Sales
+              </span>
+              <span aria-hidden="true" className="text-slate-600">•</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Boxes className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                Inventory
+              </span>
+              <span aria-hidden="true" className="text-slate-600">•</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Store className="w-3.5 h-3.5 text-[#60A5FA]" />
+                Branches
+              </span>
+              <span aria-hidden="true" className="text-slate-600">•</span>
+              <span className="inline-flex items-center gap-1.5">
+                <BarChart3 className="w-3.5 h-3.5 text-[#2DD4BF]" />
+                Reporting
+              </span>
             </div>
           </div>
 
