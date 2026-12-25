@@ -80,16 +80,16 @@ const BENTO_DATA: Record<
 };
 
 const SVG_W = 460;
-const SVG_H = 92;
+const SVG_H = 110;
 const PAD_X = 12;
-const PAD_TOP = 10;
-const PAD_BOTTOM = 20;
+const PAD_TOP = 12;
+const PAD_BOTTOM = 22;
 const PLOT_W = SVG_W - PAD_X * 2;
 const PLOT_H = SVG_H - PAD_TOP - PAD_BOTTOM;
 
-const DONUT_SIZE = 70;
-const DONUT_RADIUS = 26;
-const DONUT_STROKE = 7.5;
+const DONUT_SIZE = 78;
+const DONUT_RADIUS = 29;
+const DONUT_STROKE = 8;
 const DONUT_CIRC = 2 * Math.PI * DONUT_RADIUS;
 
 /**
@@ -149,12 +149,12 @@ export function LoginTelemetryPreview() {
   const activePayment = hoveredSlice !== null ? data.payments[hoveredSlice] : null;
 
   return (
-    <div className="w-full max-w-[476px] space-y-2.5">
-      {/* Top Hero Card: Compact Column Revenue Chart */}
-      <div className="rounded-2xl border border-white/[0.11] bg-[#0B1526]/92 shadow-xl shadow-black/40 overflow-hidden">
-        <div className="px-4 pt-3 pb-1.5 flex items-start justify-between gap-3">
-          <div className="space-y-0.5 min-w-0">
-            <div className="flex items-center gap-2 text-[11px]">
+    <div className="w-full max-w-[492px] space-y-3">
+      {/* Top Hero Card: Balanced Column Revenue Chart */}
+      <div className="rounded-2xl border border-white/[0.11] bg-[#0B1526]/92 shadow-2xl shadow-black/40 overflow-hidden">
+        <div className="px-5 pt-4 pb-2 flex items-start justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <div className="flex items-center gap-2 text-[11.5px]">
               <span className="font-medium text-slate-400">Revenue</span>
               {selected && (
                 <span className="text-slate-500">
@@ -165,11 +165,11 @@ export function LoginTelemetryPreview() {
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[1.45rem] font-bold tracking-tight text-white tabular-nums font-mono leading-tight">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="text-[1.6rem] font-bold tracking-tight text-white tabular-nums font-mono leading-tight">
                 {data.total}
               </span>
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 tabular-nums">
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 tabular-nums">
                 {data.delta}
               </span>
             </div>
@@ -305,11 +305,11 @@ export function LoginTelemetryPreview() {
       </div>
 
       {/* Bottom Asymmetric 2-Card Bento Row */}
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid grid-cols-2 gap-3">
         {/* Left: Payment Split Donut */}
-        <div className="rounded-2xl border border-white/[0.11] bg-[#0B1526]/92 p-3.5 shadow-lg shadow-black/30 flex flex-col justify-between gap-2.5">
-          <p className="text-[11.5px] font-semibold text-slate-200">Payment Split</p>
-          <div className="flex items-center gap-3">
+        <div className="rounded-2xl border border-white/[0.11] bg-[#0B1526]/92 p-4 shadow-xl shadow-black/35 flex flex-col justify-between gap-3">
+          <p className="text-[12px] font-semibold text-slate-200">Payment Split</p>
+          <div className="flex items-center gap-3.5">
             <div className="relative shrink-0" style={{ width: DONUT_SIZE, height: DONUT_SIZE }}>
               <svg
                 viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`}
@@ -384,9 +384,9 @@ export function LoginTelemetryPreview() {
         </div>
 
         {/* Right: Branch Performance */}
-        <div className="rounded-2xl border border-white/[0.11] bg-[#0B1526]/92 p-3.5 shadow-lg shadow-black/30 flex flex-col justify-between gap-2.5">
-          <p className="text-[11.5px] font-semibold text-slate-200">Branch Performance</p>
-          <div className="space-y-2">
+        <div className="rounded-2xl border border-white/[0.11] bg-[#0B1526]/92 p-4 shadow-xl shadow-black/35 flex flex-col justify-between gap-3">
+          <p className="text-[12px] font-semibold text-slate-200">Branch Performance</p>
+          <div className="space-y-2.5">
             {data.branches.map((branch) => (
               <div key={branch.name} className="space-y-1">
                 <div className="flex items-center justify-between gap-2 text-[10.5px]">

@@ -398,16 +398,16 @@ export function LoginPage() {
         />
 
         {/* Main Asymmetric 2-Column Command Container */}
-        <div className="relative z-10 w-full max-w-[1160px] mx-auto px-6 py-6 sm:px-10 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-          {/* Left Column: Spacious Brand Statement & Compact Live Bento Preview */}
-          <div className="hidden lg:flex lg:col-span-6 flex-col justify-center gap-5 pr-2">
-            <div className="space-y-4">
+        <div className="relative z-10 w-full max-w-[1180px] mx-auto px-6 py-8 sm:px-10 lg:px-12 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          {/* Left Column: Balanced Brand Statement & Live Bento Preview */}
+          <div className="hidden lg:flex lg:col-span-6 flex-col justify-center gap-7 pr-3">
+            <div className="space-y-5">
               {/* Unboxed Geometric SkymaxPOS Mark + Wordmark */}
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#0D9488] flex items-center justify-center shrink-0 shadow-lg shadow-[#2563EB]/25">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#0D9488] flex items-center justify-center shrink-0 shadow-lg shadow-[#2563EB]/25">
                   <svg
                     viewBox="0 0 24 24"
-                    className="w-4 h-4 text-white"
+                    className="w-5 h-5 text-white"
                     fill="none"
                     aria-hidden="true"
                   >
@@ -427,16 +427,16 @@ export function LoginPage() {
                     />
                   </svg>
                 </span>
-                <span className="text-[18px] font-bold tracking-tight text-white whitespace-nowrap">
+                <span className="text-[19px] font-bold tracking-tight text-white whitespace-nowrap">
                   Skymax<span className="text-[#38BDF8]">POS</span>
                 </span>
               </div>
 
-              <div className="space-y-2.5 max-w-md">
-                <h2 className="text-[1.95rem] xl:text-[2.2rem] font-bold leading-[1.12] tracking-[-0.025em] text-white">
+              <div className="space-y-3 max-w-md">
+                <h2 className="text-[2.2rem] xl:text-[2.45rem] font-bold leading-[1.1] tracking-[-0.025em] text-white">
                   Built for fast registers and real-time branches.
                 </h2>
-                <p className="text-[14px] leading-relaxed text-slate-400">
+                <p className="text-[14.5px] leading-relaxed text-slate-400">
                   Multi-branch checkout, live stock transfers, shift reconciliation, and role-based oversight inside one unified command ledger.
                 </p>
               </div>
