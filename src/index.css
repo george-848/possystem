@@ -201,8 +201,6 @@ html.dark .api-glass-sidebar {
 }
 
 .sidebar-shell {
-  transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: width;
   contain: layout style;
 }
 
@@ -527,11 +525,15 @@ a:hover .enterprise-swing {
 
 .enterprise-swing-bell {
   transform-origin: 50% 15%;
-  animation: enterprise-bell-swing 4.5s ease-in-out infinite;
 }
 
 .enterprise-float {
-  animation: enterprise-float 3.2s ease-in-out infinite;
+  will-change: auto;
+}
+
+.fixed.inset-0 {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 .fixed.inset-0.items-center.justify-center {
@@ -548,14 +550,14 @@ a:hover .enterprise-swing {
 }
 
 .enterprise-modal-in {
-  animation: enterprise-modal-in 200ms var(--api-ease) both;
+  animation: enterprise-modal-in 150ms var(--api-ease) both;
 }
 
 .fixed.inset-0.items-center.justify-center > div,
 .fixed.inset-0.items-center.justify-center > form {
   margin-top: auto;
   margin-bottom: auto;
-  animation: enterprise-modal-in 200ms var(--api-ease) both;
+  animation: enterprise-modal-in 150ms var(--api-ease) both;
 }
 
 @keyframes enterprise-shimmer {
@@ -722,69 +724,32 @@ html.dark .skeleton-shimmer::after {
   }
 }
 
-.auth-kenburns {
-  animation: auth-kenburns 26s ease-in-out infinite;
-  will-change: transform;
-}
-
-.auth-orb-a {
-  animation: auth-orb-drift-a 16s ease-in-out infinite;
-  will-change: transform;
-}
-
-.auth-orb-b {
-  animation: auth-orb-drift-b 20s ease-in-out infinite;
-  will-change: transform;
-}
-
-.auth-orb-c {
-  animation: auth-orb-drift-c 14s ease-in-out infinite;
-  will-change: transform;
-}
-
-.auth-beam-sweep {
-  animation: auth-beam-sweep 9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  will-change: transform;
+.auth-kenburns,
+.auth-orb-a,
+.auth-orb-b,
+.auth-orb-c,
+.auth-beam-sweep,
+.auth-icon-float-a,
+.auth-icon-float-b,
+.auth-icon-float-c,
+.auth-halo-breathe {
+  animation: none;
 }
 
 .auth-ring-spin {
   animation: auth-ring-spin 1.8s linear infinite;
-  will-change: transform;
 }
 
 .auth-orbit-spin {
   animation: auth-ring-spin 14s linear infinite;
-  will-change: transform;
 }
 
 .auth-orbit-counter {
   animation: auth-ring-spin 14s linear infinite reverse;
-  will-change: transform;
 }
 
 .auth-progress-sweep {
   animation: auth-progress-sweep 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  will-change: transform;
-}
-
-.auth-icon-float-a {
-  animation: auth-icon-float-a 6.5s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-
-.auth-icon-float-b {
-  animation: auth-icon-float-b 7.5s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-
-.auth-icon-float-c {
-  animation: auth-icon-float-c 8.2s ease-in-out infinite;
-  will-change: transform, opacity;
-}
-
-.auth-halo-breathe {
-  animation: auth-halo-breathe 2.6s ease-in-out infinite;
-  will-change: transform, opacity;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -801,6 +766,34 @@ html.dark .skeleton-shimmer::after {
   button:not(:disabled):active {
     transform: none !important;
   }
+  * {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+
+html.reduce-motion .skeleton-shimmer::after,
+html.reduce-motion .skeleton-shimmer-navy::after {
+  display: none !important;
+}
+
+html.reduce-motion .corp-card-hover:hover,
+html.reduce-motion button:not(:disabled):active {
+  transform: none !important;
+}
+
+html.reduce-motion .sidebar-shell {
+  transition: none !important;
 }
 
 @media print {

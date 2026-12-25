@@ -1,5 +1,5 @@
 import { Suspense, lazy, useDeferredValue, useMemo, useState } from 'react';
-import { MotionConfig, motion } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   BarChart3,
   Download,
@@ -1808,7 +1808,6 @@ export default function ReportsPage() {
   };
 
   return (
-    <MotionConfig reducedMotion="user">
     <div className="space-y-3">
       {/* Page Header */}
       <div className="no-print">
@@ -2259,6 +2258,5 @@ export default function ReportsPage() {
         </Suspense>
       )}
     </div>
-    </MotionConfig>
   );
 }

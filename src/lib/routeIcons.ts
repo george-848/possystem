@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import {
   ArrowLeftRight,
+  Banknote,
   Barcode,
   BellRing,
   BookOpen,
@@ -72,8 +73,6 @@ export interface CategoryColorTheme {
   sidebarActiveChipClass: string;
   /** Sidebar section header label tint */
   sidebarSectionClass: string;
-  /** Category dot accent class next to sidebar section header */
-  sidebarSectionDotClass: string;
   /** Category-harmonized active navigation row surface */
   sidebarActiveBarClass: string;
 }
@@ -90,7 +89,6 @@ export const CATEGORY_COLOR_MAP: Record<NavCategory, CategoryColorTheme> = {
     sidebarActiveChipClass:
       'bg-gradient-to-br from-[#3B82F6] to-[#1D4ED8] border border-blue-300/45 text-white shadow-sm shadow-blue-950/60',
     sidebarSectionClass: 'text-sky-300/80',
-    sidebarSectionDotClass: 'bg-blue-400',
     sidebarActiveBarClass:
       'bg-gradient-to-r from-[#2563EB]/28 via-[#1D3B6E]/75 to-white/[0.04] border border-blue-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
@@ -105,7 +103,6 @@ export const CATEGORY_COLOR_MAP: Record<NavCategory, CategoryColorTheme> = {
     sidebarActiveChipClass:
       'bg-gradient-to-br from-[#14B8A6] to-[#0F766E] border border-teal-300/45 text-white shadow-sm shadow-teal-950/60',
     sidebarSectionClass: 'text-teal-300/80',
-    sidebarSectionDotClass: 'bg-teal-400',
     sidebarActiveBarClass:
       'bg-gradient-to-r from-[#0D9488]/28 via-[#163B4D]/75 to-white/[0.04] border border-teal-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
@@ -120,7 +117,6 @@ export const CATEGORY_COLOR_MAP: Record<NavCategory, CategoryColorTheme> = {
     sidebarActiveChipClass:
       'bg-gradient-to-br from-[#22C55E] to-[#15803D] border border-emerald-300/45 text-white shadow-sm shadow-emerald-950/60',
     sidebarSectionClass: 'text-emerald-300/80',
-    sidebarSectionDotClass: 'bg-emerald-400',
     sidebarActiveBarClass:
       'bg-gradient-to-r from-[#16A34A]/26 via-[#163B40]/75 to-white/[0.04] border border-emerald-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
@@ -135,7 +131,6 @@ export const CATEGORY_COLOR_MAP: Record<NavCategory, CategoryColorTheme> = {
     sidebarActiveChipClass:
       'bg-gradient-to-br from-[#F59E0B] to-[#D97706] border border-amber-200/45 text-white shadow-sm shadow-amber-950/60',
     sidebarSectionClass: 'text-amber-300/80',
-    sidebarSectionDotClass: 'bg-amber-400',
     sidebarActiveBarClass:
       'bg-gradient-to-r from-[#D97706]/26 via-[#2E304A]/75 to-white/[0.04] border border-amber-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
@@ -150,7 +145,6 @@ export const CATEGORY_COLOR_MAP: Record<NavCategory, CategoryColorTheme> = {
     sidebarActiveChipClass:
       'bg-gradient-to-br from-[#6366F1] to-[#4338CA] border border-indigo-300/45 text-white shadow-sm shadow-indigo-950/60',
     sidebarSectionClass: 'text-indigo-300/80',
-    sidebarSectionDotClass: 'bg-indigo-400',
     sidebarActiveBarClass:
       'bg-gradient-to-r from-[#4F46E5]/28 via-[#242F5C]/75 to-white/[0.04] border border-indigo-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
@@ -165,7 +159,6 @@ export const CATEGORY_COLOR_MAP: Record<NavCategory, CategoryColorTheme> = {
     sidebarActiveChipClass:
       'bg-gradient-to-br from-[#8B5CF6] to-[#6D28D9] border border-violet-300/45 text-white shadow-sm shadow-violet-950/60',
     sidebarSectionClass: 'text-violet-300/80',
-    sidebarSectionDotClass: 'bg-violet-400',
     sidebarActiveBarClass:
       'bg-gradient-to-r from-[#7C3AED]/28 via-[#292A56]/75 to-white/[0.04] border border-violet-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
@@ -180,7 +173,6 @@ export const CATEGORY_COLOR_MAP: Record<NavCategory, CategoryColorTheme> = {
     sidebarActiveChipClass:
       'bg-gradient-to-br from-[#EF4444] to-[#BE123C] border border-rose-300/45 text-white shadow-sm shadow-rose-950/60',
     sidebarSectionClass: 'text-rose-300/80',
-    sidebarSectionDotClass: 'bg-rose-400',
     sidebarActiveBarClass:
       'bg-gradient-to-r from-[#DC2626]/28 via-[#36243E]/75 to-white/[0.04] border border-rose-400/35 shadow-[0_6px_18px_-6px_rgba(2,6,23,0.65),inset_0_1px_0_rgba(255,255,255,0.14)]',
   },
@@ -189,26 +181,32 @@ export const CATEGORY_COLOR_MAP: Record<NavCategory, CategoryColorTheme> = {
 export interface RouteNavConfig {
   to: string;
   label: string;
+  tabLabel?: string;
   icon: ComponentType<{ className?: string }>;
   permission: string;
   anyPermissions?: string[];
   section: NavCategory;
   isPlatform?: boolean;
+  /** Keep route metadata/search/breadcrumbs active while hiding from the main sidebar when parent is accessible. */
+  hiddenInSidebar?: boolean;
+  /** Parent sidebar route that hosts this sub-page as an in-page navigation tab. */
+  parentTo?: string;
 }
 
 export const STANDARD_NAV_ITEMS: RouteNavConfig[] = [
-  // Core
+  // Core (daily workspace + live reporting)
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard.view', section: 'Core' },
   { to: '/pos', label: 'POS Terminal', icon: ShoppingCart, permission: 'sales.create', section: 'Core' },
+  { to: '/cash-register', label: 'Cash Register', icon: Wallet, permission: 'cashSessions.view', section: 'Core' },
+  { to: '/reports', label: 'Reports & Analytics', icon: ChartNoAxesCombined, permission: 'reports.view', section: 'Core' },
   { to: '/kds', label: 'Kitchen & Bar Display', icon: UtensilsCrossed, permission: 'sales.view', section: 'Core' },
   { to: '/table-map', label: 'Table Map & Tips', icon: Table2, permission: 'sales.view', section: 'Core' },
-  { to: '/cash-register', label: 'Cash Register', icon: Wallet, permission: 'cashSessions.view', section: 'Core' },
 
-  // Catalog & Stock
-  { to: '/products', label: 'Products & Catalog', icon: Package, permission: 'products.view', section: 'Catalog & Stock' },
-  { to: '/catalog-extensions', label: 'Variants & IMEI', icon: Layers, permission: 'products.view', section: 'Catalog & Stock' },
-  { to: '/barcode-labels', label: 'Barcode Labels', icon: Barcode, permission: 'products.view', section: 'Catalog & Stock' },
-  { to: '/categories', label: 'Categories', icon: Tags, permission: 'products.view', section: 'Catalog & Stock' },
+  // Catalog & Stock (sub-pages accessed via tabs inside Products & Catalog)
+  { to: '/products', label: 'Products & Catalog', tabLabel: 'Catalog', icon: Package, permission: 'products.view', section: 'Catalog & Stock' },
+  { to: '/categories', label: 'Categories', tabLabel: 'Categories', icon: Tags, permission: 'products.view', section: 'Catalog & Stock', hiddenInSidebar: true, parentTo: '/products' },
+  { to: '/catalog-extensions', label: 'Variants & IMEI', tabLabel: 'Variants & IMEI', icon: Layers, permission: 'products.view', section: 'Catalog & Stock', hiddenInSidebar: true, parentTo: '/products' },
+  { to: '/barcode-labels', label: 'Barcode Labels', tabLabel: 'Barcode Labels', icon: Barcode, permission: 'products.view', section: 'Catalog & Stock', hiddenInSidebar: true, parentTo: '/products' },
   { to: '/inventory', label: 'Branch Inventory', icon: Boxes, permission: 'inventory.view', section: 'Catalog & Stock' },
   { to: '/locations', label: 'Warehouses & Locations', icon: Warehouse, permission: 'locations.view', section: 'Catalog & Stock' },
   {
@@ -220,39 +218,36 @@ export const STANDARD_NAV_ITEMS: RouteNavConfig[] = [
     section: 'Catalog & Stock',
   },
 
-  // Transactions
-  { to: '/sales', label: 'Sales & Receipts', icon: ReceiptText, permission: 'sales.view', section: 'Transactions' },
-  { to: '/customer-payments', label: 'Customer Payments', icon: CreditCard, permission: 'sales.view', section: 'Transactions' },
-  { to: '/quotations', label: 'Quotations', icon: FileText, permission: 'sales.create', section: 'Transactions' },
-  { to: '/vouchers', label: 'Gift Cards & Promos', icon: Gift, permission: 'sales.view', section: 'Transactions' },
-  { to: '/refunds', label: 'Returns & Refunds', icon: RotateCcw, permission: 'sales.view', section: 'Transactions' },
+  // Transactions (sales sub-pages accessed via tabs inside Sales & Receipts)
+  { to: '/sales', label: 'Sales & Receipts', tabLabel: 'Sales & Receipts', icon: ReceiptText, permission: 'sales.view', section: 'Transactions' },
+  { to: '/customer-payments', label: 'Customer Payments', tabLabel: 'Payments', icon: CreditCard, permission: 'sales.view', section: 'Transactions', hiddenInSidebar: true, parentTo: '/sales' },
+  { to: '/quotations', label: 'Quotations', tabLabel: 'Quotations', icon: FileText, permission: 'sales.create', section: 'Transactions', hiddenInSidebar: true, parentTo: '/sales' },
+  { to: '/refunds', label: 'Returns & Refunds', tabLabel: 'Refunds', icon: RotateCcw, permission: 'sales.view', section: 'Transactions', hiddenInSidebar: true, parentTo: '/sales' },
+  { to: '/vouchers', label: 'Gift Cards & Promos', tabLabel: 'Gift Cards & Promos', icon: Gift, permission: 'sales.view', section: 'Transactions', hiddenInSidebar: true, parentTo: '/sales' },
+  { to: '/customers', label: 'Customers', icon: Users, permission: 'customers.view', section: 'Transactions' },
   { to: '/purchases', label: 'Purchases', icon: ShoppingBag, permission: 'purchases.view', section: 'Transactions' },
   { to: '/suppliers', label: 'Suppliers', icon: Truck, permission: 'suppliers.view', section: 'Transactions' },
-  { to: '/customers', label: 'Customers', icon: Users, permission: 'customers.view', section: 'Transactions' },
-  { to: '/expenses', label: 'Expenses', icon: CreditCard, permission: 'expenses.view', section: 'Transactions' },
+  { to: '/expenses', label: 'Expenses', icon: Banknote, permission: 'expenses.view', section: 'Transactions' },
 
-  // CRM & Production
-  { to: '/crm', label: 'CRM & Pipeline', icon: Briefcase, permission: 'crm.view', section: 'CRM & Production' },
-  { to: '/manufacturing', label: 'Manufacturing (BOM)', icon: Factory, permission: 'manufacturing.view', section: 'CRM & Production' },
-
-  // Enterprise Suite
+  // Enterprise Suite (includes CRM & Manufacturing to avoid fragmented mini-sections)
+  { to: '/crm', label: 'CRM & Pipeline', icon: Briefcase, permission: 'crm.view', section: 'Enterprise Suite' },
+  { to: '/manufacturing', label: 'Manufacturing (BOM)', icon: Factory, permission: 'manufacturing.view', section: 'Enterprise Suite' },
   { to: '/accounting', label: 'Accounting', icon: Landmark, permission: 'accounting.view', section: 'Enterprise Suite' },
   { to: '/hr-payroll', label: 'Employees & Payroll', icon: UserRound, permission: 'hr.view', section: 'Enterprise Suite' },
   { to: '/assets', label: 'Fixed Assets', icon: HardDrive, permission: 'assets.view', section: 'Enterprise Suite' },
   { to: '/storefront', label: 'Online Storefront', icon: Globe, permission: 'storefront.view', section: 'Enterprise Suite' },
   { to: '/integrations', label: 'Webhooks & ERP', icon: Webhook, permission: 'integrations.view', section: 'Enterprise Suite' },
 
-  // Administration
-  { to: '/reports', label: 'Reports & Analytics', icon: ChartNoAxesCombined, permission: 'reports.view', section: 'Administration' },
-  { to: '/alerts-center', label: 'Alerts & Digests', icon: BellRing, permission: 'reports.view', section: 'Administration' },
+  // Administration (Roles inside Staff & Access; utilities inside System Settings)
   { to: '/branches', label: 'Branches', icon: Store, permission: 'branches.view', section: 'Administration' },
-  { to: '/users', label: 'Staff & Access', icon: UserCheck, permission: 'users.view', section: 'Administration' },
-  { to: '/roles', label: 'Roles & Permissions', icon: ShieldCheck, permission: 'roles.view', section: 'Administration' },
-  { to: '/audit-logs', label: 'Audit Logs', icon: FileSpreadsheet, permission: 'auditLogs.view', section: 'Administration' },
-  { to: '/backup-center', label: 'Backup & Export', icon: DatabaseBackup, permission: 'settings.view', section: 'Administration' },
-  { to: '/settings', label: 'System Settings', icon: Settings, permission: 'settings.view', section: 'Administration' },
-  { to: '/billing', label: 'Plan & Billing', icon: Crown, permission: 'settings.view', section: 'Administration' },
-  { to: '/documentation', label: 'User Guide & Docs', icon: BookOpen, permission: 'dashboard.view', section: 'Administration' },
+  { to: '/users', label: 'Staff & Access', tabLabel: 'Staff', icon: UserCheck, permission: 'users.view', section: 'Administration' },
+  { to: '/roles', label: 'Roles & Permissions', tabLabel: 'Roles & Permissions', icon: ShieldCheck, permission: 'roles.view', section: 'Administration', hiddenInSidebar: true, parentTo: '/users' },
+  { to: '/settings', label: 'System Settings', tabLabel: 'Settings', icon: Settings, permission: 'settings.view', section: 'Administration' },
+  { to: '/billing', label: 'Plan & Billing', tabLabel: 'Plan & Billing', icon: Crown, permission: 'settings.view', section: 'Administration', hiddenInSidebar: true, parentTo: '/settings' },
+  { to: '/alerts-center', label: 'Alerts & Digests', tabLabel: 'Alerts', icon: BellRing, permission: 'reports.view', section: 'Administration', hiddenInSidebar: true, parentTo: '/settings' },
+  { to: '/audit-logs', label: 'Audit Logs', tabLabel: 'Audit Logs', icon: FileSpreadsheet, permission: 'auditLogs.view', section: 'Administration', hiddenInSidebar: true, parentTo: '/settings' },
+  { to: '/backup-center', label: 'Backup & Export', tabLabel: 'Backup & Export', icon: DatabaseBackup, permission: 'settings.view', section: 'Administration', hiddenInSidebar: true, parentTo: '/settings' },
+  { to: '/documentation', label: 'User Guide & Docs', tabLabel: 'User Guide', icon: BookOpen, permission: 'dashboard.view', section: 'Administration', hiddenInSidebar: true, parentTo: '/settings' },
 ];
 
 export const PLATFORM_ADMIN_NAV_ITEM: RouteNavConfig = {
@@ -264,18 +259,40 @@ export const PLATFORM_ADMIN_NAV_ITEM: RouteNavConfig = {
   isPlatform: true,
 };
 
-const ALL_ROUTE_ITEMS: RouteNavConfig[] = [...STANDARD_NAV_ITEMS, PLATFORM_ADMIN_NAV_ITEM];
+export const ALL_ROUTE_ITEMS: RouteNavConfig[] = [...STANDARD_NAV_ITEMS, PLATFORM_ADMIN_NAV_ITEM];
 
 export interface ResolvedRouteIconMeta {
   route: RouteNavConfig;
   theme: CategoryColorTheme;
 }
 
+export function matchRoutePath(pathname: string, to: string): boolean {
+  return pathname === to || pathname.startsWith(`${to}/`);
+}
+
 export function getRouteIconMeta(pathname: string): ResolvedRouteIconMeta {
   const matched =
-    ALL_ROUTE_ITEMS.find((item) => pathname.startsWith(item.to)) || STANDARD_NAV_ITEMS[0];
+    ALL_ROUTE_ITEMS.find((item) => matchRoutePath(pathname, item.to)) || STANDARD_NAV_ITEMS[0];
   return {
     route: matched,
     theme: CATEGORY_COLOR_MAP[matched.section],
   };
+}
+
+export function getEffectiveSidebarRoute(pathname: string): string {
+  const matched = ALL_ROUTE_ITEMS.find((item) => matchRoutePath(pathname, item.to));
+  return matched?.parentTo || matched?.to || pathname;
+}
+
+export function getTabGroupForPath(
+  pathname: string
+): { parent: RouteNavConfig; tabs: RouteNavConfig[] } | null {
+  const matched = STANDARD_NAV_ITEMS.find((item) => matchRoutePath(pathname, item.to));
+  if (!matched) return null;
+  const parentPath = matched.parentTo || matched.to;
+  const parent = STANDARD_NAV_ITEMS.find((item) => item.to === parentPath);
+  if (!parent) return null;
+  const children = STANDARD_NAV_ITEMS.filter((item) => item.parentTo === parentPath);
+  if (children.length === 0) return null;
+  return { parent, tabs: [parent, ...children] };
 }

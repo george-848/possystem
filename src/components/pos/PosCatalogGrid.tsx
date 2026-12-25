@@ -132,7 +132,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
                   <Package className="w-6 h-6 text-[#64748B] dark:text-slate-500" />
                 )}
                 <span
-                  className={`absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold border backdrop-blur-xs ${
+                  className={`absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold border ${
                     !avail.trackStock
                       ? 'bg-indigo-50/95 text-indigo-700 border-indigo-200 dark:bg-indigo-950/90 dark:text-indigo-300 dark:border-indigo-800'
                       : outOfStock

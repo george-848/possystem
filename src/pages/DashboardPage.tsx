@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
   AlertTriangle,
@@ -1064,7 +1064,6 @@ export function DashboardPage() {
       .reduce((s, i) => s + Math.max(0, i.quantityAvailable), 0);
 
     return (
-      <MotionConfig reducedMotion="user">
         <div className="space-y-5">
           <PageHeader
             breadcrumb="Cashier Workspace"
@@ -1394,7 +1393,6 @@ export function DashboardPage() {
             </div>
           </div>
         </div>
-      </MotionConfig>
     );
   }
 
@@ -1457,7 +1455,6 @@ export function DashboardPage() {
   );
 
   return (
-    <MotionConfig reducedMotion="user">
       <div className="space-y-5">
         {/* Executive Page Header */}
         <PageHeader
@@ -1777,6 +1774,5 @@ export function DashboardPage() {
           recentActivities={recentActivities}
         />
       </div>
-    </MotionConfig>
   );
 }

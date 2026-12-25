@@ -9,17 +9,22 @@ import { MotionConfig } from 'motion/react';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PageSkeleton } from './components/PageSkeleton';
 import { WorkspacePrepScreen } from './components/AuthWorkspaceBackdrop';
-import { ThemeProvider } from './contexts/ThemeContext';
+import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { ToastProvider } from './contexts/ToastContext';
 import { lazyWithRetry } from './lib/lazyWithRetry';
 
 const PublicShopPage = lazyWithRetry(() => import('./pages/PublicShopPage'));
 const AuthenticatedAppShell = lazyWithRetry(() => import('./AuthenticatedAppShell'));
 
+function MotionRoot({ children }: { children: React.ReactNode }) {
+  const { reducedMotion } = useTheme();
+  return <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>{children}</MotionConfig>;
+}
+
 export default function App() {
   return (
-    <MotionConfig reducedMotion="user">
-      <ThemeProvider>
+    <ThemeProvider>
+      <MotionRoot>
         <ErrorBoundary>
           <ToastProvider>
             <BrowserRouter>
@@ -59,7 +64,7 @@ export default function App() {
             </BrowserRouter>
           </ToastProvider>
         </ErrorBoundary>
-      </ThemeProvider>
-    </MotionConfig>
+      </MotionRoot>
+    </ThemeProvider>
   );
 }

@@ -1,6 +1,6 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Bell,
   ChevronDown,
@@ -19,6 +19,7 @@ import {
   Sun,
   Wallet,
   X,
+  Zap,
 } from 'lucide-react';
 import {
   OFFLINE_QUEUE_MANAGER_OPEN_EVENT,
@@ -27,6 +28,7 @@ import {
 import { OfflineConnectivityBadge } from './OfflineStatusIndicator';
 import { OfflineSyncBanner, PWAInstallButton } from './PWAControls';
 import { SidebarNav } from './SidebarNav';
+import { SectionTabs } from './ui/SectionTabs';
 import { WorkspaceBackdrop } from './WorkspaceBackdrop';
 import { prefetchRouteModule } from '../lib/routePrefetch';
 import { useAuth } from '../contexts/AuthContext';
@@ -35,9 +37,11 @@ import { useEntitlements } from '../contexts/EntitlementContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
 import {
+  ALL_ROUTE_ITEMS,
   CATEGORY_COLOR_MAP,
   PLATFORM_ADMIN_NAV_ITEM,
   STANDARD_NAV_ITEMS,
+  matchRoutePath,
   type RouteNavConfig,
 } from '../lib/routeIcons';
 import { sanitizeImageSrc } from '../lib/url';
@@ -98,7 +102,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     hasFeature,
     switchTenant,
   } = useEntitlements();
-  const { isDark, toggleTheme } = useTheme();
+  const { isDark, toggleTheme, reducedMotion, toggleReducedMotion } = useTheme();
   const { notify } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
@@ -482,13 +486,23 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     const tableMapActive = Boolean(
       systemSettings?.restaurantModuleEnabled && systemSettings?.restaurantOrderDetailsEnabled
     );
-    const base = STANDARD_NAV_ITEMS.filter((item) => {
+    const canAccessItem = (item: RouteNavConfig): boolean => {
       if (item.to === '/kds' && !kdsActive) return false;
       if (item.to === '/table-map' && !tableMapActive) return false;
       if (item.anyPermissions?.length) {
         return item.anyPermissions.some((perm) => hasPermission(perm));
       }
       return hasPermission(item.permission);
+    };
+    const itemsByPath = new Map(STANDARD_NAV_ITEMS.map((i) => [i.to, i]));
+    const base = STANDARD_NAV_ITEMS.filter((item) => {
+      if (!canAccessItem(item)) return false;
+      if (item.hiddenInSidebar && item.parentTo) {
+        const parent = itemsByPath.get(item.parentTo);
+        // Only hide from sidebar when the user can reach it through its parent page's tabs.
+        if (parent && canAccessItem(parent)) return false;
+      }
+      return true;
     });
     if (isPlatformAdmin) {
       base.push(PLATFORM_ADMIN_NAV_ITEM);
@@ -623,7 +637,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     return results.slice(0, 10);
   }, [deferredSearchTerm, categories, products, sales, customers, suppliers, users, authorizedBranches, organization]);
 
-  const currentNavItem = visibleNavItems.find((i) => location.pathname.startsWith(i.to));
+  const currentNavItem =
+    ALL_ROUTE_ITEMS.find((i) => matchRoutePath(location.pathname, i.to)) ||
+    visibleNavItems.find((i) => matchRoutePath(location.pathname, i.to));
   const currentPageLabel = currentNavItem?.label || 'Workspace';
   const currentSectionLabel = currentNavItem?.section || 'Operations';
 
@@ -697,13 +713,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <MotionConfig reducedMotion="user">
       <div className="min-h-screen flex bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100">
         {/* Fixed Desktop Navy Sidebar (excluded from faint background scene) */}
         <aside className="no-print hidden lg:block shrink-0 sticky top-0 h-screen z-20">
           <SidebarNav
             collapsed={sidebarCollapsed}
-            onToggleCollapse={toggleSidebarCollapse}
             {...sidebarSharedProps}
           />
         </aside>
@@ -716,16 +730,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className="fixed inset-0 bg-[#14243A]/60 backdrop-blur-[2px]"
+                transition={{ duration: 0.16 }}
+                className="fixed inset-0 bg-[#14243A]/65"
                 onClick={handleCloseMobile}
               />
               <motion.div
-                initial={{ x: -276 }}
+                initial={{ x: -252 }}
                 animate={{ x: 0 }}
-                exit={{ x: -276 }}
-                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                className="relative z-10 h-full will-change-transform"
+                exit={{ x: -252 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                className="relative z-10 h-full"
               >
                 <SidebarNav collapsed={false} isMobileDrawer {...sidebarSharedProps} />
               </motion.div>
@@ -750,14 +764,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={toggleSidebarCollapse}
-                className="hidden lg:inline-flex p-2 rounded-lg text-[#2563EB] dark:text-blue-400 hover:bg-blue-50/80 dark:hover:bg-slate-800 hover:text-[#1D4ED8] dark:hover:text-blue-300 transition-colors cursor-pointer"
+                className="hidden lg:inline-flex p-2 rounded-lg text-[#475569] dark:text-slate-300 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 hover:text-[#172033] dark:hover:text-white transition-colors cursor-pointer"
                 aria-label={sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
                 title={sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
               >
                 {sidebarCollapsed ? (
-                  <PanelLeftOpen className="w-4 h-4 enterprise-swing" />
+                  <PanelLeftOpen className="w-4 h-4" />
                 ) : (
-                  <PanelLeftClose className="w-4 h-4 enterprise-swing" />
+                  <PanelLeftClose className="w-4 h-4" />
                 )}
               </button>
 
@@ -904,6 +918,22 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
               {/* Install Offline PWA App */}
               <PWAInstallButton />
+
+              {/* Reduce Motion / Fast Mode Toggle */}
+              <button
+                type="button"
+                onClick={toggleReducedMotion}
+                aria-pressed={reducedMotion}
+                aria-label={reducedMotion ? 'Enable animations' : 'Reduce animations for faster performance'}
+                title={reducedMotion ? 'Fast Mode ON (Animations Off)' : 'Fast Mode OFF (Animations On)'}
+                className={`p-2 rounded-lg border transition-colors cursor-pointer ${
+                  reducedMotion
+                    ? 'border-[#0D9488] bg-[#0D9488]/10 text-[#0D9488] dark:border-teal-400/70 dark:bg-teal-500/15 dark:text-teal-300'
+                    : 'border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-[#64748B] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800'
+                }`}
+              >
+                <Zap className="w-4 h-4" />
+              </button>
 
               {/* Theme Switcher */}
               <button
@@ -1182,6 +1212,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 <div className="auth-progress-sweep h-full w-1/3 bg-gradient-to-r from-[#2563EB] via-[#0D9488] to-[#3B82F6]" />
               </div>
             )}
+            <SectionTabs hasPermission={hasPermission} hasFeature={hasFeature} />
             <div>{children}</div>
           </main>
         </div>
@@ -1301,6 +1332,5 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           onNotify={notify}
         />
       </div>
-    </MotionConfig>
   );
 }

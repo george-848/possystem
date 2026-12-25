@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { motion, MotionConfig } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowRight,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { CORP_EASE } from '../components/AnalyticsPrimitives';
 import { OtpCodeInput } from '../components/OtpCodeInput';
+import { LoginTelemetryPreview } from '../components/LoginTelemetryPreview';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { extractAuthErrorCode, formatAuthErrorMessage } from '../lib/authErrors';
@@ -371,7 +372,6 @@ export function LoginPage() {
     'inline-flex items-center justify-center gap-1.5 min-h-[40px] py-2 px-3 rounded-lg bg-white/[0.04] hover:bg-white/[0.09] border border-white/12 text-slate-200 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]/60 disabled:opacity-50 whitespace-nowrap cursor-pointer';
 
   return (
-    <MotionConfig reducedMotion="user">
       <div className="dark relative min-h-screen w-full overflow-x-hidden bg-[#070E1A] text-slate-100 flex items-center">
         {/* Subtle Architectural Dot Grid */}
         <div
@@ -442,64 +442,9 @@ export function LoginPage() {
               </div>
             </div>
 
-            {/* Subtle Geometric Receipt & Chart Line-Art Accent (~12% opacity) */}
-            <div className="pt-10 select-none" aria-hidden="true">
-              <svg
-                viewBox="0 0 420 156"
-                fill="none"
-                className="w-full max-w-[390px] text-slate-200 opacity-[0.14]"
-              >
-                {/* Stylized Receipt Frame */}
-                <path
-                  d="M16 144V20C16 15.5817 19.5817 12 24 12H128C132.418 12 136 15.5817 136 20V144L126 137L116 144L106 137L96 144L86 137L76 144L66 137L56 144L46 137L36 144L26 137L16 144Z"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinejoin="round"
-                />
-                <line x1="34" y1="36" x2="88" y2="36" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <line x1="34" y1="54" x2="118" y2="54" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeDasharray="3 4" />
-                <line x1="34" y1="74" x2="96" y2="74" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <line x1="106" y1="74" x2="118" y2="74" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <line x1="34" y1="92" x2="82" y2="92" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <line x1="102" y1="92" x2="118" y2="92" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-                <line x1="34" y1="114" x2="118" y2="114" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-
-                {/* Connector Dotted Line */}
-                <path
-                  d="M150 96H182"
-                  stroke="currentColor"
-                  strokeWidth="1.2"
-                  strokeDasharray="3 5"
-                  strokeLinecap="round"
-                />
-
-                {/* Minimal Branch Telemetry Axis & Trend Curve */}
-                <line x1="196" y1="138" x2="404" y2="138" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                <line x1="196" y1="32" x2="196" y2="138" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
-                <line x1="196" y1="104" x2="404" y2="104" stroke="currentColor" strokeWidth="0.9" strokeDasharray="4 6" />
-                <line x1="196" y1="70" x2="404" y2="70" stroke="currentColor" strokeWidth="0.9" strokeDasharray="4 6" />
-
-                {/* Crisp Bar Columns */}
-                <rect x="218" y="106" width="18" height="32" rx="3" stroke="currentColor" strokeWidth="1.3" />
-                <rect x="256" y="88" width="18" height="50" rx="3" stroke="currentColor" strokeWidth="1.3" />
-                <rect x="294" y="96" width="18" height="42" rx="3" stroke="currentColor" strokeWidth="1.3" />
-                <rect x="332" y="64" width="18" height="74" rx="3" stroke="currentColor" strokeWidth="1.3" />
-                <rect x="370" y="42" width="18" height="96" rx="3" stroke="currentColor" strokeWidth="1.3" />
-
-                {/* Ascending Sync Curve */}
-                <path
-                  d="M227 94L265 76L303 82L341 50L379 28"
-                  stroke="currentColor"
-                  strokeWidth="1.8"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-                <circle cx="227" cy="94" r="3.2" fill="currentColor" />
-                <circle cx="265" cy="76" r="3.2" fill="currentColor" />
-                <circle cx="303" cy="82" r="3.2" fill="currentColor" />
-                <circle cx="341" cy="50" r="3.2" fill="currentColor" />
-                <circle cx="379" cy="28" r="4" fill="currentColor" />
-              </svg>
+            {/* Live Interactive Dashboard Chart Preview */}
+            <div className="pt-8">
+              <LoginTelemetryPreview />
             </div>
           </div>
 
@@ -1101,6 +1046,5 @@ export function LoginPage() {
           </div>
         </div>
       </div>
-    </MotionConfig>
   );
 }

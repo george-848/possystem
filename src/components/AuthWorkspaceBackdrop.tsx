@@ -1,18 +1,10 @@
 import React from 'react';
 import {
   BarChart3,
-  Boxes,
   Building2,
-  Calculator,
-  CreditCard,
-  Layers,
   Package,
   Receipt,
-  ScanBarcode,
-  ShieldCheck,
   ShoppingCart,
-  Store,
-  Wallet,
 } from 'lucide-react';
 
 export type AuthBackdropMode = 'ambient' | 'preparing';
@@ -20,117 +12,6 @@ export type AuthBackdropMode = 'ambient' | 'preparing';
 interface AuthWorkspaceBackdropProps {
   mode?: AuthBackdropMode;
 }
-
-const PREP_BACKGROUND_ICONS = [
-  {
-    Icon: ShoppingCart,
-    posClass: 'top-[10%] left-[8%] sm:left-[12%]',
-    sizeClass: 'w-12 h-12 sm:w-14 sm:h-14',
-    iconSize: 'w-5 h-5 sm:w-6 sm:h-6',
-    toneClass: 'border-blue-400/25 bg-blue-500/10 text-blue-300',
-    animClass: 'auth-icon-float-a',
-    delay: '0s',
-  },
-  {
-    Icon: ScanBarcode,
-    posClass: 'top-[14%] right-[9%] sm:right-[14%]',
-    sizeClass: 'w-12 h-12 sm:w-14 sm:h-14',
-    iconSize: 'w-5 h-5 sm:w-6 sm:h-6',
-    toneClass: 'border-teal-400/25 bg-teal-500/10 text-teal-300',
-    animClass: 'auth-icon-float-b',
-    delay: '-1.4s',
-  },
-  {
-    Icon: Package,
-    posClass: 'top-[36%] left-[5%] sm:left-[9%] hidden sm:flex',
-    sizeClass: 'w-13 h-13',
-    iconSize: 'w-5 h-5',
-    toneClass: 'border-sky-400/20 bg-sky-500/10 text-sky-300',
-    animClass: 'auth-icon-float-c',
-    delay: '-2.6s',
-  },
-  {
-    Icon: BarChart3,
-    posClass: 'top-[38%] right-[6%] sm:right-[10%] hidden sm:flex',
-    sizeClass: 'w-13 h-13',
-    iconSize: 'w-5 h-5',
-    toneClass: 'border-blue-300/20 bg-blue-500/10 text-blue-200',
-    animClass: 'auth-icon-float-a',
-    delay: '-3.1s',
-  },
-  {
-    Icon: Receipt,
-    posClass: 'bottom-[16%] left-[8%] sm:left-[15%]',
-    sizeClass: 'w-12 h-12 sm:w-14 sm:h-14',
-    iconSize: 'w-5 h-5 sm:w-6 sm:h-6',
-    toneClass: 'border-teal-400/25 bg-teal-500/10 text-teal-200',
-    animClass: 'auth-icon-float-b',
-    delay: '-0.8s',
-  },
-  {
-    Icon: Store,
-    posClass: 'bottom-[14%] right-[9%] sm:right-[15%]',
-    sizeClass: 'w-12 h-12 sm:w-14 sm:h-14',
-    iconSize: 'w-5 h-5 sm:w-6 sm:h-6',
-    toneClass: 'border-blue-400/25 bg-blue-500/10 text-blue-300',
-    animClass: 'auth-icon-float-c',
-    delay: '-2.1s',
-  },
-  {
-    Icon: CreditCard,
-    posClass: 'top-[62%] left-[14%] hidden lg:flex',
-    sizeClass: 'w-11 h-11',
-    iconSize: 'w-5 h-5',
-    toneClass: 'border-sky-300/20 bg-sky-400/10 text-sky-200',
-    animClass: 'auth-icon-float-a',
-    delay: '-4.2s',
-  },
-  {
-    Icon: Boxes,
-    posClass: 'top-[60%] right-[14%] hidden lg:flex',
-    sizeClass: 'w-11 h-11',
-    iconSize: 'w-5 h-5',
-    toneClass: 'border-teal-300/20 bg-teal-400/10 text-teal-200',
-    animClass: 'auth-icon-float-b',
-    delay: '-3.7s',
-  },
-  {
-    Icon: Wallet,
-    posClass: 'top-[8%] left-[34%] hidden md:flex',
-    sizeClass: 'w-10 h-10',
-    iconSize: 'w-4 h-4',
-    toneClass: 'border-blue-400/20 bg-blue-500/10 text-blue-200',
-    animClass: 'auth-icon-float-c',
-    delay: '-1.9s',
-  },
-  {
-    Icon: ShieldCheck,
-    posClass: 'top-[8%] right-[34%] hidden md:flex',
-    sizeClass: 'w-10 h-10',
-    iconSize: 'w-4 h-4',
-    toneClass: 'border-teal-400/20 bg-teal-500/10 text-teal-200',
-    animClass: 'auth-icon-float-a',
-    delay: '-2.9s',
-  },
-  {
-    Icon: Layers,
-    posClass: 'bottom-[9%] left-[36%] hidden md:flex',
-    sizeClass: 'w-10 h-10',
-    iconSize: 'w-4 h-4',
-    toneClass: 'border-sky-400/20 bg-sky-500/10 text-sky-200',
-    animClass: 'auth-icon-float-b',
-    delay: '-4.6s',
-  },
-  {
-    Icon: Calculator,
-    posClass: 'bottom-[9%] right-[36%] hidden md:flex',
-    sizeClass: 'w-10 h-10',
-    iconSize: 'w-4 h-4',
-    toneClass: 'border-blue-400/20 bg-blue-500/10 text-blue-200',
-    animClass: 'auth-icon-float-c',
-    delay: '-0.5s',
-  },
-];
 
 /**
  * Compositor-only (transform + opacity) animated backdrop for authentication
@@ -183,10 +64,10 @@ export function AuthWorkspaceBackdrop({ mode = 'ambient' }: AuthWorkspaceBackdro
         }}
       />
 
-      {/* Precision Architectural Grid */}
+      {/* Subtle Architectural Grid */}
       <svg
-        className={`absolute inset-0 w-full h-full transition-opacity duration-500 ${
-          isPreparing ? 'opacity-[0.12]' : 'opacity-[0.08]'
+        className={`absolute inset-0 w-full h-full ${
+          isPreparing ? 'opacity-[0.1]' : 'opacity-[0.07]'
         } text-sky-300`}
       >
         <defs>
@@ -196,35 +77,6 @@ export function AuthWorkspaceBackdrop({ mode = 'ambient' }: AuthWorkspaceBackdro
         </defs>
         <rect width="100%" height="100%" fill="url(#auth-grid-pattern)" />
       </svg>
-
-      {/* Animated Retail & POS Icon Constellation Background during workspace preparation */}
-      {isPreparing && (
-        <div className="absolute inset-0 overflow-hidden">
-          {PREP_BACKGROUND_ICONS.map((item, idx) => {
-            const IconComp = item.Icon;
-            return (
-              <div
-                key={idx}
-                style={{ animationDelay: item.delay }}
-                className={`absolute ${item.posClass} ${item.sizeClass} ${item.animClass} rounded-2xl border ${item.toneClass} flex items-center justify-center shadow-lg shadow-slate-950/35`}
-              >
-                <IconComp className={item.iconSize} strokeWidth={1.75} />
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Diagonal Light Sweep */}
-      <div
-        className={`auth-beam-sweep absolute -inset-y-1/2 -left-1/3 w-2/3 transition-opacity duration-500 ${
-          isPreparing ? 'opacity-60' : 'opacity-30'
-        }`}
-        style={{
-          background:
-            'linear-gradient(90deg, transparent 0%, rgba(96, 165, 250, 0.14) 45%, rgba(45, 212, 191, 0.12) 55%, transparent 100%)',
-        }}
-      />
 
       {/* Subtle Corner Vignette */}
       <div
