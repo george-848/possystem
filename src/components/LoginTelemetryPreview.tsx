@@ -40,8 +40,8 @@ const BENTO_DATA: Record<
       { label: 'Wed', revenue: 5400 },
       { label: 'Thu', revenue: 8150 },
       { label: 'Fri', revenue: 7350 },
-      { label: 'Sat', revenue: 6850 },
-      { label: 'Sun', revenue: 9120 },
+      { label: 'Sat', revenue: 9120 },
+      { label: 'Sun', revenue: 6850 },
     ],
     payments: [
       { label: 'Card', pct: 46, color: '#3B82F6', dotClass: 'bg-[#3B82F6]' },
@@ -80,69 +80,56 @@ const BENTO_DATA: Record<
 };
 
 const SVG_W = 460;
-const SVG_H = 128;
-const PAD_X = 0;
-const PAD_TOP = 18;
-const PAD_BOTTOM = 4;
+const SVG_H = 92;
+const PAD_X = 12;
+const PAD_TOP = 10;
+const PAD_BOTTOM = 20;
 const PLOT_W = SVG_W - PAD_X * 2;
 const PLOT_H = SVG_H - PAD_TOP - PAD_BOTTOM;
 
-function buildSmoothPath(coords: Array<{ x: number; y: number }>): string {
-  if (coords.length === 0) return '';
-  if (coords.length === 1) return `M ${coords[0].x} ${coords[0].y}`;
-  let d = `M ${coords[0].x.toFixed(1)} ${coords[0].y.toFixed(1)}`;
-  for (let i = 0; i < coords.length - 1; i++) {
-    const p0 = coords[i];
-    const p1 = coords[i + 1];
-    const cx = ((p0.x + p1.x) / 2).toFixed(1);
-    d += ` C ${cx} ${p0.y.toFixed(1)}, ${cx} ${p1.y.toFixed(1)}, ${p1.x.toFixed(1)} ${p1.y.toFixed(1)}`;
-  }
-  return d;
-}
-
-const DONUT_SIZE = 88;
-const DONUT_RADIUS = 33;
-const DONUT_STROKE = 9;
+const DONUT_SIZE = 70;
+const DONUT_RADIUS = 26;
+const DONUT_STROKE = 7.5;
 const DONUT_CIRC = 2 * Math.PI * DONUT_RADIUS;
 
 /**
- * Bento-style live analytics preview for the login side panel.
- * Combines a glowing spline revenue card, payment-split donut, and mini branch
- * leaderboard using pure lightweight SVG (zero extra chart bundle weight).
+ * Compact Bento-style analytics preview for the login side panel.
+ * Pairs a crisp vertical column revenue chart with an interactive payment-split
+ * donut and mini branch leaderboard—sized to fit comfortably above the fold.
  */
 export function LoginTelemetryPreview() {
   const [range, setRange] = useState<RangeKey>('7d');
-  const [activeIndex, setActiveIndex] = useState<number>(4);
+  const [activeIndex, setActiveIndex] = useState<number>(5);
   const [hoveredSlice, setHoveredSlice] = useState<number | null>(null);
 
   const data = BENTO_DATA[range];
 
-  const wave = useMemo(() => {
-    const minRaw = Math.min(...data.points.map((p) => p.revenue));
-    const maxRaw = Math.max(...data.points.map((p) => p.revenue));
-    const floor = Math.max(0, minRaw * 0.65);
-    const span = Math.max(1, maxRaw * 1.12 - floor);
+  const bars = useMemo(() => {
+    const maxRaw = Math.max(...data.points.map((p) => p.revenue), 1);
+    const maxVal = maxRaw * 1.12;
+    const stepX = PLOT_W / Math.max(data.points.length, 1);
+    const barW = Math.min(34, stepX * 0.56);
 
-    const coords = data.points.map((pt, idx) => {
-      const x = PAD_X + (idx / Math.max(data.points.length - 1, 1)) * PLOT_W;
-      const ratio = (pt.revenue - floor) / span;
-      const y = PAD_TOP + PLOT_H - ratio * PLOT_H;
-      return { ...pt, idx, x, y };
+    return data.points.map((pt, idx) => {
+      const cx = PAD_X + stepX * idx + stepX / 2;
+      const ratio = pt.revenue / maxVal;
+      const h = Math.max(8, ratio * PLOT_H);
+      const y = PAD_TOP + PLOT_H - h;
+      return {
+        ...pt,
+        idx,
+        cx,
+        x: cx - barW / 2,
+        w: barW,
+        y,
+        h,
+      };
     });
-
-    const linePath = buildSmoothPath(coords);
-    const baseY = SVG_H;
-    const areaPath =
-      coords.length > 0
-        ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${baseY} L ${coords[0].x.toFixed(1)} ${baseY} Z`
-        : '';
-
-    return { coords, linePath, areaPath };
   }, [data.points]);
 
   const donutSegments = useMemo(() => {
     let offset = 0;
-    const gap = 3;
+    const gap = 2.5;
     return data.payments.map((slice, idx) => {
       const rawLen = (slice.pct / 100) * DONUT_CIRC;
       const segLen = Math.max(0, rawLen - gap);
@@ -157,25 +144,32 @@ export function LoginTelemetryPreview() {
     });
   }, [data.payments]);
 
-  const safeIdx = Math.min(activeIndex, wave.coords.length - 1);
-  const selected = wave.coords[safeIdx];
-  const tooltipLeftPct = selected
-    ? Math.min(82, Math.max(18, (selected.x / SVG_W) * 100))
-    : 50;
+  const safeIdx = Math.min(activeIndex, bars.length - 1);
+  const selected = bars[safeIdx];
   const activePayment = hoveredSlice !== null ? data.payments[hoveredSlice] : null;
 
   return (
-    <div className="w-full max-w-[492px] space-y-3">
-      {/* Top Hero Card: Revenue Spline Wave */}
-      <div className="rounded-2xl border border-white/[0.11] bg-[#0B1526]/92 shadow-2xl shadow-black/45 overflow-hidden">
-        <div className="px-5 pt-4 pb-1 flex items-start justify-between gap-4">
-          <div className="space-y-1">
-            <p className="text-[11.5px] font-medium text-slate-400">Revenue</p>
-            <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="text-[1.75rem] font-bold tracking-tight text-white tabular-nums font-mono leading-none">
+    <div className="w-full max-w-[476px] space-y-2.5">
+      {/* Top Hero Card: Compact Column Revenue Chart */}
+      <div className="rounded-2xl border border-white/[0.11] bg-[#0B1526]/92 shadow-xl shadow-black/40 overflow-hidden">
+        <div className="px-4 pt-3 pb-1.5 flex items-start justify-between gap-3">
+          <div className="space-y-0.5 min-w-0">
+            <div className="flex items-center gap-2 text-[11px]">
+              <span className="font-medium text-slate-400">Revenue</span>
+              {selected && (
+                <span className="text-slate-500">
+                  ·{' '}
+                  <span className="text-sky-300 font-mono tabular-nums font-medium">
+                    {selected.label}: GH₵ {selected.revenue.toLocaleString()}
+                  </span>
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="text-[1.45rem] font-bold tracking-tight text-white tabular-nums font-mono leading-tight">
                 {data.total}
               </span>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 tabular-nums">
+              <span className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10.5px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 tabular-nums">
                 {data.delta}
               </span>
             </div>
@@ -196,9 +190,9 @@ export function LoginTelemetryPreview() {
                   aria-selected={isSelected}
                   onClick={() => {
                     setRange(key);
-                    setActiveIndex(key === '7d' ? 4 : 5);
+                    setActiveIndex(key === '7d' ? 5 : 6);
                   }}
-                  className={`px-2 py-0.5 rounded-md text-[10.5px] font-semibold uppercase tracking-wide transition-colors cursor-pointer ${
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wide transition-colors cursor-pointer ${
                     isSelected
                       ? 'bg-[#2563EB] text-white'
                       : 'text-slate-400 hover:text-slate-200'
@@ -211,101 +205,99 @@ export function LoginTelemetryPreview() {
           </div>
         </div>
 
-        {/* Interactive Spline Wave Chart */}
-        <div className="relative pt-6">
-          {selected && (
-            <div
-              style={{ left: `${tooltipLeftPct}%` }}
-              className="pointer-events-none absolute top-1 -translate-x-1/2 z-10 px-2.5 py-1 rounded-lg bg-[#16233B] border border-white/15 shadow-lg shadow-black/45 text-[11px] font-medium text-white whitespace-nowrap tabular-nums"
-            >
-              <span className="text-slate-300">{selected.label}</span>
-              <span className="mx-1.5 text-slate-500">·</span>
-              <span className="font-mono font-semibold">
-                GH₵ {selected.revenue.toLocaleString()}
-              </span>
-            </div>
-          )}
-
+        {/* Crisp Vertical Column Chart */}
+        <div className="px-2 pb-2">
           <svg
             viewBox={`0 0 ${SVG_W} ${SVG_H}`}
             className="w-full h-auto block select-none"
             role="img"
-            aria-label={`Interactive revenue wave chart for ${range}`}
+            aria-label={`Interactive revenue column chart for ${range}`}
           >
             <defs>
-              <linearGradient id="bento-wave-stroke" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#2563EB" />
-                <stop offset="52%" stopColor="#38BDF8" />
-                <stop offset="100%" stopColor="#2DD4BF" />
+              <linearGradient id="bento-col-active" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#2DD4BF" />
+                <stop offset="55%" stopColor="#38BDF8" />
+                <stop offset="100%" stopColor="#2563EB" />
               </linearGradient>
-              <linearGradient id="bento-wave-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#0EA5E9" stopOpacity="0.34" />
-                <stop offset="55%" stopColor="#14B8A6" stopOpacity="0.14" />
-                <stop offset="100%" stopColor="#0B1526" stopOpacity="0" />
+              <linearGradient id="bento-col-idle" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#3B82F6" stopOpacity="0.52" />
+                <stop offset="100%" stopColor="#1E3A8A" stopOpacity="0.18" />
               </linearGradient>
             </defs>
 
-            {/* Area Fill */}
-            <path d={wave.areaPath} fill="url(#bento-wave-fill)" />
-
-            {/* Subtle Vertical Crosshair */}
-            {selected && (
-              <line
-                x1={selected.x}
-                y1={selected.y}
-                x2={selected.x}
-                y2={SVG_H}
-                stroke="rgba(148, 163, 184, 0.28)"
-                strokeWidth="1"
-              />
-            )}
-
-            {/* Smooth Gradient Line */}
-            <path
-              d={wave.linePath}
-              fill="none"
-              stroke="url(#bento-wave-stroke)"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+            {/* Subtle horizontal guide lines */}
+            <line
+              x1={PAD_X}
+              y1={PAD_TOP + PLOT_H * 0.5}
+              x2={SVG_W - PAD_X}
+              y2={PAD_TOP + PLOT_H * 0.5}
+              stroke="rgba(148,163,184,0.1)"
+              strokeWidth="1"
+              strokeDasharray="3 4"
+            />
+            <line
+              x1={PAD_X}
+              y1={PAD_TOP + PLOT_H}
+              x2={SVG_W - PAD_X}
+              y2={PAD_TOP + PLOT_H}
+              stroke="rgba(148,163,184,0.2)"
+              strokeWidth="1"
             />
 
-            {/* Active Node Glow */}
-            {selected && (
-              <g>
-                <circle
-                  cx={selected.x}
-                  cy={selected.y}
-                  r="10"
-                  fill="#38BDF8"
-                  fillOpacity="0.24"
-                />
-                <circle
-                  cx={selected.x}
-                  cy={selected.y}
-                  r="4.5"
-                  fill="#E0F2FE"
-                  stroke="#38BDF8"
-                  strokeWidth="2"
-                />
-              </g>
-            )}
-
-            {/* Invisible Full-Height Hover/Click Columns */}
-            {wave.coords.map((pt) => {
-              const colW = PLOT_W / Math.max(wave.coords.length - 1, 1);
+            {bars.map((bar) => {
+              const isActive = bar.idx === safeIdx;
+              const hitW = PLOT_W / bars.length;
               return (
-                <rect
-                  key={pt.label}
-                  x={Math.max(0, pt.x - colW / 2)}
-                  y={0}
-                  width={colW}
-                  height={SVG_H}
-                  fill="transparent"
+                <g
+                  key={bar.label}
                   className="cursor-pointer"
-                  onMouseEnter={() => setActiveIndex(pt.idx)}
-                  onClick={() => setActiveIndex(pt.idx)}
-                />
+                  onMouseEnter={() => setActiveIndex(bar.idx)}
+                  onClick={() => setActiveIndex(bar.idx)}
+                >
+                  <rect
+                    x={bar.cx - hitW / 2}
+                    y={0}
+                    width={hitW}
+                    height={SVG_H}
+                    fill="transparent"
+                  />
+                  {/* Soft track slot behind column */}
+                  <rect
+                    x={bar.x}
+                    y={PAD_TOP}
+                    width={bar.w}
+                    height={PLOT_H}
+                    rx="5"
+                    fill="rgba(255,255,255,0.03)"
+                  />
+                  {/* Active / idle column */}
+                  <rect
+                    x={bar.x}
+                    y={bar.y}
+                    width={bar.w}
+                    height={bar.h}
+                    rx="5"
+                    fill={isActive ? 'url(#bento-col-active)' : 'url(#bento-col-idle)'}
+                  />
+                  {isActive && (
+                    <circle
+                      cx={bar.cx}
+                      cy={Math.max(5, bar.y - 5)}
+                      r="2.5"
+                      fill="#2DD4BF"
+                    />
+                  )}
+                  <text
+                    x={bar.cx}
+                    y={SVG_H - 5}
+                    textAnchor="middle"
+                    className={`text-[10px] font-medium ${
+                      isActive ? 'fill-white' : 'fill-slate-400'
+                    }`}
+                  >
+                    {bar.label}
+                  </text>
+                </g>
               );
             })}
           </svg>
@@ -313,11 +305,11 @@ export function LoginTelemetryPreview() {
       </div>
 
       {/* Bottom Asymmetric 2-Card Bento Row */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2.5">
         {/* Left: Payment Split Donut */}
-        <div className="rounded-2xl border border-white/[0.11] bg-[#0B1526]/92 p-4 shadow-xl shadow-black/35 flex flex-col justify-between gap-3">
-          <p className="text-[12px] font-semibold text-slate-200">Payment Split</p>
-          <div className="flex items-center gap-3.5">
+        <div className="rounded-2xl border border-white/[0.11] bg-[#0B1526]/92 p-3.5 shadow-lg shadow-black/30 flex flex-col justify-between gap-2.5">
+          <p className="text-[11.5px] font-semibold text-slate-200">Payment Split</p>
+          <div className="flex items-center gap-3">
             <div className="relative shrink-0" style={{ width: DONUT_SIZE, height: DONUT_SIZE }}>
               <svg
                 viewBox={`0 0 ${DONUT_SIZE} ${DONUT_SIZE}`}
@@ -342,7 +334,7 @@ export function LoginTelemetryPreview() {
                       r={DONUT_RADIUS}
                       fill="none"
                       stroke={seg.color}
-                      strokeWidth={hoveredSlice === seg.idx ? DONUT_STROKE + 1.5 : DONUT_STROKE}
+                      strokeWidth={hoveredSlice === seg.idx ? DONUT_STROKE + 1.2 : DONUT_STROKE}
                       strokeLinecap="round"
                       strokeDasharray={seg.dashArray}
                       strokeDashoffset={seg.dashOffset}
@@ -355,25 +347,25 @@ export function LoginTelemetryPreview() {
                 })}
               </svg>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center leading-none">
-                <span className="text-[12px] font-bold font-mono tabular-nums text-white">
+                <span className="text-[11px] font-bold font-mono tabular-nums text-white">
                   {activePayment ? `${activePayment.pct}%` : '100%'}
                 </span>
-                <span className="text-[9.5px] text-slate-400 mt-0.5">
+                <span className="text-[9px] text-slate-400 mt-0.5">
                   {activePayment ? activePayment.label : 'Mix'}
                 </span>
               </div>
             </div>
 
-            <div className="space-y-2 min-w-0 flex-1">
+            <div className="space-y-1.5 min-w-0 flex-1">
               {data.payments.map((slice, idx) => (
                 <div
                   key={slice.label}
                   onMouseEnter={() => setHoveredSlice(idx)}
                   onMouseLeave={() => setHoveredSlice(null)}
-                  className="flex items-center justify-between gap-1.5 text-[11.5px] cursor-pointer"
+                  className="flex items-center justify-between gap-1 text-[11px] cursor-pointer"
                 >
                   <span className="flex items-center gap-1.5 min-w-0">
-                    <span className={`w-2 h-2 rounded-full shrink-0 ${slice.dotClass}`} />
+                    <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${slice.dotClass}`} />
                     <span
                       className={`truncate transition-colors ${
                         hoveredSlice === idx ? 'text-white font-semibold' : 'text-slate-300'
@@ -382,7 +374,7 @@ export function LoginTelemetryPreview() {
                       {slice.label}
                     </span>
                   </span>
-                  <span className="font-mono tabular-nums text-[10.5px] text-slate-400">
+                  <span className="font-mono tabular-nums text-[10px] text-slate-400">
                     {slice.pct}%
                   </span>
                 </div>
@@ -392,12 +384,12 @@ export function LoginTelemetryPreview() {
         </div>
 
         {/* Right: Branch Performance */}
-        <div className="rounded-2xl border border-white/[0.11] bg-[#0B1526]/92 p-4 shadow-xl shadow-black/35 flex flex-col justify-between gap-3">
-          <p className="text-[12px] font-semibold text-slate-200">Branch Performance</p>
-          <div className="space-y-2.5">
+        <div className="rounded-2xl border border-white/[0.11] bg-[#0B1526]/92 p-3.5 shadow-lg shadow-black/30 flex flex-col justify-between gap-2.5">
+          <p className="text-[11.5px] font-semibold text-slate-200">Branch Performance</p>
+          <div className="space-y-2">
             {data.branches.map((branch) => (
               <div key={branch.name} className="space-y-1">
-                <div className="flex items-center justify-between gap-2 text-[11px]">
+                <div className="flex items-center justify-between gap-2 text-[10.5px]">
                   <span className="text-slate-300 truncate">{branch.name}</span>
                   <span className="font-mono tabular-nums text-slate-200 font-medium shrink-0">
                     GH₵ {branch.amount}
