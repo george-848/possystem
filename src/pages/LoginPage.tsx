@@ -23,6 +23,7 @@ import {
 import { CORP_EASE } from '../components/AnalyticsPrimitives';
 import { OtpCodeInput } from '../components/OtpCodeInput';
 import { LoginTelemetryPreview } from '../components/LoginTelemetryPreview';
+import { SkymaxLogo } from '../components/SkymaxLogo';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { extractAuthErrorCode, formatAuthErrorMessage } from '../lib/authErrors';
@@ -407,31 +408,9 @@ export function LoginPage() {
           {/* Left Column: Balanced Brand Statement & Live Bento Preview */}
           <div className="hidden lg:flex lg:col-span-6 flex-col justify-center gap-7 pr-3">
             <div className="space-y-5">
-              {/* Unboxed Geometric SkymaxPOS Mark + Wordmark */}
+              {/* SkymaxPOS Logo + Wordmark */}
               <div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#0D9488] flex items-center justify-center shrink-0 shadow-lg shadow-[#2563EB]/25">
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="w-5 h-5 text-white"
-                    fill="none"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M4 16.5L9.5 11L13.5 14.5L20 7.5"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    <path
-                      d="M15.5 7.5H20V12"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </span>
+                <SkymaxLogo className="h-12 w-auto max-w-[128px]" roundedClassName="rounded-xl" />
                 <span className="text-[19px] font-bold tracking-tight text-white whitespace-nowrap">
                   Skymax<span className="text-[#38BDF8]">POS</span>
                 </span>
@@ -483,31 +462,9 @@ export function LoginPage() {
 
           {/* Right Column: Frosted Dark Slate Glass Auth Card */}
           <div className="lg:col-span-6 flex flex-col items-center lg:items-end justify-center">
-            {/* Compact Unboxed Brand Header (Mobile / Tablet) */}
+            {/* Compact Brand Header (Mobile / Tablet) */}
             <div className="flex lg:hidden items-center justify-center gap-2.5 mb-7">
-              <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#2563EB] to-[#0D9488] flex items-center justify-center shrink-0 shadow-md shadow-[#2563EB]/25">
-                <svg
-                  viewBox="0 0 24 24"
-                  className="w-4 h-4 text-white"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M4 16.5L9.5 11L13.5 14.5L20 7.5"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M15.5 7.5H20V12"
-                    stroke="currentColor"
-                    strokeWidth="2.2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </span>
+              <SkymaxLogo className="h-11 w-auto max-w-[116px]" roundedClassName="rounded-lg" />
               <span className="text-[17px] font-bold tracking-tight text-white whitespace-nowrap">
                 Skymax<span className="text-[#38BDF8]">POS</span>
               </span>

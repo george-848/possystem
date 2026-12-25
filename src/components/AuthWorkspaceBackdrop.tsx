@@ -1,11 +1,11 @@
 import React from 'react';
 import {
   BarChart3,
-  Building2,
   Package,
   Receipt,
   ShoppingCart,
 } from 'lucide-react';
+import { SkymaxLogo } from './SkymaxLogo';
 
 export type AuthBackdropMode = 'ambient' | 'preparing';
 
@@ -145,7 +145,7 @@ export function WorkspacePrepScreen({
           </div>
 
           {/* Inner conic spinner & brand emblem */}
-          <div className="relative w-14 h-14 flex items-center justify-center">
+          <div className="relative w-[68px] h-[68px] flex items-center justify-center">
             <div
               aria-hidden="true"
               className="auth-ring-spin absolute inset-0 rounded-2xl"
@@ -157,8 +157,8 @@ export function WorkspacePrepScreen({
             >
               <div className="w-full h-full rounded-[14px] bg-[#0F1E34]" />
             </div>
-            <div className="relative w-11 h-11 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#0D9488] flex items-center justify-center shadow-lg shadow-blue-950/50">
-              <Building2 className="w-5 h-5 text-white" />
+            <div className="relative flex items-center justify-center shadow-lg shadow-blue-950/50 rounded-xl">
+              <SkymaxLogo className="w-[56px] h-[56px]" roundedClassName="rounded-xl" />
             </div>
           </div>
         </div>

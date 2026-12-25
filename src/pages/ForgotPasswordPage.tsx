@@ -4,7 +4,6 @@ import {
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Building2,
   CheckCircle2,
   Eye,
   EyeOff,
@@ -15,6 +14,7 @@ import {
 } from 'lucide-react';
 import supermarketPosBackdrop from '../assets/images/supermarket_pos_warehouse_1796215878412.jpg';
 import { OtpCodeInput } from '../components/OtpCodeInput';
+import { SkymaxLogo } from '../components/SkymaxLogo';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatAuthErrorMessage } from '../lib/authErrors';
@@ -185,10 +185,8 @@ export function ForgotPasswordPage() {
             <ArrowLeft className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 enterprise-swing" />
             {isSignedInWorkspace ? 'Back to Workspace' : 'Back to Sign In'}
           </Link>
-          <div className="group inline-flex items-center gap-2 text-xs font-bold text-[#14243A] dark:text-white tracking-wide">
-            <span className="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center">
-              <Building2 className="w-3.5 h-3.5 enterprise-swing" />
-            </span>
+          <div className="group inline-flex items-center gap-2.5 text-sm font-bold text-[#14243A] dark:text-white tracking-wide">
+            <SkymaxLogo className="h-9 w-auto max-w-[96px]" roundedClassName="rounded-lg" />
             <span>SkymaxPOS</span>
           </div>
         </div>

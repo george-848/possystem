@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Building2, CheckCircle2, LogOut, ShieldAlert } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, LogOut, ShieldAlert } from 'lucide-react';
+import { SkymaxLogo } from '../components/SkymaxLogo';
 import { useAuth } from '../contexts/AuthContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
@@ -158,9 +159,7 @@ export function OrganizationSetupPage() {
       <div className="max-w-3xl mx-auto api-glass-card enterprise-modal-in rounded-2xl p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] dark:border-slate-800 pb-4 mb-6">
           <div className="group flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
-              <Building2 className="w-5 h-5 enterprise-swing" />
-            </div>
+            <SkymaxLogo className="h-12 w-auto max-w-[120px]" roundedClassName="rounded-xl" />
             <div>
               <h1 className="text-xl font-bold text-[#172033] dark:text-white">
                 Register Retail Business Workspace

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Monitor, RefreshCw, ShoppingBag, Tag } from 'lucide-react';
+import { CheckCircle2, Monitor, RefreshCw, Tag } from 'lucide-react';
+import { SkymaxLogo } from '../components/SkymaxLogo';
 import { useAuth } from '../contexts/AuthContext';
 import {
   type CustomerDisplayPayload,
@@ -90,9 +91,7 @@ export default function CustomerDisplayPage() {
               className="h-10 w-10 rounded-xl object-contain bg-white p-1 shrink-0"
             />
           ) : (
-            <span className="w-10 h-10 rounded-xl bg-[#2563EB] flex items-center justify-center shrink-0">
-              <ShoppingBag className="w-5 h-5 text-white" />
-            </span>
+            <SkymaxLogo className="h-12 w-auto max-w-[120px]" roundedClassName="rounded-xl" alt={businessName} />
           )}
           <div className="min-w-0">
             <h1 className="text-lg font-bold tracking-tight truncate">{businessName}</h1>

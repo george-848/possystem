@@ -3,13 +3,13 @@ import { createPortal } from 'react-dom';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
-  Building2,
   ChevronDown,
   Lock,
   LogOut,
   Plus,
   WifiOff,
 } from 'lucide-react';
+import { SkymaxLogo } from './SkymaxLogo';
 import { prefetchRouteModule } from '../lib/routePrefetch';
 import {
   getEffectiveSidebarRoute,
@@ -229,9 +229,13 @@ export const SidebarNav = React.memo(function SidebarNav({
           <div
             onMouseEnter={(e) => showFloatingTooltip(e, businessName)}
             onMouseLeave={hideFloatingTooltip}
-            className="w-8 h-8 rounded-lg bg-[#2563EB] flex items-center justify-center text-white shrink-0"
+            className="shrink-0 flex items-center justify-center"
           >
-            <Building2 className="w-4 h-4" />
+            <SkymaxLogo
+              className={isCollapsed ? 'h-10 w-auto max-w-[44px]' : 'h-10 w-auto max-w-[52px]'}
+              roundedClassName="rounded-lg"
+              alt={businessName}
+            />
           </div>
         )}
         {!isCollapsed && (
