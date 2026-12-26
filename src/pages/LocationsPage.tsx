@@ -1637,9 +1637,9 @@ export default function LocationsPage() {
       ) : (
         <div className="space-y-5">
       <PageHeader
-        breadcrumb="Inventory Management · Multi-Location Architecture"
+        breadcrumb="Inventory / Locations"
         title="Warehouses & Locations"
-        subtitle="Manage warehouses, stockrooms, cold rooms, retail stores, and sales floors across branches."
+        subtitle="Manage warehouses, storerooms, cold rooms, and sales floors."
         icon={<Warehouse className="w-5 h-5" />}
         iconTone="teal"
         actions={

@@ -375,9 +375,9 @@ export default function ExpensesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        breadcrumb="Financial Operations"
+        breadcrumb="Finance / Expenses"
         title="Branch Expenses"
-        subtitle={`Track operating costs, deduct till expenses from active Cash Register shifts, and enforce approval thresholds (Policy limit: ${formatMoney(approvalLimit, currency)}).`}
+        subtitle={`Record daily expenses and payouts (Approval limit: ${formatMoney(approvalLimit, currency)}).`}
         icon={<Wallet className="w-5 h-5" />}
         actions={
           canCreate ? (

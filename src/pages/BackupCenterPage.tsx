@@ -150,9 +150,9 @@ export default function BackupCenterPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Tenant Backup, Restore & Export Center"
-        subtitle="Download complete tenant-scoped JSON archives, export module CSVs, and verify restore files before import."
-        breadcrumb="Administration / Backup Center"
+        title="Backup & Export"
+        subtitle="Download backups, export CSV files, and check restore files."
+        breadcrumb="Admin / Backup"
         icon={<DatabaseBackup className="w-5 h-5" />}
         actions={
           <button

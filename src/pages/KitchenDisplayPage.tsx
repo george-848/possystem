@@ -266,9 +266,9 @@ export function KitchenDisplayPage() {
     return (
       <div className="space-y-4">
         <PageHeader
-          title="Kitchen & Bar Display (KDS)"
-          subtitle="Live order tickets for Kitchen, Bar, and Prep stations."
-          breadcrumb="Core / Kitchen & Bar Display"
+          title="Kitchen Display"
+          subtitle="Live orders for kitchen, bar, and prep."
+          breadcrumb="Core / Kitchen Display"
         />
         <div className="api-glass-card p-8 max-w-lg mx-auto text-center space-y-3">
           <UtensilsCrossed className="w-10 h-10 text-amber-500 mx-auto" />

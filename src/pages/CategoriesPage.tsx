@@ -190,7 +190,7 @@ export default function CategoriesPage() {
       <PageHeader
         breadcrumb="Inventory / Categories"
         title="Product Categories"
-        subtitle="Organize your product catalog for fast POS terminal filtering and branch stock visibility."
+        subtitle="Group products so they are easy to find at checkout."
         icon={<Tags className="w-5 h-5" />}
         actions={
           <>

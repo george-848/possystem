@@ -369,9 +369,9 @@ export default function SuppliersPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Suppliers Directory"
-        subtitle="Manage wholesale vendors, payable statements, and overdue balances."
-        breadcrumb="Procurement / Suppliers"
+        title="Suppliers"
+        subtitle="Manage suppliers, statements, and amounts owed."
+        breadcrumb="Purchases / Suppliers"
         icon={<Truck className="w-5 h-5" />}
         actions={
           canManage ? (

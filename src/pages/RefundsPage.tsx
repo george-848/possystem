@@ -410,8 +410,8 @@ export function RefundsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Returns & Refunds Management"
-        subtitle="Process item returns with supervisor approval, restocking, and damaged-goods tracking."
+        title="Returns & Refunds"
+        subtitle="Process returns, approve refunds, and restock items."
         breadcrumb="Operations / Refunds"
         icon={<RotateCcw className="w-5 h-5" />}
         actions={

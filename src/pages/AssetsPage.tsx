@@ -186,8 +186,8 @@ export default function AssetsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Fixed Asset Management & Depreciation"
-        subtitle="Track POS hardware, vehicles, machinery, net book values, and run automated monthly depreciation with GL posting."
+        title="Fixed Assets"
+        subtitle="Track equipment, vehicles, value, and monthly wear."
         breadcrumb="Finance / Fixed Assets"
         actions={
           <div className="flex flex-wrap items-center gap-2">

@@ -217,9 +217,9 @@ export default function StorefrontPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Online Storefront & E-Commerce Orders"
-        subtitle="Publish a live retail storefront synced with branch inventory and fulfill pickup or delivery orders with automatic stock deduction."
-        breadcrumb="Commerce / Storefront"
+        title="Online Store"
+        subtitle="Sell online synced with branch stock for pickup or delivery."
+        breadcrumb="Sales / Online Store"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button

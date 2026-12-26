@@ -177,8 +177,8 @@ export default function RestaurantTablesPage() {
     return (
       <div className="space-y-4">
         <PageHeader
-          title="Table Map, Split Bills & Tips"
-          subtitle="Manage dine-in floor zones, table occupancy, equal bill splits, and server tips."
+          title="Tables & Split Bills"
+          subtitle="Manage dining tables, split bills, and tips."
           breadcrumb="Core / Table Map"
           icon={<Table2 className="w-5 h-5" />}
         />
@@ -205,8 +205,8 @@ export default function RestaurantTablesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Table Map, Split Bills & Tips"
-        subtitle={`Live floor zones, table statuses, bill splits, and tips for ${activeBranch?.branchName || 'this branch'}.`}
+        title="Tables & Split Bills"
+        subtitle={`Live tables, split bills, and tips for ${activeBranch?.branchName || 'this branch'}.`}
         breadcrumb="Core / Table Map"
         icon={<Table2 className="w-5 h-5" />}
         actions={

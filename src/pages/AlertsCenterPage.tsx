@@ -128,9 +128,9 @@ export default function AlertsCenterPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Automated Alerts & Scheduled Reports"
-        subtitle="Configure end-of-day Z-report digests, low-stock alerts, expiring batch warnings, and customer debt reminders."
-        breadcrumb="Administration / Alerts Center"
+        title="Alerts & Reports"
+        subtitle="Set up daily summaries, low-stock, expiry, and debt reminders."
+        breadcrumb="Admin / Alerts"
         icon={<BellRing className="w-5 h-5" />}
         actions={
           <a

@@ -1066,9 +1066,9 @@ export function DashboardPage() {
     return (
         <div className="space-y-5">
           <PageHeader
-            breadcrumb="Cashier Workspace"
+            breadcrumb="Cashier Home"
             title={`Welcome back, ${firstName}`}
-            subtitle={`${activeBranch?.branchName || ''} (${activeBranch?.branchCode || ''}) · Register & POS Overview`}
+            subtitle={`${activeBranch?.branchName || ''} · POS & Shift Overview`}
             icon={<LayoutDashboard className="w-5 h-5" />}
             actions={
               <>
@@ -1200,7 +1200,7 @@ export function DashboardPage() {
             <CorporateChartCard
               className="lg:col-span-2"
               accentTone="blue"
-              kicker="Shift Performance"
+              kicker="Your Shift"
               title="My 7-Day Sales Trend"
               subtitle={`Personal daily POS volume (${sym})`}
               icon={
@@ -1242,9 +1242,9 @@ export function DashboardPage() {
 
             <CorporateChartCard
               accentTone="emerald"
-              kicker="Tender Distribution"
+              kicker="Payments"
               title="Today's Payment Breakdown"
-              subtitle="Distribution of your shift receipts"
+              subtitle="Sales by payment type"
               icon={
                 <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white shadow-sm shadow-emerald-600/25 flex items-center justify-center shrink-0">
                   <CreditCard className="w-4 h-4 enterprise-swing" />
@@ -1458,12 +1458,12 @@ export function DashboardPage() {
       <div className="space-y-5">
         {/* Executive Page Header */}
         <PageHeader
-          breadcrumb={`Overview · ${organization?.businessName || 'Enterprise Retail'}`}
+          breadcrumb={`Overview · ${organization?.businessName || 'My Business'}`}
           title={`Welcome back, ${firstName}`}
           subtitle={
             isSuperAdmin
-              ? `Consolidated performance across ${dashboardScopeBranches.length} branch(es) · Today: ${formatMoney(todayStats.todayRevMinor, sym)} (${todayStats.todayCount} orders)`
-              : `${activeBranch?.branchName || ''} (${activeBranch?.branchCode || ''}) · Today: ${formatMoney(todayStats.todayRevMinor, sym)}`
+              ? `${dashboardScopeBranches.length} branch(es) · Today: ${formatMoney(todayStats.todayRevMinor, sym)} (${todayStats.todayCount} sales)`
+              : `${activeBranch?.branchName || ''} · Today: ${formatMoney(todayStats.todayRevMinor, sym)}`
           }
           icon={<LayoutDashboard className="w-5 h-5" />}
           actions={

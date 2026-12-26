@@ -1507,9 +1507,9 @@ export default function TransfersPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        breadcrumb="Inventory & Logistics"
-        title="Stock Transfers & In-Transit Tracking"
-        subtitle="Move stock cleanly between warehouses inside a branch or across branches with atomic inventory & in-transit accounting."
+        breadcrumb="Inventory / Transfers"
+        title="Stock Transfers"
+        subtitle="Move stock between rooms or branches and track deliveries."
         icon={<ArrowLeftRight className="w-5 h-5" />}
         actions={
           canTransfer ? (

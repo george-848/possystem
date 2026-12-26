@@ -371,9 +371,9 @@ export default function QuotationsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        breadcrumb="Transactions / Quotations"
-        title="Quotations & Proforma Invoices"
-        subtitle="Prepare customer quotes without deducting inventory, export Proforma PDFs, and convert accepted quotes into POS sales in one click."
+        breadcrumb="Sales / Quotations"
+        title="Quotations"
+        subtitle="Create customer quotes, share PDFs, and convert to sales."
         icon={<FileText className="w-5 h-5" />}
         actions={
           canCreate ? (

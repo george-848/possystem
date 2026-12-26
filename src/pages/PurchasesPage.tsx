@@ -804,9 +804,9 @@ export default function PurchasesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Purchases & Goods Receiving"
-        subtitle="Issue branch purchase orders, approve supplier invoices, and atomically receive goods into stock."
-        breadcrumb="Procurement / Purchase Orders"
+        title="Purchases"
+        subtitle="Create purchase orders, approve bills, and receive stock."
+        breadcrumb="Purchases / Orders"
         icon={<ClipboardList className="w-5 h-5" />}
         actions={
           canCreate ? (

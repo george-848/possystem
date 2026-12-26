@@ -284,9 +284,9 @@ export function SalesPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Sales & Receipt Ledger"
-        subtitle="Inspect completed transactions, print thermal receipts, and export PDF copies."
-        breadcrumb="Operations / Sales Ledger"
+        title="Sales & Receipts"
+        subtitle="View completed sales, print receipts, and export PDFs."
+        breadcrumb="Operations / Sales"
         icon={<ReceiptText className="w-5 h-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2">

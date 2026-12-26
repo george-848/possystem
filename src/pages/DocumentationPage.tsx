@@ -157,8 +157,8 @@ export function DocumentationPage() {
     <div className="space-y-5">
       <PageHeader
         breadcrumb="Help & Training"
-        title="Operations & Inventory Guide"
-        subtitle="Step-by-step standard operating procedures with annotated screen snapshots. Download ready-to-share PowerPoint slides or PDF manuals for staff onboarding."
+        title="User Guide"
+        subtitle="Step-by-step guides with screenshots. Download as PDF or PowerPoint."
         icon={<BookOpen className="w-5 h-5" />}
         iconTone="blue"
         actions={

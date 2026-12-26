@@ -102,14 +102,14 @@ type StatusFilter = 'all' | 'healthy_completed' | 'attention_flagged' | 'pending
 const CHART_COLORS = ['#2563EB', '#16A34A', '#0D9488', '#F59E0B', '#3B82F6', '#DC2626'];
 
 const TAB_ITEMS: Array<{ key: ReportTab; label: string }> = [
-  { key: 'overview', label: 'Executive Overview' },
-  { key: 'sales', label: 'Sales & Customers' },
-  { key: 'products', label: 'Products & Categories' },
-  { key: 'inventory', label: 'Inventory & Transfers' },
-  { key: 'financial', label: 'Financial P&L & Cash Shifts' },
-  { key: 'operations', label: 'Branches, Purchasing & Audit' },
-  { key: 'aging', label: 'AR / AP Aging' },
-  { key: 'custom', label: 'Custom Builder' },
+  { key: 'overview', label: 'Overview' },
+  { key: 'sales', label: 'Sales' },
+  { key: 'products', label: 'Products' },
+  { key: 'inventory', label: 'Stock & Transfers' },
+  { key: 'financial', label: 'Profit & Cash' },
+  { key: 'operations', label: 'Branches & Orders' },
+  { key: 'aging', label: 'Debts & Bills' },
+  { key: 'custom', label: 'Custom Report' },
 ];
 
 interface CustomColumnDef {
@@ -175,7 +175,7 @@ const CUSTOM_DATASET_SCHEMAS: Record<
     ],
   },
   batches: {
-    label: 'Expiry Batches (FEFO)',
+    label: 'Expiry Batches',
     columns: [
       { key: 'product', label: 'Product' },
       { key: 'sku', label: 'SKU' },
@@ -187,7 +187,7 @@ const CUSTOM_DATASET_SCHEMAS: Record<
     ],
   },
   payroll: {
-    label: 'Ghana Statutory Payroll Runs',
+    label: 'Payroll Runs',
     columns: [
       { key: 'periodLabel', label: 'Period' },
       { key: 'payDate', label: 'Pay Date' },
@@ -1552,7 +1552,7 @@ export default function ReportsPage() {
     if (tab === 'financial') {
       return {
         filename: `financial_statement_${getDateKey()}`,
-        title: 'Financial P&L & Cash Shift Reconciliation Report',
+        title: 'Profit, Loss & Cash Report',
         headers: ['Line Item', `Amount (${currencyCode})`, 'Share / Margin'],
         rows: [
           ['Gross Sales Revenue', (financialSummary.grossRevenueMinor / 100).toFixed(2), '100.0%'],
@@ -1814,9 +1814,9 @@ export default function ReportsPage() {
       {/* Page Header */}
       <div className="no-print">
         <PageHeader
-          title="Reports & Cross-App Analytics"
-          subtitle="Executive reporting across POS sales, product velocity, branch inventory, transfers, P&L, cash shifts, and audit logs."
-          breadcrumb="Intelligence / Reports"
+          title="Reports & Analytics"
+          subtitle="View sales, stock, profit, cash shifts, and activity reports."
+          breadcrumb="Reports"
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <OfflineConnectivityBadge

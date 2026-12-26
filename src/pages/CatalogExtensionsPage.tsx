@@ -304,8 +304,8 @@ export default function CatalogExtensionsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Variants, Modifiers & Serial / Warranty"
-        subtitle="Manage multi-attribute SKU matrices, restaurant add-on modifiers, and IMEI/serial warranty tracking."
+        title="Variants, Add-ons & Serials"
+        subtitle="Manage sizes, colors, add-ons, and warranty serial numbers."
         breadcrumb="Catalog & Stock / Extensions"
         icon={<Layers className="w-5 h-5" />}
       />
@@ -320,9 +320,9 @@ export default function CatalogExtensionsPage() {
       <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-2">
         <div className="flex flex-wrap gap-1">
           {[
-            { id: 'variants' as const, label: 'Variants & Matrix', icon: Layers },
-            { id: 'modifiers' as const, label: 'Restaurant Modifiers', icon: SlidersHorizontal },
-            { id: 'serials' as const, label: 'Serial / IMEI & Warranty', icon: ShieldCheck },
+            { id: 'variants' as const, label: 'Variants', icon: Layers },
+            { id: 'modifiers' as const, label: 'Add-ons', icon: SlidersHorizontal },
+            { id: 'serials' as const, label: 'Serials & Warranty', icon: ShieldCheck },
           ].map((t) => {
             const Icon = t.icon;
             return (
@@ -358,7 +358,7 @@ export default function CatalogExtensionsPage() {
         <div className="space-y-4">
           {canEdit && (
             <form onSubmit={handleGenerateVariants} className="api-glass-card p-4 space-y-3 text-xs">
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">Generate Variant Matrix</h3>
+              <h3 className="text-sm font-bold text-[#172033] dark:text-white">Add Variants</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
                 <select
                   required
@@ -506,7 +506,7 @@ export default function CatalogExtensionsPage() {
         <div className="space-y-4">
           {canEdit && (
             <form onSubmit={handleAddModifierGroup} className="api-glass-card p-4 space-y-3 text-xs">
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">Create Restaurant Modifier Group</h3>
+              <h3 className="text-sm font-bold text-[#172033] dark:text-white">New Add-on Group</h3>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                 <input
                   required
@@ -591,7 +591,7 @@ export default function CatalogExtensionsPage() {
           {canEdit && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               <form onSubmit={handleRegisterSerial} className="api-glass-card p-4 space-y-3 text-xs">
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white">Register Serial / IMEI Unit</h3>
+                <h3 className="text-sm font-bold text-[#172033] dark:text-white">Add Serial / IMEI</h3>
                 <select
                   required
                   value={serProductId}

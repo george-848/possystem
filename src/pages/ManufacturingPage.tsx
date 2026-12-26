@@ -658,8 +658,8 @@ export default function ManufacturingPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Manufacturing, Recipes & Production (BOM)"
-        subtitle="Manage POS sale recipes & production BOMs, inspect ingredient availability, and run staged production orders."
+        title="Manufacturing & Recipes"
+        subtitle="Set up recipes, check ingredients, and track production."
         breadcrumb="Operations / Manufacturing"
         icon={<Factory className="w-5 h-5" />}
         actions={

@@ -231,8 +231,8 @@ export default function HrPayrollPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="HRM & Ghana Statutory Payroll"
-        subtitle="Staff records, leave approvals, monthly payroll runs with 5.5% / 13% SSNIT & GRA PAYE deductions, and PDF payslips."
+        title="HR & Payroll"
+        subtitle="Manage staff, leave, monthly pay, SSNIT/PAYE, and payslips."
         breadcrumb="People / HR & Payroll"
         actions={
           canManageHr ? (

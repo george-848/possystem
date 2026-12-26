@@ -601,9 +601,9 @@ export default function UsersPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        breadcrumb="Workforce & Security"
+        breadcrumb="People / Staff"
         title="Staff Accounts & Access"
-        subtitle="Create staff accounts manually with login passwords, role permissions, branch access, and status controls."
+        subtitle="Add staff, set passwords, assign roles, and pick branches."
         icon={<ShieldCheck className="w-5 h-5" />}
         actions={
           canCreate ? (

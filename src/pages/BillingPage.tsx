@@ -286,9 +286,9 @@ export default function BillingPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Subscription Plan & Billing"
-        subtitle="Manage entitlements, branch & terminal quotas, Paystack & Ghana Mobile Money renewals."
-        breadcrumb="Administration / Billing"
+        title="Plan & Billing"
+        subtitle="View your plan limits and renew with MoMo or Card."
+        breadcrumb="Admin / Billing"
         actions={
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
             <div className="px-3 py-1.5 rounded-lg bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800">

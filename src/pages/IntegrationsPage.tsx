@@ -140,9 +140,9 @@ export default function IntegrationsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Webhooks, WhatsApp & ERP Integrations"
-        subtitle="Subscribe external ERPs to HMAC-SHA256 signed events and review WhatsApp & Offline PWA readiness."
-        breadcrumb="Administration / Integrations"
+        title="Integrations"
+        subtitle="Connect external apps, WhatsApp, and check offline status."
+        breadcrumb="Admin / Integrations"
         icon={<Webhook className="w-5 h-5" />}
         actions={
           canManage ? (
@@ -164,14 +164,14 @@ export default function IntegrationsPage() {
               <span className="api-medallion w-7 h-7 rounded-lg flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
               </span>
-              Outbound HMAC Signing
+              Secure Webhooks
             </span>
             <span className="text-[11px] font-mono font-semibold bg-[#EFF6FF] dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300 px-2 py-0.5 rounded-lg border border-[#E2E8F0] dark:border-blue-800/60">
-              SSRF Guarded
+              Verified
             </span>
           </div>
           <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
-            All webhook dispatches validate public hosts/IPs server-side and sign payloads with{' '}
+            Every webhook call is checked for safety and signed with{' '}
             <code className="font-mono text-[#172033] dark:text-slate-200">X-SkymaxPOS-Signature</code>.
           </p>
         </div>

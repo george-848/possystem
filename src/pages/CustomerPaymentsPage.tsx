@@ -172,9 +172,9 @@ export default function CustomerPaymentsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Integrated Customer Payments"
-        subtitle="Configure MoMo, Card, and Paystack checkout flows for POS and online storefront orders."
-        breadcrumb="Transactions / Customer Payments"
+        title="Customer Payments"
+        subtitle="Set up MoMo, Card, and Paystack checkout options."
+        breadcrumb="Sales / Payments"
         icon={<CreditCard className="w-5 h-5" />}
       />
 

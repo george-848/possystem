@@ -308,9 +308,9 @@ export default function GiftCardsPromosPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        breadcrumb="Transactions / Loyalty & Vouchers"
+        breadcrumb="Sales / Gift Cards & Promos"
         title="Gift Cards & Promo Codes"
-        subtitle="Issue stored-value gift cards, manage balances, and launch percentage or fixed promo campaigns for the POS terminal."
+        subtitle="Issue gift cards, check balances, and run discount codes."
         icon={<Gift className="w-5 h-5" />}
         actions={
           canManage ? (

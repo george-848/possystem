@@ -288,8 +288,8 @@ export default function BranchesPage() {
     <div className="space-y-4">
       <PageHeader
         breadcrumb="Multi-Branch / Network"
-        title="Branch Network & POS Terminals"
-        subtitle="Configure retail outlets, registered POS counter terminals, storage zones, and branch status."
+        title="Branches & POS Terminals"
+        subtitle="Manage shops, POS counters, storage rooms, and branch status."
         icon={<Store className="w-5 h-5" />}
         actions={
           canCreate ? (

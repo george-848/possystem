@@ -75,14 +75,14 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
       <CorporateChartCard
         className="lg:col-span-5"
         accentTone="violet"
-        kicker="Merchandising Leaders"
+        kicker="Top Products"
         icon={
           <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] text-white shadow-sm shadow-violet-600/25 flex items-center justify-center shrink-0">
             <Package className="w-4 h-4 enterprise-swing" />
           </span>
         }
         title="Top Selling Products"
-        subtitle="Ranked by real units sold in selected period"
+        subtitle="Top items by units sold"
         rightSlot={
           <Link
             to="/products"
@@ -169,9 +169,9 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
       <CorporateChartCard
         className="lg:col-span-4"
         accentTone="emerald"
-        kicker="Settlement Channels"
+        kicker="Payments"
         title="Payment Method Mix"
-        subtitle="Settlement breakdown across sales"
+        subtitle="Sales by payment type"
         icon={
           <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white shadow-sm shadow-emerald-600/25 flex items-center justify-center shrink-0">
             <CreditCard className="w-4 h-4 enterprise-swing" />
@@ -263,9 +263,9 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
       <CorporateChartCard
         className="lg:col-span-3"
         accentTone="amber"
-        kicker="Store Velocity"
+        kicker="Busiest Hours"
         title="Peak Operating Hours"
-        subtitle="Hourly ticket velocity"
+        subtitle="Sales by hour"
         icon={
           <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-white shadow-sm shadow-amber-500/25 flex items-center justify-center shrink-0">
             <Clock className="w-4 h-4 enterprise-swing" />

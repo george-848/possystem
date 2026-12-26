@@ -579,9 +579,9 @@ export default function PlatformAdminPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Platform Super Admin"
-        subtitle="Manage registered businesses, subscription plans, feature overrides, Paystack revenue, and customer support across all tenants."
-        breadcrumb="Platform Owner Control Plane"
+        title="Platform Admin"
+        subtitle="Manage businesses, plans, payments, and support."
+        breadcrumb="Platform Admin"
         icon={<Crown className="w-5 h-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2">

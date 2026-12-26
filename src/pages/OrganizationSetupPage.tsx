@@ -162,14 +162,14 @@ export function OrganizationSetupPage() {
             <SkymaxLogo className="h-12 w-auto max-w-[120px]" roundedClassName="rounded-xl" />
             <div>
               <h1 className="text-xl font-bold text-[#172033] dark:text-white">
-                Register Retail Business Workspace
+                Register New Business
               </h1>
               <p className="text-xs text-[#64748B] dark:text-slate-400">
                 Signed in as{' '}
                 {firebaseUser?.displayName
                   ? `${firebaseUser.displayName} (${firebaseUser.email})`
                   : firebaseUser?.email}{' '}
-                · Provisions isolated tenant data, RBAC roles, POS-01, and 14-day free trial
+                · Sets up your business, first branch, and 14-day free trial
               </p>
             </div>
           </div>

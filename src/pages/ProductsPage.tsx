@@ -435,8 +435,8 @@ export function ProductsPage() {
     <div className="space-y-4">
       <PageHeader
         breadcrumb="Inventory / Catalog"
-        title="Central Product Catalog"
-        subtitle="Manage master SKUs, pricing tiers, tax rules, barcodes, and multi-branch availability."
+        title="Products"
+        subtitle="Manage products, prices, barcodes, and stock by branch."
         icon={<Package className="w-5 h-5" />}
         actions={
           <>

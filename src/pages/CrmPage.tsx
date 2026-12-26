@@ -316,9 +316,9 @@ export default function CrmPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="CRM & Sales Pipeline"
-        subtitle="Track prospective deals, convert won leads into customers, and issue PDF/WhatsApp quotes."
-        breadcrumb="Growth / CRM & Pipeline"
+        title="Sales Leads"
+        subtitle="Track leads, turn them into customers, and send quotes."
+        breadcrumb="Growth / Leads"
         actions={
           canManage ? (
             <div className="flex items-center gap-2">

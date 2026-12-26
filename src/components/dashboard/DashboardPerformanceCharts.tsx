@@ -99,14 +99,14 @@ export const DashboardPerformanceCharts = memo(function DashboardPerformanceChar
       <CorporateChartCard
         className="lg:col-span-8"
         accentTone="blue"
-        kicker="Revenue & Order Telemetry"
+        kicker="Sales Overview"
         icon={
           <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
             <TrendingUp className="w-4 h-4 enterprise-swing" />
           </span>
         }
-        title="Revenue and Sales Performance"
-        subtitle={`Comparing ${perfGranularity} revenue, volume & margin (${currencyCode})`}
+        title="Sales & Revenue"
+        subtitle={`${perfGranularity} sales and profit (${currencyCode})`}
         rightSlot={
           <div className="flex flex-wrap items-center gap-2">
             <AnimatedSegmentedControl
@@ -349,7 +349,7 @@ export const DashboardPerformanceCharts = memo(function DashboardPerformanceChar
       <CorporateChartCard
         className="lg:col-span-4"
         accentTone="teal"
-        kicker={isSuperAdmin ? 'Network Comparison' : 'Branch Team'}
+        kicker={isSuperAdmin ? 'Branches' : 'Cashiers'}
         icon={
           <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0D9488] to-[#0F766E] text-white shadow-sm shadow-teal-600/25 flex items-center justify-center shrink-0">
             <Building2 className="w-4 h-4 enterprise-swing" />

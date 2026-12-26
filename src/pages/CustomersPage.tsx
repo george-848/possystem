@@ -691,9 +691,9 @@ export default function CustomersPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Customer Directory & Credit Accounts"
-        subtitle="Manage retail & wholesale pricing tiers, loyalty points, store credit wallets, and printable statements."
-        breadcrumb="Relations / Customers"
+        title="Customers & Credit"
+        subtitle="Manage customers, loyalty points, store credit, and balances."
+        breadcrumb="People / Customers"
         icon={<Users className="w-5 h-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2">

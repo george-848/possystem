@@ -419,7 +419,7 @@ export function LoginPage() {
                   One Business. Multiple Locations. Unified Management.
                 </h2>
                 <p className="text-[13.5px] leading-relaxed text-slate-400">
-                  Manage sales, inventory, branch operations, and business performance through one intelligent, centralized platform with offline capabilities, real-time synchronization, and seamless multi-branch connectivity.
+                  Manage sales, stock, and branches in one place—works offline and syncs live.
                 </p>
 
                 {/* Capability Strip directly below subtitle, above cards */}

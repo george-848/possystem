@@ -388,8 +388,8 @@ export default function AccountingPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Double-Entry Accounting & General Ledger"
-        subtitle="Chart of accounts, balanced journal entries, Trial Balance, P&L, Balance Sheet, Cash Flow, and Bank/MoMo reconciliation."
+        title="Accounting"
+        subtitle="Track accounts, journal entries, profit & loss, and bank checks."
         breadcrumb="Finance / Accounting"
         actions={
           <div className="flex flex-wrap items-center gap-2">

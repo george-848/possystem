@@ -253,9 +253,9 @@ export default function RolesPermissionsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Roles & Access Control Matrix"
-        subtitle={`Configure organization & branch role policies across all ${PERMISSION_CATALOG.length} granular permissions and user overrides.`}
-        breadcrumb="Security / Roles & Permissions"
+        title="Roles & Permissions"
+        subtitle={`Control what each role can view or edit (${PERMISSION_CATALOG.length} permissions).`}
+        breadcrumb="Security / Roles"
         icon={<ShieldCheck className="w-5 h-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2 shrink-0">

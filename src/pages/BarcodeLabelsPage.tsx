@@ -117,8 +117,8 @@ export default function BarcodeLabelsPage() {
     <div className="space-y-4">
       <div className="print:hidden">
         <PageHeader
-          title="Barcode & Shelf-Label Designer"
-          subtitle="Design and batch-print thermal or A4 barcode and shelf price labels straight from your product catalog."
+          title="Barcode Labels"
+          subtitle="Print barcode and price labels from your products."
           breadcrumb="Catalog & Stock / Barcode Labels"
           icon={<Barcode className="w-5 h-5" />}
           actions={

@@ -579,9 +579,9 @@ export function CashRegisterPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        breadcrumb="Treasury & POS Shifts"
-        title="Cash Register & Cashier Shifts"
-        subtitle="Track opening floats, cash sales, refunds, drawer deposits/withdrawals, and shift sign-off."
+        breadcrumb="Sales / Cash Register"
+        title="Cash Register & Shifts"
+        subtitle="Track opening cash, sales, refunds, payouts, and shift close."
         icon={<Wallet className="w-5 h-5" />}
         actions={
           <div className="flex flex-wrap items-center gap-2">

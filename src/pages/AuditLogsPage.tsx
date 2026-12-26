@@ -193,9 +193,9 @@ export default function AuditLogsPage() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Security & Audit Trail"
-        subtitle="Immutable chronological log of authentication events, checkout sales, stock movements, and RBAC changes."
-        breadcrumb="Governance / Audit Trail"
+        title="Activity Log"
+        subtitle="History of logins, sales, stock changes, and permission updates."
+        breadcrumb="Security / Activity Log"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button

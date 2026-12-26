@@ -416,8 +416,8 @@ export default function SettingsPage() {
     <div className="space-y-4">
       <PageHeader
         title="System Settings"
-        subtitle="Manage organization profile, tax & currency rules, receipt policies, and deployment readiness."
-        breadcrumb="Administration / Settings"
+        subtitle="Update business info, tax, currency, and receipt settings."
+        breadcrumb="Admin / Settings"
       />
 
       {isReadOnlySubscription && (
