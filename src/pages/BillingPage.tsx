@@ -20,6 +20,7 @@ import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import {
   evaluatePlanChangeCompatibility,
+  formatPlanProductLimit,
   getIncrementalPlanFeatures,
   getPlanById,
   getPlanPriceMinor,
@@ -527,21 +528,31 @@ export default function BillingPage() {
 
                 <div className="border-t border-[#E2E8F0] dark:border-slate-800 pt-2.5 space-y-1 text-xs text-slate-700 dark:text-slate-300 font-mono tabular-nums">
                   <p>
-                    Branches: <strong>{plan.limits.maxBranches ?? 'Unlimited'}</strong>
-                  </p>
-                  <p>
-                    Users: <strong>{plan.limits.maxStaff ?? 'Unlimited'}</strong>
-                  </p>
-                  <p>
-                    POS Registers: <strong>{plan.limits.maxTerminals ?? 'Unlimited'}</strong>
-                  </p>
-                  <p>
-                    Products &amp; Invoices:{' '}
+                    Branches:{' '}
                     <strong>
-                      {plan.limits.maxProducts
-                        ? plan.limits.maxProducts.toLocaleString()
+                      {plan.limits.maxBranches !== null
+                        ? plan.limits.maxBranches.toLocaleString()
                         : 'Unlimited'}
                     </strong>
+                  </p>
+                  <p>
+                    Users:{' '}
+                    <strong>
+                      {plan.limits.maxStaff !== null
+                        ? plan.limits.maxStaff.toLocaleString()
+                        : 'Unlimited'}
+                    </strong>
+                  </p>
+                  <p>
+                    POS Registers:{' '}
+                    <strong>
+                      {plan.limits.maxTerminals !== null
+                        ? plan.limits.maxTerminals.toLocaleString()
+                        : 'Unlimited'}
+                    </strong>
+                  </p>
+                  <p>
+                    Products: <strong>{formatPlanProductLimit(plan.limits)}</strong>
                   </p>
                 </div>
 

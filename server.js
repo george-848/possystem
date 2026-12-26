@@ -730,7 +730,7 @@ var FEATURE_CATALOG = [
   {
     key: "basic_reports",
     label: "Sales, Profit, Stock & Customer Reports",
-    description: "Unlimited products & invoices, expiry/stock tracking, basic user roles, CSV exports, and WhatsApp & email support.",
+    description: "Product catalog & invoices, expiry/stock tracking, basic user roles, CSV exports, and WhatsApp & email support.",
     minimumPlan: "starter"
   },
   {
@@ -896,7 +896,7 @@ var DEFAULT_SAAS_PLANS = [
     planId: "starter",
     name: "Starter",
     tagline: "For single-branch shops & boutiques",
-    description: "1 branch, up to 5 users, unlimited products & invoices, no per-terminal fees, fast offline-ready POS, purchases, suppliers & expenses, internal transfers (warehouses & rooms), and daily profit reports.",
+    description: "1 branch, up to 5 users, fast offline-ready POS, purchases, suppliers & expenses, internal transfers (warehouses & rooms), and daily profit reports.",
     currency: "GHS",
     monthlyPriceMinor: 9900,
     // GH₵99.00 / mo

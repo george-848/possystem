@@ -31,7 +31,7 @@ export const FEATURE_CATALOG: FeatureDefinition[] = [
     key: 'basic_reports',
     label: 'Sales, Profit, Stock & Customer Reports',
     description:
-      'Unlimited products & invoices, expiry/stock tracking, basic user roles, CSV exports, and WhatsApp & email support.',
+      'Product catalog & invoices, expiry/stock tracking, basic user roles, CSV exports, and WhatsApp & email support.',
     minimumPlan: 'starter',
   },
   {
@@ -225,7 +225,7 @@ export const DEFAULT_SAAS_PLANS: SubscriptionPlan[] = [
     name: 'Starter',
     tagline: 'For single-branch shops & boutiques',
     description:
-      '1 branch, up to 5 users, unlimited products & invoices, no per-terminal fees, fast offline-ready POS, purchases, suppliers & expenses, internal transfers (warehouses & rooms), and daily profit reports.',
+      '1 branch, up to 5 users, fast offline-ready POS, purchases, suppliers & expenses, internal transfers (warehouses & rooms), and daily profit reports.',
     currency: 'GHS',
     monthlyPriceMinor: 9900, // GH₵99.00 / mo
     annualPriceMinor: 100000, // GH₵1,000.00 / yr (~2 months free)
@@ -421,6 +421,38 @@ export function getPlanPriceMinor(
   billingCycle: BillingCycle
 ): number {
   return billingCycle === 'annual' ? plan.annualPriceMinor : plan.monthlyPriceMinor;
+}
+
+export function formatPlanProductLimit(limits: PlanLimits): string {
+  if (limits.maxProducts !== null && limits.maxProducts !== undefined) {
+    return limits.maxProducts.toLocaleString();
+  }
+  if (limits.fairUseProductCap !== undefined && limits.fairUseProductCap !== null) {
+    return `${limits.fairUseProductCap.toLocaleString()} (fair-use)`;
+  }
+  return 'Unlimited';
+}
+
+export function formatPlanLimitsSummary(limits: PlanLimits): string {
+  const branches =
+    limits.maxBranches !== null
+      ? `${limits.maxBranches.toLocaleString()} branch${limits.maxBranches === 1 ? '' : 'es'}`
+      : 'Unlimited branches';
+  const staff =
+    limits.maxStaff !== null
+      ? `Up to ${limits.maxStaff.toLocaleString()} user${limits.maxStaff === 1 ? '' : 's'}`
+      : 'Unlimited users';
+  const terminals =
+    limits.maxTerminals !== null
+      ? `${limits.maxTerminals.toLocaleString()} POS terminal${limits.maxTerminals === 1 ? '' : 's'}`
+      : 'Unlimited POS';
+  const products =
+    limits.maxProducts !== null && limits.maxProducts !== undefined
+      ? `Up to ${limits.maxProducts.toLocaleString()} product${limits.maxProducts === 1 ? '' : 's'}`
+      : limits.fairUseProductCap !== undefined && limits.fairUseProductCap !== null
+        ? `Up to ${limits.fairUseProductCap.toLocaleString()} products (fair-use)`
+        : 'Unlimited products';
+  return `${branches} · ${staff} · ${terminals} · ${products}`;
 }
 
 export interface IncrementalPlanFeatures {

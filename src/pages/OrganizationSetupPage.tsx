@@ -5,7 +5,7 @@ import { SkymaxLogo } from '../components/SkymaxLogo';
 import { useAuth } from '../contexts/AuthContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
-import { getIncrementalPlanFeatures } from '../lib/entitlements';
+import { formatPlanLimitsSummary, getIncrementalPlanFeatures } from '../lib/entitlements';
 import { formatMoney } from '../lib/money';
 import { registerTenantBusiness } from '../services/saasService';
 
@@ -212,7 +212,7 @@ export function OrganizationSetupPage() {
                     onClick={() =>
                       setPlanId(plan.planId as 'starter' | 'professional' | 'business' | 'enterprise')
                     }
-                    className={`text-left p-4 rounded-xl border transition-all ${
+                    className={`text-left p-4 rounded-xl border transition-colors ${
                       selected
                         ? 'border-[#2563EB] dark:border-blue-400 bg-blue-50/70 dark:bg-blue-950/50 ring-1 ring-[#2563EB] shadow-sm shadow-blue-600/10'
                         : 'border-[#E2E8F0] dark:border-slate-700/80 bg-white dark:bg-[#0B1320] hover:border-slate-300 dark:hover:border-slate-600'
@@ -233,9 +233,7 @@ export function OrganizationSetupPage() {
                     </div>
                     <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">{plan.tagline}</p>
                     <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-2 font-mono tabular-nums">
-                      {plan.limits.maxBranches ?? 'Unlimited'} branch
-                      {plan.limits.maxBranches === 1 ? '' : 'es'} · Up to{' '}
-                      {plan.limits.maxStaff ?? 'Unlimited'} users · Unlimited POS &amp; products
+                      {formatPlanLimitsSummary(plan.limits)}
                     </p>
                     <div className="mt-2.5 pt-2 border-t border-[#E2E8F0] dark:border-slate-800 space-y-1">
                       {featureSummary.includedFromPlanName && (
