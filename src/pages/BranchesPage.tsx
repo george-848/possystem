@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, Clock, Edit2, MapPin, Monitor, Phone, Plus, Store, Warehouse } from 'lucide-react';
+import { AlertCircle, Clock, Edit2, MapPin, Monitor, Phone, Pin, PinOff, Plus, Store, Warehouse } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { QuotaStatusBar } from '../components/FeatureGate';
 import { useAuth } from '../contexts/AuthContext';
@@ -20,7 +20,7 @@ import { KpiCard, PageHeader, StatusBadge } from '../components/ui/EnterprisePri
 import type { Branch } from '../types/pos';
 
 export default function BranchesPage() {
-  const { organization, branches, hasPermission } = useAuth();
+  const { organization, branches, hasPermission, isSuperAdmin, devicePin, pinDevice, unpinDevice } = useAuth();
   const { sales, branchInventory, products, inventoryLocations } = useCoreData();
   const { terminals, checkQuota, checkFeature } = useEntitlements();
   const { notify } = useToast();
@@ -28,6 +28,7 @@ export default function BranchesPage() {
   const canCreate = hasPermission('branches.create');
   const canEdit = hasPermission('branches.edit');
   const canManage = hasPermission('branches.manage');
+  const canPinDevice = canManage || isSuperAdmin;
   const currency = organization?.currencySymbol || 'GH₵';
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -341,6 +342,41 @@ export default function BranchesPage() {
         <QuotaStatusBar resource="terminals" label="POS Terminals" />
       </div>
 
+      {devicePin && (
+        <div className="rounded-xl border border-blue-200 dark:border-blue-800/70 bg-blue-50/80 dark:bg-blue-950/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <div className="flex items-start gap-2 text-blue-950 dark:text-blue-100">
+            <Pin className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold">
+                This device is pinned to {devicePin.branchCode} — {devicePin.branchName} (
+                {devicePin.terminalCode} · {devicePin.terminalName})
+              </p>
+              <p className="text-[11px] text-blue-800/80 dark:text-blue-300/80 mt-0.5">
+                Multi-branch cashiers and sales staff signing in on this browser are automatically locked to this branch and terminal.
+                {devicePin.pinnedByName ? ` Pinned by ${devicePin.pinnedByName}.` : ''}
+              </p>
+            </div>
+          </div>
+          {canPinDevice && (
+            <button
+              type="button"
+              onClick={() => {
+                try {
+                  unpinDevice();
+                  notify('info', 'Device Unpinned', 'This browser is no longer locked to a specific branch or terminal.');
+                } catch (err) {
+                  notify('error', 'Unpin Failed', err instanceof Error ? err.message : 'Unable to unpin device.');
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-300 dark:border-blue-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-semibold hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors shrink-0 self-start sm:self-center"
+            >
+              <PinOff className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+              Unpin This Device
+            </button>
+          )}
+        </div>
+      )}
+
       {canCreate && !branchQuotaAllowed && (
         <div className="rounded-xl border border-amber-300 dark:border-amber-800/70 bg-amber-50/90 dark:bg-amber-950/35 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
           <div className="flex items-start gap-2 text-amber-950 dark:text-amber-200">
@@ -477,14 +513,27 @@ export default function BranchesPage() {
                       const matchedLoc = t.defaultLocationId
                         ? inventoryLocations.find((l) => l.locationId === t.defaultLocationId)
                         : undefined;
+                      const isPinnedHere =
+                        devicePin?.branchId === b.branchId &&
+                        devicePin?.terminalId === t.terminalId;
                       return (
                         <div
                           key={t.terminalId}
-                          className="flex flex-wrap items-center justify-between gap-2 text-xs bg-[#F5F7FB] dark:bg-slate-800/80 border border-[#E2E8F0] dark:border-slate-700 rounded-lg px-2.5 py-1.5"
+                          className={`flex flex-wrap items-center justify-between gap-2 text-xs rounded-lg px-2.5 py-1.5 border ${
+                            isPinnedHere
+                              ? 'bg-blue-50/70 dark:bg-blue-950/35 border-blue-300 dark:border-blue-700'
+                              : 'bg-[#F5F7FB] dark:bg-slate-800/80 border-[#E2E8F0] dark:border-slate-700'
+                          }`}
                         >
                           <div className="min-w-0">
                             <span className="font-mono font-bold text-[#172033] dark:text-slate-100">{t.terminalCode}</span>
                             <span className="text-slate-700 dark:text-slate-300 ml-1.5 truncate">{t.name}</span>
+                            {isPinnedHere && (
+                              <span className="ml-1.5 inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#2563EB] dark:text-blue-300">
+                                <Pin className="w-2.5 h-2.5" />
+                                Pinned
+                              </span>
+                            )}
                             {matchedLoc || t.defaultLocationName ? (
                               <span className="ml-1.5 text-[10px] font-semibold text-[#0D9488] dark:text-teal-400">
                                 · {matchedLoc?.name || t.defaultLocationName}
@@ -492,6 +541,46 @@ export default function BranchesPage() {
                             ) : null}
                           </div>
                           <div className="flex items-center gap-2 shrink-0 ml-auto">
+                            {canPinDevice && (
+                              isPinnedHere ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    try {
+                                      unpinDevice();
+                                      notify('info', 'Device Unpinned', 'This browser is no longer locked to a specific branch or terminal.');
+                                    } catch (err) {
+                                      notify('error', 'Unpin Failed', err instanceof Error ? err.message : 'Unable to unpin device.');
+                                    }
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded border border-rose-200 dark:border-rose-800/70 bg-white dark:bg-[#0B1320] text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
+                                >
+                                  <PinOff className="w-3 h-3" />
+                                  Unpin
+                                </button>
+                              ) : t.status === 'active' ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    try {
+                                      pinDevice({ branch: b, terminal: t });
+                                      notify(
+                                        'success',
+                                        'Device Pinned',
+                                        `This browser is now locked to ${b.branchCode} — ${b.branchName} (${t.terminalCode}).`
+                                      );
+                                    } catch (err) {
+                                      notify('error', 'Pin Failed', err instanceof Error ? err.message : 'Unable to pin device.');
+                                    }
+                                  }}
+                                  title="Pin this browser to this branch and POS terminal"
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded border border-[#E2E8F0] dark:border-slate-600 bg-white dark:bg-[#0B1320] text-[#2563EB] dark:text-blue-300 hover:border-[#2563EB] dark:hover:border-blue-400 transition-colors"
+                                >
+                                  <Pin className="w-3 h-3" />
+                                  Pin Device
+                                </button>
+                              ) : null
+                            )}
                             {canManage && branchLocs.length > 0 && (
                               <select
                                 value={t.defaultLocationId || ''}

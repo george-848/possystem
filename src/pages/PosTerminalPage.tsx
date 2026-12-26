@@ -173,6 +173,8 @@ export function PosTerminalPage() {
     organization,
     activeBranchId,
     activeBranch,
+    devicePin,
+    isDevicePinLocked,
     systemSettings,
     hasPermission,
   } = useAuth();
@@ -226,14 +228,28 @@ export function PosTerminalPage() {
     () => terminals.filter((t) => t.branchId === activeBranchId && t.status === 'active'),
     [terminals, activeBranchId]
   );
+  const pinnedTerminalInBranch = useMemo(
+    () =>
+      devicePin && devicePin.branchId === activeBranchId
+        ? branchTerminals.find((t) => t.terminalId === devicePin.terminalId) || null
+        : null,
+    [branchTerminals, devicePin, activeBranchId]
+  );
+
   const [selectedTerminalId, setSelectedTerminalId] = useState('');
   useEffect(() => {
+    if (pinnedTerminalInBranch && (isDevicePinLocked || !branchTerminals.some((t) => t.terminalId === selectedTerminalId))) {
+      if (selectedTerminalId !== pinnedTerminalInBranch.terminalId) {
+        setSelectedTerminalId(pinnedTerminalInBranch.terminalId);
+      }
+      return;
+    }
     if (branchTerminals.length > 0 && !branchTerminals.some((t) => t.terminalId === selectedTerminalId)) {
       setSelectedTerminalId(branchTerminals[0].terminalId);
     } else if (branchTerminals.length === 0) {
       setSelectedTerminalId('');
     }
-  }, [branchTerminals, selectedTerminalId]);
+  }, [branchTerminals, isDevicePinLocked, pinnedTerminalInBranch, selectedTerminalId]);
 
   const [barcodeInput, setBarcodeInput] = useState('');
   const [search, setSearch] = useState('');
@@ -2812,19 +2828,35 @@ export function PosTerminalPage() {
               {branchTerminals.length > 0 && (
                 <div className="inline-flex items-center gap-1.5 ml-1">
                   <Monitor className="w-3.5 h-3.5 text-[#64748B]" />
-                  <select
-                    aria-label="Active POS Terminal"
-                    value={selectedTerminalId}
-                    onChange={(e) => setSelectedTerminalId(e.target.value)}
-                    className="px-2.5 py-1 text-[11px] font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white"
-                  >
-                    {branchTerminals.map((t) => (
-                      <option key={t.terminalId} value={t.terminalId}>
-                        {t.terminalCode} · {t.name}
-                      </option>
-                    ))}
-                  </select>
+                  {isDevicePinLocked && pinnedTerminalInBranch ? (
+                    <span
+                      title={`This device is pinned to ${pinnedTerminalInBranch.terminalCode} · ${pinnedTerminalInBranch.name}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-lg text-[#1D4ED8] dark:text-blue-200"
+                    >
+                      {pinnedTerminalInBranch.terminalCode} · {pinnedTerminalInBranch.name} (Pinned)
+                    </span>
+                  ) : (
+                    <select
+                      aria-label="Active POS Terminal"
+                      value={selectedTerminalId}
+                      onChange={(e) => setSelectedTerminalId(e.target.value)}
+                      className="px-2.5 py-1 text-[11px] font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white"
+                    >
+                      {branchTerminals.map((t) => (
+                        <option key={t.terminalId} value={t.terminalId}>
+                          {t.terminalCode} · {t.name}
+                          {pinnedTerminalInBranch?.terminalId === t.terminalId ? ' (Pinned)' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </div>
+              )}
+              {devicePin && devicePin.branchId !== activeBranchId && !hasPermission('branches.manage') && (
+                <span className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-lg text-amber-900 dark:text-amber-200">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  Device pinned to {devicePin.branchCode} ({devicePin.branchName})
+                </span>
               )}
               {branchLocations.length > 0 && (
                 <div className="inline-flex items-center gap-1.5">

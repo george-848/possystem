@@ -8,6 +8,7 @@ import {
   HelpCircle,
   Keyboard,
   KeyRound,
+  Lock,
   LogOut,
   Menu,
   Moon,
@@ -74,6 +75,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     activeBranchId,
     activeBranch,
     setActiveBranchId,
+    devicePin,
+    isDevicePinLocked,
     hasPermission,
     isSuperAdmin,
     logout,
@@ -863,18 +866,37 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
               {/* Active Branch Selector */}
               {authorizedBranches.length > 0 && (
-                <select
-                  aria-label="Active Branch"
-                  value={activeBranchId}
-                  onChange={(e) => void handleBranchSwitch(e.target.value)}
-                  className="hidden sm:block px-2.5 py-1.5 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] max-w-[128px] xl:max-w-[165px] truncate"
-                >
-                  {authorizedBranches.map((b) => (
-                    <option key={b.branchId} value={b.branchId} className="bg-white dark:bg-slate-900">
-                      {b.branchCode} — {b.branchName}
-                    </option>
-                  ))}
-                </select>
+                isDevicePinLocked && activeBranch ? (
+                  <div
+                    title={`This device is pinned to ${activeBranch.branchCode} — ${activeBranch.branchName} (${devicePin?.terminalCode || 'POS'}). Ask an admin to unpin it in Branches & POS Terminals.`}
+                    className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-lg text-[#1D4ED8] dark:text-blue-200 max-w-[165px]"
+                  >
+                    <Lock className="w-3 h-3 shrink-0" />
+                    <span className="truncate">
+                      {activeBranch.branchCode} — {activeBranch.branchName}
+                    </span>
+                  </div>
+                ) : (
+                  <select
+                    aria-label="Active Branch"
+                    value={activeBranchId}
+                    onChange={(e) => void handleBranchSwitch(e.target.value)}
+                    title={
+                      devicePin
+                        ? `Device pinned to ${devicePin.branchCode} — ${devicePin.branchName} (${devicePin.terminalCode})`
+                        : 'Switch Active Branch'
+                    }
+                    className="hidden sm:block px-2.5 py-1.5 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] max-w-[128px] xl:max-w-[165px] truncate"
+                  >
+                    {authorizedBranches.map((b) => (
+                      <option key={b.branchId} value={b.branchId} className="bg-white dark:bg-slate-900">
+                        {devicePin?.branchId === b.branchId ? '• ' : ''}
+                        {b.branchCode} — {b.branchName}
+                        {devicePin?.branchId === b.branchId ? ' (Pinned)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                )
               )}
 
               {/* Quick POS Launch Button */}

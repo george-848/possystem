@@ -40,6 +40,13 @@ import {
   subscribeGmailToken,
 } from '../lib/firebase';
 import {
+  clearDevicePin,
+  loadDevicePin,
+  saveDevicePin,
+  subscribeDevicePin,
+  type DevicePin,
+} from '../lib/devicePin';
+import {
   canAccessBranch as checkBranchAccess,
   hasUserPermission,
   resolveEffectivePermissions,
@@ -80,6 +87,13 @@ interface AuthContextValue {
   activeBranchId: string;
   activeBranch: Branch | null;
   setActiveBranchId: (branchId: string) => Promise<void>;
+  devicePin: DevicePin | null;
+  isDevicePinLocked: boolean;
+  pinDevice: (input: {
+    branch: Branch;
+    terminal: { terminalId: string; terminalCode: string; name: string };
+  }) => void;
+  unpinDevice: () => void;
   pendingInvitation: Invitation | null;
   hasExistingRegistration: boolean;
   needsOrgSetup: boolean;
@@ -136,6 +150,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [systemSettings, setSystemSettings] = useState<SystemSettings | null>(null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [activeBranchId, setActiveBranchState] = useState<string>('');
+  const [devicePin, setDevicePin] = useState<DevicePin | null>(null);
+  const pinAppliedKeyRef = useRef<string>('');
   const [pendingInvitation, setPendingInvitation] = useState<Invitation | null>(null);
   const [hasExistingOrgOrMembership, setHasExistingOrgOrMembership] = useState(false);
   const [needsOrgSetup, setNeedsOrgSetup] = useState(false);
@@ -643,30 +659,81 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return branches.filter((b) => userProfile.branchIds.includes(b.branchId));
   }, [branches, isSuperAdmin, userProfile]);
 
-  // Keep activeBranchId valid and synchronized
+  const activeOrgIdForPin = organization?.organizationId || userProfile?.organizationId || '';
+
+  useEffect(() => {
+    if (!activeOrgIdForPin) {
+      setDevicePin(null);
+      pinAppliedKeyRef.current = '';
+      return;
+    }
+    setDevicePin(loadDevicePin(activeOrgIdForPin));
+    return subscribeDevicePin(activeOrgIdForPin, (nextPin) => {
+      setDevicePin(nextPin);
+      pinAppliedKeyRef.current = '';
+    });
+  }, [activeOrgIdForPin]);
+
+  const pinnedAuthorizedBranch = useMemo(
+    () =>
+      devicePin
+        ? authorizedBranches.find((b) => b.branchId === devicePin.branchId) || null
+        : null,
+    [authorizedBranches, devicePin]
+  );
+
+  const isDevicePinLocked = Boolean(devicePin && !isSuperAdmin && pinnedAuthorizedBranch);
+
+  // Keep activeBranchId valid and synchronized with device pin rules
   useEffect(() => {
     if (!userProfile || authorizedBranches.length === 0) return;
+
+    if (devicePin && pinnedAuthorizedBranch) {
+      // Non-Super-Admins are strictly locked to the pinned branch on this device.
+      if (!isSuperAdmin) {
+        if (activeBranchId !== pinnedAuthorizedBranch.branchId) {
+          setActiveBranchState(pinnedAuthorizedBranch.branchId);
+        }
+        return;
+      }
+      // Super Admins default to the pinned branch once per org/pin/load, but can still switch away.
+      const applyKey = `${devicePin.organizationId}:${devicePin.branchId}:${devicePin.pinnedAt}`;
+      if (pinAppliedKeyRef.current !== applyKey) {
+        pinAppliedKeyRef.current = applyKey;
+        if (activeBranchId !== pinnedAuthorizedBranch.branchId) {
+          setActiveBranchState(pinnedAuthorizedBranch.branchId);
+        }
+        return;
+      }
+    }
+
     const isCurrentAllowed = authorizedBranches.some(
       (b) => b.branchId === activeBranchId
     );
     if (!isCurrentAllowed) {
       const def =
+        pinnedAuthorizedBranch ||
         authorizedBranches.find((b) => b.branchId === userProfile.defaultBranchId) ||
         authorizedBranches[0];
       if (def) {
         setActiveBranchState(def.branchId);
       }
     }
-  }, [activeBranchId, authorizedBranches, userProfile]);
+  }, [activeBranchId, authorizedBranches, devicePin, isSuperAdmin, pinnedAuthorizedBranch, userProfile]);
 
   const setActiveBranchId = useCallback(
     async (branchId: string) => {
       if (!userProfile || !checkBranchAccess(userProfile, userRole, branchId)) {
         throw new Error('Unauthorized branch selection.');
       }
+      if (isDevicePinLocked && devicePin && branchId !== devicePin.branchId) {
+        throw new Error(
+          `This device is pinned to ${devicePin.branchCode} — ${devicePin.branchName}. Ask an admin to unpin it in Branches & POS Terminals.`
+        );
+      }
       setActiveBranchState(branchId);
     },
-    [userProfile, userRole]
+    [devicePin, isDevicePinLocked, userProfile, userRole]
   );
 
   const activeBranch = useMemo(
@@ -683,6 +750,47 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     (perm: string) => hasUserPermission(userProfile, userRole, perm),
     [userProfile, userRole]
   );
+
+  const pinDevice = useCallback(
+    (input: {
+      branch: Branch;
+      terminal: { terminalId: string; terminalCode: string; name: string };
+    }) => {
+      if (!userProfile || !activeOrgIdForPin) {
+        throw new Error('Sign in to a business workspace before pinning this device.');
+      }
+      if (!isSuperAdmin && !hasUserPermission(userProfile, userRole, 'branches.manage')) {
+        throw new Error('Only admins or managers with branch management permission can pin this device.');
+      }
+      const nextPin: DevicePin = {
+        organizationId: activeOrgIdForPin,
+        branchId: input.branch.branchId,
+        branchCode: input.branch.branchCode,
+        branchName: input.branch.branchName,
+        terminalId: input.terminal.terminalId,
+        terminalCode: input.terminal.terminalCode,
+        terminalName: input.terminal.name,
+        pinnedAt: new Date().toISOString(),
+        pinnedByUid: userProfile.uid,
+        pinnedByName: userProfile.fullName || userProfile.email || 'Admin',
+      };
+      saveDevicePin(nextPin);
+      setDevicePin(nextPin);
+      pinAppliedKeyRef.current = `${nextPin.organizationId}:${nextPin.branchId}:${nextPin.pinnedAt}`;
+      setActiveBranchState(input.branch.branchId);
+    },
+    [activeOrgIdForPin, isSuperAdmin, userProfile, userRole]
+  );
+
+  const unpinDevice = useCallback(() => {
+    if (!userProfile || !activeOrgIdForPin) return;
+    if (!isSuperAdmin && !hasUserPermission(userProfile, userRole, 'branches.manage')) {
+      throw new Error('Only admins or managers with branch management permission can unpin this device.');
+    }
+    clearDevicePin(activeOrgIdForPin);
+    setDevicePin(null);
+    pinAppliedKeyRef.current = '';
+  }, [activeOrgIdForPin, isSuperAdmin, userProfile, userRole]);
 
   const canAccessBranch = useCallback(
     (branchId: string) => checkBranchAccess(userProfile, userRole, branchId),
@@ -975,6 +1083,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       activeBranchId,
       activeBranch,
       setActiveBranchId,
+      devicePin,
+      isDevicePinLocked,
+      pinDevice,
+      unpinDevice,
       pendingInvitation,
       hasExistingRegistration,
       needsOrgSetup,
@@ -1016,6 +1128,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       activeBranchId,
       activeBranch,
       setActiveBranchId,
+      devicePin,
+      isDevicePinLocked,
+      pinDevice,
+      unpinDevice,
       pendingInvitation,
       hasExistingRegistration,
       needsOrgSetup,
