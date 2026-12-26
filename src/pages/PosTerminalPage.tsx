@@ -1035,6 +1035,37 @@ export function PosTerminalPage() {
     return map;
   }, [effectiveProducts]);
 
+  const categoryCounts = useMemo(() => {
+    const q = deferredSearch.trim().toLowerCase();
+    const byId = new Map<string, number>();
+    let all = 0;
+    for (const p of effectiveProducts) {
+      if (!isProductAvailableAtBranch(p, activeBranchId)) continue;
+      if (!normalizeProduct(p).canSell) continue;
+      if (onlyStockedAtLocation && (activeSellingLocation || isAllLocationsMode)) {
+        const avail = getProductAvailability(p);
+        if (avail.trackStock && (!avail.hasRecord || avail.availableBaseQty <= 0)) {
+          continue;
+        }
+      }
+      if (q && !(productSearchIndex.get(p.productId) || '').includes(q)) continue;
+      all += 1;
+      if (p.categoryId) {
+        byId.set(p.categoryId, (byId.get(p.categoryId) || 0) + 1);
+      }
+    }
+    return { all, byId };
+  }, [
+    effectiveProducts,
+    productSearchIndex,
+    activeBranchId,
+    deferredSearch,
+    onlyStockedAtLocation,
+    activeSellingLocation,
+    isAllLocationsMode,
+    getProductAvailability,
+  ]);
+
   const branchProducts = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     return effectiveProducts.filter((p) => {
@@ -2795,16 +2826,16 @@ export function PosTerminalPage() {
   );
 
   return (
-    <div className="flex flex-col gap-2.5 lg:h-[calc(100dvh-5.25rem)] lg:overflow-hidden">
+    <div className="flex flex-col gap-2 lg:h-[calc(100dvh-4.75rem)] lg:overflow-hidden">
       {/* Mobile / Portrait-Tablet Segmented Switcher (< lg) */}
-      <div className="lg:hidden api-glass-card p-1.5 grid grid-cols-2 gap-1.5 shrink-0">
+      <div className="lg:hidden bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-1 grid grid-cols-2 gap-1 shrink-0">
         <button
           type="button"
           onClick={() => setMobileTab('catalog')}
           className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap ${
             mobileTab === 'catalog'
               ? 'bg-[#2563EB] text-white'
-              : 'text-[#64748B] dark:text-slate-300 hover:bg-[#F5F7FB] dark:hover:bg-slate-800'
+              : 'text-[#64748B] dark:text-slate-300 hover:bg-[#F8FAFC] dark:hover:bg-slate-800'
           }`}
         >
           Catalog ({branchProducts.length})
@@ -2815,7 +2846,7 @@ export function PosTerminalPage() {
           className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
             mobileTab === 'cart'
               ? 'bg-[#2563EB] text-white'
-              : 'text-[#172033] dark:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800'
+              : 'text-[#0F172A] dark:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800'
           }`}
         >
           Cart ({totalCartItems}) · {formatMoney(totals.totalMinor, sym)}
@@ -2824,13 +2855,13 @@ export function PosTerminalPage() {
 
       {/* No Active Shift Alert */}
       {!activeCashSession && (
-        <div className="api-glass-card shrink-0 !border-amber-200 dark:!border-amber-700/70 !bg-amber-50/70 dark:!bg-amber-950/30 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div className="shrink-0 rounded-xl border border-amber-200 dark:border-amber-800/70 bg-amber-50/80 dark:bg-amber-950/30 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
           <p className="text-xs font-medium text-amber-900 dark:text-amber-100">
             No active cash shift at <strong>{activeBranch?.branchName}</strong>. Open a shift to accept cash.
           </p>
           <Link
             to="/cash-register"
-            className="px-3 py-1 rounded-lg bg-[#F59E0B] hover:bg-amber-600 text-white text-xs font-semibold whitespace-nowrap transition-colors"
+            className="px-3 py-1 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold whitespace-nowrap transition-colors"
           >
             Open Shift
           </Link>
@@ -2838,7 +2869,7 @@ export function PosTerminalPage() {
       )}
 
       {/* Full-Width Option 2 Top Command Bar */}
-      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-3 py-2 shrink-0 relative z-20 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-2.5 py-1.5 shrink-0 relative z-20 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
         {/* Left: Terminal + Selling Location */}
         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0 shrink-0">
           {branchTerminals.length > 0 ? (
@@ -2892,7 +2923,7 @@ export function PosTerminalPage() {
                       : activeSellingLocation?.locationId || ''
                   }
                   onChange={(e) => setSelectedLocationOverride(e.target.value)}
-                  className="h-8 px-2 text-[11px] font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white max-w-[165px] truncate"
+                  className="h-8 px-2 text-[11px] font-semibold bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-white max-w-[165px] truncate focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
                 >
                   <option value={ALL_SELLABLE_LOCATIONS_VALUE}>
                     All Locations ({branchLocations.length})
@@ -2906,7 +2937,7 @@ export function PosTerminalPage() {
               ) : activeSellingLocation ? (
                 <span
                   title="Assigned terminal selling location"
-                  className="inline-flex items-center h-8 px-2.5 text-[11px] font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white truncate max-w-[150px]"
+                  className="inline-flex items-center h-8 px-2.5 text-[11px] font-semibold bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-white truncate max-w-[150px]"
                 >
                   {activeSellingLocation.name}
                 </span>
@@ -2918,7 +2949,7 @@ export function PosTerminalPage() {
           {devicePin && devicePin.branchId !== activeBranchId && !hasPermission('branches.manage') && (
             <span className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-lg text-amber-900 dark:text-amber-200 whitespace-nowrap">
               <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              Pinned: {devicePin.branchCode}
+              Pinned: {devicePin.branchName}
             </span>
           )}
         </div>
@@ -2940,11 +2971,15 @@ export function PosTerminalPage() {
             onClick={() => setShowHeldOrders(true)}
             className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap ${
               heldOrders.length > 0
-                ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-700 text-amber-800 dark:text-amber-200 hover:bg-amber-100'
-                : 'api-pill-btn'
+                ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 hover:bg-amber-100 dark:hover:bg-amber-900/50'
+                : 'bg-[#F8FAFC] dark:bg-[#0B1320] border-[#DCE4F0] dark:border-slate-700 text-[#334155] dark:text-slate-200 hover:bg-[#EFF6FF] dark:hover:bg-slate-800'
             }`}
           >
-            <PauseCircle className="w-3.5 h-3.5 text-amber-500 enterprise-swing" />
+            <PauseCircle
+              className={`w-3.5 h-3.5 ${
+                heldOrders.length > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-[#64748B] dark:text-slate-400'
+              }`}
+            />
             Held ({heldOrders.length})
           </button>
           <button
@@ -2952,8 +2987,8 @@ export function PosTerminalPage() {
             onClick={() => setShowShiftDrawer(true)}
             className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap ${
               activeCashSession
-                ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-[#0D9488] dark:text-teal-300'
-                : 'api-pill-btn text-[#64748B]'
+                ? 'bg-[#F8FAFC] dark:bg-[#0B1320] border-[#DCE4F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 hover:border-[#0D9488]/60 hover:bg-teal-50/60 dark:hover:bg-teal-950/40'
+                : 'bg-[#F8FAFC] dark:bg-[#0B1320] border-[#DCE4F0] dark:border-slate-700 text-[#64748B] dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
             title={
               systemSettings?.blindCloseEnabled
@@ -2961,7 +2996,11 @@ export function PosTerminalPage() {
                 : 'View active cash shift drawer balance'
             }
           >
-            <Wallet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 enterprise-swing" />
+            <Wallet
+              className={`w-3.5 h-3.5 ${
+                activeCashSession ? 'text-[#0D9488] dark:text-teal-400' : 'text-[#64748B] dark:text-slate-400'
+              }`}
+            />
             <span className="tabular-nums">
               {activeCashSession
                 ? systemSettings?.blindCloseEnabled
@@ -2983,7 +3022,7 @@ export function PosTerminalPage() {
               className={`inline-flex items-center justify-center h-8 w-8 rounded-lg border transition-colors ${
                 showPosMoreMenu
                   ? 'bg-[#2563EB] border-[#2563EB] text-white'
-                  : 'api-pill-btn text-[#172033] dark:text-slate-200'
+                  : 'bg-[#F8FAFC] dark:bg-[#0B1320] border-[#DCE4F0] dark:border-slate-700 text-[#334155] dark:text-slate-200 hover:bg-[#EFF6FF] hover:text-[#2563EB] dark:hover:bg-slate-800'
               }`}
             >
               <MoreHorizontal className="w-4 h-4" />
@@ -3001,7 +3040,7 @@ export function PosTerminalPage() {
                     setShowPosMoreMenu(false);
                     setShowRecentReceipts(true);
                   }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#0F172A] dark:text-slate-100 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors"
                 >
                   <span className="inline-flex items-center gap-2">
                     <Receipt className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
@@ -3015,7 +3054,7 @@ export function PosTerminalPage() {
                   onClick={() =>
                     updateScannerConfig((prev) => ({ ...prev, wedgeEnabled: !prev.wedgeEnabled }))
                   }
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#0F172A] dark:text-slate-100 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors"
                   title="Capture rapid input bursts from USB/Bluetooth hardware barcode scanners anywhere on this page"
                 >
                   <span className="inline-flex items-center gap-2">
@@ -3040,7 +3079,7 @@ export function PosTerminalPage() {
                     setShowPosMoreMenu(false);
                     setShowScannerConfig(true);
                   }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#0F172A] dark:text-slate-100 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors"
                 >
                   <span className="inline-flex items-center gap-2">
                     <SlidersHorizontal className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
@@ -3057,7 +3096,7 @@ export function PosTerminalPage() {
                   onClick={() =>
                     updateScannerConfig((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
                   }
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#0F172A] dark:text-slate-100 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors"
                 >
                   <span className="inline-flex items-center gap-2">
                     {soundEnabled ? (
@@ -3097,7 +3136,7 @@ export function PosTerminalPage() {
                       );
                     }
                   }}
-                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#0F172A] dark:text-slate-100 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors"
                 >
                   <span className="inline-flex items-center gap-2">
                     <ExternalLink className="w-3.5 h-3.5 text-[#0D9488]" />
@@ -3172,7 +3211,8 @@ export function PosTerminalPage() {
             <button
               type="button"
               onClick={() => setSelectedCategory('all')}
-              className={`w-full flex items-center justify-between gap-1 px-2 py-2 rounded-lg text-left text-[11.5px] font-semibold transition-colors ${
+              title={`All (${categoryCounts.all})`}
+              className={`w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg text-left text-[11.5px] font-semibold transition-colors ${
                 selectedCategory === 'all'
                   ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-600/25'
                   : 'text-[#1E293B] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
@@ -3186,27 +3226,39 @@ export function PosTerminalPage() {
                     : 'text-[#64748B] dark:text-slate-400'
                 }`}
               >
-                {branchProducts.length}
+                {categoryCounts.all}
               </span>
             </button>
 
             {effectiveCategories
               .filter((c) => c.status === 'active')
-              .map((c) => (
-                <button
-                  key={c.categoryId}
-                  type="button"
-                  onClick={() => setSelectedCategory(c.categoryId)}
-                  title={c.name}
-                  className={`w-full flex items-center justify-between gap-1 px-2 py-2 rounded-lg text-left text-[11.5px] font-semibold transition-colors ${
-                    selectedCategory === c.categoryId
-                      ? 'bg-[#2563EB] text-white shadow-xs'
-                      : 'text-[#334155] dark:text-slate-300 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 hover:text-[#172033] dark:hover:text-white'
-                  }`}
-                >
-                  <span className="truncate">{c.name}</span>
-                </button>
-              ))}
+              .map((c) => {
+                const count = categoryCounts.byId.get(c.categoryId) || 0;
+                return (
+                  <button
+                    key={c.categoryId}
+                    type="button"
+                    onClick={() => setSelectedCategory(c.categoryId)}
+                    title={`${c.name} (${count})`}
+                    className={`w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg text-left text-[11.5px] font-semibold transition-colors ${
+                      selectedCategory === c.categoryId
+                        ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-600/25'
+                        : 'text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 hover:text-[#0F172A] dark:hover:text-white'
+                    }`}
+                  >
+                    <span className="truncate">{c.name}</span>
+                    <span
+                      className={`text-[10px] tabular-nums font-medium shrink-0 ${
+                        selectedCategory === c.categoryId
+                          ? 'text-blue-100'
+                          : 'text-[#94A3B8] dark:text-slate-500'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
           </div>
 
           <div className="p-1.5 border-t border-[#E2E8F0] dark:border-slate-800 shrink-0 space-y-1.5 bg-[#F8FAFC] dark:bg-slate-900/40">
@@ -3227,13 +3279,13 @@ export function PosTerminalPage() {
                 className={`w-full px-1.5 py-1.5 rounded-lg text-[10.5px] font-semibold border transition-colors cursor-pointer truncate ${
                   onlyStockedAtLocation
                     ? 'bg-teal-50 dark:bg-teal-950/60 border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300'
-                    : 'bg-white dark:bg-[#0B1320] border-[#E2E8F0] dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
+                    : 'bg-white dark:bg-[#0B1320] border-[#DCE4F0] dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white'
                 }`}
               >
                 In stock
               </button>
             )}
-            <div className="grid grid-cols-2 gap-1 bg-[#F1F5F9] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 p-0.5 rounded-lg">
+            <div className="grid grid-cols-2 gap-1 bg-[#F1F5F9] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700/80 p-0.5 rounded-lg">
               <button
                 type="button"
                 onClick={() => setMenuView('compact')}
@@ -3242,7 +3294,7 @@ export function PosTerminalPage() {
                 className={`inline-flex items-center justify-center py-1.5 rounded-md text-[10.5px] font-semibold transition-colors ${
                   menuView === 'compact'
                     ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-blue-400 shadow-xs'
-                    : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
+                    : 'text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
@@ -3255,7 +3307,7 @@ export function PosTerminalPage() {
                 className={`inline-flex items-center justify-center py-1.5 rounded-md text-[10.5px] font-semibold transition-colors ${
                   menuView === 'list'
                     ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-blue-400 shadow-xs'
-                    : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
+                    : 'text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
                 }`}
               >
                 <List className="w-3.5 h-3.5" />
@@ -3271,7 +3323,7 @@ export function PosTerminalPage() {
           }`}
         >
           {/* Unified Barcode & Search Bar (single always-mounted refs for F2/F3) */}
-          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-2.5 space-y-2 shrink-0">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-2 space-y-2 shrink-0">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
               <form onSubmit={handleBarcodeSubmit} className="md:col-span-6 flex items-center gap-1.5">
                 <div className="relative flex-1 min-w-0">
@@ -3283,24 +3335,24 @@ export function PosTerminalPage() {
                     onChange={(e) => setBarcodeInput(e.target.value)}
                     placeholder="Scan barcode or 3*code"
                     autoComplete="off"
-                    className="w-full h-9 pl-8 pr-9 text-xs font-mono bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-[#0B1320] focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB] transition-colors"
+                    className="w-full h-9 pl-8 pr-9 text-xs font-mono bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-[#0B1320] focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB] transition-colors"
                   />
                   {!barcodeInput && (
-                    <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#64748B] dark:text-slate-400 bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded pointer-events-none">
+                    <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#64748B] dark:text-slate-400 bg-white dark:bg-slate-800 border border-[#DCE4F0] dark:border-slate-700 rounded pointer-events-none">
                       F3
                     </kbd>
                   )}
                 </div>
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center h-9 px-3.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.98] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center justify-center h-9 px-3 rounded-lg bg-[#EFF6FF] hover:bg-[#DBEAFE] dark:bg-blue-950/60 dark:hover:bg-blue-900/60 border border-[#BFDBFE]/80 dark:border-blue-800/70 active:scale-[0.98] text-[#1D4ED8] dark:text-blue-200 text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
                   Add
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowCameraScanner(true)}
-                  className="inline-flex items-center justify-center gap-1 h-9 px-3 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] active:scale-[0.98] text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-sm shadow-teal-700/20 transition-colors"
+                  className="inline-flex items-center justify-center gap-1 h-9 px-2.5 rounded-lg bg-[#F8FAFC] hover:bg-[#EFF6FF] dark:bg-slate-800/80 dark:hover:bg-slate-700/80 border border-[#DCE4F0] dark:border-slate-700 hover:border-[#2563EB]/50 active:scale-[0.98] text-[#334155] hover:text-[#2563EB] dark:text-slate-200 dark:hover:text-blue-300 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
                   title="Scan with camera"
                   aria-label="Scan barcode with camera"
                 >
@@ -3316,7 +3368,7 @@ export function PosTerminalPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search products by name, SKU, or barcode"
-                  className="w-full h-9 pl-8 pr-9 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-[#0B1320] focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB] transition-colors"
+                  className="w-full h-9 pl-8 pr-9 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-[#0B1320] focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB] transition-colors"
                 />
                 {search ? (
                   <button
@@ -3328,7 +3380,7 @@ export function PosTerminalPage() {
                     <X className="w-3.5 h-3.5" />
                   </button>
                 ) : (
-                  <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#64748B] dark:text-slate-400 bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded pointer-events-none">
+                  <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#64748B] dark:text-slate-400 bg-white dark:bg-slate-800 border border-[#DCE4F0] dark:border-slate-700 rounded pointer-events-none">
                     F2
                   </kbd>
                 )}
@@ -3344,10 +3396,10 @@ export function PosTerminalPage() {
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
                     selectedCategory === 'all'
                       ? 'bg-[#2563EB] text-white shadow-xs'
-                      : 'bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300'
+                      : 'bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  All ({branchProducts.length})
+                  All ({categoryCounts.all})
                 </button>
                 {effectiveCategories
                   .filter((c) => c.status === 'active')
@@ -3359,10 +3411,10 @@ export function PosTerminalPage() {
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
                         selectedCategory === c.categoryId
                           ? 'bg-[#2563EB] text-white shadow-xs'
-                          : 'bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300'
+                          : 'bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      {c.name}
+                      {c.name} ({categoryCounts.byId.get(c.categoryId) || 0})
                     </button>
                   ))}
               </div>
@@ -3375,7 +3427,7 @@ export function PosTerminalPage() {
                     className={`px-2 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition-colors ${
                       onlyStockedAtLocation
                         ? 'bg-teal-50 dark:bg-teal-950/60 border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300'
-                        : 'bg-[#F5F7FB] dark:bg-[#0B1320] border-[#E2E8F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300'
+                        : 'bg-[#F8FAFC] dark:bg-[#0B1320] border-[#DCE4F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300'
                     }`}
                   >
                     In stock
@@ -3389,7 +3441,7 @@ export function PosTerminalPage() {
             <div
               className={`shrink-0 px-3 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
                 lastScan.status === 'success'
-                  ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-[#172033] dark:text-blue-200'
+                  ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-[#0F172A] dark:text-blue-200'
                   : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-[#DC2626] dark:text-red-200'
               }`}
             >
@@ -3405,7 +3457,7 @@ export function PosTerminalPage() {
               <button
                 type="button"
                 onClick={() => setLastScan(null)}
-                className="text-[#64748B] hover:text-[#172033] dark:hover:text-white shrink-0"
+                className="text-[#64748B] hover:text-[#0F172A] dark:hover:text-white shrink-0"
                 aria-label="Dismiss scan message"
               >
                 <X className="w-3.5 h-3.5" />
@@ -3439,7 +3491,7 @@ export function PosTerminalPage() {
         {/* Zone 3: Full-Height Order & Pay Rail */}
         <PosCartPanel
         mobileTab={mobileTab}
-        activeBranchCode={activeBranch?.branchCode}
+        activeBranchCode={activeBranch?.branchName}
         activeBranchId={activeBranchId}
         currencySymbol={sym}
         priceTier={priceTier}

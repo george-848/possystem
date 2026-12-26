@@ -111,7 +111,7 @@ export const DashboardRecentActivityPanel = memo(function DashboardRecentActivit
                       {s.transactionNumber}
                     </td>
                     <td className="px-4 py-2.5 text-xs font-medium text-[#475569] dark:text-slate-300 whitespace-nowrap">
-                      {br?.branchCode || 'HQ'}
+                      {br?.branchName || 'Main Branch'}
                     </td>
                     <td className="px-4 py-2.5 text-xs font-medium text-[#172033] dark:text-slate-200 truncate max-w-[120px]">
                       {s.cashierName || 'Staff'}

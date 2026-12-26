@@ -244,7 +244,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
                     .filter((l) => l.branchId === activeTransfer.destinationBranchId)
                     .map((loc) => (
                       <option key={loc.locationId} value={loc.locationId}>
-                        {loc.code} — {loc.name}
+                        {loc.name}
                       </option>
                     ))}
                 </select>

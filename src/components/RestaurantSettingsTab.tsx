@@ -376,7 +376,7 @@ export function RestaurantSettingsTab({ canManage }: RestaurantSettingsTabProps)
       '='.repeat(cols),
       `Business: ${organization.businessName}`.slice(0, cols),
       `Station:  ${getStationTypeLabel(printer.stationType)}`.slice(0, cols),
-      `Branch:   ${selectedBranch?.branchName || printer.branchId}`.slice(0, cols),
+      `Branch:   ${selectedBranch?.branchName || 'Branch'}`.slice(0, cols),
       'ROUTING TEST OK',
       '='.repeat(cols),
     ];
@@ -613,7 +613,7 @@ export function RestaurantSettingsTab({ canManage }: RestaurantSettingsTabProps)
                 >
                   {authorizedBranches.map((b) => (
                     <option key={b.branchId} value={b.branchId}>
-                      {b.branchName} ({b.branchCode})
+                      {b.branchName}
                     </option>
                   ))}
                 </select>
@@ -747,7 +747,7 @@ export function RestaurantSettingsTab({ canManage }: RestaurantSettingsTabProps)
                 >
                   {authorizedBranches.map((b) => (
                     <option key={b.branchId} value={b.branchId}>
-                      {b.branchName} ({b.branchCode})
+                      {b.branchName}
                     </option>
                   ))}
                 </select>

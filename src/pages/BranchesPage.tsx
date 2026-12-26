@@ -211,7 +211,7 @@ export default function BranchesPage() {
         defaultLocationName: selectedLoc?.name || undefined,
         existingCount: terminals.length,
       });
-      notify('success', 'POS Terminal Added', `${terminalName.trim()} registered on ${terminalModalBranch.branchCode}.`);
+      notify('success', 'POS Terminal Added', `${terminalName.trim()} registered on ${terminalModalBranch.branchName}.`);
       setTerminalModalBranch(null);
       setTerminalName('');
       setTerminalDeviceLabel('');
@@ -348,7 +348,7 @@ export default function BranchesPage() {
             <Pin className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
             <div>
               <p className="font-semibold">
-                This device is pinned to {devicePin.branchCode} — {devicePin.branchName} (
+                This device is pinned to {devicePin.branchName} (
                 {devicePin.terminalCode} · {devicePin.terminalName})
               </p>
               <p className="text-[11px] text-blue-800/80 dark:text-blue-300/80 mt-0.5">
@@ -413,9 +413,6 @@ export default function BranchesPage() {
               <div>
                 <div className="flex items-start justify-between gap-2 mb-2.5">
                   <div>
-                    <span className="text-xs font-mono font-bold text-[#0D9488] dark:text-teal-400">
-                      {b.branchCode}
-                    </span>
                     <h3 className="text-base font-bold text-[#172033] dark:text-slate-100">{b.branchName}</h3>
                   </div>
                   <StatusBadge tone={b.status === 'active' ? 'success' : 'danger'}>
@@ -567,7 +564,7 @@ export default function BranchesPage() {
                                       notify(
                                         'success',
                                         'Device Pinned',
-                                        `This browser is now locked to ${b.branchCode} — ${b.branchName} (${t.terminalCode}).`
+                                        `This browser is now locked to ${b.branchName} (${t.terminalCode}).`
                                       );
                                     } catch (err) {
                                       notify('error', 'Pin Failed', err instanceof Error ? err.message : 'Unable to pin device.');
@@ -655,7 +652,7 @@ export default function BranchesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-4">
           <div className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-base font-bold text-[#172033] dark:text-white border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
-              {editing ? `Edit ${editing.branchCode}` : 'Register New Branch'}
+              {editing ? `Edit ${editing.branchName}` : 'Register New Branch'}
             </h3>
             <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
               <div>
@@ -792,7 +789,7 @@ export default function BranchesPage() {
           <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <h3 className="text-base font-bold text-[#172033] dark:text-white">
-                Register POS Terminal — {terminalModalBranch.branchCode}
+                Register POS Terminal — {terminalModalBranch.branchName}
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
                 Bind a counter register to {terminalModalBranch.branchName}. Counts toward your plan terminal limit.
@@ -838,7 +835,7 @@ export default function BranchesPage() {
                     .filter((l) => l.branchId === terminalModalBranch.branchId && l.status === 'active')
                     .map((loc) => (
                       <option key={loc.locationId} value={loc.locationId}>
-                        {loc.code} — {loc.name}
+                        {loc.name}
                       </option>
                     ))}
                 </select>

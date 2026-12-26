@@ -177,7 +177,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
               >
                 {authorizedBranches.map((b) => (
                   <option key={b.branchId} value={b.branchId}>
-                    {b.branchCode} — {b.branchName}
+                    {b.branchName}
                   </option>
                 ))}
               </select>
@@ -200,7 +200,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                     .filter((l) => l.branchId === poBranchId && l.status === 'active')
                     .map((loc) => (
                       <option key={loc.locationId} value={loc.locationId}>
-                        {loc.code} — {loc.name}
+                        {loc.name}
                         {loc.isDefault ? ' (Default)' : ''}
                       </option>
                     ))

@@ -181,7 +181,7 @@ export function ProductFormModal({
   }, [unitsOfMeasure]);
 
   const branchNameMap = useMemo(
-    () => new Map(branches.map((b) => [b.branchId, `${b.branchCode} — ${b.branchName}`])),
+    () => new Map(branches.map((b) => [b.branchId, b.branchName])),
     [branches]
   );
 
@@ -1166,7 +1166,7 @@ export function ProductFormModal({
                               ) : (
                                 targetBranchActiveLocations.map((loc) => (
                                   <option key={loc.locationId} value={loc.locationId}>
-                                    {loc.code} — {loc.name}
+                                    {loc.name}
                                     {loc.isDefault ? ' (Default)' : ''}
                                   </option>
                                 ))
@@ -1346,7 +1346,7 @@ export function ProductFormModal({
                             }
                           }}
                         />
-                        {b.branchCode} — {b.branchName}
+                        {b.branchName}
                       </label>
                     ))}
                   </div>
@@ -1625,7 +1625,6 @@ export function ProductFormModal({
                     <div key={b.branchId} className="flex items-center justify-between gap-4 px-4 py-2.5 text-xs">
                       <div>
                         <p className="font-semibold text-[#172033] dark:text-white">{b.branchName}</p>
-                        <p className="font-mono text-[11px] text-slate-500">{b.branchCode}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="text-slate-500">{sym}</span>

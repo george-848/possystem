@@ -117,7 +117,7 @@ export function BulkStockAdjustmentModal({
             </span>
             <div className="min-w-0">
               <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
-                Bulk Stock Adjustment — {branchName} ({branchCode})
+                Bulk Stock Adjustment — {branchName}
               </h3>
               <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
                 Adjust stock levels and reorder thresholds across multiple products in a single
@@ -163,7 +163,7 @@ export function BulkStockAdjustmentModal({
               >
                 {activeBranchLocations.map((loc) => (
                   <option key={loc.locationId} value={loc.locationId}>
-                    {loc.code} · {loc.name}
+                    {loc.name}
                   </option>
                 ))}
               </select>

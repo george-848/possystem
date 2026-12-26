@@ -258,7 +258,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
               >
                 {authorizedBranches.map((b) => (
                   <option key={b.branchId} value={b.branchId}>
-                    {b.branchCode} — {b.branchName}
+                    {b.branchName}
                   </option>
                 ))}
               </select>
@@ -288,7 +288,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                 ) : (
                   activeSourceLocations.map((loc) => (
                     <option key={loc.locationId} value={loc.locationId}>
-                      {loc.code} — {loc.name} ({loc.locationType.replace(/_/g, ' ')})
+                      {loc.name} ({loc.locationType.replace(/_/g, ' ')})
                     </option>
                   ))
                 )}
@@ -319,7 +319,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                   : branches.filter((b) => b.branchId !== sourceBranchId && b.status !== 'suspended')
                 ).map((b) => (
                   <option key={b.branchId} value={b.branchId}>
-                    {b.branchCode} — {b.branchName}
+                    {b.branchName}
                   </option>
                 ))}
               </select>
@@ -343,7 +343,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                 ) : (
                   activeDestinationLocations.map((loc) => (
                     <option key={loc.locationId} value={loc.locationId}>
-                      {loc.code} — {loc.name} ({loc.locationType.replace(/_/g, ' ')})
+                      {loc.name} ({loc.locationType.replace(/_/g, ' ')})
                     </option>
                   ))
                 )}

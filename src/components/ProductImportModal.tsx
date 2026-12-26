@@ -606,7 +606,7 @@ export function ProductImportModal({
                           .filter((b) => availableBranchIds.includes(b.branchId))
                           .map((b) => (
                             <option key={b.branchId} value={b.branchId}>
-                              {b.branchCode} — {b.branchName}
+                              {b.branchName}
                             </option>
                           ))}
                       </select>
@@ -661,7 +661,7 @@ export function ProductImportModal({
                             className="accent-[#2563EB]"
                           />
                           <span className="truncate">
-                            {b.branchCode} — {b.branchName}
+                            {b.branchName}
                           </span>
                         </label>
                       ))}

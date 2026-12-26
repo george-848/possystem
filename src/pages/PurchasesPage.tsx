@@ -165,7 +165,7 @@ export default function PurchasesPage() {
 
   const branchMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const b of authorizedBranches) map.set(b.branchId, `${b.branchCode} · ${b.branchName}`);
+    for (const b of authorizedBranches) map.set(b.branchId, b.branchName);
     return map;
   }, [authorizedBranches]);
 
@@ -873,7 +873,7 @@ export default function PurchasesPage() {
           <option value="all">All Authorized Branches</option>
           {authorizedBranches.map((b) => (
             <option key={b.branchId} value={b.branchId}>
-              {b.branchCode} — {b.branchName}
+              {b.branchName}
             </option>
           ))}
         </select>
@@ -962,7 +962,7 @@ export default function PurchasesPage() {
                         </p>
                       </td>
                       <td className="py-2.5 px-4 text-xs text-slate-700 dark:text-slate-200">
-                        <div>{branchMap.get(po.branchId) || po.branchId}</div>
+                        <div>{branchMap.get(po.branchId) || 'Branch'}</div>
                         {po.destinationLocationName && (
                           <div className="text-[11px] text-[#0D9488] dark:text-teal-400 font-medium">
                             Loc: {po.destinationLocationName}

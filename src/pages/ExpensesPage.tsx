@@ -164,7 +164,7 @@ export default function ExpensesPage() {
 
   const branchMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const b of authorizedBranches) map.set(b.branchId, `${b.branchCode} · ${b.branchName}`);
+    for (const b of authorizedBranches) map.set(b.branchId, b.branchName);
     return map;
   }, [authorizedBranches]);
 
@@ -494,7 +494,7 @@ export default function ExpensesPage() {
             <option value="all">All Branches</option>
             {authorizedBranches.map((b) => (
               <option key={b.branchId} value={b.branchId}>
-                {b.branchCode} — {b.branchName}
+                {b.branchName}
               </option>
             ))}
           </select>
@@ -638,7 +638,7 @@ export default function ExpensesPage() {
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                         <span className="font-mono">{exp.expenseDate}</span>
-                        <span>{branchMap.get(exp.branchId) || exp.branchId}</span>
+                        <span>{branchMap.get(exp.branchId) || 'Branch'}</span>
                       </div>
                       {canApprove && exp.approvalStatus === 'pending' && (
                         <div
@@ -968,7 +968,7 @@ export default function ExpensesPage() {
                   >
                     {authorizedBranches.map((b) => (
                       <option key={b.branchId} value={b.branchId}>
-                        {b.branchCode} — {b.branchName}
+                        {b.branchName}
                       </option>
                     ))}
                   </select>

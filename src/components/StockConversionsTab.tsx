@@ -599,7 +599,7 @@ export function StockConversionsTab({
                 >
                   {activeLocations.map((loc) => (
                     <option key={loc.locationId} value={loc.locationId}>
-                      {loc.name} ({loc.code})
+                      {loc.name}
                     </option>
                   ))}
                 </select>

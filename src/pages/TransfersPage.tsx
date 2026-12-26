@@ -255,7 +255,7 @@ export default function TransfersPage() {
 
   const branchNameMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const b of branches) map.set(b.branchId, `${b.branchCode} · ${b.branchName}`);
+    for (const b of branches) map.set(b.branchId, b.branchName);
     return map;
   }, [branches]);
 
@@ -291,7 +291,7 @@ export default function TransfersPage() {
   const resolveSourceLocationLabel = (trf: StockTransfer): string => {
     if (trf.sourceLocationId) {
       const loc = locationsById.get(trf.sourceLocationId);
-      if (loc) return `${loc.code} · ${loc.name}`;
+      if (loc) return loc.name;
     }
     return trf.sourceLocation?.trim() || 'Main Storage';
   };
@@ -299,7 +299,7 @@ export default function TransfersPage() {
   const resolveDestinationLocationLabel = (trf: StockTransfer): string => {
     if (trf.destinationLocationId) {
       const loc = locationsById.get(trf.destinationLocationId);
-      if (loc) return `${loc.code} · ${loc.name}`;
+      if (loc) return loc.name;
     }
     return trf.destinationLocation?.trim() || 'Receiving Dock';
   };
@@ -1731,7 +1731,7 @@ export default function TransfersPage() {
               <option value="all">All Branches</option>
               {branches.map((b) => (
                 <option key={b.branchId} value={b.branchId}>
-                  {b.branchCode} · {b.branchName}
+                  {b.branchName}
                 </option>
               ))}
             </select>
@@ -1746,7 +1746,7 @@ export default function TransfersPage() {
               <option value="all">All Warehouses / Locations</option>
               {filterLocationOptions.map((loc) => (
                 <option key={loc.locationId} value={loc.locationId}>
-                  {loc.code} · {loc.name}
+                  {loc.name}
                 </option>
               ))}
             </select>

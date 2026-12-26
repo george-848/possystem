@@ -587,10 +587,10 @@ export default function ManufacturingPage() {
   const branchLabelById = useMemo(() => {
     const map = new Map<string, string>();
     for (const b of authorizedBranches) {
-      map.set(b.branchId, `${b.branchCode} — ${b.branchName}`);
+      map.set(b.branchId, b.branchName);
     }
     if (activeBranch) {
-      map.set(activeBranch.branchId, `${activeBranch.branchCode} — ${activeBranch.branchName}`);
+      map.set(activeBranch.branchId, activeBranch.branchName);
     }
     return map;
   }, [authorizedBranches, activeBranch]);
@@ -614,7 +614,7 @@ export default function ManufacturingPage() {
   const handlePrintOrdersSchedule = () => {
     if (!organization) return;
     const branchLabel = activeBranch
-      ? `${activeBranch.branchCode} — ${activeBranch.branchName}`
+      ? activeBranch.branchName
       : undefined;
     const payload = buildProductionSchedulePrintPayload({
       runs: productionRuns,

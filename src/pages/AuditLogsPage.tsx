@@ -27,7 +27,7 @@ export default function AuditLogsPage() {
 
   const branchMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const b of authorizedBranches) map.set(b.branchId, `${b.branchCode} · ${b.branchName}`);
+    for (const b of authorizedBranches) map.set(b.branchId, b.branchName);
     return map;
   }, [authorizedBranches]);
 
@@ -254,7 +254,7 @@ export default function AuditLogsPage() {
             <option value="all">All Branches</option>
             {authorizedBranches.map((b) => (
               <option key={b.branchId} value={b.branchId}>
-                {b.branchCode} — {b.branchName}
+                {b.branchName}
               </option>
             ))}
           </select>

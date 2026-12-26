@@ -411,9 +411,7 @@ export function DashboardStockNotificationPanel({
                       : 'bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB]'
                   }`}
                 >
-                  <span>
-                    {bs.branchCode} · {bs.branchName}
-                  </span>
+                  <span>{bs.branchName}</span>
                   <span
                     className={`text-[11px] tabular-nums ${
                       effectiveBranchFilter === bs.branchId
@@ -460,7 +458,7 @@ export function DashboardStockNotificationPanel({
                           · {alert.sku}
                         </span>
                         <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
-                          · {alert.branchName} ({alert.branchCode})
+                          · {alert.branchName}
                         </span>
                       </div>
                       <p className="text-[12px] text-[#64748B] dark:text-slate-400 tabular-nums">

@@ -629,7 +629,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         results.push({
           id: b.branchId,
           type: 'Branch',
-          title: `${b.branchName} (${b.branchCode})`,
+          title: b.branchName,
           subtitle: b.city || b.status,
           to: '/branches',
         });
@@ -807,7 +807,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     <>
                       <span>·</span>
                       <span className="font-medium text-[#0D9488] dark:text-teal-400 truncate">
-                        {activeBranch.branchCode} — {activeBranch.branchName}
+                        {activeBranch.branchName}
                       </span>
                     </>
                   )}
@@ -883,12 +883,12 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               {authorizedBranches.length > 0 && (
                 isDevicePinLocked && activeBranch ? (
                   <div
-                    title={`This device is pinned to ${activeBranch.branchCode} — ${activeBranch.branchName} (${devicePin?.terminalCode || 'POS'}). Ask an admin to unpin it in Branches & POS Terminals.`}
+                    title={`This device is pinned to ${activeBranch.branchName} (${devicePin?.terminalCode || 'POS'}). Ask an admin to unpin it in Branches & POS Terminals.`}
                     className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-lg text-[#1D4ED8] dark:text-blue-200 max-w-[165px]"
                   >
                     <Lock className="w-3 h-3 shrink-0" />
                     <span className="truncate">
-                      {activeBranch.branchCode} — {activeBranch.branchName}
+                      {activeBranch.branchName}
                     </span>
                   </div>
                 ) : (
@@ -898,7 +898,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     onChange={(e) => void handleBranchSwitch(e.target.value)}
                     title={
                       devicePin
-                        ? `Device pinned to ${devicePin.branchCode} — ${devicePin.branchName} (${devicePin.terminalCode})`
+                        ? `Device pinned to ${devicePin.branchName} (${devicePin.terminalCode})`
                         : 'Switch Active Branch'
                     }
                     className="hidden sm:block px-2.5 py-1.5 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] max-w-[128px] xl:max-w-[165px] truncate"
@@ -906,7 +906,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     {authorizedBranches.map((b) => (
                       <option key={b.branchId} value={b.branchId} className="bg-white dark:bg-slate-900">
                         {devicePin?.branchId === b.branchId ? '• ' : ''}
-                        {b.branchCode} — {b.branchName}
+                        {b.branchName}
                         {devicePin?.branchId === b.branchId ? ' (Pinned)' : ''}
                       </option>
                     ))}
@@ -1242,7 +1242,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
           <main
             className={`relative flex-1 w-full mx-auto ${
-              isPosRoute ? 'p-2.5 lg:p-3.5 max-w-none' : 'p-4 lg:p-6 max-w-[1600px]'
+              isPosRoute ? 'p-2 lg:p-2.5 max-w-none' : 'p-4 lg:p-6 max-w-[1600px]'
             }`}
           >
             {loadingData && (

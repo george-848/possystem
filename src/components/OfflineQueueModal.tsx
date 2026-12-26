@@ -322,8 +322,8 @@ export function OfflineQueueModal({
                           {isSyncing ? 'Syncing' : isFailed ? 'Failed' : 'Pending'}
                         </StatusBadge>
                         {branch && (
-                          <span className="text-[11px] font-mono text-[#64748B] dark:text-slate-400">
-                            {branch.branchCode}
+                          <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
+                            {branch.branchName}
                           </span>
                         )}
                       </div>

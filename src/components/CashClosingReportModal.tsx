@@ -186,7 +186,7 @@ function ClosingReportSheet({
         </p>
         {branch && (
           <p className="text-slate-600 font-medium">
-            {branch.branchName} ({branch.branchCode})
+            {branch.branchName}
           </p>
         )}
         {branch?.address && <p className="text-[10px] text-slate-500">{branch.address}</p>}
@@ -548,7 +548,7 @@ function ShiftSalesReportSheet({
         </p>
         {branch && (
           <p className="text-slate-600 font-medium">
-            {branch.branchName} ({branch.branchCode})
+            {branch.branchName}
           </p>
         )}
         {branch?.address && <p className="text-[10px] text-slate-500">{branch.address}</p>}
@@ -1168,7 +1168,7 @@ export function CashClosingReportModal({
         docPdf.setFont('helvetica', 'normal');
         docPdf.setFontSize(10);
         if (branch) {
-          docPdf.text(`${branch.branchName} (${branch.branchCode})`, pageW / 2, y, {
+          docPdf.text(branch.branchName, pageW / 2, y, {
             align: 'center',
           });
           y += 14;
@@ -1444,7 +1444,7 @@ export function CashClosingReportModal({
       docPdf.setFont('helvetica', 'normal');
       docPdf.setFontSize(8);
       if (branch) {
-        docPdf.text(`${branch.branchName} (${branch.branchCode})`, centerX, y, { align: 'center' });
+        docPdf.text(branch.branchName, centerX, y, { align: 'center' });
         y += 3.8;
       }
       docPdf.setFont('helvetica', 'bold');

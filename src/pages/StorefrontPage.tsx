@@ -301,7 +301,7 @@ export default function StorefrontPage() {
             >
               {authorizedBranches.map((b) => (
                 <option key={b.branchId} value={b.branchId}>
-                  {b.branchCode} — {b.branchName}
+                  {b.branchName}
                 </option>
               ))}
             </select>

@@ -359,7 +359,7 @@ export default function ReportsPage() {
 
   const branchMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const b of authorizedBranches) map.set(b.branchId, `${b.branchCode} · ${b.branchName}`);
+    for (const b of authorizedBranches) map.set(b.branchId, b.branchName);
     return map;
   }, [authorizedBranches]);
 
@@ -1106,8 +1106,8 @@ export default function ReportsPage() {
 
       return {
         branchId: b.branchId,
-        branchCode: b.branchCode,
-        branchName: `${b.branchCode} — ${b.branchName}`,
+        branchCode: b.branchName,
+        branchName: b.branchName,
         txCount: bSales.length,
         avgBasketMinor,
         netRevenueMinor: netRev,
@@ -1972,7 +1972,7 @@ export default function ReportsPage() {
                 <option value="all">All Authorized Branches</option>
                 {authorizedBranches.map((b) => (
                   <option key={b.branchId} value={b.branchId}>
-                    {b.branchCode} — {b.branchName}
+                    {b.branchName}
                   </option>
                 ))}
               </select>

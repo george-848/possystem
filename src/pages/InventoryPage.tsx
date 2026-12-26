@@ -354,7 +354,7 @@ export function InventoryPage() {
         const locationBreakdown = consolidated
           ? consolidated.byLocation.length > 0
             ? consolidated.byLocation
-                .map((li) => `${locationById.get(li.locationId)?.name || li.locationId}: ${li.quantityOnHand}`)
+                .map((li) => `${locationById.get(li.locationId)?.name || 'Location'}: ${li.quantityOnHand}`)
                 .join(' · ')
             : inv?.storageLocation || ''
           : locInv?.binLabel || locationById.get(locationFilter)?.name || '';
@@ -783,7 +783,7 @@ export function InventoryPage() {
     }
 
     const branchLabel = activeBranch
-      ? `${activeBranch.branchName} (${activeBranch.branchCode})`
+      ? activeBranch.branchName
       : 'Active Branch';
     const includeCounts = Boolean(params.includeRecordedCounts);
     const hideExpected = Boolean(params.blind) && !includeCounts;
@@ -1612,7 +1612,7 @@ export function InventoryPage() {
       <PageHeader
         breadcrumb="Inventory / Stock Control"
         title={`Branch Inventory — ${activeBranch?.branchName || 'Active Branch'}`}
-        subtitle={`${activeBranch?.branchCode || 'Branch'} · Total Cost Valuation: ${formatMoney(stockStats.valuationMinor, sym)}`}
+        subtitle={`${activeBranch?.branchName || 'Branch'} · Total Cost Valuation: ${formatMoney(stockStats.valuationMinor, sym)}`}
         icon={<Boxes className="w-5 h-5" />}
         actions={
           <>
@@ -1696,7 +1696,7 @@ export function InventoryPage() {
                 <option value="all">All Locations (Consolidated)</option>
                 {branchLocations.map((loc) => (
                   <option key={loc.locationId} value={loc.locationId}>
-                    {loc.code} · {loc.name}
+                    {loc.name}
                     {loc.status !== 'active' ? ' (Inactive)' : ''}
                   </option>
                 ))}
@@ -1814,7 +1814,7 @@ export function InventoryPage() {
               value={formatMoney(stockStats.valuationMinor, sym)}
               icon={<Layers className="w-4 h-4" />}
               iconTone="success"
-              subtitle={`${activeBranch?.branchCode || 'Branch'} on-hand cost value`}
+              subtitle={`${activeBranch?.branchName || 'Branch'} on-hand cost value`}
             />
             <button
               type="button"

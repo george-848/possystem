@@ -389,7 +389,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
   const branchMap = useMemo(() => {
     const map = new Map<string, string>();
     for (const b of authorizedBranches) {
-      map.set(b.branchId, `${b.branchCode} · ${b.branchName}`);
+      map.set(b.branchId, b.branchName);
     }
     return map;
   }, [authorizedBranches]);
@@ -1338,7 +1338,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
         if (row.stockStatus === 'low' || row.stockStatus === 'out') alertCount += 1;
         return [
           row.branchName,
-          `${row.locationCode} · ${row.locationName}`,
+          row.locationName,
           row.locationType,
           row.productName,
           row.sku,
@@ -1603,7 +1603,6 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
         totalUnits = roundStockQty(totalUnits + row.totalOnHandQty, 4);
         return [
           row.locationName,
-          row.locationCode,
           row.locationType,
           row.branchName,
           row.status,
@@ -1623,7 +1622,6 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
         filename: `report_location_performance_${getDateKey()}`,
         headers: [
           'Location',
-          'Code',
           'Type',
           'Branch',
           'Status',
@@ -1636,7 +1634,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
           'Stock Alerts',
           'Movements',
         ],
-        numericCols: new Set([5, 6, 7, 8, 9, 10, 12]),
+        numericCols: new Set([4, 5, 6, 7, 8, 9, 11]),
         rows,
         summary: [
           { label: 'Locations', value: String(filtered.length) },
@@ -1816,7 +1814,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
               <option value="all">All Locations</option>
               {accessibleLocations.map((loc) => (
                 <option key={loc.locationId} value={loc.locationId}>
-                  {loc.code} · {loc.name}
+                  {loc.name}
                 </option>
               ))}
             </select>

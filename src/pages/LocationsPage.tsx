@@ -952,9 +952,9 @@ export default function LocationsPage() {
         </div>
 
         <PageHeader
-          breadcrumb={`Warehouses & Locations · ${branchObj?.branchName || selectedLocation.branchId}`}
+          breadcrumb={`Warehouses & Locations · ${branchObj?.branchName || 'Branch'}`}
           title={selectedLocation.name}
-          subtitle={`${selectedLocation.code} · ${getLocationTypeLabel(
+          subtitle={`${getLocationTypeLabel(
             selectedLocation.locationType,
             selectedLocation.customTypeName
           )}${selectedLocation.address ? ` · ${selectedLocation.address}` : ''}`}
@@ -978,7 +978,7 @@ export default function LocationsPage() {
             <p className="text-[#64748B] dark:text-slate-400 font-medium">Assigned Branch</p>
             <p className="font-semibold text-[#172033] dark:text-white mt-0.5 flex items-center gap-1.5">
               <Store className="w-3.5 h-3.5 text-teal-600" />
-              {branchObj ? `${branchObj.branchCode} · ${branchObj.branchName}` : selectedLocation.branchId}
+              {branchObj ? branchObj.branchName : 'Branch'}
             </p>
           </div>
           <div>
@@ -1740,7 +1740,7 @@ export default function LocationsPage() {
               <option value="all">All Branches</option>
               {authorizedBranches.map((b) => (
                 <option key={b.branchId} value={b.branchId}>
-                  {b.branchCode} · {b.branchName}
+                  {b.branchName}
                 </option>
               ))}
             </select>
@@ -1825,20 +1825,16 @@ export default function LocationsPage() {
                             </Link>
                             {loc.isDefault && <StatusBadge tone="blue">Default</StatusBadge>}
                           </div>
-                          <div className="text-[11px] font-mono text-slate-500 mt-0.5">
-                            {loc.code}
-                            {loc.isSellableLocation !== false && (
-                              <span className="ml-2 font-sans text-teal-600 dark:text-teal-400">
-                                · POS Sellable
-                              </span>
-                            )}
-                          </div>
+                          {loc.isSellableLocation !== false && (
+                            <div className="text-[11px] text-teal-600 dark:text-teal-400 mt-0.5">
+                              POS Sellable
+                            </div>
+                          )}
                         </td>
                         <td className="py-3 px-3">
                           <p className="font-semibold text-[#172033] dark:text-slate-200">
                             {item.branchName}
                           </p>
-                          <p className="text-[11px] font-mono text-slate-500">{item.branchCode}</p>
                         </td>
                         <td className="py-3 px-3">
                           <StatusBadge tone="teal">

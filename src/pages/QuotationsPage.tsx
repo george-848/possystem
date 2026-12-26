@@ -504,7 +504,7 @@ export default function QuotationsPage() {
                           </p>
                         </td>
                         <td className="py-2.5 px-4 text-slate-700 dark:text-slate-200">
-                          {branch ? `${branch.branchCode} · ${branch.branchName}` : qt.branchId}
+                          {branch ? branch.branchName : 'Branch'}
                         </td>
                         <td
                           className={`py-2.5 px-4 tabular-nums ${
@@ -691,7 +691,7 @@ export default function QuotationsPage() {
                 >
                   {authorizedBranches.map((b) => (
                     <option key={b.branchId} value={b.branchId}>
-                      {b.branchCode} — {b.branchName}
+                      {b.branchName}
                     </option>
                   ))}
                 </select>

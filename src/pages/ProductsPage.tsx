@@ -133,12 +133,12 @@ export function ProductsPage() {
   );
 
   const branchCodeMap = useMemo(
-    () => new Map(branches.map((b) => [b.branchId, b.branchCode])),
+    () => new Map(branches.map((b) => [b.branchId, b.branchName])),
     [branches]
   );
 
   const branchNameMap = useMemo(
-    () => new Map(branches.map((b) => [b.branchId, `${b.branchCode} — ${b.branchName}`])),
+    () => new Map(branches.map((b) => [b.branchId, b.branchName])),
     [branches]
   );
 
@@ -164,9 +164,9 @@ export function ProductsPage() {
       const loc = locationsById.get(li.locationId);
       const entry = {
         locationId: li.locationId,
-        locationName: loc?.name || li.locationId,
+        locationName: loc?.name || 'Location',
         branchId: li.branchId,
-        branchCode: branchCodeMap.get(li.branchId) || li.branchId,
+        branchCode: branchCodeMap.get(li.branchId) || 'Branch',
         qty: roundStockQty(Number(li.quantityOnHand || 0), 4),
         status: li.status === 'archived' ? ('archived' as const) : ('active' as const),
       };
@@ -513,7 +513,7 @@ export function ProductsPage() {
             <option value="all">All Branches</option>
             {branches.map((b) => (
               <option key={b.branchId} value={b.branchId}>
-                {b.branchCode} — {b.branchName}
+                {b.branchName}
               </option>
             ))}
           </select>
@@ -626,17 +626,18 @@ export function ProductsPage() {
               {paginatedProducts.map((p) => {
                 const branchLabels = !p.availableBranchIds
                   ? branchFilter !== 'all'
-                    ? branchNameMap.get(branchFilter) || branchCodeMap.get(branchFilter) || branchFilter
+                    ? branchNameMap.get(branchFilter) || 'Branch'
                     : 'All Branches'
                   : p.availableBranchIds.length === 0
                     ? 'Unassigned'
                     : p.availableBranchIds.length === 1
-                      ? branchNameMap.get(p.availableBranchIds[0]) ||
-                        branchCodeMap.get(p.availableBranchIds[0]) ||
-                        p.availableBranchIds[0]
+                      ? branchNameMap.get(p.availableBranchIds[0]) || 'Branch'
                       : branchFilter !== 'all' && p.availableBranchIds.includes(branchFilter)
-                        ? branchNameMap.get(branchFilter) || branchCodeMap.get(branchFilter) || branchFilter
-                        : p.availableBranchIds.map((id) => branchCodeMap.get(id) || id).join(', ');
+                        ? branchNameMap.get(branchFilter) || 'Branch'
+                        : p.availableBranchIds
+                            .map((id) => branchNameMap.get(id))
+                            .filter(Boolean)
+                            .join(', ') || 'Assigned';
                 const isRowActive =
                   editingProduct?.productId === p.productId || selectedProductId === p.productId;
                 return (

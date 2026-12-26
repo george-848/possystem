@@ -411,7 +411,7 @@ export function SalesPage() {
               <option value="all">All Branches</option>
               {branches.map((b) => (
                 <option key={b.branchId} value={b.branchId}>
-                  {b.branchCode} — {b.branchName}
+                  {b.branchName}
                 </option>
               ))}
             </select>
@@ -527,7 +527,7 @@ export function SalesPage() {
                     {formatDateTime(s.createdAt)}
                   </td>
                   <td className="px-4 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-300">
-                    {branchMap.get(s.branchId)?.branchCode || s.branchId}
+                    {branchMap.get(s.branchId)?.branchName || 'Branch'}
                   </td>
                   <td className="px-4 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-200">
                     {s.cashierName || 'Staff'}
@@ -611,7 +611,7 @@ export function SalesPage() {
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="font-mono font-bold text-sm text-[#172033] dark:text-white">{formatMoney(s.totalMinor, sym)}</p>
-                  <p className="text-[11px] capitalize text-slate-500">{s.paymentMethod.replace('_', ' ')} · {branchMap.get(s.branchId)?.branchCode || s.branchId}</p>
+                  <p className="text-[11px] capitalize text-slate-500">{s.paymentMethod.replace('_', ' ')} · {branchMap.get(s.branchId)?.branchName || 'Branch'}</p>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button type="button" onClick={() => void handleOpenReceipt(s)} className="api-pill-btn px-2.5 py-1 text-xs font-semibold">View</button>

@@ -334,7 +334,7 @@ export const ReportsInventoryTab = memo(function ReportsInventoryTab({
                       </p>
                     </td>
                     <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
-                      <p>{branchMap.get(inv.branchId) || inv.branchId}</p>
+                      <p>{branchMap.get(inv.branchId) || 'Branch'}</p>
                       {inv.storageLocation && (
                         <p className="text-[11px] text-slate-600 dark:text-slate-300">
                           Bin: {inv.storageLocation}

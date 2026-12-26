@@ -117,7 +117,7 @@ export function FullCountPickerModal({
                   <option value="">Branch Consolidated</option>
                   {activeBranchLocations.map((loc) => (
                     <option key={loc.locationId} value={loc.locationId}>
-                      {loc.code} · {loc.name}
+                      {loc.name}
                     </option>
                   ))}
                 </select>

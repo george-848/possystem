@@ -140,7 +140,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
     const sym = organization?.currencySymbol || 'GH₵';
     const bName = organization?.businessName || 'Your Business';
     const branchLabel = activeBranch
-      ? `${activeBranch.branchName} (${activeBranch.branchCode})`
+      ? activeBranch.branchName
       : 'Main Branch';
     const bPhoneLine = businessPhone.trim() ? `WhatsApp: ${businessPhone.trim()}` : '';
     const footerText =

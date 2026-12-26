@@ -178,7 +178,7 @@ export default function UsersPage() {
 
   const branchMap = useMemo(() => {
     const map = new Map<string, string>();
-    for (const b of branches) map.set(b.branchId, `${b.branchCode} · ${b.branchName}`);
+    for (const b of branches) map.set(b.branchId, b.branchName);
     return map;
   }, [branches]);
 
@@ -1117,7 +1117,7 @@ export default function UsersPage() {
                         className="rounded border-[#E2E8F0] dark:border-slate-600 bg-white dark:bg-[#0B1320] text-[#2563EB] accent-[#2563EB]"
                       />
                       <span>
-                        {b.branchCode} — {b.branchName}
+                        {b.branchName}
                       </span>
                     </label>
                   ))}
@@ -1347,7 +1347,7 @@ export default function UsersPage() {
                         className="rounded border-[#E2E8F0] dark:border-slate-600 bg-white dark:bg-[#0B1320] text-[#2563EB] accent-[#2563EB]"
                       />
                       <span>
-                        {b.branchCode} — {b.branchName}
+                        {b.branchName}
                       </span>
                     </label>
                   ))}
@@ -1460,7 +1460,7 @@ export default function UsersPage() {
                         className="rounded border-[#E2E8F0] dark:border-slate-600 bg-white dark:bg-[#0B1320] text-[#2563EB] accent-[#2563EB]"
                       />
                       <span>
-                        {b.branchCode} — {b.branchName}
+                        {b.branchName}
                       </span>
                     </label>
                   ))}

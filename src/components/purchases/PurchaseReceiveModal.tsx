@@ -222,7 +222,7 @@ export const PurchaseReceiveModal = memo(function PurchaseReceiveModal({
                       )
                       .map((loc) => (
                         <option key={loc.locationId} value={loc.locationId}>
-                          {loc.code} — {loc.name}
+                          {loc.name}
                           {loc.isDefault ? ' (Default)' : ''}
                         </option>
                       ))

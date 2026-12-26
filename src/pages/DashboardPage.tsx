@@ -633,7 +633,7 @@ export function DashboardPage() {
     for (const b of dashboardScopeBranches) {
       map.set(b.branchId, {
         branchId: b.branchId,
-        name: b.branchCode,
+        name: b.branchName,
         fullName: b.branchName,
         revenueMinor: 0,
         grossProfitMinor: 0,
@@ -782,7 +782,7 @@ export function DashboardPage() {
         id: `sale_${s.saleId}`,
         type: 'sale',
         title: `Sale ${s.transactionNumber}`,
-        detail: `${br?.branchCode || 'HQ'} · ${s.cashierName || 'Cashier'} · ${formatMoney(s.totalMinor, sym)}`,
+        detail: `${br?.branchName || 'Main Branch'} · ${s.cashierName || 'Cashier'} · ${formatMoney(s.totalMinor, sym)}`,
         badge: s.paymentMethod.replace('_', ' '),
         badgeTone: s.saleStatus === 'cancelled' ? 'danger' : 'success',
         timestampMs: timestampToDate(s.createdAt).getTime(),
@@ -811,7 +811,7 @@ export function DashboardPage() {
         id: `mov_${m.movementId}`,
         type: 'stock',
         title: `${labelMap[m.movementType] || m.movementType}: ${prod?.name || 'Item'}`,
-        detail: `${br?.branchCode || 'Branch'} · ${m.quantity > 0 ? `+${m.quantity}` : m.quantity} units (${m.previousQuantity} → ${m.newQuantity})`,
+        detail: `${br?.branchName || 'Branch'} · ${m.quantity > 0 ? `+${m.quantity}` : m.quantity} units (${m.previousQuantity} → ${m.newQuantity})`,
         badge: 'Inventory',
         badgeTone:
           m.movementType === 'damaged' || m.movementType === 'expired'
@@ -832,8 +832,8 @@ export function DashboardPage() {
       ) {
         continue;
       }
-      const src = branchById.get(t.sourceBranchId)?.branchCode || 'SRC';
-      const dst = branchById.get(t.destinationBranchId)?.branchCode || 'DST';
+      const src = branchById.get(t.sourceBranchId)?.branchName || 'Source Branch';
+      const dst = branchById.get(t.destinationBranchId)?.branchName || 'Destination Branch';
       items.push({
         id: `trf_${t.transferId}`,
         type: 'transfer',
@@ -1135,7 +1135,7 @@ export function DashboardPage() {
                 myOpenSession
                   ? systemSettings?.blindCloseEnabled
                     ? 'Expected balance hidden until close'
-                    : `Active at ${activeBranch?.branchCode || 'Terminal'}`
+                    : `Active at ${activeBranch?.branchName || 'Terminal'}`
                   : 'Open shift in Cash Register'
               }
             />
@@ -1144,7 +1144,7 @@ export function DashboardPage() {
               icon={<Package className="w-4 h-4" />}
               iconTone="success"
               value={branchStockTotal.toLocaleString()}
-              badge={<StatusBadge tone="neutral">{activeBranch?.branchCode || 'HQ'}</StatusBadge>}
+              badge={<StatusBadge tone="neutral">{activeBranch?.branchName || 'Main Branch'}</StatusBadge>}
               subtitle={`${activeBranchAlerts.length} low-stock alerts`}
             />
             <KpiCard
@@ -1412,7 +1412,7 @@ export function DashboardPage() {
       : [
           {
             branchId: activeBranchId || 'MAIN',
-            name: activeBranch?.branchCode || 'MAIN',
+            name: activeBranch?.branchName || 'Main Branch',
             fullName: activeBranch?.branchName || 'Main Branch',
             revenue: 0,
             grossProfit: 0,
@@ -1497,7 +1497,7 @@ export function DashboardPage() {
                 >
                   {authorizedBranches.map((b) => (
                     <option key={b.branchId} value={b.branchId}>
-                      {b.branchCode} — {b.branchName}
+                      {b.branchName}
                     </option>
                   ))}
                 </select>
@@ -1563,7 +1563,7 @@ export function DashboardPage() {
         <DashboardFinancialCommandCard
           currencySymbol={sym}
           isSuperAdmin={isSuperAdmin}
-          activeBranchCode={activeBranch?.branchCode}
+          activeBranchCode={activeBranch?.branchName}
           netProfitMinor={financials.netProfitMinor}
           prevNetProfitMinor={prevFinancials.netProfitMinor}
           todayRevMinor={todayStats.todayRevMinor}
@@ -1699,7 +1699,7 @@ export function DashboardPage() {
             subtitle={
               customerStats.creditTotalMinor > 0
                 ? `${customerStats.repeatCount} repeat · Credit: ${formatMoney(customerStats.creditTotalMinor, sym)}`
-                : `${customerStats.repeatCount} repeat · ${activeBranch?.branchCode || 'HQ'} active`
+                : `${customerStats.repeatCount} repeat · ${activeBranch?.branchName || 'Main Branch'} active`
             }
           />
         </div>
@@ -1762,7 +1762,7 @@ export function DashboardPage() {
 
         <DashboardRecentActivityPanel
           isSuperAdmin={isSuperAdmin}
-          activeBranchCode={activeBranch?.branchCode}
+          activeBranchCode={activeBranch?.branchName}
           currencySymbol={sym}
           recentSales={branchBaseSales.slice(0, 8)}
           branchById={branchById}
