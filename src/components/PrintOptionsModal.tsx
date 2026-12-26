@@ -161,7 +161,7 @@ function ReceiptSheet({
         {rf.branchInfo && branch && (
           <>
             <p className="font-semibold">
-              {branch.branchName} ({branch.branchCode})
+              {branch.branchName}
             </p>
             {branch.address && <p className="text-slate-600">{branch.address}</p>}
             {branch.contactNumber && <p className="text-slate-600">Tel: {branch.contactNumber}</p>}

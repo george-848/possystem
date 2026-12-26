@@ -16,6 +16,7 @@ import {
   MapPin,
   Minus,
   Monitor,
+  MoreHorizontal,
   Package,
   PauseCircle,
   Percent,
@@ -397,6 +398,28 @@ export function PosTerminalPage() {
 
   // Mobile / tablet responsive pane switcher (< lg)
   const [mobileTab, setMobileTab] = useState<'catalog' | 'cart'>('catalog');
+  const [showPosMoreMenu, setShowPosMoreMenu] = useState(false);
+  const posMoreMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showPosMoreMenu) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (posMoreMenuRef.current && !posMoreMenuRef.current.contains(event.target as Node)) {
+        setShowPosMoreMenu(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowPosMoreMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showPosMoreMenu]);
 
   // Payment modal
   const [showPayment, setShowPayment] = useState(false);
@@ -1453,219 +1476,224 @@ export function PosTerminalPage() {
   };
 
   const updateCartQty = (lineKey: string, delta: number) => {
-    setCart((prev) => {
-      const target = prev.find((c) => c.lineKey === lineKey);
-      if (!target) return prev;
-      const norm = normalizeProduct(target.product);
-      const next = roundStockQty(target.quantity + delta, norm.allowDecimalQty ? 4 : 0);
-      if (next <= 0) {
-        return prev.filter((c) => c.lineKey !== lineKey);
-      }
-      if (next < target.minSellQty) {
-        notify('info', 'Minimum Quantity', `Minimum selling quantity for ${target.unitCode} is ${target.minSellQty}.`);
-        return prev;
-      }
-      const otherBase = prev
-        .filter(
-          (c) =>
-            c.product.productId === target.product.productId &&
-            (c.locationId || '') === (target.locationId || '') &&
-            c.lineKey !== lineKey
-        )
-        .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
-      const totalBaseNeeded = roundStockQty(otherBase + next * target.conversionFactor, 4);
-      const locAllowNegative = isAllowNegativeForLocation(target.locationId);
-      if (target.trackStock && !locAllowNegative && totalBaseNeeded > target.availableStock) {
-        notify(
-          'error',
-          'Stock Limit Reached',
-          `Only ${target.availableStock} ${norm.baseUnit} available at ${target.locationName || 'this location'}.`
-        );
-        return prev;
-      }
-      return prev.map((c) => (c.lineKey === lineKey ? { ...c, quantity: next } : c));
-    });
+    const prev = cartRef.current;
+    const target = prev.find((c) => c.lineKey === lineKey);
+    if (!target) return;
+    const norm = normalizeProduct(target.product);
+    const next = roundStockQty(target.quantity + delta, norm.allowDecimalQty ? 4 : 0);
+    if (next <= 0) {
+      const nextCart = prev.filter((c) => c.lineKey !== lineKey);
+      cartRef.current = nextCart;
+      setCart(nextCart);
+      return;
+    }
+    if (next < target.minSellQty) {
+      notify('info', 'Minimum Quantity', `Minimum selling quantity for ${target.unitCode} is ${target.minSellQty}.`);
+      return;
+    }
+    const otherBase = prev
+      .filter(
+        (c) =>
+          c.product.productId === target.product.productId &&
+          (c.locationId || '') === (target.locationId || '') &&
+          c.lineKey !== lineKey
+      )
+      .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
+    const totalBaseNeeded = roundStockQty(otherBase + next * target.conversionFactor, 4);
+    const locAllowNegative = isAllowNegativeForLocation(target.locationId);
+    if (target.trackStock && !locAllowNegative && totalBaseNeeded > target.availableStock) {
+      notify(
+        'error',
+        'Stock Limit Reached',
+        `Only ${target.availableStock} ${norm.baseUnit} available at ${target.locationName || 'this location'}.`
+      );
+      return;
+    }
+    const nextCart = prev.map((c) => (c.lineKey === lineKey ? { ...c, quantity: next } : c));
+    cartRef.current = nextCart;
+    setCart(nextCart);
   };
 
   const setCartLineQty = (lineKey: string, rawQtyStr: string) => {
     const parsed = Number.parseFloat(rawQtyStr);
     if (!Number.isFinite(parsed) || parsed <= 0) return;
-    setCart((prev) =>
-      prev.map((c) => {
-        if (c.lineKey !== lineKey) return c;
-        const norm = normalizeProduct(c.product);
-        const safeQty = norm.allowDecimalQty ? roundStockQty(parsed, 4) : Math.max(1, Math.round(parsed));
-        if (safeQty < c.minSellQty) return c;
-        const otherBase = prev
-          .filter(
-            (x) =>
-              x.product.productId === c.product.productId &&
-              (x.locationId || '') === (c.locationId || '') &&
-              x.lineKey !== lineKey
-          )
-          .reduce((s, x) => s + x.quantity * x.conversionFactor, 0);
-        const totalBaseNeeded = roundStockQty(otherBase + safeQty * c.conversionFactor, 4);
-        const locAllowNegative = isAllowNegativeForLocation(c.locationId);
-        if (c.trackStock && !locAllowNegative && totalBaseNeeded > c.availableStock) {
-          const maxLineQty = Math.max(
-            0,
-            roundStockQty((c.availableStock - otherBase) / c.conversionFactor, norm.allowDecimalQty ? 4 : 0)
-          );
-          notify(
-            'error',
-            'Stock Limit Reached',
-            `Only ${c.availableStock} ${norm.baseUnit} available at ${c.locationName || 'this location'}.`
-          );
-          return { ...c, quantity: norm.allowDecimalQty ? maxLineQty : Math.max(1, Math.floor(maxLineQty)) };
-        }
-        return { ...c, quantity: safeQty };
-      })
-    );
+    const prev = cartRef.current;
+    let toastMessage: string | null = null;
+    const nextCart = prev.map((c) => {
+      if (c.lineKey !== lineKey) return c;
+      const norm = normalizeProduct(c.product);
+      const safeQty = norm.allowDecimalQty ? roundStockQty(parsed, 4) : Math.max(1, Math.round(parsed));
+      if (safeQty < c.minSellQty) return c;
+      const otherBase = prev
+        .filter(
+          (x) =>
+            x.product.productId === c.product.productId &&
+            (x.locationId || '') === (c.locationId || '') &&
+            x.lineKey !== lineKey
+        )
+        .reduce((s, x) => s + x.quantity * x.conversionFactor, 0);
+      const totalBaseNeeded = roundStockQty(otherBase + safeQty * c.conversionFactor, 4);
+      const locAllowNegative = isAllowNegativeForLocation(c.locationId);
+      if (c.trackStock && !locAllowNegative && totalBaseNeeded > c.availableStock) {
+        const maxLineQty = Math.max(
+          0,
+          roundStockQty((c.availableStock - otherBase) / c.conversionFactor, norm.allowDecimalQty ? 4 : 0)
+        );
+        toastMessage = `Only ${c.availableStock} ${norm.baseUnit} available at ${c.locationName || 'this location'}.`;
+        return { ...c, quantity: norm.allowDecimalQty ? maxLineQty : Math.max(1, Math.floor(maxLineQty)) };
+      }
+      return { ...c, quantity: safeQty };
+    });
+    cartRef.current = nextCart;
+    setCart(nextCart);
+    if (toastMessage) {
+      notify('error', 'Stock Limit Reached', toastMessage);
+    }
   };
 
   const changeCartLineUnit = (lineKey: string, nextUnitCode: string) => {
-    setCart((prev) => {
-      const target = prev.find((c) => c.lineKey === lineKey);
-      if (!target) return prev;
-      const norm = normalizeProduct(target.product);
-      const inv = target.locationId
-        ? perLocationInventoryMap.get(target.product.productId)?.get(target.locationId)
-        : inventoryByProduct.get(target.product.productId);
-      const avail = target.locationId
-        ? getProductAvailabilityForLocation(target.product, target.locationId)
-        : getProductAvailability(target.product);
-      const unitCfg = resolveUnitConfigForProduct(
-        target.product,
-        nextUnitCode,
-        activeBranchId,
-        inv || null
+    const prev = cartRef.current;
+    const target = prev.find((c) => c.lineKey === lineKey);
+    if (!target) return;
+    const norm = normalizeProduct(target.product);
+    const inv = target.locationId
+      ? perLocationInventoryMap.get(target.product.productId)?.get(target.locationId)
+      : inventoryByProduct.get(target.product.productId);
+    const avail = target.locationId
+      ? getProductAvailabilityForLocation(target.product, target.locationId)
+      : getProductAvailability(target.product);
+    const unitCfg = resolveUnitConfigForProduct(
+      target.product,
+      nextUnitCode,
+      activeBranchId,
+      inv || null
+    );
+    const nextLineKey = target.locationId
+      ? `${target.product.productId}::${unitCfg.unitCode}::${target.locationId}`
+      : `${target.product.productId}::${unitCfg.unitCode}`;
+    const minQty = unitCfg.minSellQty && unitCfg.minSellQty > 0 ? unitCfg.minSellQty : 1;
+    const nextQty = Math.max(target.quantity, minQty);
+
+    const otherBase = prev
+      .filter(
+        (c) =>
+          c.product.productId === target.product.productId &&
+          (c.locationId || '') === (target.locationId || '') &&
+          c.lineKey !== lineKey &&
+          c.lineKey !== nextLineKey
+      )
+      .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
+    const existingTarget = nextLineKey !== lineKey ? prev.find((c) => c.lineKey === nextLineKey) : undefined;
+    const mergedQty = roundStockQty((existingTarget?.quantity || 0) + nextQty, norm.allowDecimalQty ? 4 : 0);
+    const totalBaseNeeded = roundStockQty(otherBase + mergedQty * unitCfg.conversionFactor, 4);
+    const locAllowNegative = isAllowNegativeForLocation(target.locationId);
+
+    if (avail.trackStock && !locAllowNegative && totalBaseNeeded > avail.availableBaseQty) {
+      notify(
+        'error',
+        'Insufficient Stock for Unit',
+        `Switching to ${unitCfg.unitCode} (${unitCfg.conversionFactor} ${norm.baseUnit}) requires ${totalBaseNeeded} ${norm.baseUnit}, but only ${avail.availableBaseQty} ${norm.baseUnit} is available at ${target.locationName || 'this location'}.`
       );
-      const nextLineKey = target.locationId
-        ? `${target.product.productId}::${unitCfg.unitCode}::${target.locationId}`
-        : `${target.product.productId}::${unitCfg.unitCode}`;
-      const minQty = unitCfg.minSellQty && unitCfg.minSellQty > 0 ? unitCfg.minSellQty : 1;
-      const nextQty = Math.max(target.quantity, minQty);
+      return;
+    }
 
-      const otherBase = prev
-        .filter(
-          (c) =>
-            c.product.productId === target.product.productId &&
-            (c.locationId || '') === (target.locationId || '') &&
-            c.lineKey !== lineKey &&
-            c.lineKey !== nextLineKey
-        )
-        .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
-      const existingTarget = nextLineKey !== lineKey ? prev.find((c) => c.lineKey === nextLineKey) : undefined;
-      const mergedQty = roundStockQty((existingTarget?.quantity || 0) + nextQty, norm.allowDecimalQty ? 4 : 0);
-      const totalBaseNeeded = roundStockQty(otherBase + mergedQty * unitCfg.conversionFactor, 4);
-      const locAllowNegative = isAllowNegativeForLocation(target.locationId);
+    const nextPrice = getUnitPriceForTier(target.product, inv, priceTier, unitCfg);
+    const nextCost = Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
 
-      if (avail.trackStock && !locAllowNegative && totalBaseNeeded > avail.availableBaseQty) {
-        notify(
-          'error',
-          'Insufficient Stock for Unit',
-          `Switching to ${unitCfg.unitCode} (${unitCfg.conversionFactor} ${norm.baseUnit}) requires ${totalBaseNeeded} ${norm.baseUnit}, but only ${avail.availableBaseQty} ${norm.baseUnit} is available at ${target.locationName || 'this location'}.`
-        );
-        return prev;
-      }
+    const updated: CartLine = {
+      ...target,
+      lineKey: nextLineKey,
+      unitCode: unitCfg.unitCode,
+      unitName: unitCfg.unitName,
+      conversionFactor: unitCfg.conversionFactor,
+      minSellQty: minQty,
+      quantity: mergedQty,
+      unitPriceMinor: nextPrice,
+      costPriceMinor: nextCost,
+      discountMinor: existingTarget ? target.discountMinor + existingTarget.discountMinor : target.discountMinor,
+      availableStock: avail.availableBaseQty,
+      trackStock: avail.trackStock,
+    };
 
-      const nextPrice = getUnitPriceForTier(target.product, inv, priceTier, unitCfg);
-      const nextCost = Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
-
-      const updated: CartLine = {
-        ...target,
-        lineKey: nextLineKey,
-        unitCode: unitCfg.unitCode,
-        unitName: unitCfg.unitName,
-        conversionFactor: unitCfg.conversionFactor,
-        minSellQty: minQty,
-        quantity: mergedQty,
-        unitPriceMinor: nextPrice,
-        costPriceMinor: nextCost,
-        discountMinor: existingTarget ? target.discountMinor + existingTarget.discountMinor : target.discountMinor,
-        availableStock: avail.availableBaseQty,
-        trackStock: avail.trackStock,
-      };
-
-      if (existingTarget) {
-        return prev
+    const nextCart = existingTarget
+      ? prev
           .filter((c) => c.lineKey !== lineKey)
-          .map((c) => (c.lineKey === nextLineKey ? updated : c));
-      }
-      return prev.map((c) => (c.lineKey === lineKey ? updated : c));
-    });
+          .map((c) => (c.lineKey === nextLineKey ? updated : c))
+      : prev.map((c) => (c.lineKey === lineKey ? updated : c));
+    cartRef.current = nextCart;
+    setCart(nextCart);
   };
 
   const changeCartLineLocation = (lineKey: string, nextLocationId: string) => {
     const nextLoc = branchLocations.find((l) => l.locationId === nextLocationId);
     if (!nextLoc) return;
-    setCart((prev) => {
-      const target = prev.find((c) => c.lineKey === lineKey);
-      if (!target || target.locationId === nextLocationId) return prev;
-      const norm = normalizeProduct(target.product);
-      const inv = perLocationInventoryMap.get(target.product.productId)?.get(nextLocationId);
-      const avail = getProductAvailabilityForLocation(target.product, nextLocationId);
-      const locAllowNegative = isAllowNegativeForLocation(nextLocationId);
-      if (avail.trackStock && !avail.hasRecord) {
-        notify(
-          'error',
-          'Not Stocked There',
-          `${target.product.name} is not stocked or is archived at ${nextLoc.name}.`
-        );
-        return prev;
-      }
-      const nextLineKey = `${target.product.productId}::${target.unitCode}::${nextLocationId}`;
-      const existingTarget = prev.find((c) => c.lineKey === nextLineKey);
-      const otherBase = prev
-        .filter(
-          (c) =>
-            c.product.productId === target.product.productId &&
-            (c.locationId || '') === nextLocationId &&
-            c.lineKey !== nextLineKey
-        )
-        .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
-      const mergedQty = roundStockQty(
-        (existingTarget?.quantity || 0) + target.quantity,
-        norm.allowDecimalQty ? 4 : 0
+    const prev = cartRef.current;
+    const target = prev.find((c) => c.lineKey === lineKey);
+    if (!target || target.locationId === nextLocationId) return;
+    const norm = normalizeProduct(target.product);
+    const inv = perLocationInventoryMap.get(target.product.productId)?.get(nextLocationId);
+    const avail = getProductAvailabilityForLocation(target.product, nextLocationId);
+    const locAllowNegative = isAllowNegativeForLocation(nextLocationId);
+    if (avail.trackStock && !avail.hasRecord) {
+      notify(
+        'error',
+        'Not Stocked There',
+        `${target.product.name} is not stocked or is archived at ${nextLoc.name}.`
       );
-      const totalBaseNeeded = roundStockQty(otherBase + mergedQty * target.conversionFactor, 4);
-      if (avail.trackStock && !locAllowNegative && totalBaseNeeded > avail.availableBaseQty) {
-        notify(
-          'error',
-          'Insufficient Stock',
-          `Only ${avail.availableBaseQty} ${norm.baseUnit} of ${target.product.name} available at ${nextLoc.name}.`
-        );
-        return prev;
-      }
-      const unitCfg = resolveUnitConfigForProduct(
-        target.product,
-        target.unitCode,
-        activeBranchId,
-        inv || null
+      return;
+    }
+    const nextLineKey = `${target.product.productId}::${target.unitCode}::${nextLocationId}`;
+    const existingTarget = prev.find((c) => c.lineKey === nextLineKey);
+    const otherBase = prev
+      .filter(
+        (c) =>
+          c.product.productId === target.product.productId &&
+          (c.locationId || '') === nextLocationId &&
+          c.lineKey !== nextLineKey
+      )
+      .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
+    const mergedQty = roundStockQty(
+      (existingTarget?.quantity || 0) + target.quantity,
+      norm.allowDecimalQty ? 4 : 0
+    );
+    const totalBaseNeeded = roundStockQty(otherBase + mergedQty * target.conversionFactor, 4);
+    if (avail.trackStock && !locAllowNegative && totalBaseNeeded > avail.availableBaseQty) {
+      notify(
+        'error',
+        'Insufficient Stock',
+        `Only ${avail.availableBaseQty} ${norm.baseUnit} of ${target.product.name} available at ${nextLoc.name}.`
       );
-      const nextPrice = getUnitPriceForTier(target.product, inv, priceTier, unitCfg);
-      const nextCost = Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
-      const updated: CartLine = {
-        ...target,
-        lineKey: nextLineKey,
-        locationId: nextLocationId,
-        locationName: nextLoc.name,
-        quantity: mergedQty,
-        unitPriceMinor: nextPrice,
-        costPriceMinor: nextCost,
-        discountMinor: existingTarget
-          ? target.discountMinor + existingTarget.discountMinor
-          : target.discountMinor,
-        availableStock: avail.availableBaseQty,
-        trackStock: avail.trackStock,
-      };
-      if (existingTarget) {
-        return prev
+      return;
+    }
+    const unitCfg = resolveUnitConfigForProduct(
+      target.product,
+      target.unitCode,
+      activeBranchId,
+      inv || null
+    );
+    const nextPrice = getUnitPriceForTier(target.product, inv, priceTier, unitCfg);
+    const nextCost = Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
+    const updated: CartLine = {
+      ...target,
+      lineKey: nextLineKey,
+      locationId: nextLocationId,
+      locationName: nextLoc.name,
+      quantity: mergedQty,
+      unitPriceMinor: nextPrice,
+      costPriceMinor: nextCost,
+      discountMinor: existingTarget
+        ? target.discountMinor + existingTarget.discountMinor
+        : target.discountMinor,
+      availableStock: avail.availableBaseQty,
+      trackStock: avail.trackStock,
+    };
+    const nextCart = existingTarget
+      ? prev
           .filter((c) => c.lineKey !== lineKey)
-          .map((c) => (c.lineKey === nextLineKey ? updated : c));
-      }
-      return prev.map((c) => (c.lineKey === lineKey ? updated : c));
-    });
+          .map((c) => (c.lineKey === nextLineKey ? updated : c))
+      : prev.map((c) => (c.lineKey === lineKey ? updated : c));
+    cartRef.current = nextCart;
+    setCart(nextCart);
   };
 
   const updateLineDiscount = (lineKey: string, discountStr: string) => {
@@ -2767,9 +2795,9 @@ export function PosTerminalPage() {
   );
 
   return (
-    <div className="space-y-4 lg:space-y-0 lg:grid lg:grid-cols-12 gap-4 items-start">
+    <div className="flex flex-col gap-2.5 lg:h-[calc(100dvh-5.25rem)] lg:overflow-hidden">
       {/* Mobile / Portrait-Tablet Segmented Switcher (< lg) */}
-      <div className="lg:hidden api-glass-card p-1.5 grid grid-cols-2 gap-1.5">
+      <div className="lg:hidden api-glass-card p-1.5 grid grid-cols-2 gap-1.5 shrink-0">
         <button
           type="button"
           onClick={() => setMobileTab('catalog')}
@@ -2794,314 +2822,572 @@ export function PosTerminalPage() {
         </button>
       </div>
 
-      {/* Left: Catalog & Barcode Scanner */}
-      <div
-        className={`lg:col-span-7 xl:col-span-8 space-y-4 ${
-          mobileTab === 'cart' ? 'hidden lg:block' : 'block'
-        }`}
-      >
-        {!activeCashSession && (
-          <div className="api-glass-card !border-amber-200 dark:!border-amber-700/70 !bg-amber-50/70 dark:!bg-amber-950/30 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-medium text-amber-900 dark:text-amber-100">
-              No active cash register shift is open at{' '}
-              <strong>{activeBranch?.branchName}</strong>. Cash payments require an open shift.
-            </p>
-            <Link
-              to="/cash-register"
-              className="px-3.5 py-1.5 rounded-lg bg-[#F59E0B] hover:bg-amber-600 text-white text-xs font-semibold whitespace-nowrap transition-colors"
-            >
-              Open Shift
-            </Link>
-          </div>
-        )}
+      {/* No Active Shift Alert */}
+      {!activeCashSession && (
+        <div className="api-glass-card shrink-0 !border-amber-200 dark:!border-amber-700/70 !bg-amber-50/70 dark:!bg-amber-950/30 px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-medium text-amber-900 dark:text-amber-100">
+            No active cash shift at <strong>{activeBranch?.branchName}</strong>. Open a shift to accept cash.
+          </p>
+          <Link
+            to="/cash-register"
+            className="px-3 py-1 rounded-lg bg-[#F59E0B] hover:bg-amber-600 text-white text-xs font-semibold whitespace-nowrap transition-colors"
+          >
+            Open Shift
+          </Link>
+        </div>
+      )}
 
-        <div className="api-glass-card p-4 space-y-3.5">
-          {/* Scanner & Terminal Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#E2E8F0] dark:border-slate-800">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#172033] dark:text-white">
-                <span className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-[#2563EB] dark:text-blue-400 flex items-center justify-center">
-                  <Barcode className="w-4 h-4" />
-                </span>
-                POS Terminal
+      {/* Full-Width Option 2 Top Command Bar */}
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-3 py-2 shrink-0 relative z-20 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+        {/* Left: Terminal + Selling Location */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2 min-w-0 shrink-0">
+          {branchTerminals.length > 0 ? (
+            <div className="inline-flex items-center gap-1.5 min-w-0">
+              <span className="w-7 h-7 rounded-lg bg-[#EFF6FF] dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-400 flex items-center justify-center shrink-0">
+                <Monitor className="w-3.5 h-3.5" />
               </span>
-              {branchTerminals.length > 0 && (
-                <div className="inline-flex items-center gap-1.5 ml-1">
-                  <Monitor className="w-3.5 h-3.5 text-[#64748B]" />
-                  {isDevicePinLocked && pinnedTerminalInBranch ? (
-                    <span
-                      title={`This device is pinned to ${pinnedTerminalInBranch.terminalCode} · ${pinnedTerminalInBranch.name}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 rounded-lg text-[#1D4ED8] dark:text-blue-200"
-                    >
-                      {pinnedTerminalInBranch.terminalCode} · {pinnedTerminalInBranch.name} (Pinned)
-                    </span>
-                  ) : (
-                    <select
-                      aria-label="Active POS Terminal"
-                      value={selectedTerminalId}
-                      onChange={(e) => setSelectedTerminalId(e.target.value)}
-                      className="px-2.5 py-1 text-[11px] font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white"
-                    >
-                      {branchTerminals.map((t) => (
-                        <option key={t.terminalId} value={t.terminalId}>
-                          {t.terminalCode} · {t.name}
-                          {pinnedTerminalInBranch?.terminalId === t.terminalId ? ' (Pinned)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </div>
-              )}
-              {devicePin && devicePin.branchId !== activeBranchId && !hasPermission('branches.manage') && (
-                <span className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-lg text-amber-900 dark:text-amber-200">
-                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-                  Device pinned to {devicePin.branchCode} ({devicePin.branchName})
+              {isDevicePinLocked && pinnedTerminalInBranch ? (
+                <span
+                  title={`This device is pinned to ${pinnedTerminalInBranch.terminalCode} · ${pinnedTerminalInBranch.name}`}
+                  className="inline-flex items-center h-8 px-2.5 text-[11.5px] font-semibold bg-[#EFF6FF] dark:bg-blue-950/50 rounded-lg text-[#1D4ED8] dark:text-blue-200 truncate max-w-[190px]"
+                >
+                  {pinnedTerminalInBranch.terminalCode} · {pinnedTerminalInBranch.name} (Pinned)
                 </span>
+              ) : (
+                <select
+                  aria-label="Active POS Terminal"
+                  value={selectedTerminalId}
+                  onChange={(e) => setSelectedTerminalId(e.target.value)}
+                  className="h-8 px-2 text-[11.5px] font-semibold bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-white max-w-[175px] truncate focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
+                >
+                  {branchTerminals.map((t) => (
+                    <option key={t.terminalId} value={t.terminalId}>
+                      {t.terminalCode} · {t.name}
+                      {pinnedTerminalInBranch?.terminalId === t.terminalId ? ' (Pinned)' : ''}
+                    </option>
+                  ))}
+                </select>
               )}
-              {branchLocations.length > 0 && (
-                <div className="inline-flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#0D9488]" />
-                  {canOverrideLocation && branchLocations.length > 1 ? (
-                    <select
-                      aria-label="Active Selling Location"
-                      value={
-                        isAllLocationsMode
-                          ? ALL_SELLABLE_LOCATIONS_VALUE
-                          : activeSellingLocation?.locationId || ''
-                      }
-                      onChange={(e) => setSelectedLocationOverride(e.target.value)}
-                      className="px-2.5 py-1 text-[11px] font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white"
-                    >
-                      <option value={ALL_SELLABLE_LOCATIONS_VALUE}>
-                        All Sellable Locations ({branchLocations.length})
-                      </option>
-                      {branchLocations.map((loc) => (
-                        <option key={loc.locationId} value={loc.locationId}>
-                          {loc.name} ({getLocationTypeLabel(loc.locationType, loc.customTypeName)})
-                        </option>
-                      ))}
-                    </select>
-                  ) : activeSellingLocation ? (
-                    <span
-                      title="Assigned terminal selling location"
-                      className="px-2.5 py-1 text-[11px] font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white"
-                    >
-                      {activeSellingLocation.name}
-                    </span>
-                  ) : null}
-                </div>
-              )}
-              <PosShortcutBar
-                hasCartItems={cart.length > 0}
-                canPay={!entitlementsLoading && entitlements ? entitlements.isOperational : true}
-                onSearch={() => {
-                  setMobileTab('catalog');
-                  searchInputRef.current?.focus();
-                  searchInputRef.current?.select();
-                }}
-                onScan={() => {
-                  setMobileTab('catalog');
-                  barcodeInputRef.current?.focus();
-                  barcodeInputRef.current?.select();
-                }}
-                onHold={() => {
-                  if (cart.length > 0) setShowHoldModal(true);
-                }}
-                onPay={() => {
-                  if (cart.length > 0) openPaymentModal();
-                }}
-                anyModalOpen={anyModalOpen}
-                onCloseModal={() => {
-                  setShowPayment(false);
-                  setShowNewCustomer(false);
-                  setShowCameraScanner(false);
-                  setShowScannerConfig(false);
-                  setShowHoldModal(false);
-                  setShowHeldOrders(false);
-                  setShowRecentReceipts(false);
-                  setShowShiftDrawer(false);
-                }}
-              />
             </div>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F172A] dark:text-white shrink-0">
+              <span className="w-7 h-7 rounded-lg bg-[#EFF6FF] dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-400 flex items-center justify-center">
+                <Barcode className="w-3.5 h-3.5" />
+              </span>
+              POS
+            </span>
+          )}
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <OfflineConnectivityBadge
-                isOnline={isOnline}
-                queuedCount={queuedOfflineCount}
-                failedCount={failedOfflineCount}
-                offlineTerminalCount={offlineTerminalCount}
-                syncing={syncingOfflineQueue}
-                onSyncNow={() => void handleManualSyncQueue()}
-                compact
-                showWhenOnline
-              />
-              <button
-                type="button"
-                onClick={() => setShowHeldOrders(true)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap ${
-                  heldOrders.length > 0
-                    ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-700 text-amber-800 dark:text-amber-200 hover:bg-amber-100'
-                    : 'api-pill-btn'
-                }`}
-              >
-                <PauseCircle className="w-3.5 h-3.5 text-amber-500 enterprise-swing" />
-                Held ({heldOrders.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowRecentReceipts(true)}
-                className="api-pill-btn px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap"
-              >
-                <Receipt className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 enterprise-swing" />
-                Receipts
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowShiftDrawer(true)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap ${
-                  activeCashSession
-                    ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-[#0D9488] dark:text-teal-300'
-                    : 'api-pill-btn text-[#64748B]'
-                }`}
-                title={
-                  systemSettings?.blindCloseEnabled
-                    ? 'Blind Close Mode active — expected balance hidden'
-                    : 'View active cash shift drawer balance'
-                }
-              >
-                <Wallet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 enterprise-swing" />
-                <span className="tabular-nums">
-                  {activeCashSession
-                    ? systemSettings?.blindCloseEnabled
-                      ? 'Shift Open (Blind)'
-                      : formatMoney(activeCashSession.expectedClosingBalanceMinor, sym)
-                    : 'No Shift'}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  updateScannerConfig((prev) => ({ ...prev, wedgeEnabled: !prev.wedgeEnabled }))
-                }
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap ${
-                  wedgeEnabled
-                    ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-200 dark:border-blue-800 text-[#2563EB] dark:text-blue-300'
-                    : 'api-pill-btn text-[#64748B]'
-                }`}
-                title="Capture rapid input bursts from USB/Bluetooth hardware barcode scanners anywhere on this page"
-              >
-                <Zap className={`w-3 h-3 enterprise-swing ${wedgeEnabled ? 'text-cyan-500 dark:text-cyan-400' : 'text-[#64748B]'}`} />
-                Auto-Scan {wedgeEnabled ? 'ON' : 'OFF'}
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowScannerConfig(true)}
-                className="api-pill-btn px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap"
-                title="Configure scanner prefix/suffix stripping, inter-key delay, and auto-flush speed"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 enterprise-swing" />
-                <span>Scanner</span>
-                <span className="tabular-nums text-[10px] text-[#64748B]">
-                  {scannerConfig.interKeyDelayMs}ms
-                </span>
-              </button>
-              <a
-                href={
-                  organization?.organizationId && activeBranchId
-                    ? `/customer-display?org=${encodeURIComponent(organization.organizationId)}&branch=${encodeURIComponent(activeBranchId)}`
-                    : '/customer-display'
-                }
-                target="_blank"
-                rel="noopener"
-                onClick={() => {
-                  const current = latestCustomerDisplayPayloadRef.current;
-                  if (current) {
-                    publishCustomerDisplayState(
-                      { ...current, updatedAt: Date.now() },
-                      { immediateServerSync: true }
-                    );
+          {branchLocations.length > 0 && (
+            <>
+              <span className="hidden sm:block h-4 w-px bg-[#E2E8F0] dark:bg-slate-700/80 shrink-0" aria-hidden="true" />
+              <div className="inline-flex items-center gap-1.5 min-w-0">
+                <MapPin className="w-3.5 h-3.5 text-[#0D9488] shrink-0" />
+                {canOverrideLocation && branchLocations.length > 1 ? (
+                <select
+                  aria-label="Active Selling Location"
+                  value={
+                    isAllLocationsMode
+                      ? ALL_SELLABLE_LOCATIONS_VALUE
+                      : activeSellingLocation?.locationId || ''
                   }
-                }}
-                className="api-pill-btn px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap"
-                title="Open dual-screen customer display window locked to this branch"
-              >
-                <ExternalLink className="w-3.5 h-3.5 text-[#0D9488]" />
-                Customer Screen
-              </a>
-              <button
-                type="button"
-                onClick={() =>
-                  updateScannerConfig((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-                }
-                className={`p-1.5 rounded-lg border transition-colors ${
-                  soundEnabled
-                    ? 'api-pill-btn text-[#2563EB] dark:text-blue-400'
-                    : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-[#DC2626] dark:text-red-400'
-                }`}
-                title={soundEnabled ? 'Mute scanner beep' : 'Enable scanner beep'}
-              >
-                {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Barcode + Search Inputs */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5">
-            <form onSubmit={handleBarcodeSubmit} className="lg:col-span-7 flex items-center gap-2">
-              <div className="relative flex-1">
-                <Barcode className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <input
-                  ref={barcodeInputRef}
-                  type="text"
-                  value={barcodeInput}
-                  onChange={(e) => setBarcodeInput(e.target.value)}
-                  placeholder="Scan barcode, SKU, or 3*barcode..."
-                  autoComplete="off"
-                  className="w-full h-9 pl-9 pr-3 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
-                />
+                  onChange={(e) => setSelectedLocationOverride(e.target.value)}
+                  className="h-8 px-2 text-[11px] font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white max-w-[165px] truncate"
+                >
+                  <option value={ALL_SELLABLE_LOCATIONS_VALUE}>
+                    All Locations ({branchLocations.length})
+                  </option>
+                  {branchLocations.map((loc) => (
+                    <option key={loc.locationId} value={loc.locationId}>
+                      {loc.name} ({getLocationTypeLabel(loc.locationType, loc.customTypeName)})
+                    </option>
+                  ))}
+                </select>
+              ) : activeSellingLocation ? (
+                <span
+                  title="Assigned terminal selling location"
+                  className="inline-flex items-center h-8 px-2.5 text-[11px] font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white truncate max-w-[150px]"
+                >
+                  {activeSellingLocation.name}
+                </span>
+              ) : null}
               </div>
-              <button
-                type="submit"
-                className="inline-flex items-center justify-center h-9 px-3.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
+            </>
+          )}
+
+          {devicePin && devicePin.branchId !== activeBranchId && !hasPermission('branches.manage') && (
+            <span className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700 rounded-lg text-amber-900 dark:text-amber-200 whitespace-nowrap">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              Pinned: {devicePin.branchCode}
+            </span>
+          )}
+        </div>
+
+        {/* Right: Sync Badge, Held, Shift, More Popover */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <OfflineConnectivityBadge
+            isOnline={isOnline}
+            queuedCount={queuedOfflineCount}
+            failedCount={failedOfflineCount}
+            offlineTerminalCount={offlineTerminalCount}
+            syncing={syncingOfflineQueue}
+            onSyncNow={() => void handleManualSyncQueue()}
+            compact
+            showWhenOnline
+          />
+          <button
+            type="button"
+            onClick={() => setShowHeldOrders(true)}
+            className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap ${
+              heldOrders.length > 0
+                ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-200 dark:border-amber-700 text-amber-800 dark:text-amber-200 hover:bg-amber-100'
+                : 'api-pill-btn'
+            }`}
+          >
+            <PauseCircle className="w-3.5 h-3.5 text-amber-500 enterprise-swing" />
+            Held ({heldOrders.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowShiftDrawer(true)}
+            className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg text-[11px] font-semibold border transition-colors whitespace-nowrap ${
+              activeCashSession
+                ? 'bg-teal-50 dark:bg-teal-950/50 border-teal-200 dark:border-teal-800 text-[#0D9488] dark:text-teal-300'
+                : 'api-pill-btn text-[#64748B]'
+            }`}
+            title={
+              systemSettings?.blindCloseEnabled
+                ? 'Blind Close Mode active — expected balance hidden'
+                : 'View active cash shift drawer balance'
+            }
+          >
+            <Wallet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 enterprise-swing" />
+            <span className="tabular-nums">
+              {activeCashSession
+                ? systemSettings?.blindCloseEnabled
+                  ? 'Shift Open'
+                  : formatMoney(activeCashSession.expectedClosingBalanceMinor, sym)
+                : 'No Shift'}
+            </span>
+          </button>
+
+          {/* More (⋯) Popover Menu */}
+          <div className="relative" ref={posMoreMenuRef}>
+            <button
+              type="button"
+              onClick={() => setShowPosMoreMenu((prev) => !prev)}
+              aria-haspopup="menu"
+              aria-expanded={showPosMoreMenu}
+              aria-label="More POS options"
+              title="Receipts, scanner, display & shortcuts"
+              className={`inline-flex items-center justify-center h-8 w-8 rounded-lg border transition-colors ${
+                showPosMoreMenu
+                  ? 'bg-[#2563EB] border-[#2563EB] text-white'
+                  : 'api-pill-btn text-[#172033] dark:text-slate-200'
+              }`}
+            >
+              <MoreHorizontal className="w-4 h-4" />
+            </button>
+
+            {showPosMoreMenu && (
+              <div
+                role="menu"
+                className="absolute right-0 top-full mt-1.5 w-64 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0F172A] shadow-xl p-1.5 z-50 space-y-0.5"
               >
-                Add
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowCameraScanner(true)}
-                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-xs transition-colors"
-                title="Scan EAN, UPC, or SKU barcodes with device camera"
-              >
-                <Camera className="w-3.5 h-3.5" />
-                <span>Camera</span>
-              </button>
-            </form>
-            <div className="lg:col-span-5 relative">
-              <Search className="w-4 h-4 text-[#64748B] dark:text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search products by name, SKU, barcode (F2)..."
-                className="w-full h-9 pl-9 pr-8 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
-              />
-              {search && (
                 <button
                   type="button"
-                  onClick={() => setSearch('')}
-                  aria-label="Clear product search"
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-[#64748B] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowPosMoreMenu(false);
+                    setShowRecentReceipts(true);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
                 >
-                  <X className="w-3.5 h-3.5" />
+                  <span className="inline-flex items-center gap-2">
+                    <Receipt className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    Recent Receipts
+                  </span>
                 </button>
-              )}
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() =>
+                    updateScannerConfig((prev) => ({ ...prev, wedgeEnabled: !prev.wedgeEnabled }))
+                  }
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                  title="Capture rapid input bursts from USB/Bluetooth hardware barcode scanners anywhere on this page"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Zap className={`w-3.5 h-3.5 ${wedgeEnabled ? 'text-cyan-500 dark:text-cyan-400' : 'text-[#64748B]'}`} />
+                    Auto-Scan
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                      wedgeEnabled
+                        ? 'bg-blue-50 dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-300'
+                        : 'bg-slate-100 dark:bg-slate-800 text-[#64748B] dark:text-slate-400'
+                    }`}
+                  >
+                    {wedgeEnabled ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowPosMoreMenu(false);
+                    setShowScannerConfig(true);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <SlidersHorizontal className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
+                    Scanner Settings
+                  </span>
+                  <span className="tabular-nums text-[10px] font-semibold text-[#64748B]">
+                    {scannerConfig.interKeyDelayMs}ms
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() =>
+                    updateScannerConfig((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                  }
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {soundEnabled ? (
+                      <Volume2 className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
+                    ) : (
+                      <VolumeX className="w-3.5 h-3.5 text-[#DC2626] dark:text-red-400" />
+                    )}
+                    Sound Beep
+                  </span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                      soundEnabled
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-[#16A34A] dark:text-emerald-300'
+                        : 'bg-red-50 dark:bg-red-950/60 text-[#DC2626] dark:text-red-300'
+                    }`}
+                  >
+                    {soundEnabled ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+
+                <a
+                  role="menuitem"
+                  href={
+                    organization?.organizationId && activeBranchId
+                      ? `/customer-display?org=${encodeURIComponent(organization.organizationId)}&branch=${encodeURIComponent(activeBranchId)}`
+                      : '/customer-display'
+                  }
+                  target="_blank"
+                  rel="noopener"
+                  onClick={() => {
+                    setShowPosMoreMenu(false);
+                    const current = latestCustomerDisplayPayloadRef.current;
+                    if (current) {
+                      publishCustomerDisplayState(
+                        { ...current, updatedAt: Date.now() },
+                        { immediateServerSync: true }
+                      );
+                    }
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs font-medium text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <ExternalLink className="w-3.5 h-3.5 text-[#0D9488]" />
+                    Customer Screen
+                  </span>
+                </a>
+
+                <div className="pt-1.5 mt-1 border-t border-[#E2E8F0] dark:border-slate-700/80 px-1.5 pb-1 space-y-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wide text-[#64748B] dark:text-slate-400">
+                    Shortcuts
+                  </p>
+                  <PosShortcutBar
+                    hasCartItems={cart.length > 0}
+                    canPay={!entitlementsLoading && entitlements ? entitlements.isOperational : true}
+                    onSearch={() => {
+                      setShowPosMoreMenu(false);
+                      setMobileTab('catalog');
+                      searchInputRef.current?.focus();
+                      searchInputRef.current?.select();
+                    }}
+                    onScan={() => {
+                      setShowPosMoreMenu(false);
+                      setMobileTab('catalog');
+                      barcodeInputRef.current?.focus();
+                      barcodeInputRef.current?.select();
+                    }}
+                    onHold={() => {
+                      setShowPosMoreMenu(false);
+                      if (cart.length > 0) setShowHoldModal(true);
+                    }}
+                    onPay={() => {
+                      setShowPosMoreMenu(false);
+                      if (cart.length > 0) openPaymentModal();
+                    }}
+                    anyModalOpen={anyModalOpen}
+                    onCloseModal={() => {
+                      setShowPosMoreMenu(false);
+                      setShowPayment(false);
+                      setShowNewCustomer(false);
+                      setShowCameraScanner(false);
+                      setShowScannerConfig(false);
+                      setShowHoldModal(false);
+                      setShowHeldOrders(false);
+                      setShowRecentReceipts(false);
+                      setShowShiftDrawer(false);
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Three-Zone Full-Screen Touch Register Body */}
+      <div className="flex-1 min-h-0 flex flex-col lg:flex-row gap-2.5 lg:gap-3">
+        {/* Zone 1 (Desktop lg+): Vertical Touch Category Rail */}
+        <aside
+          aria-label="Product categories"
+          className="hidden lg:flex flex-col w-32 xl:w-36 shrink-0 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden"
+        >
+          <div className="px-2.5 py-2.5 border-b border-slate-100 dark:border-slate-800 shrink-0 flex items-center justify-between gap-1">
+            <span className="text-[11px] font-bold tracking-tight text-[#475569] dark:text-slate-300 truncate">
+              Categories
+            </span>
+            <span className="text-[10px] font-semibold tabular-nums text-[#64748B] dark:text-slate-400 shrink-0">
+              {effectiveCategories.filter((c) => c.status === 'active').length + 1}
+            </span>
+          </div>
+
+          <div className="pos-scroll flex-1 min-h-0 overflow-y-auto p-1.5 space-y-0.5">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('all')}
+              className={`w-full flex items-center justify-between gap-1 px-2 py-2 rounded-lg text-left text-[11.5px] font-semibold transition-colors ${
+                selectedCategory === 'all'
+                  ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-600/25'
+                  : 'text-[#1E293B] dark:text-slate-200 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
+              }`}
+            >
+              <span className="truncate">All</span>
+              <span
+                className={`text-[10px] tabular-nums font-semibold shrink-0 ${
+                  selectedCategory === 'all'
+                    ? 'text-blue-100'
+                    : 'text-[#64748B] dark:text-slate-400'
+                }`}
+              >
+                {branchProducts.length}
+              </span>
+            </button>
+
+            {effectiveCategories
+              .filter((c) => c.status === 'active')
+              .map((c) => (
+                <button
+                  key={c.categoryId}
+                  type="button"
+                  onClick={() => setSelectedCategory(c.categoryId)}
+                  title={c.name}
+                  className={`w-full flex items-center justify-between gap-1 px-2 py-2 rounded-lg text-left text-[11.5px] font-semibold transition-colors ${
+                    selectedCategory === c.categoryId
+                      ? 'bg-[#2563EB] text-white shadow-xs'
+                      : 'text-[#334155] dark:text-slate-300 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 hover:text-[#172033] dark:hover:text-white'
+                  }`}
+                >
+                  <span className="truncate">{c.name}</span>
+                </button>
+              ))}
+          </div>
+
+          <div className="p-1.5 border-t border-[#E2E8F0] dark:border-slate-800 shrink-0 space-y-1.5 bg-[#F8FAFC] dark:bg-slate-900/40">
+            {(activeSellingLocation || isAllLocationsMode) && (
+              <button
+                type="button"
+                onClick={toggleOnlyStockedAtLocation}
+                aria-pressed={onlyStockedAtLocation}
+                title={
+                  isAllLocationsMode
+                    ? onlyStockedAtLocation
+                      ? 'Showing items in stock across your allowed sellable locations. Click to show all branch items.'
+                      : 'Showing all sellable branch items. Click to show only items in stock across your allowed sellable locations.'
+                    : onlyStockedAtLocation
+                      ? `Showing only items stocked at ${activeSellingLocation?.name}. Click to show all branch items.`
+                      : `Showing all sellable branch items. Click to show only items stocked at ${activeSellingLocation?.name}.`
+                }
+                className={`w-full px-1.5 py-1.5 rounded-lg text-[10.5px] font-semibold border transition-colors cursor-pointer truncate ${
+                  onlyStockedAtLocation
+                    ? 'bg-teal-50 dark:bg-teal-950/60 border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300'
+                    : 'bg-white dark:bg-[#0B1320] border-[#E2E8F0] dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
+                }`}
+              >
+                In stock
+              </button>
+            )}
+            <div className="grid grid-cols-2 gap-1 bg-[#F1F5F9] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 p-0.5 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setMenuView('compact')}
+                title="Compact grid view"
+                aria-label="Compact product grid"
+                className={`inline-flex items-center justify-center py-1.5 rounded-md text-[10.5px] font-semibold transition-colors ${
+                  menuView === 'compact'
+                    ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-blue-400 shadow-xs'
+                    : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMenuView('list')}
+                title="Dense list view"
+                aria-label="Dense product list"
+                className={`inline-flex items-center justify-center py-1.5 rounded-md text-[10.5px] font-semibold transition-colors ${
+                  menuView === 'list'
+                    ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-blue-400 shadow-xs'
+                    : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        {/* Zone 2: Wide Center Product Catalog */}
+        <div
+          className={`flex-1 min-w-0 flex flex-col gap-2 lg:min-h-0 lg:h-full ${
+            mobileTab === 'cart' ? 'hidden lg:flex' : 'flex'
+          }`}
+        >
+          {/* Unified Barcode & Search Bar (single always-mounted refs for F2/F3) */}
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-2.5 space-y-2 shrink-0">
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
+              <form onSubmit={handleBarcodeSubmit} className="md:col-span-6 flex items-center gap-1.5">
+                <div className="relative flex-1 min-w-0">
+                  <Barcode className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    ref={barcodeInputRef}
+                    type="text"
+                    value={barcodeInput}
+                    onChange={(e) => setBarcodeInput(e.target.value)}
+                    placeholder="Scan barcode or 3*code"
+                    autoComplete="off"
+                    className="w-full h-9 pl-8 pr-9 text-xs font-mono bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-[#0B1320] focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB] transition-colors"
+                  />
+                  {!barcodeInput && (
+                    <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#64748B] dark:text-slate-400 bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded pointer-events-none">
+                      F3
+                    </kbd>
+                  )}
+                </div>
+                <button
+                  type="submit"
+                  className="inline-flex items-center justify-center h-9 px-3.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] active:scale-[0.98] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 transition-colors whitespace-nowrap shrink-0"
+                >
+                  Add
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCameraScanner(true)}
+                  className="inline-flex items-center justify-center gap-1 h-9 px-3 rounded-lg bg-[#0D9488] hover:bg-[#0F766E] active:scale-[0.98] text-white text-xs font-semibold whitespace-nowrap shrink-0 shadow-sm shadow-teal-700/20 transition-colors"
+                  title="Scan with camera"
+                  aria-label="Scan barcode with camera"
+                >
+                  <Camera className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Scan</span>
+                </button>
+              </form>
+              <div className="md:col-span-6 relative">
+                <Search className="w-3.5 h-3.5 text-[#64748B] dark:text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search products by name, SKU, or barcode"
+                  className="w-full h-9 pl-8 pr-9 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:bg-white dark:focus:bg-[#0B1320] focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB] transition-colors"
+                />
+                {search ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearch('')}
+                    aria-label="Clear product search"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-[#64748B] hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                ) : (
+                  <kbd className="hidden sm:inline-block absolute right-2 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-[#64748B] dark:text-slate-400 bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded pointer-events-none">
+                    F2
+                  </kbd>
+                )}
+              </div>
+            </div>
+
+            {/* Horizontal Categories (< lg only) */}
+            <div className="flex lg:hidden items-center justify-between gap-2">
+              <div className="flex items-center gap-1 overflow-x-auto pb-0.5 flex-1 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory('all')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                    selectedCategory === 'all'
+                      ? 'bg-[#2563EB] text-white shadow-xs'
+                      : 'bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300'
+                  }`}
+                >
+                  All ({branchProducts.length})
+                </button>
+                {effectiveCategories
+                  .filter((c) => c.status === 'active')
+                  .map((c) => (
+                    <button
+                      key={c.categoryId}
+                      type="button"
+                      onClick={() => setSelectedCategory(c.categoryId)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                        selectedCategory === c.categoryId
+                          ? 'bg-[#2563EB] text-white shadow-xs'
+                          : 'bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                {(activeSellingLocation || isAllLocationsMode) && (
+                  <button
+                    type="button"
+                    onClick={toggleOnlyStockedAtLocation}
+                    aria-pressed={onlyStockedAtLocation}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition-colors ${
+                      onlyStockedAtLocation
+                        ? 'bg-teal-50 dark:bg-teal-950/60 border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300'
+                        : 'bg-[#F5F7FB] dark:bg-[#0B1320] border-[#E2E8F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300'
+                    }`}
+                  >
+                    In stock
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
           {lastScan && (
             <div
-              className={`px-3.5 py-2 rounded-lg border text-xs flex items-center justify-between gap-2 ${
+              className={`shrink-0 px-3 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
                 lastScan.status === 'success'
                   ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-[#172033] dark:text-blue-200'
                   : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-[#DC2626] dark:text-red-200'
@@ -3109,9 +3395,9 @@ export function PosTerminalPage() {
             >
               <div className="flex items-center gap-2 min-w-0">
                 {lastScan.status === 'success' ? (
-                  <CheckCircle2 className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 shrink-0" />
                 ) : (
-                  <AlertCircle className="w-4 h-4 text-[#DC2626] dark:text-red-400 shrink-0" />
+                  <AlertCircle className="w-3.5 h-3.5 text-[#DC2626] dark:text-red-400 shrink-0" />
                 )}
                 <span className="font-mono font-semibold shrink-0">[{lastScan.code}]</span>
                 <span className="truncate font-medium">{lastScan.message}</span>
@@ -3127,114 +3413,31 @@ export function PosTerminalPage() {
             </div>
           )}
 
-          {/* Category Filters & View Switcher */}
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 flex-1 min-w-0">
-              <button
-                type="button"
-                onClick={() => setSelectedCategory('all')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                  selectedCategory === 'all'
-                    ? 'bg-[#2563EB] text-white shadow-xs'
-                    : 'bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
-                }`}
-              >
-                All ({branchProducts.length})
-              </button>
-              {effectiveCategories
-                .filter((c) => c.status === 'active')
-                .map((c) => (
-                  <button
-                    key={c.categoryId}
-                    type="button"
-                    onClick={() => setSelectedCategory(c.categoryId)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
-                      selectedCategory === c.categoryId
-                        ? 'bg-[#2563EB] text-white shadow-xs'
-                        : 'bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
-                    }`}
-                  >
-                    {c.name}
-                  </button>
-                ))}
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {(activeSellingLocation || isAllLocationsMode) && (
-                <button
-                  type="button"
-                  onClick={toggleOnlyStockedAtLocation}
-                  aria-pressed={onlyStockedAtLocation}
-                  title={
-                    isAllLocationsMode
-                      ? onlyStockedAtLocation
-                        ? 'Showing items in stock across your allowed sellable locations. Click to show all branch items.'
-                        : 'Showing all sellable branch items. Click to show only items in stock across your allowed sellable locations.'
-                      : onlyStockedAtLocation
-                        ? `Showing only items stocked at ${activeSellingLocation?.name}. Click to show all branch items.`
-                        : `Showing all sellable branch items. Click to show only items stocked at ${activeSellingLocation?.name}.`
-                  }
-                  className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold whitespace-nowrap border transition-colors cursor-pointer ${
-                    onlyStockedAtLocation
-                      ? 'bg-teal-50 dark:bg-teal-950/60 border-teal-300 dark:border-teal-700 text-teal-700 dark:text-teal-300'
-                      : 'bg-[#F5F7FB] dark:bg-[#0B1320] border-[#E2E8F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
-                  }`}
-                >
-                  {isAllLocationsMode ? 'In stock' : 'In stock here'}
-                </button>
-              )}
-              <div className="flex items-center bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 p-0.5 rounded-lg shrink-0">
-                <button
-                  type="button"
-                  onClick={() => setMenuView('compact')}
-                  title="Compact grid view"
-                  aria-label="Compact product grid"
-                  className={`p-1.5 rounded-md transition-colors ${
-                    menuView === 'compact'
-                      ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-blue-400 shadow-xs'
-                      : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-                  }`}
-                >
-                  <LayoutGrid className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMenuView('list')}
-                  title="Dense list view"
-                  aria-label="Dense product list"
-                  className={`p-1.5 rounded-md transition-colors ${
-                    menuView === 'list'
-                      ? 'bg-white dark:bg-[#1E3352] text-[#2563EB] dark:text-blue-400 shadow-xs'
-                      : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-                  }`}
-                >
-                  <List className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
+          {/* Independently Scrollable Full-Height Product Grid */}
+          <div className="pos-scroll flex-1 min-h-0 lg:overflow-y-auto lg:pr-1 pb-2">
+            <PosCatalogGrid
+              menuView={menuView}
+              branchProducts={branchProducts}
+              inventoryByProduct={inventoryByProduct}
+              activeBranchId={activeBranchId}
+              priceTier={priceTier}
+              allowNegative={allowNegative}
+              currencySymbol={sym}
+              stockBatches={stockBatches}
+              isAllLocationsMode={isAllLocationsMode}
+              onlyStockedAtLocation={onlyStockedAtLocation}
+              activeSellingLocation={activeSellingLocation}
+              getProductAvailability={getProductAvailability}
+              getUnitPriceForTier={getUnitPriceForTier}
+              getProductLocationOptions={getProductLocationOptions}
+              onAddProduct={addProductToCart}
+              onShowAllBranchItems={toggleOnlyStockedAtLocation}
+            />
           </div>
         </div>
 
-        <PosCatalogGrid
-          menuView={menuView}
-          branchProducts={branchProducts}
-          inventoryByProduct={inventoryByProduct}
-          activeBranchId={activeBranchId}
-          priceTier={priceTier}
-          allowNegative={allowNegative}
-          currencySymbol={sym}
-          stockBatches={stockBatches}
-          isAllLocationsMode={isAllLocationsMode}
-          onlyStockedAtLocation={onlyStockedAtLocation}
-          activeSellingLocation={activeSellingLocation}
-          getProductAvailability={getProductAvailability}
-          getUnitPriceForTier={getUnitPriceForTier}
-          getProductLocationOptions={getProductLocationOptions}
-          onAddProduct={addProductToCart}
-          onShowAllBranchItems={toggleOnlyStockedAtLocation}
-        />
-      </div>
-
-      <PosCartPanel
+        {/* Zone 3: Full-Height Order & Pay Rail */}
+        <PosCartPanel
         mobileTab={mobileTab}
         activeBranchCode={activeBranch?.branchCode}
         activeBranchId={activeBranchId}
@@ -3374,6 +3577,7 @@ export function PosTerminalPage() {
         onQuickCash={openPaymentWithCash}
         onOpenPayment={openPaymentModal}
       />
+      </div>
 
       <PosPaymentModal
         open={showPayment}

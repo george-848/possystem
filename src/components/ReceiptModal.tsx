@@ -131,7 +131,7 @@ export function ReceiptModal({
 
   const receiptMessage = buildReceiptWhatsAppMessage({
     businessName: organization.businessName,
-    branchName: branch ? `${branch.branchName} (${branch.branchCode})` : undefined,
+    branchName: branch ? branch.branchName : undefined,
     currencySymbol: sym,
     sale,
     items,
@@ -437,7 +437,7 @@ export function ReceiptModal({
               {rf.branchInfo && branch && (
                 <>
                   <p className="font-medium text-slate-700">
-                    {branch.branchName} ({branch.branchCode})
+                    {branch.branchName}
                   </p>
                   {branch.address && <p className="text-slate-500">{branch.address}</p>}
                   {branch.contactNumber && (
@@ -646,7 +646,7 @@ export function ReceiptModal({
           kind: 'receipt',
           title: `Receipt ${sale.transactionNumber}`,
           organizationName: organization.businessName,
-          branchLabel: branch ? `${branch.branchName} (${branch.branchCode})` : undefined,
+          branchLabel: branch ? branch.branchName : undefined,
           receiptData: {
             organization,
             branch,

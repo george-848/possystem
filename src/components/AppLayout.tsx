@@ -639,6 +639,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     return results.slice(0, 10);
   }, [deferredSearchTerm, categories, products, sales, customers, suppliers, users, authorizedBranches, organization]);
 
+  const isPosRoute = location.pathname.startsWith('/pos');
   const currentNavItem =
     ALL_ROUTE_ITEMS.find((i) => matchRoutePath(location.pathname, i.to)) ||
     visibleNavItems.find((i) => matchRoutePath(location.pathname, i.to));
@@ -717,18 +718,20 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   return (
     <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
       <div className="min-h-screen flex bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100">
-        {/* Fixed Desktop Navy Sidebar (excluded from faint background scene) */}
-        <aside className="no-print hidden lg:block shrink-0 sticky top-0 h-screen z-20">
-          <SidebarNav
-            collapsed={sidebarCollapsed}
-            {...sidebarSharedProps}
-          />
-        </aside>
+        {/* Fixed Desktop Navy Sidebar (hidden on /pos full-screen mode — accessible via Menu drawer) */}
+        {!isPosRoute && (
+          <aside className="no-print hidden lg:block shrink-0 sticky top-0 h-screen z-20">
+            <SidebarNav
+              collapsed={sidebarCollapsed}
+              {...sidebarSharedProps}
+            />
+          </aside>
+        )}
 
-        {/* Responsive Mobile Drawer */}
+        {/* Responsive Slide-Over Drawer (mobile everywhere + desktop on /pos) */}
         <AnimatePresence>
           {mobileMenuOpen && (
-            <div className="no-print fixed inset-0 z-40 lg:hidden flex">
+            <div className={`no-print fixed inset-0 z-40 flex ${isPosRoute ? '' : 'lg:hidden'}`}>
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -753,30 +756,42 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Main Content Shell (over faint shadowed transparent background scene) */}
         <div className="flex-1 flex flex-col min-w-0 relative overflow-x-clip">
           <WorkspaceBackdrop />
-          <header className="no-print sticky top-0 z-30 api-glass-header h-16 px-2.5 sm:px-4 lg:px-6 flex items-center justify-between gap-2 sm:gap-3">
+          <header
+            className={`no-print sticky top-0 z-30 api-glass-header px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 ${
+              isPosRoute ? 'h-14 lg:px-3.5' : 'h-16 lg:px-6'
+            }`}
+          >
             {/* Left: Sidebar Toggle + Breadcrumb & Page Title + Date */}
             <div className="flex items-center gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 rounded-lg text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                className={`${
+                  isPosRoute ? 'inline-flex items-center gap-1.5' : 'lg:hidden'
+                } p-2 rounded-lg text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors cursor-pointer`}
                 aria-label="Open navigation menu"
+                title={isPosRoute ? 'Open navigation menu' : undefined}
               >
                 <Menu className="w-5 h-5" />
-              </button>
-              <button
-                type="button"
-                onClick={toggleSidebarCollapse}
-                className="hidden lg:inline-flex p-2 rounded-lg text-[#475569] dark:text-slate-300 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 hover:text-[#172033] dark:hover:text-white transition-colors cursor-pointer"
-                aria-label={sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
-                title={sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
-              >
-                {sidebarCollapsed ? (
-                  <PanelLeftOpen className="w-4 h-4" />
-                ) : (
-                  <PanelLeftClose className="w-4 h-4" />
+                {isPosRoute && (
+                  <span className="hidden sm:inline text-xs font-semibold">Menu</span>
                 )}
               </button>
+              {!isPosRoute && (
+                <button
+                  type="button"
+                  onClick={toggleSidebarCollapse}
+                  className="hidden lg:inline-flex p-2 rounded-lg text-[#475569] dark:text-slate-300 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 hover:text-[#172033] dark:hover:text-white transition-colors cursor-pointer"
+                  aria-label={sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
+                  title={sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
+                >
+                  {sidebarCollapsed ? (
+                    <PanelLeftOpen className="w-4 h-4" />
+                  ) : (
+                    <PanelLeftClose className="w-4 h-4" />
+                  )}
+                </button>
+              )}
 
               <div className="hidden sm:block min-w-0">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#64748B] dark:text-slate-400">
@@ -802,8 +817,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
             {/* Right: Search, Branch Selector, Notifications, Help, Theme, User Profile */}
             <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
-              {/* Global Search */}
-              <div className="relative hidden md:block w-40 lg:w-44 xl:w-56 group">
+              {/* Global Search (hidden on /pos which has dedicated product & barcode search) */}
+              <div className={isPosRoute ? 'hidden' : 'relative hidden md:block w-40 lg:w-44 xl:w-56 group'}>
                 <Search className="w-3.5 h-3.5 text-[#64748B] dark:text-slate-400 group-focus-within:text-[#2563EB] dark:group-focus-within:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
                 <input
                   type="text"
@@ -1225,7 +1240,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               )}
           </div>
 
-          <main className="relative flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto">
+          <main
+            className={`relative flex-1 w-full mx-auto ${
+              isPosRoute ? 'p-2.5 lg:p-3.5 max-w-none' : 'p-4 lg:p-6 max-w-[1600px]'
+            }`}
+          >
             {loadingData && (
               <div
                 aria-hidden="true"

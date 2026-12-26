@@ -103,7 +103,7 @@ export function formatEscPosReceiptLines(params: {
 
   const headerLines: string[] = [params.organization.businessName.slice(0, cols)];
   if (params.branch) {
-    headerLines.push(`${params.branch.branchName} (${params.branch.branchCode})`.slice(0, cols));
+    headerLines.push(params.branch.branchName.slice(0, cols));
     if (params.branch.address) headerLines.push(params.branch.address.slice(0, cols));
     if (params.branch.contactNumber) headerLines.push(`Tel: ${params.branch.contactNumber}`.slice(0, cols));
   }

@@ -1,4 +1,4 @@
-import React, { memo } from 'react';
+import React, { memo, useState } from 'react';
 import { Clock, Package } from 'lucide-react';
 import { getEarliestBatchHint } from '../../lib/batchFefo';
 import {
@@ -56,6 +56,92 @@ export interface PosCatalogGridProps {
   onShowAllBranchItems: () => void;
 }
 
+const THUMB_TINTS = [
+  'bg-gradient-to-br from-blue-50 to-slate-100 text-blue-700 dark:from-blue-950/60 dark:to-slate-900 dark:text-blue-300',
+  'bg-gradient-to-br from-teal-50 to-slate-100 text-teal-700 dark:from-teal-950/60 dark:to-slate-900 dark:text-teal-300',
+  'bg-gradient-to-br from-indigo-50 to-slate-100 text-indigo-700 dark:from-indigo-950/60 dark:to-slate-900 dark:text-indigo-300',
+  'bg-gradient-to-br from-slate-100 to-slate-200/70 text-slate-700 dark:from-slate-800/80 dark:to-slate-900 dark:text-slate-300',
+  'bg-gradient-to-br from-emerald-50 to-slate-100 text-emerald-700 dark:from-emerald-950/60 dark:to-slate-900 dark:text-emerald-300',
+] as const;
+
+function getThumbTint(seed: string): string {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0;
+  }
+  return THUMB_TINTS[Math.abs(hash) % THUMB_TINTS.length];
+}
+
+function getInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'PR';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
+const ProductThumb = memo(function ProductThumb({
+  name,
+  imageUrl,
+  seed,
+  stockLabel,
+  stockTone,
+}: {
+  name: string;
+  imageUrl?: string;
+  seed: string;
+  stockLabel: string;
+  stockTone: 'service' | 'out' | 'low' | 'ok';
+}) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const safeImg = sanitizeImageSrc(imageUrl);
+  const showImg = Boolean(safeImg && !imgFailed);
+
+  const toneClass =
+    stockTone === 'service'
+      ? 'text-indigo-700 dark:text-indigo-300'
+      : stockTone === 'out'
+        ? 'text-[#DC2626] dark:text-red-400'
+        : stockTone === 'low'
+          ? 'text-amber-700 dark:text-amber-400'
+          : 'text-[#15803D] dark:text-emerald-400';
+
+  return (
+    <div
+      className={`w-full h-22 rounded-lg overflow-hidden relative flex items-center justify-center shrink-0 border border-[#E2E8F0]/70 dark:border-slate-800 ${
+        showImg ? 'bg-slate-100 dark:bg-slate-900' : getThumbTint(seed)
+      }`}
+    >
+      {showImg ? (
+        <>
+          <img
+            src={safeImg!}
+            alt={name}
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200 ease-out"
+          />
+          <span
+            className={`absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-white/92 dark:bg-slate-950/88 backdrop-blur-xs text-[10px] tabular-nums font-semibold shadow-xs ${toneClass}`}
+          >
+            {stockLabel}
+          </span>
+        </>
+      ) : (
+        <>
+          <span className="text-xl font-extrabold tracking-tight opacity-85 select-none group-hover:scale-105 transition-transform duration-200">
+            {getInitials(name)}
+          </span>
+          <span
+            className={`absolute bottom-1.5 right-2 text-[10px] tabular-nums font-semibold ${toneClass}`}
+          >
+            {stockLabel}
+          </span>
+        </>
+      )}
+    </div>
+  );
+});
+
 export const PosCatalogGrid = memo(function PosCatalogGrid({
   menuView,
   branchProducts,
@@ -83,7 +169,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
 
   if (menuView === 'compact') {
     return (
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5">
+      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-2.5">
         {branchProducts.map((p) => {
           const inv = inventoryByProduct.get(p.productId);
           const norm = normalizeProduct(p);
@@ -103,7 +189,6 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
             (!avail.hasRecord || (!allowNegative && avail.availableBaseQty <= 0));
           const isLow =
             avail.trackStock && avail.hasRecord && avail.availableBaseQty <= avail.reorderLevel;
-          const safeImg = sanitizeImageSrc(p.imageUrl);
           const sellableUnitsCount = getSellableUnitsForProduct(
             p,
             activeBranchId,
@@ -112,47 +197,39 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
           const fefoHint = p.trackExpiryBatch
             ? getEarliestBatchHint(stockBatches, activeBranchId, p.productId)
             : null;
+          const stockTone: 'service' | 'out' | 'low' | 'ok' = !avail.trackStock
+            ? 'service'
+            : outOfStock
+              ? 'out'
+              : isLow
+                ? 'low'
+                : 'ok';
+          const stockLabel = !avail.trackStock
+            ? norm.itemType === 'service'
+              ? 'Service'
+              : 'Untracked'
+            : avail.hasRecord
+              ? `${avail.availableBaseQty} ${norm.baseUnit}`
+              : '0';
+
           return (
             <button
               key={p.productId}
               type="button"
               disabled={outOfStock}
               onClick={() => onAddProduct(p, 1, defaultUnit)}
-              className="group text-left api-glass-card corp-card-hover p-2.5 hover:!border-[#2563EB] dark:hover:!border-blue-400 flex flex-col justify-between gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="group text-left bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl p-2 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-[#2563EB] dark:hover:border-blue-400 hover:shadow-[0_8px_20px_-8px_rgba(37,99,235,0.28)] active:scale-[0.985] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 transition-[border-color,box-shadow,transform] duration-150 flex flex-col justify-between gap-2 disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:border-[#DCE4F0] disabled:hover:shadow-none"
             >
-              <div className="w-full h-22 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 overflow-hidden flex items-center justify-center shrink-0 relative">
-                {safeImg ? (
-                  <img
-                    src={safeImg}
-                    alt={p.name}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-200"
-                  />
-                ) : (
-                  <Package className="w-6 h-6 text-[#64748B] dark:text-slate-500" />
-                )}
-                <span
-                  className={`absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-mono font-semibold border ${
-                    !avail.trackStock
-                      ? 'bg-indigo-50/95 text-indigo-700 border-indigo-200 dark:bg-indigo-950/90 dark:text-indigo-300 dark:border-indigo-800'
-                      : outOfStock
-                        ? 'bg-red-50/95 text-[#DC2626] border-red-200 dark:bg-red-950/90 dark:text-red-300 dark:border-red-800'
-                        : isLow
-                          ? 'bg-amber-50/95 text-amber-700 border-amber-200 dark:bg-amber-950/90 dark:text-amber-300 dark:border-amber-800'
-                          : 'bg-white/95 text-[#16A34A] border-[#E2E8F0] dark:bg-slate-900/90 dark:text-emerald-400 dark:border-slate-700'
-                  }`}
-                >
-                  {!avail.trackStock
-                    ? norm.itemType === 'service'
-                      ? 'Service'
-                      : 'Untracked'
-                    : avail.hasRecord
-                      ? `${avail.availableBaseQty} ${norm.baseUnit}`
-                      : '0'}
-                </span>
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-[12.5px] font-semibold text-[#172033] dark:text-white line-clamp-2 leading-snug">
+              <ProductThumb
+                name={p.name}
+                imageUrl={p.imageUrl}
+                seed={p.sku || p.productId}
+                stockLabel={stockLabel}
+                stockTone={stockTone}
+              />
+
+              <div className="min-w-0 flex-1 px-0.5">
+                <p className="text-[12.5px] font-semibold text-[#0F172A] dark:text-slate-100 line-clamp-2 leading-snug tracking-[-0.01em]">
                   {p.name}
                 </p>
                 <p className="text-[10.5px] font-mono text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
@@ -161,20 +238,11 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
                   {p.isBundle ? ' · Kit' : avail.sourceType === 'bom' ? ' · Recipe' : ''}
                 </p>
                 {isAllLocationsMode && avail.trackStock && (
-                  <div className="flex flex-wrap gap-1 mt-1">
-                    {getProductLocationOptions(p.productId).map((opt) => (
-                      <span
-                        key={opt.location.locationId}
-                        className={`px-1 py-0.5 rounded text-[9.5px] font-medium leading-none border ${
-                          opt.availQty > 0
-                            ? 'bg-teal-50/80 dark:bg-teal-950/40 border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300'
-                            : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500'
-                        }`}
-                      >
-                        {opt.location.name}: {opt.availQty}
-                      </span>
-                    ))}
-                  </div>
+                  <p className="text-[10px] text-[#0D9488] dark:text-teal-400 mt-1 truncate">
+                    {getProductLocationOptions(p.productId)
+                      .map((opt) => `${opt.location.name} ${opt.availQty}`)
+                      .join(' · ')}
+                  </p>
                 )}
                 {fefoHint && (
                   <p
@@ -187,37 +255,46 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
                     }`}
                   >
                     <Clock className="w-2.5 h-2.5 shrink-0" />
-                    FEFO {fefoHint.batchNumber} · {fefoHint.expiryDate}
+                    {fefoHint.batchNumber} · {fefoHint.expiryDate}
                   </p>
                 )}
               </div>
-              <div className="pt-1.5 border-t border-[#E2E8F0]/80 dark:border-slate-800 flex items-center justify-between gap-1">
-                <span className="text-[13px] font-bold tabular-nums text-[#2563EB] dark:text-blue-400 truncate">
-                  {formatMoney(price, sym)}
-                  <span className="ml-0.5 text-[10px] font-sans text-[#64748B] dark:text-slate-400 font-normal">
+
+              <div className="pt-1.5 px-0.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1.5">
+                <div className="min-w-0 truncate">
+                  <span className="text-[13.5px] font-bold tabular-nums text-[#0F172A] dark:text-white group-hover:text-[#2563EB] dark:group-hover:text-blue-400 transition-colors">
+                    {formatMoney(price, sym)}
+                  </span>
+                  <span className="ml-0.5 text-[10px] text-[#64748B] dark:text-slate-400">
                     /{defaultUnit.unitCode}
                   </span>
                   {isWholesale && (
-                    <span className="ml-1 text-[10px] text-[#0D9488] dark:text-teal-400 font-sans font-bold">
+                    <span className="ml-1 text-[10px] text-[#0D9488] dark:text-teal-400 font-bold">
                       W
                     </span>
                   )}
-                </span>
-                <span className="text-[10.5px] font-semibold text-[#64748B] group-hover:text-[#2563EB] transition-colors shrink-0">
-                  + Add
+                </div>
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#EFF6FF] dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-300 group-hover:bg-[#2563EB] group-hover:text-white text-sm font-bold leading-none transition-colors shrink-0">
+                  +
                 </span>
               </div>
             </button>
           );
         })}
+
         {branchProducts.length === 0 && (
-          <div className="col-span-full api-glass-card p-10 text-center space-y-2 text-xs font-medium text-[#64748B] dark:text-slate-400">
-            <p>{emptyMessage}</p>
+          <div className="col-span-full bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl p-12 flex flex-col items-center justify-center gap-2.5 text-center">
+            <span className="w-11 h-11 rounded-full bg-[#F1F5F9] dark:bg-slate-800 flex items-center justify-center text-[#94A3B8]">
+              <Package className="w-5 h-5" />
+            </span>
+            <p className="text-xs font-medium text-[#475569] dark:text-slate-300 max-w-xs">
+              {emptyMessage}
+            </p>
             {onlyStockedAtLocation && (activeSellingLocation || isAllLocationsMode) && (
               <button
                 type="button"
                 onClick={onShowAllBranchItems}
-                className="api-pill-btn px-3 py-1 text-[11px] font-semibold text-[#172033] dark:text-slate-200 cursor-pointer"
+                className="mt-1 px-3.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
                 Show all branch items
               </button>
@@ -229,98 +306,118 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
   }
 
   return (
-    <div className="api-glass-card overflow-hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
-      {branchProducts.map((p) => {
-        const inv = inventoryByProduct.get(p.productId);
-        const norm = normalizeProduct(p);
-        const avail = getProductAvailability(p);
-        const defaultUnit = resolveUnitConfigForProduct(p, undefined, activeBranchId, inv || null);
-        const price = getUnitPriceForTier(p, inv, priceTier, defaultUnit);
-        const isWholesale =
-          priceTier === 'wholesale' &&
-          Boolean(
-            (defaultUnit.wholesalePriceMinor && defaultUnit.wholesalePriceMinor > 0) ||
-              (defaultUnit.conversionFactor === 1 &&
-                p.wholesalePriceMinor &&
-                p.wholesalePriceMinor > 0)
-          );
-        const outOfStock =
-          avail.trackStock && (!avail.hasRecord || (!allowNegative && avail.availableBaseQty <= 0));
-        const isLow =
-          avail.trackStock && avail.hasRecord && avail.availableBaseQty <= avail.reorderLevel;
-        const fefoHint = p.trackExpiryBatch
-          ? getEarliestBatchHint(stockBatches, activeBranchId, p.productId)
-          : null;
-        return (
-          <button
-            key={p.productId}
-            type="button"
-            disabled={outOfStock}
-            onClick={() => onAddProduct(p, 1, defaultUnit)}
-            className="w-full px-4 py-2.5 text-left hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50 transition-colors flex items-center justify-between gap-3 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <div className="min-w-0 flex-1 flex items-center gap-2.5">
-              <span className="text-[13px] font-semibold text-[#172033] dark:text-white truncate">
-                {p.name}
-              </span>
-              <span className="text-[11px] font-mono text-[#64748B] dark:text-slate-400 shrink-0">
-                {p.sku} · {defaultUnit.unitCode}
-              </span>
-              {isAllLocationsMode && avail.trackStock && (
-                <span className="text-[10px] font-medium text-teal-700 dark:text-teal-300 truncate max-w-[220px]">
-                  {getProductLocationOptions(p.productId)
-                    .map((o) => `${o.location.name}: ${o.availQty}`)
-                    .join(' · ')}
+    <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+      {branchProducts.length > 0 && (
+        <div className="sticky top-0 z-10 px-4 py-2 bg-[#F8FAFC] dark:bg-slate-900/90 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+          <span>Product</span>
+          <div className="flex items-center gap-4 shrink-0">
+            <span className="w-20 text-right">Stock</span>
+            <span className="w-24 text-right">Price</span>
+            <span className="w-6" aria-hidden="true" />
+          </div>
+        </div>
+      )}
+      <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+        {branchProducts.map((p) => {
+          const inv = inventoryByProduct.get(p.productId);
+          const norm = normalizeProduct(p);
+          const avail = getProductAvailability(p);
+          const defaultUnit = resolveUnitConfigForProduct(p, undefined, activeBranchId, inv || null);
+          const price = getUnitPriceForTier(p, inv, priceTier, defaultUnit);
+          const isWholesale =
+            priceTier === 'wholesale' &&
+            Boolean(
+              (defaultUnit.wholesalePriceMinor && defaultUnit.wholesalePriceMinor > 0) ||
+                (defaultUnit.conversionFactor === 1 &&
+                  p.wholesalePriceMinor &&
+                  p.wholesalePriceMinor > 0)
+            );
+          const outOfStock =
+            avail.trackStock && (!avail.hasRecord || (!allowNegative && avail.availableBaseQty <= 0));
+          const isLow =
+            avail.trackStock && avail.hasRecord && avail.availableBaseQty <= avail.reorderLevel;
+          const fefoHint = p.trackExpiryBatch
+            ? getEarliestBatchHint(stockBatches, activeBranchId, p.productId)
+            : null;
+          return (
+            <button
+              key={p.productId}
+              type="button"
+              disabled={outOfStock}
+              onClick={() => onAddProduct(p, 1, defaultUnit)}
+              className="group w-full px-4 py-2.5 text-left hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50 transition-colors flex items-center justify-between gap-3 disabled:opacity-45 disabled:cursor-not-allowed"
+            >
+              <div className="min-w-0 flex-1 flex items-center gap-2.5">
+                <span className="text-[13px] font-semibold text-[#0F172A] dark:text-slate-100 truncate group-hover:text-[#2563EB] dark:group-hover:text-blue-400 transition-colors">
+                  {p.name}
                 </span>
-              )}
-              {fefoHint && (
+                <span className="text-[11px] font-mono text-[#64748B] dark:text-slate-400 shrink-0">
+                  {p.sku} · {defaultUnit.unitCode}
+                </span>
+                {isAllLocationsMode && avail.trackStock && (
+                  <span className="text-[10.5px] font-medium text-[#0D9488] dark:text-teal-400 truncate max-w-[220px]">
+                    {getProductLocationOptions(p.productId)
+                      .map((o) => `${o.location.name} ${o.availQty}`)
+                      .join(' · ')}
+                  </span>
+                )}
+                {fefoHint && (
+                  <span
+                    className={`text-[10.5px] font-mono shrink-0 ${
+                      fefoHint.isExpired
+                        ? 'text-[#DC2626] dark:text-red-400 font-semibold'
+                        : 'text-[#0D9488] dark:text-teal-400'
+                    }`}
+                  >
+                    {fefoHint.batchNumber} ({fefoHint.expiryDate})
+                  </span>
+                )}
+              </div>
+              <div className="flex items-center gap-4 shrink-0">
                 <span
-                  className={`text-[10px] font-mono shrink-0 ${
-                    fefoHint.isExpired
-                      ? 'text-[#DC2626] dark:text-red-400 font-semibold'
-                      : 'text-[#0D9488] dark:text-teal-400'
+                  className={`w-20 text-right text-[11px] tabular-nums ${
+                    !avail.trackStock
+                      ? 'text-indigo-600 dark:text-indigo-400 font-semibold'
+                      : isLow || outOfStock
+                        ? 'text-[#DC2626] dark:text-red-400 font-semibold'
+                        : 'text-[#15803D] dark:text-emerald-400 font-medium'
                   }`}
                 >
-                  FEFO {fefoHint.batchNumber} ({fefoHint.expiryDate})
+                  {!avail.trackStock
+                    ? norm.itemType === 'service'
+                      ? 'Service'
+                      : 'Untracked'
+                    : avail.hasRecord
+                      ? `${avail.availableBaseQty} ${norm.baseUnit}`
+                      : 'Unstocked'}
                 </span>
-              )}
-            </div>
-            <div className="flex items-center gap-4 shrink-0">
-              <span
-                className={`text-[11px] tabular-nums ${
-                  !avail.trackStock
-                    ? 'text-indigo-600 dark:text-indigo-400 font-semibold'
-                    : isLow || outOfStock
-                      ? 'text-[#DC2626] dark:text-red-400 font-semibold'
-                      : 'text-[#16A34A] dark:text-emerald-400 font-medium'
-                }`}
-              >
-                {!avail.trackStock
-                  ? norm.itemType === 'service'
-                    ? 'Service'
-                    : 'Untracked'
-                  : avail.hasRecord
-                    ? `${avail.availableBaseQty} ${norm.baseUnit}`
-                    : 'Unstocked'}
-              </span>
-              <span className="text-[13px] font-bold tabular-nums text-[#2563EB] dark:text-blue-400 w-24 text-right">
-                {formatMoney(price, sym)}
-                {isWholesale && (
-                  <span className="ml-1 text-[10px] text-[#0D9488] font-sans font-bold">W</span>
-                )}
-              </span>
-            </div>
-          </button>
-        );
-      })}
+                <span className="text-[13px] font-bold tabular-nums text-[#0F172A] dark:text-white group-hover:text-[#2563EB] dark:group-hover:text-blue-400 w-24 text-right transition-colors">
+                  {formatMoney(price, sym)}
+                  {isWholesale && (
+                    <span className="ml-1 text-[10px] text-[#0D9488] font-bold">W</span>
+                  )}
+                </span>
+                <span className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-[#EFF6FF] dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-300 group-hover:bg-[#2563EB] group-hover:text-white text-sm font-bold leading-none transition-colors shrink-0">
+                  +
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
       {branchProducts.length === 0 && (
-        <div className="p-10 text-center space-y-2 text-xs font-medium text-[#64748B] dark:text-slate-400">
-          <p>{emptyMessage}</p>
+        <div className="p-12 flex flex-col items-center justify-center gap-2.5 text-center">
+          <span className="w-11 h-11 rounded-full bg-[#F1F5F9] dark:bg-slate-800 flex items-center justify-center text-[#94A3B8]">
+            <Package className="w-5 h-5" />
+          </span>
+          <p className="text-xs font-medium text-[#475569] dark:text-slate-300 max-w-xs">
+            {emptyMessage}
+          </p>
           {onlyStockedAtLocation && (activeSellingLocation || isAllLocationsMode) && (
             <button
               type="button"
               onClick={onShowAllBranchItems}
-              className="api-pill-btn px-3 py-1 text-[11px] font-semibold text-[#172033] dark:text-slate-200 cursor-pointer"
+              className="mt-1 px-3.5 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors cursor-pointer"
             >
               Show all branch items
             </button>
@@ -330,3 +427,4 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
     </div>
   );
 });
+

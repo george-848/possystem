@@ -16,8 +16,8 @@ import {
   ShoppingCart,
   Table2,
   Tag,
-  Trash2,
   UserPlus,
+  X,
 } from 'lucide-react';
 import {
   calculateLineAmounts,
@@ -276,6 +276,7 @@ export const PosCartPanel = memo(function PosCartPanel({
   onOpenPayment,
 }: PosCartPanelProps) {
   const [showExtras, setShowExtras] = useState(false);
+  const [expandedLineKey, setExpandedLineKey] = useState<string | null>(null);
   const hasActiveExtras = Boolean(
     appliedPromo || appliedGiftCard || promoCodeInput || giftCardInput || orderNote
   );
@@ -283,53 +284,53 @@ export const PosCartPanel = memo(function PosCartPanel({
 
   return (
     <div
-      className={`lg:col-span-5 xl:col-span-4 api-glass-card overflow-hidden flex flex-col lg:sticky lg:top-20 ${
+      className={`w-full lg:w-[380px] xl:w-[420px] 2xl:w-[440px] shrink-0 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] overflow-hidden flex flex-col lg:h-full lg:min-h-0 ${
         mobileTab === 'catalog' ? 'hidden lg:flex' : 'flex'
       }`}
     >
-      <div className="px-4 py-3 bg-[#172033] text-white flex items-center justify-between gap-2">
-        <div className="group flex items-center gap-2.5">
-          <span className="w-8 h-8 rounded-lg bg-[#2563EB] text-white flex items-center justify-center">
-            <ShoppingCart className="w-4 h-4 enterprise-swing" />
+      <div className="shrink-0 px-3.5 py-2.5 bg-gradient-to-r from-[#0F1F38] to-[#1E3352] text-white flex items-center justify-between gap-2 border-b border-white/10">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className="w-8 h-8 rounded-lg bg-[#2563EB] shadow-sm shadow-blue-900/40 text-white flex items-center justify-center shrink-0">
+            <ShoppingCart className="w-4 h-4" />
           </span>
-          <div>
-            <h2 className="text-sm font-semibold text-white">
+          <div className="min-w-0">
+            <h2 className="text-[13.5px] font-bold tracking-tight text-white truncate">
               Current Order
               {cart.length > 0 && (
-                <span className="ml-1.5 text-xs tabular-nums text-blue-200">
+                <span className="ml-1.5 text-xs font-semibold tabular-nums text-blue-200">
                   ({totalCartItems})
                 </span>
               )}
             </h2>
-            <p className="text-[11px] text-slate-300">
+            <p className="text-[11px] text-slate-300 truncate">
               {activeBranchCode || 'POS'} · {priceTier === 'wholesale' ? 'Wholesale' : 'Retail'}
             </p>
           </div>
         </div>
         {cart.length > 0 && (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={onOpenHoldModal}
-              className="inline-flex items-center gap-1 text-xs font-medium text-amber-300 hover:text-amber-200 whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold text-amber-200 hover:text-amber-100 hover:bg-white/10 transition-colors whitespace-nowrap"
               title="Park this order to resume later (F4)"
             >
               <PauseCircle className="w-3.5 h-3.5" />
               Hold
             </button>
             {confirmClearCart ? (
-              <div className="inline-flex items-center gap-2">
+              <div className="inline-flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={onClearCartConfirmed}
-                  className="px-2 py-0.5 rounded bg-[#DC2626] hover:bg-red-700 text-white text-[11px] font-semibold whitespace-nowrap"
+                  className="px-2 py-1 rounded-md bg-[#DC2626] hover:bg-red-700 text-white text-[11px] font-semibold whitespace-nowrap transition-colors"
                 >
-                  Confirm Clear
+                  Confirm
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmClearCart(false)}
-                  className="text-[11px] font-medium text-slate-300 hover:text-white whitespace-nowrap"
+                  className="px-1.5 py-1 text-[11px] font-medium text-slate-300 hover:text-white whitespace-nowrap"
                 >
                   Cancel
                 </button>
@@ -338,7 +339,7 @@ export const PosCartPanel = memo(function PosCartPanel({
               <button
                 type="button"
                 onClick={() => setConfirmClearCart(true)}
-                className="text-xs font-medium text-red-300 hover:text-red-200 whitespace-nowrap"
+                className="px-2 py-1 rounded-md text-[11px] font-semibold text-red-200 hover:text-red-100 hover:bg-white/10 transition-colors whitespace-nowrap"
               >
                 Clear
               </button>
@@ -348,7 +349,7 @@ export const PosCartPanel = memo(function PosCartPanel({
       </div>
 
       {activeQuotationNumber && (
-        <div className="px-4 py-2 bg-blue-50 dark:bg-blue-950/50 border-b border-blue-200 dark:border-blue-800 flex items-center justify-between gap-2 text-xs">
+        <div className="shrink-0 px-4 py-2 bg-blue-50 dark:bg-blue-950/50 border-b border-blue-200 dark:border-blue-800 flex items-center justify-between gap-2 text-xs">
           <span className="inline-flex items-center gap-1.5 font-semibold text-[#1D4ED8] dark:text-blue-200">
             <FileSpreadsheet className="w-3.5 h-3.5" />
             Converting Quotation {activeQuotationNumber}
@@ -364,7 +365,7 @@ export const PosCartPanel = memo(function PosCartPanel({
       )}
 
       {/* Customer Selection & Price Tier */}
-      <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 space-y-2.5 bg-[#F8FAFC] dark:bg-slate-900/40">
+      <div className="shrink-0 px-3 py-2 border-b border-[#E2E8F0] dark:border-slate-800 space-y-1.5 bg-[#F8FAFC] dark:bg-slate-900/40">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
             Price Tier
@@ -456,8 +457,18 @@ export const PosCartPanel = memo(function PosCartPanel({
         )}
       </div>
 
-      {/* Cart Items */}
-      <div className="p-4 space-y-3 max-h-[340px] overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800">
+      {/* Cart Column Micro-Header */}
+      {cart.length > 0 && (
+        <div className="shrink-0 px-3 py-1.5 bg-[#F8FAFC] dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5 text-[10.5px] font-semibold text-[#64748B] dark:text-slate-400">
+          <span className="flex-1 min-w-0">Item</span>
+          <span className="w-[78px] text-center shrink-0">Qty</span>
+          <span className="w-[68px] text-right shrink-0">Amount</span>
+          <span className="w-4 shrink-0" aria-hidden="true" />
+        </div>
+      )}
+
+      {/* Cart Items — Compact Single Row per Product */}
+      <div className="pos-scroll flex-1 min-h-0 px-2.5 py-1 max-h-[340px] lg:max-h-none overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
         {cart.map((line) => {
           const norm = normalizeProduct(line.product);
           const inv = inventoryByProduct.get(line.product.productId);
@@ -478,123 +489,81 @@ export const PosCartPanel = memo(function PosCartPanel({
             taxIncludedInPrice
           );
           const isHighlighted = highlightedProductId === line.lineKey;
+          const isExpanded = expandedLineKey === line.lineKey;
           const totalBaseDeducted = roundStockQty(line.quantity * line.conversionFactor, 4);
           const lineFefoHint = line.product.trackExpiryBatch
             ? getEarliestBatchHint(stockBatches, activeBranchId, line.product.productId)
             : null;
+          const locOpts =
+            line.locationId && norm.trackInventory
+              ? getProductLocationOptions(line.product.productId)
+              : branchLocations.map((loc) => ({
+                  location: loc,
+                  inv: undefined,
+                  availQty: 0,
+                }));
+          const canSwitchLineLoc =
+            Boolean(line.locationId) &&
+            isAllLocationsMode &&
+            canOverrideLocation &&
+            branchLocations.length > 1 &&
+            locOpts.length > 1;
+          const hasLineDetails =
+            sellableUnits.length > 1 ||
+            canApplyDiscounts ||
+            restaurantOrderDetailsActive ||
+            canSwitchLineLoc ||
+            line.conversionFactor > 1 ||
+            Boolean(lineFefoHint) ||
+            (Boolean(line.locationId) &&
+              (isAllLocationsMode ||
+                Boolean(
+                  activeSellingLocation && line.locationId !== activeSellingLocation.locationId
+                )));
+          const hasActiveLineMod =
+            line.discountMinor > 0 || Boolean(line.itemNote) || line.conversionFactor > 1;
+
           return (
             <div
               key={line.lineKey}
-              className={`pt-3 first:pt-0 space-y-2 transition-colors rounded-lg ${
-                isHighlighted ? 'bg-emerald-50 dark:bg-emerald-950/50 px-2 py-2 -mx-2' : ''
+              className={`py-2 px-1 -mx-1 rounded-lg transition-colors ${
+                isHighlighted
+                  ? 'bg-blue-50 dark:bg-blue-950/50'
+                  : 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/35'
               }`}
             >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 flex-1">
-                  <p className="text-[13px] font-semibold text-[#172033] dark:text-slate-100 truncate">
-                    {line.product.name}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
-                    <span className="text-[11px] font-mono text-[#64748B] dark:text-slate-400">
-                      {formatMoney(line.unitPriceMinor, sym)}/{line.unitCode}
-                    </span>
-                    {line.conversionFactor > 1 && (
-                      <span className="text-[10px] font-mono text-[#0D9488] dark:text-teal-400 font-semibold">
-                        · Deducts {totalBaseDeducted} {norm.baseUnit}
-                      </span>
-                    )}
-                    {lineFefoHint && (
-                      <span className="text-[10px] font-mono text-[#0D9488] dark:text-teal-400">
-                        · FEFO: {lineFefoHint.batchNumber} ({lineFefoHint.expiryDate})
-                      </span>
-                    )}
-                    {(() => {
-                      if (!line.locationId) return null;
-                      const locOpts = norm.trackInventory
-                        ? getProductLocationOptions(line.product.productId)
-                        : branchLocations.map((loc) => ({
-                            location: loc,
-                            inv: undefined,
-                            availQty: 0,
-                          }));
-                      const canSwitchLineLoc =
-                        canOverrideLocation && branchLocations.length > 1 && locOpts.length > 1;
-                      if (isAllLocationsMode && canSwitchLineLoc) {
-                        return (
-                          <select
-                            aria-label={`Selling location for ${line.product.name}`}
-                            value={line.locationId}
-                            onChange={(e) => changeCartLineLocation(line.lineKey, e.target.value)}
-                            className="px-1.5 py-0.5 text-[10px] font-semibold bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 rounded text-teal-800 dark:text-teal-200 focus:outline-none focus:border-[#0D9488]"
-                          >
-                            {locOpts.map((opt) => (
-                              <option
-                                key={opt.location.locationId}
-                                value={opt.location.locationId}
-                                disabled={
-                                  norm.trackInventory &&
-                                  !isAllowNegativeForLocation(opt.location.locationId) &&
-                                  opt.availQty <= 0
-                                }
-                              >
-                                {opt.location.name}
-                                {norm.trackInventory ? ` (${opt.availQty})` : ''}
-                              </option>
-                            ))}
-                          </select>
-                        );
-                      }
-                      if (
-                        isAllLocationsMode ||
-                        (activeSellingLocation &&
-                          line.locationId !== activeSellingLocation.locationId)
-                      ) {
-                        return (
-                          <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300">
-                            <MapPin className="w-2.5 h-2.5" />
-                            {line.locationName || line.locationId}
-                          </span>
-                        );
-                      }
-                      return null;
-                    })()}
-                  </div>
-                </div>
-                {sellableUnits.length > 1 && (
-                  <select
-                    aria-label={`Selling unit for ${line.product.name}`}
-                    value={line.unitCode}
-                    onChange={(e) => changeCartLineUnit(line.lineKey, e.target.value)}
-                    className="px-2 py-1 text-[11px] font-mono font-semibold bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded-md text-[#172033] dark:text-slate-100 shrink-0 focus:outline-none focus:border-[#2563EB]"
-                  >
-                    {sellableUnits.map((u) => (
-                      <option key={u.unitCode} value={u.unitCode}>
-                        {u.unitCode} ({u.conversionFactor}×)
-                      </option>
-                    ))}
-                  </select>
-                )}
+              {/* Single Row: Name | Stepper | Total | Remove */}
+              <div className="flex items-center gap-1.5 min-w-0">
                 <button
                   type="button"
-                  onClick={() =>
-                    setCart((prev) => prev.filter((x) => x.lineKey !== line.lineKey))
-                  }
-                  className="text-[#64748B] hover:text-[#DC2626] dark:text-slate-400 dark:hover:text-red-400 p-1 shrink-0"
-                  aria-label={`Remove ${line.product.name}`}
+                  onClick={() => {
+                    if (!hasLineDetails) return;
+                    setExpandedLineKey((prev) => (prev === line.lineKey ? null : line.lineKey));
+                  }}
+                  title={`${line.product.name} · ${formatMoney(line.unitPriceMinor, sym)}/${line.unitCode}${hasLineDetails ? ' (click for options)' : ''}`}
+                  className={`flex-1 min-w-0 text-left flex items-center gap-1 ${
+                    hasLineDetails ? 'cursor-pointer group' : 'cursor-default'
+                  }`}
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <span className="text-[11.5px] font-semibold text-[#172033] dark:text-slate-100 truncate group-hover:text-[#2563EB] dark:group-hover:text-blue-400 transition-colors">
+                    {line.product.name}
+                  </span>
+                  {hasActiveLineMod && (
+                    <span
+                      className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"
+                      title="Has discount, note, or pack unit"
+                    />
+                  )}
                 </button>
-              </div>
 
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center border border-[#E2E8F0] dark:border-slate-700 rounded-lg overflow-hidden">
+                <div className="flex items-center border border-[#E2E8F0] dark:border-slate-700 rounded-md overflow-hidden shrink-0 h-6 bg-white dark:bg-[#0B1320]">
                   <button
                     type="button"
                     onClick={() => updateCartQty(line.lineKey, norm.allowDecimalQty ? -0.5 : -1)}
-                    className="p-1.5 text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+                    className="w-5 h-full flex items-center justify-center text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors"
                     aria-label={`Decrease quantity for ${line.product.name}`}
                   >
-                    <Minus className="w-3 h-3" />
+                    <Minus className="w-2.5 h-2.5" />
                   </button>
                   <input
                     type="number"
@@ -603,69 +572,164 @@ export const PosCartPanel = memo(function PosCartPanel({
                     aria-label={`Quantity for ${line.product.name}`}
                     value={line.quantity}
                     onChange={(e) => setCartLineQty(line.lineKey, e.target.value)}
-                    className="w-14 text-center text-xs tabular-nums font-semibold py-1 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 border-x border-[#E2E8F0] dark:border-slate-700 focus:outline-none"
+                    className="w-9 h-full text-center text-[11px] tabular-nums font-semibold bg-transparent text-[#172033] dark:text-slate-100 border-x border-[#E2E8F0] dark:border-slate-700 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                   <button
                     type="button"
                     onClick={() => updateCartQty(line.lineKey, norm.allowDecimalQty ? 0.5 : 1)}
-                    className="p-1.5 text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+                    className="w-5 h-full flex items-center justify-center text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors"
                     aria-label={`Increase quantity for ${line.product.name}`}
                   >
-                    <Plus className="w-3 h-3" />
+                    <Plus className="w-2.5 h-2.5" />
                   </button>
                 </div>
 
-                {canApplyDiscounts && (
-                  <div className="flex items-center gap-1">
-                    <span className="text-[11px] font-medium text-[#64748B] dark:text-slate-400">
-                      Disc:
-                    </span>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="0"
-                      value={fromMinorUnits(line.discountMinor) || ''}
-                      onChange={(e) => updateLineDiscount(line.lineKey, e.target.value)}
-                      placeholder="0.00"
-                      className="w-16 px-1.5 py-1 text-right text-xs font-mono bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-md"
-                    />
-                  </div>
-                )}
-
-                <span className="text-xs font-bold tabular-nums text-[#172033] dark:text-slate-100">
+                <span className="w-[68px] text-right text-[11.5px] font-bold tabular-nums text-[#172033] dark:text-slate-100 shrink-0">
                   {formatMoney(lineCalc.lineTotalMinor, sym)}
                 </span>
-              </div>
-              {restaurantOrderDetailsActive && (
-                <input
-                  type="text"
-                  value={line.itemNote || ''}
-                  onChange={(e) => {
-                    const val = e.target.value.slice(0, 240);
-                    setCart((prev) =>
-                      prev.map((item) =>
-                        item.lineKey === line.lineKey ? { ...item, itemNote: val } : item
-                      )
-                    );
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (expandedLineKey === line.lineKey) setExpandedLineKey(null);
+                    setCart((prev) => prev.filter((x) => x.lineKey !== line.lineKey));
                   }}
-                  placeholder="Kitchen/bar note (e.g. no pepper, extra ice)..."
-                  maxLength={240}
-                  className="w-full px-2.5 py-1 text-[11px] bg-amber-50/60 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-900/50 rounded-md text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-500"
-                />
+                  className="text-slate-400 hover:text-[#DC2626] dark:text-slate-500 dark:hover:text-red-400 p-0.5 rounded transition-colors shrink-0"
+                  aria-label={`Remove ${line.product.name}`}
+                  title="Remove item"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              {/* Optional Tap-to-Expand Item Options (Unit, Discount, Location, Kitchen Note) */}
+              {isExpanded && (
+                <div className="mt-1.5 px-2 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-900/70 border border-[#E2E8F0] dark:border-slate-700/80 space-y-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10.5px] text-[#64748B] dark:text-slate-400">
+                    <span className="font-mono">
+                      {formatMoney(line.unitPriceMinor, sym)}/{line.unitCode}
+                      {line.conversionFactor > 1 && (
+                        <span className="ml-1 text-[#0D9488] dark:text-teal-400 font-semibold">
+                          · -{totalBaseDeducted} {norm.baseUnit}
+                        </span>
+                      )}
+                    </span>
+                    {lineFefoHint && (
+                      <span className="font-mono text-[#0D9488] dark:text-teal-400">
+                        FEFO: {lineFefoHint.batchNumber} ({lineFefoHint.expiryDate})
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {sellableUnits.length > 1 && (
+                      <select
+                        aria-label={`Selling unit for ${line.product.name}`}
+                        value={line.unitCode}
+                        onChange={(e) => changeCartLineUnit(line.lineKey, e.target.value)}
+                        className="h-7 px-1.5 text-[10.5px] font-mono font-semibold bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 rounded text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                      >
+                        {sellableUnits.map((u) => (
+                          <option key={u.unitCode} value={u.unitCode}>
+                            {u.unitCode} ({u.conversionFactor}×)
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    {canSwitchLineLoc && line.locationId && (
+                      <select
+                        aria-label={`Selling location for ${line.product.name}`}
+                        value={line.locationId}
+                        onChange={(e) => changeCartLineLocation(line.lineKey, e.target.value)}
+                        className="h-7 px-1.5 text-[10.5px] font-semibold bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800 rounded text-teal-800 dark:text-teal-200 focus:outline-none focus:border-[#0D9488]"
+                      >
+                        {locOpts.map((opt) => (
+                          <option
+                            key={opt.location.locationId}
+                            value={opt.location.locationId}
+                            disabled={
+                              norm.trackInventory &&
+                              !isAllowNegativeForLocation(opt.location.locationId) &&
+                              opt.availQty <= 0
+                            }
+                          >
+                            {opt.location.name}
+                            {norm.trackInventory ? ` (${opt.availQty})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+
+                    {!canSwitchLineLoc &&
+                      line.locationId &&
+                      (isAllLocationsMode ||
+                        (activeSellingLocation &&
+                          line.locationId !== activeSellingLocation.locationId)) && (
+                        <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-teal-700 dark:text-teal-300">
+                          <MapPin className="w-2.5 h-2.5" />
+                          {line.locationName || line.locationId}
+                        </span>
+                      )}
+
+                    {canApplyDiscounts && (
+                      <div className="flex items-center gap-1 ml-auto">
+                        <span className="text-[10.5px] font-medium text-[#64748B] dark:text-slate-400">
+                          Disc:
+                        </span>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={fromMinorUnits(line.discountMinor) || ''}
+                          onChange={(e) => updateLineDiscount(line.lineKey, e.target.value)}
+                          placeholder="0.00"
+                          className="w-16 h-7 px-1.5 text-right text-[11px] font-mono bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  {restaurantOrderDetailsActive && (
+                    <input
+                      type="text"
+                      value={line.itemNote || ''}
+                      onChange={(e) => {
+                        const val = e.target.value.slice(0, 240);
+                        setCart((prev) =>
+                          prev.map((item) =>
+                            item.lineKey === line.lineKey ? { ...item, itemNote: val } : item
+                          )
+                        );
+                      }}
+                      placeholder="Kitchen/bar note..."
+                      maxLength={240}
+                      className="w-full h-7 px-2 text-[11px] bg-amber-50/70 dark:bg-amber-950/25 border border-amber-200/80 dark:border-amber-900/50 rounded text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-amber-500"
+                    />
+                  )}
+                </div>
               )}
             </div>
           );
         })}
 
         {cart.length === 0 && (
-          <div className="py-10 text-center text-xs font-medium text-[#64748B] dark:text-slate-400">
-            Scan a barcode or tap products to add them to the order.
+          <div className="h-full min-h-[140px] flex flex-col items-center justify-center gap-2 py-8 px-4 text-center">
+            <span className="w-10 h-10 rounded-full bg-[#F1F5F9] dark:bg-slate-800/80 flex items-center justify-center text-[#94A3B8] dark:text-slate-500">
+              <ShoppingCart className="w-4.5 h-4.5" />
+            </span>
+            <p className="text-xs font-medium text-[#64748B] dark:text-slate-400">
+              Cart is empty
+            </p>
+            <p className="text-[11px] text-[#94A3B8] dark:text-slate-500">
+              Tap a product or scan a barcode
+            </p>
           </div>
         )}
       </div>
 
       {/* Totals & Checkout */}
-      <div className="p-4 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/50 space-y-2.5">
+      <div className="shrink-0 p-3.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-[#0E1729] space-y-2 shadow-[0_-6px_20px_-14px_rgba(15,23,42,0.16)]">
         {cart.length > 0 && restaurantOrderDetailsActive && (
           <div className="flex items-center gap-2">
             <div className="inline-flex rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 p-0.5 shrink-0">
@@ -1023,13 +1087,13 @@ export const PosCartPanel = memo(function PosCartPanel({
             })}
           </span>
         </div>
-        <div className="flex justify-between text-base font-bold text-[#172033] dark:text-white pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-          <span>
+        <div className="flex items-baseline justify-between pt-2.5 border-t border-[#E2E8F0] dark:border-slate-800">
+          <span className="text-xs font-bold tracking-wide text-[#475569] dark:text-slate-300">
             {appliedStoreCreditMinor > 0 || loyaltyDiscountMinor > 0 || appliedGiftCardMinor > 0
               ? 'Payable Total'
-              : 'Grand Total'}
+              : 'Total'}
           </span>
-          <span className="tabular-nums text-[#16A34A] dark:text-emerald-400">
+          <span className="text-[22px] leading-none font-extrabold tracking-tight tabular-nums text-[#15803D] dark:text-emerald-400">
             {formatMoney(netPayableDueMinor, sym)}
           </span>
         </div>
@@ -1049,19 +1113,17 @@ export const PosCartPanel = memo(function PosCartPanel({
           )}
 
         {cart.length > 0 && quickCashSuggestionsMinor.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-            <span className="text-[10px] font-semibold text-[#64748B] dark:text-slate-400 mr-0.5">
-              Quick Cash:
-            </span>
+          <div className="grid grid-cols-3 gap-1.5 pt-0.5">
             {quickCashSuggestionsMinor.slice(0, 3).map((amtMinor, idx) => (
               <button
                 key={amtMinor}
                 type="button"
                 disabled={!isOperational}
                 onClick={() => onQuickCash(amtMinor)}
-                className="px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#2563EB] text-[11px] tabular-nums font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap disabled:opacity-50"
+                title={idx === 0 ? 'Pay exact cash amount' : `Quick cash ${formatMoney(amtMinor, sym)}`}
+                className="py-1.5 px-1 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800/80 hover:border-[#2563EB] hover:bg-[#EFF6FF] hover:text-[#2563EB] dark:hover:text-blue-300 active:scale-[0.98] text-[11px] tabular-nums font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap truncate transition-colors disabled:opacity-50"
               >
-                {idx === 0 ? 'Exact' : formatMoney(amtMinor, sym)}
+                {idx === 0 ? 'Exact Cash' : formatMoney(amtMinor, sym)}
               </button>
             ))}
           </div>
@@ -1078,7 +1140,7 @@ export const PosCartPanel = memo(function PosCartPanel({
             <button
               type="button"
               onClick={onOpenHoldModal}
-              className="api-pill-btn py-2.5 px-3.5 text-amber-800 dark:text-amber-300 text-xs font-semibold whitespace-nowrap"
+              className="h-11 px-3.5 rounded-xl border border-[#DCE4F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-800 dark:text-amber-300 text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors active:scale-[0.98]"
               title="Park current order (F4)"
             >
               <PauseCircle className="w-4 h-4 text-[#F59E0B]" />
@@ -1089,10 +1151,12 @@ export const PosCartPanel = memo(function PosCartPanel({
             type="button"
             disabled={cart.length === 0 || !isOperational}
             onClick={onOpenPayment}
-            className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold shadow-xs transition-colors whitespace-nowrap disabled:opacity-50"
+            className="flex-1 h-11 inline-flex items-center justify-center gap-2 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] active:scale-[0.985] text-white text-sm font-bold shadow-[0_6px_16px_-6px_rgba(37,99,235,0.65)] transition-[transform,box-shadow,background-color] whitespace-nowrap disabled:opacity-45 disabled:shadow-none disabled:cursor-not-allowed"
           >
-            <CreditCard className="w-4 h-4" />
-            Complete Sale
+            <CreditCard className="w-4 h-4 shrink-0" />
+            <span>
+              {cart.length > 0 ? `Pay ${formatMoney(netPayableDueMinor, sym)}` : 'Complete Sale'}
+            </span>
           </button>
         </div>
       </div>
