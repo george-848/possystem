@@ -19,7 +19,7 @@ import type { PrintDocumentPayload } from '../components/PrintOptionsModal';
 import type { BomDraftRow } from '../components/manufacturing/BomFormModal';
 import { KpiCard, PageHeader, StatusBadge } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useBackOfficeData, useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import {
   computeBomCostAndAvailability,
@@ -57,7 +57,8 @@ const PrintOptionsModal = lazy(() =>
 
 export default function ManufacturingPage() {
   const { organization, activeBranchId, activeBranch, authorizedBranches, hasPermission } = useAuth();
-  const { manufacturingBoms, productionRuns, products, branchInventory } = useData();
+  const { manufacturingBoms, products, branchInventory } = useCoreData();
+  const { productionRuns } = useBackOfficeData();
   const { notify } = useToast();
 
   const sym = organization?.currencySymbol || 'GH₵';

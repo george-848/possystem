@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Barcode, Plus, Printer, Search, Trash2 } from 'lucide-react';
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { encodeBarcodeBars } from '../lib/extensionsStore';
 import { formatMoney } from '../lib/money';
 
@@ -43,7 +43,7 @@ function SvgBarcode({ value }: { value: string }) {
 
 export default function BarcodeLabelsPage() {
   const { organization } = useAuth();
-  const { products } = useData();
+  const { products } = useCoreData();
   const sym = organization?.currencySymbol || 'GH₵';
 
   const [search, setSearch] = useState('');

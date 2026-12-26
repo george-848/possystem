@@ -27,10 +27,6 @@ import {
   type DocChapter,
   type SnapshotRegion,
 } from '../lib/documentationData';
-import {
-  downloadDocumentationPdf,
-  downloadDocumentationPptx,
-} from '../lib/documentationExport';
 
 const REGION_TONE_CLASSES: Record<SnapshotRegion['tone'], string> = {
   primary:
@@ -112,6 +108,7 @@ export function DocumentationPage() {
   const handleDownloadPptx = async () => {
     setExportingPptx(true);
     try {
+      const { downloadDocumentationPptx } = await import('../lib/documentationExport');
       const fileName = await downloadDocumentationPptx({
         organizationName: organization?.businessName,
         fileNameBase: `${organization?.businessName || 'SkymaxPOS'}_Operations_Guide`,
@@ -135,6 +132,7 @@ export function DocumentationPage() {
   const handleDownloadPdf = async () => {
     setExportingPdf(true);
     try {
+      const { downloadDocumentationPdf } = await import('../lib/documentationExport');
       const fileName = await downloadDocumentationPdf({
         organizationName: organization?.businessName,
         fileNameBase: `${organization?.businessName || 'SkymaxPOS'}_Operations_Guide`,

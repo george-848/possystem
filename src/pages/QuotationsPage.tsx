@@ -21,7 +21,7 @@ import {
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
 import {
@@ -68,7 +68,7 @@ export default function QuotationsPage() {
   const navigate = useNavigate();
   const { organization, authorizedBranches, activeBranchId, systemSettings, hasPermission } =
     useAuth();
-  const { quotations, customers, products, branchInventory } = useData();
+  const { quotations, customers, products, branchInventory } = useCoreData();
   const { notify } = useToast();
 
   const canCreate = hasPermission('sales.create');

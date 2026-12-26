@@ -56,7 +56,7 @@ import {
   StatusBadge,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useBackOfficeData, useCoreData } from '../contexts/DataContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
@@ -136,9 +136,9 @@ export function DashboardPage() {
     stockTransfers,
     stockBatches,
     cashSessions,
-    auditLogs,
     notifications,
-  } = useData();
+  } = useCoreData();
+  const { auditLogs } = useBackOfficeData();
   const { theme } = useTheme();
   const { notify } = useToast();
   const isDark = theme === 'dark';

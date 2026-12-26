@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime } from '../lib/money';
 import {
@@ -31,7 +31,7 @@ const CATEGORY_SWATCH =
 
 export default function CategoriesPage() {
   const { organization, activeBranchId, hasPermission } = useAuth();
-  const { categories, products, branchInventory } = useData();
+  const { categories, products, branchInventory } = useCoreData();
   const { notify } = useToast();
 
   const [search, setSearch] = useState('');

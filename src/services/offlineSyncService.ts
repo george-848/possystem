@@ -8,6 +8,7 @@ import {
 import { auth, db } from '../lib/firebase';
 import {
   getEffectiveOnlineStatus,
+  isRecentlyConfirmedOnline,
   probeConnectivityNow,
 } from '../hooks/useOnlineStatus';
 import {
@@ -44,6 +45,9 @@ export async function syncCashSessionOfflineMarker(params: {
 }
 
 async function isServerReachable(): Promise<boolean> {
+  if (isRecentlyConfirmedOnline(25_000)) {
+    return true;
+  }
   if (!getEffectiveOnlineStatus()) {
     return probeConnectivityNow({ force: true });
   }

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { KpiCard, PageHeader } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useBackOfficeData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { calculateMonthlyDepreciationMinor } from '../lib/accountingEngine';
 import { downloadCsvFile } from '../lib/csv';
@@ -24,7 +24,7 @@ import type { DepreciationMethod } from '../types/pos';
 
 export default function AssetsPage() {
   const { organization, authorizedBranches, activeBranchId, hasPermission } = useAuth();
-  const { fixedAssets, accountingAccounts } = useData();
+  const { fixedAssets, accountingAccounts } = useBackOfficeData();
   const { notify } = useToast();
 
   const sym = organization?.currencySymbol || 'GH₵';

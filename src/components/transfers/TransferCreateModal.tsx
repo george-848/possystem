@@ -192,7 +192,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
             type="button"
             disabled={!hasIntraLocations}
             onClick={() => onTransferTypeChange('intra_branch')}
-            className={`p-3 rounded-xl border text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+            className={`p-3 rounded-xl border text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
               transferType === 'intra_branch'
                 ? 'border-[#0D9488] bg-teal-50/70 dark:bg-teal-950/30 ring-1 ring-[#0D9488]'
                 : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
@@ -213,7 +213,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
             type="button"
             disabled={!canInterTransfer || !interBranchAllowed || !hasTwoActiveBranches}
             onClick={() => onTransferTypeChange('inter_branch')}
-            className={`p-3 rounded-xl border text-left transition-all disabled:opacity-50 disabled:cursor-not-allowed ${
+            className={`p-3 rounded-xl border text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
               transferType === 'inter_branch'
                 ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/30 ring-1 ring-[#2563EB]'
                 : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'

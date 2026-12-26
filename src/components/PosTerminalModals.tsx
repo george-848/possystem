@@ -114,7 +114,7 @@ export function HoldOrderModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/70 p-4">
       <form
         onSubmit={handleSubmit}
         className="api-glass-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
@@ -234,7 +234,7 @@ export function HeldOrdersModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/70 p-4">
       <div className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[90vh] my-auto flex flex-col shadow-2xl overflow-hidden">
         <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -422,7 +422,7 @@ export function RecentReceiptsModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/70 p-4">
       <div className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[90vh] my-auto flex flex-col shadow-2xl overflow-hidden">
         <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
@@ -531,7 +531,7 @@ export function ShiftDrawerModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/70 p-4">
       <div className="api-glass-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto">
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
@@ -709,7 +709,7 @@ export function SupervisorPinModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/70 p-4">
       <form
         onSubmit={(e) => void handleSubmit(e)}
         className="api-glass-card rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"

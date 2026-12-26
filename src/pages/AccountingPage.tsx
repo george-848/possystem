@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { KpiCard, PageHeader } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useBackOfficeData, useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import {
   computeFinancialStatements,
@@ -49,15 +49,13 @@ interface DraftJournalLine {
 
 export default function AccountingPage() {
   const { organization, activeBranchId, systemSettings, hasPermission } = useAuth();
+  const { sales, expenses, purchases } = useCoreData();
   const {
     accountingAccounts,
     journalEntries,
     bankReconciliations,
-    sales,
-    expenses,
-    purchases,
     payrollRuns,
-  } = useData();
+  } = useBackOfficeData();
   const { notify } = useToast();
 
   const sym = organization?.currencySymbol || 'GH₵';
@@ -942,7 +940,7 @@ export default function AccountingPage() {
       {/* Modal: Create Account */}
       {showAccModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/78 p-4"
           onClick={() => !savingAcc && setShowAccModal(false)}
         >
           <form
@@ -1057,7 +1055,7 @@ export default function AccountingPage() {
       {/* Modal: Post Balanced Journal Entry */}
       {showJournalModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/78 p-4"
           onClick={() => !savingJournal && setShowJournalModal(false)}
         >
           <form
@@ -1229,7 +1227,7 @@ export default function AccountingPage() {
       {/* Modal: Bank Reconciliation */}
       {showRecModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/78 p-4"
           onClick={() => !savingRec && setShowRecModal(false)}
         >
           <form

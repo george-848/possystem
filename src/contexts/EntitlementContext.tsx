@@ -42,9 +42,12 @@ import type {
   UsageTracking,
 } from '../types/pos';
 import { useAuth } from './AuthContext';
-import { useData } from './DataContext';
+import { useCoreData } from './DataContext';
 
 const PLATFORM_BOOTSTRAP_EMAIL = 'appiahkubi848@gmail.com';
+const FALLBACK_PERIOD_START_ISO = new Date(Date.now() - 86_400_000).toISOString();
+const FALLBACK_PERIOD_END_30D_ISO = new Date(Date.now() + 30 * 86_400_000).toISOString();
+const FALLBACK_PERIOD_END_14D_ISO = new Date(Date.now() + 14 * 86_400_000).toISOString();
 
 interface EntitlementContextValue {
   plans: SubscriptionPlan[];
@@ -77,7 +80,7 @@ const EntitlementContext = createContext<EntitlementContextValue | undefined>(un
 
 export function EntitlementProvider({ children }: { children: React.ReactNode }) {
   const { authReady, firebaseUser, userProfile, organization, branches } = useAuth();
-  const { products, users } = useData();
+  const { products, users } = useCoreData();
 
   const [plans, setPlans] = useState<SubscriptionPlan[]>(DEFAULT_SAAS_PLANS);
   const [tenant, setTenant] = useState<Tenant | null>(null);
@@ -324,22 +327,47 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
           Boolean(tenant?.subscriptionId && settledSubscriptionId !== tenant.subscriptionId)))
   );
 
+  // Extract primitive counts so product/staff edits that don't change counts never trigger entitlement re-renders
+  const activeBranchCount = useMemo(
+    () => branches.reduce((acc, b) => acc + (b.status === 'active' ? 1 : 0), 0),
+    [branches]
+  );
+  const activeTerminalCount = useMemo(
+    () => terminals.reduce((acc, t) => acc + (t.status === 'active' ? 1 : 0), 0),
+    [terminals]
+  );
+  const activeStaffCount = useMemo(
+    () => users.reduce((acc, u) => acc + (u.accountStatus === 'active' ? 1 : 0), 0),
+    [users]
+  );
+  const activeProductCount = useMemo(
+    () => products.reduce((acc, p) => acc + (p.status === 'active' ? 1 : 0), 0),
+    [products]
+  );
+  const hasUserProfile = Boolean(userProfile);
+
   // Compute authoritative live usage from reactive collections
   const usage = useMemo<UsageTracking>(() => {
     const tenantId = userProfile?.organizationId || '';
-    const activeBranches = branches.filter((b) => b.status === 'active').length;
-    const activeTerminals = terminals.filter((t) => t.status === 'active').length;
-    const activeStaff = users.filter((u) => u.accountStatus === 'active').length;
-    const activeProducts = products.filter((p) => p.status === 'active').length;
-
     return {
       tenantId,
-      branchCount: Math.max(activeBranches, usageDoc?.branchCount ?? 0),
-      terminalCount: Math.max(activeTerminals, usageDoc?.terminalCount ?? 0),
-      staffCount: Math.max(activeStaff, usageDoc?.staffCount ?? 0, userProfile ? 1 : 0),
-      productCount: Math.max(activeProducts, usageDoc?.productCount ?? 0),
+      branchCount: Math.max(activeBranchCount, usageDoc?.branchCount ?? 0),
+      terminalCount: Math.max(activeTerminalCount, usageDoc?.terminalCount ?? 0),
+      staffCount: Math.max(activeStaffCount, usageDoc?.staffCount ?? 0, hasUserProfile ? 1 : 0),
+      productCount: Math.max(activeProductCount, usageDoc?.productCount ?? 0),
     };
-  }, [branches, products, terminals, usageDoc, userProfile, users]);
+  }, [
+    activeBranchCount,
+    activeTerminalCount,
+    activeStaffCount,
+    activeProductCount,
+    hasUserProfile,
+    usageDoc?.branchCount,
+    usageDoc?.terminalCount,
+    usageDoc?.staffCount,
+    usageDoc?.productCount,
+    userProfile?.organizationId,
+  ]);
 
   const entitlements = useMemo<EffectiveEntitlements>(() => {
     const tenantId = userProfile?.organizationId || '';
@@ -363,8 +391,8 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
             planId: effectiveTenant?.currentPlanId || 'professional',
             billingCycle: 'monthly',
             status: 'active',
-            currentPeriodStart: new Date(Date.now() - 86_400_000).toISOString(),
-            currentPeriodEnd: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+            currentPeriodStart: FALLBACK_PERIOD_START_ISO,
+            currentPeriodEnd: FALLBACK_PERIOD_END_30D_ISO,
             paymentProvider: 'trial',
           }
         : organization && !tenant
@@ -374,9 +402,9 @@ export function EntitlementProvider({ children }: { children: React.ReactNode })
               planId: 'professional',
               billingCycle: 'monthly',
               status: 'trial',
-              currentPeriodStart: new Date(Date.now() - 86_400_000).toISOString(),
-              currentPeriodEnd: new Date(Date.now() + 14 * 86_400_000).toISOString(),
-              trialEndsAt: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+              currentPeriodStart: FALLBACK_PERIOD_START_ISO,
+              currentPeriodEnd: FALLBACK_PERIOD_END_14D_ISO,
+              trialEndsAt: FALLBACK_PERIOD_END_14D_ISO,
               paymentProvider: 'trial',
             }
           : null);

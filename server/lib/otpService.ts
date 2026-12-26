@@ -15,12 +15,32 @@ export function registerOtpFirestoreAdapter(adapter: OtpFirestoreAdapter): void 
   firestoreAdapter = adapter;
 }
 
+let firestoreBackoffUntilMs = 0;
+const FIRESTORE_OTP_TIMEOUT_MS = 1200;
+const FIRESTORE_BACKOFF_MS = 60_000;
+
 function getActiveFirestoreAdapter(): OtpFirestoreAdapter | null {
   if (!firestoreAdapter) return null;
+  if (Date.now() < firestoreBackoffUntilMs) {
+    return null;
+  }
   if (!firestoreAdapter.getDb() || firestoreAdapter.isUnavailable()) {
     return null;
   }
   return firestoreAdapter;
+}
+
+function isTimeoutError(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return /timed?\s*out|deadline/i.test(err.message);
+}
+
+function handleFirestoreOtpError(adapter: OtpFirestoreAdapter, err: unknown): void {
+  if (adapter.isPermissionError(err) || isTimeoutError(err)) {
+    firestoreBackoffUntilMs = Date.now() + FIRESTORE_BACKOFF_MS;
+    return;
+  }
+  throw err;
 }
 
 export const OTP_TTL_MS = 10 * 60 * 1000;
@@ -250,25 +270,28 @@ function getTrustedDeviceDocId(uid: string, deviceId: string): string {
 
 async function readChallengeRecord(docId: string): Promise<StoredChallenge | null> {
   const mem = inMemoryChallenges.get(docId);
+  if (mem) {
+    return mem;
+  }
   const adapter = getActiveFirestoreAdapter();
   const db = adapter?.getDb();
   if (adapter && db) {
     try {
       const snap = await adapter.withTimeout(
         db.collection('authOtpChallenges').doc(docId).get(),
-        2500
+        FIRESTORE_OTP_TIMEOUT_MS
       );
       if (snap.exists) {
-        return snap.data() as StoredChallenge;
+        const data = snap.data() as StoredChallenge;
+        inMemoryChallenges.set(docId, data);
+        return data;
       }
-      return mem || null;
+      return null;
     } catch (err) {
-      if (!adapter.isPermissionError(err)) {
-        throw err;
-      }
+      handleFirestoreOtpError(adapter, err);
     }
   }
-  return mem || null;
+  return null;
 }
 
 async function writeChallengeRecord(docId: string, record: StoredChallenge): Promise<void> {
@@ -279,12 +302,10 @@ async function writeChallengeRecord(docId: string, record: StoredChallenge): Pro
     try {
       await adapter.withTimeout(
         db.collection('authOtpChallenges').doc(docId).set(record),
-        2500
+        FIRESTORE_OTP_TIMEOUT_MS
       );
     } catch (err) {
-      if (!adapter.isPermissionError(err)) {
-        throw err;
-      }
+      handleFirestoreOtpError(adapter, err);
     }
   }
 }
@@ -297,12 +318,10 @@ async function deleteChallengeRecord(docId: string): Promise<void> {
     try {
       await adapter.withTimeout(
         db.collection('authOtpChallenges').doc(docId).delete(),
-        2500
+        FIRESTORE_OTP_TIMEOUT_MS
       );
     } catch (err) {
-      if (!adapter.isPermissionError(err)) {
-        throw err;
-      }
+      handleFirestoreOtpError(adapter, err);
     }
   }
 }
@@ -322,13 +341,34 @@ export async function isTrustedDeviceActive(params: {
   pruneMemoryCaches(nowMs);
   const trustDocId = getTrustedDeviceDocId(params.uid, params.deviceId);
 
+  // Fast path 1: check in-memory trusted device cache (<0.01ms)
+  const mem = inMemoryTrustedDevices.get(trustDocId);
+  if (mem) {
+    if (nowMs < mem.expiresAtMs) {
+      return { trusted: true, trustedUntil: mem.expiresAtMs };
+    }
+    inMemoryTrustedDevices.delete(trustDocId);
+  }
+
+  // Fast path 2: verify HMAC-signed trustProof token in memory (<0.05ms) before network lookup
+  const verifiedProof = verifyTrustProof(
+    params.trustProof,
+    params.uid,
+    params.deviceId,
+    nowMs
+  );
+  if (verifiedProof.valid && verifiedProof.expiresAtMs) {
+    return { trusted: true, trustedUntil: verifiedProof.expiresAtMs };
+  }
+
+  // Fallback: check Firestore for trusted device record created on another server instance
   const adapter = getActiveFirestoreAdapter();
   const db = adapter?.getDb();
   if (adapter && db) {
     try {
       const snap = await adapter.withTimeout(
         db.collection('authTrustedDevices').doc(trustDocId).get(),
-        2500
+        FIRESTORE_OTP_TIMEOUT_MS
       );
       if (snap.exists) {
         const data = snap.data() as StoredTrustedDevice;
@@ -344,25 +384,8 @@ export async function isTrustedDeviceActive(params: {
         return { trusted: false, trustedUntil: null };
       }
     } catch (err) {
-      if (!adapter.isPermissionError(err)) {
-        throw err;
-      }
+      handleFirestoreOtpError(adapter, err);
     }
-  }
-
-  const mem = inMemoryTrustedDevices.get(trustDocId);
-  if (mem && nowMs < mem.expiresAtMs) {
-    return { trusted: true, trustedUntil: mem.expiresAtMs };
-  }
-
-  const verifiedProof = verifyTrustProof(
-    params.trustProof,
-    params.uid,
-    params.deviceId,
-    nowMs
-  );
-  if (verifiedProof.valid && verifiedProof.expiresAtMs) {
-    return { trusted: true, trustedUntil: verifiedProof.expiresAtMs };
   }
 
   return { trusted: false, trustedUntil: null };
@@ -392,12 +415,10 @@ export async function grantTrustedDevice(params: {
     try {
       await adapter.withTimeout(
         db.collection('authTrustedDevices').doc(trustId).set(record),
-        2500
+        FIRESTORE_OTP_TIMEOUT_MS
       );
     } catch (err) {
-      if (!adapter.isPermissionError(err)) {
-        throw err;
-      }
+      handleFirestoreOtpError(adapter, err);
     }
   }
 
@@ -653,9 +674,7 @@ export async function resolveEmailPasswordOtpRequirement(params: {
 
       return { otpEligible: false, accountKind: 'staff' };
     } catch (err) {
-      if (!adapter.isPermissionError(err)) {
-        throw err;
-      }
+      handleFirestoreOtpError(adapter, err);
     }
   }
 

@@ -18,6 +18,7 @@ const ONLINE_PROBE_INTERVAL_MS = 30_000;
 const OFFLINE_RETRY_INTERVAL_MS = 8_000;
 const PROBE_TIMEOUT_MS = 2_500;
 const FRESH_SUCCESS_SKIP_MS = 20_000;
+const FOCUS_PROBE_COOLDOWN_MS = 10_000;
 
 function notifyListeners(): void {
   for (const listener of listeners) {
@@ -71,6 +72,10 @@ export function getEffectiveOnlineStatus(): boolean {
 
 export function getServerClockOffsetMs(): number {
   return serverClockOffsetMs;
+}
+
+export function isRecentlyConfirmedOnline(maxAgeMs = 25_000): boolean {
+  return getEffectiveOnlineStatus() && lastSuccessAt > 0 && Date.now() - lastSuccessAt < maxAgeMs;
 }
 
 export function reportConnectivitySuccess(serverTimeIso?: string): void {
@@ -183,6 +188,9 @@ function attachBrowserConnectivityListeners(): void {
   const handleFocus = () => {
     if (!readNavigatorOnline()) {
       setEffectiveOnline(false);
+      return;
+    }
+    if (effectiveOnline && Date.now() - lastSuccessAt < FOCUS_PROBE_COOLDOWN_MS) {
       return;
     }
     void probeConnectivityNow({ force: true });

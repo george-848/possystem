@@ -22,7 +22,7 @@ import {
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
 import {
@@ -39,7 +39,7 @@ import type { GiftCard, PromoCode, PromoDiscountType } from '../types/pos';
 
 export default function GiftCardsPromosPage() {
   const { organization, activeBranchId, hasPermission } = useAuth();
-  const { giftCards, promoCodes, customers } = useData();
+  const { giftCards, promoCodes, customers } = useCoreData();
   const { notify } = useToast();
 
   const canManage = hasPermission('sales.create');
@@ -681,7 +681,7 @@ export default function GiftCardsPromosPage() {
 
       {/* Issue Gift Card Modal */}
       {issueOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/70 p-4">
           <form
             onSubmit={(e) => void handleIssueGiftCard(e)}
             className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
@@ -804,7 +804,7 @@ export default function GiftCardsPromosPage() {
 
       {/* Top Up Gift Card Modal */}
       {topUpTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-4">
           <form
             onSubmit={(e) => void handleTopUp(e)}
             className="api-glass-card rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4"
@@ -854,7 +854,7 @@ export default function GiftCardsPromosPage() {
 
       {/* Create Promo Code Modal */}
       {promoOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/70 p-4">
           <form
             onSubmit={(e) => void handleCreatePromo(e)}
             className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4"

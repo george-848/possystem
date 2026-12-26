@@ -28,7 +28,7 @@ import {
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
 import {
@@ -111,7 +111,7 @@ function buildDraftLineFromProduct(prod: Product): DraftLine {
 
 export default function PurchasesPage() {
   const { organization, authorizedBranches, activeBranchId, hasPermission } = useAuth();
-  const { purchases, suppliers, products, inventoryLocations, locationInventory } = useData();
+  const { purchases, suppliers, products, inventoryLocations, locationInventory } = useCoreData();
   const { notify } = useToast();
 
   const location = useLocation();
@@ -1006,7 +1006,7 @@ export default function PurchasesPage() {
                               type="button"
                               disabled={submitting}
                               onClick={() => void handleWorkflow(po, 'submit')}
-                              className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 whitespace-nowrap shrink-0 transition-all cursor-pointer"
+                              className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                             >
                               Submit
                             </button>
@@ -1017,7 +1017,7 @@ export default function PurchasesPage() {
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => void handleWorkflow(po, 'approve')}
-                                className="p-1.5 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-sm shadow-emerald-600/20 transition-all cursor-pointer"
+                                className="p-1.5 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-sm shadow-emerald-600/20 transition-colors cursor-pointer"
                                 title="Approve PO"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5 enterprise-swing" />
@@ -1026,7 +1026,7 @@ export default function PurchasesPage() {
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => void handleWorkflow(po, 'reject')}
-                                className="p-1.5 rounded-xl bg-gradient-to-br from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white shadow-sm shadow-rose-600/20 transition-all cursor-pointer"
+                                className="p-1.5 rounded-xl bg-gradient-to-br from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white shadow-sm shadow-rose-600/20 transition-colors cursor-pointer"
                                 title="Reject PO"
                               >
                                 <XCircle className="w-3.5 h-3.5 enterprise-swing" />
@@ -1039,7 +1039,7 @@ export default function PurchasesPage() {
                                 type="button"
                                 disabled={submitting}
                                 onClick={() => void openReceiveModal(po)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 whitespace-nowrap shrink-0 transition-all cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                               >
                                 <PackageCheck className="w-3.5 h-3.5 enterprise-swing" />
                                 {po.status === 'partially_received'

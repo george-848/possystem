@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -14,9 +14,15 @@ import {
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
-import { BarcodePrintTab } from '../components/BarcodePrintTab';
-import { RestaurantSettingsTab } from '../components/RestaurantSettingsTab';
-import { WhatsAppSettingsTab } from '../components/WhatsAppSettingsTab';
+const BarcodePrintTab = lazy(() =>
+  import('../components/BarcodePrintTab').then((m) => ({ default: m.BarcodePrintTab }))
+);
+const RestaurantSettingsTab = lazy(() =>
+  import('../components/RestaurantSettingsTab').then((m) => ({ default: m.RestaurantSettingsTab }))
+);
+const WhatsAppSettingsTab = lazy(() =>
+  import('../components/WhatsAppSettingsTab').then((m) => ({ default: m.WhatsAppSettingsTab }))
+);
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
@@ -1214,11 +1220,23 @@ export default function SettingsPage() {
         </form>
       )}
 
-      {tab === 'whatsapp' && <WhatsAppSettingsTab canManage={canManage} />}
+      {tab === 'whatsapp' && (
+        <Suspense fallback={<div className="api-glass-card p-6 text-xs text-slate-500">Loading WhatsApp settings...</div>}>
+          <WhatsAppSettingsTab canManage={canManage} />
+        </Suspense>
+      )}
 
-      {tab === 'restaurant' && <RestaurantSettingsTab canManage={canManage} />}
+      {tab === 'restaurant' && (
+        <Suspense fallback={<div className="api-glass-card p-6 text-xs text-slate-500">Loading restaurant settings...</div>}>
+          <RestaurantSettingsTab canManage={canManage} />
+        </Suspense>
+      )}
 
-      {tab === 'barcode' && <BarcodePrintTab />}
+      {tab === 'barcode' && (
+        <Suspense fallback={<div className="api-glass-card p-6 text-xs text-slate-500">Loading barcode print settings...</div>}>
+          <BarcodePrintTab />
+        </Suspense>
+      )}
 
       {tab === 'architecture' && isPlatformAdmin && (() => {
         const workspaceModules: ArchService[] = [

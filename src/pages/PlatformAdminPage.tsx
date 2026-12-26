@@ -206,7 +206,7 @@ export default function PlatformAdminPage() {
       const selectedPlan =
         safePlans.find((p) => p.planId === editingPlanIdRef.current) || safePlans[0] || null;
       if (selectedPlan) {
-        setPlanDraft(JSON.parse(JSON.stringify(selectedPlan)) as SubscriptionPlan);
+        setPlanDraft(structuredClone(selectedPlan));
         setMonthlyPriceInput(String(fromMinorUnits(selectedPlan.monthlyPriceMinor)));
         setAnnualPriceInput(String(fromMinorUnits(selectedPlan.annualPriceMinor)));
         setEditingPlanId(selectedPlan.planId);
@@ -438,7 +438,7 @@ export default function PlatformAdminPage() {
 
   const handleSelectPlanForEdit = (plan: SubscriptionPlan) => {
     setEditingPlanId(plan.planId);
-    setPlanDraft(JSON.parse(JSON.stringify(plan)) as SubscriptionPlan);
+    setPlanDraft(structuredClone(plan));
     setMonthlyPriceInput(String(fromMinorUnits(plan.monthlyPriceMinor)));
     setAnnualPriceInput(String(fromMinorUnits(plan.annualPriceMinor)));
   };

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { motion } from 'motion/react';
 import {
   AlertCircle,
   ArrowRight,
@@ -20,7 +19,6 @@ import {
   User,
   Wifi,
 } from 'lucide-react';
-import { CORP_EASE } from '../components/AnalyticsPrimitives';
 import { OtpCodeInput } from '../components/OtpCodeInput';
 import { LoginTelemetryPreview } from '../components/LoginTelemetryPreview';
 import { SkymaxLogo } from '../components/SkymaxLogo';
@@ -470,11 +468,8 @@ export function LoginPage() {
               </span>
             </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.22, ease: CORP_EASE }}
-              className="relative w-full max-w-[420px] rounded-2xl bg-[#0F1A2E]/85 backdrop-blur-md border border-white/10 shadow-2xl shadow-black/50 p-6 sm:p-8 overflow-hidden"
+            <div
+              className="relative w-full max-w-[420px] rounded-2xl bg-[#0F1A2E]/95 border border-white/10 shadow-2xl shadow-black/50 p-6 sm:p-8 overflow-hidden"
             >
               {(submitting || Boolean(firebaseUser && loadingProfile)) && (
                 <div
@@ -560,7 +555,7 @@ export function LoginPage() {
                     <button
                       type="submit"
                       disabled={otpVerifying || otpCode.length !== 6}
-                      className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] text-white text-sm font-semibold shadow-lg shadow-[#2563EB]/20 transition-all disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] text-white text-sm font-semibold shadow-lg shadow-[#2563EB]/20 transition-opacity disabled:opacity-50 whitespace-nowrap cursor-pointer"
                     >
                       <span>
                         {otpVerifying ? 'Verifying Code...' : 'Verify & Trust Device for 3 Days'}
@@ -623,7 +618,7 @@ export function LoginPage() {
                     type="button"
                     disabled={submitting}
                     onClick={() => void handleClaimInvitation()}
-                    className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] text-white text-sm font-semibold shadow-lg shadow-[#2563EB]/20 transition-all disabled:opacity-50 whitespace-nowrap cursor-pointer"
+                    className="w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] text-white text-sm font-semibold shadow-lg shadow-[#2563EB]/20 transition-opacity disabled:opacity-50 whitespace-nowrap cursor-pointer"
                   >
                     {submitting ? 'Activating Account...' : 'Accept Invitation & Activate Account'}
                   </button>
@@ -687,7 +682,7 @@ export function LoginPage() {
                         <button
                           type="button"
                           onClick={() => navigate('/setup')}
-                          className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] text-white text-sm font-semibold shadow-lg shadow-[#2563EB]/20 transition-all whitespace-nowrap cursor-pointer"
+                          className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] text-white text-sm font-semibold shadow-lg shadow-[#2563EB]/20 transition-opacity whitespace-nowrap cursor-pointer"
                         >
                           <span>Continue to Business Registration</span>
                           <ArrowRight className="w-4 h-4" />
@@ -718,7 +713,7 @@ export function LoginPage() {
                             writeAuthIntent('register');
                             navigate('/setup');
                           }}
-                          className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] text-white text-sm font-semibold shadow-lg shadow-[#2563EB]/20 transition-all whitespace-nowrap cursor-pointer"
+                          className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] text-white text-sm font-semibold shadow-lg shadow-[#2563EB]/20 transition-opacity whitespace-nowrap cursor-pointer"
                         >
                           <span>Continue to Business Registration</span>
                           <ArrowRight className="w-4 h-4" />
@@ -755,52 +750,44 @@ export function LoginPage() {
                   )}
 
                   {/* Dark Segmented Toggle */}
-                  <div
-                    role="tablist"
-                    aria-label="Account access mode"
-                    className="grid grid-cols-2 p-1 rounded-xl bg-[#08101F] border border-white/10"
-                  >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={authMode === 'signin'}
-                      onClick={() => selectAuthMode('signin')}
-                      className={`relative min-h-[38px] px-3 text-sm font-medium rounded-lg whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] cursor-pointer ${
-                        authMode === 'signin'
-                          ? 'text-white font-semibold'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
+                    <div
+                      role="tablist"
+                      aria-label="Account access mode"
+                      className="relative grid grid-cols-2 p-1 rounded-xl bg-[#08101F] border border-white/10"
                     >
-                      {authMode === 'signin' && (
-                        <motion.span
-                          layoutId="loginModeSegment"
-                          transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                          className="absolute inset-0 rounded-lg bg-[#1B2B46] border border-white/10 shadow-xs"
-                        />
-                      )}
-                      <span className="relative z-10">Sign In</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={authMode === 'signup'}
-                      onClick={() => selectAuthMode('signup')}
-                      className={`relative min-h-[38px] px-3 text-sm font-medium rounded-lg whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] cursor-pointer ${
-                        authMode === 'signup'
-                          ? 'text-white font-semibold'
-                          : 'text-slate-400 hover:text-slate-200'
-                      }`}
-                    >
-                      {authMode === 'signup' && (
-                        <motion.span
-                          layoutId="loginModeSegment"
-                          transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                          className="absolute inset-0 rounded-lg bg-[#1B2B46] border border-white/10 shadow-xs"
-                        />
-                      )}
-                      <span className="relative z-10">Register</span>
-                    </button>
-                  </div>
+                      <span
+                        aria-hidden="true"
+                        className={`pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-0.25rem)] rounded-lg bg-[#1B2B46] border border-white/10 shadow-xs transition-transform duration-200 ease-out ${
+                          authMode === 'signup' ? 'translate-x-full' : 'translate-x-0'
+                        }`}
+                      />
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={authMode === 'signin'}
+                        onClick={() => selectAuthMode('signin')}
+                        className={`relative z-10 min-h-[38px] px-3 text-sm font-medium rounded-lg whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] cursor-pointer ${
+                          authMode === 'signin'
+                            ? 'text-white font-semibold'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        Sign In
+                      </button>
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={authMode === 'signup'}
+                        onClick={() => selectAuthMode('signup')}
+                        className={`relative z-10 min-h-[38px] px-3 text-sm font-medium rounded-lg whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D9488] cursor-pointer ${
+                          authMode === 'signup'
+                            ? 'text-white font-semibold'
+                            : 'text-slate-400 hover:text-slate-200'
+                        }`}
+                      >
+                        Register
+                      </button>
+                    </div>
 
                   {/* Dark Translucent Google Button */}
                   <button
@@ -995,7 +982,7 @@ export function LoginPage() {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] text-white text-sm font-semibold shadow-lg shadow-[#2563EB]/25 transition-all disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F1A2E] cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 w-full min-h-[44px] py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#0D9488] hover:from-[#1D4ED8] hover:to-[#0F766E] text-white text-sm font-semibold shadow-lg shadow-[#2563EB]/25 transition-opacity disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F1A2E] cursor-pointer"
                     >
                       <span className="truncate">
                         {submitting
@@ -1032,7 +1019,7 @@ export function LoginPage() {
                   </div>
                 </div>
               )}
-            </motion.div>
+            </div>
           </div>
         </div>
       </div>

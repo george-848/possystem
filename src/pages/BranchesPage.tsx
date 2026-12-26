@@ -4,7 +4,7 @@ import { AlertCircle, Clock, Edit2, MapPin, Monitor, Phone, Plus, Store, Warehou
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { QuotaStatusBar } from '../components/FeatureGate';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
@@ -21,7 +21,7 @@ import type { Branch } from '../types/pos';
 
 export default function BranchesPage() {
   const { organization, branches, hasPermission } = useAuth();
-  const { sales, branchInventory, products, inventoryLocations } = useData();
+  const { sales, branchInventory, products, inventoryLocations } = useCoreData();
   const { terminals, checkQuota, checkFeature } = useEntitlements();
   const { notify } = useToast();
 
@@ -563,7 +563,7 @@ export default function BranchesPage() {
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-4">
           <div className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <h3 className="text-base font-bold text-[#172033] dark:text-white border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               {editing ? `Edit ${editing.branchCode}` : 'Register New Branch'}
@@ -699,7 +699,7 @@ export default function BranchesPage() {
 
       {/* Register POS Terminal Modal */}
       {terminalModalBranch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-4">
           <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <h3 className="text-base font-bold text-[#172033] dark:text-white">

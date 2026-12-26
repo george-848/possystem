@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Barcode, Download, Plus, Printer, Search, Trash2, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
 import { encodeBarcodeValue, type BarcodeSymbology } from '../lib/barcodeGenerator';
@@ -20,7 +20,7 @@ type CodeSourceMode = 'prefer_barcode' | 'sku_only' | 'barcode_only';
 
 export function BarcodePrintTab() {
   const { organization, activeBranchId } = useAuth();
-  const { products, branchInventory } = useData();
+  const { products, branchInventory } = useCoreData();
   const { notify } = useToast();
 
   const [search, setSearch] = useState('');

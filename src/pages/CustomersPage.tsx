@@ -28,7 +28,7 @@ import {
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { computeArAgingReport } from '../lib/agingReports';
@@ -85,7 +85,7 @@ function getCreditUtilizationPct(customer: Customer): number {
 export default function CustomersPage() {
   const { userProfile, organization, authorizedBranches, activeBranchId, hasPermission } =
     useAuth();
-  const { customers, sales, cashSessions, customerCreditPayments } = useData();
+  const { customers, sales, cashSessions, customerCreditPayments } = useCoreData();
   const { hasFeature } = useEntitlements();
   const { notify } = useToast();
 
@@ -1334,7 +1334,7 @@ export default function CustomersPage() {
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-3 sm:p-4 overflow-y-auto">
           <div className="api-glass-card rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <div className="flex items-center gap-2.5">
@@ -1464,7 +1464,7 @@ export default function CustomersPage() {
 
       {/* Collect Credit Payment Modal */}
       {paymentModalOpen && selectedCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-3 sm:p-4 overflow-y-auto">
           <form
             onSubmit={(e) => void handleCollectCreditPayment(e)}
             className="api-glass-card rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"

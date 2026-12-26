@@ -1,6 +1,6 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Bell,
   ChevronDown,
@@ -56,10 +56,7 @@ import {
   upsertOfflineTerminalPresence,
 } from '../lib/offlineQueue';
 import { markNotificationRead } from '../services/auditService';
-import {
-  containsLegacyBrandName,
-  migrateOrganizationLegacyBrand,
-} from '../services/brandMigrationService';
+import { containsLegacyBrandName } from '../lib/brandUtils';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import {
   retireTerminalPresenceForOrg,
@@ -166,13 +163,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
     if (!needsRename) return;
     brandMigratedOrgsRef.current.add(orgId);
-    void migrateOrganizationLegacyBrand({
-      organizationId: orgId,
-      canManageSettings: hasPermission('settings.manage'),
-      canManageBranches: hasPermission('branches.manage'),
-      canManageIntegrations: hasPermission('integrations.manage'),
-      isPlatformAdmin,
-    });
+    void import('../services/brandMigrationService').then(({ migrateOrganizationLegacyBrand }) =>
+      migrateOrganizationLegacyBrand({
+        organizationId: orgId,
+        canManageSettings: hasPermission('settings.manage'),
+        canManageBranches: hasPermission('branches.manage'),
+        canManageIntegrations: hasPermission('integrations.manage'),
+        isPlatformAdmin,
+      })
+    );
   }, [organization, systemSettings, authorizedBranches, hasPermission, isPlatformAdmin]);
 
   useEffect(() => {
@@ -713,6 +712,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   return (
+    <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
       <div className="min-h-screen flex bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100">
         {/* Fixed Desktop Navy Sidebar (excluded from faint background scene) */}
         <aside className="no-print hidden lg:block shrink-0 sticky top-0 h-screen z-20">
@@ -1220,7 +1220,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         {/* Help & Keyboard Shortcuts Modal */}
         <AnimatePresence>
           {helpOpen && (
-            <div className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-[#14243A]/60 backdrop-blur-[3px] p-4 overflow-y-auto">
+            <div className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-[#14243A]/70 p-4 overflow-y-auto">
               <div className="api-glass-card enterprise-modal-in max-w-md w-full overflow-hidden shadow-2xl">
               <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -1332,5 +1332,6 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           onNotify={notify}
         />
       </div>
+    </MotionConfig>
   );
 }

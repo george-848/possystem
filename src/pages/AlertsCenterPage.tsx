@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { KpiCard, PageHeader, StatusBadge } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import {
   appendAlertExecutionLog,
@@ -30,7 +30,7 @@ import type { AlertExecutionLog, AlertScheduleConfig } from '../types/extensions
 
 export default function AlertsCenterPage() {
   const { organization, activeBranchId, systemSettings, authorizedBranches, hasPermission } = useAuth();
-  const { sales, expenses, refunds, branchInventory, products, cashSessions, stockBatches, customers } = useData();
+  const { sales, expenses, refunds, branchInventory, products, cashSessions, stockBatches, customers } = useCoreData();
   const { notify } = useToast();
 
   const orgId = organization?.organizationId || '';

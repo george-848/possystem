@@ -31,7 +31,7 @@ import { LocationCustomTypeModal } from '../components/locations/LocationCustomT
 import { LocationAccessModal } from '../components/locations/LocationAccessModal';
 import { LocationQuickAdjustModal } from '../components/locations/LocationQuickAdjustModal';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime, formatMoney } from '../lib/money';
 import {
@@ -124,7 +124,7 @@ export default function LocationsPage() {
     stockTransfers,
     stockMovements,
     users,
-  } = useData();
+  } = useCoreData();
   const { notify } = useToast();
 
   const canManage = hasPermission('locations.manage') || hasPermission('branches.manage');

@@ -114,6 +114,16 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 const BOOTSTRAP_EMAIL = 'appiahkubi848@gmail.com';
 
+function stringArraysEqual(a?: string[], b?: string[]): boolean {
+  if (a === b) return true;
+  if (!a || !b) return (!a || a.length === 0) && (!b || b.length === 0);
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authUserVersion, setAuthUserVersion] = useState(0);
@@ -130,10 +140,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [hasExistingOrgOrMembership, setHasExistingOrgOrMembership] = useState(false);
   const [needsOrgSetup, setNeedsOrgSetup] = useState(false);
   const loginLoggedUidRef = useRef<string | null>(null);
+  const loginLogTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const userRoleRef = useRef<Role | null>(null);
   userRoleRef.current = userRole;
   const [gmailConnected, setGmailConnected] = useState(false);
   const [authProvider, setAuthProvider] = useState<string | null>(null);
+  const authProviderRef = useRef<string | null>(null);
+  authProviderRef.current = authProvider;
   const [googleOtpChecking, setGoogleOtpChecking] = useState(false);
   const [googleOtpRequired, setGoogleOtpRequired] = useState(false);
   const [googleOtpEmailConfigured, setGoogleOtpEmailConfigured] = useState(true);
@@ -277,6 +290,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         evaluatedPasswordOtpKeyRef.current = null;
         otpEvalInFlightRef.current.clear();
         loginLoggedUidRef.current = null;
+        if (loginLogTimerRef.current) {
+          clearTimeout(loginLogTimerRef.current);
+          loginLogTimerRef.current = null;
+        }
         return;
       }
       setLoadingProfile(true);
@@ -314,9 +331,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             prev.accountStatus === profile.accountStatus &&
             prev.defaultBranchId === profile.defaultBranchId &&
             prev.fullName === profile.fullName &&
-            JSON.stringify(prev.branchIds) === JSON.stringify(profile.branchIds) &&
-            JSON.stringify(prev.grantedPermissions) === JSON.stringify(profile.grantedPermissions) &&
-            JSON.stringify(prev.deniedPermissions) === JSON.stringify(profile.deniedPermissions)
+            prev.createdByAdmin === profile.createdByAdmin &&
+            stringArraysEqual(prev.branchIds, profile.branchIds) &&
+            stringArraysEqual(prev.grantedPermissions, profile.grantedPermissions) &&
+            stringArraysEqual(prev.deniedPermissions, profile.deniedPermissions)
           ) {
             return prev;
           }
@@ -325,8 +343,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setPendingInvitation(null);
         setHasExistingOrgOrMembership(true);
         setNeedsOrgSetup(false);
+        // Immediately unlock admin-created staff on password login instead of waiting on a second effect cycle
+        if (profile.createdByAdmin === true && authProviderRef.current === 'password') {
+          setGoogleOtpRequired(false);
+          setGoogleOtpChecking(false);
+        }
         if (profile.accountStatus === 'active') {
-          setLoadingRole((prev) => prev || !userRoleRef.current);
+          setLoadingRole((prev) =>
+            prev || !userRoleRef.current || userRoleRef.current.roleId !== profile.roleId
+          );
         } else {
           setLoadingRole(false);
         }
@@ -334,11 +359,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         if (profile.accountStatus === 'active' && loginLoggedUidRef.current !== profile.uid) {
           loginLoggedUidRef.current = profile.uid;
-          void recordUserLastLogin(
-            profile.uid,
-            profile.organizationId,
-            profile.defaultBranchId
-          );
+          if (loginLogTimerRef.current) {
+            clearTimeout(loginLogTimerRef.current);
+          }
+          // Defer lastLogin write & audit log so they never contend with initial login reads
+          // or re-trigger the users/{uid} snapshot while booting the workspace.
+          loginLogTimerRef.current = setTimeout(() => {
+            loginLogTimerRef.current = null;
+            if (lastAuthUidRef.current === profile.uid) {
+              void recordUserLastLogin(
+                profile.uid,
+                profile.organizationId,
+                profile.defaultBranchId
+              );
+            }
+          }, 2000);
         }
         return;
       }
@@ -507,7 +542,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const orgId = activeProfileOrgId;
     const roleId = activeProfileRoleId;
     let cancelled = false;
-    setLoadingRole(true);
+    if (!userRoleRef.current || userRoleRef.current.roleId !== roleId) {
+      setLoadingRole(true);
+    }
 
     const handleScopedListenerError = (
       err: unknown,
@@ -661,17 +698,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
       const activeUser = auth.currentUser || result.user;
       setAuthProvider('google.com');
+      authProviderRef.current = 'google.com';
       if (lastAuthUidRef.current !== activeUser.uid) {
         lastAuthUidRef.current = activeUser.uid;
         setFirebaseUser(activeUser);
         setAuthUserVersion((v) => v + 1);
       }
-      await evaluateGoogleOtpStatus(activeUser);
+      if (hasValidLocalTrustProof(activeUser.uid)) {
+        // Optimistically proceed and verify trust status in background
+        void evaluateGoogleOtpStatus(activeUser);
+      } else {
+        await evaluateGoogleOtpStatus(activeUser);
+      }
     } catch (err) {
       setGoogleOtpChecking(false);
       throw err;
     }
-  }, [evaluateGoogleOtpStatus]);
+  }, [evaluateGoogleOtpStatus, hasValidLocalTrustProof]);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
     evaluatedPasswordOtpKeyRef.current = null;
@@ -679,6 +722,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
       const activeUser = auth.currentUser || cred.user;
       setAuthProvider('password');
+      authProviderRef.current = 'password';
       if (!hasValidLocalTrustProof(activeUser.uid)) {
         setGoogleOtpChecking(true);
       }
@@ -704,6 +748,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
         const activeUser = auth.currentUser || cred.user;
         setAuthProvider('password');
+        authProviderRef.current = 'password';
         if (lastAuthUidRef.current !== activeUser.uid) {
           lastAuthUidRef.current = activeUser.uid;
           setFirebaseUser(activeUser);

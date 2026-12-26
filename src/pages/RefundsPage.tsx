@@ -18,7 +18,7 @@ import {
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime, formatMoney, timestampToDate } from '../lib/money';
 import {
@@ -82,7 +82,7 @@ function matchesDatePreset(
 
 export function RefundsPage() {
   const { userProfile, organization, activeBranchId, activeBranch, systemSettings, hasPermission } = useAuth();
-  const { sales, refunds, cashSessions, inventoryLocations, products, printers } = useData();
+  const { sales, refunds, cashSessions, inventoryLocations, products, printers } = useCoreData();
   const { notify } = useToast();
 
   const [showNew, setShowNew] = useState(false);

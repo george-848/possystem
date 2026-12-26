@@ -1,7 +1,6 @@
 import React, { Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
-import { AppLayout } from './components/AppLayout';
 import { WorkspacePrepScreen } from './components/AuthWorkspaceBackdrop';
 import { FeatureGate } from './components/FeatureGate';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
@@ -11,6 +10,9 @@ import { lazyWithRetry } from './lib/lazyWithRetry';
 import { scheduleCoreRoutePrefetch } from './lib/routePrefetch';
 
 import { LoginPage } from './pages/LoginPage';
+const AppLayout = lazyWithRetry(() =>
+  import('./components/AppLayout').then((m) => ({ default: m.AppLayout }))
+);
 const DashboardPage = lazyWithRetry(() =>
   import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage }))
 );

@@ -11,7 +11,7 @@ import {
   UtensilsCrossed,
   X,
 } from 'lucide-react';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import {
   isWebSerialSupported,
@@ -57,7 +57,7 @@ export function ReceiptModal({
   items,
   customerPhone,
 }: ReceiptModalProps) {
-  const { customers, orderTickets, printers } = useData();
+  const { customers, orderTickets, printers } = useCoreData();
   const { notify } = useToast();
   const [printOpen, setPrintOpen] = useState(false);
   const [showWhatsAppPanel, setShowWhatsAppPanel] = useState(false);

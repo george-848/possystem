@@ -28,7 +28,7 @@ import {
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
@@ -131,7 +131,7 @@ export function CashRegisterPage() {
     activeBranch,
     hasPermission,
   } = useAuth();
-  const { cashSessions, sales, refunds, expenses } = useData();
+  const { cashSessions, sales, refunds, expenses } = useCoreData();
   const { memberships } = useEntitlements();
   const { notify } = useToast();
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);

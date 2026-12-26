@@ -15,7 +15,7 @@ import {
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
 import { IntegrationsEnhancementsPanel } from '../components/extensions/IntegrationsEnhancementsPanel';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useBackOfficeData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime } from '../lib/money';
 import { apiRequest } from '../services/auditService';
@@ -38,7 +38,7 @@ const ALL_WEBHOOK_EVENTS: Array<{ key: WebhookEventType; label: string }> = [
 
 export default function IntegrationsPage() {
   const { organization, systemSettings, hasPermission } = useAuth();
-  const { webhookEndpoints, webhookDeliveries } = useData();
+  const { webhookEndpoints, webhookDeliveries } = useBackOfficeData();
   const { notify } = useToast();
 
   const canManage = hasPermission('integrations.manage');

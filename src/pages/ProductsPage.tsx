@@ -1,4 +1,4 @@
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   Archive,
@@ -16,14 +16,18 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
+const BarcodeScannerModal = lazy(() =>
+  import('../components/BarcodeScannerModal').then((m) => ({ default: m.BarcodeScannerModal }))
+);
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { QuotaStatusBar } from '../components/FeatureGate';
 import { ManageUomsModal } from '../components/ManageUomsModal';
 import { ProductFormModal } from '../components/ProductFormModal';
-import { ProductImportModal } from '../components/ProductImportModal';
+const ProductImportModal = lazy(() =>
+  import('../components/ProductImportModal').then((m) => ({ default: m.ProductImportModal }))
+);
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAssignedToBranch, normalizeScannerInput } from '../lib/barcode';
@@ -73,7 +77,7 @@ export function ProductsPage() {
     locationInventory,
     unitsOfMeasure,
     stockMovements,
-  } = useData();
+  } = useCoreData();
   const { checkQuota, hasFeature } = useEntitlements();
   const { notify } = useToast();
   const productQuotaAllowed = checkQuota('products', 1).allowed;
@@ -914,7 +918,7 @@ export function ProductsPage() {
 
       {/* Category Modal */}
       {showCatModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-4">
           <form
             onSubmit={(e) => void handleCreateCategory(e)}
             className="api-glass-card rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl"
@@ -962,39 +966,45 @@ export function ProductsPage() {
         </div>
       )}
 
-      {organization && (
-        <ProductImportModal
-          open={showImportModal}
-          onClose={() => setShowImportModal(false)}
-          organizationId={organization.organizationId}
-          currencySymbol={sym}
-          branches={branches}
-          activeBranchId={activeBranchId}
-          products={products}
-          categories={categories}
-          canEditProducts={canEdit}
-          canAdjustStock={canAdjustStock}
-          onImported={(importedBranches) => {
-            if (
-              branchFilter !== 'all' &&
-              importedBranches.length > 0 &&
-              !importedBranches.includes(branchFilter)
-            ) {
-              setBranchFilter(importedBranches[0]);
-            }
-          }}
-        />
+      {organization && showImportModal && (
+        <Suspense fallback={null}>
+          <ProductImportModal
+            open={showImportModal}
+            onClose={() => setShowImportModal(false)}
+            organizationId={organization.organizationId}
+            currencySymbol={sym}
+            branches={branches}
+            activeBranchId={activeBranchId}
+            products={products}
+            categories={categories}
+            canEditProducts={canEdit}
+            canAdjustStock={canAdjustStock}
+            onImported={(importedBranches) => {
+              if (
+                branchFilter !== 'all' &&
+                importedBranches.length > 0 &&
+                !importedBranches.includes(branchFilter)
+              ) {
+                setBranchFilter(importedBranches[0]);
+              }
+            }}
+          />
+        </Suspense>
       )}
 
-      <BarcodeScannerModal
-        open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        onDetected={handleCameraBarcodeDetected}
-        mode="capture"
-        singleScan
-        title="Scan Barcode to Find Item"
-        subtitle="Scan a base or unit barcode to locate it in the catalog"
-      />
+      {scannerOpen && (
+        <Suspense fallback={null}>
+          <BarcodeScannerModal
+            open={scannerOpen}
+            onClose={() => setScannerOpen(false)}
+            onDetected={handleCameraBarcodeDetected}
+            mode="capture"
+            singleScan
+            title="Scan Barcode to Find Item"
+            subtitle="Scan a base or unit barcode to locate it in the catalog"
+          />
+        </Suspense>
+      )}
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}

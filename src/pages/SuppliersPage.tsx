@@ -25,7 +25,7 @@ import {
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { computeApAgingReport, computeDaysAge } from '../lib/agingReports';
 import { formatDateTime, formatMoney, timestampToDate } from '../lib/money';
@@ -57,7 +57,7 @@ function resolveStatementStartDate(preset: StatementRangePreset): Date | null {
 
 export default function SuppliersPage() {
   const { organization, hasPermission } = useAuth();
-  const { suppliers, purchases } = useData();
+  const { suppliers, purchases } = useCoreData();
   const { notify } = useToast();
 
   const canManage = hasPermission('suppliers.manage');
@@ -378,7 +378,7 @@ export default function SuppliersPage() {
             <button
               type="button"
               onClick={openCreateModal}
-              className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] text-white text-xs font-semibold shadow-sm transition-all whitespace-nowrap shrink-0 cursor-pointer"
+              className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] text-white text-xs font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 enterprise-swing" />
               Add Supplier
@@ -436,7 +436,7 @@ export default function SuppliersPage() {
               onClick={() =>
                 setSegmentFilter((prev) => (prev === 'owes_balance' ? 'all' : 'owes_balance'))
               }
-              className={`text-left rounded-xl border px-3 py-2 transition-all cursor-pointer ${
+              className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer ${
                 segmentFilter === 'owes_balance'
                   ? 'border-[#2563EB] ring-1 ring-[#2563EB]/40 bg-blue-50/70 dark:bg-blue-950/30'
                   : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-[#2563EB]/50'
@@ -452,7 +452,7 @@ export default function SuppliersPage() {
               onClick={() =>
                 setSegmentFilter((prev) => (prev === 'overdue_30' ? 'all' : 'overdue_30'))
               }
-              className={`text-left rounded-xl border px-3 py-2 transition-all cursor-pointer ${
+              className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer ${
                 segmentFilter === 'overdue_30'
                   ? 'border-amber-500 ring-1 ring-amber-500/40 bg-amber-50/80 dark:bg-amber-950/30'
                   : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-amber-400/60'
@@ -468,7 +468,7 @@ export default function SuppliersPage() {
               onClick={() =>
                 setSegmentFilter((prev) => (prev === 'overdue_30' ? 'all' : 'overdue_30'))
               }
-              className={`text-left rounded-xl border px-3 py-2 transition-all cursor-pointer ${
+              className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer ${
                 segmentFilter === 'overdue_30'
                   ? 'border-orange-500 ring-1 ring-orange-500/40 bg-orange-50/80 dark:bg-orange-950/30'
                   : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-orange-400/60'
@@ -484,7 +484,7 @@ export default function SuppliersPage() {
               onClick={() =>
                 setSegmentFilter((prev) => (prev === 'overdue_30' ? 'all' : 'overdue_30'))
               }
-              className={`text-left rounded-xl border px-3 py-2 transition-all cursor-pointer ${
+              className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer ${
                 segmentFilter === 'overdue_30'
                   ? 'border-rose-500 ring-1 ring-rose-500/40 bg-rose-100/80 dark:bg-rose-950/50'
                   : 'border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 hover:border-rose-400'
@@ -1025,7 +1025,7 @@ export default function SuppliersPage() {
 
       {/* Create / Edit Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-4">
           <div className="api-glass-card rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
             <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">

@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { KpiCard, PageHeader } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useBackOfficeData, useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
 import { downloadStructuredPdf } from '../lib/printPdf';
@@ -48,7 +48,8 @@ interface QuoteDraftLine {
 
 export default function CrmPage() {
   const { organization, systemSettings, activeBranchId, hasPermission } = useAuth();
-  const { crmLeads, crmQuotes, products, branchInventory } = useData();
+  const { products, branchInventory } = useCoreData();
+  const { crmLeads, crmQuotes } = useBackOfficeData();
   const { notify } = useToast();
 
   const sym = organization?.currencySymbol || 'GH₵';
@@ -598,7 +599,7 @@ export default function CrmPage() {
       )}
 
       {leadModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0B1320]/72 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-[#0B1320]/78 flex items-center justify-center p-4">
           <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs rounded-2xl w-full max-w-lg p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
@@ -717,7 +718,7 @@ export default function CrmPage() {
       )}
 
       {quoteModalOpen && (
-        <div className="fixed inset-0 z-50 bg-[#0B1320]/72 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-[#0B1320]/78 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs rounded-2xl w-full max-w-2xl p-6 shadow-2xl space-y-4 my-6">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">

@@ -6,7 +6,7 @@ import {
   StatusBadge,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { DEFAULT_ROLE_PRESETS, PERMISSION_CATALOG } from '../lib/permissions';
 import {
@@ -19,7 +19,7 @@ import type { Role } from '../types/pos';
 
 export default function RolesPermissionsPage() {
   const { organization, hasPermission } = useAuth();
-  const { roles, users } = useData();
+  const { roles, users } = useCoreData();
   const { notify } = useToast();
 
   const canCreateRole = hasPermission('roles.create');

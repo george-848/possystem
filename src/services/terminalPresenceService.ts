@@ -640,7 +640,16 @@ export function subscribeRemoteTerminalStatuses(
 
     scopeSubscribers.set(scopeKey, newSub);
     sub = newSub;
-    void pollExpressScope(sub);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        if (
+          scopeSubscribers.get(scopeKey) === newSub &&
+          newSub.lastFirestoreSnapMs === 0
+        ) {
+          void pollExpressScope(newSub);
+        }
+      }, 2500);
+    }
   }
 
   sub.listeners.add(listener);

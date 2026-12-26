@@ -12,7 +12,7 @@ import {
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
 import { StorefrontEnhancementsPanel } from '../components/extensions/StorefrontEnhancementsPanel';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useBackOfficeData, useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
 import { normalizeProduct } from '../lib/inventoryEngineMath';
@@ -36,9 +36,11 @@ export default function StorefrontPage() {
     categories,
     branchInventory,
     locationInventory,
+  } = useCoreData();
+  const {
     storefrontConfigs,
     storefrontOrders,
-  } = useData();
+  } = useBackOfficeData();
   const { notify } = useToast();
 
   const sym = organization?.currencySymbol || 'GH₵';

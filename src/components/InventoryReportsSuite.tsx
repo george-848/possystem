@@ -20,7 +20,7 @@ import {
   TrendingUp,
   Warehouse,
 } from 'lucide-react';
-import writeXlsxFile, { type Sheet as WriteSheet, type SheetData } from 'write-excel-file/browser';
+import type { Sheet as WriteSheet, SheetData } from 'write-excel-file/browser';
 import type { PrintDocumentPayload } from './PrintOptionsModal';
 import { useToast } from '../contexts/ToastContext';
 import { getBatchExpiryClassification } from '../lib/batchExpiry';
@@ -1775,6 +1775,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
           data: sheetData,
         },
       ];
+      const { default: writeXlsxFile } = await import('write-excel-file/browser');
       await writeXlsxFile(sheets).toFile(`${reportDataset.filename}.xlsx`);
       notify('success', 'Excel Exported', `${reportDataset.filename}.xlsx saved.`);
     } catch (err) {

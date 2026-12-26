@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { printLinesViaBrowser } from '../lib/escposPrinter';
@@ -83,7 +83,7 @@ function formatElapsed(ms: number): string {
 
 export function KitchenDisplayPage() {
   const { userProfile, userRole, organization, systemSettings, activeBranchId, activeBranch } = useAuth();
-  const { inventoryLocations, orderTickets, printers } = useData();
+  const { inventoryLocations, orderTickets, printers } = useCoreData();
   const { memberships } = useEntitlements();
   const { notify } = useToast();
 

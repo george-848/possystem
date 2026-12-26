@@ -1,4 +1,4 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -35,10 +35,10 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import {
-  BarcodeScannerModal,
-  type ScanFeedbackState,
-} from '../components/BarcodeScannerModal';
+import type { ScanFeedbackState } from '../components/BarcodeScannerModal';
+const BarcodeScannerModal = lazy(() =>
+  import('../components/BarcodeScannerModal').then((m) => ({ default: m.BarcodeScannerModal }))
+);
 import {
   HeldOrdersModal,
   HoldOrderModal,
@@ -3453,22 +3453,26 @@ export function PosTerminalPage() {
         blindCloseEnabled={Boolean(systemSettings?.blindCloseEnabled)}
       />
 
-      <BarcodeScannerModal
-        open={showCameraScanner}
-        onClose={() => {
-          setShowCameraScanner(false);
-          if (scannerConfig.autoFocusAfterScan) {
-            window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
-          }
-        }}
-        onDetected={processScannedCode}
-        soundEnabled={soundEnabled}
-        onToggleSound={() =>
-          updateScannerConfig((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-        }
-        lastScan={lastScan}
-        cartItemCount={cart.reduce((sum, line) => sum + line.quantity, 0)}
-      />
+      {showCameraScanner && (
+        <Suspense fallback={null}>
+          <BarcodeScannerModal
+            open={showCameraScanner}
+            onClose={() => {
+              setShowCameraScanner(false);
+              if (scannerConfig.autoFocusAfterScan) {
+                window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+              }
+            }}
+            onDetected={processScannedCode}
+            soundEnabled={soundEnabled}
+            onToggleSound={() =>
+              updateScannerConfig((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+            }
+            lastScan={lastScan}
+            cartItemCount={cart.reduce((sum, line) => sum + line.quantity, 0)}
+          />
+        </Suspense>
+      )}
 
       <ScannerConfigModal
         open={showScannerConfig}

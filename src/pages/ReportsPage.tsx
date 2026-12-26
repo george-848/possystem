@@ -61,7 +61,7 @@ const ReportsSalesTab = lazy(() =>
   import('../components/reports/ReportsSalesTab').then((m) => ({ default: m.ReportsSalesTab }))
 );
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useBackOfficeData, useCoreData } from '../contexts/DataContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
@@ -220,16 +220,18 @@ export default function ReportsPage() {
     stockBatches,
     stocktakes,
     manufacturingBoms,
-    productionRuns,
     purchases,
     suppliers,
     customers,
     cashSessions,
+    users,
+  } = useCoreData();
+  const {
+    productionRuns,
     payrollRuns,
     customReports,
-    users,
     auditLogs,
-  } = useData();
+  } = useBackOfficeData();
   const { notify } = useToast();
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
   const canViewOrgOffline =

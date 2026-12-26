@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { KpiCard, PageHeader } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useBackOfficeData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { downloadCsvFile } from '../lib/csv';
 import { formatMoney, getDateKey, toMinorUnits } from '../lib/money';
@@ -29,7 +29,7 @@ type HrTab = 'employees' | 'leave' | 'payroll';
 
 export default function HrPayrollPage() {
   const { organization, authorizedBranches, activeBranchId, hasPermission } = useAuth();
-  const { employees, leaveRequests, payrollRuns, accountingAccounts } = useData();
+  const { employees, leaveRequests, payrollRuns, accountingAccounts } = useBackOfficeData();
   const { notify } = useToast();
 
   const sym = organization?.currencySymbol || 'GH₵';
@@ -660,7 +660,7 @@ export default function HrPayrollPage() {
       {/* Add Employee Modal */}
       {showEmpModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/78 p-4"
           onClick={() => !savingEmp && setShowEmpModal(false)}
         >
           <form
@@ -845,7 +845,7 @@ export default function HrPayrollPage() {
       {/* Log Leave Modal */}
       {showLeaveModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/78 p-4"
           onClick={() => !savingLeave && setShowLeaveModal(false)}
         >
           <form

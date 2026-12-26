@@ -53,7 +53,16 @@ export function prefetchRouteModule(path: string): void {
   });
 }
 
-const CORE_PREFETCH_PATHS = ['/pos', '/dashboard'];
+const CORE_PREFETCH_PATHS = [
+  '/pos',
+  '/dashboard',
+  '/sales',
+  '/products',
+  '/inventory',
+  '/customers',
+  '/cash-register',
+  '/reports',
+];
 
 function isConstrainedConnection(): boolean {
   if (typeof navigator === 'undefined') return false;
@@ -75,7 +84,7 @@ export function scheduleCoreRoutePrefetch(): () => void {
       timers.push(
         window.setTimeout(() => {
           if (!cancelled) prefetchRouteModule(p);
-        }, idx * 400)
+        }, idx * 320)
       );
     });
   };
@@ -84,14 +93,14 @@ export function scheduleCoreRoutePrefetch(): () => void {
     cancelIdleCallback?: (id: number) => void;
   };
   if (typeof win.requestIdleCallback === 'function') {
-    const idleId = win.requestIdleCallback(run, { timeout: 2500 });
+    const idleId = win.requestIdleCallback(run, { timeout: 1800 });
     return () => {
       cancelled = true;
       win.cancelIdleCallback?.(idleId);
       timers.forEach((t) => window.clearTimeout(t));
     };
   }
-  const timer = window.setTimeout(run, 1800);
+  const timer = window.setTimeout(run, 1200);
   return () => {
     cancelled = true;
     window.clearTimeout(timer);

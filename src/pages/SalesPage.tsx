@@ -11,7 +11,7 @@ import {
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import { formatDateTime, formatMoney, timestampToDate } from '../lib/money';
@@ -85,7 +85,7 @@ export function SalesPage() {
     hasPermission,
     systemSettings,
   } = useAuth();
-  const { sales, cashSessions } = useData();
+  const { sales, cashSessions } = useCoreData();
   const { notify } = useToast();
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
   const canViewOrgOffline =

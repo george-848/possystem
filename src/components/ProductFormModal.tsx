@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   Camera,
@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { normalizeScannerInput } from '../lib/barcode';
 import {
@@ -42,7 +42,9 @@ import type {
   TaxCategory,
   UnitOfMeasure,
 } from '../types/pos';
-import { BarcodeScannerModal } from './BarcodeScannerModal';
+const BarcodeScannerModal = lazy(() =>
+  import('./BarcodeScannerModal').then((m) => ({ default: m.BarcodeScannerModal }))
+);
 import { StatusBadge } from './ui/EnterprisePrimitives';
 
 interface ProductFormModalProps {
@@ -104,7 +106,7 @@ export function ProductFormModal({
   wholesalePlanEnabled,
   onSaved,
 }: ProductFormModalProps) {
-  const { inventoryLocations: ctxInventoryLocations } = useData();
+  const { inventoryLocations: ctxInventoryLocations } = useCoreData();
   const inventoryLocations = propInventoryLocations ?? ctxInventoryLocations;
   const { notify } = useToast();
   const sym = organization.currencySymbol || 'GH₵';
@@ -1836,28 +1838,32 @@ export function ProductFormModal({
         </div>
       </form>
 
-      <BarcodeScannerModal
-        open={scanTarget !== null}
-        onClose={() => setScanTarget(null)}
-        onDetected={(raw) => {
-          const clean = normalizeScannerInput(raw);
-          if (!clean) return false;
-          if (scanTarget === 'primary') {
-            setBarcode(clean);
-            notify('success', 'Barcode Captured', `Primary barcode set to ${clean}.`);
-          } else if (typeof scanTarget === 'number') {
-            setUnitRows((prev) =>
-              prev.map((r, i) => (i === scanTarget ? { ...r, barcode: clean } : r))
-            );
-            notify('success', 'Unit Barcode Captured', `Unit barcode set to ${clean}.`);
-          }
-          return true;
-        }}
-        mode="capture"
-        singleScan
-        title="Scan Item Barcode"
-        subtitle="Scan barcode to populate this field automatically"
-      />
+      {scanTarget !== null && (
+        <Suspense fallback={null}>
+          <BarcodeScannerModal
+            open={scanTarget !== null}
+            onClose={() => setScanTarget(null)}
+            onDetected={(raw) => {
+              const clean = normalizeScannerInput(raw);
+              if (!clean) return false;
+              if (scanTarget === 'primary') {
+                setBarcode(clean);
+                notify('success', 'Barcode Captured', `Primary barcode set to ${clean}.`);
+              } else if (typeof scanTarget === 'number') {
+                setUnitRows((prev) =>
+                  prev.map((r, i) => (i === scanTarget ? { ...r, barcode: clean } : r))
+                );
+                notify('success', 'Unit Barcode Captured', `Unit barcode set to ${clean}.`);
+              }
+              return true;
+            }}
+            mode="capture"
+            singleScan
+            title="Scan Item Barcode"
+            subtitle="Scan barcode to populate this field automatically"
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

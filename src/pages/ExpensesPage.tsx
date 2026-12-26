@@ -20,7 +20,7 @@ import {
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime, formatMoney, getDateKey, timestampToDate, toMinorUnits } from '../lib/money';
 import { createExpense, decideExpense } from '../services/operationsService';
@@ -112,7 +112,7 @@ export default function ExpensesPage() {
     activeBranchId,
     hasPermission,
   } = useAuth();
-  const { expenses, cashSessions } = useData();
+  const { expenses, cashSessions } = useCoreData();
   const { notify } = useToast();
 
   const canCreate = hasPermission('expenses.create');

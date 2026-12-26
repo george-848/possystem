@@ -6,7 +6,7 @@ import {
   TablePagination,
 } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useBackOfficeData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { downloadCsvFile } from '../lib/csv';
 import { formatDateTime, getDateKey, timestampToDate } from '../lib/money';
@@ -14,7 +14,7 @@ import { downloadStructuredPdf } from '../lib/printPdf';
 
 export default function AuditLogsPage() {
   const { organization, authorizedBranches } = useAuth();
-  const { auditLogs } = useData();
+  const { auditLogs } = useBackOfficeData();
   const { notify } = useToast();
 
   const [search, setSearch] = useState('');

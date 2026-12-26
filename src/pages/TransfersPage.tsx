@@ -27,7 +27,7 @@ import { TransferCreateModal } from '../components/transfers/TransferCreateModal
 import { TransferInspectReceiveModal } from '../components/transfers/TransferInspectReceiveModal';
 import { QuickCreateLocationModal } from '../components/transfers/QuickCreateLocationModal';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
@@ -138,7 +138,7 @@ export default function TransfersPage() {
     branchInventory,
     inventoryLocations,
     locationInventory,
-  } = useData();
+  } = useCoreData();
   const { notify } = useToast();
   const { hasFeature } = useEntitlements();
 

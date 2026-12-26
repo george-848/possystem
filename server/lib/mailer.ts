@@ -94,13 +94,16 @@ function getOrCreateSmtpTransporter(cfg: SmtpConfig): Transporter {
     host: cfg.host,
     port: cfg.port,
     secure: cfg.secure,
+    pool: true,
+    maxConnections: 3,
+    maxMessages: 50,
     auth: {
       user: cfg.user,
       pass: cfg.pass,
     },
-    connectionTimeout: 10_000,
-    greetingTimeout: 10_000,
-    socketTimeout: 15_000,
+    connectionTimeout: 8_000,
+    greetingTimeout: 8_000,
+    socketTimeout: 12_000,
   });
   cachedTransportKey = key;
   return cachedTransporter;

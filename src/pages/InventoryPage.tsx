@@ -76,7 +76,7 @@ const StocktakeModal = lazy(() =>
   import('../components/inventory/StocktakeModal').then((m) => ({ default: m.StocktakeModal }))
 );
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { downloadCsvFile } from '../lib/csv';
@@ -131,7 +131,7 @@ export function InventoryPage() {
     stockBatches,
     stocktakes,
     stockTransfers,
-  } = useData();
+  } = useCoreData();
   const { hasFeature } = useEntitlements();
   const { notify } = useToast();
 
@@ -1649,7 +1649,7 @@ export function InventoryPage() {
                       );
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/25 transition-all whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/25 transition-colors whitespace-nowrap"
                 >
                   <Plus className="w-3.5 h-3.5 enterprise-swing" />
                   Adjust Stock
@@ -1722,7 +1722,7 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setTab('stock')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               tab === 'stock'
                 ? 'bg-[#2563EB] text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
@@ -1733,7 +1733,7 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setTab('consumables')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               tab === 'consumables'
                 ? 'bg-[#2563EB] text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
@@ -1746,7 +1746,7 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setTab('conversions')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               tab === 'conversions'
                 ? 'bg-[#2563EB] text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
@@ -1759,7 +1759,7 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setTab('movements')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               tab === 'movements'
                 ? 'bg-[#2563EB] text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
@@ -1770,7 +1770,7 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setTab('batches')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               tab === 'batches'
                 ? 'bg-[#2563EB] text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
@@ -1782,7 +1782,7 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setTab('stocktakes')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               tab === 'stocktakes'
                 ? 'bg-[#2563EB] text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'

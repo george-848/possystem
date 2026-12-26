@@ -19,7 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime } from '../lib/money';
 import { printEscPosLines, printLinesViaBrowser } from '../lib/escposPrinter';
@@ -77,7 +77,7 @@ const CONNECTION_OPTIONS: Array<{ value: PrinterConnectionType; label: string; d
 
 export function RestaurantSettingsTab({ canManage }: RestaurantSettingsTabProps) {
   const { organization, systemSettings, activeBranchId, authorizedBranches } = useAuth();
-  const { inventoryLocations, printers, printJobs } = useData();
+  const { inventoryLocations, printers, printJobs } = useCoreData();
   const { notify } = useToast();
 
   const [selectedBranchId, setSelectedBranchId] = useState(

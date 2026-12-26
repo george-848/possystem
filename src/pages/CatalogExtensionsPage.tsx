@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { KpiCard, PageHeader, StatusBadge } from '../components/ui/EnterprisePrimitives';
 import { useAuth } from '../contexts/AuthContext';
-import { useData } from '../contexts/DataContext';
+import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import {
   buildVariantSku,
@@ -50,7 +50,7 @@ const SERIAL_STATUS_TONE: Record<SerialUnitStatus, 'success' | 'info' | 'warning
 
 export default function CatalogExtensionsPage() {
   const { organization, activeBranchId, hasPermission } = useAuth();
-  const { products } = useData();
+  const { products } = useCoreData();
   const { notify } = useToast();
 
   const orgId = organization?.organizationId || '';

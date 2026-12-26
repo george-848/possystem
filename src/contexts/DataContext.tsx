@@ -168,9 +168,44 @@ function getRequiredBackOfficeGroups(pathname: string): BackOfficeGroup[] {
 const CoreDataContext = createContext<CoreDataContextValue | undefined>(undefined);
 const BackOfficeDataContext = createContext<BackOfficeDataContextValue | undefined>(undefined);
 
-// Remember collections whose composite index isn't deployed yet so we transparently fall back
-// to unordered queries + client-side sort once per session without console noise.
-const unorderedFallbackCols = new Set<string>();
+// Remember collections whose composite index isn't deployed yet (persisted for 24h)
+// so reloads skip doomed ordered queries and avoid wasted 300-800ms error round-trips.
+const UNORDERED_FALLBACK_KEY = 'lb_firestore_unordered_cols_v1';
+const UNORDERED_FALLBACK_TTL_MS = 24 * 60 * 60 * 1000;
+
+function loadUnorderedFallbackCols(): Set<string> {
+  if (typeof window === 'undefined') return new Set<string>();
+  try {
+    const raw = window.localStorage.getItem(UNORDERED_FALLBACK_KEY);
+    if (!raw) return new Set<string>();
+    const parsed = JSON.parse(raw) as { expiresAt?: number; cols?: string[] };
+    if (!parsed || typeof parsed.expiresAt !== 'number' || Date.now() > parsed.expiresAt) {
+      window.localStorage.removeItem(UNORDERED_FALLBACK_KEY);
+      return new Set<string>();
+    }
+    return new Set(Array.isArray(parsed.cols) ? parsed.cols : []);
+  } catch {
+    return new Set<string>();
+  }
+}
+
+function saveUnorderedFallbackCol(colName: string): void {
+  unorderedFallbackCols.add(colName);
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      UNORDERED_FALLBACK_KEY,
+      JSON.stringify({
+        expiresAt: Date.now() + UNORDERED_FALLBACK_TTL_MS,
+        cols: Array.from(unorderedFallbackCols),
+      })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+const unorderedFallbackCols = loadUnorderedFallbackCols();
 
 function isMissingIndexError(err: unknown): boolean {
   if (!err || typeof err !== 'object') return false;
@@ -284,39 +319,25 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       ? `${activeOrgId}::${isSuperAdmin ? 'all' : branchIdsKey}`
       : '';
 
-  // Sticky set of back-office groups visited in the current org scope
-  const [activatedGroups, setActivatedGroups] = useState<Set<BackOfficeGroup>>(() => new Set());
-  const prevGroupScopeRef = useRef<string>('');
+  // Active set of back-office groups needed for the current route (unsubscribes idle listeners on leave)
+  const [activeGroups, setActiveGroups] = useState<Set<BackOfficeGroup>>(() => new Set());
 
   useEffect(() => {
     if (!scopeKey) {
-      prevGroupScopeRef.current = '';
-      setActivatedGroups((prev) => (prev.size === 0 ? prev : new Set()));
+      setActiveGroups((prev) => (prev.size === 0 ? prev : new Set()));
       return;
     }
     const needed = getRequiredBackOfficeGroups(location.pathname);
-    if (prevGroupScopeRef.current !== scopeKey) {
-      prevGroupScopeRef.current = scopeKey;
-      setActivatedGroups(new Set(needed));
-      return;
-    }
-    if (needed.length === 0) return;
-    setActivatedGroups((prev) => {
-      let changed = false;
-      for (const g of needed) {
-        if (!prev.has(g)) {
-          changed = true;
-          break;
-        }
+    setActiveGroups((prev) => {
+      if (prev.size === needed.length && needed.every((g) => prev.has(g))) {
+        return prev;
       }
-      if (!changed) return prev;
-      const next = new Set(prev);
-      for (const g of needed) next.add(g);
-      return next;
+      return new Set(needed);
     });
   }, [scopeKey, location.pathname]);
 
   const subsRef = useRef<Map<string, () => void>>(new Map());
+  const receivedColsRef = useRef<Set<string>>(new Set());
   const activeScopeKeyRef = useRef<string>('');
   const secondaryReadyRef = useRef<boolean>(false);
 
@@ -334,6 +355,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (!scopeKey) {
       for (const u of subs.values()) u();
       subs.clear();
+      receivedColsRef.current.clear();
       activeScopeKeyRef.current = '';
       secondaryReadyRef.current = false;
       setList(setRoles, []);
@@ -391,15 +413,26 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
     for (const u of subs.values()) u();
     subs.clear();
+    receivedColsRef.current.clear();
     activeScopeKeyRef.current = scopeKey;
     secondaryReadyRef.current = false;
 
     setLoadingData(true);
     setInventoryLocationsLoaded(false);
     const orgId = activeOrgId;
-    const allowedBranches = new Set(branchIdsKey ? branchIdsKey.split('|') : []);
+    const allowedBranchList = branchIdsKey ? branchIdsKey.split('|').filter(Boolean) : [];
+    const allowedBranches = new Set(allowedBranchList);
     const filterBranch = <T extends { branchId: string }>(rows: T[]) =>
       isSuperAdmin ? rows : rows.filter((r) => allowedBranches.has(r.branchId));
+
+    const getBranchConstraint = () => {
+      if (isSuperAdmin) return null;
+      if (allowedBranchList.length === 1) return where('branchId', '==', allowedBranchList[0]);
+      if (allowedBranchList.length >= 2 && allowedBranchList.length <= 30) {
+        return where('branchId', 'in', allowedBranchList);
+      }
+      return null;
+    };
 
     let disposed = false;
 
@@ -416,22 +449,40 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       onData: (docs: unknown[]) => void,
       maxDocs = 400,
       useTransition = false,
-      orderByField?: string
+      orderByField?: string,
+      branchScoped = false
     ) => {
       if (disposed || subs.has(colName)) return;
 
+      if (branchScoped && !isSuperAdmin && allowedBranchList.length === 0) {
+        onData([]);
+        finishLoading();
+        return;
+      }
+
+      const branchConstraint = branchScoped ? getBranchConstraint() : null;
+      const orderFallbackKey = branchConstraint ? `${colName}__branch` : colName;
+
       const attach = (useOrder: boolean) => {
         if (disposed) return;
+        const baseConstraints = branchConstraint
+          ? [where('organizationId', '==', orgId), branchConstraint]
+          : [where('organizationId', '==', orgId)];
         const constraints =
           useOrder && orderByField
-            ? [where('organizationId', '==', orgId), orderBy(orderByField, 'desc'), limit(maxDocs)]
-            : [where('organizationId', '==', orgId), limit(maxDocs)];
+            ? [...baseConstraints, orderBy(orderByField, 'desc'), limit(maxDocs)]
+            : [...baseConstraints, limit(maxDocs)];
         const q = query(collection(db, colName), ...constraints);
         subs.set(
           colName,
           onSnapshot(
             q,
             (snap) => {
+              const hasReceived = receivedColsRef.current.has(colName);
+              if (hasReceived && snap.docChanges().length === 0) {
+                return;
+              }
+              receivedColsRef.current.add(colName);
               const docs = snap.empty ? [] : snap.docs.map((d) => d.data());
               if (useTransition) {
                 startTransition(() => {
@@ -444,7 +495,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             },
             (err) => {
               if (useOrder && orderByField && isMissingIndexError(err)) {
-                unorderedFallbackCols.add(colName);
+                saveUnorderedFallbackCol(orderFallbackKey);
+                receivedColsRef.current.delete(colName);
                 const prevUnsub = subs.get(colName);
                 if (prevUnsub) {
                   prevUnsub();
@@ -460,7 +512,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         );
       };
 
-      attach(Boolean(orderByField && !unorderedFallbackCols.has(colName)));
+      attach(Boolean(orderByField && !unorderedFallbackCols.has(orderFallbackKey)));
     };
 
     const initialPath = location.pathname.toLowerCase();
@@ -477,13 +529,17 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
           setInventoryLocationsLoaded(true);
         },
         200,
-        useTransition
+        useTransition,
+        undefined,
+        true
       );
       safeSub(
         'locationInventory',
         (d) => setList(setLocationInventory, filterBranch(d as LocationInventory[])),
         1000,
-        useTransition
+        useTransition,
+        undefined,
+        true
       );
     };
 
@@ -492,11 +548,11 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     safeSub('categories', (d) => setList(setCategories, d as Category[]), 200);
     safeSub('unitsOfMeasure', (d) => setList(setUnitsOfMeasure, d as UnitOfMeasure[]), 200);
     safeSub('products', (d) => setList(setProducts, d as Product[]), 500);
-    safeSub('branchInventory', (d) => setList(setBranchInventory, filterBranch(d as BranchInventory[])), 800);
+    safeSub('branchInventory', (d) => setList(setBranchInventory, filterBranch(d as BranchInventory[])), 800, false, undefined, true);
     if (needsLocationsImmediately) {
       attachLocations(true);
     }
-    safeSub('sales', (d) => setList(setSales, sortByCreatedDesc(filterBranch(d as Sale[]))), 500, false, 'createdAt');
+    safeSub('sales', (d) => setList(setSales, sortByCreatedDesc(filterBranch(d as Sale[]))), 500, false, 'createdAt', true);
     safeSub('customers', (d) => setList(setCustomers, d as Customer[]), 400);
     safeSub(
       'cashSessions',
@@ -508,7 +564,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       },
       300,
       false,
-      'openedAt'
+      'openedAt',
+      true
     );
     safeSub(
       'notifications',
@@ -524,20 +581,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       'createdAt'
     );
 
-    // Tier 2 base operational collections deferred past first paint so POS/Dashboard render immediately
+    // Tier 2A: operational collections needed soon after POS / Dashboard paint
     const attachBaseSecondary = () => {
       if (disposed) return;
       secondaryReadyRef.current = true;
       if (!needsLocationsImmediately) {
         attachLocations(true);
       }
-      safeSub('stockMovements', (d) => setList(setStockMovements, sortByCreatedDesc(filterBranch(d as StockMovement[]))), 400, true, 'createdAt');
-      safeSub('stockConsumptions', (d) => setList(setStockConsumptions, sortByCreatedDesc(filterBranch(d as StockConsumption[]))), 300, true);
-      safeSub('stockConversions', (d) => setList(setStockConversions, sortByCreatedDesc(filterBranch(d as StockConversion[]))), 300, true);
+      safeSub('stockBatches', (d) => setList(setStockBatches, sortByCreatedDesc(filterBranch(d as StockBatch[]))), 400, true, undefined, true);
       safeSub('manufacturingBoms', (d) => setList(setManufacturingBoms, d as ManufacturingBom[]), 200, true);
-      safeSub('stockBatches', (d) => setList(setStockBatches, sortByCreatedDesc(filterBranch(d as StockBatch[]))), 400, true);
-      safeSub('stocktakes', (d) => setList(setStocktakes, sortByCreatedDesc(filterBranch(d as StocktakeSession[]))), 200, true);
-      safeSub('customerCreditPayments', (d) => setList(setCustomerCreditPayments, sortByCreatedDesc(d as CustomerCreditPayment[])), 300, true);
+      safeSub('stockMovements', (d) => setList(setStockMovements, sortByCreatedDesc(filterBranch(d as StockMovement[]))), 400, true, 'createdAt', true);
       safeSub(
         'stockTransfers',
         (d) => {
@@ -555,9 +608,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         true,
         'createdAt'
       );
-      safeSub('refunds', (d) => setList(setRefunds, sortByCreatedDesc(filterBranch(d as Refund[]))), 300, true, 'createdAt');
-      safeSub('branchDailySummaries', (d) => setList(setDailySummaries, filterBranch(d as BranchDailySummary[])), 400, true);
-      safeSub('quotations', (d) => setList(setQuotations, sortByCreatedDesc(filterBranch(d as Quotation[]))), 300, true);
+      safeSub('refunds', (d) => setList(setRefunds, sortByCreatedDesc(filterBranch(d as Refund[]))), 300, true, 'createdAt', true);
+      safeSub('branchDailySummaries', (d) => setList(setDailySummaries, filterBranch(d as BranchDailySummary[])), 400, true, undefined, true);
+    };
+
+    // Tier 2B: lower-frequency operational collections deferred further so startup & login stay silky smooth
+    const attachDeferredOperational = () => {
+      if (disposed) return;
+      safeSub('stockConsumptions', (d) => setList(setStockConsumptions, sortByCreatedDesc(filterBranch(d as StockConsumption[]))), 300, true, undefined, true);
+      safeSub('stockConversions', (d) => setList(setStockConversions, sortByCreatedDesc(filterBranch(d as StockConversion[]))), 300, true, undefined, true);
+      safeSub('stocktakes', (d) => setList(setStocktakes, sortByCreatedDesc(filterBranch(d as StocktakeSession[]))), 200, true, undefined, true);
+      safeSub('customerCreditPayments', (d) => setList(setCustomerCreditPayments, sortByCreatedDesc(d as CustomerCreditPayment[])), 300, true);
+      safeSub('quotations', (d) => setList(setQuotations, sortByCreatedDesc(filterBranch(d as Quotation[]))), 300, true, undefined, true);
       safeSub('giftCards', (d) => setList(setGiftCards, sortByCreatedDesc(d as GiftCard[])), 300, true);
       safeSub('promoCodes', (d) => setList(setPromoCodes, sortByCreatedDesc(d as PromoCode[])), 200, true);
     };
@@ -569,20 +631,27 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         })
       : null;
     let idleId: number | null = null;
+    let idleId2: number | null = null;
     let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let fallbackTimer2: ReturnType<typeof setTimeout> | null = null;
     if (win && typeof win.requestIdleCallback === 'function') {
       idleId = win.requestIdleCallback(attachBaseSecondary, { timeout: 600 });
+      idleId2 = win.requestIdleCallback(attachDeferredOperational, { timeout: 1800 });
     } else {
-      fallbackTimer = setTimeout(attachBaseSecondary, 200);
+      fallbackTimer = setTimeout(attachBaseSecondary, 280);
+      fallbackTimer2 = setTimeout(attachDeferredOperational, 1100);
     }
 
     return () => {
       disposed = true;
       clearTimeout(loadingFailsafeTimer);
       if (idleId !== null && win?.cancelIdleCallback) win.cancelIdleCallback(idleId);
+      if (idleId2 !== null && win?.cancelIdleCallback) win.cancelIdleCallback(idleId2);
       if (fallbackTimer) clearTimeout(fallbackTimer);
+      if (fallbackTimer2) clearTimeout(fallbackTimer2);
       for (const u of subs.values()) u();
       subs.clear();
+      receivedColsRef.current.clear();
       secondaryReadyRef.current = false;
     };
   }, [scopeKey, activeOrgId, branchIdsKey, isSuperAdmin]);
@@ -594,9 +663,19 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
     const subs = subsRef.current;
     const orgId = activeOrgId;
-    const allowedBranches = new Set(branchIdsKey ? branchIdsKey.split('|') : []);
+    const allowedBranchList = branchIdsKey ? branchIdsKey.split('|').filter(Boolean) : [];
+    const allowedBranches = new Set(allowedBranchList);
     const filterBranch = <T extends { branchId: string }>(rows: T[]) =>
       isSuperAdmin ? rows : rows.filter((r) => allowedBranches.has(r.branchId));
+
+    const getBranchConstraint = () => {
+      if (isSuperAdmin) return null;
+      if (allowedBranchList.length === 1) return where('branchId', '==', allowedBranchList[0]);
+      if (allowedBranchList.length >= 2 && allowedBranchList.length <= 30) {
+        return where('branchId', 'in', allowedBranchList);
+      }
+      return null;
+    };
 
     let disposed = false;
 
@@ -607,31 +686,50 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       transform: (docs: unknown[]) => T[],
       maxDocs = 300,
       useTransition = true,
-      orderByField?: string
+      orderByField?: string,
+      options?: { branchScoped?: boolean; preserveCacheOnPause?: boolean }
     ) => {
       if (!enabled) {
         const existing = subs.get(colName);
         if (existing) {
           existing();
           subs.delete(colName);
+          receivedColsRef.current.delete(colName);
         }
+        if (!options?.preserveCacheOnPause) {
+          setList(setter, []);
+        }
+        return;
+      }
+      if (options?.branchScoped && !isSuperAdmin && allowedBranchList.length === 0) {
         setList(setter, []);
         return;
       }
       if (disposed || subs.has(colName)) return;
 
+      const branchConstraint = options?.branchScoped ? getBranchConstraint() : null;
+      const orderFallbackKey = branchConstraint ? `${colName}__branch` : colName;
+
       const attach = (useOrder: boolean) => {
         if (disposed) return;
+        const baseConstraints = branchConstraint
+          ? [where('organizationId', '==', orgId), branchConstraint]
+          : [where('organizationId', '==', orgId)];
         const constraints =
           useOrder && orderByField
-            ? [where('organizationId', '==', orgId), orderBy(orderByField, 'desc'), limit(maxDocs)]
-            : [where('organizationId', '==', orgId), limit(maxDocs)];
+            ? [...baseConstraints, orderBy(orderByField, 'desc'), limit(maxDocs)]
+            : [...baseConstraints, limit(maxDocs)];
         const q = query(collection(db, colName), ...constraints);
         subs.set(
           colName,
           onSnapshot(
             q,
             (snap) => {
+              const hasReceived = receivedColsRef.current.has(colName);
+              if (hasReceived && snap.docChanges().length === 0) {
+                return;
+              }
+              receivedColsRef.current.add(colName);
               const docs = snap.empty ? [] : snap.docs.map((d) => d.data());
               const next = transform(docs);
               if (useTransition) {
@@ -644,7 +742,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             },
             (err) => {
               if (useOrder && orderByField && isMissingIndexError(err)) {
-                unorderedFallbackCols.add(colName);
+                saveUnorderedFallbackCol(orderFallbackKey);
+                receivedColsRef.current.delete(colName);
                 const prevUnsub = subs.get(colName);
                 if (prevUnsub) {
                   prevUnsub();
@@ -659,7 +758,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         );
       };
 
-      attach(Boolean(orderByField && !unorderedFallbackCols.has(colName)));
+      attach(Boolean(orderByField && !unorderedFallbackCols.has(orderFallbackKey)));
     };
 
     const runSync = () => {
@@ -667,30 +766,30 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       // Core permission-gated operational data (used in Header search / Dashboard / POS / Refunds)
       syncListener(canViewUsers, 'users', setUsers, (d) => d as UserProfile[], 300);
       syncListener(canViewSuppliers, 'suppliers', setSuppliers, (d) => d as Supplier[], 200);
-      syncListener(canViewPurchases, 'purchases', setPurchases, (d) => sortByCreatedDesc(filterBranch(d as Purchase[])), 300, true, 'createdAt');
-      syncListener(canViewExpenses, 'expenses', setExpenses, (d) => sortByCreatedDesc(filterBranch(d as Expense[])), 300, true, 'createdAt');
-      syncListener(restaurantModuleEnabled, 'printers', setPrinters, (d) => filterBranch(d as PrinterStation[]), 100, false);
-      syncListener(restaurantModuleEnabled, 'orderTickets', setOrderTickets, (d) => sortByCreatedDesc(filterBranch(d as OrderTicket[])), 200, false);
-      syncListener(restaurantModuleEnabled, 'printJobs', setPrintJobs, (d) => sortByCreatedDesc(filterBranch(d as PrintJob[])), 200, true);
+      syncListener(canViewPurchases, 'purchases', setPurchases, (d) => sortByCreatedDesc(filterBranch(d as Purchase[])), 300, true, 'createdAt', { branchScoped: true });
+      syncListener(canViewExpenses, 'expenses', setExpenses, (d) => sortByCreatedDesc(filterBranch(d as Expense[])), 300, true, 'createdAt', { branchScoped: true });
+      syncListener(restaurantModuleEnabled, 'printers', setPrinters, (d) => filterBranch(d as PrinterStation[]), 100, false, undefined, { branchScoped: true });
+      syncListener(restaurantModuleEnabled, 'orderTickets', setOrderTickets, (d) => sortByCreatedDesc(filterBranch(d as OrderTicket[])), 200, false, undefined, { branchScoped: true });
+      syncListener(restaurantModuleEnabled, 'printJobs', setPrintJobs, (d) => sortByCreatedDesc(filterBranch(d as PrintJob[])), 200, true, undefined, { branchScoped: true });
 
-      // Route-activated Back-Office groups (attached only when user visits matching routes; sticky per session)
-      syncListener(canViewUsers && activatedGroups.has('users_admin'), 'invitations', setInvitations, (d) => sortByCreatedDesc(d as Invitation[]), 200);
-      syncListener(canViewAudit && activatedGroups.has('audit'), 'auditLogs', setAuditLogs, (d) => sortByCreatedDesc(d as AuditLog[]), 400, true, 'createdAt');
-      syncListener(canViewAccounting && activatedGroups.has('accounting'), 'accountingAccounts', setAccountingAccounts, (d) => d as AccountingAccount[], 200);
-      syncListener(canViewAccounting && activatedGroups.has('accounting'), 'journalEntries', setJournalEntries, (d) => sortByCreatedDesc(d as JournalEntry[]), 400, true, 'createdAt');
-      syncListener(canViewAccounting && activatedGroups.has('accounting'), 'bankReconciliations', setBankReconciliations, (d) => sortByCreatedDesc(d as BankReconciliation[]), 200);
-      syncListener(canViewHr && activatedGroups.has('hr'), 'employees', setEmployees, (d) => d as Employee[], 300);
-      syncListener(canViewHr && activatedGroups.has('hr'), 'leaveRequests', setLeaveRequests, (d) => sortByCreatedDesc(d as LeaveRequest[]), 300);
-      syncListener((canViewHr || canViewReports) && activatedGroups.has('hr'), 'payrollRuns', setPayrollRuns, (d) => sortByCreatedDesc(d as PayrollRun[]), 200);
-      syncListener(canViewAssets && activatedGroups.has('assets'), 'fixedAssets', setFixedAssets, (d) => filterBranch(d as FixedAsset[]), 300);
-      syncListener(canViewStorefront && activatedGroups.has('storefront'), 'storefrontConfigs', setStorefrontConfigs, (d) => d as StorefrontConfig[], 10);
-      syncListener(canViewStorefront && activatedGroups.has('storefront'), 'storefrontOrders', setStorefrontOrders, (d) => sortByCreatedDesc(d as StorefrontOrder[]), 400, true, 'createdAt');
-      syncListener(canViewCrm && activatedGroups.has('crm'), 'crmLeads', setCrmLeads, (d) => sortByCreatedDesc(filterBranch(d as CrmLead[])), 300);
-      syncListener(canViewCrm && activatedGroups.has('crm'), 'crmQuotes', setCrmQuotes, (d) => sortByCreatedDesc(filterBranch(d as CrmQuote[])), 300);
-      syncListener((canViewManufacturing || canViewReports) && activatedGroups.has('manufacturing'), 'productionRuns', setProductionRuns, (d) => sortByCreatedDesc(filterBranch(d as ProductionRun[])), 300, true, 'createdAt');
-      syncListener(canViewReports && activatedGroups.has('custom_reports'), 'customReports', setCustomReports, (d) => sortByCreatedDesc(d as CustomReportTemplate[]), 100);
-      syncListener(canViewIntegrations && activatedGroups.has('integrations'), 'webhookEndpoints', setWebhookEndpoints, (d) => d as WebhookEndpoint[], 100);
-      syncListener(canViewIntegrations && activatedGroups.has('integrations'), 'webhookDeliveries', setWebhookDeliveries, (d) => sortByCreatedDesc(d as WebhookDelivery[]), 300, true, 'createdAt');
+      // Route-scoped Back-Office listeners: attach while on matching route, detach on leave (preserve cached state)
+      syncListener(canViewUsers && activeGroups.has('users_admin'), 'invitations', setInvitations, (d) => sortByCreatedDesc(d as Invitation[]), 200, true, undefined, { preserveCacheOnPause: canViewUsers });
+      syncListener(canViewAudit && activeGroups.has('audit'), 'auditLogs', setAuditLogs, (d) => sortByCreatedDesc(d as AuditLog[]), 400, true, 'createdAt', { preserveCacheOnPause: canViewAudit });
+      syncListener(canViewAccounting && activeGroups.has('accounting'), 'accountingAccounts', setAccountingAccounts, (d) => d as AccountingAccount[], 200, true, undefined, { preserveCacheOnPause: canViewAccounting });
+      syncListener(canViewAccounting && activeGroups.has('accounting'), 'journalEntries', setJournalEntries, (d) => sortByCreatedDesc(d as JournalEntry[]), 400, true, 'createdAt', { preserveCacheOnPause: canViewAccounting });
+      syncListener(canViewAccounting && activeGroups.has('accounting'), 'bankReconciliations', setBankReconciliations, (d) => sortByCreatedDesc(d as BankReconciliation[]), 200, true, undefined, { preserveCacheOnPause: canViewAccounting });
+      syncListener(canViewHr && activeGroups.has('hr'), 'employees', setEmployees, (d) => d as Employee[], 300, true, undefined, { preserveCacheOnPause: canViewHr });
+      syncListener(canViewHr && activeGroups.has('hr'), 'leaveRequests', setLeaveRequests, (d) => sortByCreatedDesc(d as LeaveRequest[]), 300, true, undefined, { preserveCacheOnPause: canViewHr });
+      syncListener((canViewHr || canViewReports) && activeGroups.has('hr'), 'payrollRuns', setPayrollRuns, (d) => sortByCreatedDesc(d as PayrollRun[]), 200, true, undefined, { preserveCacheOnPause: canViewHr || canViewReports });
+      syncListener(canViewAssets && activeGroups.has('assets'), 'fixedAssets', setFixedAssets, (d) => filterBranch(d as FixedAsset[]), 300, true, undefined, { branchScoped: true, preserveCacheOnPause: canViewAssets });
+      syncListener(canViewStorefront && activeGroups.has('storefront'), 'storefrontConfigs', setStorefrontConfigs, (d) => d as StorefrontConfig[], 10, true, undefined, { preserveCacheOnPause: canViewStorefront });
+      syncListener(canViewStorefront && activeGroups.has('storefront'), 'storefrontOrders', setStorefrontOrders, (d) => sortByCreatedDesc(d as StorefrontOrder[]), 400, true, 'createdAt', { preserveCacheOnPause: canViewStorefront });
+      syncListener(canViewCrm && activeGroups.has('crm'), 'crmLeads', setCrmLeads, (d) => sortByCreatedDesc(filterBranch(d as CrmLead[])), 300, true, undefined, { branchScoped: true, preserveCacheOnPause: canViewCrm });
+      syncListener(canViewCrm && activeGroups.has('crm'), 'crmQuotes', setCrmQuotes, (d) => sortByCreatedDesc(filterBranch(d as CrmQuote[])), 300, true, undefined, { preserveCacheOnPause: canViewCrm });
+      syncListener((canViewManufacturing || canViewReports) && activeGroups.has('manufacturing'), 'productionRuns', setProductionRuns, (d) => sortByCreatedDesc(filterBranch(d as ProductionRun[])), 300, true, 'createdAt', { branchScoped: true, preserveCacheOnPause: canViewManufacturing || canViewReports });
+      syncListener(canViewReports && activeGroups.has('custom_reports'), 'customReports', setCustomReports, (d) => sortByCreatedDesc(d as CustomReportTemplate[]), 100, true, undefined, { preserveCacheOnPause: canViewReports });
+      syncListener(canViewIntegrations && activeGroups.has('integrations'), 'webhookEndpoints', setWebhookEndpoints, (d) => d as WebhookEndpoint[], 100, true, undefined, { preserveCacheOnPause: canViewIntegrations });
+      syncListener(canViewIntegrations && activeGroups.has('integrations'), 'webhookDeliveries', setWebhookDeliveries, (d) => sortByCreatedDesc(d as WebhookDelivery[]), 300, true, 'createdAt', { preserveCacheOnPause: canViewIntegrations });
     };
 
     const timer = secondaryReadyRef.current ? null : setTimeout(runSync, 220);
@@ -721,7 +820,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     canViewReports,
     canViewIntegrations,
     restaurantModuleEnabled,
-    activatedGroups,
+    activeGroups,
   ]);
 
   const migratedOrgsRef = useRef<Set<string>>(new Set());
@@ -748,14 +847,18 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    migratedOrgsRef.current.add(activeOrgId);
-    void migrateOrganizationToMultiLocation({
-      organizationId: activeOrgId,
-      branches,
-    }).catch((err) => {
-      migratedOrgsRef.current.delete(activeOrgId);
-      console.warn('Multi-location migration deferred:', err);
-    });
+    const timer = setTimeout(() => {
+      if (migratedOrgsRef.current.has(activeOrgId)) return;
+      migratedOrgsRef.current.add(activeOrgId);
+      void migrateOrganizationToMultiLocation({
+        organizationId: activeOrgId,
+        branches,
+      }).catch((err) => {
+        migratedOrgsRef.current.delete(activeOrgId);
+        console.warn('Multi-location migration deferred:', err);
+      });
+    }, 3000);
+    return () => clearTimeout(timer);
   }, [
     authReady,
     activeAccountStatus,
@@ -765,7 +868,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     branches,
     inventoryLocations,
     inventoryLocationsLoaded,
-    products,
     loadingData,
   ]);
 
