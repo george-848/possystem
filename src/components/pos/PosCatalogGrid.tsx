@@ -192,7 +192,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
                 )}
               </div>
               <div className="pt-1.5 border-t border-[#E2E8F0]/80 dark:border-slate-800 flex items-center justify-between gap-1">
-                <span className="text-[13px] font-bold font-mono tabular-nums text-[#2563EB] dark:text-blue-400 truncate">
+                <span className="text-[13px] font-bold tabular-nums text-[#2563EB] dark:text-blue-400 truncate">
                   {formatMoney(price, sym)}
                   <span className="ml-0.5 text-[10px] font-sans text-[#64748B] dark:text-slate-400 font-normal">
                     /{defaultUnit.unitCode}
@@ -287,7 +287,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
             </div>
             <div className="flex items-center gap-4 shrink-0">
               <span
-                className={`text-[11px] font-mono tabular-nums ${
+                className={`text-[11px] tabular-nums ${
                   !avail.trackStock
                     ? 'text-indigo-600 dark:text-indigo-400 font-semibold'
                     : isLow || outOfStock
@@ -303,7 +303,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
                     ? `${avail.availableBaseQty} ${norm.baseUnit}`
                     : 'Unstocked'}
               </span>
-              <span className="text-[13px] font-bold font-mono tabular-nums text-[#2563EB] dark:text-blue-400 w-24 text-right">
+              <span className="text-[13px] font-bold tabular-nums text-[#2563EB] dark:text-blue-400 w-24 text-right">
                 {formatMoney(price, sym)}
                 {isWholesale && (
                   <span className="ml-1 text-[10px] text-[#0D9488] font-sans font-bold">W</span>

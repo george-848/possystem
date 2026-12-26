@@ -227,12 +227,12 @@ export function OrganizationSetupPage() {
                           </span>
                         )}
                       </div>
-                      <span className="text-xs font-mono tabular-nums font-semibold text-[#2563EB] dark:text-blue-300 shrink-0">
+                      <span className="text-xs tabular-nums font-semibold text-[#2563EB] dark:text-blue-300 shrink-0">
                         {formatMoney(plan.monthlyPriceMinor, 'GH₵')}/mo after trial
                       </span>
                     </div>
                     <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1">{plan.tagline}</p>
-                    <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-2 font-mono tabular-nums">
+                    <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-2 tabular-nums">
                       {formatPlanLimitsSummary(plan.limits)}
                     </p>
                     <div className="mt-2.5 pt-2 border-t border-[#E2E8F0] dark:border-slate-800 space-y-1">
@@ -372,7 +372,7 @@ export function OrganizationSetupPage() {
                 required
                 value={taxRatePct}
                 onChange={(e) => setTaxRatePct(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono tabular-nums bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm tabular-nums bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>

@@ -172,7 +172,7 @@ export const DashboardPerformanceCharts = memo(function DashboardPerformanceChar
               </>
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-4 font-mono tabular-nums text-[11.5px]">
+          <div className="flex flex-wrap items-center gap-4 tabular-nums text-[11.5px]">
             <span className="text-[#475569] dark:text-slate-400">
               Gross Profit:{' '}
               <strong className="text-[#16A34A] dark:text-emerald-400">
@@ -438,7 +438,7 @@ export const DashboardPerformanceCharts = memo(function DashboardPerformanceChar
                         />
                         {b.fullName} ({b.name}) · {b.salesCount} txns
                       </span>
-                      <span className="font-mono font-bold tabular-nums shrink-0 text-[#172033] dark:text-white">
+                      <span className="font-bold tabular-nums shrink-0 text-[#172033] dark:text-white">
                         {formatMoney(b.revenueMinor, sym)} ({sharePct}%)
                       </span>
                     </div>
@@ -469,7 +469,7 @@ export const DashboardPerformanceCharts = memo(function DashboardPerformanceChar
                       <span className="font-semibold text-[#172033] dark:text-slate-200 truncate">
                         {c.name} · {c.count} sales
                       </span>
-                      <span className="font-mono font-bold text-[#2563EB] dark:text-blue-400 tabular-nums shrink-0">
+                      <span className="font-bold text-[#2563EB] dark:text-blue-400 tabular-nums shrink-0">
                         {formatMoney(c.totalMinor, sym)}
                       </span>
                     </div>

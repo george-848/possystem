@@ -92,7 +92,7 @@ export function ShopOrderConfirmation({
               <span className="truncate">
                 {line.quantity} × {line.productName}
               </span>
-              <span className="font-mono tabular-nums shrink-0">
+              <span className="tabular-nums shrink-0">
                 {formatMoney(line.lineTotalMinor, currencySymbol)}
               </span>
             </li>

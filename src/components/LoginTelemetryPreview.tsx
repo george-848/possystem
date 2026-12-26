@@ -159,14 +159,14 @@ export function LoginTelemetryPreview() {
               {selected && (
                 <span className="text-slate-500">
                   ·{' '}
-                  <span className="text-sky-300 font-mono tabular-nums font-medium">
+                  <span className="text-sky-300 tabular-nums font-medium">
                     {selected.label}: GH₵ {selected.revenue.toLocaleString()}
                   </span>
                 </span>
               )}
             </div>
             <div className="flex items-center gap-2.5 flex-wrap">
-              <span className="text-[1.6rem] font-bold tracking-tight text-white tabular-nums font-mono leading-tight">
+              <span className="text-[1.6rem] font-bold tracking-tight text-white tabular-nums leading-tight">
                 {data.total}
               </span>
               <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/25 tabular-nums">
@@ -347,7 +347,7 @@ export function LoginTelemetryPreview() {
                 })}
               </svg>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center leading-none">
-                <span className="text-[11px] font-bold font-mono tabular-nums text-white">
+                <span className="text-[11px] font-bold tabular-nums text-white">
                   {activePayment ? `${activePayment.pct}%` : '100%'}
                 </span>
                 <span className="text-[9px] text-slate-400 mt-0.5">
@@ -374,7 +374,7 @@ export function LoginTelemetryPreview() {
                       {slice.label}
                     </span>
                   </span>
-                  <span className="font-mono tabular-nums text-[10px] text-slate-400">
+                  <span className="tabular-nums text-[10px] text-slate-400">
                     {slice.pct}%
                   </span>
                 </div>
@@ -391,7 +391,7 @@ export function LoginTelemetryPreview() {
               <div key={branch.name} className="space-y-1">
                 <div className="flex items-center justify-between gap-2 text-[10.5px]">
                   <span className="text-slate-300 truncate">{branch.name}</span>
-                  <span className="font-mono tabular-nums text-slate-200 font-medium shrink-0">
+                  <span className="tabular-nums text-slate-200 font-medium shrink-0">
                     GH₵ {branch.amount}
                   </span>
                 </div>

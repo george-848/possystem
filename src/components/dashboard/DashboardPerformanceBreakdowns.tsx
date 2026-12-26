@@ -146,7 +146,7 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
                         </p>
                       </div>
                     </div>
-                    <span className="font-mono tabular-nums text-xs font-bold text-[#172033] dark:text-white shrink-0">
+                    <span className="tabular-nums text-xs font-bold text-[#172033] dark:text-white shrink-0">
                       {formatMoney(prod.revenueMinor, sym)}
                     </span>
                   </div>
@@ -216,7 +216,7 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
               </PieChart>
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white">
+              <span className="text-sm font-bold tabular-nums text-[#172033] dark:text-white">
                 {totalSalesCount}
               </span>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
@@ -242,7 +242,7 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
                       {pm.label}
                       <span className="font-normal text-[#64748B]">({pm.count})</span>
                     </span>
-                    <span className="font-mono font-bold text-[#172033] dark:text-white tabular-nums">
+                    <span className="font-bold text-[#172033] dark:text-white tabular-nums">
                       {pm.pct}%
                     </span>
                   </div>
@@ -272,7 +272,7 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
           </span>
         }
         footer={
-          <div className="flex items-center justify-between font-mono tabular-nums">
+          <div className="flex items-center justify-between tabular-nums">
             <span className="text-[#475569] dark:text-slate-400">Peak Window</span>
             <span className="font-bold text-[#172033] dark:text-white">
               {peakHourEntry.txCount > 0

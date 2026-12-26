@@ -154,7 +154,7 @@ export default function CustomerDisplayPage() {
               {payload?.changeMinor !== undefined && payload.changeMinor > 0 && (
                 <div className="text-right">
                   <p className="text-xs text-emerald-300">Change Due</p>
-                  <p className="text-2xl font-bold font-mono tabular-nums text-white">
+                  <p className="text-2xl font-bold tabular-nums text-white">
                     {formatMoney(payload.changeMinor, sym)}
                   </p>
                 </div>
@@ -192,14 +192,14 @@ export default function CustomerDisplayPage() {
                       <p className="text-base font-semibold text-white truncate">
                         {item.productName}
                       </p>
-                      <p className="text-xs font-mono tabular-nums text-slate-400 mt-0.5">
+                      <p className="text-xs tabular-nums text-slate-400 mt-0.5">
                         {item.quantity} {item.unitCode || 'PCS'} × {formatMoney(item.unitPriceMinor, sym)}
                         {item.discountMinor > 0
                           ? ` · Disc -${formatMoney(item.discountMinor, sym)}`
                           : ''}
                       </p>
                     </div>
-                    <p className="text-lg font-bold font-mono tabular-nums text-white shrink-0">
+                    <p className="text-lg font-bold tabular-nums text-white shrink-0">
                       {formatMoney(item.lineTotalMinor, sym)}
                     </p>
                   </div>
@@ -226,14 +226,14 @@ export default function CustomerDisplayPage() {
             <div className="space-y-2.5 text-sm">
               <div className="flex justify-between gap-2 text-slate-300">
                 <span>Subtotal</span>
-                <span className="font-mono tabular-nums">
+                <span className="tabular-nums">
                   {formatMoney(payload?.subtotalMinor || 0, sym)}
                 </span>
               </div>
               {(payload?.discountMinor || 0) > 0 && (
                 <div className="flex justify-between gap-2 text-emerald-400">
                   <span>Discount</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="tabular-nums">
                     -{formatMoney(payload?.discountMinor || 0, sym)}
                   </span>
                 </div>
@@ -244,7 +244,7 @@ export default function CustomerDisplayPage() {
                     <Tag className="w-3.5 h-3.5" />
                     Promo {payload?.promoCode ? `(${payload.promoCode})` : ''}
                   </span>
-                  <span className="font-mono tabular-nums">
+                  <span className="tabular-nums">
                     -{formatMoney(payload?.promoDiscountMinor || 0, sym)}
                   </span>
                 </div>
@@ -252,14 +252,14 @@ export default function CustomerDisplayPage() {
               {(payload?.loyaltyDiscountMinor || 0) > 0 && (
                 <div className="flex justify-between gap-2 text-emerald-400">
                   <span>Loyalty Redeemed</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="tabular-nums">
                     -{formatMoney(payload?.loyaltyDiscountMinor || 0, sym)}
                   </span>
                 </div>
               )}
               <div className="flex justify-between gap-2 text-slate-300">
                 <span>Tax</span>
-                <span className="font-mono tabular-nums">
+                <span className="tabular-nums">
                   {formatMoney(payload?.taxMinor || 0, sym)}
                 </span>
               </div>
@@ -271,7 +271,7 @@ export default function CustomerDisplayPage() {
               <p className="text-xs uppercase tracking-wider text-slate-400 font-semibold">
                 {status === 'completed' ? 'Total Paid' : 'Total Due'}
               </p>
-              <p className="text-4xl font-extrabold font-mono tabular-nums text-white mt-1">
+              <p className="text-4xl font-extrabold tabular-nums text-white mt-1">
                 {formatMoney(payload?.totalMinor || 0, sym)}
               </p>
             </div>
@@ -280,13 +280,13 @@ export default function CustomerDisplayPage() {
               <div className="pt-3 border-t border-slate-800 space-y-1 text-sm">
                 <div className="flex justify-between text-slate-300">
                   <span>Amount Tendered</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="tabular-nums">
                     {formatMoney(payload.tenderedMinor, sym)}
                   </span>
                 </div>
                 <div className="flex justify-between text-emerald-400 font-bold">
                   <span>Change</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="tabular-nums">
                     {formatMoney(payload.changeMinor || 0, sym)}
                   </span>
                 </div>

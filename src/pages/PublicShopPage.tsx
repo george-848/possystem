@@ -642,7 +642,7 @@ export default function PublicShopPage() {
               <ShoppingCart className="w-4 h-4" />
               View Bag ({totalCartCount})
             </span>
-            <span className="font-mono tabular-nums">{formatMoney(totalMinor, sym)}</span>
+            <span className="tabular-nums">{formatMoney(totalMinor, sym)}</span>
           </button>
         </div>
       )}

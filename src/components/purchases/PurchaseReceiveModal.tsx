@@ -165,13 +165,13 @@ export const PurchaseReceiveModal = memo(function PurchaseReceiveModal({
                             </span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                        <td className="py-2.5 px-3 text-right tabular-nums text-slate-700 dark:text-slate-200">
                           {row.ordered}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                        <td className="py-2.5 px-3 text-right tabular-nums text-emerald-700 dark:text-emerald-400">
                           {row.alreadyReceived}
                         </td>
-                        <td className="py-2.5 px-3 text-right font-mono tabular-nums font-semibold text-amber-700 dark:text-amber-300">
+                        <td className="py-2.5 px-3 text-right tabular-nums font-semibold text-amber-700 dark:text-amber-300">
                           {row.remaining}
                         </td>
                         <td className="py-2.5 px-3 text-right">

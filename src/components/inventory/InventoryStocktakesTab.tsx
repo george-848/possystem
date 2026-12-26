@@ -93,7 +93,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
             <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
               In Progress
             </p>
-            <p className="text-lg font-bold text-[#2563EB] dark:text-blue-400 font-mono tabular-nums mt-0.5">
+            <p className="text-lg font-bold text-[#2563EB] dark:text-blue-400 tabular-nums mt-0.5">
               {stocktakeSummary.openCount}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -104,7 +104,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
             <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
               Pending Approval
             </p>
-            <p className="text-lg font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-0.5">
+            <p className="text-lg font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">
               {stocktakeSummary.pendingApprovalCount}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -115,7 +115,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
             <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
               Approved Counts
             </p>
-            <p className="text-lg font-bold text-[#059669] dark:text-emerald-400 font-mono tabular-nums mt-0.5">
+            <p className="text-lg font-bold text-[#059669] dark:text-emerald-400 tabular-nums mt-0.5">
               {stocktakeSummary.approvedCount}
             </p>
             <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -130,7 +130,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
               Approved Variance Value
             </p>
             <p
-              className={`text-lg font-bold font-mono tabular-nums mt-0.5 ${
+              className={`text-lg font-bold tabular-nums mt-0.5 ${
                 stocktakeSummary.netVarianceMinor >= 0
                   ? 'text-[#059669] dark:text-emerald-400'
                   : 'text-rose-700 dark:text-rose-400'
@@ -138,7 +138,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
             >
               {formatMoney(stocktakeSummary.netVarianceMinor, sym)}
             </p>
-            <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 truncate">
+            <p className="text-[11px] tabular-nums text-slate-500 dark:text-slate-400 truncate">
               Short: {formatMoney(stocktakeSummary.shortageMinor, sym)} · Surp: +
               {formatMoney(stocktakeSummary.surplusMinor, sym)}
             </p>
@@ -307,7 +307,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
                       <td className="px-4 py-2.5 text-slate-700 dark:text-slate-300 font-medium">
                         {locLabel}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-4 py-2.5 text-right tabular-nums">
                         <span className="font-semibold text-slate-900 dark:text-slate-100">
                           {stk.items.length}
                         </span>
@@ -316,11 +316,11 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
                           {varianceSkus > 0 ? ` · ${varianceSkus} var` : ''}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                      <td className="px-4 py-2.5 text-right tabular-nums">
                         {stk.totalExpectedQty} → <strong>{stk.totalCountedQty}</strong>
                       </td>
                       <td
-                        className={`px-4 py-2.5 text-right font-mono tabular-nums font-semibold ${
+                        className={`px-4 py-2.5 text-right tabular-nums font-semibold ${
                           stk.totalVarianceQty > 0
                             ? 'text-emerald-700 dark:text-emerald-400'
                             : stk.totalVarianceQty < 0
@@ -333,7 +333,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
                           : stk.totalVarianceQty}
                       </td>
                       <td
-                        className={`px-4 py-2.5 text-right font-mono tabular-nums font-semibold ${
+                        className={`px-4 py-2.5 text-right tabular-nums font-semibold ${
                           stk.varianceValueMinor > 0
                             ? 'text-emerald-700 dark:text-emerald-400'
                             : stk.varianceValueMinor < 0

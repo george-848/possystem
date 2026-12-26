@@ -142,7 +142,7 @@ export function HoldOrderModal({
           <span className="text-slate-700 dark:text-slate-300 font-medium">
             {itemCount} {itemCount === 1 ? 'item' : 'items'} in cart
           </span>
-          <span className="font-mono font-bold tabular-nums text-[#2563EB] dark:text-blue-400">
+          <span className="font-bold tabular-nums text-[#2563EB] dark:text-blue-400">
             {formatMoney(totalMinor, currencySymbol)}
           </span>
         </div>
@@ -318,7 +318,7 @@ export function HeldOrdersModal({
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">Est. Total</p>
-                  <p className="text-base font-bold font-mono tabular-nums text-[#16A34A] dark:text-emerald-400">
+                  <p className="text-base font-bold tabular-nums text-[#16A34A] dark:text-emerald-400">
                     {formatMoney(order.totalMinor, currencySymbol)}
                   </p>
                 </div>
@@ -333,7 +333,7 @@ export function HeldOrdersModal({
                       </span>{' '}
                       {item.productName}
                     </span>
-                    <span className="font-mono tabular-nums text-slate-800 dark:text-slate-100 shrink-0 font-semibold">
+                    <span className="tabular-nums text-slate-800 dark:text-slate-100 shrink-0 font-semibold">
                       {formatMoney(Math.round(item.unitPriceMinor * item.quantity), currencySymbol)}
                     </span>
                   </div>
@@ -486,7 +486,7 @@ export function RecentReceiptsModal({
                 </p>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                <span className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white">
+                <span className="text-sm font-bold tabular-nums text-[#172033] dark:text-white">
                   {formatMoney(s.totalMinor, currencySymbol)}
                 </span>
                 <button
@@ -571,7 +571,7 @@ export function ShiftDrawerModal({
                 <span className="text-[#1D4ED8] dark:text-blue-200 font-bold">
                   Expected Drawer Balance
                 </span>
-                <span className="text-lg font-extrabold font-mono tabular-nums text-[#1D4ED8] dark:text-blue-200">
+                <span className="text-lg font-extrabold tabular-nums text-[#1D4ED8] dark:text-blue-200">
                   {formatMoney(session.expectedClosingBalanceMinor, currencySymbol)}
                 </span>
               </div>
@@ -586,7 +586,7 @@ export function ShiftDrawerModal({
               </div>
               <div className="px-3.5 py-2.5 flex justify-between">
                 <span className="text-slate-600 dark:text-slate-300 font-medium">Opening Float</span>
-                <span className="font-mono tabular-nums text-[#172033] dark:text-white font-semibold">
+                <span className="tabular-nums text-[#172033] dark:text-white font-semibold">
                   {formatMoney(session.openingBalanceMinor, currencySymbol)}
                 </span>
               </div>
@@ -595,7 +595,7 @@ export function ShiftDrawerModal({
                 {blindCloseEnabled ? (
                   <span className="text-amber-700 dark:text-amber-300 font-semibold">Hidden (Blind)</span>
                 ) : (
-                  <span className="font-mono tabular-nums text-[#16A34A] dark:text-emerald-400 font-bold">
+                  <span className="tabular-nums text-[#16A34A] dark:text-emerald-400 font-bold">
                     +{formatMoney(session.cashSalesMinor, currencySymbol)}
                   </span>
                 )}
@@ -605,7 +605,7 @@ export function ShiftDrawerModal({
                 {blindCloseEnabled ? (
                   <span className="text-amber-700 dark:text-amber-300 font-semibold">Hidden (Blind)</span>
                 ) : (
-                  <span className="font-mono tabular-nums text-rose-700 dark:text-rose-400 font-semibold">
+                  <span className="tabular-nums text-rose-700 dark:text-rose-400 font-semibold">
                     -{formatMoney(session.cashRefundsMinor, currencySymbol)}
                   </span>
                 )}
@@ -615,7 +615,7 @@ export function ShiftDrawerModal({
                 {blindCloseEnabled ? (
                   <span className="text-amber-700 dark:text-amber-300 font-semibold">Hidden (Blind)</span>
                 ) : (
-                  <span className="font-mono tabular-nums text-slate-800 dark:text-slate-200 font-semibold">
+                  <span className="tabular-nums text-slate-800 dark:text-slate-200 font-semibold">
                     +{formatMoney(session.cashDepositsMinor, currencySymbol)} / -
                     {formatMoney(session.cashWithdrawalsMinor, currencySymbol)}
                   </span>

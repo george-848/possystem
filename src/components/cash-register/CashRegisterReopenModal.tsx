@@ -76,7 +76,7 @@ export const CashRegisterReopenModal = React.memo(function CashRegisterReopenMod
             &apos;s closed cash shift so missing sales, refunds, cash deposits/withdrawals, or
             opening float corrections can be recorded before closing again.
           </p>
-          <div className="p-3 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex justify-between font-mono tabular-nums text-[#172033] dark:text-slate-100">
+          <div className="p-3 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex justify-between tabular-nums text-[#172033] dark:text-slate-100">
             <span>Previous Expected:</span>
             <span className="font-semibold">
               {formatMoney(target.expectedClosingBalanceMinor, currencySymbol)}

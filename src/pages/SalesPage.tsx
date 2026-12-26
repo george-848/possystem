@@ -300,7 +300,7 @@ export function SalesPage() {
               showWhenOnline
             />
             <StatusBadge tone="blue">
-              <span className="font-mono tabular-nums">
+              <span className="tabular-nums">
                 {filteredSales.length} receipt{filteredSales.length === 1 ? '' : 's'}
               </span>
             </StatusBadge>
@@ -458,7 +458,7 @@ export function SalesPage() {
                 >
                   <span>{chip.label}</span>
                   <span
-                    className={`font-mono tabular-nums text-[10px] px-1 rounded ${
+                    className={`tabular-nums text-[10px] px-1 rounded ${
                       active
                         ? 'bg-white/20 text-white'
                         : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -551,7 +551,7 @@ export function SalesPage() {
                       {s.saleStatus.replace('_', ' ')}
                     </StatusBadge>
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs font-bold tabular-nums text-[#172033] dark:text-white">
+                  <td className="px-4 py-2.5 text-right text-xs font-bold tabular-nums text-[#172033] dark:text-white">
                     <div>{formatMoney(s.totalMinor, sym)}</div>
                     {(s.creditBalanceMinor || 0) > 0 && s.saleStatus !== 'cancelled' && s.saleStatus !== 'refunded' && (
                       <div className="text-[10px] font-medium text-amber-700 dark:text-amber-400">

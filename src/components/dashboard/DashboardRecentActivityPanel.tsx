@@ -116,7 +116,7 @@ export const DashboardRecentActivityPanel = memo(function DashboardRecentActivit
                     <td className="px-4 py-2.5 text-xs font-medium text-[#172033] dark:text-slate-200 truncate max-w-[120px]">
                       {s.cashierName || 'Staff'}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-xs font-bold text-[#172033] dark:text-white whitespace-nowrap">
+                    <td className="px-4 py-2.5 text-right tabular-nums text-xs font-bold text-[#172033] dark:text-white whitespace-nowrap">
                       {formatMoney(s.totalMinor, sym)}
                     </td>
                     <td className="px-4 py-2.5 text-xs capitalize text-[#475569] dark:text-slate-300 whitespace-nowrap">

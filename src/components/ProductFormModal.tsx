@@ -1747,7 +1747,7 @@ export function ProductFormModal({
                             <td className="px-3 py-2 font-medium text-[#172033] dark:text-white">
                               {item.productName}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums">
+                            <td className="px-3 py-2 text-right tabular-nums">
                               {item.quantity}
                             </td>
                             <td className="px-3 py-2 font-mono">{item.unitCode}</td>
@@ -1779,19 +1779,19 @@ export function ProductFormModal({
                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3.5 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] text-xs">
                       <div>
                         <p className="text-[11px] text-slate-500">Component Cost</p>
-                        <p className="font-mono font-bold text-[#172033] dark:text-white tabular-nums">
+                        <p className="font-bold text-[#172033] dark:text-white tabular-nums">
                           {formatMoney(previewBundleStats.totalComponentCostMinor, sym)}
                         </p>
                       </div>
                       <div>
                         <p className="text-[11px] text-slate-500">Standalone Value</p>
-                        <p className="font-mono font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
+                        <p className="font-semibold text-slate-700 dark:text-slate-300 tabular-nums">
                           {formatMoney(previewBundleStats.totalStandaloneSellingMinor, sym)}
                         </p>
                       </div>
                       <div>
                         <p className="text-[11px] text-slate-500">Bundle Margin</p>
-                        <p className="font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+                        <p className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
                           {formatMoney(previewBundleStats.marginMinor, sym)} ({previewBundleStats.marginPct.toFixed(1)}%)
                         </p>
                       </div>

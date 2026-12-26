@@ -84,7 +84,7 @@ export const DashboardFinancialCommandCard = memo(function DashboardFinancialCom
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-300 font-mono tabular-nums pt-1">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-slate-300 tabular-nums pt-1">
             <span>
               Today: <strong className="text-white">{formatMoney(todayRevMinor, sym)}</strong>
             </span>
@@ -112,10 +112,10 @@ export const DashboardFinancialCommandCard = memo(function DashboardFinancialCom
             <p className="text-xs font-semibold text-teal-200 uppercase tracking-wider">
               Gross Margin
             </p>
-            <p className="text-xs text-slate-300 font-mono tabular-nums truncate">
+            <p className="text-xs text-slate-300 tabular-nums truncate">
               Avg Ticket: <strong className="text-white">{formatMoney(aovMinor, sym)}</strong>
             </p>
-            <p className="text-xs text-slate-300 font-mono tabular-nums truncate">
+            <p className="text-xs text-slate-300 tabular-nums truncate">
               Refunds: <strong className="text-rose-300">{formatMoney(refundsMinor, sym)}</strong>
             </p>
           </div>
@@ -149,7 +149,7 @@ export const DashboardFinancialCommandCard = memo(function DashboardFinancialCom
                 Purchases
               </span>
               <span
-                className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+                className={`text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
                   pendingApprovals.purchases > 0 ? 'bg-sky-400/25 text-sky-100' : 'text-slate-200'
                 }`}
               >
@@ -165,7 +165,7 @@ export const DashboardFinancialCommandCard = memo(function DashboardFinancialCom
                 Transfers
               </span>
               <span
-                className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+                className={`text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
                   pendingApprovals.transfers > 0
                     ? 'bg-teal-400/25 text-teal-100'
                     : 'text-slate-200'
@@ -183,7 +183,7 @@ export const DashboardFinancialCommandCard = memo(function DashboardFinancialCom
                 Expenses
               </span>
               <span
-                className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+                className={`text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
                   pendingApprovals.expenses > 0 ? 'bg-rose-400/25 text-rose-100' : 'text-slate-200'
                 }`}
               >
@@ -199,7 +199,7 @@ export const DashboardFinancialCommandCard = memo(function DashboardFinancialCom
                 Refunds
               </span>
               <span
-                className={`font-mono text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
+                className={`text-xs font-bold tabular-nums px-1.5 py-0.5 rounded-md ${
                   pendingApprovals.refunds > 0 ? 'bg-amber-400/25 text-amber-100' : 'text-slate-200'
                 }`}
               >

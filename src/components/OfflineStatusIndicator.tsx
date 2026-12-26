@@ -48,7 +48,7 @@ export function OfflineConnectivityBadge({
         <WifiOff className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
         <span>Offline</span>
         <span className="h-3 w-px bg-amber-300 dark:bg-amber-700/80" aria-hidden="true" />
-        <span className="font-mono tabular-nums font-bold">Queue: {queuedCount}</span>
+        <span className="tabular-nums font-bold">Queue: {queuedCount}</span>
         {queuedCount > 0 && (
           <button
             type="button"
@@ -97,7 +97,7 @@ export function OfflineConnectivityBadge({
           }`}
           aria-hidden="true"
         />
-        <span className="font-mono tabular-nums font-bold">Pending: {queuedCount}</span>
+        <span className="tabular-nums font-bold">Pending: {queuedCount}</span>
         {onSyncNow && !syncing && (
           <button
             type="button"
@@ -130,7 +130,7 @@ export function OfflineConnectivityBadge({
       <span className="text-emerald-300 dark:text-emerald-700" aria-hidden="true">
         ·
       </span>
-      <span className="font-mono tabular-nums">Queue: 0</span>
+      <span className="tabular-nums">Queue: 0</span>
     </div>
   );
 }

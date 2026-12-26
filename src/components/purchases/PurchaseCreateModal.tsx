@@ -550,12 +550,12 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
         </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 mb-5">
-          <div className="flex flex-wrap gap-4 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+          <div className="flex flex-wrap gap-4 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
             <span>Subtotal: {formatMoney(draftSummary.subtotal, currency)}</span>
             <span>Discount: -{formatMoney(draftSummary.discount, currency)}</span>
             <span>Tax: {formatMoney(draftSummary.tax, currency)}</span>
           </div>
-          <div className="text-sm font-bold text-[#172033] dark:text-white font-mono tabular-nums">
+          <div className="text-sm font-bold text-[#172033] dark:text-white tabular-nums">
             Total: {formatMoney(draftSummary.total, currency)}
           </div>
         </div>

@@ -181,7 +181,7 @@ export function FullCountPickerModal({
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-mono tabular-nums text-slate-600 dark:text-slate-300">
+            <span className="tabular-nums text-slate-600 dark:text-slate-300">
               Selected: <strong>{fullCountSelectedIds.size}</strong> of {trackedCount} tracked
               SKU(s)
             </span>
@@ -271,7 +271,7 @@ export function FullCountPickerModal({
                 </div>
                 <div className="text-right shrink-0">
                   {!stocktakeBlindMode && (
-                    <p className="text-xs font-mono font-semibold tabular-nums text-[#172033] dark:text-slate-200">
+                    <p className="text-xs font-semibold tabular-nums text-[#172033] dark:text-slate-200">
                       {stocktakeLocationId
                         ? getScopedLocationQty(row.product.productId, stocktakeLocationId)
                         : row.qty}{' '}

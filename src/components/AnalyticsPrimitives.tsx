@@ -244,7 +244,7 @@ export function RadialArcGauge({
       </svg>
       <div className="absolute inset-0 flex items-center justify-center">
         <span
-          className={`${size < 96 ? 'text-sm' : 'text-lg'} font-bold font-mono tabular-nums ${
+          className={`${size < 96 ? 'text-sm' : 'text-lg'} font-bold tabular-nums ${
             onDark ? 'text-white' : 'text-[#172033] dark:text-white'
           }`}
         >
@@ -310,7 +310,7 @@ export function CorporateChartTooltip({
                 />
                 <span className="truncate font-medium">{entry.name || keyStr}</span>
               </span>
-              <span className="font-mono tabular-nums font-bold text-[#172033] dark:text-white shrink-0">
+              <span className="tabular-nums font-bold text-[#172033] dark:text-white shrink-0">
                 {formatted}
               </span>
             </div>

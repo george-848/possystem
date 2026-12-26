@@ -123,12 +123,12 @@ export function PosPaymentModal({
             <span className="text-xs font-medium text-[#64748B] dark:text-slate-300">
               Payable Amount Due
             </span>
-            <span className="text-xl font-bold font-mono tabular-nums text-[#172033] dark:text-white">
+            <span className="text-xl font-bold tabular-nums text-[#172033] dark:text-white">
               {formatMoney(netPayableDueMinor, sym)}
             </span>
           </div>
           {(loyaltyDiscountMinor > 0 || appliedStoreCreditMinor > 0) && (
-            <p className="text-[11px] font-mono tabular-nums text-[#64748B] dark:text-slate-400">
+            <p className="text-[11px] tabular-nums text-[#64748B] dark:text-slate-400">
               Order Total {formatMoney(orderTotalMinor, sym)}
               {loyaltyDiscountMinor > 0
                 ? ` · Loyalty -${formatMoney(loyaltyDiscountMinor, sym)}`
@@ -151,7 +151,7 @@ export function PosPaymentModal({
                   key={amtMinor}
                   type="button"
                   onClick={() => onApplyQuickTender(amtMinor)}
-                  className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-[#2563EB] text-xs font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap transition-colors"
+                  className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-[#2563EB] text-xs tabular-nums font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap transition-colors"
                 >
                   {idx === 0
                     ? `Exact (${formatMoney(amtMinor, sym)})`
@@ -298,7 +298,7 @@ export function PosPaymentModal({
               />
             </label>
             {allowCreditSale && (
-              <div className="text-[11px] font-mono tabular-nums text-[#64748B] dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] tabular-nums text-[#64748B] dark:text-slate-300 flex flex-wrap items-center justify-between gap-2">
                 <span>
                   New Credit: <strong>{formatMoney(creditShortfallMinor, sym)}</strong>
                 </span>
@@ -371,14 +371,14 @@ export function PosPaymentModal({
               <span>
                 {allowCreditSale ? 'Credit Balance to Record:' : 'Remaining Balance Due:'}
               </span>
-              <span className="font-mono font-bold tabular-nums">
+              <span className="font-bold tabular-nums">
                 {formatMoney(remainingDueMinor, sym)}
               </span>
             </div>
           )}
           <div className="flex items-center justify-between">
             <span className="text-[#64748B] dark:text-slate-400">Change Due to Customer:</span>
-            <span className="font-mono font-bold text-[#172033] dark:text-slate-100 tabular-nums">
+            <span className="font-bold text-[#172033] dark:text-slate-100 tabular-nums">
               {formatMoney(Math.max(0, totalTenderedMinor - netPayableDueMinor), sym)}
             </span>
           </div>

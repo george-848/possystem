@@ -352,10 +352,10 @@ export default function HrPayrollPage() {
                     <td className="px-4 py-2.5 font-mono text-[11px] text-slate-600 dark:text-slate-400">
                       {emp.ssnitNumber || 'No SSNIT'} · {emp.tinNumber || 'No TIN'}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#172033] dark:text-white">
+                    <td className="px-4 py-2.5 text-right tabular-nums text-[#172033] dark:text-white">
                       {formatMoney(emp.basicSalaryMinor, sym)}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-700 dark:text-slate-300">
                       {formatMoney(emp.allowancesMinor, sym)}
                     </td>
                     <td className="px-4 py-2.5 capitalize font-semibold">
@@ -433,7 +433,7 @@ export default function HrPayrollPage() {
                     <td className="px-4 py-2.5 font-mono text-slate-600 dark:text-slate-400">
                       {lv.startDate} → {lv.endDate}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#172033] dark:text-white">{lv.daysCount}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-[#172033] dark:text-white">{lv.daysCount}</td>
                     <td className="px-4 py-2.5 capitalize font-semibold">
                       <span
                         className={
@@ -540,7 +540,7 @@ export default function HrPayrollPage() {
                       Payroll Run {run.periodLabel}{' '}
                       <span className="text-xs font-normal text-slate-600 dark:text-slate-400">· Pay Date {run.payDate}</span>
                     </p>
-                    <p className="text-xs text-slate-600 dark:text-slate-400 font-mono tabular-nums mt-0.5">
+                    <p className="text-xs text-slate-600 dark:text-slate-400 tabular-nums mt-0.5">
                       {run.employeeCount} staff · Gross {formatMoney(run.totalGrossMinor, sym)} · PAYE{' '}
                       {formatMoney(run.totalPayeMinor, sym)} · Net{' '}
                       <strong className="text-emerald-700 dark:text-emerald-400">
@@ -620,19 +620,19 @@ export default function HrPayrollPage() {
                               {line.employeeName}{' '}
                               <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{line.staffCode}</span>
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums text-[#172033] dark:text-white">
+                            <td className="px-3 py-2 text-right tabular-nums text-[#172033] dark:text-white">
                               {formatMoney(line.grossPayMinor, sym)}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                            <td className="px-3 py-2 text-right tabular-nums text-slate-700 dark:text-slate-300">
                               {formatMoney(line.ssnitEmployeeMinor, sym)}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                            <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-slate-400">
                               {formatMoney(line.ssnitEmployerMinor, sym)}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums text-rose-700 dark:text-rose-400">
+                            <td className="px-3 py-2 text-right tabular-nums text-rose-700 dark:text-rose-400">
                               {formatMoney(line.payeTaxMinor, sym)}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
+                            <td className="px-3 py-2 text-right tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
                               {formatMoney(line.netPayMinor, sym)}
                             </td>
                             <td className="px-4 py-2 text-right">

@@ -329,7 +329,7 @@ export const SidebarNav = React.memo(function SidebarNav({
                       {sectionName}
                     </span>
                     {!isGroupOpen && (
-                      <span className="text-[10px] font-mono tabular-nums text-slate-500">
+                      <span className="text-[10px] tabular-nums text-slate-500">
                         {items.length}
                       </span>
                     )}

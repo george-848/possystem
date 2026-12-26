@@ -406,7 +406,7 @@ export function TablePagination({
           <ChevronLeft className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 group-hover:-translate-x-0.5 transition-transform" />
           Prev
         </button>
-        <span className="px-2 font-mono tabular-nums text-[11px] font-semibold text-[#172033] dark:text-slate-200">
+        <span className="px-2 tabular-nums text-[11px] font-semibold text-[#172033] dark:text-slate-200">
           {safePage} / {totalPages}
         </span>
         <button

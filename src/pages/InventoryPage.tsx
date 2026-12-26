@@ -1703,7 +1703,7 @@ export function InventoryPage() {
               </select>
             </div>
           )}
-          <span className="text-xs font-mono tabular-nums text-[#64748B] dark:text-slate-400 px-1.5">
+          <span className="text-xs tabular-nums text-[#64748B] dark:text-slate-400 px-1.5">
             {tab === 'stock'
               ? `${currentBranchStock.length} / ${allBranchStockRows.length} SKUs`
               : tab === 'consumables'
@@ -1952,7 +1952,7 @@ export function InventoryPage() {
                           )}
                         </td>
                         <td
-                          className={`px-4 py-2.5 text-right font-mono text-xs font-bold tabular-nums ${
+                          className={`px-4 py-2.5 text-right text-xs font-bold tabular-nums ${
                             !row.norm.trackInventory
                               ? 'text-indigo-600 dark:text-indigo-400'
                               : row.isOut
@@ -1964,7 +1964,7 @@ export function InventoryPage() {
                         >
                           {row.norm.trackInventory ? `${row.qty} ${row.norm.baseUnit}` : 'Untracked'}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-mono text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                        <td className="px-4 py-2.5 text-right text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                           {row.norm.trackInventory ? row.reorder : '—'}
                         </td>
                         <td className="px-4 py-2.5 text-xs">
@@ -1983,7 +1983,7 @@ export function InventoryPage() {
                             <StatusBadge tone="success">In Stock</StatusBadge>
                           )}
                         </td>
-                        <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-900 dark:text-slate-100">
+                        <td className="px-4 py-2.5 text-right text-xs tabular-nums text-slate-900 dark:text-slate-100">
                           {formatMoney(row.valuationMinor, sym)}
                         </td>
                         <td className="px-4 py-2.5 text-right">

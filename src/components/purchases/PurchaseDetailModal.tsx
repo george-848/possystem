@@ -94,7 +94,7 @@ export const PurchaseDetailModal = memo(function PurchaseDetailModal({
                 return (
                   <tr key={it.itemId}>
                     <td className="py-2 font-medium text-[#172033] dark:text-white">{it.productName}</td>
-                    <td className="py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                    <td className="py-2 text-right tabular-nums text-slate-700 dark:text-slate-200">
                       {it.quantity} {it.unitCode || ''}
                       {factor !== 1 && (
                         <span className="block text-[10px] text-slate-500 dark:text-slate-400">
@@ -102,13 +102,13 @@ export const PurchaseDetailModal = memo(function PurchaseDetailModal({
                         </span>
                       )}
                     </td>
-                    <td className="py-2 text-right font-mono tabular-nums text-xs text-slate-700 dark:text-slate-200">
+                    <td className="py-2 text-right tabular-nums text-xs text-slate-700 dark:text-slate-200">
                       {recQty} / {it.quantity} {it.unitCode || ''}
                     </td>
-                    <td className="py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                    <td className="py-2 text-right tabular-nums text-slate-700 dark:text-slate-200">
                       {formatMoney(it.unitCostMinor, currency)}
                     </td>
-                    <td className="py-2 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
+                    <td className="py-2 text-right tabular-nums font-semibold text-[#172033] dark:text-white">
                       {formatMoney(it.lineTotalMinor, currency)}
                     </td>
                     {(detailPo.status === 'received' || detailPo.status === 'partially_received') &&
@@ -140,7 +140,7 @@ export const PurchaseDetailModal = memo(function PurchaseDetailModal({
           <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-300">
             <span>
               Paid:{' '}
-              <strong className="font-mono tabular-nums text-[#172033] dark:text-white">
+              <strong className="tabular-nums text-[#172033] dark:text-white">
                 {formatMoney(detailPo.paidMinor, currency)}
               </strong>
             </span>
@@ -151,7 +151,7 @@ export const PurchaseDetailModal = memo(function PurchaseDetailModal({
               </span>
             )}
           </div>
-          <span className="font-bold text-[#172033] dark:text-white font-mono tabular-nums">
+          <span className="font-bold text-[#172033] dark:text-white tabular-nums">
             Total: {formatMoney(detailPo.totalMinor, currency)}
           </span>
         </div>

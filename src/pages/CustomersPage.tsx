@@ -766,7 +766,7 @@ export default function CustomersPage() {
               <Clock className="w-4 h-4 text-[#F59E0B]" />
               <span>Accounts Receivable Aging</span>
             </div>
-            <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+            <span className="text-[11px] tabular-nums text-slate-600 dark:text-slate-300">
               {arAging.rows.length} customer account(s) with open balance · Oldest: {arAging.totals.oldestDays}d
             </span>
           </div>
@@ -777,7 +777,7 @@ export default function CustomersPage() {
               className="text-left rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-[#2563EB] px-3 py-2 transition-colors cursor-pointer"
             >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">0–30 Days</p>
-              <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+              <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
                 {formatMoney(arAging.totals.current0To30Minor, currency)}
               </p>
             </button>
@@ -787,7 +787,7 @@ export default function CustomersPage() {
               className="text-left rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-amber-400 px-3 py-2 transition-colors cursor-pointer"
             >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">31–60 Days</p>
-              <p className="text-sm font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
+              <p className="text-sm font-bold tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
                 {formatMoney(arAging.totals.days31To60Minor, currency)}
               </p>
             </button>
@@ -797,7 +797,7 @@ export default function CustomersPage() {
               className="text-left rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-orange-400 px-3 py-2 transition-colors cursor-pointer"
             >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">61–90 Days</p>
-              <p className="text-sm font-bold font-mono tabular-nums text-orange-700 dark:text-orange-400 mt-0.5">
+              <p className="text-sm font-bold tabular-nums text-orange-700 dark:text-orange-400 mt-0.5">
                 {formatMoney(arAging.totals.days61To90Minor, currency)}
               </p>
             </button>
@@ -807,7 +807,7 @@ export default function CustomersPage() {
               className="text-left rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30 hover:border-rose-400 px-3 py-2 transition-colors cursor-pointer"
             >
               <p className="text-[11px] font-medium text-rose-800 dark:text-rose-200">90+ Days</p>
-              <p className="text-sm font-bold font-mono tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
+              <p className="text-sm font-bold tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
                 {formatMoney(arAging.totals.days90PlusMinor, currency)}
               </p>
             </button>
@@ -866,7 +866,7 @@ export default function CustomersPage() {
                 }`}
               >
                 {chip.label}
-                <span className={`ml-1.5 font-mono tabular-nums ${active ? 'text-blue-100' : 'text-slate-400'}`}>
+                <span className={`ml-1.5 tabular-nums ${active ? 'text-blue-100' : 'text-slate-400'}`}>
                   {chip.count}
                 </span>
               </button>
@@ -938,7 +938,7 @@ export default function CustomersPage() {
                       <div className="grid grid-cols-3 gap-2 text-[11px] pt-1">
                         <div>
                           <span className="text-slate-500 dark:text-slate-400 block">Balance Owed</span>
-                          <span className={`font-mono font-bold tabular-nums ${owed > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-[#172033] dark:text-slate-200'}`}>
+                          <span className={`font-bold tabular-nums ${owed > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-[#172033] dark:text-slate-200'}`}>
                             {owed > 0 ? formatMoney(owed, currency) : '—'}
                           </span>
                           {oldest > 0 && (
@@ -949,7 +949,7 @@ export default function CustomersPage() {
                         </div>
                         <div>
                           <span className="text-slate-500 dark:text-slate-400 block">Pts / Wallet</span>
-                          <span className="font-mono font-semibold tabular-nums text-[#172033] dark:text-slate-200">
+                          <span className="font-semibold tabular-nums text-[#172033] dark:text-slate-200">
                             {c.loyaltyPoints || 0} pts
                           </span>
                           {storeCredit > 0 && (
@@ -960,7 +960,7 @@ export default function CustomersPage() {
                         </div>
                         <div className="text-right">
                           <span className="text-slate-500 dark:text-slate-400 block">Lifetime</span>
-                          <span className="font-mono font-semibold tabular-nums text-[#172033] dark:text-white">
+                          <span className="font-semibold tabular-nums text-[#172033] dark:text-white">
                             {formatMoney(c.totalPurchasesMinor, currency)}
                           </span>
                           <span className="block text-[10px] text-slate-500 dark:text-slate-400">
@@ -1043,7 +1043,7 @@ export default function CustomersPage() {
                             )}
                             {!c.phone && !c.email && <span>—</span>}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono text-xs tabular-nums">
+                          <td className="py-2.5 px-4 text-right text-xs tabular-nums">
                             <p className="text-[#172033] dark:text-slate-200">{points} pts</p>
                             {storeCredit > 0 && (
                               <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
@@ -1051,7 +1051,7 @@ export default function CustomersPage() {
                               </p>
                             )}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono text-xs tabular-nums">
+                          <td className="py-2.5 px-4 text-right text-xs tabular-nums">
                             {owed > 0 ? (
                               <div className="space-y-0.5">
                                 <span className="font-semibold text-rose-700 dark:text-rose-400">
@@ -1067,7 +1067,7 @@ export default function CustomersPage() {
                               <span className="text-slate-500 dark:text-slate-400">—</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-4 text-right font-mono text-xs tabular-nums font-semibold text-[#172033] dark:text-white">
+                          <td className="py-2.5 px-4 text-right text-xs tabular-nums font-semibold text-[#172033] dark:text-white">
                             <p>{formatMoney(c.totalPurchasesMinor, currency)}</p>
                             <p className="text-[11px] font-normal text-slate-600 dark:text-slate-300">
                               {c.transactionCount} orders
@@ -1139,13 +1139,13 @@ export default function CustomersPage() {
               <div className="grid grid-cols-2 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] divide-x divide-y divide-[#E2E8F0] dark:divide-slate-800 overflow-hidden">
                 <div className="p-3">
                   <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Loyalty Points</p>
-                  <p className="text-sm font-bold text-[#2563EB] dark:text-blue-400 font-mono tabular-nums mt-0.5">
+                  <p className="text-sm font-bold text-[#2563EB] dark:text-blue-400 tabular-nums mt-0.5">
                     {selectedCustomer.loyaltyPoints || 0} pts
                   </p>
                 </div>
                 <div className="p-3">
                   <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Store Credit Wallet</p>
-                  <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-0.5">
+                  <p className="text-sm font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">
                     {formatMoney(selectedCustomer.storeCreditMinor || 0, currency)}
                   </p>
                 </div>
@@ -1154,7 +1154,7 @@ export default function CustomersPage() {
                     Credit Balance Owed
                   </p>
                   <p
-                    className={`text-sm font-bold font-mono tabular-nums mt-0.5 ${
+                    className={`text-sm font-bold tabular-nums mt-0.5 ${
                       (selectedCustomer.creditBalanceMinor || 0) > 0
                         ? 'text-rose-700 dark:text-rose-400'
                         : 'text-[#172033] dark:text-white'
@@ -1162,16 +1162,16 @@ export default function CustomersPage() {
                   >
                     {formatMoney(selectedCustomer.creditBalanceMinor || 0, currency)}
                   </p>
-                  <p className="text-[10px] text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                  <p className="text-[10px] text-slate-600 dark:text-slate-300 tabular-nums">
                     Limit: {formatMoney(selectedCustomer.creditLimitMinor || 0, currency)}
                   </p>
                 </div>
                 <div className="p-3">
                   <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Lifetime Spend</p>
-                  <p className="text-sm font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-0.5">
+                  <p className="text-sm font-bold text-[#172033] dark:text-white tabular-nums mt-0.5">
                     {formatMoney(selectedCustomer.totalPurchasesMinor, currency)}
                   </p>
-                  <p className="text-[10px] text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                  <p className="text-[10px] text-slate-600 dark:text-slate-300 tabular-nums">
                     {selectedCustomer.transactionCount} orders
                   </p>
                 </div>
@@ -1283,7 +1283,7 @@ export default function CustomersPage() {
                           </p>
                         </div>
                         <div className="text-right shrink-0">
-                          <p className="text-xs font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
+                          <p className="text-xs tabular-nums font-semibold text-[#172033] dark:text-white">
                             {formatMoney(sale.totalMinor, currency)}
                           </p>
                           <p className="text-[11px] text-slate-600 dark:text-slate-300 capitalize">
@@ -1319,7 +1319,7 @@ export default function CustomersPage() {
                             {formatDateTime(p.createdAt)}
                           </p>
                         </div>
-                        <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums shrink-0">
                           +{formatMoney(p.amountMinor, currency)}
                         </span>
                       </div>
@@ -1489,7 +1489,7 @@ export default function CustomersPage() {
 
             <div className="p-3 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-xs">
               <span className="text-slate-600 dark:text-slate-300">Current Balance Owed</span>
-              <span className="font-mono font-bold text-rose-700 dark:text-rose-400 tabular-nums">
+              <span className="font-bold text-rose-700 dark:text-rose-400 tabular-nums">
                 {formatMoney(selectedCustomer.creditBalanceMinor || 0, currency)}
               </span>
             </div>

@@ -56,7 +56,7 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
                         {cat.units} units
                       </span>
                     </span>
-                    <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                       {formatMoney(cat.revenueMinor, currency)} ({cat.sharePct}%)
                     </span>
                   </div>
@@ -106,7 +106,7 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
                       {item.sku} · {item.branchLabel} · {item.quantityAvailable} on hand
                     </p>
                   </div>
-                  <div className="text-right font-mono tabular-nums shrink-0">
+                  <div className="text-right tabular-nums shrink-0">
                     <p className="font-semibold text-[#172033] dark:text-slate-100">
                       {formatMoney(item.tiedCapitalMinor, currency)}
                     </p>
@@ -160,16 +160,16 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
                     <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
                       {p.categoryName}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                       {p.unitsSold}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                    <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
                       {formatMoney(p.estRevenueMinor, currency)}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                    <td className="py-2.5 px-4 text-right tabular-nums text-slate-600 dark:text-slate-300">
                       {formatMoney(p.estCogsMinor, currency)}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                    <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
                       {formatMoney(p.estProfitMinor, currency)} ({marginPct}%)
                     </td>
                   </tr>

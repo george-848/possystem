@@ -556,7 +556,7 @@ export function RefundsPage() {
                 >
                   <span>{chip.label}</span>
                   <span
-                    className={`font-mono tabular-nums text-[10px] px-1 rounded ${
+                    className={`tabular-nums text-[10px] px-1 rounded ${
                       active
                         ? 'bg-white/20 text-white'
                         : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -621,7 +621,7 @@ export function RefundsPage() {
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="font-mono text-xs font-bold tabular-nums text-[#172033] dark:text-white">
+                      <p className="text-xs font-bold tabular-nums text-[#172033] dark:text-white">
                         {formatMoney(r.refundTotalMinor, sym)}
                       </p>
                       <StatusBadge tone={statusTone(r.status)}>{r.status}</StatusBadge>
@@ -723,14 +723,14 @@ export function RefundsPage() {
                           {r.refundMethod.replace('_', ' ')}
                         </td>
                       )}
-                      <td className="px-4 py-2.5 text-right font-mono text-xs font-semibold tabular-nums text-[#172033] dark:text-white">
+                      <td className="px-4 py-2.5 text-right text-xs font-semibold tabular-nums text-[#172033] dark:text-white">
                         {formatMoney(r.refundTotalMinor, sym)}
                       </td>
                       <td className="px-4 py-2.5 text-xs capitalize">
                         <StatusBadge tone={statusTone(r.status)}>{r.status}</StatusBadge>
                       </td>
                       {!selectedRefund && (
-                        <td className="px-4 py-2.5 font-mono tabular-nums text-xs text-slate-600 dark:text-slate-300">
+                        <td className="px-4 py-2.5 tabular-nums text-xs text-slate-600 dark:text-slate-300">
                           {formatDateTime(r.createdAt)}
                         </td>
                       )}
@@ -847,7 +847,7 @@ export function RefundsPage() {
                 <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                   Refund Total
                 </p>
-                <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
                   {formatMoney(selectedRefund.refundTotalMinor, sym)}
                 </p>
               </div>
@@ -898,7 +898,7 @@ export function RefundsPage() {
                           </span>
                         </p>
                       </div>
-                      <span className="font-mono font-bold tabular-nums text-[#172033] dark:text-white shrink-0">
+                      <span className="font-bold tabular-nums text-[#172033] dark:text-white shrink-0">
                         {formatMoney(ri.refundAmountMinor, sym)}
                       </span>
                     </div>
@@ -1017,7 +1017,7 @@ export function RefundsPage() {
                       {foundSale.transactionNumber}
                     </strong>
                   </span>
-                  <span className="font-mono tabular-nums font-bold text-[#172033] dark:text-white">
+                  <span className="tabular-nums font-bold text-[#172033] dark:text-white">
                     Total: {formatMoney(foundSale.totalMinor, sym)}
                   </span>
                 </div>
@@ -1034,7 +1034,7 @@ export function RefundsPage() {
                           <p className="font-semibold text-[#172033] dark:text-white">
                             {it.productName}
                           </p>
-                          <p className="text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                          <p className="text-slate-600 dark:text-slate-300 tabular-nums">
                             Purchased: {it.quantity} · Returnable: {remaining}
                           </p>
                         </div>

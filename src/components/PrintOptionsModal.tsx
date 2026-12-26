@@ -334,7 +334,7 @@ function TabularDocumentSheet({
               className="border border-slate-200 bg-slate-50/70 rounded-lg px-3 py-2"
             >
               <p className="text-[10px] text-slate-500 truncate">{item.label}</p>
-              <p className="text-xs font-bold font-mono tabular-nums text-slate-950 mt-0.5">
+              <p className="text-xs font-bold tabular-nums text-slate-950 mt-0.5">
                 {item.value}
               </p>
             </div>
@@ -493,7 +493,7 @@ function ProductionOrderSheet({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <div className="border border-slate-200 rounded-lg px-3 py-2">
           <p className="text-[10px] text-slate-500">Planned Output</p>
-          <p className="text-xs font-bold font-mono tabular-nums text-slate-950 mt-0.5">
+          <p className="text-xs font-bold tabular-nums text-slate-950 mt-0.5">
             {data.plannedQuantity} {data.unitCode}
           </p>
           <p className="text-[10px] text-slate-500 font-mono">
@@ -502,7 +502,7 @@ function ProductionOrderSheet({
         </div>
         <div className="border border-slate-200 rounded-lg px-3 py-2">
           <p className="text-[10px] text-slate-500">Produced / Wastage</p>
-          <p className="text-xs font-bold font-mono tabular-nums text-slate-950 mt-0.5">
+          <p className="text-xs font-bold tabular-nums text-slate-950 mt-0.5">
             {data.producedQuantity} / {data.wastageQuantity} {data.unitCode}
           </p>
           <p className="text-[10px] text-slate-500">
@@ -520,7 +520,7 @@ function ProductionOrderSheet({
         </div>
         <div className="border border-slate-200 rounded-lg px-3 py-2">
           <p className="text-[10px] text-slate-500">Estimated / Actual Cost</p>
-          <p className="text-xs font-bold font-mono tabular-nums text-slate-950 mt-0.5">
+          <p className="text-xs font-bold tabular-nums text-slate-950 mt-0.5">
             {data.totalCostFormatted}
           </p>
           <p className="text-[10px] text-slate-500 font-mono">

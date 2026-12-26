@@ -780,7 +780,7 @@ export default function ManufacturingPage() {
                       </p>
                     </div>
                     <div className="text-right shrink-0">
-                      <span className="inline-block text-xs font-mono font-bold tabular-nums bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60 px-2.5 py-1 rounded-lg">
+                      <span className="inline-block text-xs font-bold tabular-nums bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60 px-2.5 py-1 rounded-lg">
                         Est. {formatMoney(bomEval.estimatedUnitCostMinor || bom.estimatedUnitCostMinor, sym)}/unit
                       </span>
                       <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 mt-1">
@@ -816,7 +816,7 @@ export default function ManufacturingPage() {
                               </span>
                             )}
                           </span>
-                          <span className="font-mono tabular-nums">
+                          <span className="tabular-nums">
                             {c.quantityPerUnit} {c.unitCode || baseCode} ×{' '}
                             {formatMoney(c.unitCostMinor, sym)}
                           </span>
@@ -992,7 +992,7 @@ export default function ManufacturingPage() {
                             </p>
                           </div>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums">
+                        <td className="px-4 py-3 text-right tabular-nums">
                           {effectiveStatus === 'completed' ? (
                             <span className="font-bold text-emerald-700 dark:text-emerald-400">
                               +{run.quantityProduced}
@@ -1008,10 +1008,10 @@ export default function ManufacturingPage() {
                             </span>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums text-amber-700 dark:text-amber-400">
+                        <td className="px-4 py-3 text-right tabular-nums text-amber-700 dark:text-amber-400">
                           {run.wastageQuantity ? run.wastageQuantity : '0'}
                         </td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-[#172033] dark:text-white">
+                        <td className="px-4 py-3 text-right tabular-nums font-bold text-[#172033] dark:text-white">
                           {formatMoney(run.totalCostMinor, sym)}
                           <span className="block text-[10px] font-normal text-slate-500 dark:text-slate-400">
                             mat {formatMoney(run.materialCostMinor, sym)}

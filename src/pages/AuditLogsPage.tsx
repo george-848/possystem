@@ -292,7 +292,7 @@ export default function AuditLogsPage() {
             )}
           </div>
 
-          <p className="text-xs text-[#64748B] dark:text-slate-400 font-mono tabular-nums">
+          <p className="text-xs text-[#64748B] dark:text-slate-400 tabular-nums">
             {filteredLogs.length} matching event(s)
           </p>
         </div>
@@ -325,7 +325,7 @@ export default function AuditLogsPage() {
               ) : (
                 paginatedLogs.map((log) => (
                   <tr key={log.logId} className="hover:bg-[#F5F7FB]/80 dark:hover:bg-slate-800/50 transition-colors">
-                    <td className="py-2.5 px-4 text-xs font-mono text-[#64748B] dark:text-slate-400 whitespace-nowrap tabular-nums">
+                    <td className="py-2.5 px-4 text-xs text-[#64748B] dark:text-slate-400 whitespace-nowrap tabular-nums">
                       {formatDateTime(log.createdAt)}
                     </td>
                     <td className="py-2.5 px-4 text-xs">

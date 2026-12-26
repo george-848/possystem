@@ -341,7 +341,7 @@ export function ConsumablesIssuanceTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             Non-Sellable &amp; Supplies SKUs
           </p>
-          <p className="text-lg font-bold font-mono tabular-nums text-[#2563EB] dark:text-blue-400 mt-0.5">
+          <p className="text-lg font-bold tabular-nums text-[#2563EB] dark:text-blue-400 mt-0.5">
             {stats.nonSellableCatalogCount}
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -352,7 +352,7 @@ export function ConsumablesIssuanceTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             Internal Issuances Posted
           </p>
-          <p className="text-lg font-bold font-mono tabular-nums text-[#0D9488] dark:text-teal-400 mt-0.5">
+          <p className="text-lg font-bold tabular-nums text-[#0D9488] dark:text-teal-400 mt-0.5">
             {stats.issuedCount}
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -363,7 +363,7 @@ export function ConsumablesIssuanceTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             Pending Approval
           </p>
-          <p className="text-lg font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
+          <p className="text-lg font-bold tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
             {stats.pending}
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -374,7 +374,7 @@ export function ConsumablesIssuanceTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             Damaged / Expired Logs
           </p>
-          <p className="text-lg font-bold font-mono tabular-nums text-rose-700 dark:text-rose-400 mt-0.5">
+          <p className="text-lg font-bold tabular-nums text-rose-700 dark:text-rose-400 mt-0.5">
             {stats.damagedCount}
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -427,7 +427,7 @@ export function ConsumablesIssuanceTab({
                   </div>
                   <div className="text-right shrink-0">
                     <p
-                      className={`text-xs font-bold font-mono tabular-nums ${
+                      className={`text-xs font-bold tabular-nums ${
                         low
                           ? 'text-amber-700 dark:text-amber-400'
                           : 'text-[#16A34A] dark:text-emerald-400'
@@ -514,12 +514,12 @@ export function ConsumablesIssuanceTab({
                     <td className="px-4 py-2.5 capitalize text-slate-700 dark:text-slate-300">
                       {c.operationType.replace(/_/g, ' ')}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-800 dark:text-slate-200">
                       {isAdd ? '+' : '-'}
                       {c.enteredQuantity} {c.unitCode}
                     </td>
                     <td
-                      className={`px-4 py-2.5 text-right font-mono tabular-nums font-semibold ${
+                      className={`px-4 py-2.5 text-right tabular-nums font-semibold ${
                         isAdd
                           ? 'text-emerald-700 dark:text-emerald-400'
                           : 'text-rose-700 dark:text-rose-400'

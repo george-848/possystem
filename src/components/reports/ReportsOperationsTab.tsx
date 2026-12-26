@@ -64,25 +64,25 @@ export const ReportsOperationsTab = memo(function ReportsOperationsTab({
                       <td className="py-2.5 px-4 font-semibold text-[#172033] dark:text-slate-100">
                         {bp.branchName}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                      <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
                         {bp.txCount}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                      <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
                         {formatMoney(bp.avgBasketMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                      <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
                         {formatMoney(bp.netRevenueMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">
+                      <td className="py-2.5 px-4 text-right tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">
                         {formatMoney(bp.grossProfitMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                      <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
                         {bp.marginPct}%
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-rose-700 dark:text-rose-400">
+                      <td className="py-2.5 px-4 text-right tabular-nums text-rose-700 dark:text-rose-400">
                         {formatMoney(bp.expensesMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-[#172033] dark:text-slate-100">
+                      <td className="py-2.5 px-4 text-right tabular-nums font-bold text-[#172033] dark:text-slate-100">
                         {formatMoney(bp.netOperatingMinor, currency)}
                       </td>
                     </tr>
@@ -111,12 +111,12 @@ export const ReportsOperationsTab = memo(function ReportsOperationsTab({
                           <p className="font-semibold text-[#172033] dark:text-slate-100">
                             {c.name}
                           </p>
-                          <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                          <p className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
                             {c.count} txns · Avg {formatMoney(avgTicket, currency)} ·{' '}
                             {c.shiftsClosed} closed shift(s)
                           </p>
                         </div>
-                        <div className="text-right font-mono tabular-nums">
+                        <div className="text-right tabular-nums">
                           <p className="font-semibold text-[#172033] dark:text-slate-100">
                             {formatMoney(c.totalMinor, currency)}
                           </p>
@@ -152,19 +152,19 @@ export const ReportsOperationsTab = memo(function ReportsOperationsTab({
               <div className="grid grid-cols-3 divide-x divide-[#E2E8F0] dark:divide-slate-800 border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] rounded-xl text-xs">
                 <div className="p-3">
                   <p className="text-slate-600 dark:text-slate-300">POs in Range</p>
-                  <p className="text-base font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                  <p className="text-base font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
                     {procurementAnalytics.totalCount}
                   </p>
                 </div>
                 <div className="p-3">
                   <p className="text-slate-600 dark:text-slate-300">Total Spend</p>
-                  <p className="text-base font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                  <p className="text-base font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
                     {formatMoney(procurementAnalytics.totalPoValueMinor, currency)}
                   </p>
                 </div>
                 <div className="p-3">
                   <p className="text-slate-600 dark:text-slate-300">Pending POs</p>
-                  <p className="text-base font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
+                  <p className="text-base font-bold tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
                     {procurementAnalytics.pendingCount}
                   </p>
                 </div>
@@ -180,7 +180,7 @@ export const ReportsOperationsTab = memo(function ReportsOperationsTab({
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
                         {sup.name} ({sup.count} POs)
                       </span>
-                      <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                      <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                         {formatMoney(sup.totalMinor, currency)}
                       </span>
                     </div>
@@ -213,7 +213,7 @@ export const ReportsOperationsTab = memo(function ReportsOperationsTab({
                       <span className="font-mono font-semibold text-[#172033] dark:text-slate-100">
                         {log.action} · {log.resourceType}
                       </span>
-                      <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                         {formatDateTime(log.createdAt)}
                       </span>
                     </div>

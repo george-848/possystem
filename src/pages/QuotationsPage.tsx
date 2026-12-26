@@ -507,7 +507,7 @@ export default function QuotationsPage() {
                           {branch ? `${branch.branchCode} · ${branch.branchName}` : qt.branchId}
                         </td>
                         <td
-                          className={`py-2.5 px-4 font-mono tabular-nums ${
+                          className={`py-2.5 px-4 tabular-nums ${
                             isExpiredDate
                               ? 'text-[#DC2626] dark:text-red-400 font-semibold'
                               : 'text-slate-700 dark:text-slate-200'
@@ -515,10 +515,10 @@ export default function QuotationsPage() {
                         >
                           {qt.validUntil}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-200">
+                        <td className="py-2.5 px-4 text-right tabular-nums text-slate-700 dark:text-slate-200">
                           {qt.items.length}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-[#172033] dark:text-white">
+                        <td className="py-2.5 px-4 text-right tabular-nums font-bold text-[#172033] dark:text-white">
                           {formatMoney(qt.totalMinor, currency)}
                         </td>
                         <td className="py-2.5 px-4 capitalize">
@@ -913,7 +913,7 @@ export default function QuotationsPage() {
                             className="w-full px-2.5 py-1.5 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                           />
                         </div>
-                        <div className="sm:col-span-1 text-right font-mono tabular-nums text-xs font-semibold text-[#172033] dark:text-white pb-2">
+                        <div className="sm:col-span-1 text-right tabular-nums text-xs font-semibold text-[#172033] dark:text-white pb-2">
                           {formatMoney(lineTotalMinor, currency)}
                         </div>
                         <div className="sm:col-span-1 flex justify-end pb-1">
@@ -964,12 +964,12 @@ export default function QuotationsPage() {
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5">
-              <div className="flex flex-wrap gap-4 text-xs text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+              <div className="flex flex-wrap gap-4 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                 <span>Subtotal: {formatMoney(draftPreview.totals.subtotalMinor, currency)}</span>
                 <span>Discount: -{formatMoney(draftPreview.totals.discountMinor, currency)}</span>
                 <span>Tax: {formatMoney(draftPreview.totals.taxMinor, currency)}</span>
               </div>
-              <div className="text-sm font-bold text-[#172033] dark:text-white font-mono tabular-nums">
+              <div className="text-sm font-bold text-[#172033] dark:text-white tabular-nums">
                 Total: {formatMoney(draftPreview.totals.totalMinor, currency)}
               </div>
             </div>

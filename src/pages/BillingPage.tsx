@@ -516,7 +516,7 @@ export default function BillingPage() {
                       </span>
                     </p>
                   ) : (
-                    <p className="text-xl font-bold font-mono tabular-nums text-[#172033] dark:text-white">
+                    <p className="text-xl font-bold tabular-nums text-[#172033] dark:text-white">
                       {formatMoney(priceMinor, 'GH₵')}
                       <span className="text-xs font-sans font-normal text-slate-500 dark:text-slate-400">
                         /{billingCycle === 'annual' ? 'yr' : 'mo'}
@@ -526,7 +526,7 @@ export default function BillingPage() {
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">{plan.description}</p>
                 </div>
 
-                <div className="border-t border-[#E2E8F0] dark:border-slate-800 pt-2.5 space-y-1 text-xs text-slate-700 dark:text-slate-300 font-mono tabular-nums">
+                <div className="border-t border-[#E2E8F0] dark:border-slate-800 pt-2.5 space-y-1 text-xs text-slate-700 dark:text-slate-300 tabular-nums">
                   <p>
                     Branches:{' '}
                     <strong>
@@ -658,7 +658,7 @@ export default function BillingPage() {
                       {pay.channel.replace('_', ' ')}
                       {pay.mobileMoneyNetwork ? ` · ${pay.mobileMoneyNetwork}` : ''}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
+                    <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-[#172033] dark:text-white">
                       {formatMoney(pay.amountMinor, 'GH₵')}
                     </td>
                     <td className="py-2.5 px-4">

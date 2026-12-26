@@ -415,7 +415,7 @@ export function DashboardStockNotificationPanel({
                     {bs.branchCode} · {bs.branchName}
                   </span>
                   <span
-                    className={`font-mono text-[11px] tabular-nums ${
+                    className={`text-[11px] tabular-nums ${
                       effectiveBranchFilter === bs.branchId
                         ? 'text-blue-100'
                         : bs.outOfStockCount > 0
@@ -474,7 +474,7 @@ export function DashboardStockNotificationPanel({
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-between sm:justify-end">
-                    <div className="text-left sm:text-right font-mono tabular-nums">
+                    <div className="text-left sm:text-right tabular-nums">
                       <p
                         className={`text-xs font-bold ${
                           isOut ? 'text-[#DC2626] dark:text-red-400' : 'text-amber-700 dark:text-amber-300'

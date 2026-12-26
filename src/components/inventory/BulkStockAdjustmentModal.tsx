@@ -322,7 +322,7 @@ export function BulkStockAdjustmentModal({
                         {row.sku}
                       </p>
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                    <td className="px-3 py-2.5 text-right tabular-nums text-slate-700 dark:text-slate-300">
                       {row.currentQty} {row.unit}
                     </td>
                     <td className="px-3 py-2.5">
@@ -368,7 +368,7 @@ export function BulkStockAdjustmentModal({
                             )
                           );
                         }}
-                        className="w-24 px-2 py-1 text-right font-mono tabular-nums border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                        className="w-24 px-2 py-1 text-right tabular-nums border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                       />
                     </td>
                     <td className="px-3 py-2.5 text-right">
@@ -385,7 +385,7 @@ export function BulkStockAdjustmentModal({
                             )
                           );
                         }}
-                        className="w-20 px-2 py-1 text-right font-mono tabular-nums border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                        className="w-20 px-2 py-1 text-right tabular-nums border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                       />
                     </td>
                     <td className="px-3 py-2.5">
@@ -409,7 +409,7 @@ export function BulkStockAdjustmentModal({
                       />
                     </td>
                     <td
-                      className={`px-3 py-2.5 text-right font-mono tabular-nums font-semibold ${
+                      className={`px-3 py-2.5 text-right tabular-nums font-semibold ${
                         isInvalidNeg
                           ? 'text-rose-700 dark:text-rose-400'
                           : delta > 0
@@ -454,7 +454,7 @@ export function BulkStockAdjustmentModal({
 
         {/* Footer */}
         <div className="api-glass-header-strip flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-slate-100 dark:border-slate-800">
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+          <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
             {bulkRows.length} item(s) queued for bulk adjustment
           </p>
           <div className="flex items-center gap-2">

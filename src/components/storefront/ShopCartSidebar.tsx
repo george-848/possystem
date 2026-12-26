@@ -130,7 +130,7 @@ export function ShopCartSidebar({
                     <p className="font-semibold truncate text-[#172033] dark:text-white">
                       {item.name}
                     </p>
-                    <p className="text-slate-600 dark:text-slate-400 font-mono tabular-nums">
+                    <p className="text-slate-600 dark:text-slate-400 tabular-nums">
                       {formatMoney(item.sellingPriceMinor, currencySymbol)} each
                     </p>
                   </div>
@@ -144,7 +144,7 @@ export function ShopCartSidebar({
                       >
                         <Minus className="w-3 h-3" />
                       </button>
-                      <span className="min-w-[18px] text-center font-mono font-bold tabular-nums">
+                      <span className="min-w-[18px] text-center font-bold tabular-nums">
                         {quantity}
                       </span>
                       <button
@@ -157,7 +157,7 @@ export function ShopCartSidebar({
                         <Plus className="w-3 h-3" />
                       </button>
                     </div>
-                    <span className="font-mono font-semibold tabular-nums w-16 text-right">
+                    <span className="font-semibold tabular-nums w-16 text-right">
                       {formatMoney(item.sellingPriceMinor * quantity, currencySymbol)}
                     </span>
                   </div>
@@ -169,7 +169,7 @@ export function ShopCartSidebar({
           <div className="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 space-y-1.5 text-xs">
             <div className="flex justify-between text-slate-600 dark:text-slate-400">
               <span>Subtotal</span>
-              <span className="font-mono tabular-nums">
+              <span className="tabular-nums">
                 {formatMoney(subtotalMinor, currencySymbol)}
               </span>
             </div>
@@ -178,7 +178,7 @@ export function ShopCartSidebar({
                 <span>
                   Delivery Fee{activeZone ? ` (${activeZone.name})` : ''}
                 </span>
-                <span className="font-mono tabular-nums">
+                <span className="tabular-nums">
                   {deliveryFeeMinor === 0
                     ? 'Free'
                     : formatMoney(deliveryFeeMinor, currencySymbol)}
@@ -187,7 +187,7 @@ export function ShopCartSidebar({
             )}
             <div className="flex justify-between font-bold text-sm pt-1 border-t border-[#E2E8F0] dark:border-slate-800">
               <span>Total</span>
-              <span className="font-mono tabular-nums text-[#2563EB] dark:text-blue-400">
+              <span className="tabular-nums text-[#2563EB] dark:text-blue-400">
                 {formatMoney(totalMinor, currencySymbol)}
               </span>
             </div>

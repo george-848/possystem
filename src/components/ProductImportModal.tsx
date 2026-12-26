@@ -443,7 +443,7 @@ export function ProductImportModal({
                     <p className="text-xs font-semibold text-[#172033] dark:text-white truncate">
                       {parsedData.fileName}
                     </p>
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
                       {evaluatedRows.length} data rows · {headers.length} columns detected
                     </p>
                   </div>
@@ -677,7 +677,7 @@ export function ProductImportModal({
 
               {/* Validation Summary & Filter Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400 font-mono tabular-nums">
+                <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400 tabular-nums">
                   <span>
                     <strong className="text-emerald-700 dark:text-emerald-400">{summaryCounts.create}</strong> New
                   </span>
@@ -798,7 +798,7 @@ export function ProductImportModal({
                             onClick={() => setSelectedPreviewRow(r.rowNumber)}
                             className="cursor-pointer transition-colors"
                           >
-                            <td className="px-3 py-2 font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                            <td className="px-3 py-2 tabular-nums text-slate-600 dark:text-slate-400">
                               {r.rowNumber}
                             </td>
                             <td className={`px-3 py-2 ${actionColor}`}>{actionText}</td>
@@ -820,17 +820,17 @@ export function ProductImportModal({
                             <td className="px-3 py-2 text-slate-600 dark:text-slate-400">
                               {r.normalized?.categoryName || 'Uncategorized'}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                            <td className="px-3 py-2 text-right tabular-nums text-slate-600 dark:text-slate-400">
                               {r.normalized
                                 ? formatMoney(r.normalized.costPriceMinor, currencySymbol)
                                 : '—'}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums font-medium text-[#172033] dark:text-white">
+                            <td className="px-3 py-2 text-right tabular-nums font-medium text-[#172033] dark:text-white">
                               {r.normalized
                                 ? formatMoney(r.normalized.sellingPriceMinor, currencySymbol)
                                 : '—'}
                             </td>
-                            <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                            <td className="px-3 py-2 text-right tabular-nums text-slate-700 dark:text-slate-300">
                               {r.normalized ? r.normalized.initialStock : '—'}
                             </td>
                             <td className="px-3 py-2 text-[11px]">
@@ -868,7 +868,7 @@ export function ProductImportModal({
                 <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 bg-[#F5F7FB] dark:bg-[#0B1320] space-y-2">
                   <div className="flex items-center justify-between text-xs font-medium text-[#172033] dark:text-slate-200">
                     <span>Importing products to catalog...</span>
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       {progress.done} / {progress.total}
                     </span>
                   </div>
@@ -899,7 +899,7 @@ export function ProductImportModal({
                     )}
                     <span>Import Summary</span>
                   </div>
-                  <p className="text-xs text-slate-700 dark:text-slate-300 font-mono tabular-nums">
+                  <p className="text-xs text-slate-700 dark:text-slate-300 tabular-nums">
                     {importResult.createdCount} Created · {importResult.updatedCount} Updated ·{' '}
                     {importResult.categoriesCreatedCount} Categories Added ·{' '}
                     {importResult.stockInitializedCount} Opening Stock Entries ·{' '}

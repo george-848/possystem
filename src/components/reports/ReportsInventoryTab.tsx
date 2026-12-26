@@ -106,13 +106,13 @@ export const ReportsInventoryTab = memo(function ReportsInventoryTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Units On Hand
           </p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={inventoryValuation.totalUnits}
               formatter={(v) => Math.round(v).toLocaleString()}
             />
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 tabular-nums">
             {inventoryValuation.totalSkus} SKU record(s)
           </p>
         </div>
@@ -120,7 +120,7 @@ export const ReportsInventoryTab = memo(function ReportsInventoryTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Cost Valuation
           </p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={inventoryValuation.costValueMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -134,7 +134,7 @@ export const ReportsInventoryTab = memo(function ReportsInventoryTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Retail Valuation
           </p>
-          <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-1">
             <AnimatedCounter
               value={inventoryValuation.retailValueMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -148,13 +148,13 @@ export const ReportsInventoryTab = memo(function ReportsInventoryTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Projected Retail Margin
           </p>
-          <p className="text-xl font-bold text-[#2563EB] dark:text-blue-400 font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#2563EB] dark:text-blue-400 tabular-nums mt-1">
             <AnimatedCounter
               value={inventoryValuation.projectedProfitMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
             />
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 tabular-nums">
             {inventoryValuation.avgMarkupPct}% avg markup
           </p>
         </div>
@@ -162,13 +162,13 @@ export const ReportsInventoryTab = memo(function ReportsInventoryTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Low / Out Alerts
           </p>
-          <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-1">
             <AnimatedCounter
               value={inventoryValuation.lowStockCount}
               formatter={(v) => Math.round(v).toLocaleString()}
             />
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 tabular-nums">
             {inventoryValuation.outOfStockCount} out · {inventoryValuation.healthyCount} healthy
           </p>
         </div>
@@ -239,7 +239,7 @@ export const ReportsInventoryTab = memo(function ReportsInventoryTab({
                     </p>
                   </div>
                   <span
-                    className={`font-mono tabular-nums font-bold ${
+                    className={`tabular-nums font-bold ${
                       row.netUnits >= 0
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : 'text-rose-700 dark:text-rose-400'
@@ -341,7 +341,7 @@ export const ReportsInventoryTab = memo(function ReportsInventoryTab({
                         </p>
                       )}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                    <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
                       {isTracked ? `${inv.quantityAvailable} / ${inv.reorderLevel}` : 'Untracked'}
                     </td>
                     <td className="py-2.5 px-4">
@@ -365,13 +365,13 @@ export const ReportsInventoryTab = memo(function ReportsInventoryTab({
                               : 'Healthy'}
                       </span>
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                    <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
                       {formatMoney(costVal, currency)}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                       {formatMoney(retailVal, currency)}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">
+                    <td className="py-2.5 px-4 text-right tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">
                       {formatMoney(profitVal, currency)}
                     </td>
                   </tr>

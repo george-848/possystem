@@ -448,7 +448,7 @@ export default function CrmPage() {
                           ))}
                         </select>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
+                      <td className="px-4 py-3 text-right tabular-nums font-semibold text-[#172033] dark:text-white">
                         {formatMoney(lead.estimatedValueMinor, sym)}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -534,7 +534,7 @@ export default function CrmPage() {
                             {quote.items.length} line(s)
                           </div>
                         </td>
-                        <td className="px-4 py-3 font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                        <td className="px-4 py-3 tabular-nums text-slate-700 dark:text-slate-300">
                           {quote.validUntil}
                         </td>
                         <td className="px-4 py-3">
@@ -556,7 +556,7 @@ export default function CrmPage() {
                             ))}
                           </select>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums font-bold text-[#172033] dark:text-white">
+                        <td className="px-4 py-3 text-right tabular-nums font-bold text-[#172033] dark:text-white">
                           {formatMoney(quote.totalMinor, sym)}
                         </td>
                         <td className="px-4 py-3 text-right">

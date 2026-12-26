@@ -238,7 +238,7 @@ export function OfflineQueueModal({
               </h2>
               <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate">
                 {summary.total} queued · {summary.failedCount} need attention ·{' '}
-                <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-200">
+                <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-200">
                   {formatMoney(summary.totalMinor, currencySymbol)}
                 </span>
               </p>
@@ -315,7 +315,7 @@ export function OfflineQueueModal({
                   <div className="p-3 sm:p-3.5 flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-mono font-bold text-sm tabular-nums text-[#172033] dark:text-white">
+                        <span className="font-bold text-sm tabular-nums text-[#172033] dark:text-white">
                           {formatMoney(item.totalMinor, currencySymbol)}
                         </span>
                         <StatusBadge tone={isFailed ? 'danger' : isSyncing ? 'blue' : 'warning'}>
@@ -400,7 +400,7 @@ export function OfflineQueueModal({
                               <span className="font-mono font-semibold">{line.quantity}×</span> {line.productName}
                               {line.unitName ? ` (${line.unitName})` : ''}
                             </span>
-                            <span className="font-mono tabular-nums shrink-0 text-[#475569] dark:text-slate-300">
+                            <span className="tabular-nums shrink-0 text-[#475569] dark:text-slate-300">
                               {formatMoney(line.unitPriceMinor * line.quantity - (line.discountMinor || 0), currencySymbol)}
                             </span>
                           </div>

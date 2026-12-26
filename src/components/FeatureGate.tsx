@@ -93,7 +93,7 @@ export function QuotaStatusBar({
             <span className="font-semibold text-[#172033] dark:text-white">
               {label} Quota ({entitlements.plan.name})
             </span>
-            <span className="font-mono tabular-nums text-slate-600 dark:text-slate-400">
+            <span className="tabular-nums text-slate-600 dark:text-slate-400">
               {q.limit === null
                 ? `${q.used.toLocaleString()} active (Unlimited${
                     q.effectiveCap ? ` · Fair-use ${q.effectiveCap.toLocaleString()}` : ''

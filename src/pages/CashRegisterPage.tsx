@@ -697,7 +697,7 @@ export function CashRegisterPage() {
                 </button>
                 {getShiftPendingCount(activeManagedSession) > 0 ? (
                   <StatusBadge tone="warning">
-                    <span className="font-mono tabular-nums">
+                    <span className="tabular-nums">
                       {getShiftPendingCount(activeManagedSession)} Pending Sync
                     </span>
                   </StatusBadge>
@@ -780,7 +780,7 @@ export function CashRegisterPage() {
                     </button>
                   </form>
                 ) : (
-                  <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                  <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
                     {formatMoney(activeManagedSession.openingBalanceMinor, sym)}
                   </p>
                 )}
@@ -793,7 +793,7 @@ export function CashRegisterPage() {
                     Hidden (Blind)
                   </p>
                 ) : (
-                  <p className="text-sm font-bold font-mono tabular-nums text-[#16A34A] dark:text-emerald-400 mt-0.5">
+                  <p className="text-sm font-bold tabular-nums text-[#16A34A] dark:text-emerald-400 mt-0.5">
                     +{formatMoney(activeManagedSession.cashSalesMinor, sym)}
                   </p>
                 )}
@@ -806,7 +806,7 @@ export function CashRegisterPage() {
                     Hidden (Blind)
                   </p>
                 ) : (
-                  <p className="text-sm font-bold font-mono tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
+                  <p className="text-sm font-bold tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
                     -{formatMoney(activeManagedSession.cashRefundsMinor, sym)}
                   </p>
                 )}
@@ -819,7 +819,7 @@ export function CashRegisterPage() {
                     Hidden (Blind)
                   </p>
                 ) : (
-                  <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                  <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
                     +{formatMoney(activeManagedSession.cashDepositsMinor, sym)}
                   </p>
                 )}
@@ -832,7 +832,7 @@ export function CashRegisterPage() {
                     Hidden (Blind)
                   </p>
                 ) : (
-                  <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                  <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
                     -{formatMoney(activeManagedSession.cashWithdrawalsMinor, sym)}
                   </p>
                 )}
@@ -845,7 +845,7 @@ export function CashRegisterPage() {
                     Hidden (Blind Close)
                   </p>
                 ) : (
-                  <p className="text-sm font-bold font-mono tabular-nums text-[#2563EB] dark:text-blue-400 mt-0.5">
+                  <p className="text-sm font-bold tabular-nums text-[#2563EB] dark:text-blue-400 mt-0.5">
                     {formatMoney(activeManagedSession.expectedClosingBalanceMinor, sym)}
                   </p>
                 )}
@@ -936,7 +936,7 @@ export function CashRegisterPage() {
                   <span className="font-semibold text-[#172033] dark:text-slate-200">
                     Shift Expenses Recorded ({activeShiftExpenses.length})
                   </span>
-                  <span className="font-mono tabular-nums font-semibold text-[#DC2626] dark:text-red-400">
+                  <span className="tabular-nums font-semibold text-[#DC2626] dark:text-red-400">
                     -{formatMoney(activeShiftExpensesTotalMinor, sym)}
                   </span>
                 </div>
@@ -953,7 +953,7 @@ export function CashRegisterPage() {
                           : ''}
                         {ex.approvalStatus === 'pending' ? ' (Pending)' : ''}
                       </span>
-                      <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100 shrink-0">
+                      <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100 shrink-0">
                         {formatMoney(ex.amountMinor, sym)}
                       </span>
                     </div>
@@ -1030,7 +1030,7 @@ export function CashRegisterPage() {
                       Notes &amp; Coins Tally
                     </span>
                     <div className="flex items-center gap-2">
-                      <span className="font-mono tabular-nums font-bold text-[#2563EB] dark:text-blue-400">
+                      <span className="tabular-nums font-bold text-[#2563EB] dark:text-blue-400">
                         {formatMoney(denominationTotalMinor, sym)}
                       </span>
                       {denominationTotalMinor > 0 && (
@@ -1073,7 +1073,7 @@ export function CashRegisterPage() {
                               className="w-16 px-2 py-1 text-right text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F5F7FB] dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                             />
                           </div>
-                          <span className="font-mono tabular-nums text-right text-[11px] font-semibold text-[#64748B] dark:text-slate-300 w-24 shrink-0">
+                          <span className="tabular-nums text-right text-[11px] font-semibold text-[#64748B] dark:text-slate-300 w-24 shrink-0">
                             {formatMoney(sub, sym)}
                           </span>
                         </div>
@@ -1097,7 +1097,7 @@ export function CashRegisterPage() {
                   className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
                 />
                 {!effectiveBlindClose && closingCountStr !== '' && (
-                  <p className="mt-1 text-[11px] font-mono tabular-nums text-[#64748B] dark:text-slate-300">
+                  <p className="mt-1 text-[11px] tabular-nums text-[#64748B] dark:text-slate-300">
                     Estimated variance:{' '}
                     <strong
                       className={
@@ -1276,7 +1276,7 @@ export function CashRegisterPage() {
                   >
                     <span>{chip.label}</span>
                     <span
-                      className={`font-mono tabular-nums text-[10px] px-1 rounded ${
+                      className={`tabular-nums text-[10px] px-1 rounded ${
                         active
                           ? 'bg-white/20 text-white'
                           : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -1371,7 +1371,7 @@ export function CashRegisterPage() {
                                 : 'Open'}
                           </StatusBadge>
                         </div>
-                        <div className="grid grid-cols-3 gap-2 text-[11px] font-mono tabular-nums pt-0.5">
+                        <div className="grid grid-cols-3 gap-2 text-[11px] tabular-nums pt-0.5">
                           <div>
                             <span className="block text-[10px] font-sans text-slate-500">Opening</span>
                             <span className="font-semibold text-[#172033] dark:text-slate-200">
@@ -1464,15 +1464,15 @@ export function CashRegisterPage() {
                                 </div>
                               )}
                             </td>
-                            <td className="px-4 py-3 font-mono tabular-nums text-xs text-[#64748B] dark:text-slate-300">
+                            <td className="px-4 py-3 tabular-nums text-xs text-[#64748B] dark:text-slate-300">
                               {formatDateTime(cs.openedAt)}
                             </td>
                             {!selectedSessionDetail && (
-                              <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#172033] dark:text-slate-200">
+                              <td className="px-4 py-3 text-right text-xs tabular-nums text-[#172033] dark:text-slate-200">
                                 {formatMoney(cs.openingBalanceMinor, sym)}
                               </td>
                             )}
-                            <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#172033] dark:text-slate-200">
+                            <td className="px-4 py-3 text-right text-xs tabular-nums text-[#172033] dark:text-slate-200">
                               {cs.status === 'open' && orgBlindCloseEnforced ? (
                                 <span className="text-[11px] font-sans font-semibold text-amber-700 dark:text-amber-300">
                                   Hidden (Blind)
@@ -1482,14 +1482,14 @@ export function CashRegisterPage() {
                               )}
                             </td>
                             {!selectedSessionDetail && (
-                              <td className="px-4 py-3 text-right font-mono text-xs tabular-nums text-[#172033] dark:text-slate-200">
+                              <td className="px-4 py-3 text-right text-xs tabular-nums text-[#172033] dark:text-slate-200">
                                 {cs.actualClosingBalanceMinor !== undefined
                                   ? formatMoney(cs.actualClosingBalanceMinor, sym)
                                   : '—'}
                               </td>
                             )}
                             <td
-                              className={`px-4 py-3 text-right font-mono text-xs tabular-nums font-semibold ${
+                              className={`px-4 py-3 text-right text-xs tabular-nums font-semibold ${
                                 (cs.differenceMinor || 0) === 0
                                   ? 'text-[#64748B] dark:text-slate-300'
                                   : 'text-[#DC2626] dark:text-red-400'
@@ -1518,7 +1518,7 @@ export function CashRegisterPage() {
                                 </StatusBadge>
                                 {getShiftPendingCount(cs) > 0 ? (
                                   <StatusBadge tone="warning">
-                                    <span className="font-mono tabular-nums">
+                                    <span className="tabular-nums">
                                       {getShiftPendingCount(cs)} Waiting Sync
                                     </span>
                                   </StatusBadge>
@@ -1675,7 +1675,7 @@ export function CashRegisterPage() {
                   <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                     Opening Float
                   </p>
-                  <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                  <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
                     {formatMoney(selectedSessionDetail.openingBalanceMinor, sym)}
                   </p>
                 </div>
@@ -1683,7 +1683,7 @@ export function CashRegisterPage() {
                   <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                     Expected Balance
                   </p>
-                  <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                  <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
                     {selectedSessionDetail.status === 'open' && orgBlindCloseEnforced
                       ? 'Hidden (Blind)'
                       : formatMoney(selectedSessionDetail.expectedClosingBalanceMinor, sym)}
@@ -1693,7 +1693,7 @@ export function CashRegisterPage() {
                   <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                     Actual Counted
                   </p>
-                  <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                  <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
                     {selectedSessionDetail.actualClosingBalanceMinor !== undefined
                       ? formatMoney(selectedSessionDetail.actualClosingBalanceMinor, sym)
                       : '—'}
@@ -1710,7 +1710,7 @@ export function CashRegisterPage() {
                     Variance
                   </p>
                   <p
-                    className={`text-sm font-bold font-mono tabular-nums mt-0.5 ${
+                    className={`text-sm font-bold tabular-nums mt-0.5 ${
                       (selectedSessionDetail.differenceMinor || 0) !== 0
                         ? 'text-rose-700 dark:text-rose-400'
                         : 'text-[#172033] dark:text-white'
@@ -1727,11 +1727,11 @@ export function CashRegisterPage() {
                 <p className="font-semibold text-[#172033] dark:text-white">
                   Shift Expenses ({selectedSessionExpenses.shiftExpenses.length})
                 </p>
-                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                <div className="flex items-center justify-between text-[11px] tabular-nums text-slate-600 dark:text-slate-300">
                   <span>Deducted from Till</span>
                   <span>{formatMoney(selectedSessionExpenses.cashDrawerExpensesMinor, sym)}</span>
                 </div>
-                <div className="flex items-center justify-between text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                <div className="flex items-center justify-between text-[11px] tabular-nums text-slate-600 dark:text-slate-300">
                   <span>Total Shift Expenses</span>
                   <span>{formatMoney(selectedSessionExpenses.totalShiftExpensesMinor, sym)}</span>
                 </div>
@@ -1755,7 +1755,7 @@ export function CashRegisterPage() {
                     {selectedSessionDetail.closingDenominations!.map((d) => (
                       <div
                         key={d.unitValueMinor}
-                        className="px-2.5 py-1.5 flex items-center justify-between text-[11px] font-mono tabular-nums"
+                        className="px-2.5 py-1.5 flex items-center justify-between text-[11px] tabular-nums"
                       >
                         <span className="text-slate-600 dark:text-slate-300">
                           {d.label} × {d.count}

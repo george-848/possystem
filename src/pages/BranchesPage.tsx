@@ -418,19 +418,19 @@ export default function BranchesPage() {
               <div className="border-t border-[#E2E8F0] dark:border-slate-800 pt-3 grid grid-cols-3 gap-2 text-xs">
                 <div>
                   <p className="text-slate-600 dark:text-slate-300 font-medium">Catalog SKUs</p>
-                  <p className="font-mono font-bold text-[#172033] dark:text-slate-100 tabular-nums">
+                  <p className="font-bold text-[#172033] dark:text-slate-100 tabular-nums">
                     {stats.skuCount}
                   </p>
                 </div>
                 <div>
                   <p className="text-slate-600 dark:text-slate-300 font-medium">Gross Sales ({stats.salesCount})</p>
-                  <p className="font-mono font-bold text-[#172033] dark:text-slate-100 tabular-nums">
+                  <p className="font-bold text-[#172033] dark:text-slate-100 tabular-nums">
                     {formatMoney(stats.salesTotal, currency)}
                   </p>
                 </div>
                 <div>
                   <p className="text-slate-600 dark:text-slate-300 font-medium">Stock Cost Value</p>
-                  <p className="font-mono font-bold text-[#172033] dark:text-slate-100 tabular-nums">
+                  <p className="font-bold text-[#172033] dark:text-slate-100 tabular-nums">
                     {formatMoney(stats.stockValue, currency)}
                   </p>
                 </div>

@@ -1926,7 +1926,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
             <div key={item.label} className="text-xs">
               <span className="text-slate-500 dark:text-slate-400 mr-1.5">{item.label}:</span>
               <span
-                className={`font-mono font-bold tabular-nums ${
+                className={`font-bold tabular-nums ${
                   item.tone === 'good'
                     ? 'text-emerald-700 dark:text-emerald-400'
                     : item.tone === 'warn'
@@ -1974,7 +1974,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
                     key={cIdx}
                     className={`py-2 px-3 whitespace-nowrap ${
                       reportDataset.numericCols.has(cIdx)
-                        ? 'text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100'
+                        ? 'text-right tabular-nums font-semibold text-[#172033] dark:text-slate-100'
                         : 'text-slate-800 dark:text-slate-200'
                     }`}
                   >

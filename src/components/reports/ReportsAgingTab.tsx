@@ -64,32 +64,32 @@ export function ReportsAgingTab({
             <h3 className="text-sm font-bold text-[#172033] dark:text-white">
               Accounts Receivable (AR) Aging
             </h3>
-            <span className="text-xs font-mono tabular-nums font-bold text-rose-700 dark:text-rose-400">
+            <span className="text-xs tabular-nums font-bold text-rose-700 dark:text-rose-400">
               {formatMoney(arAgingReport.totals.totalMinor, currency)}
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
             <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">0–30 Days</p>
-              <p className="font-mono tabular-nums font-bold text-[#172033] dark:text-white mt-0.5">
+              <p className="tabular-nums font-bold text-[#172033] dark:text-white mt-0.5">
                 {formatMoney(arAgingReport.totals.current0To30Minor, currency)}
               </p>
             </div>
             <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">31–60 Days</p>
-              <p className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400 mt-0.5">
+              <p className="tabular-nums font-bold text-amber-700 dark:text-amber-400 mt-0.5">
                 {formatMoney(arAgingReport.totals.days31To60Minor, currency)}
               </p>
             </div>
             <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">61–90 Days</p>
-              <p className="font-mono tabular-nums font-bold text-orange-700 dark:text-orange-400 mt-0.5">
+              <p className="tabular-nums font-bold text-orange-700 dark:text-orange-400 mt-0.5">
                 {formatMoney(arAgingReport.totals.days61To90Minor, currency)}
               </p>
             </div>
             <div className="p-2.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/70">
               <p className="text-[11px] text-rose-800 dark:text-rose-200">90+ Days</p>
-              <p className="font-mono tabular-nums font-bold text-[#DC2626] dark:text-red-400 mt-0.5">
+              <p className="tabular-nums font-bold text-[#DC2626] dark:text-red-400 mt-0.5">
                 {formatMoney(arAgingReport.totals.days90PlusMinor, currency)}
               </p>
             </div>
@@ -101,32 +101,32 @@ export function ReportsAgingTab({
             <h3 className="text-sm font-bold text-[#172033] dark:text-white">
               Accounts Payable (AP) Aging
             </h3>
-            <span className="text-xs font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400">
+            <span className="text-xs tabular-nums font-bold text-amber-700 dark:text-amber-400">
               {formatMoney(apAgingReport.totals.totalMinor, currency)}
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
             <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">0–30 Days</p>
-              <p className="font-mono tabular-nums font-bold text-[#172033] dark:text-white mt-0.5">
+              <p className="tabular-nums font-bold text-[#172033] dark:text-white mt-0.5">
                 {formatMoney(apAgingReport.totals.current0To30Minor, currency)}
               </p>
             </div>
             <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">31–60 Days</p>
-              <p className="font-mono tabular-nums font-bold text-amber-700 dark:text-amber-400 mt-0.5">
+              <p className="tabular-nums font-bold text-amber-700 dark:text-amber-400 mt-0.5">
                 {formatMoney(apAgingReport.totals.days31To60Minor, currency)}
               </p>
             </div>
             <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">61–90 Days</p>
-              <p className="font-mono tabular-nums font-bold text-orange-700 dark:text-orange-400 mt-0.5">
+              <p className="tabular-nums font-bold text-orange-700 dark:text-orange-400 mt-0.5">
                 {formatMoney(apAgingReport.totals.days61To90Minor, currency)}
               </p>
             </div>
             <div className="p-2.5 rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/70">
               <p className="text-[11px] text-rose-800 dark:text-rose-200">90+ Days</p>
-              <p className="font-mono tabular-nums font-bold text-[#DC2626] dark:text-red-400 mt-0.5">
+              <p className="tabular-nums font-bold text-[#DC2626] dark:text-red-400 mt-0.5">
                 {formatMoney(apAgingReport.totals.days90PlusMinor, currency)}
               </p>
             </div>
@@ -178,19 +178,19 @@ export function ReportsAgingTab({
                     <td className="py-2 px-4 font-mono text-slate-600 dark:text-slate-300">
                       {r.oldestSaleNumber || 'Account'} ({r.buckets.oldestDays}d)
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums">
+                    <td className="py-2 px-4 text-right tabular-nums">
                       {formatMoney(r.buckets.current0To30Minor, currency)}
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums text-amber-700 dark:text-amber-400">
+                    <td className="py-2 px-4 text-right tabular-nums text-amber-700 dark:text-amber-400">
                       {formatMoney(r.buckets.days31To60Minor, currency)}
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums text-orange-700 dark:text-orange-400">
+                    <td className="py-2 px-4 text-right tabular-nums text-orange-700 dark:text-orange-400">
                       {formatMoney(r.buckets.days61To90Minor, currency)}
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums text-[#DC2626] dark:text-red-400">
+                    <td className="py-2 px-4 text-right tabular-nums text-[#DC2626] dark:text-red-400">
                       {formatMoney(r.buckets.days90PlusMinor, currency)}
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums font-bold text-[#172033] dark:text-white">
+                    <td className="py-2 px-4 text-right tabular-nums font-bold text-[#172033] dark:text-white">
                       {formatMoney(r.buckets.totalMinor, currency)}
                     </td>
                   </tr>
@@ -246,19 +246,19 @@ export function ReportsAgingTab({
                       {r.oldestPurchaseNumber || 'PO'} ({r.buckets.oldestDays}d)
                       {r.nearestDueDate ? ` · Due ${r.nearestDueDate}` : ''}
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums">
+                    <td className="py-2 px-4 text-right tabular-nums">
                       {formatMoney(r.buckets.current0To30Minor, currency)}
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums text-amber-700 dark:text-amber-400">
+                    <td className="py-2 px-4 text-right tabular-nums text-amber-700 dark:text-amber-400">
                       {formatMoney(r.buckets.days31To60Minor, currency)}
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums text-orange-700 dark:text-orange-400">
+                    <td className="py-2 px-4 text-right tabular-nums text-orange-700 dark:text-orange-400">
                       {formatMoney(r.buckets.days61To90Minor, currency)}
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums text-[#DC2626] dark:text-red-400">
+                    <td className="py-2 px-4 text-right tabular-nums text-[#DC2626] dark:text-red-400">
                       {formatMoney(r.buckets.days90PlusMinor, currency)}
                     </td>
-                    <td className="py-2 px-4 text-right font-mono tabular-nums font-bold text-[#172033] dark:text-white">
+                    <td className="py-2 px-4 text-right tabular-nums font-bold text-[#172033] dark:text-white">
                       {formatMoney(r.buckets.totalMinor, currency)}
                     </td>
                   </tr>

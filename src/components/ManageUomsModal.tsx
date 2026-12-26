@@ -158,7 +158,7 @@ export function ManageUomsModal({
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-slate-600 dark:text-slate-400">
-              <strong className="font-mono tabular-nums text-[#172033] dark:text-white">{sortedUoms.length}</strong>{' '}
+              <strong className="tabular-nums text-[#172033] dark:text-white">{sortedUoms.length}</strong>{' '}
               configured unit(s)
               {missingPresetsCount > 0 && (
                 <span>

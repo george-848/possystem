@@ -45,7 +45,7 @@ export const InventoryBatchesTab = memo(function InventoryBatchesTab({
             Expired Batches
           </p>
           <p
-            className={`text-lg font-bold font-mono tabular-nums mt-0.5 ${
+            className={`text-lg font-bold tabular-nums mt-0.5 ${
               batchExpirySummary.expiredCount > 0
                 ? 'text-rose-700 dark:text-rose-400'
                 : 'text-[#2563EB] dark:text-blue-400'
@@ -59,7 +59,7 @@ export const InventoryBatchesTab = memo(function InventoryBatchesTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             Expiring ≤ 30 Days
           </p>
-          <p className="text-lg font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-0.5">
+          <p className="text-lg font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">
             {batchExpirySummary.expiringSoonCount}
           </p>
           <p className="text-[11px] text-slate-600 dark:text-slate-400">FEFO dispatch priority</p>
@@ -68,7 +68,7 @@ export const InventoryBatchesTab = memo(function InventoryBatchesTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             Watch Window (≤ 90d)
           </p>
-          <p className="text-lg font-bold text-[#2563EB] dark:text-blue-400 font-mono tabular-nums mt-0.5">
+          <p className="text-lg font-bold text-[#2563EB] dark:text-blue-400 tabular-nums mt-0.5">
             {batchExpirySummary.watchCount}
           </p>
           <p className="text-[11px] text-slate-600 dark:text-slate-400">Monitor rotation</p>
@@ -77,10 +77,10 @@ export const InventoryBatchesTab = memo(function InventoryBatchesTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             At-Risk Value (≤ 30d + Exp)
           </p>
-          <p className="text-lg font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-0.5">
+          <p className="text-lg font-bold text-[#172033] dark:text-white tabular-nums mt-0.5">
             {formatMoney(batchExpirySummary.atRiskCostMinor, sym)}
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
             {batchExpirySummary.atRiskUnits} unit(s) at risk
           </p>
         </div>
@@ -89,7 +89,7 @@ export const InventoryBatchesTab = memo(function InventoryBatchesTab({
       <div className="api-glass-card p-3 flex flex-wrap items-center justify-between gap-2.5">
         <p className="text-xs text-[#64748B] dark:text-slate-400">
           Showing{' '}
-          <strong className="font-mono tabular-nums text-[#172033] dark:text-white">
+          <strong className="tabular-nums text-[#172033] dark:text-white">
             {branchBatches.length}
           </strong>{' '}
           expiry-tracked lot(s) sorted FEFO
@@ -171,10 +171,10 @@ export const InventoryBatchesTab = memo(function InventoryBatchesTab({
                           ? 'Depleted'
                           : cls.label}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-800 dark:text-slate-200">
                       {batch.quantityRemaining} / {batch.quantityInitial}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-900 dark:text-slate-100">
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-900 dark:text-slate-100">
                       {formatMoney(valMinor, sym)}
                     </td>
                     <td className="px-4 py-2.5 text-right">

@@ -465,10 +465,10 @@ export default function GiftCardsPromosPage() {
                       <td className="py-2.5 px-4 text-slate-700 dark:text-slate-200">
                         {gc.issuedToCustomerName || 'Bearer / Walk-in'}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                      <td className="py-2.5 px-4 text-right tabular-nums text-slate-600 dark:text-slate-300">
                         {formatMoney(gc.initialBalanceMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-[#172033] dark:text-white">
+                      <td className="py-2.5 px-4 text-right tabular-nums font-bold text-[#172033] dark:text-white">
                         {formatMoney(gc.currentBalanceMinor, currency)}
                       </td>
                       <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">
@@ -586,7 +586,7 @@ export default function GiftCardsPromosPage() {
                         </p>
                       )}
                     </td>
-                    <td className="py-2.5 px-4 font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
+                    <td className="py-2.5 px-4 tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
                       {pr.discountType === 'percentage'
                         ? `${pr.discountValue}% OFF`
                         : `${formatMoney(pr.discountValue, currency)} OFF`}
@@ -604,7 +604,7 @@ export default function GiftCardsPromosPage() {
                         </div>
                       )}
                     </td>
-                    <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#172033] dark:text-white">
+                    <td className="py-2.5 px-4 text-right tabular-nums text-[#172033] dark:text-white">
                       {pr.usedCount}
                       {pr.maxUses ? ` / ${pr.maxUses}` : ' / ∞'}
                     </td>

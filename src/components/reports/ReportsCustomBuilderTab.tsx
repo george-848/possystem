@@ -86,7 +86,7 @@ export function ReportsCustomBuilderTab({
                     PDF.
                   </p>
                 </div>
-                <span className="text-xs font-mono tabular-nums text-[#2563EB] dark:text-blue-400 font-semibold">
+                <span className="text-xs tabular-nums text-[#2563EB] dark:text-blue-400 font-semibold">
                   {customBuiltReport.rows.length} row(s)
                 </span>
               </div>
@@ -281,7 +281,7 @@ export function ReportsCustomBuilderTab({
                             key={cIdx}
                             className={`py-2 px-3 whitespace-nowrap ${
                               isNum
-                                ? 'text-right font-mono tabular-nums text-slate-800 dark:text-slate-200'
+                                ? 'text-right tabular-nums text-slate-800 dark:text-slate-200'
                                 : 'text-slate-800 dark:text-slate-200'
                             }`}
                           >

@@ -78,7 +78,7 @@ export const ShopProductGrid = memo(function ShopProductGrid({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`text-[11px] font-mono font-semibold tabular-nums px-2.5 py-0.5 rounded-full ${
+                    className={`text-[11px] font-semibold tabular-nums px-2.5 py-0.5 rounded-full ${
                       !isTracked
                         ? 'bg-indigo-100 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300'
                         : outOfStock
@@ -109,7 +109,7 @@ export const ShopProductGrid = memo(function ShopProductGrid({
                       SKU: {item.sku}
                     </p>
                   )}
-                  <p className="text-base font-extrabold font-mono tabular-nums text-[#2563EB] dark:text-blue-400 mt-2">
+                  <p className="text-base font-extrabold tabular-nums text-[#2563EB] dark:text-blue-400 mt-2">
                     {formatMoney(item.sellingPriceMinor, currencySymbol)}
                   </p>
                 </div>
@@ -125,7 +125,7 @@ export const ShopProductGrid = memo(function ShopProductGrid({
                       >
                         <Minus className="w-3.5 h-3.5" />
                       </button>
-                      <span className="px-2 text-xs font-mono font-bold tabular-nums">
+                      <span className="px-2 text-xs font-bold tabular-nums">
                         {inCart}
                       </span>
                       <button

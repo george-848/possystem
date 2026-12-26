@@ -675,7 +675,7 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={taxRatePct}
                 onChange={(e) => setTaxRatePct(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl font-mono tabular-nums bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl tabular-nums bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
               />
             </div>
             <div>
@@ -949,7 +949,7 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={maxCashierDiscountPct}
                 onChange={(e) => setMaxCashierDiscountPct(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl font-mono tabular-nums bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl tabular-nums bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
               />
             </div>
             <div>
@@ -963,7 +963,7 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={expenseApprovalLimitStr}
                 onChange={(e) => setExpenseApprovalLimitStr(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl font-mono tabular-nums bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl tabular-nums bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
               />
             </div>
             <div>
@@ -977,7 +977,7 @@ export default function SettingsPage() {
                 disabled={!canManage}
                 value={refundWindowDays}
                 onChange={(e) => setRefundWindowDays(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl font-mono tabular-nums bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl tabular-nums bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
               />
             </div>
           </div>
@@ -1142,7 +1142,7 @@ export default function SettingsPage() {
                   disabled={!canManage || !loyaltyPlanEnabled}
                   value={loyaltyEarnPctStr}
                   onChange={(e) => setLoyaltyEarnPctStr(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl font-mono tabular-nums bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:opacity-60 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+                  className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl tabular-nums bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:opacity-60 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                   {loyaltyPlanEnabled
@@ -1167,7 +1167,7 @@ export default function SettingsPage() {
                   disabled={!canManage || !loyaltyPlanEnabled}
                   value={loyaltyPointValueStr}
                   onChange={(e) => setLoyaltyPointValueStr(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl font-mono tabular-nums bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:opacity-60 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+                  className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl tabular-nums bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:opacity-60 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
                 />
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                   {loyaltyPlanEnabled

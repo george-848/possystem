@@ -552,7 +552,7 @@ export default function ExpensesPage() {
                 >
                   <span>{chip.label}</span>
                   <span
-                    className={`font-mono tabular-nums text-[10px] px-1 rounded ${
+                    className={`tabular-nums text-[10px] px-1 rounded ${
                       active
                         ? 'bg-white/20 text-white'
                         : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -628,7 +628,7 @@ export default function ExpensesPage() {
                           </p>
                         </div>
                         <div className="text-right shrink-0">
-                          <p className="font-mono text-xs font-bold tabular-nums text-[#172033] dark:text-white">
+                          <p className="text-xs font-bold tabular-nums text-[#172033] dark:text-white">
                             {formatMoney(exp.amountMinor, currency)}
                           </p>
                           <StatusBadge tone={statusTone(exp.approvalStatus)}>
@@ -706,7 +706,7 @@ export default function ExpensesPage() {
                             <p className="font-mono text-xs font-medium text-[#172033] dark:text-white">
                               {exp.expenseDate}
                             </p>
-                            <p className="text-[11px] text-[#64748B] dark:text-slate-400 font-mono tabular-nums">
+                            <p className="text-[11px] text-[#64748B] dark:text-slate-400 tabular-nums">
                               {formatDateTime(exp.createdAt)}
                             </p>
                           </td>
@@ -743,7 +743,7 @@ export default function ExpensesPage() {
                               {branchMap.get(exp.branchId) || exp.branchId}
                             </td>
                           )}
-                          <td className="py-3 px-4 text-right font-mono text-xs tabular-nums font-semibold text-[#172033] dark:text-white">
+                          <td className="py-3 px-4 text-right text-xs tabular-nums font-semibold text-[#172033] dark:text-white">
                             {formatMoney(exp.amountMinor, currency)}
                             {exp.amountMinor > approvalLimit && (
                               <span className="block text-[10px] font-sans text-[#F59E0B] dark:text-amber-400">
@@ -838,7 +838,7 @@ export default function ExpensesPage() {
                 <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Voucher Amount
                 </p>
-                <p className="text-lg font-bold font-mono tabular-nums text-[#172033] dark:text-white">
+                <p className="text-lg font-bold tabular-nums text-[#172033] dark:text-white">
                   {formatMoney(selectedExpense.amountMinor, currency)}
                 </p>
               </div>

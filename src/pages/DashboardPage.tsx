@@ -1280,7 +1280,7 @@ export function DashboardPage() {
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-base font-bold font-mono tabular-nums text-[#172033] dark:text-white">
+                    <span className="text-base font-bold tabular-nums text-[#172033] dark:text-white">
                       {myTodaySales.length}
                     </span>
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
@@ -1301,7 +1301,7 @@ export function DashboardPage() {
                             <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: pm.hex }} />
                             {pm.label}
                           </span>
-                          <span className="font-mono font-bold text-[#172033] dark:text-white tabular-nums">
+                          <span className="font-bold text-[#172033] dark:text-white tabular-nums">
                             {formatMoney(pm.totalMinor, sym)} ({pm.pct}%)
                           </span>
                         </div>
@@ -1372,7 +1372,7 @@ export function DashboardPage() {
                             {s.saleStatus.replace('_', ' ')}
                           </StatusBadge>
                         </td>
-                        <td className="px-4 py-2.5 text-right font-mono tabular-nums text-xs font-bold text-[#172033] dark:text-white">
+                        <td className="px-4 py-2.5 text-right tabular-nums text-xs font-bold text-[#172033] dark:text-white">
                           {formatMoney(s.totalMinor, sym)}
                         </td>
                         <td className="px-4 py-2.5 text-right text-xs text-[#64748B] dark:text-slate-400 font-mono">

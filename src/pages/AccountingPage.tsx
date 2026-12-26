@@ -567,7 +567,7 @@ export default function AccountingPage() {
                         {acc.type}
                       </td>
                       <td className="px-4 py-2.5 text-slate-600 dark:text-slate-400">{acc.subType || '—'}</td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                      <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                         {formatMoney(tbRow?.netBalanceMinor ?? acc.openingBalanceMinor, sym)}
                       </td>
                     </tr>
@@ -624,7 +624,7 @@ export default function AccountingPage() {
                       {entry.description}
                     </span>
                   </div>
-                  <div className="flex items-center gap-3 font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-400">
+                  <div className="flex items-center gap-3 tabular-nums text-[11px] text-slate-600 dark:text-slate-400">
                     <span className="capitalize">{entry.sourceModule.replace('_', ' ')}</span>
                     <span>{entry.entryDate}</span>
                     <span className="font-semibold text-emerald-700 dark:text-emerald-400">
@@ -645,10 +645,10 @@ export default function AccountingPage() {
                             <span className="text-slate-500 dark:text-slate-400 ml-2 font-normal">({line.memo})</span>
                           )}
                         </td>
-                        <td className="px-4 py-2 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200 w-36">
+                        <td className="px-4 py-2 text-right tabular-nums text-slate-800 dark:text-slate-200 w-36">
                           {line.debitMinor > 0 ? formatMoney(line.debitMinor, sym) : '—'}
                         </td>
-                        <td className="px-4 py-2 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200 w-36">
+                        <td className="px-4 py-2 text-right tabular-nums text-slate-800 dark:text-slate-200 w-36">
                           {line.creditMinor > 0 ? formatMoney(line.creditMinor, sym) : '—'}
                         </td>
                       </tr>
@@ -682,13 +682,13 @@ export default function AccountingPage() {
                     <td className="px-4 py-2 font-mono text-[#2563EB] dark:text-blue-400 font-semibold">{row.code}</td>
                     <td className="px-4 py-2 font-medium text-[#172033] dark:text-slate-100">{row.name}</td>
                     <td className="px-4 py-2 capitalize text-slate-600 dark:text-slate-400">{row.type}</td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                    <td className="px-4 py-2 text-right tabular-nums text-slate-800 dark:text-slate-200">
                       {formatMoney(row.debitTotalMinor, sym)}
                     </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                    <td className="px-4 py-2 text-right tabular-nums text-slate-800 dark:text-slate-200">
                       {formatMoney(row.creditTotalMinor, sym)}
                     </td>
-                    <td className="px-4 py-2 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <td className="px-4 py-2 text-right tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                       {formatMoney(row.netBalanceMinor, sym)}
                     </td>
                   </tr>
@@ -699,10 +699,10 @@ export default function AccountingPage() {
                   <td colSpan={3} className="px-4 py-2.5 text-[#172033] dark:text-white">
                     Trial Balance Totals
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#172033] dark:text-white">
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#172033] dark:text-white">
                     {formatMoney(statements.trialBalance.totalDebitsMinor, sym)}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#172033] dark:text-white">
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#172033] dark:text-white">
                     {formatMoney(statements.trialBalance.totalCreditsMinor, sym)}
                   </td>
                   <td className="px-4 py-2.5 text-right font-mono text-emerald-700 dark:text-emerald-400">
@@ -735,14 +735,14 @@ export default function AccountingPage() {
                 {statements.pnl.revenueRows.map((r) => (
                   <div key={r.accountId} className="px-4 py-2 flex justify-between bg-white dark:bg-[#111C2E]">
                     <span className="text-slate-800 dark:text-slate-200">{r.code} · {r.name}</span>
-                    <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                       {formatMoney(r.netBalanceMinor, sym)}
                     </span>
                   </div>
                 ))}
                 <div className="px-4 py-2.5 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-between font-bold">
                   <span className="text-[#172033] dark:text-white">Total Revenue</span>
-                  <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                  <span className="tabular-nums text-emerald-700 dark:text-emerald-400">
                     {formatMoney(statements.pnl.totalRevenueMinor, sym)}
                   </span>
                 </div>
@@ -757,14 +757,14 @@ export default function AccountingPage() {
                 {statements.pnl.expenseRows.map((r) => (
                   <div key={r.accountId} className="px-4 py-2 flex justify-between bg-white dark:bg-[#111C2E]">
                     <span className="text-slate-800 dark:text-slate-200">{r.code} · {r.name}</span>
-                    <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                       {formatMoney(r.netBalanceMinor, sym)}
                     </span>
                   </div>
                 ))}
                 <div className="px-4 py-2.5 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-between font-bold">
                   <span className="text-[#172033] dark:text-white">Total Expenses</span>
-                  <span className="font-mono tabular-nums text-rose-700 dark:text-rose-400">
+                  <span className="tabular-nums text-rose-700 dark:text-rose-400">
                     {formatMoney(statements.pnl.totalExpensesMinor, sym)}
                   </span>
                 </div>
@@ -773,7 +773,7 @@ export default function AccountingPage() {
 
             <div className="p-4 rounded-xl bg-[#14243A] dark:bg-[#0B1320] border border-[#1E3A8A]/40 text-white flex items-center justify-between shadow-sm">
               <span className="text-sm font-bold">Net Income / (Loss)</span>
-              <span className="text-lg font-bold font-mono tabular-nums text-emerald-400">
+              <span className="text-lg font-bold tabular-nums text-emerald-400">
                 {formatMoney(statements.pnl.netIncomeMinor, sym)}
               </span>
             </div>
@@ -790,14 +790,14 @@ export default function AccountingPage() {
               {statements.balanceSheet.assetRows.map((r) => (
                 <div key={r.accountId} className="px-3.5 py-2 flex justify-between bg-white dark:bg-[#111C2E]">
                   <span className="text-slate-800 dark:text-slate-200">{r.code} · {r.name}</span>
-                  <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                  <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                     {formatMoney(r.netBalanceMinor, sym)}
                   </span>
                 </div>
               ))}
               <div className="px-3.5 py-2.5 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-between font-bold">
                 <span className="text-[#172033] dark:text-white">Total Assets</span>
-                <span className="font-mono tabular-nums text-[#2563EB] dark:text-blue-400">
+                <span className="tabular-nums text-[#2563EB] dark:text-blue-400">
                   {formatMoney(statements.balanceSheet.totalAssetsMinor, sym)}
                 </span>
               </div>
@@ -813,7 +813,7 @@ export default function AccountingPage() {
                 {statements.balanceSheet.liabilityRows.map((r) => (
                   <div key={r.accountId} className="px-3.5 py-2 flex justify-between bg-white dark:bg-[#111C2E]">
                     <span className="text-slate-800 dark:text-slate-200">{r.code} · {r.name}</span>
-                    <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                       {formatMoney(r.netBalanceMinor, sym)}
                     </span>
                   </div>
@@ -821,20 +821,20 @@ export default function AccountingPage() {
                 {statements.balanceSheet.equityRows.map((r) => (
                   <div key={r.accountId} className="px-3.5 py-2 flex justify-between bg-white dark:bg-[#111C2E]">
                     <span className="text-slate-800 dark:text-slate-200">{r.code} · {r.name}</span>
-                    <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                       {formatMoney(r.netBalanceMinor, sym)}
                     </span>
                   </div>
                 ))}
                 <div className="px-3.5 py-2 flex justify-between text-emerald-700 dark:text-emerald-400 font-medium bg-white dark:bg-[#111C2E]">
                   <span>Current Year Retained Earnings</span>
-                  <span className="font-mono tabular-nums">
+                  <span className="tabular-nums">
                     {formatMoney(statements.balanceSheet.currentYearEarningsMinor, sym)}
                   </span>
                 </div>
                 <div className="px-3.5 py-2.5 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-between font-bold">
                   <span className="text-[#172033] dark:text-white">Total Liabilities &amp; Equity</span>
-                  <span className="font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                  <span className="tabular-nums text-emerald-700 dark:text-emerald-400">
                     {formatMoney(statements.balanceSheet.totalEquityAndLiabilitiesMinor, sym)}
                   </span>
                 </div>
@@ -845,13 +845,13 @@ export default function AccountingPage() {
               <p className="font-semibold text-[#172033] dark:text-white">Cash Flow Summary</p>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">Operating Cash Flow (Net Income Proxy)</span>
-                <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                   {formatMoney(statements.cashFlow.operatingCashMinor, sym)}
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">Cash &amp; Mobile Money Ending Balance</span>
-                <span className="font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
+                <span className="tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
                   {formatMoney(statements.cashFlow.endingCashMinor, sym)}
                 </span>
               </div>
@@ -895,14 +895,14 @@ export default function AccountingPage() {
                     <tr key={rec.reconciliationId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="px-4 py-2.5 font-mono text-slate-600 dark:text-slate-400">{rec.statementDate}</td>
                       <td className="px-4 py-2.5 font-medium text-[#172033] dark:text-slate-100">{rec.accountName}</td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#172033] dark:text-slate-200">
+                      <td className="px-4 py-2.5 text-right tabular-nums text-[#172033] dark:text-slate-200">
                         {formatMoney(rec.statementEndingBalanceMinor, sym)}
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#172033] dark:text-slate-200">
+                      <td className="px-4 py-2.5 text-right tabular-nums text-[#172033] dark:text-slate-200">
                         {formatMoney(rec.bookBalanceMinor, sym)}
                       </td>
                       <td
-                        className={`px-4 py-2.5 text-right font-mono tabular-nums font-semibold ${
+                        className={`px-4 py-2.5 text-right tabular-nums font-semibold ${
                           rec.differenceMinor === 0
                             ? 'text-emerald-700 dark:text-emerald-400'
                             : 'text-rose-700 dark:text-rose-400'
@@ -1189,7 +1189,7 @@ export default function AccountingPage() {
             </div>
 
             <div className="p-3 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="font-mono tabular-nums space-x-4 text-[#172033] dark:text-slate-200">
+              <div className="tabular-nums space-x-4 text-[#172033] dark:text-slate-200">
                 <span>Debits: <strong>{formatMoney(draftJournalCheck.totalDebitMinor, sym)}</strong></span>
                 <span>Credits: <strong>{formatMoney(draftJournalCheck.totalCreditMinor, sym)}</strong></span>
               </div>
@@ -1287,7 +1287,7 @@ export default function AccountingPage() {
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 text-xs flex justify-between font-mono tabular-nums text-[#172033] dark:text-slate-100">
+            <div className="p-3 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 text-xs flex justify-between tabular-nums text-[#172033] dark:text-slate-100">
               <span>Current Book Balance:</span>
               <strong>{formatMoney(recBookBalanceMinor, sym)}</strong>
             </div>

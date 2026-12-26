@@ -69,7 +69,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
       <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] dark:divide-slate-800">
         <div className="p-4">
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Receipts</p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.salesCount}
               formatter={(v) => Math.round(v).toLocaleString()}
@@ -82,7 +82,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
               suffix=""
             />
           </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
             {financialSummary.totalItemsSold} units sold
           </p>
         </div>
@@ -90,7 +90,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Gross Revenue
           </p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.grossRevenueMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -103,7 +103,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
               suffix=""
             />
           </div>
-          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-mono tabular-nums">
+          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
             Net {formatMoney(financialSummary.netRevenueMinor, currency)}
           </p>
         </div>
@@ -111,7 +111,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Avg Order Value
           </p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.aovMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -124,7 +124,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
               suffix=""
             />
           </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
             {financialSummary.avgItemsPerSale} items / receipt
           </p>
         </div>
@@ -132,13 +132,13 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Discounts Granted
           </p>
-          <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.discountsMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
             />
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 tabular-nums">
             {financialSummary.discountRatePct}% of subtotal
           </p>
         </div>
@@ -146,13 +146,13 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             {taxLabel} ({taxInclusive ? 'Incl.' : 'Excl.'})
           </p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.taxMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
             />
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 tabular-nums">
             {financialSummary.refundsCount} refund(s)
           </p>
         </div>
@@ -160,7 +160,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Gross Profit
           </p>
-          <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.grossProfitMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -173,7 +173,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
               suffix=""
             />
           </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
             {financialSummary.grossMarginPct}% margin
           </p>
         </div>
@@ -270,7 +270,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
                 </PieChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-sm font-bold text-[#172033] dark:text-white font-mono tabular-nums">
+                <span className="text-sm font-bold text-[#172033] dark:text-white tabular-nums">
                   {filteredSales.length}
                 </span>
                 <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
@@ -294,7 +294,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
                     />
                     {pm.label} ({pm.count})
                   </span>
-                  <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                  <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                     {formatMoney(pm.amountMinor, currency)} ({pm.sharePct}%)
                   </span>
                 </div>
@@ -333,7 +333,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
                       {c.phone ? ` · ${c.phone}` : ''}
                     </p>
                   </div>
-                  <span className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span className="tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
                     {formatMoney(c.totalPurchasesMinor, currency)}
                   </span>
                 </div>
@@ -348,7 +348,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
             <h3 className="text-sm font-bold text-[#172033] dark:text-white">
               Refunds &amp; Returns ({filteredRefunds.length})
             </h3>
-            <span className="text-xs font-mono tabular-nums text-rose-700 dark:text-rose-400 font-semibold">
+            <span className="text-xs tabular-nums text-rose-700 dark:text-rose-400 font-semibold">
               {formatMoney(financialSummary.refundsMinor, currency)}
             </span>
           </div>
@@ -371,7 +371,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
                       {r.reason} · {r.refundMethod.replace('_', ' ')} · {r.status}
                     </p>
                   </div>
-                  <span className="font-mono tabular-nums font-semibold text-rose-700 dark:text-rose-400 shrink-0">
+                  <span className="tabular-nums font-semibold text-rose-700 dark:text-rose-400 shrink-0">
                     -{formatMoney(r.refundTotalMinor, currency)}
                   </span>
                 </div>
@@ -436,19 +436,19 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
                       {s.saleStatus.replace('_', ' ')}
                     </span>
                   </td>
-                  <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                  <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
                     {s.itemCount}
                   </td>
-                  <td className="py-2.5 px-4 text-right font-mono tabular-nums text-amber-700 dark:text-amber-400">
+                  <td className="py-2.5 px-4 text-right tabular-nums text-amber-700 dark:text-amber-400">
                     {formatMoney(s.discountMinor, currency)}
                   </td>
-                  <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                  <td className="py-2.5 px-4 text-right tabular-nums text-slate-700 dark:text-slate-300">
                     {formatMoney(s.taxMinor, currency)}
                   </td>
-                  <td className="py-2.5 px-4 text-right font-mono tabular-nums font-bold text-[#172033] dark:text-slate-100">
+                  <td className="py-2.5 px-4 text-right tabular-nums font-bold text-[#172033] dark:text-slate-100">
                     {formatMoney(s.totalMinor, currency)}
                   </td>
-                  <td className="py-2.5 px-4 text-right font-mono text-slate-600 dark:text-slate-300 tabular-nums">
+                  <td className="py-2.5 px-4 text-right text-slate-600 dark:text-slate-300 tabular-nums">
                     {formatDateTime(s.createdAt)}
                   </td>
                 </tr>

@@ -938,7 +938,7 @@ export default function PurchasesPage() {
                         <p className="font-mono font-semibold text-[#172033] dark:text-white">
                           {po.purchaseNumber}
                         </p>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono tabular-nums">
+                        <p className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
                           {formatDateTime(po.createdAt)}
                         </p>
                       </td>
@@ -969,13 +969,13 @@ export default function PurchasesPage() {
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-[#172033] dark:text-white">
+                      <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-[#172033] dark:text-white">
                         {formatMoney(po.totalMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-medium">
+                      <td className="py-2.5 px-4 text-right tabular-nums text-emerald-700 dark:text-emerald-400 font-medium">
                         {formatMoney(po.paidMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                      <td className="py-2.5 px-4 text-right tabular-nums">
                         <span
                           className={
                             balance > 0

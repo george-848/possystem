@@ -547,7 +547,7 @@ export function ProductsPage() {
             <Camera className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
             <span className="hidden sm:inline">Scan</span>
           </button>
-          <span className="text-xs font-mono tabular-nums text-[#64748B] dark:text-slate-400 px-1">
+          <span className="text-xs tabular-nums text-[#64748B] dark:text-slate-400 px-1">
             {filteredProducts.length} / {products.length}
           </span>
         </div>
@@ -717,7 +717,7 @@ export function ProductsPage() {
                             >
                               <span>{loc.locationName}</span>
                               {norm.trackInventory && (
-                                <span className="font-mono tabular-nums text-[10px] text-slate-500 dark:text-slate-400">
+                                <span className="tabular-nums text-[10px] text-slate-500 dark:text-slate-400">
                                   ({loc.qty})
                                 </span>
                               )}
@@ -730,7 +730,7 @@ export function ProductsPage() {
                       );
                     })()}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-700 dark:text-slate-300">
+                  <td className="px-4 py-2.5 text-right text-xs tabular-nums text-slate-700 dark:text-slate-300">
                     {formatMoney(
                       (branchFilter !== 'all'
                         ? branchInvInBranch.get(p.productId)?.costPriceMinor
@@ -738,7 +738,7 @@ export function ProductsPage() {
                       sym
                     )}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-bold text-[#172033] dark:text-slate-100">
+                  <td className="px-4 py-2.5 text-right text-xs tabular-nums font-bold text-[#172033] dark:text-slate-100">
                     {normalizeProduct(p).canSell
                       ? formatMoney(
                           (branchFilter !== 'all'
@@ -748,7 +748,7 @@ export function ProductsPage() {
                         )
                       : '—'}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums font-semibold text-slate-800 dark:text-slate-200">
+                  <td className="px-4 py-2.5 text-right text-xs tabular-nums font-semibold text-slate-800 dark:text-slate-200">
                     {normalizeProduct(p).trackInventory
                       ? `${stockInBranch.get(p.productId) ?? 0} ${normalizeProduct(p).baseUnit}`
                       : 'Service'}

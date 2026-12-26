@@ -207,11 +207,11 @@ function ClosingReportSheet({
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-500">Opened At:</span>
-          <span className="font-mono tabular-nums">{formatDateTime(session.openedAt)}</span>
+          <span className="tabular-nums">{formatDateTime(session.openedAt)}</span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-500">Closed At:</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {session.closedAt ? formatDateTime(session.closedAt) : 'Open Shift'}
           </span>
         </div>
@@ -232,45 +232,45 @@ function ClosingReportSheet({
         <p className="font-bold uppercase text-slate-800 pb-1">Cash Drawer Reconciliation</p>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Opening Float</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {formatMoney(session.openingBalanceMinor, sym)}
           </span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">+ Cash Sales</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {maskExpectedForOpenBlind ? 'Hidden (Blind)' : `+${formatMoney(session.cashSalesMinor, sym)}`}
           </span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">+ Drawer Deposits</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {maskExpectedForOpenBlind ? 'Hidden (Blind)' : `+${formatMoney(session.cashDepositsMinor, sym)}`}
           </span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">- Cash Refunds</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {maskExpectedForOpenBlind ? 'Hidden (Blind)' : `-${formatMoney(session.cashRefundsMinor, sym)}`}
           </span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">- Drawer Withdrawals</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {maskExpectedForOpenBlind ? 'Hidden (Blind)' : `-${formatMoney(session.cashWithdrawalsMinor, sym)}`}
           </span>
         </div>
         {!maskExpectedForOpenBlind && cashDrawerExpensesMinor > 0 && (
           <div className="flex justify-between gap-2 pl-3 text-[10px] text-slate-500">
             <span>Includes Till Cash Expenses</span>
-            <span className="font-mono tabular-nums">
+            <span className="tabular-nums">
               {formatMoney(cashDrawerExpensesMinor, sym)}
             </span>
           </div>
         )}
         <div className="flex justify-between gap-2 pt-1 border-t border-slate-200 font-semibold">
           <span>Expected Closing Cash</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {maskExpectedForOpenBlind
               ? 'Hidden (Blind Close)'
               : formatMoney(session.expectedClosingBalanceMinor, sym)}
@@ -278,7 +278,7 @@ function ClosingReportSheet({
         </div>
         <div className="flex justify-between gap-2 font-semibold">
           <span>Actual Counted Cash</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {session.actualClosingBalanceMinor !== undefined
               ? formatMoney(session.actualClosingBalanceMinor, sym)
               : '—'}
@@ -302,7 +302,7 @@ function ClosingReportSheet({
               ? 'Variance'
               : `Variance (${variance === 0 ? 'Balanced' : variance > 0 ? 'Over' : 'Short'})`}
           </span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {maskExpectedForOpenBlind
               ? 'Hidden (Blind Close)'
               : `${variance > 0 ? '+' : ''}${formatMoney(variance, sym)}`}
@@ -318,7 +318,7 @@ function ClosingReportSheet({
               <span className="text-slate-600 font-mono">
                 {den.label} × {den.count}
               </span>
-              <span className="font-mono tabular-nums font-semibold">
+              <span className="tabular-nums font-semibold">
                 {formatMoney(den.totalMinor, sym)}
               </span>
             </div>
@@ -331,31 +331,31 @@ function ClosingReportSheet({
         <p className="font-bold uppercase text-slate-800 pb-1">Shift Sales Summary</p>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Completed Transactions</span>
-          <span className="font-mono tabular-nums font-semibold">{metrics.transactionCount}</span>
+          <span className="tabular-nums font-semibold">{metrics.transactionCount}</span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Gross Sales</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {formatMoney(metrics.grossSalesMinor, sym)}
           </span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Total Discounts</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             -{formatMoney(metrics.discountMinor, sym)}
           </span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Tax ({taxLabel})</span>
-          <span className="font-mono tabular-nums">{formattedTaxDisplay}</span>
+          <span className="tabular-nums">{formattedTaxDisplay}</span>
         </div>
         <div className="flex justify-between gap-2 font-bold pt-1 border-t border-slate-200">
           <span>Net Shift Sales</span>
-          <span className="font-mono tabular-nums">{formatMoney(metrics.netSalesMinor, sym)}</span>
+          <span className="tabular-nums">{formatMoney(metrics.netSalesMinor, sym)}</span>
         </div>
         <div className="flex justify-between gap-2 text-slate-600 pt-1">
           <span>Processed Refunds ({metrics.refundCount})</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {formatMoney(metrics.refundTotalMinor, sym)}
           </span>
         </div>
@@ -366,28 +366,28 @@ function ClosingReportSheet({
         <p className="font-bold uppercase text-slate-800 pb-1">Sales by Payment Method</p>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Cash</span>
-          <span className="font-mono tabular-nums">{formatMoney(metrics.byMethod.cash, sym)}</span>
+          <span className="tabular-nums">{formatMoney(metrics.byMethod.cash, sym)}</span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Mobile Money</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {formatMoney(metrics.byMethod.mobile_money, sym)}
           </span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Card</span>
-          <span className="font-mono tabular-nums">{formatMoney(metrics.byMethod.card, sym)}</span>
+          <span className="tabular-nums">{formatMoney(metrics.byMethod.card, sym)}</span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Bank Transfer</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {formatMoney(metrics.byMethod.bank_transfer, sym)}
           </span>
         </div>
         {metrics.byMethod.split > 0 && (
           <div className="flex justify-between gap-2">
             <span className="text-slate-600">Split Tender</span>
-            <span className="font-mono tabular-nums">
+            <span className="tabular-nums">
               {formatMoney(metrics.byMethod.split, sym)}
             </span>
           </div>
@@ -395,7 +395,7 @@ function ClosingReportSheet({
         {metrics.byMethod.credit > 0 && (
           <div className="flex justify-between gap-2">
             <span className="text-slate-600">Credit Account</span>
-            <span className="font-mono tabular-nums">
+            <span className="tabular-nums">
               {formatMoney(metrics.byMethod.credit, sym)}
             </span>
           </div>
@@ -403,7 +403,7 @@ function ClosingReportSheet({
         {metrics.byMethod.store_credit > 0 && (
           <div className="flex justify-between gap-2">
             <span className="text-slate-600">Store Credit</span>
-            <span className="font-mono tabular-nums">
+            <span className="tabular-nums">
               {formatMoney(metrics.byMethod.store_credit, sym)}
             </span>
           </div>
@@ -421,7 +421,7 @@ function ClosingReportSheet({
                   {mov.type === 'deposit' ? 'Deposit' : 'Withdrawal'}
                   {mov.notes ? ` · ${mov.notes}` : ''} ({formatDateTime(mov.createdAt)})
                 </span>
-                <span className="font-mono tabular-nums font-semibold shrink-0">
+                <span className="tabular-nums font-semibold shrink-0">
                   {mov.type === 'deposit' ? '+' : '-'}
                   {formatMoney(mov.amountMinor, sym)}
                 </span>
@@ -435,7 +435,7 @@ function ClosingReportSheet({
       <div className="py-2.5 border-b border-dashed border-slate-400 space-y-1.5">
         <div className="flex justify-between gap-2">
           <p className="font-bold uppercase text-slate-800">Shift Expenses</p>
-          <span className="font-mono tabular-nums font-bold">
+          <span className="tabular-nums font-bold">
             -{formatMoney(totalShiftExpensesMinor, sym)}
           </span>
         </div>
@@ -450,7 +450,7 @@ function ClosingReportSheet({
                   {exp.paymentSource === 'cash_drawer' && exp.cashDeducted ? ' [Till]' : ''}
                   {exp.approvalStatus === 'pending' ? ' [Pending]' : ''}
                 </span>
-                <span className="font-mono tabular-nums font-semibold shrink-0">
+                <span className="tabular-nums font-semibold shrink-0">
                   -{formatMoney(exp.amountMinor, sym)}
                 </span>
               </div>
@@ -459,7 +459,7 @@ function ClosingReportSheet({
         )}
         <div className="flex justify-between gap-2 pt-1 border-t border-slate-200 font-bold">
           <span>Net Shift Sales Less Expenses</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             {formatMoney(metrics.netSalesMinor - totalShiftExpensesMinor, sym)}
           </span>
         </div>
@@ -569,7 +569,7 @@ function ShiftSalesReportSheet({
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-500">Shift Window:</span>
-          <span className="font-mono tabular-nums text-right">
+          <span className="tabular-nums text-right">
             {formatDateTime(session.openedAt)} →{' '}
             {session.closedAt ? formatDateTime(session.closedAt) : 'Active'}
           </span>
@@ -581,41 +581,41 @@ function ShiftSalesReportSheet({
         <p className="font-bold uppercase text-slate-800 pb-1">Sales Performance</p>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Completed Receipts</span>
-          <span className="font-mono tabular-nums font-semibold">{metrics.transactionCount}</span>
+          <span className="tabular-nums font-semibold">{metrics.transactionCount}</span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Total Units Sold</span>
-          <span className="font-mono tabular-nums font-semibold">
+          <span className="tabular-nums font-semibold">
             {loadingItems ? '...' : totalUnitsSold}
           </span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Average Receipt Value</span>
-          <span className="font-mono tabular-nums">{formatMoney(avgReceiptMinor, sym)}</span>
+          <span className="tabular-nums">{formatMoney(avgReceiptMinor, sym)}</span>
         </div>
         <div className="flex justify-between gap-2 pt-1 border-t border-slate-200">
           <span className="text-slate-600">Gross Sales</span>
-          <span className="font-mono tabular-nums">{formatMoney(metrics.grossSalesMinor, sym)}</span>
+          <span className="tabular-nums">{formatMoney(metrics.grossSalesMinor, sym)}</span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Discounts Granted</span>
-          <span className="font-mono tabular-nums">-{formatMoney(metrics.discountMinor, sym)}</span>
+          <span className="tabular-nums">-{formatMoney(metrics.discountMinor, sym)}</span>
         </div>
         <div className="flex justify-between gap-2">
           <span className="text-slate-600">Tax ({taxLabel})</span>
-          <span className="font-mono tabular-nums">{formattedTaxDisplay}</span>
+          <span className="tabular-nums">{formattedTaxDisplay}</span>
         </div>
         <div className="flex justify-between gap-2 font-bold pt-1 border-t border-slate-200">
           <span>Net Shift Sales</span>
-          <span className="font-mono tabular-nums">{formatMoney(metrics.netSalesMinor, sym)}</span>
+          <span className="tabular-nums">{formatMoney(metrics.netSalesMinor, sym)}</span>
         </div>
         <div className="flex justify-between gap-2 text-slate-600">
           <span>Processed Refunds ({metrics.refundCount})</span>
-          <span className="font-mono tabular-nums">-{formatMoney(metrics.refundTotalMinor, sym)}</span>
+          <span className="tabular-nums">-{formatMoney(metrics.refundTotalMinor, sym)}</span>
         </div>
         <div className="flex justify-between gap-2 font-bold pt-1 border-t border-slate-300">
           <span>Net Collected After Refunds</span>
-          <span className="font-mono tabular-nums">{formatMoney(netCollectedMinor, sym)}</span>
+          <span className="tabular-nums">{formatMoney(netCollectedMinor, sym)}</span>
         </div>
       </div>
 
@@ -629,7 +629,7 @@ function ShiftSalesReportSheet({
             <span className="text-slate-600">
               {label} ({metrics.countByMethod[key]})
             </span>
-            <span className="font-mono tabular-nums font-semibold">
+            <span className="tabular-nums font-semibold">
               {formatMoney(metrics.byMethod[key], sym)}
             </span>
           </div>
@@ -654,7 +654,7 @@ function ShiftSalesReportSheet({
               <div key={item.key} className="text-[10px] border-b border-slate-100 pb-1 last:border-b-0">
                 <div className="flex justify-between gap-2 font-semibold">
                   <span className="truncate">{item.productName}</span>
-                  <span className="font-mono tabular-nums shrink-0">
+                  <span className="tabular-nums shrink-0">
                     {formatMoney(item.lineTotalMinor, sym)}
                   </span>
                 </div>
@@ -691,13 +691,13 @@ function ShiftSalesReportSheet({
                     ) : null}
                   </td>
                   <td className="py-1 pr-2 font-mono text-[10px] text-slate-500">{item.sku}</td>
-                  <td className="py-1 text-right font-mono tabular-nums font-semibold">
+                  <td className="py-1 text-right tabular-nums font-semibold">
                     {item.quantity}
                   </td>
-                  <td className="py-1 text-right font-mono tabular-nums text-slate-600">
+                  <td className="py-1 text-right tabular-nums text-slate-600">
                     {item.discountMinor > 0 ? `-${formatMoney(item.discountMinor, sym)}` : '—'}
                   </td>
-                  <td className="py-1 text-right font-mono tabular-nums font-semibold">
+                  <td className="py-1 text-right tabular-nums font-semibold">
                     {formatMoney(item.lineTotalMinor, sym)}
                   </td>
                 </tr>
@@ -721,7 +721,7 @@ function ShiftSalesReportSheet({
               <div key={sale.saleId} className="text-[10px] border-b border-slate-100 pb-1 last:border-b-0">
                 <div className="flex justify-between gap-2 font-semibold">
                   <span className="font-mono">{sale.transactionNumber || sale.saleId}</span>
-                  <span className="font-mono tabular-nums">{formatMoney(sale.totalMinor, sym)}</span>
+                  <span className="tabular-nums">{formatMoney(sale.totalMinor, sym)}</span>
                 </div>
                 <div className="flex justify-between gap-2 text-slate-500">
                   <span className="truncate">
@@ -761,10 +761,10 @@ function ShiftSalesReportSheet({
                   <td className="py-1 pr-2 text-slate-700">
                     {formatPaymentMethodLabel(sale.paymentMethod)}
                   </td>
-                  <td className="py-1 text-right font-mono tabular-nums text-slate-600">
+                  <td className="py-1 text-right tabular-nums text-slate-600">
                     {receiptItemCounts[sale.saleId] ?? '—'}
                   </td>
-                  <td className="py-1 text-right font-mono tabular-nums font-semibold">
+                  <td className="py-1 text-right tabular-nums font-semibold">
                     {formatMoney(sale.totalMinor, sym)}
                   </td>
                 </tr>

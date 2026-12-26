@@ -84,7 +84,7 @@ export const ReportsOverviewTab = memo(function ReportsOverviewTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Net Sales Revenue
           </p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.netRevenueMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -97,7 +97,7 @@ export const ReportsOverviewTab = memo(function ReportsOverviewTab({
               suffix=""
             />
           </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
             {financialSummary.salesCount} receipts · {financialSummary.refundsCount} refund(s)
           </p>
         </div>
@@ -105,7 +105,7 @@ export const ReportsOverviewTab = memo(function ReportsOverviewTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Gross Profit
           </p>
-          <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.grossProfitMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -118,7 +118,7 @@ export const ReportsOverviewTab = memo(function ReportsOverviewTab({
               suffix=""
             />
           </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
             {financialSummary.grossMarginPct}% margin ex-tax
           </p>
         </div>
@@ -127,7 +127,7 @@ export const ReportsOverviewTab = memo(function ReportsOverviewTab({
             Net Operating Result
           </p>
           <p
-            className={`text-xl font-bold font-mono tabular-nums mt-1 ${
+            className={`text-xl font-bold tabular-nums mt-1 ${
               financialSummary.netOperatingResultMinor >= 0
                 ? 'text-[#172033] dark:text-white'
                 : 'text-rose-700 dark:text-rose-400'
@@ -145,7 +145,7 @@ export const ReportsOverviewTab = memo(function ReportsOverviewTab({
               suffix=""
             />
           </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
             {formatMoney(financialSummary.expensesMinor, currency)} expenses
           </p>
         </div>
@@ -153,16 +153,16 @@ export const ReportsOverviewTab = memo(function ReportsOverviewTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Inventory Asset Value
           </p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={inventoryValuation.costValueMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
             />
           </p>
-          <p className="text-[11px] text-[#2563EB] dark:text-blue-400 font-semibold mt-1 font-mono tabular-nums">
+          <p className="text-[11px] text-[#2563EB] dark:text-blue-400 font-semibold mt-1 tabular-nums">
             {inventoryValuation.avgMarkupPct}% avg markup
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
             Retail {formatMoney(inventoryValuation.retailValueMinor, currency)}
           </p>
         </div>
@@ -170,7 +170,7 @@ export const ReportsOverviewTab = memo(function ReportsOverviewTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Operational Attention
           </p>
-          <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-1">
             <AnimatedCounter
               value={
                 inventoryValuation.lowStockCount +
@@ -180,10 +180,10 @@ export const ReportsOverviewTab = memo(function ReportsOverviewTab({
               formatter={(v) => Math.round(v).toLocaleString()}
             />
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1 tabular-nums">
             {inventoryValuation.lowStockCount} low stock · {transferStats.inTransit} transfers
           </p>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
             {procurementAnalytics.pendingCount} pending PO(s)
           </p>
         </div>
@@ -385,11 +385,11 @@ export const ReportsOverviewTab = memo(function ReportsOverviewTab({
                 >
                   <div>
                     <p className="font-semibold text-slate-900 dark:text-slate-100">{row.label}</p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono tabular-nums">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
                       {row.metric}
                     </p>
                   </div>
-                  <span className="font-mono tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
+                  <span className="tabular-nums font-semibold text-emerald-700 dark:text-emerald-400">
                     {row.value}
                   </span>
                 </button>
@@ -476,7 +476,7 @@ export const ReportsOverviewTab = memo(function ReportsOverviewTab({
                       {pm.label} ·{' '}
                       <span className="text-slate-600 dark:text-slate-300 font-mono">{pm.count}</span>
                     </span>
-                    <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                       {formatMoney(pm.amountMinor, currency)} ({pm.sharePct}%)
                     </span>
                   </div>

@@ -810,7 +810,7 @@ export default function PlatformAdminPage() {
                               : 'No period end'}
                           </div>
                         </td>
-                        <td className="px-4 py-3 font-mono tabular-nums text-xs text-slate-700 dark:text-slate-300">
+                        <td className="px-4 py-3 tabular-nums text-xs text-slate-700 dark:text-slate-300">
                           {usage?.branchCount ?? 0} / {usage?.terminalCount ?? 0} /{' '}
                           {usage?.staffCount ?? 0} / {usage?.productCount ?? 0}
                         </td>
@@ -967,7 +967,7 @@ export default function PlatformAdminPage() {
                         {p.planId} ({p.billingCycle}) · {p.channel.replace('_', ' ')}
                         {p.mobileMoneyNetwork ? ` (${p.mobileMoneyNetwork.toUpperCase()})` : ''}
                       </td>
-                      <td className="px-4 py-2.5 font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                      <td className="px-4 py-2.5 tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                         {formatMoney(p.amountMinor, 'GH₵')}
                       </td>
                       <td className="px-4 py-2.5">

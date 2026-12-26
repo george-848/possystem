@@ -442,10 +442,10 @@ export default function StorefrontPage() {
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                    <td className="px-4 py-2.5 text-right tabular-nums text-slate-700 dark:text-slate-300">
                       {order.items.reduce((s, i) => s + i.quantity, 0)}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-[#172033] dark:text-white">
+                    <td className="px-4 py-2.5 text-right tabular-nums font-bold text-[#172033] dark:text-white">
                       {formatMoney(order.totalMinor, sym)}
                     </td>
                     <td className="px-4 py-2.5 capitalize font-semibold">

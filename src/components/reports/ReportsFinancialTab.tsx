@@ -60,7 +60,7 @@ export const ReportsFinancialTab = memo(function ReportsFinancialTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Net Sales Revenue
           </p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.netRevenueMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -80,7 +80,7 @@ export const ReportsFinancialTab = memo(function ReportsFinancialTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Gross Margin
           </p>
-          <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-1">
             {financialSummary.grossMarginPct}%
           </p>
           <div className="mt-1">
@@ -89,7 +89,7 @@ export const ReportsFinancialTab = memo(function ReportsFinancialTab({
               previous={prevFinancialSummary.grossProfitMinor}
             />
           </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
             {formatMoney(financialSummary.grossProfitMinor, currency)} profit ex-tax
           </p>
         </div>
@@ -97,7 +97,7 @@ export const ReportsFinancialTab = memo(function ReportsFinancialTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Expense Ratio
           </p>
-          <p className="text-xl font-bold text-amber-700 dark:text-amber-400 font-mono tabular-nums mt-1">
+          <p className="text-xl font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-1">
             {financialSummary.expenseRatioPct}%
           </p>
           <div className="mt-1">
@@ -107,7 +107,7 @@ export const ReportsFinancialTab = memo(function ReportsFinancialTab({
               inverse
             />
           </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
             {formatMoney(financialSummary.expensesMinor, currency)} spend
           </p>
         </div>
@@ -116,7 +116,7 @@ export const ReportsFinancialTab = memo(function ReportsFinancialTab({
             Net Operating Result
           </p>
           <p
-            className={`text-xl font-bold font-mono tabular-nums mt-1 ${
+            className={`text-xl font-bold tabular-nums mt-1 ${
               financialSummary.netOperatingResultMinor >= 0
                 ? 'text-emerald-700 dark:text-emerald-400'
                 : 'text-rose-700 dark:text-rose-400'
@@ -133,7 +133,7 @@ export const ReportsFinancialTab = memo(function ReportsFinancialTab({
               previous={prevFinancialSummary.netOperatingResultMinor}
             />
           </div>
-          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 font-mono tabular-nums">
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 tabular-nums">
             {financialSummary.netMarginPct}% net operating margin
           </p>
         </div>
@@ -216,7 +216,7 @@ export const ReportsFinancialTab = memo(function ReportsFinancialTab({
                     <span className="font-semibold text-slate-800 dark:text-slate-200">
                       {ex.category} ({ex.count})
                     </span>
-                    <span className="font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
                       {formatMoney(ex.amountMinor, currency)} ({ex.sharePct}%)
                     </span>
                   </div>
@@ -297,7 +297,7 @@ export const ReportsFinancialTab = memo(function ReportsFinancialTab({
             ].map(([label, val, cls]) => (
               <div key={String(label)} className="py-2.5 flex items-center justify-between">
                 <span className="text-slate-700 dark:text-slate-200">{label}</span>
-                <span className={`font-mono tabular-nums ${cls}`}>
+                <span className={`tabular-nums ${cls}`}>
                   {formatMoney(Number(val), currency)}
                 </span>
               </div>
@@ -344,7 +344,7 @@ export const ReportsFinancialTab = memo(function ReportsFinancialTab({
                       <td className="py-2.5 px-4 capitalize text-slate-700 dark:text-slate-200">
                         {cs.status}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                      <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
                         <div>{formatMoney(cs.expectedClosingBalanceMinor, currency)}</div>
                         {cs.cashWithdrawalsMinor > 0 && (
                           <div className="text-[10px] text-rose-600 dark:text-rose-400">
@@ -352,13 +352,13 @@ export const ReportsFinancialTab = memo(function ReportsFinancialTab({
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                      <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
                         {cs.actualClosingBalanceMinor !== undefined
                           ? formatMoney(cs.actualClosingBalanceMinor, currency)
                           : '—'}
                       </td>
                       <td
-                        className={`py-2.5 px-4 text-right font-mono tabular-nums font-semibold ${
+                        className={`py-2.5 px-4 text-right tabular-nums font-semibold ${
                           diff === 0
                             ? 'text-emerald-700 dark:text-emerald-400'
                             : 'text-rose-700 dark:text-rose-400'

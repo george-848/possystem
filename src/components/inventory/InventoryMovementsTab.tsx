@@ -62,7 +62,7 @@ export const InventoryMovementsTab = memo(function InventoryMovementsTab({
                   <td className="px-4 py-2.5 text-xs capitalize text-slate-600 dark:text-slate-400">
                     {m.movementType.replace(/_/g, ' ')}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                  <td className="px-4 py-2.5 text-right text-xs tabular-nums text-slate-600 dark:text-slate-300 whitespace-nowrap">
                     {m.enteredQuantity !== undefined && m.enteredUnit
                       ? `${m.enteredQuantity} ${m.enteredUnit}${
                           m.conversionFactor && m.conversionFactor > 1
@@ -72,7 +72,7 @@ export const InventoryMovementsTab = memo(function InventoryMovementsTab({
                       : '—'}
                   </td>
                   <td
-                    className={`px-4 py-2.5 text-right font-mono text-xs font-semibold tabular-nums whitespace-nowrap ${
+                    className={`px-4 py-2.5 text-right text-xs font-semibold tabular-nums whitespace-nowrap ${
                       m.quantity >= 0
                         ? 'text-emerald-700 dark:text-emerald-400'
                         : 'text-rose-700 dark:text-rose-400'
@@ -80,7 +80,7 @@ export const InventoryMovementsTab = memo(function InventoryMovementsTab({
                   >
                     {m.quantity >= 0 ? `+${m.quantity}` : m.quantity} {baseUnit}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono text-xs tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                  <td className="px-4 py-2.5 text-right text-xs tabular-nums text-slate-600 dark:text-slate-400 whitespace-nowrap">
                     {m.previousQuantity} → {m.newQuantity}
                   </td>
                   <td className="px-4 py-2.5 font-mono text-[11px] text-slate-500 dark:text-slate-400">

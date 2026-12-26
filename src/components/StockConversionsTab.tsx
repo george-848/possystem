@@ -498,7 +498,7 @@ export function StockConversionsTab({
                       </div>
                     ))}
                   </td>
-                  <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                  <td className="px-4 py-2.5 text-right tabular-nums text-slate-700 dark:text-slate-300">
                     <div>{cnv.wastageQuantity ? `${cnv.wastageQuantity} waste` : '0 waste'}</div>
                     <div className="text-[11px] text-slate-500">
                       {formatMoney(cnv.conversionCostMinor || 0, currencySymbol)}

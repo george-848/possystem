@@ -1893,7 +1893,7 @@ export default function ReportsPage() {
           </div>
 
           <div className="flex items-center gap-2 py-1.5 shrink-0">
-            <span className="text-[11px] text-[#64748B] dark:text-slate-300 font-mono tabular-nums whitespace-nowrap font-medium">
+            <span className="text-[11px] text-[#64748B] dark:text-slate-300 tabular-nums whitespace-nowrap font-medium">
               {activeFilterCount > 0
                 ? `${activeFilterCount} filter(s) active · `
                 : ''}

@@ -296,7 +296,7 @@ export const PosCartPanel = memo(function PosCartPanel({
             <h2 className="text-sm font-semibold text-white">
               Current Order
               {cart.length > 0 && (
-                <span className="ml-1.5 text-xs font-mono tabular-nums text-blue-200">
+                <span className="ml-1.5 text-xs tabular-nums text-blue-200">
                   ({totalCartItems})
                 </span>
               )}
@@ -431,14 +431,14 @@ export const PosCartPanel = memo(function PosCartPanel({
             <div className="flex items-center justify-between gap-2">
               <span className="text-[#64748B] dark:text-slate-300">
                 {selectedCustomer.phone || 'No phone'} ·{' '}
-                <span className="font-mono tabular-nums">{selectedCustomer.transactionCount}</span>{' '}
+                <span className="tabular-nums">{selectedCustomer.transactionCount}</span>{' '}
                 visits
               </span>
-              <span className="font-mono tabular-nums font-semibold text-[#16A34A] dark:text-emerald-400">
+              <span className="tabular-nums font-semibold text-[#16A34A] dark:text-emerald-400">
                 Lifetime: {formatMoney(selectedCustomer.totalPurchasesMinor, sym)}
               </span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0] dark:border-slate-700 font-mono tabular-nums">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[#E2E8F0] dark:border-slate-700 tabular-nums">
               <span className="text-amber-700 dark:text-amber-300 font-semibold">
                 Pts: {availableLoyaltyPoints}
               </span>
@@ -603,7 +603,7 @@ export const PosCartPanel = memo(function PosCartPanel({
                     aria-label={`Quantity for ${line.product.name}`}
                     value={line.quantity}
                     onChange={(e) => setCartLineQty(line.lineKey, e.target.value)}
-                    className="w-14 text-center text-xs font-mono tabular-nums font-semibold py-1 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 border-x border-[#E2E8F0] dark:border-slate-700 focus:outline-none"
+                    className="w-14 text-center text-xs tabular-nums font-semibold py-1 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 border-x border-[#E2E8F0] dark:border-slate-700 focus:outline-none"
                   />
                   <button
                     type="button"
@@ -632,7 +632,7 @@ export const PosCartPanel = memo(function PosCartPanel({
                   </div>
                 )}
 
-                <span className="text-xs font-bold font-mono tabular-nums text-[#172033] dark:text-slate-100">
+                <span className="text-xs font-bold tabular-nums text-[#172033] dark:text-slate-100">
                   {formatMoney(lineCalc.lineTotalMinor, sym)}
                 </span>
               </div>
@@ -967,20 +967,20 @@ export const PosCartPanel = memo(function PosCartPanel({
 
         <div className="flex justify-between text-xs text-[#64748B] dark:text-slate-300 font-medium">
           <span>Subtotal</span>
-          <span className="font-mono tabular-nums text-[#172033] dark:text-white">
+          <span className="tabular-nums text-[#172033] dark:text-white">
             {formatMoney(totals.subtotalMinor, sym)}
           </span>
         </div>
         <div className="flex justify-between text-xs text-[#64748B] dark:text-slate-300 font-medium">
           <span>Discounts</span>
-          <span className="font-mono tabular-nums">
+          <span className="tabular-nums">
             -{formatMoney(Math.max(0, totals.discountMinor - appliedPromoDiscountMinor), sym)}
           </span>
         </div>
         {appliedPromoDiscountMinor > 0 && (
           <div className="flex justify-between text-xs text-[#0D9488] dark:text-teal-400 font-medium">
             <span>Promo ({appliedPromo?.code})</span>
-            <span className="font-mono tabular-nums">
+            <span className="tabular-nums">
               -{formatMoney(appliedPromoDiscountMinor, sym)}
             </span>
           </div>
@@ -988,7 +988,7 @@ export const PosCartPanel = memo(function PosCartPanel({
         {loyaltyDiscountMinor > 0 && (
           <div className="flex justify-between text-xs text-amber-700 dark:text-amber-300 font-medium">
             <span>Loyalty Discount ({reqLoyaltyPoints} pts)</span>
-            <span className="font-mono tabular-nums">
+            <span className="tabular-nums">
               -{formatMoney(loyaltyDiscountMinor, sym)}
             </span>
           </div>
@@ -996,7 +996,7 @@ export const PosCartPanel = memo(function PosCartPanel({
         {appliedStoreCreditMinor > 0 && (
           <div className="flex justify-between text-xs text-[#2563EB] dark:text-blue-300 font-medium">
             <span>Store Credit Applied</span>
-            <span className="font-mono tabular-nums">
+            <span className="tabular-nums">
               -{formatMoney(appliedStoreCreditMinor, sym)}
             </span>
           </div>
@@ -1004,7 +1004,7 @@ export const PosCartPanel = memo(function PosCartPanel({
         {appliedGiftCardMinor > 0 && (
           <div className="flex justify-between text-xs text-violet-700 dark:text-violet-300 font-medium">
             <span>Gift Card ({appliedGiftCard?.code})</span>
-            <span className="font-mono tabular-nums">
+            <span className="tabular-nums">
               -{formatMoney(appliedGiftCardMinor, sym)}
             </span>
           </div>
@@ -1014,7 +1014,7 @@ export const PosCartPanel = memo(function PosCartPanel({
             Tax ({taxLabel || 'VAT'}
             {taxIncludedInPrice ? ' · Incl. in price' : ''})
           </span>
-          <span className="font-mono tabular-nums text-[#172033] dark:text-white">
+          <span className="tabular-nums text-[#172033] dark:text-white">
             {formatTaxDisplayValue({
               taxMinor: totals.taxMinor,
               currencySymbol: sym,
@@ -1029,7 +1029,7 @@ export const PosCartPanel = memo(function PosCartPanel({
               ? 'Payable Total'
               : 'Grand Total'}
           </span>
-          <span className="font-mono tabular-nums text-[#16A34A] dark:text-emerald-400">
+          <span className="tabular-nums text-[#16A34A] dark:text-emerald-400">
             {formatMoney(netPayableDueMinor, sym)}
           </span>
         </div>
@@ -1039,7 +1039,7 @@ export const PosCartPanel = memo(function PosCartPanel({
           loyaltyEarnRateBps > 0 &&
           loyaltyPointValueMinor > 0 &&
           netPayableDueMinor > 0 && (
-            <p className="text-[11px] text-amber-700 dark:text-amber-300 font-mono tabular-nums font-semibold">
+            <p className="text-[11px] text-amber-700 dark:text-amber-300 tabular-nums font-semibold">
               Est. Loyalty Earned: +
               {Math.floor(
                 (netPayableDueMinor * loyaltyEarnRateBps) / (10000 * loyaltyPointValueMinor)
@@ -1059,7 +1059,7 @@ export const PosCartPanel = memo(function PosCartPanel({
                 type="button"
                 disabled={!isOperational}
                 onClick={() => onQuickCash(amtMinor)}
-                className="px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#2563EB] text-[11px] font-mono tabular-nums font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap disabled:opacity-50"
+                className="px-2.5 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#2563EB] text-[11px] tabular-nums font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap disabled:opacity-50"
               >
                 {idx === 0 ? 'Exact' : formatMoney(amtMinor, sym)}
               </button>

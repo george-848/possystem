@@ -426,7 +426,7 @@ export default function SuppliersPage() {
               <Clock className="w-4 h-4 text-[#F59E0B]" />
               <span>Accounts Payable Aging</span>
             </div>
-            <span className="text-[11px] font-mono tabular-nums text-slate-600 dark:text-slate-300">
+            <span className="text-[11px] tabular-nums text-slate-600 dark:text-slate-300">
               {apAging.rows.length} vendor(s) with open balance · Oldest: {apAging.totals.oldestDays}d
             </span>
           </div>
@@ -443,7 +443,7 @@ export default function SuppliersPage() {
               }`}
             >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">0–30 Days</p>
-              <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+              <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
                 {formatMoney(apAging.totals.current0To30Minor, currency)}
               </p>
             </button>
@@ -459,7 +459,7 @@ export default function SuppliersPage() {
               }`}
             >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">31–60 Days</p>
-              <p className="text-sm font-bold font-mono tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
+              <p className="text-sm font-bold tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
                 {formatMoney(apAging.totals.days31To60Minor, currency)}
               </p>
             </button>
@@ -475,7 +475,7 @@ export default function SuppliersPage() {
               }`}
             >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">61–90 Days</p>
-              <p className="text-sm font-bold font-mono tabular-nums text-orange-700 dark:text-orange-400 mt-0.5">
+              <p className="text-sm font-bold tabular-nums text-orange-700 dark:text-orange-400 mt-0.5">
                 {formatMoney(apAging.totals.days61To90Minor, currency)}
               </p>
             </button>
@@ -491,7 +491,7 @@ export default function SuppliersPage() {
               }`}
             >
               <p className="text-[11px] font-medium text-rose-800 dark:text-rose-200">90+ Days</p>
-              <p className="text-sm font-bold font-mono tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
+              <p className="text-sm font-bold tabular-nums text-[#DC2626] dark:text-red-400 mt-0.5">
                 {formatMoney(apAging.totals.days90PlusMinor, currency)}
               </p>
             </button>
@@ -552,7 +552,7 @@ export default function SuppliersPage() {
                 >
                   <span>{chip.label}</span>
                   <span
-                    className={`font-mono tabular-nums text-[10px] px-1 rounded ${
+                    className={`tabular-nums text-[10px] px-1 rounded ${
                       active
                         ? 'bg-white/20 text-white'
                         : 'bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -677,13 +677,13 @@ export default function SuppliersPage() {
                             <p className="truncate max-w-[200px]">{sup.address || '—'}</p>
                           </td>
                         )}
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-slate-800 dark:text-slate-200">
+                        <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
                           {m.orderCount}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums text-[#172033] dark:text-white font-medium">
+                        <td className="py-2.5 px-4 text-right tabular-nums text-[#172033] dark:text-white font-medium">
                           {formatMoney(m.totalMinor, currency)}
                         </td>
-                        <td className="py-2.5 px-4 text-right font-mono tabular-nums">
+                        <td className="py-2.5 px-4 text-right tabular-nums">
                           <span
                             className={
                               balanceDue > 0
@@ -847,7 +847,7 @@ export default function SuppliersPage() {
                 <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                   Total Purchased
                 </p>
-                <p className="text-sm font-bold font-mono tabular-nums text-[#172033] dark:text-white mt-0.5">
+                <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
                   {formatMoney(selectedSummary.totalMinor, currency)}
                 </p>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
@@ -858,7 +858,7 @@ export default function SuppliersPage() {
                 <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                   Total Paid
                 </p>
-                <p className="text-sm font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5">
+                <p className="text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-400 mt-0.5">
                   {formatMoney(selectedSummary.paidMinor, currency)}
                 </p>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
@@ -876,7 +876,7 @@ export default function SuppliersPage() {
                   Balance Due
                 </p>
                 <p
-                  className={`text-sm font-bold font-mono tabular-nums mt-0.5 ${
+                  className={`text-sm font-bold tabular-nums mt-0.5 ${
                     selectedSummary.balanceDueMinor > 0
                       ? 'text-amber-700 dark:text-amber-400'
                       : 'text-[#172033] dark:text-white'
@@ -901,7 +901,7 @@ export default function SuppliersPage() {
                   Oldest Open Payable
                 </p>
                 <p
-                  className={`text-sm font-bold font-mono tabular-nums mt-0.5 ${
+                  className={`text-sm font-bold tabular-nums mt-0.5 ${
                     selectedSummary.aging && selectedSummary.aging.buckets.oldestDays > 30
                       ? 'text-rose-700 dark:text-rose-400'
                       : 'text-[#172033] dark:text-white'
@@ -975,7 +975,7 @@ export default function SuppliersPage() {
                         <span>{formatDateTime(po.createdAt)}</span>
                         {po.dueDate && <span>Due {po.dueDate}</span>}
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-[11px] font-mono tabular-nums pt-0.5">
+                      <div className="flex items-center justify-between gap-2 text-[11px] tabular-nums pt-0.5">
                         <span className="text-slate-600 dark:text-slate-300">
                           Total {formatMoney(po.totalMinor, currency)} · Paid{' '}
                           {formatMoney(po.paidMinor, currency)}

@@ -313,14 +313,14 @@ export default function AssetsPage() {
                     <td className="px-4 py-2.5 text-slate-700 dark:text-slate-300">
                       {branchMap.get(a.branchId) || a.branchId} · {a.depreciationMethod.replace('_', ' ')} ({a.usefulLifeMonths}m)
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#172033] dark:text-white">{formatMoney(a.costMinor, sym)}</td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-[#2563EB] dark:text-blue-400">
+                    <td className="px-4 py-2.5 text-right tabular-nums text-[#172033] dark:text-white">{formatMoney(a.costMinor, sym)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-[#2563EB] dark:text-blue-400">
                       {formatMoney(monthly, sym)}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-rose-700 dark:text-rose-400">
+                    <td className="px-4 py-2.5 text-right tabular-nums text-rose-700 dark:text-rose-400">
                       {formatMoney(a.accumulatedDepreciationMinor, sym)}
                     </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
+                    <td className="px-4 py-2.5 text-right tabular-nums font-bold text-emerald-700 dark:text-emerald-400">
                       {formatMoney(nbv, sym)}
                     </td>
                     <td className="px-4 py-2.5 capitalize font-semibold">

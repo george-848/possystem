@@ -2768,7 +2768,7 @@ export function PosTerminalPage() {
         <button
           type="button"
           onClick={() => setMobileTab('cart')}
-          className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap font-mono tabular-nums ${
+          className={`px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap tabular-nums ${
             mobileTab === 'cart'
               ? 'bg-[#2563EB] text-white'
               : 'text-[#172033] dark:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800'
@@ -2938,7 +2938,7 @@ export function PosTerminalPage() {
                 }
               >
                 <Wallet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 enterprise-swing" />
-                <span className="font-mono tabular-nums">
+                <span className="tabular-nums">
                   {activeCashSession
                     ? systemSettings?.blindCloseEnabled
                       ? 'Shift Open (Blind)'
@@ -2969,7 +2969,7 @@ export function PosTerminalPage() {
               >
                 <SlidersHorizontal className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400 enterprise-swing" />
                 <span>Scanner</span>
-                <span className="font-mono tabular-nums text-[10px] text-[#64748B]">
+                <span className="tabular-nums text-[10px] text-[#64748B]">
                   {scannerConfig.interKeyDelayMs}ms
                 </span>
               </button>
