@@ -49,6 +49,7 @@ export interface QueuedOfflineSale {
   totalMinor: number;
   createdAtIso: string;
   syncStatus: 'pending' | 'syncing' | 'failed';
+  syncStartedAtIso?: string;
   lastError?: string;
 }
 
@@ -89,12 +90,15 @@ const CATALOG_KEY_PREFIX = 'skymaxpos_offline_catalog_v1_';
 const TERMINALS_KEY_PREFIX = 'skymaxpos_offline_terminals_v1_';
 const TAB_ID_STORAGE_KEY = 'skymaxpos_terminal_tab_id_v1';
 const TERMINAL_PRESENCE_TTL_MS = 90_000;
+const STALE_SYNCING_MS = 20_000;
 
 export const OFFLINE_QUEUE_UPDATED_EVENT = 'skymaxpos-offline-queue-updated';
 export const OFFLINE_BROADCAST_CHANNEL = 'skymaxpos_offline_sync_v1';
 
 let memoryTabId = '';
 let sharedBroadcastChannel: BroadcastChannel | null = null;
+const memoryQueueCache = new Map<string, { raw: string | null; items: QueuedOfflineSale[] }>();
+const catalogQuotaWarnings = new Map<string, string>();
 
 function getStorage(): Storage | null {
   try {
@@ -182,13 +186,25 @@ export function getOfflineSalesQueue(organizationId: string): QueuedOfflineSale[
   if (!storage || !orgId) return [];
   try {
     const raw = storage.getItem(`${QUEUE_KEY_PREFIX}${orgId}`);
-    if (!raw) return [];
+    const cached = memoryQueueCache.get(orgId);
+    if (cached && cached.raw === raw) {
+      return cached.items;
+    }
+    if (!raw) {
+      memoryQueueCache.set(orgId, { raw: null, items: [] });
+      return [];
+    }
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
+    if (!Array.isArray(parsed)) {
+      memoryQueueCache.set(orgId, { raw, items: [] });
+      return [];
+    }
+    const items = parsed.filter(
       (item): item is QueuedOfflineSale =>
         Boolean(item) && typeof item === 'object' && item.organizationId === orgId
     );
+    memoryQueueCache.set(orgId, { raw, items });
+    return items;
   } catch {
     return [];
   }
@@ -218,7 +234,9 @@ export function getAllOfflineSalesQueues(): QueuedOfflineSale[] {
 function saveOfflineSalesQueue(organizationId: string, queue: QueuedOfflineSale[]) {
   const storage = getStorage();
   if (!storage || !organizationId) return;
-  storage.setItem(`${QUEUE_KEY_PREFIX}${organizationId}`, JSON.stringify(queue));
+  const serialized = JSON.stringify(queue);
+  storage.setItem(`${QUEUE_KEY_PREFIX}${organizationId}`, serialized);
+  memoryQueueCache.set(organizationId, { raw: serialized, items: queue });
   emitQueueUpdated(organizationId);
 }
 
@@ -239,11 +257,46 @@ export function markOfflineSaleStatus(
   lastError?: string
 ): QueuedOfflineSale[] {
   const current = getOfflineSalesQueue(organizationId);
+  const nowIso = syncStatus === 'syncing' ? new Date().toISOString() : undefined;
   const next = current.map((item) =>
-    item.queueId === queueId ? { ...item, syncStatus, lastError } : item
+    item.queueId === queueId
+      ? {
+          ...item,
+          syncStatus,
+          syncStartedAtIso: nowIso,
+          lastError,
+        }
+      : item
   );
   saveOfflineSalesQueue(organizationId, next);
   return next;
+}
+
+export function recoverStaleSyncingSales(
+  organizationId: string,
+  maxAgeMs = STALE_SYNCING_MS
+): number {
+  const current = getOfflineSalesQueue(organizationId);
+  if (current.length === 0) return 0;
+  const now = Date.now();
+  let recovered = 0;
+  const next = current.map((item) => {
+    if (item.syncStatus !== 'syncing') return item;
+    const startedMs = item.syncStartedAtIso ? Date.parse(item.syncStartedAtIso) : NaN;
+    const isStale = !Number.isFinite(startedMs) || now - startedMs >= maxAgeMs;
+    if (!isStale) return item;
+    recovered += 1;
+    return {
+      ...item,
+      syncStatus: 'pending' as const,
+      syncStartedAtIso: undefined,
+      lastError: item.lastError || 'Recovered after interrupted sync.',
+    };
+  });
+  if (recovered > 0) {
+    saveOfflineSalesQueue(organizationId, next);
+  }
+  return recovered;
 }
 
 export function removeOfflineSale(
@@ -397,16 +450,54 @@ export function clearOfflineTerminalPresence(organizationId: string, tabId?: str
   emitQueueUpdated(organizationId);
 }
 
-export function saveOfflineCatalog(snapshot: CachedCatalogSnapshot) {
+export function getOfflineCatalogQuotaWarning(
+  organizationId: string,
+  branchId: string
+): string | null {
+  return catalogQuotaWarnings.get(`${organizationId}_${branchId}`) || null;
+}
+
+export function saveOfflineCatalog(snapshot: CachedCatalogSnapshot): {
+  saved: boolean;
+  compacted?: boolean;
+  quotaExceeded?: boolean;
+} {
   const storage = getStorage();
-  if (!storage || !snapshot.organizationId || !snapshot.branchId) return;
+  if (!storage || !snapshot.organizationId || !snapshot.branchId) {
+    return { saved: false };
+  }
+  const cacheKey = `${CATALOG_KEY_PREFIX}${snapshot.organizationId}_${snapshot.branchId}`;
+  const warnKey = `${snapshot.organizationId}_${snapshot.branchId}`;
   try {
-    storage.setItem(
-      `${CATALOG_KEY_PREFIX}${snapshot.organizationId}_${snapshot.branchId}`,
-      JSON.stringify(snapshot)
-    );
+    storage.setItem(cacheKey, JSON.stringify(snapshot));
+    catalogQuotaWarnings.delete(warnKey);
+    return { saved: true };
   } catch {
-    // Ignore quota exhaustion in localStorage
+    // Retry with compact products (drop heavy descriptive/image fields) before giving up
+    try {
+      const compactSnapshot: CachedCatalogSnapshot = {
+        ...snapshot,
+        products: snapshot.products.map((p) => {
+          const { description: _d, imageUrl: _i, ...rest } = p;
+          return rest as Product;
+        }),
+      };
+      storage.setItem(cacheKey, JSON.stringify(compactSnapshot));
+      catalogQuotaWarnings.delete(warnKey);
+      return { saved: true, compacted: true };
+    } catch {
+      const msg =
+        'Offline catalog cache reached browser storage limit. Some new product updates may not be available offline on this device.';
+      catalogQuotaWarnings.set(warnKey, msg);
+      if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+        console.warn(`[OfflineCatalog] ${msg}`, {
+          organizationId: snapshot.organizationId,
+          branchId: snapshot.branchId,
+          productCount: snapshot.products.length,
+        });
+      }
+      return { saved: false, quotaExceeded: true };
+    }
   }
 }
 

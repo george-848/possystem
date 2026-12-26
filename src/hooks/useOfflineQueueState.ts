@@ -8,6 +8,7 @@ import {
   getOrCreateTabId,
   isOfflineStorageKeyForOrg,
   OFFLINE_QUEUE_UPDATED_EVENT,
+  recoverStaleSyncingSales,
   type OfflineTerminalPresence,
   type QueuedOfflineSale,
 } from '../lib/offlineQueue';
@@ -94,6 +95,9 @@ export function useOfflineQueueState(
   }, [scopeKey, readQueuedSales, readLocalTerminals]);
 
   useEffect(() => {
+    if (scopedOrgId) {
+      recoverStaleSyncingSales(scopedOrgId);
+    }
     refresh();
 
     const handleCustomEvent = (event: Event) => {
@@ -185,7 +189,7 @@ export function useOfflineQueueState(
 
   useEffect(() => {
     if (localTerminals.length === 0) return;
-    const timer = window.setInterval(refresh, 20000);
+    const timer = window.setInterval(refresh, 10_000);
     return () => window.clearInterval(timer);
   }, [localTerminals.length, refresh]);
 

@@ -73,8 +73,8 @@ interface ScopeSubscriber {
   onVisible: () => void;
 }
 
-const EVAL_TICK_MS = 5_000;
-const EXPRESS_POLL_INTERVAL_MS = 25_000;
+const EVAL_TICK_MS = 3_000;
+const EXPRESS_POLL_INTERVAL_MS = 15_000;
 const FIRESTORE_FRESH_MS = 35_000;
 const TOKEN_CACHE_TTL_MS = 50 * 60_000;
 const COLLECTION_NAME = 'terminalHeartbeats';

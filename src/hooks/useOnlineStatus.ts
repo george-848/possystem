@@ -15,7 +15,7 @@ let pollTimerId: number | null = null;
 let browserListenersAttached = false;
 
 const ONLINE_PROBE_INTERVAL_MS = 30_000;
-const OFFLINE_RETRY_INTERVAL_MS = 8_000;
+const OFFLINE_RETRY_INTERVAL_MS = 5_000;
 const PROBE_TIMEOUT_MS = 2_500;
 const FRESH_SUCCESS_SKIP_MS = 20_000;
 const FOCUS_PROBE_COOLDOWN_MS = 10_000;

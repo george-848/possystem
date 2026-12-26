@@ -14,6 +14,7 @@ import {
 import {
   getOfflineSalesQueue,
   markOfflineSaleStatus,
+  recoverStaleSyncingSales,
   removeOfflineSale,
   shouldQueueOfflineError,
   type QueuedOfflineSale,
@@ -21,6 +22,7 @@ import {
 import { processPosSale } from './posService';
 
 const activeSyncOrgs = new Set<string>();
+const RECEIPT_SYNC_TIMEOUT_MS = 8_000;
 
 export async function syncCashSessionOfflineMarker(params: {
   sessionId?: string;
@@ -48,10 +50,12 @@ async function isServerReachable(): Promise<boolean> {
   if (isRecentlyConfirmedOnline(25_000)) {
     return true;
   }
-  if (!getEffectiveOnlineStatus()) {
-    return probeConnectivityNow({ force: true });
+  // Avoid an extra /api/health round-trip before replaying when the browser is already online;
+  // Firestore calls themselves fail fast and re-queue safely if connectivity drops.
+  if (getEffectiveOnlineStatus()) {
+    return true;
   }
-  return probeConnectivityNow();
+  return probeConnectivityNow({ force: true });
 }
 
 export async function replayOfflineSalesQueue(params: {
@@ -66,6 +70,8 @@ export async function replayOfflineSalesQueue(params: {
   if (activeSyncOrgs.has(params.organizationId)) {
     return { syncedCount: 0, failedCount: 0, remainingCount: queue.length };
   }
+
+  recoverStaleSyncingSales(params.organizationId);
 
   const reachable = await isServerReachable();
   if (!reachable) {
@@ -90,7 +96,7 @@ export async function replayOfflineSalesQueue(params: {
           new Promise<never>((_, reject) => {
             timeoutId = globalThis.setTimeout(() => {
               reject(new Error('Connection timed out while reaching server.'));
-            }, 15000);
+            }, RECEIPT_SYNC_TIMEOUT_MS);
           }),
         ]);
         removeOfflineSale(params.organizationId, item.queueId);
@@ -110,7 +116,11 @@ export async function replayOfflineSalesQueue(params: {
             'pending',
             'Waiting for internet connection to sync.'
           );
-          break;
+          // Only abort the remaining queue if connectivity itself is actually down
+          const stillOnline = await probeConnectivityNow({ force: true });
+          if (!stillOnline) {
+            break;
+          }
         } else {
           markOfflineSaleStatus(params.organizationId, item.queueId, 'failed', msg);
           failedCount += 1;
@@ -168,9 +178,9 @@ export async function retrySingleQueuedSale(params: {
     await Promise.race([
       syncSingleQueuedSale(item, params.settingId),
       new Promise<never>((_, reject) => {
-        timeoutId = globalThis.setTimeout(() => {
-          reject(new Error('Connection timed out while reaching server.'));
-        }, 15000);
+          timeoutId = globalThis.setTimeout(() => {
+            reject(new Error('Connection timed out while reaching server.'));
+          }, RECEIPT_SYNC_TIMEOUT_MS);
       }),
     ]);
     removeOfflineSale(params.organizationId, item.queueId);
