@@ -67,9 +67,9 @@ function SidebarSkeleton({ collapsed }: { collapsed: boolean }) {
   return (
     <aside
       aria-hidden="true"
-      className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen z-20 api-glass-sidebar transition-[width] duration-200 select-none ${
-        collapsed ? 'w-[74px]' : 'w-[264px]'
-      }`}
+      className={`hidden lg:flex flex-col shrink-0 sticky top-0 h-screen z-20 bg-[#0B1628] dark:bg-[#070E1B] border-r border-white/[0.08] transition-[width] duration-200 select-none ${
+ collapsed ? 'w-[74px]' : 'w-[264px]'
+ }`}
     >
       {/* Brand Header */}
       <div
@@ -155,7 +155,7 @@ function HeaderSkeleton() {
   return (
     <header
       aria-hidden="true"
-      className="sticky top-0 z-30 api-glass-header h-16 px-4 lg:px-6 flex items-center justify-between gap-3"
+      className="sticky top-0 z-30 bg-white/95 dark:bg-[#0B1320]/95 border-b border-[#DCE4F0] dark:border-slate-800 h-16 px-4 lg:px-6 flex items-center justify-between gap-3"
     >
       {/* Left: Toggle + Breadcrumb + Context Date */}
       <div className="flex items-center gap-3 min-w-0">
@@ -211,7 +211,7 @@ function KpiGridSkeleton() {
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
       {Array.from({ length: 4 }).map((_, idx) => (
-        <div key={idx} className="api-glass-card p-5 space-y-3">
+        <div key={idx} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3">
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-2 flex-1">
               <SkeletonBlock tone="soft" className="h-3 w-24 rounded-md" />
@@ -237,8 +237,8 @@ function DashboardContentSkeleton() {
 
       {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-7 api-glass-card overflow-hidden">
-          <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between gap-3">
+        <div className="lg:col-span-7 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+          <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-5 py-3.5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <SkeletonBlock className="w-8 h-8 rounded-lg shrink-0" />
               <div className="space-y-1.5">
@@ -262,8 +262,8 @@ function DashboardContentSkeleton() {
           </div>
         </div>
 
-        <div className="lg:col-span-5 api-glass-card overflow-hidden">
-          <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between gap-3">
+        <div className="lg:col-span-5 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+          <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-5 py-3.5 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <SkeletonBlock className="w-8 h-8 rounded-lg shrink-0" />
               <div className="space-y-1.5">
@@ -297,8 +297,8 @@ function DashboardContentSkeleton() {
 
 function TableCardSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <div className="api-glass-card overflow-hidden">
-      <div className="api-glass-header-strip px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+    <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+      <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <SkeletonBlock className="w-8 h-8 rounded-lg shrink-0" />
           <div className="space-y-1.5">
@@ -360,7 +360,7 @@ function PosContentSkeleton() {
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Left: Catalog & Scanner Controls */}
       <div className="lg:col-span-7 xl:col-span-8 space-y-4">
-        <div className="api-glass-card p-4 space-y-3">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <SkeletonBlock className="h-7 w-40 rounded-lg" />
             <div className="flex items-center gap-2">
@@ -382,7 +382,7 @@ function PosContentSkeleton() {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-3">
           {Array.from({ length: 10 }).map((_, idx) => (
-            <div key={idx} className="api-glass-card p-3 space-y-2.5">
+            <div key={idx} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3 space-y-2.5">
               <SkeletonBlock tone="soft" className="h-24 w-full rounded-lg" />
               <SkeletonBlock className="h-3.5 w-3/4 rounded-md" />
               <div className="pt-2 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between">
@@ -395,7 +395,7 @@ function PosContentSkeleton() {
       </div>
 
       {/* Right: Cart Panel */}
-      <div className="lg:col-span-5 xl:col-span-4 api-glass-card overflow-hidden">
+      <div className="lg:col-span-5 xl:col-span-4 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="px-4 py-3 bg-[#14243A] flex items-center gap-2.5">
           <SkeletonBlock tone="navy" className="w-8 h-8 rounded-lg shrink-0" />
           <div className="space-y-1.5 flex-1">
@@ -457,7 +457,7 @@ export function PageSkeleton({
       role="status"
       aria-busy="true"
       aria-label={label}
-      className="min-h-screen flex bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100"
+      className="min-h-screen flex bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100"
     >
       <span className="sr-only">{label}</span>
       <SidebarSkeleton collapsed={collapsed} />

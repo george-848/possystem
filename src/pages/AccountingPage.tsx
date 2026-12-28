@@ -396,7 +396,7 @@ export default function AccountingPage() {
             <button
               type="button"
               onClick={exportStatementCsv}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-100 transition-colors"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold text-[#0F172A] dark:text-slate-100 transition-colors"
             >
               <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
               Export CSV
@@ -404,7 +404,7 @@ export default function AccountingPage() {
             <button
               type="button"
               onClick={exportStatementPdf}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-100 transition-colors"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold text-[#0F172A] dark:text-slate-100 transition-colors"
             >
               <FileSpreadsheet className="w-3.5 h-3.5 text-[#16A34A] dark:text-emerald-400" />
               Export PDF
@@ -438,7 +438,7 @@ export default function AccountingPage() {
                 <button
                   type="button"
                   onClick={() => setShowAccModal(true)}
-                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-100 transition-colors"
+                  className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold text-[#0F172A] dark:text-slate-100 transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                   Add Account
@@ -526,7 +526,7 @@ export default function AccountingPage() {
               className={`px-3.5 py-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                 tab === key
                   ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400'
-                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
+                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
               }`}
             >
               {label}
@@ -540,7 +540,7 @@ export default function AccountingPage() {
         <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
+              <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
                 <tr>
                   <th className="text-left px-4 py-3 font-semibold">Code</th>
                   <th className="text-left px-4 py-3 font-semibold">Account Name</th>
@@ -553,12 +553,12 @@ export default function AccountingPage() {
                 {sortedAccounts.map((acc) => {
                   const tbRow = statements.trialBalance.rows.find((r) => r.accountId === acc.accountId);
                   return (
-                    <tr key={acc.accountId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
+                    <tr key={acc.accountId} className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="px-4 py-2.5 font-mono font-semibold text-[#2563EB] dark:text-blue-400">
                         {acc.code}
                       </td>
                       <td className="px-4 py-2.5">
-                        <p className="font-semibold text-[#172033] dark:text-slate-100">{acc.name}</p>
+                        <p className="font-semibold text-[#0F172A] dark:text-slate-100">{acc.name}</p>
                         {acc.description && (
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">{acc.description}</p>
                         )}
@@ -567,7 +567,7 @@ export default function AccountingPage() {
                         {acc.type}
                       </td>
                       <td className="px-4 py-2.5 text-slate-600 dark:text-slate-400">{acc.subType || '—'}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                      <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                         {formatMoney(tbRow?.netBalanceMinor ?? acc.openingBalanceMinor, sym)}
                       </td>
                     </tr>
@@ -589,10 +589,10 @@ export default function AccountingPage() {
               return (
                 <div key={acc.accountId} className="p-3.5 flex items-center justify-between gap-2 text-xs">
                   <div className="min-w-0">
-                    <p className="font-bold text-[#172033] dark:text-white truncate">{acc.name}</p>
+                    <p className="font-bold text-[#0F172A] dark:text-white truncate">{acc.name}</p>
                     <p className="font-mono text-[11px] text-slate-500 capitalize">{acc.code} · {acc.type}</p>
                   </div>
-                  <span className="font-mono font-bold text-[#172033] dark:text-white shrink-0">
+                  <span className="font-mono font-bold text-[#0F172A] dark:text-white shrink-0">
                     {formatMoney(tbRow?.netBalanceMinor ?? acc.openingBalanceMinor, sym)}
                   </span>
                 </div>
@@ -615,12 +615,12 @@ export default function AccountingPage() {
                 key={entry.entryId}
                 className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden"
               >
-                <div className="px-4 py-2.5 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2">
                     <span className="font-mono font-bold text-[#2563EB] dark:text-blue-400">
                       {entry.entryNumber}
                     </span>
-                    <span className="font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="font-semibold text-[#0F172A] dark:text-slate-100">
                       {entry.description}
                     </span>
                   </div>
@@ -635,11 +635,11 @@ export default function AccountingPage() {
                 <table className="w-full text-xs">
                   <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                     {entry.lines.map((line, i) => (
-                      <tr key={i} className="hover:bg-[#F5F7FB]/50 dark:hover:bg-slate-800/40">
+                      <tr key={i} className="hover:bg-[#F8FAFC]/50 dark:hover:bg-slate-800/40">
                         <td className="px-4 py-2 font-mono text-slate-600 dark:text-slate-400 w-24">
                           {line.accountCode}
                         </td>
-                        <td className="px-4 py-2 text-[#172033] dark:text-slate-100 font-medium">
+                        <td className="px-4 py-2 text-[#0F172A] dark:text-slate-100 font-medium">
                           {line.accountName}
                           {line.memo && (
                             <span className="text-slate-500 dark:text-slate-400 ml-2 font-normal">({line.memo})</span>
@@ -666,7 +666,7 @@ export default function AccountingPage() {
         <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
+              <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
                 <tr>
                   <th className="text-left px-4 py-3 font-semibold">Code</th>
                   <th className="text-left px-4 py-3 font-semibold">Account</th>
@@ -678,9 +678,9 @@ export default function AccountingPage() {
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                 {statements.trialBalance.rows.map((row) => (
-                  <tr key={row.accountId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
+                  <tr key={row.accountId} className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="px-4 py-2 font-mono text-[#2563EB] dark:text-blue-400 font-semibold">{row.code}</td>
-                    <td className="px-4 py-2 font-medium text-[#172033] dark:text-slate-100">{row.name}</td>
+                    <td className="px-4 py-2 font-medium text-[#0F172A] dark:text-slate-100">{row.name}</td>
                     <td className="px-4 py-2 capitalize text-slate-600 dark:text-slate-400">{row.type}</td>
                     <td className="px-4 py-2 text-right tabular-nums text-slate-800 dark:text-slate-200">
                       {formatMoney(row.debitTotalMinor, sym)}
@@ -688,21 +688,21 @@ export default function AccountingPage() {
                     <td className="px-4 py-2 text-right tabular-nums text-slate-800 dark:text-slate-200">
                       {formatMoney(row.creditTotalMinor, sym)}
                     </td>
-                    <td className="px-4 py-2 text-right tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <td className="px-4 py-2 text-right tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                       {formatMoney(row.netBalanceMinor, sym)}
                     </td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 border-t-2 border-[#E2E8F0] dark:border-slate-700 font-bold">
+              <tfoot className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 border-t-2 border-[#E2E8F0] dark:border-slate-700 font-bold">
                 <tr>
-                  <td colSpan={3} className="px-4 py-2.5 text-[#172033] dark:text-white">
+                  <td colSpan={3} className="px-4 py-2.5 text-[#0F172A] dark:text-white">
                     Trial Balance Totals
                   </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-[#172033] dark:text-white">
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#0F172A] dark:text-white">
                     {formatMoney(statements.trialBalance.totalDebitsMinor, sym)}
                   </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums text-[#172033] dark:text-white">
+                  <td className="px-4 py-2.5 text-right tabular-nums text-[#0F172A] dark:text-white">
                     {formatMoney(statements.trialBalance.totalCreditsMinor, sym)}
                   </td>
                   <td className="px-4 py-2.5 text-right font-mono text-emerald-700 dark:text-emerald-400">
@@ -719,7 +719,7 @@ export default function AccountingPage() {
       {tab === 'pnl' && (
         <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-5 space-y-4">
           <div>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Income Statement (Profit &amp; Loss)
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -735,13 +735,13 @@ export default function AccountingPage() {
                 {statements.pnl.revenueRows.map((r) => (
                   <div key={r.accountId} className="px-4 py-2 flex justify-between bg-white dark:bg-[#111C2E]">
                     <span className="text-slate-800 dark:text-slate-200">{r.code} · {r.name}</span>
-                    <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                       {formatMoney(r.netBalanceMinor, sym)}
                     </span>
                   </div>
                 ))}
-                <div className="px-4 py-2.5 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-between font-bold">
-                  <span className="text-[#172033] dark:text-white">Total Revenue</span>
+                <div className="px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-between font-bold">
+                  <span className="text-[#0F172A] dark:text-white">Total Revenue</span>
                   <span className="tabular-nums text-emerald-700 dark:text-emerald-400">
                     {formatMoney(statements.pnl.totalRevenueMinor, sym)}
                   </span>
@@ -757,13 +757,13 @@ export default function AccountingPage() {
                 {statements.pnl.expenseRows.map((r) => (
                   <div key={r.accountId} className="px-4 py-2 flex justify-between bg-white dark:bg-[#111C2E]">
                     <span className="text-slate-800 dark:text-slate-200">{r.code} · {r.name}</span>
-                    <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                       {formatMoney(r.netBalanceMinor, sym)}
                     </span>
                   </div>
                 ))}
-                <div className="px-4 py-2.5 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-between font-bold">
-                  <span className="text-[#172033] dark:text-white">Total Expenses</span>
+                <div className="px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-between font-bold">
+                  <span className="text-[#0F172A] dark:text-white">Total Expenses</span>
                   <span className="tabular-nums text-rose-700 dark:text-rose-400">
                     {formatMoney(statements.pnl.totalExpensesMinor, sym)}
                   </span>
@@ -785,18 +785,18 @@ export default function AccountingPage() {
       {tab === 'balance_sheet' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-5 space-y-3 text-xs">
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">Assets</h3>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Assets</h3>
             <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 border border-[#E2E8F0] dark:border-slate-800 rounded-xl overflow-hidden">
               {statements.balanceSheet.assetRows.map((r) => (
                 <div key={r.accountId} className="px-3.5 py-2 flex justify-between bg-white dark:bg-[#111C2E]">
                   <span className="text-slate-800 dark:text-slate-200">{r.code} · {r.name}</span>
-                  <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                  <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                     {formatMoney(r.netBalanceMinor, sym)}
                   </span>
                 </div>
               ))}
-              <div className="px-3.5 py-2.5 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-between font-bold">
-                <span className="text-[#172033] dark:text-white">Total Assets</span>
+              <div className="px-3.5 py-2.5 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-between font-bold">
+                <span className="text-[#0F172A] dark:text-white">Total Assets</span>
                 <span className="tabular-nums text-[#2563EB] dark:text-blue-400">
                   {formatMoney(statements.balanceSheet.totalAssetsMinor, sym)}
                 </span>
@@ -806,14 +806,14 @@ export default function AccountingPage() {
 
           <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-5 space-y-4 text-xs">
             <div>
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white mb-2">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white mb-2">
                 Liabilities &amp; Owner&apos;s Equity
               </h3>
               <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 border border-[#E2E8F0] dark:border-slate-800 rounded-xl overflow-hidden">
                 {statements.balanceSheet.liabilityRows.map((r) => (
                   <div key={r.accountId} className="px-3.5 py-2 flex justify-between bg-white dark:bg-[#111C2E]">
                     <span className="text-slate-800 dark:text-slate-200">{r.code} · {r.name}</span>
-                    <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                       {formatMoney(r.netBalanceMinor, sym)}
                     </span>
                   </div>
@@ -821,7 +821,7 @@ export default function AccountingPage() {
                 {statements.balanceSheet.equityRows.map((r) => (
                   <div key={r.accountId} className="px-3.5 py-2 flex justify-between bg-white dark:bg-[#111C2E]">
                     <span className="text-slate-800 dark:text-slate-200">{r.code} · {r.name}</span>
-                    <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                       {formatMoney(r.netBalanceMinor, sym)}
                     </span>
                   </div>
@@ -832,8 +832,8 @@ export default function AccountingPage() {
                     {formatMoney(statements.balanceSheet.currentYearEarningsMinor, sym)}
                   </span>
                 </div>
-                <div className="px-3.5 py-2.5 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-between font-bold">
-                  <span className="text-[#172033] dark:text-white">Total Liabilities &amp; Equity</span>
+                <div className="px-3.5 py-2.5 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-between font-bold">
+                  <span className="text-[#0F172A] dark:text-white">Total Liabilities &amp; Equity</span>
                   <span className="tabular-nums text-emerald-700 dark:text-emerald-400">
                     {formatMoney(statements.balanceSheet.totalEquityAndLiabilitiesMinor, sym)}
                   </span>
@@ -841,11 +841,11 @@ export default function AccountingPage() {
               </div>
             </div>
 
-            <div className="p-3.5 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] space-y-1.5">
-              <p className="font-semibold text-[#172033] dark:text-white">Cash Flow Summary</p>
+            <div className="p-3.5 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] space-y-1.5">
+              <p className="font-semibold text-[#0F172A] dark:text-white">Cash Flow Summary</p>
               <div className="flex justify-between">
                 <span className="text-slate-600 dark:text-slate-400">Operating Cash Flow (Net Income Proxy)</span>
-                <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                   {formatMoney(statements.cashFlow.operatingCashMinor, sym)}
                 </span>
               </div>
@@ -880,7 +880,7 @@ export default function AccountingPage() {
           <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
-                <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
+                <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
                   <tr>
                     <th className="text-left px-4 py-3 font-semibold">Statement Date</th>
                     <th className="text-left px-4 py-3 font-semibold">Account</th>
@@ -892,13 +892,13 @@ export default function AccountingPage() {
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                   {bankReconciliations.map((rec) => (
-                    <tr key={rec.reconciliationId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
+                    <tr key={rec.reconciliationId} className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="px-4 py-2.5 font-mono text-slate-600 dark:text-slate-400">{rec.statementDate}</td>
-                      <td className="px-4 py-2.5 font-medium text-[#172033] dark:text-slate-100">{rec.accountName}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-[#172033] dark:text-slate-200">
+                      <td className="px-4 py-2.5 font-medium text-[#0F172A] dark:text-slate-100">{rec.accountName}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums text-[#0F172A] dark:text-slate-200">
                         {formatMoney(rec.statementEndingBalanceMinor, sym)}
                       </td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-[#172033] dark:text-slate-200">
+                      <td className="px-4 py-2.5 text-right tabular-nums text-[#0F172A] dark:text-slate-200">
                         {formatMoney(rec.bookBalanceMinor, sym)}
                       </td>
                       <td
@@ -949,11 +949,11 @@ export default function AccountingPage() {
             className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs rounded-2xl max-w-md w-full p-6 space-y-3.5 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">Add Ledger Account</h3>
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Add Ledger Account</h3>
               <button
                 type="button"
                 onClick={() => setShowAccModal(false)}
-                className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+                className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -968,7 +968,7 @@ export default function AccountingPage() {
                   value={accCode}
                   onChange={(e) => setAccCode(e.target.value)}
                   placeholder="1050"
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -976,7 +976,7 @@ export default function AccountingPage() {
                 <select
                   value={accType}
                   onChange={(e) => setAccType(e.target.value as AccountType)}
-                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="asset">Asset</option>
                   <option value="liability">Liability</option>
@@ -995,7 +995,7 @@ export default function AccountingPage() {
                 value={accName}
                 onChange={(e) => setAccName(e.target.value)}
                 placeholder="e.g., MTN MoMo Merchant Settlement"
-                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -1007,7 +1007,7 @@ export default function AccountingPage() {
                   value={accSubType}
                   onChange={(e) => setAccSubType(e.target.value)}
                   placeholder="Current Asset"
-                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -1017,7 +1017,7 @@ export default function AccountingPage() {
                   step="0.01"
                   value={accOpeningStr}
                   onChange={(e) => setAccOpeningStr(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -1028,7 +1028,7 @@ export default function AccountingPage() {
                 type="text"
                 value={accDesc}
                 onChange={(e) => setAccDesc(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -1036,7 +1036,7 @@ export default function AccountingPage() {
               <button
                 type="button"
                 onClick={() => setShowAccModal(false)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
                 Cancel
               </button>
@@ -1064,13 +1064,13 @@ export default function AccountingPage() {
             className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 Post Double-Entry Journal
               </h3>
               <button
                 type="button"
                 onClick={() => setShowJournalModal(false)}
-                className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+                className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1084,7 +1084,7 @@ export default function AccountingPage() {
                   required
                   value={jrnDate}
                   onChange={(e) => setJrnDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div className="sm:col-span-2">
@@ -1095,7 +1095,7 @@ export default function AccountingPage() {
                   value={jrnDesc}
                   onChange={(e) => setJrnDesc(e.target.value)}
                   placeholder="e.g., Monthly shop rent transfer from Ecobank"
-                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -1131,7 +1131,7 @@ export default function AccountingPage() {
                         prev.map((row, i) => (i === idx ? { ...row, accountId: e.target.value } : row))
                       )
                     }
-                    className="col-span-5 px-2.5 py-1.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="col-span-5 px-2.5 py-1.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     {sortedAccounts.map((acc) => (
                       <option key={acc.accountId} value={acc.accountId}>
@@ -1150,7 +1150,7 @@ export default function AccountingPage() {
                         prev.map((row, i) => (i === idx ? { ...row, debitStr: e.target.value } : row))
                       )
                     }
-                    className="col-span-2 px-2 py-1.5 text-right text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="col-span-2 px-2 py-1.5 text-right text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                   <input
                     type="number"
@@ -1163,7 +1163,7 @@ export default function AccountingPage() {
                         prev.map((row, i) => (i === idx ? { ...row, creditStr: e.target.value } : row))
                       )
                     }
-                    className="col-span-2 px-2 py-1.5 text-right text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="col-span-2 px-2 py-1.5 text-right text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                   <input
                     type="text"
@@ -1174,7 +1174,7 @@ export default function AccountingPage() {
                         prev.map((row, i) => (i === idx ? { ...row, memo: e.target.value } : row))
                       )
                     }
-                    className="col-span-2 px-2 py-1.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="col-span-2 px-2 py-1.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                   <button
                     type="button"
@@ -1188,8 +1188,8 @@ export default function AccountingPage() {
               ))}
             </div>
 
-            <div className="p-3 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="tabular-nums space-x-4 text-[#172033] dark:text-slate-200">
+            <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="tabular-nums space-x-4 text-[#0F172A] dark:text-slate-200">
                 <span>Debits: <strong>{formatMoney(draftJournalCheck.totalDebitMinor, sym)}</strong></span>
                 <span>Credits: <strong>{formatMoney(draftJournalCheck.totalCreditMinor, sym)}</strong></span>
               </div>
@@ -1208,7 +1208,7 @@ export default function AccountingPage() {
               <button
                 type="button"
                 onClick={() => setShowJournalModal(false)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
                 Cancel
               </button>
@@ -1236,13 +1236,13 @@ export default function AccountingPage() {
             className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs rounded-2xl max-w-md w-full p-6 space-y-3.5 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 Bank / MoMo Statement Reconciliation
               </h3>
               <button
                 type="button"
                 onClick={() => setShowRecModal(false)}
-                className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+                className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1253,7 +1253,7 @@ export default function AccountingPage() {
               <select
                 value={recAccountId}
                 onChange={(e) => setRecAccountId(e.target.value)}
-                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 {sortedAccounts.map((acc) => (
                   <option key={acc.accountId} value={acc.accountId}>
@@ -1271,7 +1271,7 @@ export default function AccountingPage() {
                   required
                   value={recDate}
                   onChange={(e) => setRecDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -1282,12 +1282,12 @@ export default function AccountingPage() {
                   required
                   value={recStatementStr}
                   onChange={(e) => setRecStatementStr(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 text-xs flex justify-between tabular-nums text-[#172033] dark:text-slate-100">
+            <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 text-xs flex justify-between tabular-nums text-[#0F172A] dark:text-slate-100">
               <span>Current Book Balance:</span>
               <strong>{formatMoney(recBookBalanceMinor, sym)}</strong>
             </div>
@@ -1299,7 +1299,7 @@ export default function AccountingPage() {
                 value={recNotes}
                 onChange={(e) => setRecNotes(e.target.value)}
                 placeholder="Statement reference or MoMo merchant batch"
-                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -1307,7 +1307,7 @@ export default function AccountingPage() {
               <button
                 type="button"
                 onClick={() => setShowRecModal(false)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200"
               >
                 Cancel
               </button>

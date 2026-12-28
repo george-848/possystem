@@ -104,18 +104,18 @@ export const LocationFormModal = memo(function LocationFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4 overflow-y-auto"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
       <form
         onSubmit={onSubmit}
-        className="w-full max-w-xl api-glass-card p-5 space-y-4 my-6"
+        className="w-full max-w-xl bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4 my-6"
       >
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div>
-            <h2 className="text-base font-bold text-[#172033] dark:text-white">
+            <h2 className="text-base font-bold text-[#0F172A] dark:text-white">
               {editingLocation ? `Edit Location · ${editingLocation.name}` : 'Create Inventory Location'}
             </h2>
             <p className="text-xs text-slate-500">
@@ -317,7 +317,7 @@ export const LocationFormModal = memo(function LocationFormModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-3.5 py-2 text-xs font-medium"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3.5 py-2 text-xs font-medium"
           >
             Cancel
           </button>

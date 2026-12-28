@@ -191,7 +191,7 @@ export const SidebarNav = React.memo(function SidebarNav({
     <div
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className={`sidebar-shell relative api-glass-sidebar flex flex-col h-full text-slate-200 ${
+      className={`sidebar-shell relative bg-[#0B1628] dark:bg-[#070E1B] border-r border-white/[0.08] flex flex-col h-full text-slate-200 ${
         isMobileDrawer ? 'w-[252px]' : isCollapsed ? 'w-[64px]' : 'w-[236px]'
       }`}
     >

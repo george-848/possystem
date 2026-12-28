@@ -1,6 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
 import {
   Bell,
   ChevronDown,
@@ -28,6 +27,7 @@ import {
 } from './OfflineQueueModal';
 import { OfflineConnectivityBadge } from './OfflineStatusIndicator';
 import { OfflineSyncBanner, PWAInstallButton } from './PWAControls';
+import { CommandPalette } from './CommandPalette';
 import { SidebarNav } from './SidebarNav';
 import { SectionTabs } from './ui/SectionTabs';
 import { WorkspaceBackdrop } from './WorkspaceBackdrop';
@@ -119,9 +119,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [queueModalOpen, setQueueModalOpen] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const deferredSearchTerm = useDeferredValue(searchTerm);
-  const [searchFocused, setSearchFocused] = useState(false);
   const [switchingTenant, setSwitchingTenant] = useState(false);
   const [logoError, setLogoError] = useState(false);
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
@@ -440,9 +440,14 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
-  // Global Ctrl+B / Cmd+B shortcut to toggle desktop sidebar, and Escape to close mobile drawer
+  // Global Ctrl+K / Cmd+K for Command Palette, Ctrl+B / Cmd+B to toggle sidebar, Escape to close drawer
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'b') {
         const target = e.target as HTMLElement | null;
         const tag = target?.tagName?.toLowerCase();
@@ -716,8 +721,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <MotionConfig reducedMotion={reducedMotion ? 'always' : 'user'}>
-      <div className="min-h-screen flex bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100">
+      <div className="min-h-screen flex bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100">
         {/* Fixed Desktop Navy Sidebar (hidden on /pos full-screen mode — accessible via Menu drawer) */}
         {!isPosRoute && (
           <aside className="no-print hidden lg:block shrink-0 sticky top-0 h-screen z-20">
@@ -729,35 +733,23 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         )}
 
         {/* Responsive Slide-Over Drawer (mobile everywhere + desktop on /pos) */}
-        <AnimatePresence>
-          {mobileMenuOpen && (
-            <div className={`no-print fixed inset-0 z-40 flex ${isPosRoute ? '' : 'lg:hidden'}`}>
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.16 }}
-                className="fixed inset-0 bg-[#14243A]/65"
-                onClick={handleCloseMobile}
-              />
-              <motion.div
-                initial={{ x: -252 }}
-                animate={{ x: 0 }}
-                exit={{ x: -252 }}
-                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                className="relative z-10 h-full"
-              >
-                <SidebarNav collapsed={false} isMobileDrawer {...sidebarSharedProps} />
-              </motion.div>
+        {mobileMenuOpen && (
+          <div className={`no-print fixed inset-0 z-40 flex ${isPosRoute ? '' : 'lg:hidden'}`}>
+            <div
+              className="fixed inset-0 bg-[#14243A]/65 enterprise-fade-in"
+              onClick={handleCloseMobile}
+            />
+            <div className="relative z-10 h-full enterprise-drawer-in">
+              <SidebarNav collapsed={false} isMobileDrawer {...sidebarSharedProps} />
             </div>
-          )}
-        </AnimatePresence>
+          </div>
+        )}
 
         {/* Main Content Shell (over faint shadowed transparent background scene) */}
         <div className="flex-1 flex flex-col min-w-0 relative overflow-x-clip">
           <WorkspaceBackdrop />
           <header
-            className={`no-print sticky top-0 z-30 api-glass-header px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 ${
+            className={`no-print sticky top-0 z-30 bg-white/95 dark:bg-[#0B1320]/95 border-b border-[#DCE4F0] dark:border-slate-800 px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 ${
               isPosRoute ? 'h-14 lg:px-3.5' : 'h-16 lg:px-6'
             }`}
           >
@@ -768,7 +760,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 onClick={() => setMobileMenuOpen(true)}
                 className={`${
                   isPosRoute ? 'inline-flex items-center gap-1.5' : 'lg:hidden'
-                } p-2 rounded-lg text-[#172033] dark:text-slate-100 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors cursor-pointer`}
+                } p-2 rounded-lg text-[#0F172A] dark:text-slate-100 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors cursor-pointer`}
                 aria-label="Open navigation menu"
                 title={isPosRoute ? 'Open navigation menu' : undefined}
               >
@@ -781,7 +773,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={toggleSidebarCollapse}
-                  className="hidden lg:inline-flex p-2 rounded-lg text-[#475569] dark:text-slate-300 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 hover:text-[#172033] dark:hover:text-white transition-colors cursor-pointer"
+                  className="hidden lg:inline-flex p-2 rounded-lg text-[#475569] dark:text-slate-300 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 hover:text-[#0F172A] dark:hover:text-white transition-colors cursor-pointer"
                   aria-label={sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
                   title={sidebarCollapsed ? 'Expand sidebar (Ctrl+B)' : 'Collapse sidebar (Ctrl+B)'}
                 >
@@ -797,7 +789,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-[#64748B] dark:text-slate-400">
                   <span className="truncate">{currentSectionLabel}</span>
                   <span>/</span>
-                  <span className="text-[#172033] dark:text-slate-200 font-semibold truncate">
+                  <span className="text-[#0F172A] dark:text-slate-200 font-semibold truncate">
                     {currentPageLabel}
                   </span>
                 </div>
@@ -815,69 +807,25 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               </div>
             </div>
 
-            {/* Right: Search, Branch Selector, Notifications, Help, Theme, User Profile */}
+            {/* Right: Command Palette Trigger, Branch Selector, POS Launch, Theme, Notifications, Profile */}
             <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
-              {/* Global Search (hidden on /pos which has dedicated product & barcode search) */}
-              <div className={isPosRoute ? 'hidden' : 'relative hidden md:block w-40 lg:w-44 xl:w-56 group'}>
-                <Search className="w-3.5 h-3.5 text-[#64748B] dark:text-slate-400 group-focus-within:text-[#2563EB] dark:group-focus-within:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
-                <input
-                  type="text"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                  onFocus={() => setSearchFocused(true)}
-                  onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
-                  placeholder="Search products, receipts..."
-                  className="w-full pl-8 pr-7 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
-                />
-                {searchTerm && (
-                  <button
-                    type="button"
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      setSearchTerm('');
-                    }}
-                    aria-label="Clear search"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-slate-700 dark:hover:text-white"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-                <AnimatePresence>
-                  {searchFocused && globalSearchResults.length > 0 && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 4, scale: 0.98 }}
-                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute left-0 right-0 mt-1.5 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800"
-                    >
-                      {globalSearchResults.map((res) => (
-                        <button
-                          key={`${res.type}_${res.id}`}
-                          type="button"
-                          onMouseDown={() => {
-                            setSearchTerm('');
-                            navigate(res.to);
-                          }}
-                          className="w-full text-left px-3.5 py-2.5 hover:bg-[#EFF6FF]/70 dark:hover:bg-slate-800/70 flex items-center justify-between gap-2 transition-colors"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-xs font-semibold text-[#172033] dark:text-white truncate">
-                              {res.title}
-                            </p>
-                            <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate">
-                              {res.subtitle}
-                            </p>
-                          </div>
-                          <span className="text-[10.5px] font-semibold text-[#2563EB] dark:text-blue-300 shrink-0">
-                            {res.type}
-                          </span>
-                        </button>
-                      ))}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+              {/* Command Palette Trigger (hidden on /pos which has dedicated product & barcode search) */}
+              {!isPosRoute && (
+                <button
+                  type="button"
+                  onClick={() => setCommandPaletteOpen(true)}
+                  aria-label="Open command palette (Ctrl+K)"
+                  className="inline-flex items-center justify-between gap-2.5 h-9 px-2.5 md:px-3 md:w-48 xl:w-60 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#111C2E] hover:border-[#2563EB]/60 text-xs text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2 min-w-0">
+                    <Search className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                    <span className="hidden md:inline truncate">Search or jump...</span>
+                  </span>
+                  <kbd className="hidden md:inline-block px-1.5 py-0.5 rounded bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[10px] font-mono text-slate-500 dark:text-slate-400 shrink-0">
+                    ⌘K
+                  </kbd>
+                </button>
+              )}
 
               {/* Active Branch Selector */}
               {authorizedBranches.length > 0 && (
@@ -901,7 +849,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                         ? `Device pinned to ${devicePin.branchName} (${devicePin.terminalCode})`
                         : 'Switch Active Branch'
                     }
-                    className="hidden sm:block px-2.5 py-1.5 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] max-w-[128px] xl:max-w-[165px] truncate"
+                    className="hidden sm:block h-9 px-2.5 text-xs font-semibold bg-[#F8FAFC] dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] max-w-[132px] xl:max-w-[170px] truncate"
                   >
                     {authorizedBranches.map((b) => (
                       <option key={b.branchId} value={b.branchId} className="bg-white dark:bg-slate-900">
@@ -922,9 +870,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     onMouseEnter={() => prefetchRouteModule('/pos')}
                     onFocus={() => prefetchRouteModule('/pos')}
                     onTouchStart={() => prefetchRouteModule('/pos')}
-                    className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap"
+                    className="hidden xl:inline-flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors whitespace-nowrap"
                   >
-                    <ShoppingCart className="w-3.5 h-3.5 enterprise-swing" />
+                    <ShoppingCart className="w-3.5 h-3.5" />
                     <span>Open POS</span>
                   </NavLink>
                   <NavLink
@@ -934,7 +882,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                     onMouseEnter={() => prefetchRouteModule('/pos')}
                     onFocus={() => prefetchRouteModule('/pos')}
                     onTouchStart={() => prefetchRouteModule('/pos')}
-                    className="inline-flex xl:hidden items-center justify-center p-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white shadow-xs transition-colors"
+                    className="inline-flex xl:hidden items-center justify-center w-9 h-9 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white transition-colors"
                   >
                     <ShoppingCart className="w-4 h-4" />
                   </NavLink>
@@ -956,29 +904,13 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
               {/* Install Offline PWA App */}
               <PWAInstallButton />
 
-              {/* Reduce Motion / Fast Mode Toggle */}
-              <button
-                type="button"
-                onClick={toggleReducedMotion}
-                aria-pressed={reducedMotion}
-                aria-label={reducedMotion ? 'Enable animations' : 'Reduce animations for faster performance'}
-                title={reducedMotion ? 'Fast Mode ON (Animations Off)' : 'Fast Mode OFF (Animations On)'}
-                className={`p-2 rounded-lg border transition-colors cursor-pointer ${
-                  reducedMotion
-                    ? 'border-[#0D9488] bg-[#0D9488]/10 text-[#0D9488] dark:border-teal-400/70 dark:bg-teal-500/15 dark:text-teal-300'
-                    : 'border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-[#64748B] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800'
-                }`}
-              >
-                <Zap className="w-4 h-4" />
-              </button>
-
               {/* Theme Switcher */}
               <button
                 type="button"
                 onClick={toggleTheme}
                 aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
                 title={isDark ? 'Light Mode' : 'Dark Mode'}
-                className="group p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-[#64748B] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                className="group w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#64748B] dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 {isDark ? (
                   <Sun className="w-4 h-4 text-amber-400 group-hover:rotate-45 transition-transform duration-200" />
@@ -987,56 +919,38 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 )}
               </button>
 
-              {/* Help / Support */}
-              <button
-                type="button"
-                onClick={() => setHelpOpen(true)}
-                aria-label="Help & POS Shortcuts"
-                title="Help & Keyboard Shortcuts"
-                className="hidden sm:inline-flex group p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-sky-600 dark:text-sky-400 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
-              >
-                <HelpCircle className="w-4 h-4 enterprise-swing" />
-              </button>
-
               {/* Notification Centre */}
               <div className="relative" ref={notifRef}>
                 <button
                   type="button"
                   onClick={() => setNotifOpen((v) => !v)}
-                  className="group relative p-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A] text-[#64748B] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                  className="group relative w-9 h-9 inline-flex items-center justify-center rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#64748B] dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   aria-label="Open notifications"
                 >
                   <Bell
-                    className={`w-4 h-4 enterprise-swing ${
+                    className={`w-4 h-4 ${
                       unreadCount > 0
                         ? 'text-amber-500 dark:text-amber-400 enterprise-swing-bell'
                         : 'text-amber-600/85 dark:text-amber-400/80'
                     }`}
                   />
                   {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center tabular-nums shadow-xs">
+                    <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#DC2626] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
                       {unreadCount > 99 ? '99+' : unreadCount}
                     </span>
                   )}
                 </button>
 
-                <AnimatePresence>
-                  {notifOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 4, scale: 0.98 }}
-                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden"
-                    >
-                    <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between bg-[#F5F7FB] dark:bg-[#0B1320]">
-                      <span className="text-sm font-semibold text-[#172033] dark:text-white">
+                {notifOpen && (
+                  <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden enterprise-modal-in">
+                    <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between bg-[#F8FAFC] dark:bg-[#0B1320]">
+                      <span className="text-sm font-semibold text-[#0F172A] dark:text-white">
                         Notifications
                       </span>
                       <button
                         type="button"
                         onClick={() => setNotifOpen(false)}
-                        className="text-[#64748B] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white p-1 rounded-md"
+                        className="text-[#64748B] hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white p-1 rounded-md"
                       >
                         <X className="w-4 h-4" />
                       </button>
@@ -1059,7 +973,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                               }`}
                             >
                               <div className="flex items-start justify-between gap-2">
-                                <p className="text-xs font-semibold text-[#172033] dark:text-white">
+                                <p className="text-xs font-semibold text-[#0F172A] dark:text-white">
                                   {n.title}
                                 </p>
                                 {!isRead && userProfile && (
@@ -1085,24 +999,23 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                         })
                       )}
                     </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                  </div>
+                )}
               </div>
 
-              {/* User Avatar & Profile Dropdown */}
+              {/* User Avatar & Profile Dropdown (includes Preferences & Help) */}
               <div className="relative" ref={profileRef}>
                 <button
                   type="button"
                   onClick={() => setProfileMenuOpen((v) => !v)}
-                  className="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#16243A] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                  className="inline-flex items-center gap-2 h-9 pl-1 pr-2 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   aria-label="Account menu"
                 >
-                  <span className="w-7 h-7 rounded-md bg-gradient-to-br from-[#14243A] to-[#2563EB] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                  <span className="w-7 h-7 rounded-md bg-gradient-to-br from-[#0F1F38] to-[#2563EB] text-white text-[11px] font-bold flex items-center justify-center shrink-0">
                     {userInitials}
                   </span>
                   <span className="hidden lg:block text-left max-w-[120px]">
-                    <span className="block text-xs font-semibold text-[#172033] dark:text-white truncate leading-tight">
+                    <span className="block text-xs font-semibold text-[#0F172A] dark:text-white truncate leading-tight">
                       {userProfile?.fullName?.split(' ')[0] || 'Account'}
                     </span>
                     <span className="block text-[10px] text-[#64748B] dark:text-slate-400 truncate leading-tight">
@@ -1116,17 +1029,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                   />
                 </button>
 
-                <AnimatePresence>
-                  {profileMenuOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 4, scale: 0.98 }}
-                      transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-                      className="absolute right-0 mt-2 w-60 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden"
-                    >
-                    <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]">
-                      <p className="text-xs font-semibold text-[#172033] dark:text-white truncate">
+                {profileMenuOpen && (
+                  <div className="absolute right-0 mt-2 w-60 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden enterprise-modal-in">
+                    <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320]">
+                      <p className="text-xs font-semibold text-[#0F172A] dark:text-white truncate">
                         {userProfile?.fullName}
                       </p>
                       <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate">
@@ -1141,9 +1047,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                             setProfileMenuOpen(false);
                             navigate('/cash-register');
                           }}
-                          className="group w-full text-left px-3 py-2 rounded-lg text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 flex items-center gap-2"
+                          className="group w-full text-left px-3 py-2 rounded-lg text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 flex items-center gap-2"
                         >
-                          <Wallet className={`w-3.5 h-3.5 enterprise-swing ${CATEGORY_COLOR_MAP.Core.textClass}`} />
+                          <Wallet className={`w-3.5 h-3.5 ${CATEGORY_COLOR_MAP.Core.textClass}`} />
                           <span>Cash Register</span>
                         </button>
                       )}
@@ -1155,9 +1061,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                               setProfileMenuOpen(false);
                               navigate('/settings');
                             }}
-                            className="group w-full text-left px-3 py-2 rounded-lg text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 flex items-center gap-2"
+                            className="group w-full text-left px-3 py-2 rounded-lg text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 flex items-center gap-2"
                           >
-                            <Settings className={`w-3.5 h-3.5 enterprise-swing ${CATEGORY_COLOR_MAP.Administration.textClass}`} />
+                            <Settings className={`w-3.5 h-3.5 ${CATEGORY_COLOR_MAP.Administration.textClass}`} />
                             <span>System Settings</span>
                           </button>
                           <button
@@ -1166,9 +1072,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                               setProfileMenuOpen(false);
                               navigate('/billing');
                             }}
-                            className="group w-full text-left px-3 py-2 rounded-lg text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 flex items-center gap-2"
+                            className="group w-full text-left px-3 py-2 rounded-lg text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 flex items-center gap-2"
                           >
-                            <Crown className={`w-3.5 h-3.5 enterprise-swing ${CATEGORY_COLOR_MAP.Administration.textClass}`} />
+                            <Crown className={`w-3.5 h-3.5 ${CATEGORY_COLOR_MAP.Administration.textClass}`} />
                             <span>Plan &amp; Billing</span>
                           </button>
                         </>
@@ -1179,10 +1085,35 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                           setProfileMenuOpen(false);
                           navigate('/forgot-password');
                         }}
-                        className="group w-full text-left px-3 py-2 rounded-lg text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 flex items-center gap-2"
+                        className="group w-full text-left px-3 py-2 rounded-lg text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 flex items-center gap-2"
                       >
-                        <KeyRound className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 enterprise-swing" />
+                        <KeyRound className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                         <span>Reset Password (OTP)</span>
+                      </button>
+                      <div className="my-1 border-t border-[#E2E8F0] dark:border-slate-800" />
+                      <button
+                        type="button"
+                        onClick={() => toggleReducedMotion()}
+                        className="w-full text-left px-3 py-2 rounded-lg text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 flex items-center justify-between gap-2"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Zap className={`w-3.5 h-3.5 ${reducedMotion ? 'text-[#0D9488]' : 'text-slate-400'}`} />
+                          <span>Fast Mode</span>
+                        </span>
+                        <span className={`text-[10.5px] font-semibold ${reducedMotion ? 'text-[#0D9488]' : 'text-slate-400'}`}>
+                          {reducedMotion ? 'ON' : 'OFF'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setProfileMenuOpen(false);
+                          setHelpOpen(true);
+                        }}
+                        className="w-full text-left px-3 py-2 rounded-lg text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 flex items-center gap-2"
+                      >
+                        <HelpCircle className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
+                        <span>Help &amp; Shortcuts</span>
                       </button>
                       <div className="my-1 border-t border-[#E2E8F0] dark:border-slate-800" />
                       <button
@@ -1197,9 +1128,8 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                         <span>Sign Out</span>
                       </button>
                     </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
+                  </div>
+                )}
               </div>
             </div>
           </header>
@@ -1259,91 +1189,96 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Help & Keyboard Shortcuts Modal */}
-        <AnimatePresence>
-          {helpOpen && (
-            <div className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-[#14243A]/70 p-4 overflow-y-auto">
-              <div className="api-glass-card enterprise-modal-in max-w-md w-full overflow-hidden shadow-2xl">
-              <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between">
+        {helpOpen && (
+            <div className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-[#0F172A]/65 p-4 overflow-y-auto">
+              <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-700 rounded-2xl enterprise-modal-in max-w-md w-full overflow-hidden shadow-2xl">
+              <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-5 py-3.5 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Keyboard className="w-4 h-4 text-[#2563EB]" />
-                  <h3 className="text-sm font-semibold text-[#172033] dark:text-white">
+                  <h3 className="text-sm font-semibold text-[#0F172A] dark:text-white">
                     Quick Reference &amp; Support
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setHelpOpen(false)}
-                  className="p-1 rounded-md text-[#64748B] hover:text-[#172033] dark:hover:text-white"
+                  className="p-1 rounded-md text-[#64748B] hover:text-[#0F172A] dark:hover:text-white"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
               <div className="p-5 space-y-4 text-xs">
                 <div>
-                  <p className="font-semibold text-[#172033] dark:text-white mb-2">
-                    POS Terminal Keyboard Shortcuts
+                  <p className="font-semibold text-[#0F172A] dark:text-white mb-2">
+                    POS &amp; Workspace Keyboard Shortcuts
                   </p>
                   <div className="space-y-1.5 text-[#64748B] dark:text-slate-300">
                     <div className="flex items-center justify-between py-1 border-b border-[#E2E8F0] dark:border-slate-800">
+                      <span>Open Command Palette</span>
+                      <kbd className="px-2 py-0.5 rounded bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#0F172A] dark:text-white">
+                        Ctrl+K
+                      </kbd>
+                    </div>
+                    <div className="flex items-center justify-between py-1 border-b border-[#E2E8F0] dark:border-slate-800">
                       <span>Focus Barcode Scanner</span>
-                      <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
+                      <kbd className="px-2 py-0.5 rounded bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#0F172A] dark:text-white">
                         F2
                       </kbd>
                     </div>
                     <div className="flex items-center justify-between py-1 border-b border-[#E2E8F0] dark:border-slate-800">
                       <span>Focus Product Search</span>
-                      <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
+                      <kbd className="px-2 py-0.5 rounded bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#0F172A] dark:text-white">
                         F4
                       </kbd>
                     </div>
                     <div className="flex items-center justify-between py-1 border-b border-[#E2E8F0] dark:border-slate-800">
                       <span>Hold / Park Active Cart</span>
-                      <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
+                      <kbd className="px-2 py-0.5 rounded bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#0F172A] dark:text-white">
                         F8
                       </kbd>
                     </div>
                     <div className="flex items-center justify-between py-1 border-b border-[#E2E8F0] dark:border-slate-800">
                       <span>Proceed to Payment Modal</span>
-                      <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
+                      <kbd className="px-2 py-0.5 rounded bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#0F172A] dark:text-white">
                         F9
                       </kbd>
                     </div>
                     <div className="flex items-center justify-between py-1 border-b border-[#E2E8F0] dark:border-slate-800">
                       <span>Confirm &amp; Print (in Payment Modal)</span>
-                      <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
+                      <kbd className="px-2 py-0.5 rounded bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#0F172A] dark:text-white">
                         Ctrl+↵
                       </kbd>
                     </div>
                     <div className="flex items-center justify-between py-1 border-b border-[#E2E8F0] dark:border-slate-800">
                       <span>Toggle Sidebar (Desktop)</span>
-                      <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
+                      <kbd className="px-2 py-0.5 rounded bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#0F172A] dark:text-white">
                         Ctrl+B
                       </kbd>
                     </div>
                     <div className="flex items-center justify-between py-1">
                       <span>Quantity Multiplier Scan</span>
-                      <kbd className="px-2 py-0.5 rounded bg-[#F5F7FB] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#172033] dark:text-white">
+                      <kbd className="px-2 py-0.5 rounded bg-[#F8FAFC] dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 font-mono text-[11px] font-semibold text-[#0F172A] dark:text-white">
                         3*SKU
                       </kbd>
                     </div>
                   </div>
                 </div>
-                <div className="p-3 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 space-y-1">
-                  <p className="font-semibold text-[#172033] dark:text-white">
+                <div className="p-3 rounded-lg bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 space-y-1">
+                  <p className="font-semibold text-[#0F172A] dark:text-white">
                     Workspace Info
                   </p>
                   <p className="text-[#64748B] dark:text-slate-400">
-                    Organization: <strong className="text-[#172033] dark:text-slate-200">{organization?.businessName}</strong>
+                    Organization: <strong className="text-[#0F172A] dark:text-slate-200">{organization?.businessName}</strong>
                   </p>
                   <p className="text-[#64748B] dark:text-slate-400">
-                    Active Branch: <strong className="text-[#172033] dark:text-slate-200">{activeBranch?.branchName || 'All'}</strong>
+                    Active Branch: <strong className="text-[#0F172A] dark:text-slate-200">{activeBranch?.branchName || 'All'}</strong>
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <Link
                     to="/documentation"
                     onClick={() => setHelpOpen(false)}
-                    className="px-3.5 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-[#172033] dark:text-slate-100 text-xs font-semibold transition-colors"
+                    className="px-3.5 py-2 rounded-lg border border-[#DCE4F0] dark:border-slate-700 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-[#0F172A] dark:text-slate-100 text-xs font-semibold transition-colors"
                   >
                     Open Full Guide &amp; Download PPTX / PDF
                   </Link>
@@ -1359,7 +1294,19 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           )}
-        </AnimatePresence>
+
+        <CommandPalette
+          open={commandPaletteOpen}
+          onClose={() => setCommandPaletteOpen(false)}
+          navItems={visibleNavItems}
+          hasFeature={hasFeature}
+          query={searchTerm}
+          onQueryChange={setSearchTerm}
+          dataResults={globalSearchResults}
+          canOpenPos={hasPermission('sales.create')}
+          canOpenCashRegister={hasPermission('cashSessions.view')}
+          onOpenHelp={() => setHelpOpen(true)}
+        />
 
         <OfflineQueueModal
           open={queueModalOpen}
@@ -1373,6 +1320,5 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           onNotify={notify}
         />
       </div>
-    </MotionConfig>
   );
 }

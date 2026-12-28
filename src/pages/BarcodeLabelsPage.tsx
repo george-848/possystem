@@ -146,7 +146,7 @@ export default function BarcodeLabelsPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 print:hidden">
-        <div className="lg:col-span-5 api-glass-card p-4 space-y-3 text-xs">
+        <div className="lg:col-span-5 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-3 text-xs">
           <div className="relative">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
@@ -160,7 +160,7 @@ export default function BarcodeLabelsPage() {
             {filteredProducts.map((p) => (
               <div key={p.productId} className="py-2 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-semibold text-[#172033] dark:text-white truncate">{p.name}</p>
+                  <p className="font-semibold text-[#0F172A] dark:text-white truncate">{p.name}</p>
                   <p className="font-mono text-[11px] text-slate-500">
                     {p.barcode || p.sku || 'Auto'} · {formatMoney(p.sellingPriceMinor, sym)}
                   </p>
@@ -177,9 +177,9 @@ export default function BarcodeLabelsPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-7 api-glass-card p-4 space-y-3 text-xs">
+        <div className="lg:col-span-7 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">Label Options & Queue ({queue.length})</h3>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Label Options & Queue ({queue.length})</h3>
             <select
               value={layout}
               onChange={(e) => setLayout(e.target.value as 'a4_3col' | 'a4_4col' | 'thermal_58')}
@@ -200,7 +200,7 @@ export default function BarcodeLabelsPage() {
             {queue.map((item) => (
               <div key={item.productId} className="py-2 flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-semibold text-[#172033] dark:text-white truncate">{item.name}</p>
+                  <p className="font-semibold text-[#0F172A] dark:text-white truncate">{item.name}</p>
                   <p className="font-mono text-[11px] text-slate-500">{item.barcode}</p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">

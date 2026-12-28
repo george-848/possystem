@@ -381,7 +381,7 @@ export default function PlatformTenantFeaturesPanel({
 
   if (tenants.length === 0) {
     return (
-      <div className="api-glass-card p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-8 text-center text-sm text-slate-500 dark:text-slate-400">
         No registered tenants available to customize.
       </div>
     );
@@ -390,9 +390,9 @@ export default function PlatformTenantFeaturesPanel({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
       {/* Left: Tenant Picker */}
-      <div className="lg:col-span-4 api-glass-card p-4 space-y-3 h-fit">
+      <div className="lg:col-span-4 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-3 h-fit">
         <div>
-          <h2 className="text-sm font-bold text-[#172033] dark:text-white">
+          <h2 className="text-sm font-bold text-[#0F172A] dark:text-white">
             Select Organization / Tenant
           </h2>
           <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -407,7 +407,7 @@ export default function PlatformTenantFeaturesPanel({
             value={tenantSearch}
             onChange={(e) => setTenantSearch(e.target.value)}
             placeholder="Search tenant name or email..."
-            className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+            className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
           />
         </div>
 
@@ -423,10 +423,10 @@ export default function PlatformTenantFeaturesPanel({
                 type="button"
                 onClick={() => onSelectTenant(tenant.tenantId)}
                 className={`w-full text-left p-3 rounded-xl border transition-all ${
-                  isSelected
-                    ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-sm'
-                    : 'bg-[#F5F7FB]/80 dark:bg-[#0B1320]/60 border-[#E2E8F0] dark:border-slate-800 hover:border-[#2563EB]/60 text-[#172033] dark:text-slate-100'
-                }`}
+ isSelected
+ ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-sm'
+ : 'bg-[#F8FAFC]/80 dark:bg-[#0B1320]/60 border-[#E2E8F0] dark:border-slate-800 hover:border-[#2563EB]/60 text-[#0F172A] dark:text-slate-100'
+ }`}
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold truncate">{tenant.businessName}</span>
@@ -464,12 +464,12 @@ export default function PlatformTenantFeaturesPanel({
 
       {/* Right: Module & Feature Matrix */}
       {selectedTenant && selectedPlan && (
-        <div className="lg:col-span-8 api-glass-card p-5 space-y-4">
+        <div className="lg:col-span-8 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#E2E8F0] dark:border-slate-800 pb-3.5">
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <SlidersHorizontal className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-                <h2 className="text-base font-bold text-[#172033] dark:text-white">
+                <h2 className="text-base font-bold text-[#0F172A] dark:text-white">
                   {selectedTenant.businessName}
                 </h2>
                 <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-300 border border-blue-200 dark:border-blue-900">
@@ -494,7 +494,7 @@ export default function PlatformTenantFeaturesPanel({
                   type="button"
                   disabled={resetting || saving}
                   onClick={() => void handleResetToPlanDefaults()}
-                  className="api-pill-btn inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-50"
+                  className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 disabled:opacity-50"
                 >
                   {resetting ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -522,7 +522,7 @@ export default function PlatformTenantFeaturesPanel({
           </div>
 
           {/* Access Duration + Audit Note */}
-          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-3.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320]/70 border border-[#E2E8F0] dark:border-slate-800">
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 p-3.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320]/70 border border-[#E2E8F0] dark:border-slate-800">
             <div className="sm:col-span-4">
               <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Override Duration
@@ -534,7 +534,7 @@ export default function PlatformTenantFeaturesPanel({
                     e.target.value as 'permanent' | '14' | '30' | '90' | 'custom'
                   )
                 }
-                className="w-full px-3 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="permanent">Permanent (No Expiry)</option>
                 <option value="14">14 Days</option>
@@ -554,7 +554,7 @@ export default function PlatformTenantFeaturesPanel({
                   max={3650}
                   value={customDays}
                   onChange={(e) => setCustomDays(e.target.value)}
-                  className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             )}
@@ -568,7 +568,7 @@ export default function PlatformTenantFeaturesPanel({
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 placeholder="e.g. Custom BOM access enabled for Starter tenant"
-                className="w-full px-3 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
           </div>
@@ -582,7 +582,7 @@ export default function PlatformTenantFeaturesPanel({
                 value={featureSearch}
                 onChange={(e) => setFeatureSearch(e.target.value)}
                 placeholder="Filter modules (e.g. BOM, purchasing, wholesale)..."
-                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -599,10 +599,10 @@ export default function PlatformTenantFeaturesPanel({
                   type="button"
                   onClick={() => setFilterMode(item.id)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors ${
-                    filterMode === item.id
-                      ? 'bg-[#2563EB] text-white'
-                      : 'bg-[#F5F7FB] dark:bg-[#0B1320] text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
-                  }`}
+ filterMode === item.id
+ ? 'bg-[#2563EB] text-white'
+ : 'bg-[#F8FAFC] dark:bg-[#0B1320] text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+ }`}
                 >
                   {item.label}
                 </button>
@@ -651,14 +651,14 @@ export default function PlatformTenantFeaturesPanel({
                         <label
                           key={feat.key}
                           className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-all ${
-                            isPending
-                              ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/30 ring-1 ring-[#2563EB]/40'
-                              : isCustomOn
-                                ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20'
-                                : isCustomOff
-                                  ? 'border-rose-300 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/20'
-                                  : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB]/60 dark:bg-[#0B1320]/50 hover:border-slate-300 dark:hover:border-slate-700'
-                          }`}
+ isPending
+ ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/30 ring-1 ring-[#2563EB]/40'
+ : isCustomOn
+ ? 'border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20'
+ : isCustomOff
+ ? 'border-rose-300 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/20'
+ : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC]/60 dark:bg-[#0B1320]/50 hover:border-slate-300 dark:hover:border-slate-700'
+ }`}
                         >
                           <input
                             type="checkbox"
@@ -673,7 +673,7 @@ export default function PlatformTenantFeaturesPanel({
                           />
                           <div className="min-w-0 flex-1 space-y-1">
                             <div className="flex flex-wrap items-center justify-between gap-1.5">
-                              <span className="text-xs font-bold text-[#172033] dark:text-slate-100 leading-tight">
+                              <span className="text-xs font-bold text-[#0F172A] dark:text-slate-100 leading-tight">
                                 {feat.label}
                               </span>
                               <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-300 shrink-0">
@@ -725,7 +725,7 @@ export default function PlatformTenantFeaturesPanel({
           {/* Optional Tenant Quota Overrides */}
           {selectedSub && (
             <div className="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 space-y-2">
-              <h3 className="text-xs font-bold text-[#172033] dark:text-slate-200">
+              <h3 className="text-xs font-bold text-[#0F172A] dark:text-slate-200">
                 Custom Tenant Quota Overrides (Optional — blank uses {selectedPlan.name} default)
               </h3>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
@@ -750,7 +750,7 @@ export default function PlatformTenantFeaturesPanel({
                         setQuotaDraft((prev) => ({ ...prev, [field.key]: e.target.value }));
                         setQuotaDirty(true);
                       }}
-                      className="w-full px-3 py-1.5 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 rounded-xl font-mono focus:outline-none focus:border-[#2563EB]"
+                      className="w-full px-3 py-1.5 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 rounded-xl font-mono focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
                 ))}

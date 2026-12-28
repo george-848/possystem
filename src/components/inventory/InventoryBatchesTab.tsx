@@ -39,7 +39,7 @@ export const InventoryBatchesTab = memo(function InventoryBatchesTab({
 }: InventoryBatchesTabProps) {
   return (
     <div className="space-y-3">
-      <div className="api-glass-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800">
         <div className="p-4">
           <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
             Expired Batches
@@ -77,7 +77,7 @@ export const InventoryBatchesTab = memo(function InventoryBatchesTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             At-Risk Value (≤ 30d + Exp)
           </p>
-          <p className="text-lg font-bold text-[#172033] dark:text-white tabular-nums mt-0.5">
+          <p className="text-lg font-bold text-[#0F172A] dark:text-white tabular-nums mt-0.5">
             {formatMoney(batchExpirySummary.atRiskCostMinor, sym)}
           </p>
           <p className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
@@ -86,10 +86,10 @@ export const InventoryBatchesTab = memo(function InventoryBatchesTab({
         </div>
       </div>
 
-      <div className="api-glass-card p-3 flex flex-wrap items-center justify-between gap-2.5">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3 flex flex-wrap items-center justify-between gap-2.5">
         <p className="text-xs text-[#64748B] dark:text-slate-400">
           Showing{' '}
-          <strong className="tabular-nums text-[#172033] dark:text-white">
+          <strong className="tabular-nums text-[#0F172A] dark:text-white">
             {branchBatches.length}
           </strong>{' '}
           expiry-tracked lot(s) sorted FEFO
@@ -100,16 +100,16 @@ export const InventoryBatchesTab = memo(function InventoryBatchesTab({
             onClick={onOpenLogBatch}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm transition-all whitespace-nowrap cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 enterprise-swing" />
+            <Plus className="w-3.5 h-3.5" />
             Log Batch
           </button>
         )}
       </div>
 
-      <div className="api-glass-card overflow-hidden">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
-            <thead className="api-glass-header-strip text-slate-500 dark:text-slate-400">
+            <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-500 dark:text-slate-400">
               <tr>
                 <th className="text-left px-4 py-2.5 font-medium">Product · SKU</th>
                 <th className="text-left px-4 py-2.5 font-medium">Batch #</th>

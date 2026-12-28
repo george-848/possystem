@@ -78,7 +78,7 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
         kicker="Top Products"
         icon={
           <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#6D28D9] text-white shadow-sm shadow-violet-600/25 flex items-center justify-center shrink-0">
-            <Package className="w-4 h-4 enterprise-swing" />
+            <Package className="w-4 h-4" />
           </span>
         }
         title="Top Selling Products"
@@ -86,7 +86,7 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
         rightSlot={
           <Link
             to="/products"
-            className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-[#172033] dark:text-white"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-xs font-semibold text-[#0F172A] dark:text-white"
           >
             <Package className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
             Catalog
@@ -138,7 +138,7 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
                         </div>
                       )}
                       <div className="min-w-0">
-                        <p className="text-[13px] font-semibold text-[#172033] dark:text-white truncate">
+                        <p className="text-[13px] font-semibold text-[#0F172A] dark:text-white truncate">
                           {prod.name}
                         </p>
                         <p className="text-[11px] font-mono text-[#64748B] dark:text-slate-400 truncate">
@@ -146,7 +146,7 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
                         </p>
                       </div>
                     </div>
-                    <span className="tabular-nums text-xs font-bold text-[#172033] dark:text-white shrink-0">
+                    <span className="tabular-nums text-xs font-bold text-[#0F172A] dark:text-white shrink-0">
                       {formatMoney(prod.revenueMinor, sym)}
                     </span>
                   </div>
@@ -174,13 +174,13 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
         subtitle="Sales by payment type"
         icon={
           <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white shadow-sm shadow-emerald-600/25 flex items-center justify-center shrink-0">
-            <CreditCard className="w-4 h-4 enterprise-swing" />
+            <CreditCard className="w-4 h-4" />
           </span>
         }
         rightSlot={
           <Link
             to="/reports"
-            className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-[#172033] dark:text-white"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-xs font-semibold text-[#0F172A] dark:text-white"
           >
             <BarChart2 className="w-3.5 h-3.5 text-[#16A34A] dark:text-emerald-400" />
             Reports
@@ -216,7 +216,7 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
               </PieChart>
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="text-sm font-bold tabular-nums text-[#172033] dark:text-white">
+              <span className="text-sm font-bold tabular-nums text-[#0F172A] dark:text-white">
                 {totalSalesCount}
               </span>
               <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
@@ -234,7 +234,7 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
               paymentMixData.map((pm) => (
                 <div key={pm.method} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-semibold text-[#172033] dark:text-slate-200 inline-flex items-center gap-1.5">
+                    <span className="font-semibold text-[#0F172A] dark:text-slate-200 inline-flex items-center gap-1.5">
                       <span
                         className="w-2.5 h-2.5 rounded-sm shrink-0"
                         style={{ backgroundColor: pm.hex }}
@@ -242,7 +242,7 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
                       {pm.label}
                       <span className="font-normal text-[#64748B]">({pm.count})</span>
                     </span>
-                    <span className="font-bold text-[#172033] dark:text-white tabular-nums">
+                    <span className="font-bold text-[#0F172A] dark:text-white tabular-nums">
                       {pm.pct}%
                     </span>
                   </div>
@@ -268,13 +268,13 @@ export const DashboardPerformanceBreakdowns = memo(function DashboardPerformance
         subtitle="Sales by hour"
         icon={
           <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#F59E0B] to-[#D97706] text-white shadow-sm shadow-amber-500/25 flex items-center justify-center shrink-0">
-            <Clock className="w-4 h-4 enterprise-swing" />
+            <Clock className="w-4 h-4" />
           </span>
         }
         footer={
           <div className="flex items-center justify-between tabular-nums">
             <span className="text-[#475569] dark:text-slate-400">Peak Window</span>
-            <span className="font-bold text-[#172033] dark:text-white">
+            <span className="font-bold text-[#0F172A] dark:text-white">
               {peakHourEntry.txCount > 0
                 ? `${peakHourEntry.label} (${peakHourEntry.txCount} txns)`
                 : 'No traffic yet'}

@@ -1734,17 +1734,17 @@ export function CashClosingReportModal({
     <>
       {printPortal}
       <div
-        className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4"
+        className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-[#0B1320]/72 p-4"
         onClick={onClose}
       >
         <div
-          className="api-glass-card rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
+          className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip">
+          <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+              <span className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
                 {reportType === 'sales' ? (
                   <BarChart3 className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
                 ) : (
@@ -1752,7 +1752,7 @@ export function CashClosingReportModal({
                 )}
               </span>
               <div className="min-w-0">
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white truncate">
                   {modalTitle}
                 </h3>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
@@ -1763,7 +1763,7 @@ export function CashClosingReportModal({
             <button
               type="button"
               onClick={onClose}
-              className="api-pill-btn p-1.5"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5"
               aria-label="Close shift report"
             >
               <X className="w-4 h-4" />
@@ -1783,10 +1783,10 @@ export function CashClosingReportModal({
                     type="button"
                     onClick={() => setReportType('eod')}
                     className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
-                      reportType === 'eod'
-                        ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-blue-950/50 text-[#1D4ED8] dark:text-blue-300'
-                        : 'border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB] dark:hover:bg-slate-800/70'
-                    }`}
+ reportType === 'eod'
+ ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-blue-950/50 text-[#1D4ED8] dark:text-blue-300'
+ : 'border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/70'
+ }`}
                   >
                     <FileText className="w-3.5 h-3.5 shrink-0" />
                     <div className="min-w-0">
@@ -1801,10 +1801,10 @@ export function CashClosingReportModal({
                     type="button"
                     onClick={() => setReportType('sales')}
                     className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
-                      reportType === 'sales'
-                        ? 'border-[#0D9488] bg-teal-50 dark:bg-teal-950/50 text-[#0F766E] dark:text-teal-300'
-                        : 'border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB] dark:hover:bg-slate-800/70'
-                    }`}
+ reportType === 'sales'
+ ? 'border-[#0D9488] bg-teal-50 dark:bg-teal-950/50 text-[#0F766E] dark:text-teal-300'
+ : 'border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/70'
+ }`}
                   >
                     <BarChart3 className="w-3.5 h-3.5 shrink-0" />
                     <div className="min-w-0">
@@ -1819,10 +1819,10 @@ export function CashClosingReportModal({
                     type="button"
                     onClick={() => setReportType('combined')}
                     className={`flex items-center gap-2.5 px-3 py-2 rounded-xl border text-left text-xs font-semibold transition-colors cursor-pointer ${
-                      reportType === 'combined'
-                        ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-blue-950/50 text-[#1D4ED8] dark:text-blue-300'
-                        : 'border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-200 hover:bg-[#F5F7FB] dark:hover:bg-slate-800/70'
-                    }`}
+ reportType === 'combined'
+ ? 'border-[#2563EB] bg-[#EFF6FF] dark:bg-blue-950/50 text-[#1D4ED8] dark:text-blue-300'
+ : 'border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-200 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/70'
+ }`}
                   >
                     <Layers className="w-3.5 h-3.5 shrink-0" />
                     <div className="min-w-0">
@@ -1846,14 +1846,14 @@ export function CashClosingReportModal({
                   id="eod-paper-preset"
                   value={paperPreset}
                   onChange={(e) => setPaperPreset(e.target.value as ClosingReportPaperPreset)}
-                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="thermal_80">Thermal 80mm Roll</option>
                   <option value="a4_portrait">A4 Sheet (Portrait)</option>
                 </select>
               </div>
 
-              <label className="flex items-center gap-2 px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none hover:bg-[#F5F7FB]/60 dark:hover:bg-slate-800/60 transition-colors">
+              <label className="flex items-center gap-2 px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none hover:bg-[#F8FAFC]/60 dark:hover:bg-slate-800/60 transition-colors">
                 <input
                   type="checkbox"
                   checked={monochrome}
@@ -1909,7 +1909,7 @@ export function CashClosingReportModal({
             </div>
 
             {/* Live Preview */}
-            <div className="md:col-span-3 bg-[#F5F7FB] dark:bg-[#0B1320] p-4 overflow-y-auto flex flex-col">
+            <div className="md:col-span-3 bg-[#F8FAFC] dark:bg-[#0B1320] p-4 overflow-y-auto flex flex-col">
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-400 mb-2">
                 <span className="font-medium">
                   Preview ({paperPreset === 'thermal_80' ? '80mm Thermal' : 'A4 Portrait'})
@@ -1960,11 +1960,11 @@ export function CashClosingReportModal({
           </div>
 
           {/* Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="api-pill-btn px-4 py-2 text-xs"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs"
             >
               Close
             </button>
@@ -1973,7 +1973,7 @@ export function CashClosingReportModal({
               <button
                 type="button"
                 onClick={handleDownloadPdf}
-                className="api-pill-btn px-3.5 py-2 text-xs"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3.5 py-2 text-xs"
               >
                 <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                 Download PDF

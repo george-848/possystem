@@ -299,7 +299,7 @@ export default function BranchesPage() {
               onClick={openCreateModal}
               className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold shadow-sm transition-all whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5 enterprise-swing" />
+              <Plus className="w-3.5 h-3.5" />
               Register Branch
             </button>
           ) : undefined
@@ -368,7 +368,7 @@ export default function BranchesPage() {
                   notify('error', 'Unpin Failed', err instanceof Error ? err.message : 'Unable to unpin device.');
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-300 dark:border-blue-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-semibold hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors shrink-0 self-start sm:self-center"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-300 dark:border-blue-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-semibold hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors shrink-0 self-start sm:self-center"
             >
               <PinOff className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
               Unpin This Device
@@ -408,12 +408,12 @@ export default function BranchesPage() {
           return (
             <div
               key={b.branchId}
-              className="api-glass-card corp-card-hover p-4 flex flex-col justify-between gap-3 group"
+              className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 flex flex-col justify-between gap-3 group"
             >
               <div>
                 <div className="flex items-start justify-between gap-2 mb-2.5">
                   <div>
-                    <h3 className="text-base font-bold text-[#172033] dark:text-slate-100">{b.branchName}</h3>
+                    <h3 className="text-base font-bold text-[#0F172A] dark:text-slate-100">{b.branchName}</h3>
                   </div>
                   <StatusBadge tone={b.status === 'active' ? 'success' : 'danger'}>
                     {b.status}
@@ -451,19 +451,19 @@ export default function BranchesPage() {
               <div className="border-t border-[#E2E8F0] dark:border-slate-800 pt-3 grid grid-cols-3 gap-2 text-xs">
                 <div>
                   <p className="text-slate-600 dark:text-slate-300 font-medium">Catalog SKUs</p>
-                  <p className="font-bold text-[#172033] dark:text-slate-100 tabular-nums">
+                  <p className="font-bold text-[#0F172A] dark:text-slate-100 tabular-nums">
                     {stats.skuCount}
                   </p>
                 </div>
                 <div>
                   <p className="text-slate-600 dark:text-slate-300 font-medium">Gross Sales ({stats.salesCount})</p>
-                  <p className="font-bold text-[#172033] dark:text-slate-100 tabular-nums">
+                  <p className="font-bold text-[#0F172A] dark:text-slate-100 tabular-nums">
                     {formatMoney(stats.salesTotal, currency)}
                   </p>
                 </div>
                 <div>
                   <p className="text-slate-600 dark:text-slate-300 font-medium">Stock Cost Value</p>
-                  <p className="font-bold text-[#172033] dark:text-slate-100 tabular-nums">
+                  <p className="font-bold text-[#0F172A] dark:text-slate-100 tabular-nums">
                     {formatMoney(stats.stockValue, currency)}
                   </p>
                 </div>
@@ -471,7 +471,7 @@ export default function BranchesPage() {
 
               <div className="border-t border-[#E2E8F0] dark:border-slate-800 pt-3 space-y-2">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-[#172033] dark:text-slate-200 inline-flex items-center gap-1.5">
+                  <span className="font-semibold text-[#0F172A] dark:text-slate-200 inline-flex items-center gap-1.5">
                     <Monitor className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                     POS Terminals (
                     {terminals.filter((t) => t.branchId === b.branchId && t.status === 'active').length}
@@ -517,13 +517,13 @@ export default function BranchesPage() {
                         <div
                           key={t.terminalId}
                           className={`flex flex-wrap items-center justify-between gap-2 text-xs rounded-lg px-2.5 py-1.5 border ${
-                            isPinnedHere
-                              ? 'bg-blue-50/70 dark:bg-blue-950/35 border-blue-300 dark:border-blue-700'
-                              : 'bg-[#F5F7FB] dark:bg-slate-800/80 border-[#E2E8F0] dark:border-slate-700'
-                          }`}
+ isPinnedHere
+ ? 'bg-blue-50/70 dark:bg-blue-950/35 border-blue-300 dark:border-blue-700'
+ : 'bg-[#F8FAFC] dark:bg-slate-800/80 border-[#E2E8F0] dark:border-slate-700'
+ }`}
                         >
                           <div className="min-w-0">
-                            <span className="font-mono font-bold text-[#172033] dark:text-slate-100">{t.terminalCode}</span>
+                            <span className="font-mono font-bold text-[#0F172A] dark:text-slate-100">{t.terminalCode}</span>
                             <span className="text-slate-700 dark:text-slate-300 ml-1.5 truncate">{t.name}</span>
                             {isPinnedHere && (
                               <span className="ml-1.5 inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#2563EB] dark:text-blue-300">
@@ -583,7 +583,7 @@ export default function BranchesPage() {
                                 value={t.defaultLocationId || ''}
                                 onChange={(e) => void handleChangeTerminalLocation(t, e.target.value)}
                                 title="Selling Inventory Location"
-                                className="px-1.5 py-0.5 text-[10px] border border-[#E2E8F0] dark:border-slate-700 rounded bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-200"
+                                className="px-1.5 py-0.5 text-[10px] border border-[#E2E8F0] dark:border-slate-700 rounded bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-200"
                               >
                                 <option value="">Default Branch Loc</option>
                                 {branchLocs.map((loc) => (
@@ -622,7 +622,7 @@ export default function BranchesPage() {
                     <button
                       type="button"
                       onClick={() => openEditModal(b)}
-                      className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
                     >
                       <Edit2 className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" /> Edit
                     </button>
@@ -650,8 +650,8 @@ export default function BranchesPage() {
       {/* Create / Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-4">
-          <div className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-base font-bold text-[#172033] dark:text-white border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <h3 className="text-base font-bold text-[#0F172A] dark:text-white border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               {editing ? `Edit ${editing.branchName}` : 'Register New Branch'}
             </h3>
             <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
@@ -664,7 +664,7 @@ export default function BranchesPage() {
                   required
                   value={branchName}
                   onChange={(e) => setBranchName(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
                   placeholder="e.g. Kumasi Adum Flagship"
                 />
               </div>
@@ -675,7 +675,7 @@ export default function BranchesPage() {
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
@@ -684,7 +684,7 @@ export default function BranchesPage() {
                     type="text"
                     value={region}
                     onChange={(e) => setRegion(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </div>
@@ -696,7 +696,7 @@ export default function BranchesPage() {
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -708,7 +708,7 @@ export default function BranchesPage() {
                     type="text"
                     value={contactNumber}
                     onChange={(e) => setContactNumber(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
@@ -719,7 +719,7 @@ export default function BranchesPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </div>
@@ -732,7 +732,7 @@ export default function BranchesPage() {
                     type="text"
                     value={managerName}
                     onChange={(e) => setManagerName(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
@@ -743,7 +743,7 @@ export default function BranchesPage() {
                     type="text"
                     value={operatingHours}
                     onChange={(e) => setOperatingHours(e.target.value)}
-                    className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </div>
@@ -756,7 +756,7 @@ export default function BranchesPage() {
                   value={storageLocationsInput}
                   onChange={(e) => setStorageLocationsInput(e.target.value)}
                   placeholder="e.g. Main Sales Floor, Warehouse Bay A, Cold Room, Receiving Dock"
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
                   Text labels for pick-up/put-away bins. To track stock per location and run internal transfers, create locations under Warehouses &amp; Locations.
@@ -766,7 +766,7 @@ export default function BranchesPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
                 >
                   Cancel
                 </button>
@@ -786,9 +786,9 @@ export default function BranchesPage() {
       {/* Register POS Terminal Modal */}
       {terminalModalBranch && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-4">
-          <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
-              <h3 className="text-base font-bold text-[#172033] dark:text-white">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
                 Register POS Terminal — {terminalModalBranch.branchName}
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
@@ -806,7 +806,7 @@ export default function BranchesPage() {
                   value={terminalName}
                   onChange={(e) => setTerminalName(e.target.value)}
                   placeholder="e.g. Counter 2 Express Lane"
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -818,7 +818,7 @@ export default function BranchesPage() {
                   value={terminalDeviceLabel}
                   onChange={(e) => setTerminalDeviceLabel(e.target.value)}
                   placeholder="e.g. Sunmi T2 Counter Desk"
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -828,7 +828,7 @@ export default function BranchesPage() {
                 <select
                   value={terminalLocationId}
                   onChange={(e) => setTerminalLocationId(e.target.value)}
-                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="">Auto-resolve branch default location</option>
                   {inventoryLocations
@@ -847,7 +847,7 @@ export default function BranchesPage() {
                 <button
                   type="button"
                   onClick={() => setTerminalModalBranch(null)}
-                  className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
                 >
                   Cancel
                 </button>

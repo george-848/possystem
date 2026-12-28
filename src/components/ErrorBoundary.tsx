@@ -46,10 +46,10 @@ export class ErrorBoundary extends React.Component<
     if (this.state.hasError) {
       return (
         <div className="min-h-screen flex items-center justify-center p-6">
-          <div className="api-glass-card max-w-lg w-full p-8">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] max-w-lg w-full p-8">
             <div className="flex items-center gap-3 text-rose-600 dark:text-rose-400 mb-3">
               <AlertTriangle className="w-6 h-6 shrink-0" />
-              <h1 className="text-lg font-bold text-[#172033] dark:text-white">
+              <h1 className="text-lg font-bold text-[#0F172A] dark:text-white">
                 {this.state.isStaleModule ? 'Page Needs Refresh' : 'Application Error Encountered'}
               </h1>
             </div>

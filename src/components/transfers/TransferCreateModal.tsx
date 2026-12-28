@@ -153,19 +153,19 @@ export const TransferCreateModal = memo(function TransferCreateModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="api-glass-card rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto my-auto">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto my-auto">
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3.5 mb-4">
           <div className="flex items-center gap-2.5">
-            <span className="api-medallion w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
+            <span className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
               <ArrowLeftRight className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
             </span>
             <div>
-              <h3 className="text-base font-bold text-[#172033] dark:text-white">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
                 {transferType === 'intra_branch'
                   ? 'Create Internal Location Transfer (Intra-Branch)'
                   : 'Create Inter-Branch Stock Transfer'}
@@ -180,7 +180,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -193,12 +193,12 @@ export const TransferCreateModal = memo(function TransferCreateModal({
             disabled={!hasIntraLocations}
             onClick={() => onTransferTypeChange('intra_branch')}
             className={`p-3 rounded-xl border text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-              transferType === 'intra_branch'
-                ? 'border-[#0D9488] bg-teal-50/70 dark:bg-teal-950/30 ring-1 ring-[#0D9488]'
-                : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
-            }`}
+ transferType === 'intra_branch'
+ ? 'border-[#0D9488] bg-teal-50/70 dark:bg-teal-950/30 ring-1 ring-[#0D9488]'
+ : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320]'
+ }`}
           >
-            <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-white">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#0F172A] dark:text-white">
               <Warehouse className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
               Intra-Branch (Internal Location Transfer)
             </div>
@@ -214,12 +214,12 @@ export const TransferCreateModal = memo(function TransferCreateModal({
             disabled={!canInterTransfer || !interBranchAllowed || !hasTwoActiveBranches}
             onClick={() => onTransferTypeChange('inter_branch')}
             className={`p-3 rounded-xl border text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-              transferType === 'inter_branch'
-                ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/30 ring-1 ring-[#2563EB]'
-                : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
-            }`}
+ transferType === 'inter_branch'
+ ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/30 ring-1 ring-[#2563EB]'
+ : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320]'
+ }`}
           >
-            <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#172033] dark:text-white">
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-[#0F172A] dark:text-white">
               <span className="inline-flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 Inter-Branch Transfer
@@ -243,8 +243,8 @@ export const TransferCreateModal = memo(function TransferCreateModal({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           {/* Origin Card */}
-          <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 bg-[#F5F7FB] dark:bg-[#0B1320] space-y-2.5">
-            <p className="text-xs font-semibold text-[#172033] dark:text-slate-200">
+          <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 bg-[#F8FAFC] dark:bg-[#0B1320] space-y-2.5">
+            <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-200">
               Origin (Source Branch &amp; Location)
             </p>
             <div>
@@ -254,7 +254,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
               <select
                 value={sourceBranchId}
                 onChange={(e) => onSourceBranchChange(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 {authorizedBranches.map((b) => (
                   <option key={b.branchId} value={b.branchId}>
@@ -281,7 +281,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                     setDestinationLocation(alt?.name || '');
                   }
                 }}
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 {activeSourceLocations.length === 0 ? (
                   <option value="">No active locations in this branch</option>
@@ -300,8 +300,8 @@ export const TransferCreateModal = memo(function TransferCreateModal({
           </div>
 
           {/* Destination Card */}
-          <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 bg-[#F5F7FB] dark:bg-[#0B1320] space-y-2.5">
-            <p className="text-xs font-semibold text-[#172033] dark:text-slate-200">
+          <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 bg-[#F8FAFC] dark:bg-[#0B1320] space-y-2.5">
+            <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-200">
               Destination (Receiving Branch &amp; Location)
             </p>
             <div>
@@ -312,7 +312,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                 value={transferType === 'intra_branch' ? sourceBranchId : destinationBranchId}
                 disabled={transferType === 'intra_branch'}
                 onChange={(e) => onDestinationBranchChange(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 disabled:opacity-65 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-100 disabled:opacity-65 focus:outline-none focus:border-[#2563EB]"
               >
                 {(transferType === 'intra_branch'
                   ? branches.filter((b) => b.branchId === sourceBranchId)
@@ -336,7 +336,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                   setDestinationLocationId(nextId);
                   setDestinationLocation(locationsById.get(nextId)?.name || '');
                 }}
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 {activeDestinationLocations.length === 0 ? (
                   <option value="">No eligible destination location</option>
@@ -371,7 +371,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
               type="date"
               value={transferDate}
               onChange={(e) => setTransferDate(e.target.value)}
-              className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
             />
           </div>
           {transferType !== 'intra_branch' && (
@@ -384,7 +384,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                   type="date"
                   value={expectedArrivalDate}
                   onChange={(e) => setExpectedArrivalDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -397,7 +397,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                   value={dispatchCarrier}
                   onChange={(e) => setDispatchCarrier(e.target.value)}
                   placeholder="e.g., Forklift / Van #2"
-                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </>
@@ -413,7 +413,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Replenishment or shelf restock"
-              className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB]"
             />
           </div>
         </div>
@@ -433,8 +433,8 @@ export const TransferCreateModal = memo(function TransferCreateModal({
         )}
 
         <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl overflow-hidden mb-5">
-          <div className="api-glass-header-strip px-3.5 py-2.5 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[#172033] dark:text-slate-200">
+          <div className="bg-[#F8FAFC] dark:bg-slate-900/60 px-3.5 py-2.5 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-[#0F172A] dark:text-slate-200">
               Transfer Items ({lines.length})
             </span>
             <div className="flex items-center gap-2">
@@ -445,7 +445,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                   value={productSearch}
                   onChange={(e) => setProductSearch(e.target.value)}
                   placeholder="Filter product list..."
-                  className="pl-7 pr-2.5 py-1 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="pl-7 pr-2.5 py-1 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <button
@@ -511,7 +511,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                   <div className="sm:col-span-5">
                     <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
                       Product (Available at source:{' '}
-                      <span className="font-mono font-semibold text-[#172033] dark:text-slate-200">
+                      <span className="font-mono font-semibold text-[#0F172A] dark:text-slate-200">
                         {avail} {line.baseUnit}
                       </span>
                       )
@@ -525,7 +525,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                           prev.map((l, i) => (i === idx ? buildDraftLine(prod, 1) : l))
                         );
                       }}
-                      className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                      className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                     >
                       {line.productId &&
                         !searchedProducts.some((p) => p.productId === line.productId) && (
@@ -562,7 +562,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                           )
                         );
                       }}
-                      className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                      className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                     >
                       {lineUnits.map((u) => (
                         <option key={u.unitCode} value={u.unitCode}>
@@ -595,7 +595,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
                           )
                         );
                       }}
-                      className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl font-mono focus:outline-none focus:border-[#2563EB]"
+                      className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl font-mono focus:outline-none focus:border-[#2563EB]"
                     />
                   </div>
                   <div className="sm:col-span-1 flex justify-end">
@@ -647,7 +647,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold"
           >
             Cancel
           </button>
@@ -655,7 +655,7 @@ export const TransferCreateModal = memo(function TransferCreateModal({
             type="button"
             disabled={submitting || !clientValidation.valid}
             onClick={() => onSubmit(false, false)}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-100 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-100 disabled:opacity-50"
           >
             Save Draft
           </button>

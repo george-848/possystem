@@ -81,7 +81,7 @@ export function ShopOrderConfirmation({
               </>
             )}
           </span>
-          <span className="font-mono font-bold text-[#172033] dark:text-white">
+          <span className="font-mono font-bold text-[#0F172A] dark:text-white">
             {formatMoney(order.totalMinor, currencySymbol)}
           </span>
         </div>

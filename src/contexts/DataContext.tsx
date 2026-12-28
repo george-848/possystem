@@ -321,6 +321,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
   // Active set of back-office groups needed for the current route (unsubscribes idle listeners on leave)
   const [activeGroups, setActiveGroups] = useState<Set<BackOfficeGroup>>(() => new Set());
+  const auditMaxDocs = location.pathname.toLowerCase().startsWith('/dashboard') ? 25 : 400;
 
   useEffect(() => {
     if (!scopeKey) {
@@ -337,6 +338,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   }, [scopeKey, location.pathname]);
 
   const subsRef = useRef<Map<string, () => void>>(new Map());
+  const subLimitsRef = useRef<Map<string, number>>(new Map());
   const receivedColsRef = useRef<Set<string>>(new Set());
   const activeScopeKeyRef = useRef<string>('');
   const secondaryReadyRef = useRef<boolean>(false);
@@ -355,6 +357,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (!scopeKey) {
       for (const u of subs.values()) u();
       subs.clear();
+      subLimitsRef.current.clear();
       receivedColsRef.current.clear();
       activeScopeKeyRef.current = '';
       secondaryReadyRef.current = false;
@@ -413,6 +416,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
     for (const u of subs.values()) u();
     subs.clear();
+    subLimitsRef.current.clear();
     receivedColsRef.current.clear();
     activeScopeKeyRef.current = scopeKey;
     secondaryReadyRef.current = false;
@@ -651,6 +655,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       if (fallbackTimer2) clearTimeout(fallbackTimer2);
       for (const u of subs.values()) u();
       subs.clear();
+      subLimitsRef.current.clear();
       receivedColsRef.current.clear();
       secondaryReadyRef.current = false;
     };
@@ -694,6 +699,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         if (existing) {
           existing();
           subs.delete(colName);
+          subLimitsRef.current.delete(colName);
           receivedColsRef.current.delete(colName);
         }
         if (!options?.preserveCacheOnPause) {
@@ -705,7 +711,16 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         setList(setter, []);
         return;
       }
-      if (disposed || subs.has(colName)) return;
+      if (disposed) return;
+      if (subs.has(colName)) {
+        const currentLimit = subLimitsRef.current.get(colName) ?? 0;
+        if (maxDocs <= currentLimit) return;
+        const prevUnsub = subs.get(colName);
+        if (prevUnsub) prevUnsub();
+        subs.delete(colName);
+        subLimitsRef.current.delete(colName);
+        receivedColsRef.current.delete(colName);
+      }
 
       const branchConstraint = options?.branchScoped ? getBranchConstraint() : null;
       const orderFallbackKey = branchConstraint ? `${colName}__branch` : colName;
@@ -720,6 +735,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
             ? [...baseConstraints, orderBy(orderByField, 'desc'), limit(maxDocs)]
             : [...baseConstraints, limit(maxDocs)];
         const q = query(collection(db, colName), ...constraints);
+        subLimitsRef.current.set(colName, maxDocs);
         subs.set(
           colName,
           onSnapshot(
@@ -748,6 +764,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
                 if (prevUnsub) {
                   prevUnsub();
                   subs.delete(colName);
+                  subLimitsRef.current.delete(colName);
                 }
                 attach(false);
                 return;
@@ -774,7 +791,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
 
       // Route-scoped Back-Office listeners: attach while on matching route, detach on leave (preserve cached state)
       syncListener(canViewUsers && activeGroups.has('users_admin'), 'invitations', setInvitations, (d) => sortByCreatedDesc(d as Invitation[]), 200, true, undefined, { preserveCacheOnPause: canViewUsers });
-      syncListener(canViewAudit && activeGroups.has('audit'), 'auditLogs', setAuditLogs, (d) => sortByCreatedDesc(d as AuditLog[]), 400, true, 'createdAt', { preserveCacheOnPause: canViewAudit });
+      syncListener(canViewAudit && activeGroups.has('audit'), 'auditLogs', setAuditLogs, (d) => sortByCreatedDesc(d as AuditLog[]), auditMaxDocs, true, 'createdAt', { preserveCacheOnPause: canViewAudit });
       syncListener(canViewAccounting && activeGroups.has('accounting'), 'accountingAccounts', setAccountingAccounts, (d) => d as AccountingAccount[], 200, true, undefined, { preserveCacheOnPause: canViewAccounting });
       syncListener(canViewAccounting && activeGroups.has('accounting'), 'journalEntries', setJournalEntries, (d) => sortByCreatedDesc(d as JournalEntry[]), 400, true, 'createdAt', { preserveCacheOnPause: canViewAccounting });
       syncListener(canViewAccounting && activeGroups.has('accounting'), 'bankReconciliations', setBankReconciliations, (d) => sortByCreatedDesc(d as BankReconciliation[]), 200, true, undefined, { preserveCacheOnPause: canViewAccounting });
@@ -821,6 +838,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     canViewIntegrations,
     restaurantModuleEnabled,
     activeGroups,
+    auditMaxDocs,
   ]);
 
   const migratedOrgsRef = useRef<Set<string>>(new Set());

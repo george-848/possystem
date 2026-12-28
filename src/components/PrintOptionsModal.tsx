@@ -234,7 +234,7 @@ function ReceiptSheet({
           <span className="text-slate-600">Subtotal</span>
           <span className="tabular-nums">{formatMoney(sale.subtotalMinor, sym)}</span>
         </div>
-        {rf.discount && (
+        {rf.discount && sale.discountMinor > 0 && (
           <div className="flex justify-between">
             <span className="text-slate-600">Discount</span>
             <span className="tabular-nums">-{formatMoney(sale.discountMinor, sym)}</span>
@@ -778,24 +778,30 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
     <>
       {printPortal}
       <div
-        className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4"
+        className="no-print fixed inset-0 z-[60] flex items-center justify-center bg-[#0B1320]/72 p-4"
         onClick={onClose}
       >
         <div
-          className="api-glass-card rounded-2xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl overflow-hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="print-options-title"
+          className="w-full max-w-3xl rounded-2xl bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 max-h-[92vh] flex flex-col shadow-[0_24px_64px_-20px_rgba(15,23,42,0.45)] overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip">
+          <div className="shrink-0 flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-[#0F1F38] to-[#1E3352] text-white border-b border-white/10">
             <div className="flex items-center gap-2.5 min-w-0">
-              <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
-                <Printer className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
+              <span className="w-8 h-8 rounded-lg bg-[#2563EB] shadow-sm shadow-blue-900/40 text-white flex items-center justify-center shrink-0">
+                <Printer className="w-4 h-4" />
               </span>
               <div className="min-w-0">
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
+                <h3
+                  id="print-options-title"
+                  className="text-[14px] font-bold tracking-tight text-white truncate"
+                >
                   Print Options — {doc.title}
                 </h3>
-                <p className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
+                <p className="text-[11px] text-slate-300 truncate">
                   Configure paper size, copies, and select a printer in the system print dialog
                 </p>
               </div>
@@ -803,7 +809,7 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
             <button
               type="button"
               onClick={onClose}
-              className="api-pill-btn p-1.5"
+              className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors shrink-0"
               aria-label="Close print options"
             >
               <X className="w-4 h-4" />
@@ -825,7 +831,7 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
                   id="print-paper-preset"
                   value={paperPreset}
                   onChange={(e) => setPaperPreset(e.target.value as PrintPaperPreset)}
-                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs border border-[#DCE4F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
                 >
                   {paperOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
@@ -852,16 +858,16 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
                     onChange={(e) =>
                       setCopies(Math.max(1, Math.min(10, Number(e.target.value) || 1)))
                     }
-                    className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] rounded-xl font-mono text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-xs border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] rounded-xl font-mono text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
                   />
                 </div>
                 <div className="flex items-end">
-                  <label className="w-full flex items-center gap-2 px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none hover:bg-[#F5F7FB]/60 dark:hover:bg-slate-800/60 transition-colors">
+                  <label className="w-full flex items-center gap-2 px-3 py-2 border border-[#DCE4F0] dark:border-slate-700 rounded-xl text-xs text-slate-700 dark:text-slate-300 cursor-pointer select-none hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60 transition-colors">
                     <input
                       type="checkbox"
                       checked={monochrome}
                       onChange={(e) => setMonochrome(e.target.checked)}
-                      className="rounded border-[#E2E8F0] dark:border-slate-600 text-[#2563EB] accent-[#2563EB]"
+                      className="rounded border-[#DCE4F0] dark:border-slate-600 text-[#2563EB] accent-[#2563EB]"
                     />
                     <span>B&amp;W Mode</span>
                   </label>
@@ -898,23 +904,23 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
             </div>
 
             {/* Right Live Preview Panel */}
-            <div className="md:col-span-3 bg-[#F5F7FB] dark:bg-[#0B1320] p-4 overflow-y-auto flex flex-col">
+            <div className="md:col-span-3 bg-[#F1F5F9] dark:bg-[#0B1320] p-4 overflow-y-auto flex flex-col">
               <div className="flex items-center justify-between text-[11px] text-slate-600 dark:text-slate-400 mb-2">
                 <span className="font-medium">Print Preview ({activePaperOption.label})</span>
                 {copyCount > 1 && <span className="font-mono">{copyCount} copies</span>}
               </div>
-              <div className="flex-1 overflow-auto rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white shadow-sm">
+              <div className="flex-1 overflow-auto rounded-xl border border-[#DCE4F0] dark:border-slate-700 bg-white shadow-sm">
                 {renderSingleSheet()}
               </div>
             </div>
           </div>
 
           {/* Footer Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip">
+          <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0E1729]">
             <button
               type="button"
               onClick={onClose}
-              className="api-pill-btn px-4 py-2 text-xs"
+              className="h-9 px-4 rounded-xl border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-[#334155] dark:text-slate-200 transition-colors"
             >
               Cancel
             </button>
@@ -924,7 +930,7 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
                 <button
                   type="button"
                   onClick={handleDownloadPdf}
-                  className="api-pill-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#172033] dark:text-white"
+                  className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-[#2563EB] text-xs font-semibold text-[#0F172A] dark:text-white transition-colors"
                 >
                   <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                   Download PDF
@@ -933,7 +939,7 @@ export function PrintOptionsModal({ open, onClose, document: doc }: PrintOptions
               <button
                 type="button"
                 onClick={handleOpenPrinterDialog}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-xs font-semibold text-white shadow-sm transition-colors"
+                className="h-9 inline-flex items-center gap-1.5 px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-xs font-bold text-white shadow-sm shadow-blue-700/25 transition-colors"
               >
                 <Printer className="w-3.5 h-3.5" />
                 Choose Printer &amp; Print

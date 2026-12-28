@@ -395,7 +395,7 @@ export default function ExpensesPage() {
               }}
               className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] text-white text-xs font-semibold shadow-sm whitespace-nowrap shrink-0 transition-all cursor-pointer"
             >
-              <Plus className="w-4 h-4 enterprise-swing" />
+              <Plus className="w-4 h-4" />
               Record Expense
             </button>
           ) : undefined
@@ -435,7 +435,7 @@ export default function ExpensesPage() {
       </div>
 
       {/* Filters, Date Presets, Payment Source & Sort */}
-      <div className="api-glass-card p-3.5 space-y-2.5">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -444,7 +444,7 @@ export default function ExpensesPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search category, description, voucher ref, or branch..."
-              className="w-full pl-9 pr-8 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+              className="w-full pl-9 pr-8 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
             />
             {search && (
               <button
@@ -462,7 +462,7 @@ export default function ExpensesPage() {
             value={datePreset}
             onChange={(e) => setDatePreset(e.target.value as DateFilterPreset)}
             aria-label="Filter expenses by date"
-            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
           >
             {(Object.keys(DATE_PRESET_LABELS) as DateFilterPreset[]).map((key) => (
               <option key={key} value={key}>
@@ -475,7 +475,7 @@ export default function ExpensesPage() {
             value={sourceFilter}
             onChange={(e) => setSourceFilter(e.target.value as 'all' | ExpensePaymentSource)}
             aria-label="Filter expenses by payment source"
-            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
           >
             <option value="all">All Sources</option>
             <option value="cash_drawer">Cash Register (Till)</option>
@@ -489,7 +489,7 @@ export default function ExpensesPage() {
             value={branchFilter}
             onChange={(e) => setBranchFilter(e.target.value)}
             aria-label="Filter expenses by branch"
-            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
           >
             <option value="all">All Branches</option>
             {authorizedBranches.map((b) => (
@@ -503,7 +503,7 @@ export default function ExpensesPage() {
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as ExpenseSortOption)}
             aria-label="Sort expenses"
-            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
           >
             <option value="newest">Newest First</option>
             <option value="oldest">Oldest First</option>
@@ -520,7 +520,7 @@ export default function ExpensesPage() {
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </label>
             <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
@@ -529,7 +529,7 @@ export default function ExpensesPage() {
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </label>
           </div>
@@ -545,10 +545,10 @@ export default function ExpensesPage() {
                   type="button"
                   onClick={() => setStatusFilter(chip.id)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
-                      : 'bg-[#F5F7FB] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700 hover:border-[#2563EB]/50'
-                  }`}
+ active
+ ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
+ : 'bg-[#F8FAFC] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700 hover:border-[#2563EB]/50'
+ }`}
                 >
                   <span>{chip.label}</span>
                   <span
@@ -588,9 +588,9 @@ export default function ExpensesPage() {
       {/* Expense List & Sticky Voucher Detail Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div
-          className={`api-glass-card overflow-hidden ${
-            selectedExpense ? 'lg:col-span-7' : 'lg:col-span-12'
-          }`}
+          className={`bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden ${
+ selectedExpense ? 'lg:col-span-7' : 'lg:col-span-12'
+ }`}
         >
           {filteredExpenses.length === 0 ? (
             <EmptyState
@@ -613,14 +613,14 @@ export default function ExpensesPage() {
                         )
                       }
                       className={`p-3.5 space-y-2 cursor-pointer transition-colors ${
-                        isSelected
-                          ? 'bg-blue-50/70 dark:bg-blue-950/30'
-                          : 'hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50'
-                      }`}
+ isSelected
+ ? 'bg-blue-50/70 dark:bg-blue-950/30'
+ : 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50'
+ }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-xs font-bold text-[#172033] dark:text-white truncate">
+                          <p className="text-xs font-bold text-[#0F172A] dark:text-white truncate">
                             {exp.category}
                           </p>
                           <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
@@ -628,7 +628,7 @@ export default function ExpensesPage() {
                           </p>
                         </div>
                         <div className="text-right shrink-0">
-                          <p className="text-xs font-bold tabular-nums text-[#172033] dark:text-white">
+                          <p className="text-xs font-bold tabular-nums text-[#0F172A] dark:text-white">
                             {formatMoney(exp.amountMinor, currency)}
                           </p>
                           <StatusBadge tone={statusTone(exp.approvalStatus)}>
@@ -673,7 +673,7 @@ export default function ExpensesPage() {
               {/* Desktop table */}
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse">
-                  <thead className="api-glass-header-strip text-[11px] uppercase tracking-wider font-semibold text-[#64748B] dark:text-slate-300 border-b border-[#E2E8F0] dark:border-slate-800">
+                  <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 text-[11px] uppercase tracking-wider font-semibold text-[#64748B] dark:text-slate-300 border-b border-[#E2E8F0] dark:border-slate-800">
                     <tr>
                       <th className="py-3 px-4">Date</th>
                       <th className="py-3 px-4">Category &amp; Description</th>
@@ -697,13 +697,13 @@ export default function ExpensesPage() {
                             )
                           }
                           className={`cursor-pointer transition-colors ${
-                            isSelected
-                              ? 'bg-blue-50/70 dark:bg-blue-950/30'
-                              : 'hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50'
-                          }`}
+ isSelected
+ ? 'bg-blue-50/70 dark:bg-blue-950/30'
+ : 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50'
+ }`}
                         >
                           <td className="py-3 px-4">
-                            <p className="font-mono text-xs font-medium text-[#172033] dark:text-white">
+                            <p className="font-mono text-xs font-medium text-[#0F172A] dark:text-white">
                               {exp.expenseDate}
                             </p>
                             <p className="text-[11px] text-[#64748B] dark:text-slate-400 tabular-nums">
@@ -711,7 +711,7 @@ export default function ExpensesPage() {
                             </p>
                           </td>
                           <td className="py-3 px-4">
-                            <p className="font-semibold text-xs text-[#172033] dark:text-white">
+                            <p className="font-semibold text-xs text-[#0F172A] dark:text-white">
                               {exp.category}
                             </p>
                             <p className="text-xs text-[#64748B] dark:text-slate-300">
@@ -719,7 +719,7 @@ export default function ExpensesPage() {
                             </p>
                             <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
                               {exp.paymentSource && (
-                                <span className="inline-flex items-center gap-1 text-[#172033] dark:text-slate-200">
+                                <span className="inline-flex items-center gap-1 text-[#0F172A] dark:text-slate-200">
                                   <Wallet className="w-3 h-3 text-[#F59E0B] dark:text-amber-400" />
                                   {PAYMENT_SOURCE_LABELS[exp.paymentSource] || exp.paymentSource}
                                   {exp.paymentSource === 'cash_drawer' && (
@@ -739,11 +739,11 @@ export default function ExpensesPage() {
                             </div>
                           </td>
                           {!selectedExpense && (
-                            <td className="py-3 px-4 text-xs text-[#172033] dark:text-slate-200">
+                            <td className="py-3 px-4 text-xs text-[#0F172A] dark:text-slate-200">
                               {branchMap.get(exp.branchId) || exp.branchId}
                             </td>
                           )}
-                          <td className="py-3 px-4 text-right text-xs tabular-nums font-semibold text-[#172033] dark:text-white">
+                          <td className="py-3 px-4 text-right text-xs tabular-nums font-semibold text-[#0F172A] dark:text-white">
                             {formatMoney(exp.amountMinor, currency)}
                             {exp.amountMinor > approvalLimit && (
                               <span className="block text-[10px] font-sans text-[#F59E0B] dark:text-amber-400">
@@ -807,12 +807,12 @@ export default function ExpensesPage() {
 
         {/* Sticky Expense Voucher Detail Panel */}
         {selectedExpense && (
-          <div className="lg:col-span-5 api-glass-card p-4 space-y-3.5 lg:sticky lg:top-20">
+          <div className="lg:col-span-5 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-3.5 lg:sticky lg:top-20">
             <div className="flex items-start justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <FileText className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0" />
-                  <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white truncate">
                     {selectedExpense.category}
                   </h3>
                   <StatusBadge tone={statusTone(selectedExpense.approvalStatus)}>
@@ -833,12 +833,12 @@ export default function ExpensesPage() {
               </button>
             </div>
 
-            <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] p-3 flex items-center justify-between gap-3">
+            <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] p-3 flex items-center justify-between gap-3">
               <div>
                 <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   Voucher Amount
                 </p>
-                <p className="text-lg font-bold tabular-nums text-[#172033] dark:text-white">
+                <p className="text-lg font-bold tabular-nums text-[#0F172A] dark:text-white">
                   {formatMoney(selectedExpense.amountMinor, currency)}
                 </p>
               </div>
@@ -893,7 +893,7 @@ export default function ExpensesPage() {
 
               {selectedExpense.paymentSource === 'cash_drawer' && (
                 <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-white/70 dark:bg-[#0B1320]/60 p-2.5 text-[11px] space-y-1">
-                  <p className="font-semibold text-[#172033] dark:text-white">
+                  <p className="font-semibold text-[#0F172A] dark:text-white">
                     Cash Register Deduction
                   </p>
                   <p
@@ -945,26 +945,26 @@ export default function ExpensesPage() {
 
       {/* Create Expense Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/70 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/70 p-4">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto">
             <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <span className="w-8 h-8 rounded-lg bg-[#EFF6FF] dark:bg-blue-950/60 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 flex items-center justify-center shrink-0">
                 <Wallet className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#172033] dark:text-white">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
                 Record Branch Expense
               </h3>
             </div>
             <form onSubmit={(e) => void handleSubmitExpense(e)} className="space-y-3.5">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
                     Branch *
                   </label>
                   <select
                     value={expBranchId}
                     onChange={(e) => setExpBranchId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     {authorizedBranches.map((b) => (
                       <option key={b.branchId} value={b.branchId}>
@@ -974,7 +974,7 @@ export default function ExpensesPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
                     Amount ({organization?.currency || 'GHS'}) *
                   </label>
                   <input
@@ -984,20 +984,20 @@ export default function ExpensesPage() {
                     required
                     value={amountStr}
                     onChange={(e) => setAmountStr(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] font-mono focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] font-mono focus:outline-none focus:border-[#2563EB]"
                     placeholder="0.00"
                   />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
                     Category *
                   </label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     {EXPENSE_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -1007,7 +1007,7 @@ export default function ExpensesPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
                     Date *
                   </label>
                   <input
@@ -1015,12 +1015,12 @@ export default function ExpensesPage() {
                     required
                     value={expenseDate}
                     onChange={(e) => setExpenseDate(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
                   Description *
                 </label>
                 <input
@@ -1028,19 +1028,19 @@ export default function ExpensesPage() {
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
                   placeholder="e.g. ECG prepaid meter top-up"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
                     Paid From (Source) *
                   </label>
                   <select
                     value={paymentSource}
                     onChange={(e) => setPaymentSource(e.target.value as ExpensePaymentSource)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     <option value="cash_drawer">Store Cash Register (Deduct from Shift Till)</option>
                     <option value="petty_cash">Petty Cash / Safe</option>
@@ -1050,14 +1050,14 @@ export default function ExpensesPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
                     Receipt / Voucher Reference
                   </label>
                   <input
                     type="text"
                     value={attachmentNote}
                     onChange={(e) => setAttachmentNote(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
                     placeholder="Optional receipt number"
                   />
                 </div>
@@ -1066,13 +1066,13 @@ export default function ExpensesPage() {
                 <div>
                   {openSessionsForSelectedBranch.length > 0 ? (
                     <div>
-                      <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+                      <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
                         Open Cash Register Shift *
                       </label>
                       <select
                         value={effectiveCashSessionId}
                         onChange={(e) => setSelectedCashSessionId(e.target.value)}
-                        className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                       >
                         {openSessionsForSelectedBranch.map((s) => (
                           <option key={s.sessionId} value={s.sessionId}>
@@ -1096,7 +1096,7 @@ export default function ExpensesPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 cursor-pointer"
                 >
                   Cancel
                 </button>

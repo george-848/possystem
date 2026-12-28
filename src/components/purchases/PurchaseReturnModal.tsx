@@ -51,13 +51,13 @@ export const PurchaseReturnModal = memo(function PurchaseReturnModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
-        <h3 className="text-base font-bold text-[#172033] dark:text-white mb-1">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
+        <h3 className="text-base font-bold text-[#0F172A] dark:text-white mb-1">
           Return Stock to Supplier
         </h3>
         <p className="text-xs text-slate-600 dark:text-slate-300 mb-4">
@@ -72,7 +72,7 @@ export const PurchaseReturnModal = memo(function PurchaseReturnModal({
               <select
                 value={returnUnitCode}
                 onChange={(e) => setReturnUnitCode(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 {unitList.length === 0 ? (
                   <option value={returnTarget.item.unitCode || 'PCS'}>
@@ -99,7 +99,7 @@ export const PurchaseReturnModal = memo(function PurchaseReturnModal({
                 required
                 value={returnQtyStr}
                 onChange={(e) => setReturnQtyStr(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
               />
             </div>
           </div>
@@ -118,14 +118,14 @@ export const PurchaseReturnModal = memo(function PurchaseReturnModal({
               value={returnReason}
               onChange={(e) => setReturnReason(e.target.value)}
               placeholder="Damaged on arrival, wrong batch, expired..."
-              className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
             >
               Cancel
             </button>

@@ -152,12 +152,12 @@ export default function AlertsCenterPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <form onSubmit={handleSave} className="api-glass-card p-5 space-y-4 text-xs">
-          <h3 className="text-sm font-bold text-[#172033] dark:text-white">Schedule Rules & Thresholds</h3>
+        <form onSubmit={handleSave} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4 text-xs">
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Schedule Rules & Thresholds</h3>
           <div className="space-y-3">
             <div className="p-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 space-y-2">
               <div className="flex items-center justify-between">
-                <label className="inline-flex items-center gap-2 font-semibold text-[#172033] dark:text-white">
+                <label className="inline-flex items-center gap-2 font-semibold text-[#0F172A] dark:text-white">
                   <input type="checkbox" checked={cfg.eodReportEnabled} onChange={(e) => setCfg({ ...cfg, eodReportEnabled: e.target.checked })} className="accent-[#2563EB]" />
                   End-of-Day (Z-Report) Digest
                 </label>
@@ -168,7 +168,7 @@ export default function AlertsCenterPage() {
 
             <div className="p-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 space-y-2">
               <div className="flex items-center justify-between">
-                <label className="inline-flex items-center gap-2 font-semibold text-[#172033] dark:text-white">
+                <label className="inline-flex items-center gap-2 font-semibold text-[#0F172A] dark:text-white">
                   <input type="checkbox" checked={cfg.lowStockDigestEnabled} onChange={(e) => setCfg({ ...cfg, lowStockDigestEnabled: e.target.checked })} className="accent-[#2563EB]" />
                   Low-Stock & Expiry Digest
                 </label>
@@ -181,7 +181,7 @@ export default function AlertsCenterPage() {
             </div>
 
             <div className="p-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 space-y-2">
-              <label className="inline-flex items-center gap-2 font-semibold text-[#172033] dark:text-white">
+              <label className="inline-flex items-center gap-2 font-semibold text-[#0F172A] dark:text-white">
                 <input type="checkbox" checked={cfg.debtReminderEnabled} onChange={(e) => setCfg({ ...cfg, debtReminderEnabled: e.target.checked })} className="accent-[#2563EB]" />
                 Customer Credit / Debt Reminders
               </label>
@@ -205,9 +205,9 @@ export default function AlertsCenterPage() {
           )}
         </form>
 
-        <div className="api-glass-card p-5 space-y-3 text-xs">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">Live EOD Digest Preview</h3>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Live EOD Digest Preview</h3>
             <button
               type="button"
               disabled={sending === 'eod_report'}
@@ -224,12 +224,12 @@ export default function AlertsCenterPage() {
               <Send className="w-3.5 h-3.5" /> Send EOD Now
             </button>
           </div>
-          <pre className="whitespace-pre-wrap font-mono text-[11px] bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-lg p-3.5 text-[#172033] dark:text-slate-200 max-h-60 overflow-y-auto">
+          <pre className="whitespace-pre-wrap font-mono text-[11px] bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-lg p-3.5 text-[#0F172A] dark:text-slate-200 max-h-60 overflow-y-auto">
             {digestText}
           </pre>
 
           <div className="pt-2 border-t border-[#E2E8F0] dark:border-slate-800 space-y-2">
-            <h4 className="font-bold text-[#172033] dark:text-white">Customer Debt Reminders ({indebtedCustomers.length})</h4>
+            <h4 className="font-bold text-[#0F172A] dark:text-white">Customer Debt Reminders ({indebtedCustomers.length})</h4>
             <div className="max-h-40 overflow-y-auto divide-y divide-[#E2E8F0] dark:divide-slate-800">
               {indebtedCustomers.slice(0, 10).map((c) => {
                 const msg = buildDebtReminderWhatsAppMessage({
@@ -259,15 +259,15 @@ export default function AlertsCenterPage() {
         </div>
       </div>
 
-      <div className="api-glass-card overflow-hidden">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800">
-          <h3 className="text-sm font-bold text-[#172033] dark:text-white">Recent Alert Dispatches ({logs.length})</h3>
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Recent Alert Dispatches ({logs.length})</h3>
         </div>
         <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-xs">
           {logs.map((l) => (
             <div key={l.logId} className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="font-semibold text-[#172033] dark:text-white">{l.subject}</p>
+                <p className="font-semibold text-[#0F172A] dark:text-white">{l.subject}</p>
                 <p className="text-slate-500">{l.recipientSummary} · {formatDateTime(l.createdAtIso)}</p>
               </div>
               <StatusBadge tone={l.status === 'sent' ? 'success' : l.status === 'failed' ? 'danger' : 'info'}>

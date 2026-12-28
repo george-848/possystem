@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
 import {
   Archive,
   ArrowRight,
@@ -196,7 +195,7 @@ export default function CategoriesPage() {
           <>
             <Link
               to="/products"
-              className="api-pill-btn inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap"
+              className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-100 whitespace-nowrap"
             >
               <Package className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
               View Products
@@ -252,10 +251,10 @@ export default function CategoriesPage() {
               type="button"
               onClick={() => setStatusFilter(tab)}
               className={`px-3.5 py-1.5 text-xs font-semibold border-b-2 -mb-2.5 transition-colors capitalize whitespace-nowrap shrink-0 ${
-                statusFilter === tab
-                  ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400'
-                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-              }`}
+ statusFilter === tab
+ ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400'
+ : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
+ }`}
             >
               {tab === 'all' ? 'All Categories' : tab}
             </button>
@@ -268,19 +267,19 @@ export default function CategoriesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search categories..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] dark:focus:border-blue-400"
+            className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] dark:focus:border-blue-400"
           />
         </div>
       </div>
 
       {/* Category Cards Grid */}
       {filteredCategories.length === 0 ? (
-        <div className="api-glass-card p-10 text-center space-y-3">
-          <div className="api-medallion w-12 h-12 rounded-xl flex items-center justify-center mx-auto">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-10 text-center space-y-3">
+          <div className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-12 h-12 rounded-xl flex items-center justify-center mx-auto">
             <Tags className="w-5 h-5 text-[#2563EB] dark:text-blue-400" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-semibold text-[#0F172A] dark:text-white">
               {categories.length === 0 ? 'No Product Categories Yet' : 'No Matching Categories'}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-md mx-auto">
@@ -309,12 +308,10 @@ export default function CategoriesPage() {
               stockUnits: 0,
             };
             return (
-              <motion.div
+              <div
                 key={c.categoryId}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2, delay: Math.min(idx * 0.025, 0.2) }}
-                className="api-glass-card corp-card-hover p-4 flex flex-col justify-between gap-3 group"
+                style={{ animationDelay: `${Math.min(idx * 25, 200)}ms` }}
+                className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 flex flex-col justify-between gap-3 group enterprise-fade-up"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -330,7 +327,7 @@ export default function CategoriesPage() {
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">{c.name}</h3>
+                          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white truncate">{c.name}</h3>
                           <StatusBadge tone={c.status === 'active' ? 'success' : 'neutral'}>
                             {c.status}
                           </StatusBadge>
@@ -346,7 +343,7 @@ export default function CategoriesPage() {
                           <button
                             type="button"
                             onClick={() => openEditModal(c)}
-                            className="api-pill-btn p-1.5 text-[#2563EB] dark:text-blue-400 cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 text-[#2563EB] dark:text-blue-400 cursor-pointer"
                             title="Edit category"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -354,11 +351,11 @@ export default function CategoriesPage() {
                           <button
                             type="button"
                             onClick={() => void handleToggleStatus(c)}
-                            className={`api-pill-btn p-1.5 cursor-pointer ${
-                              c.status === 'active'
-                                ? 'text-amber-600 dark:text-amber-400'
-                                : 'text-[#0D9488] dark:text-teal-400'
-                            }`}
+                            className={`inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 cursor-pointer ${
+ c.status === 'active'
+ ? 'text-amber-600 dark:text-amber-400'
+ : 'text-[#0D9488] dark:text-teal-400'
+ }`}
                             title={c.status === 'active' ? 'Archive category' : 'Restore category'}
                           >
                             {c.status === 'active' ? (
@@ -373,7 +370,7 @@ export default function CategoriesPage() {
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(c)}
-                          className="api-pill-btn p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                          className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
                           title="Delete Category Permanently"
                           aria-label={`Delete category ${c.name} permanently`}
                         >
@@ -391,22 +388,22 @@ export default function CategoriesPage() {
                 <div className="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-xs">
                   <div className="flex items-center gap-3 text-slate-600 dark:text-slate-400 tabular-nums">
                     <span>
-                      <strong className="font-mono text-[#172033] dark:text-white">{stats.activeProducts}</strong> active SKUs
+                      <strong className="font-mono text-[#0F172A] dark:text-white">{stats.activeProducts}</strong> active SKUs
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>
-                      <strong className="font-mono text-[#172033] dark:text-white">{stats.stockUnits}</strong> branch units
+                      <strong className="font-mono text-[#0F172A] dark:text-white">{stats.stockUnits}</strong> branch units
                     </span>
                   </div>
                   <Link
                     to={`/products?category=${encodeURIComponent(c.categoryId)}`}
-                    className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 whitespace-nowrap"
                   >
                     Products
                     <ArrowRight className="w-3 h-3 text-[#2563EB] dark:text-blue-400" />
                   </Link>
                 </div>
-              </motion.div>
+              </div>
             );
           })}
         </div>
@@ -414,24 +411,24 @@ export default function CategoriesPage() {
 
       {/* Create / Edit Category Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 p-4">
           <form
             onSubmit={(e) => void handleSave(e)}
-            className="api-glass-card rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl"
+            className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+                <span className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
                   <Tags className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h3 className="text-base font-bold text-[#172033] dark:text-white">
+                <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
                   {editingCategory ? 'Edit Category' : 'New Product Category'}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -447,7 +444,7 @@ export default function CategoriesPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Beverages, Electronics, Snacks"
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] dark:focus:border-blue-400"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] dark:focus:border-blue-400"
               />
             </div>
             <div>
@@ -460,14 +457,14 @@ export default function CategoriesPage() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Optional note on products grouped in this category..."
-                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] dark:focus:border-blue-400"
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] dark:focus:border-blue-400"
               />
             </div>
             <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold"
               >
                 Cancel
               </button>

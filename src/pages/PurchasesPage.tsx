@@ -1,5 +1,5 @@
 import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Banknote,
   CheckCircle2,
@@ -8,8 +8,6 @@ import {
   Eye,
   PackageCheck,
   Plus,
-  Printer,
-  RotateCcw,
   Search,
   Wallet,
   XCircle,
@@ -32,7 +30,6 @@ import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { isProductAvailableAtBranch } from '../lib/barcode';
 import {
-  convertToBaseQty,
   getPurchaseUnitsForProduct,
   normalizeProduct,
   roundStockQty,
@@ -854,7 +851,7 @@ export default function PurchasesPage() {
       </div>
 
       {/* Filters */}
-      <div className="api-glass-card p-3 flex flex-col md:flex-row gap-2.5">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3 flex flex-col md:flex-row gap-2.5">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -862,13 +859,13 @@ export default function PurchasesPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search PO number, supplier, or invoice..."
-            className="w-full pl-9 pr-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+            className="w-full pl-9 pr-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
           />
         </div>
         <select
           value={branchFilter}
           onChange={(e) => setBranchFilter(e.target.value)}
-          className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+          className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
         >
           <option value="all">All Authorized Branches</option>
           {authorizedBranches.map((b) => (
@@ -880,7 +877,7 @@ export default function PurchasesPage() {
         <select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+          className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
         >
           <option value="all">All Statuses</option>
           <option value="draft">Draft</option>
@@ -893,10 +890,10 @@ export default function PurchasesPage() {
       </div>
 
       {/* PO Table */}
-      <div className="api-glass-card overflow-hidden">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
-            <thead className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
               <tr>
                 <th className="py-2.5 px-4">PO Number</th>
                 <th className="py-2.5 px-4">Supplier / Invoice</th>
@@ -935,7 +932,7 @@ export default function PurchasesPage() {
                       className="cursor-pointer transition-colors"
                     >
                       <td className="py-2.5 px-4">
-                        <p className="font-mono font-semibold text-[#172033] dark:text-white">
+                        <p className="font-mono font-semibold text-[#0F172A] dark:text-white">
                           {po.purchaseNumber}
                         </p>
                         <p className="text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
@@ -943,7 +940,7 @@ export default function PurchasesPage() {
                         </p>
                       </td>
                       <td className="py-2.5 px-4">
-                        <p className="font-semibold text-[#172033] dark:text-white">
+                        <p className="font-semibold text-[#0F172A] dark:text-white">
                           {po.supplierName || po.supplierId}
                         </p>
                         <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">
@@ -969,7 +966,7 @@ export default function PurchasesPage() {
                           </div>
                         )}
                       </td>
-                      <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-[#172033] dark:text-white">
+                      <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-[#0F172A] dark:text-white">
                         {formatMoney(po.totalMinor, currency)}
                       </td>
                       <td className="py-2.5 px-4 text-right tabular-nums text-emerald-700 dark:text-emerald-400 font-medium">
@@ -996,7 +993,7 @@ export default function PurchasesPage() {
                           <button
                             type="button"
                             onClick={() => void openPoDetail(po)}
-                            className="api-pill-btn p-1.5 cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 cursor-pointer"
                             title="Inspect PO"
                           >
                             <Eye className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
@@ -1020,7 +1017,7 @@ export default function PurchasesPage() {
                                 className="p-1.5 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white shadow-sm shadow-emerald-600/20 transition-colors cursor-pointer"
                                 title="Approve PO"
                               >
-                                <CheckCircle2 className="w-3.5 h-3.5 enterprise-swing" />
+                                <CheckCircle2 className="w-3.5 h-3.5" />
                               </button>
                               <button
                                 type="button"
@@ -1029,7 +1026,7 @@ export default function PurchasesPage() {
                                 className="p-1.5 rounded-xl bg-gradient-to-br from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white shadow-sm shadow-rose-600/20 transition-colors cursor-pointer"
                                 title="Reject PO"
                               >
-                                <XCircle className="w-3.5 h-3.5 enterprise-swing" />
+                                <XCircle className="w-3.5 h-3.5" />
                               </button>
                             </>
                           )}
@@ -1041,7 +1038,7 @@ export default function PurchasesPage() {
                                 onClick={() => void openReceiveModal(po)}
                                 className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                               >
-                                <PackageCheck className="w-3.5 h-3.5 enterprise-swing" />
+                                <PackageCheck className="w-3.5 h-3.5" />
                                 {po.status === 'partially_received'
                                   ? 'Receive Backorder'
                                   : 'Receive Goods'}
@@ -1058,7 +1055,7 @@ export default function PurchasesPage() {
                                   setPaymentModalPo(po);
                                   setPaymentAmountStr((balance / 100).toFixed(2));
                                 }}
-                                className="api-pill-btn p-1.5 cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 cursor-pointer"
                                 title="Record supplier payment"
                               >
                                 <Wallet className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -1080,7 +1077,7 @@ export default function PurchasesPage() {
               <div key={po.purchaseId} className="p-3.5 space-y-2 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-mono font-bold text-[#172033] dark:text-white">{po.purchaseNumber}</p>
+                    <p className="font-mono font-bold text-[#0F172A] dark:text-white">{po.purchaseNumber}</p>
                     <p className="text-[11px] text-slate-500 truncate">{po.supplierName || po.supplierId}</p>
                   </div>
                   <StatusBadge tone={statusTone(po.status)}>{po.status.replace('_', ' ')}</StatusBadge>
@@ -1090,7 +1087,7 @@ export default function PurchasesPage() {
                     <strong>{formatMoney(po.totalMinor, currency)}</strong> · Bal {formatMoney(balance, currency)}
                   </span>
                   <div className="flex items-center gap-1.5">
-                    <button type="button" onClick={() => void openPoDetail(po)} className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold">View</button>
+                    <button type="button" onClick={() => void openPoDetail(po)} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-[11px] font-semibold">View</button>
                     {(po.status === 'approved' || po.status === 'partially_received') && canApprove && (
                       <button type="button" onClick={() => void openReceiveModal(po)} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">Receive</button>
                     )}

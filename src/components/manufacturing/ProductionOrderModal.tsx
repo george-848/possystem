@@ -71,21 +71,21 @@ export default function ProductionOrderModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0B1320]/72 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#0B1320]/72 flex items-center justify-center p-4 overflow-y-auto"
       onClick={() => {
         if (!runningProd) onClose();
       }}
     >
       <div
-        className="api-glass-card rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto"
+        className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
-            <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+            <span className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
               <Play className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
             </span>
-            <h2 className="font-bold text-sm text-[#172033] dark:text-white">
+            <h2 className="font-bold text-sm text-[#0F172A] dark:text-white">
               {runMode === 'execute_now' ? 'Execute Production Batch Now' : 'Create Production Order'}
             </h2>
           </div>
@@ -93,7 +93,7 @@ export default function ProductionOrderModal({
             type="button"
             disabled={runningProd}
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -131,7 +131,7 @@ export default function ProductionOrderModal({
               autoFocus
               value={selectedBomId}
               onChange={(e) => onSelectedBomIdChange(e.target.value)}
-              className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             >
               {manufacturingBoms
                 .filter((b) => b.status === 'active')
@@ -155,7 +155,7 @@ export default function ProductionOrderModal({
                 required
                 value={batchesCount}
                 onChange={(e) => onBatchesCountChange(e.target.value)}
-                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             {runMode === 'order' ? (
@@ -166,7 +166,7 @@ export default function ProductionOrderModal({
                 <select
                   value={initialOrderStatus}
                   onChange={(e) => onInitialOrderStatusChange(e.target.value as InitialStage)}
-                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="draft">Draft</option>
                   <option value="pending_approval">Pending Approval</option>
@@ -185,7 +185,7 @@ export default function ProductionOrderModal({
                   step="0.01"
                   value={directWastageQty}
                   onChange={(e) => onDirectWastageQtyChange(e.target.value)}
-                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             )}
@@ -200,7 +200,7 @@ export default function ProductionOrderModal({
                 value={batchNumber}
                 onChange={(e) => onBatchNumberChange(e.target.value)}
                 placeholder="LOT-2026-01"
-                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>
@@ -211,7 +211,7 @@ export default function ProductionOrderModal({
                 type="date"
                 value={expiryDate}
                 onChange={(e) => onExpiryDateChange(e.target.value)}
-                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
           </div>
@@ -225,7 +225,7 @@ export default function ProductionOrderModal({
                 value={orderNotes}
                 onChange={(e) => onOrderNotesChange(e.target.value)}
                 placeholder="Shift instructions or prep notes"
-                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
           )}
@@ -240,7 +240,7 @@ export default function ProductionOrderModal({
               type="button"
               disabled={runningProd}
               onClick={onClose}
-              className="api-pill-btn px-4 py-2 font-semibold cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 font-semibold cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>
@@ -249,7 +249,7 @@ export default function ProductionOrderModal({
                 type="submit"
                 disabled={runningProd}
                 onClick={() => onSetPrintOnCreate(true)}
-                className="api-pill-btn inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold text-[#172033] dark:text-white disabled:opacity-50 cursor-pointer"
+                className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 font-semibold text-[#0F172A] dark:text-white disabled:opacity-50 cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                 Create &amp; Print

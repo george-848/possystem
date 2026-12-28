@@ -102,7 +102,7 @@ export const DashboardPerformanceCharts = memo(function DashboardPerformanceChar
         kicker="Sales Overview"
         icon={
           <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
-            <TrendingUp className="w-4 h-4 enterprise-swing" />
+            <TrendingUp className="w-4 h-4" />
           </span>
         }
         title="Sales & Revenue"
@@ -181,7 +181,7 @@ export const DashboardPerformanceCharts = memo(function DashboardPerformanceChar
             </span>
             <span className="text-[#475569] dark:text-slate-400">
               Net Operating:{' '}
-              <strong className="text-[#172033] dark:text-white">
+              <strong className="text-[#0F172A] dark:text-white">
                 {formatMoney(netProfitMinor, sym)}
               </strong>
             </span>
@@ -352,7 +352,7 @@ export const DashboardPerformanceCharts = memo(function DashboardPerformanceChar
         kicker={isSuperAdmin ? 'Branches' : 'Cashiers'}
         icon={
           <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0D9488] to-[#0F766E] text-white shadow-sm shadow-teal-600/25 flex items-center justify-center shrink-0">
-            <Building2 className="w-4 h-4 enterprise-swing" />
+            <Building2 className="w-4 h-4" />
           </span>
         }
         title={isSuperAdmin ? 'Branch Performance' : 'Cashier Performance'}
@@ -365,7 +365,7 @@ export const DashboardPerformanceCharts = memo(function DashboardPerformanceChar
           isSuperAdmin && (
             <Link
               to="/branches"
-              className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-[#172033] dark:text-white"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-xs font-semibold text-[#0F172A] dark:text-white"
             >
               <Building2 className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
               Branches
@@ -424,10 +424,10 @@ export const DashboardPerformanceCharts = memo(function DashboardPerformanceChar
                     type="button"
                     onClick={() => onSelectBranch(b.branchId)}
                     className={`w-full text-left px-3 py-2 rounded-lg border transition-all space-y-1.5 ${
-                      isCurrent
-                        ? 'bg-teal-50/80 dark:bg-teal-950/45 text-[#172033] dark:text-white border-teal-300 dark:border-teal-700 shadow-2xs'
-                        : 'bg-[#F5F7FB] dark:bg-slate-900/50 border-[#E2E8F0] dark:border-slate-800 text-[#172033] dark:text-slate-200 hover:border-[#94A3B8]'
-                    }`}
+ isCurrent
+ ? 'bg-teal-50/80 dark:bg-teal-950/45 text-[#0F172A] dark:text-white border-teal-300 dark:border-teal-700 shadow-2xs'
+ : 'bg-[#F8FAFC] dark:bg-slate-900/50 border-[#E2E8F0] dark:border-slate-800 text-[#0F172A] dark:text-slate-200 hover:border-[#94A3B8]'
+ }`}
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-semibold truncate inline-flex items-center gap-1.5">
@@ -438,7 +438,7 @@ export const DashboardPerformanceCharts = memo(function DashboardPerformanceChar
                         />
                         {b.fullName} ({b.name}) · {b.salesCount} txns
                       </span>
-                      <span className="font-bold tabular-nums shrink-0 text-[#172033] dark:text-white">
+                      <span className="font-bold tabular-nums shrink-0 text-[#0F172A] dark:text-white">
                         {formatMoney(b.revenueMinor, sym)} ({sharePct}%)
                       </span>
                     </div>
@@ -466,7 +466,7 @@ export const DashboardPerformanceCharts = memo(function DashboardPerformanceChar
                 return (
                   <div key={c.name} className="space-y-1 px-1">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-[#172033] dark:text-slate-200 truncate">
+                      <span className="font-semibold text-[#0F172A] dark:text-slate-200 truncate">
                         {c.name} · {c.count} sales
                       </span>
                       <span className="font-bold text-[#2563EB] dark:text-blue-400 tabular-nums shrink-0">

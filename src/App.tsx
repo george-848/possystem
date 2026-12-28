@@ -27,7 +27,7 @@ export default function App() {
                 element={
                   <Suspense
                     fallback={
-                      <div className="min-h-screen bg-[#F4F5F6] dark:bg-[#101214] p-4 sm:p-6">
+                      <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B1320] p-4 sm:p-6">
                         <div className="max-w-7xl mx-auto">
                           <PageSkeleton mode="content" variant="pos" label="Loading storefront..." />
                         </div>

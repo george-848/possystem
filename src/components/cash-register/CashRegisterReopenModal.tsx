@@ -37,7 +37,7 @@ export const CashRegisterReopenModal = React.memo(function CashRegisterReopenMod
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/70 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/70 p-4"
       onClick={() => {
         if (!busy) onClose();
       }}
@@ -45,14 +45,14 @@ export const CashRegisterReopenModal = React.memo(function CashRegisterReopenMod
       <form
         onSubmit={onSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+        className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
       >
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
             <span className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/60 text-[#F59E0B] dark:text-amber-400 flex items-center justify-center shrink-0">
               <RotateCcw className="w-4 h-4" />
             </span>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Reopen Closed Cash Register
             </h3>
           </div>
@@ -60,7 +60,7 @@ export const CashRegisterReopenModal = React.memo(function CashRegisterReopenMod
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
             aria-label="Close reopen modal"
           >
             <X className="w-4 h-4" />
@@ -70,13 +70,13 @@ export const CashRegisterReopenModal = React.memo(function CashRegisterReopenMod
         <div className="space-y-2.5 text-xs text-[#64748B] dark:text-slate-300">
           <p>
             Reopen{' '}
-            <strong className="text-[#172033] dark:text-white">
+            <strong className="text-[#0F172A] dark:text-white">
               {target.cashierName || target.cashierId}
             </strong>
             &apos;s closed cash shift so missing sales, refunds, cash deposits/withdrawals, or
             opening float corrections can be recorded before closing again.
           </p>
-          <div className="p-3 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex justify-between tabular-nums text-[#172033] dark:text-slate-100">
+          <div className="p-3 rounded-lg bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex justify-between tabular-nums text-[#0F172A] dark:text-slate-100">
             <span>Previous Expected:</span>
             <span className="font-semibold">
               {formatMoney(target.expectedClosingBalanceMinor, currencySymbol)}
@@ -85,7 +85,7 @@ export const CashRegisterReopenModal = React.memo(function CashRegisterReopenMod
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+          <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
             Reason for Reopening (optional)
           </label>
           <input
@@ -95,7 +95,7 @@ export const CashRegisterReopenModal = React.memo(function CashRegisterReopenMod
             value={reopenReason}
             onChange={(e) => onReasonChange(e.target.value)}
             placeholder="e.g. Missed cash deposit or correction before final close"
-            className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+            className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
           />
         </div>
 
@@ -104,7 +104,7 @@ export const CashRegisterReopenModal = React.memo(function CashRegisterReopenMod
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 cursor-pointer disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 cursor-pointer disabled:opacity-50"
           >
             Cancel
           </button>

@@ -164,7 +164,7 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <div className="relative min-h-screen bg-[#F5F7FB] dark:bg-[#0B1320] flex items-center justify-center p-4 sm:p-6 overflow-hidden">
+    <div className="relative min-h-screen bg-[#F8FAFC] dark:bg-[#0B1320] flex items-center justify-center p-4 sm:p-6 overflow-hidden">
       {!backdropFailed && (
         <img
           src={supermarketPosBackdrop}
@@ -176,13 +176,13 @@ export function ForgotPasswordPage() {
         />
       )}
 
-      <div className="relative z-10 max-w-md w-full api-glass-card enterprise-modal-in rounded-xl p-6 sm:p-8 shadow-lg">
+      <div className="relative z-10 max-w-md w-full bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 enterprise-modal-in rounded-xl p-6 sm:p-8 shadow-lg">
         <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#E2E8F0] dark:border-slate-800">
           <Link
             to={isSignedInWorkspace ? '/dashboard' : '/login'}
-            className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
           >
-            <ArrowLeft className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400 enterprise-swing" />
+            <ArrowLeft className="w-3.5 h-3.5 text-sky-600 dark:text-sky-400" />
             {isSignedInWorkspace ? 'Back to Workspace' : 'Back to Sign In'}
           </Link>
           <div className="group inline-flex items-center gap-2.5 text-sm font-bold text-[#14243A] dark:text-white tracking-wide">
@@ -191,7 +191,7 @@ export function ForgotPasswordPage() {
           </div>
         </div>
 
-        <h1 className="text-xl font-bold text-[#172033] dark:text-white tracking-tight">
+        <h1 className="text-xl font-bold text-[#0F172A] dark:text-white tracking-tight">
           {step === 'done' ? 'Password Updated' : 'Reset Account Password'}
         </h1>
         <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1.5 mb-5 leading-relaxed">
@@ -227,7 +227,7 @@ export function ForgotPasswordPage() {
         {step === 'request' && (
           <form onSubmit={(e) => void handleRequestOtp(e)} className="space-y-4">
             <div>
-              <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1.5">
+              <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1.5">
                 Email Address
               </label>
               <div className="relative">
@@ -238,7 +238,7 @@ export function ForgotPasswordPage() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="staff@company.com"
-                  className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+                  className="w-full min-h-[42px] pl-10 pr-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
                 />
               </div>
             </div>
@@ -259,7 +259,7 @@ export function ForgotPasswordPage() {
               <div className="flex items-center justify-between">
                 <label
                   htmlFor="reset-otp-0"
-                  className="block text-xs font-semibold text-[#172033] dark:text-slate-200"
+                  className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200"
                 >
                   6-Digit Verification Code
                 </label>
@@ -281,7 +281,7 @@ export function ForgotPasswordPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+              <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
                 New Password{' '}
                 <span className="font-normal text-[#64748B] dark:text-slate-400">
                   (min. 8 characters)
@@ -297,7 +297,7 @@ export function ForgotPasswordPage() {
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="••••••••"
-                  className="w-full min-h-[42px] pl-10 pr-10 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full min-h-[42px] pl-10 pr-10 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                 />
                 <button
                   type="button"
@@ -311,7 +311,7 @@ export function ForgotPasswordPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#172033] dark:text-slate-200 mb-1">
+              <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-200 mb-1">
                 Confirm New Password
               </label>
               <div className="relative">
@@ -324,13 +324,13 @@ export function ForgotPasswordPage() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="Re-enter new password"
-                  className={`w-full min-h-[42px] pl-10 pr-10 py-2 text-sm border rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none ${
-                    confirmPassword.length > 0 && newPassword !== confirmPassword
-                      ? 'border-[#DC2626] dark:border-red-500'
-                      : confirmPassword.length > 0 && newPassword === confirmPassword
-                        ? 'border-[#16A34A] dark:border-emerald-400'
-                        : 'border-[#E2E8F0] dark:border-slate-700 focus:border-[#2563EB]'
-                  }`}
+                  className={`w-full min-h-[42px] pl-10 pr-10 py-2 text-sm border rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none ${
+ confirmPassword.length > 0 && newPassword !== confirmPassword
+ ? 'border-[#DC2626] dark:border-red-500'
+ : confirmPassword.length > 0 && newPassword === confirmPassword
+ ? 'border-[#16A34A] dark:border-emerald-400'
+ : 'border-[#E2E8F0] dark:border-slate-700 focus:border-[#2563EB]'
+ }`}
                 />
                 <button
                   type="button"
@@ -369,7 +369,7 @@ export function ForgotPasswordPage() {
                   setCode('');
                   setErrorMessage('');
                 }}
-                className="text-xs font-medium text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white"
+                className="text-xs font-medium text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white"
               >
                 Change Email
               </button>
@@ -381,7 +381,7 @@ export function ForgotPasswordPage() {
           <div className="space-y-4">
             <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-start gap-3">
               <CheckCircle2 className="w-5 h-5 text-[#16A34A] dark:text-emerald-400 shrink-0 mt-0.5" />
-              <div className="text-xs text-[#172033] dark:text-slate-200 leading-relaxed">
+              <div className="text-xs text-[#0F172A] dark:text-slate-200 leading-relaxed">
                 Password updated for <strong>{email}</strong>.{' '}
                 {isSignedInWorkspace
                   ? 'You can continue in your workspace or sign in again with your new password.'
@@ -401,8 +401,8 @@ export function ForgotPasswordPage() {
         {step === 'fallback_link' && (
           <div className="space-y-4">
             <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800/60 flex items-start gap-3">
-              <MailCheck className="w-5 h-5 text-[#0D9488] dark:text-teal-400 shrink-0 mt-0.5 enterprise-swing" />
-              <div className="text-xs text-[#172033] dark:text-slate-200 leading-relaxed">
+              <MailCheck className="w-5 h-5 text-[#0D9488] dark:text-teal-400 shrink-0 mt-0.5" />
+              <div className="text-xs text-[#0F172A] dark:text-slate-200 leading-relaxed">
                 Password reset instructions have been dispatched to <strong>{email}</strong>.
               </div>
             </div>

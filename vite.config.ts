@@ -19,8 +19,8 @@ export default defineConfig(() => {
           short_name: 'SkymaxPOS',
           description:
             'Offline-ready multi-branch POS, inventory expiry tracking, accounting, HR payroll, storefront, and CRM platform.',
-          theme_color: '#0F172A',
-          background_color: '#F4F6FA',
+          theme_color: '#0F1F38',
+          background_color: '#F8FAFC',
           display: 'standalone',
           orientation: 'any',
           scope: '/',
@@ -152,11 +152,6 @@ export default defineConfig(() => {
               {
                 name: 'vendor-charts',
                 test: /node_modules[\\/](recharts|d3-|victory-vendor)[\\/]/,
-                priority: 20,
-              },
-              {
-                name: 'vendor-motion',
-                test: /node_modules[\\/](motion|framer-motion)[\\/]/,
                 priority: 20,
               },
               {

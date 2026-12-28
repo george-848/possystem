@@ -246,7 +246,7 @@ saasRouter.post(
         subscriptionId,
         tenantId: organizationId,
         planId: selectedPlan.planId,
-        billingCycle: 'monthly',
+        billingCycle: input.billingCycle || 'monthly',
         status: 'trial',
         trialEndsAt,
         currentPeriodStart: nowIso,

@@ -104,21 +104,21 @@ export default function BomFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#0B1320]/72 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-[#0B1320]/72 flex items-center justify-center p-4 overflow-y-auto"
       onClick={() => {
         if (!savingBom) onClose();
       }}
     >
       <div
-        className="api-glass-card rounded-2xl w-full max-w-2xl p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto"
+        className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl w-full max-w-2xl p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
-            <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+            <span className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
               <Factory className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
             </span>
-            <h2 className="font-bold text-sm text-[#172033] dark:text-white">
+            <h2 className="font-bold text-sm text-[#0F172A] dark:text-white">
               {editingBom ? `Edit BOM Recipe — ${editingBom.outputProductName}` : 'Create Bill of Materials (BOM)'}
             </h2>
           </div>
@@ -126,7 +126,7 @@ export default function BomFormModal({
             type="button"
             disabled={savingBom}
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
           >
             <X className="w-4 h-4" />
           </button>
@@ -143,7 +143,7 @@ export default function BomFormModal({
                 disabled={Boolean(editingBom)}
                 value={outputProductId}
                 onChange={(e) => onOutputProductChange(e.target.value)}
-                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="">Select finished product...</option>
                 {products.map((p) => (
@@ -161,7 +161,7 @@ export default function BomFormModal({
                 autoFocus={Boolean(editingBom)}
                 value={workflowType}
                 onChange={(e) => onWorkflowTypeChange(e.target.value as BomWorkflowType)}
-                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="production_bom">Batch Production / Assembly BOM</option>
                 <option value="sale_deduction">POS Sale Auto-Deduction (Recipe)</option>
@@ -177,7 +177,7 @@ export default function BomFormModal({
               <select
                 value={outputUnitCode}
                 onChange={(e) => onOutputUnitCodeChange(e.target.value)}
-                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 {(() => {
                   const outProd = productMap.get(outputProductId);
@@ -202,7 +202,7 @@ export default function BomFormModal({
                 required
                 value={batchYieldQty}
                 onChange={(e) => onBatchYieldQtyChange(e.target.value)}
-                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>
@@ -215,7 +215,7 @@ export default function BomFormModal({
                 min="0"
                 value={overheadCostStr}
                 onChange={(e) => onOverheadCostStrChange(e.target.value)}
-                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>
@@ -228,14 +228,14 @@ export default function BomFormModal({
                   min="1"
                   value={bomVersion}
                   onChange={(e) => onBomVersionChange(e.target.value)}
-                  className="w-14 px-2 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                  className="w-14 px-2 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                   title="Recipe Version"
                 />
                 <input
                   type="date"
                   value={effectiveDate}
                   onChange={(e) => onEffectiveDateChange(e.target.value)}
-                  className="flex-1 min-w-0 px-2 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="flex-1 min-w-0 px-2 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -251,7 +251,7 @@ export default function BomFormModal({
             Set as default active recipe for this product
           </label>
 
-          <div className="space-y-2 border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3 bg-[#F5F7FB]/50 dark:bg-[#0B1320]/40">
+          <div className="space-y-2 border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3 bg-[#F8FAFC]/50 dark:bg-[#0B1320]/40">
             <div className="flex items-center justify-between">
               <label className="font-semibold text-slate-700 dark:text-slate-300">
                 Recipe Components (Raw Materials, Packaging, Sub-Components)
@@ -274,7 +274,7 @@ export default function BomFormModal({
                     required
                     value={row.productId}
                     onChange={(e) => onComponentProductChange(idx, e.target.value)}
-                    className="col-span-5 px-2.5 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="col-span-5 px-2.5 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     <option value="">Select component...</option>
                     {products
@@ -292,7 +292,7 @@ export default function BomFormModal({
                   <select
                     value={row.unitCode}
                     onChange={(e) => onComponentUnitChange(idx, e.target.value)}
-                    className="col-span-3 px-2 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="col-span-3 px-2 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     {unitChoices.length === 0 ? (
                       <option value={row.unitCode || 'PCS'}>{row.unitCode || 'PCS'}</option>
@@ -311,7 +311,7 @@ export default function BomFormModal({
                     required
                     value={row.quantityPerUnit}
                     onChange={(e) => onRowQtyChange(idx, e.target.value)}
-                    className="col-span-2 px-2 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                    className="col-span-2 px-2 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                     placeholder="Qty"
                   />
                   <label
@@ -340,11 +340,11 @@ export default function BomFormModal({
           </div>
 
           {/* Live Cost & Availability Preview */}
-          <div className="bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div className="space-y-0.5">
               <p className="text-slate-600 dark:text-slate-400">
                 Material Cost/Batch:{' '}
-                <strong className="font-mono text-[#172033] dark:text-white">
+                <strong className="font-mono text-[#0F172A] dark:text-white">
                   {formatMoney(draftBomPreview.materialCostPerBatchMinor, sym)}
                 </strong>{' '}
                 · Est. Unit Cost:{' '}
@@ -368,7 +368,7 @@ export default function BomFormModal({
             <input
               value={bomNotes}
               onChange={(e) => onBomNotesChange(e.target.value)}
-              className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
 
@@ -377,7 +377,7 @@ export default function BomFormModal({
               type="button"
               disabled={savingBom}
               onClick={onClose}
-              className="api-pill-btn px-4 py-2 font-semibold cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 font-semibold cursor-pointer disabled:opacity-50"
             >
               Cancel
             </button>

@@ -270,9 +270,9 @@ export function KitchenDisplayPage() {
           subtitle="Live orders for kitchen, bar, and prep."
           breadcrumb="Core / Kitchen Display"
         />
-        <div className="api-glass-card p-8 max-w-lg mx-auto text-center space-y-3">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-8 max-w-lg mx-auto text-center space-y-3">
           <UtensilsCrossed className="w-10 h-10 text-amber-500 mx-auto" />
-          <h2 className="text-base font-bold text-[#172033] dark:text-white">
+          <h2 className="text-base font-bold text-[#0F172A] dark:text-white">
             Restaurant KDS Module is Disabled
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -390,10 +390,10 @@ export function KitchenDisplayPage() {
               type="button"
               onClick={() => setStatusTab(t.id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-                statusTab === t.id
-                  ? 'bg-[#172033] dark:bg-blue-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
-              }`}
+ statusTab === t.id
+ ? 'bg-[#0F172A] dark:bg-blue-600 text-white'
+ : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+ }`}
             >
               {t.label}
             </button>
@@ -416,7 +416,7 @@ export function KitchenDisplayPage() {
                 <span className="font-mono font-bold text-amber-700 dark:text-amber-400">
                   {row.qty}×
                 </span>
-                <span className="font-medium text-[#172033] dark:text-slate-100">
+                <span className="font-medium text-[#0F172A] dark:text-slate-100">
                   {row.name}
                   {row.unit ? ` (${row.unit})` : ''}
                 </span>
@@ -430,7 +430,7 @@ export function KitchenDisplayPage() {
       {filteredTickets.length === 0 ? (
         <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-12 text-center space-y-2">
           <Volume2 className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto" />
-          <p className="text-sm font-bold text-[#172033] dark:text-white">
+          <p className="text-sm font-bold text-[#0F172A] dark:text-white">
             All caught up!
           </p>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -457,7 +457,7 @@ export function KitchenDisplayPage() {
                     ? 'bg-amber-500 text-white'
                     : ticket.status === 'preparing'
                       ? 'bg-[#2563EB] text-white'
-                      : 'bg-[#172033] dark:bg-slate-800 text-white';
+                      : 'bg-[#0F172A] dark:bg-slate-800 text-white';
 
             return (
               <div
@@ -509,20 +509,20 @@ export function KitchenDisplayPage() {
                         <div className="flex items-start gap-2.5">
                           <span
                             className={`text-sm font-black font-mono min-w-[2.2rem] px-1.5 py-0.5 rounded-md text-center ${
-                              isVoid
-                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
-                                : 'bg-slate-100 text-[#172033] dark:bg-slate-800 dark:text-white'
-                            }`}
+ isVoid
+ ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+ : 'bg-slate-100 text-[#0F172A] dark:bg-slate-800 dark:text-white'
+ }`}
                           >
                             {item.quantity}×
                           </span>
                           <div className="min-w-0 flex-1">
                             <p
                               className={`text-sm font-bold leading-snug ${
-                                isVoid
-                                  ? 'line-through text-rose-600 dark:text-rose-400'
-                                  : 'text-[#172033] dark:text-white'
-                              }`}
+ isVoid
+ ? 'line-through text-rose-600 dark:text-rose-400'
+ : 'text-[#0F172A] dark:text-white'
+ }`}
                             >
                               {item.productName}
                               {item.unitCode ? (
@@ -581,7 +581,7 @@ export function KitchenDisplayPage() {
                         type="button"
                         disabled={busyTicketId === ticket.ticketId}
                         onClick={() => void handleStatusChange(ticket, 'served')}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#172033] hover:bg-slate-800 dark:bg-emerald-600 text-white text-xs font-bold disabled:opacity-50"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0F172A] hover:bg-slate-800 dark:bg-emerald-600 text-white text-xs font-bold disabled:opacity-50"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
                         Bump / Served

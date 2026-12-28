@@ -380,7 +380,7 @@ export default function SuppliersPage() {
               onClick={openCreateModal}
               className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] text-white text-xs font-semibold shadow-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Plus className="w-3.5 h-3.5 enterprise-swing" />
+              <Plus className="w-3.5 h-3.5" />
               Add Supplier
             </button>
           ) : undefined
@@ -420,9 +420,9 @@ export default function SuppliersPage() {
 
       {/* AP Aging 4-Bucket Strip (clickable filter cards) */}
       {apAging.totals.totalMinor > 0 && (
-        <div className="api-glass-card p-3.5 space-y-2.5">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-white">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#0F172A] dark:text-white">
               <Clock className="w-4 h-4 text-[#F59E0B]" />
               <span>Accounts Payable Aging</span>
             </div>
@@ -437,13 +437,13 @@ export default function SuppliersPage() {
                 setSegmentFilter((prev) => (prev === 'owes_balance' ? 'all' : 'owes_balance'))
               }
               className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer ${
-                segmentFilter === 'owes_balance'
-                  ? 'border-[#2563EB] ring-1 ring-[#2563EB]/40 bg-blue-50/70 dark:bg-blue-950/30'
-                  : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-[#2563EB]/50'
-              }`}
+ segmentFilter === 'owes_balance'
+ ? 'border-[#2563EB] ring-1 ring-[#2563EB]/40 bg-blue-50/70 dark:bg-blue-950/30'
+ : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] hover:border-[#2563EB]/50'
+ }`}
             >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">0–30 Days</p>
-              <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
+              <p className="text-sm font-bold tabular-nums text-[#0F172A] dark:text-white mt-0.5">
                 {formatMoney(apAging.totals.current0To30Minor, currency)}
               </p>
             </button>
@@ -453,10 +453,10 @@ export default function SuppliersPage() {
                 setSegmentFilter((prev) => (prev === 'overdue_30' ? 'all' : 'overdue_30'))
               }
               className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer ${
-                segmentFilter === 'overdue_30'
-                  ? 'border-amber-500 ring-1 ring-amber-500/40 bg-amber-50/80 dark:bg-amber-950/30'
-                  : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-amber-400/60'
-              }`}
+ segmentFilter === 'overdue_30'
+ ? 'border-amber-500 ring-1 ring-amber-500/40 bg-amber-50/80 dark:bg-amber-950/30'
+ : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] hover:border-amber-400/60'
+ }`}
             >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">31–60 Days</p>
               <p className="text-sm font-bold tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
@@ -469,10 +469,10 @@ export default function SuppliersPage() {
                 setSegmentFilter((prev) => (prev === 'overdue_30' ? 'all' : 'overdue_30'))
               }
               className={`text-left rounded-xl border px-3 py-2 transition-colors cursor-pointer ${
-                segmentFilter === 'overdue_30'
-                  ? 'border-orange-500 ring-1 ring-orange-500/40 bg-orange-50/80 dark:bg-orange-950/30'
-                  : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-orange-400/60'
-              }`}
+ segmentFilter === 'overdue_30'
+ ? 'border-orange-500 ring-1 ring-orange-500/40 bg-orange-50/80 dark:bg-orange-950/30'
+ : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] hover:border-orange-400/60'
+ }`}
             >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">61–90 Days</p>
               <p className="text-sm font-bold tabular-nums text-orange-700 dark:text-orange-400 mt-0.5">
@@ -500,7 +500,7 @@ export default function SuppliersPage() {
       )}
 
       {/* Search, Segment Chips & Sort */}
-      <div className="api-glass-card p-3.5 space-y-2.5">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3.5 space-y-2.5">
         <div className="flex flex-col sm:flex-row gap-2.5">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -509,7 +509,7 @@ export default function SuppliersPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search by vendor name, contact, phone, email, tax ID, or address..."
-              className="w-full pl-9 pr-8 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+              className="w-full pl-9 pr-8 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
             />
             {search && (
               <button
@@ -526,7 +526,7 @@ export default function SuppliersPage() {
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SupplierSortOption)}
             aria-label="Sort suppliers"
-            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
           >
             <option value="balance_desc">Balance Due (High–Low)</option>
             <option value="name_asc">Name (A–Z)</option>
@@ -545,10 +545,10 @@ export default function SuppliersPage() {
                   type="button"
                   onClick={() => setSegmentFilter(chip.id)}
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
-                    active
-                      ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
-                      : 'bg-[#F5F7FB] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700 hover:border-[#2563EB]/50'
-                  }`}
+ active
+ ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
+ : 'bg-[#F8FAFC] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700 hover:border-[#2563EB]/50'
+ }`}
                 >
                   <span>{chip.label}</span>
                   <span
@@ -583,14 +583,14 @@ export default function SuppliersPage() {
       {/* Directory & Statement Panel */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
         <div
-          className={`api-glass-card overflow-hidden ${
-            selectedSupplier ? 'lg:col-span-7' : 'lg:col-span-12'
-          }`}
+          className={`bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden ${
+ selectedSupplier ? 'lg:col-span-7' : 'lg:col-span-12'
+ }`}
         >
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold">
+                <tr className="bg-[#F8FAFC] dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold">
                   <th className="py-2.5 px-4">Supplier</th>
                   <th className="py-2.5 px-4">Contact</th>
                   {!selectedSupplier && <th className="py-2.5 px-4">Tax ID / Address</th>}
@@ -637,13 +637,13 @@ export default function SuppliersPage() {
                           )
                         }
                         className={`cursor-pointer transition-colors ${
-                          isSelected
-                            ? 'bg-blue-50/70 dark:bg-blue-950/30'
-                            : 'hover:bg-[#F5F7FB]/80 dark:hover:bg-slate-800/50'
-                        }`}
+ isSelected
+ ? 'bg-blue-50/70 dark:bg-blue-950/30'
+ : 'hover:bg-[#F8FAFC]/80 dark:hover:bg-slate-800/50'
+ }`}
                       >
                         <td className="py-2.5 px-4">
-                          <p className="font-semibold text-[#172033] dark:text-white">{sup.name}</p>
+                          <p className="font-semibold text-[#0F172A] dark:text-white">{sup.name}</p>
                           <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">
                             {m.latestPoMs > 0
                               ? `Last PO ${formatDateTime(m.latestPoMs)}`
@@ -680,7 +680,7 @@ export default function SuppliersPage() {
                         <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
                           {m.orderCount}
                         </td>
-                        <td className="py-2.5 px-4 text-right tabular-nums text-[#172033] dark:text-white font-medium">
+                        <td className="py-2.5 px-4 text-right tabular-nums text-[#0F172A] dark:text-white font-medium">
                           {formatMoney(m.totalMinor, currency)}
                         </td>
                         <td className="py-2.5 px-4 text-right tabular-nums">
@@ -716,7 +716,7 @@ export default function SuppliersPage() {
                               <button
                                 type="button"
                                 onClick={() => openEditModal(sup)}
-                                className="api-pill-btn p-1.5 cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 cursor-pointer"
                                 title="Edit supplier"
                               >
                                 <Edit2 className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
@@ -724,7 +724,7 @@ export default function SuppliersPage() {
                               <button
                                 type="button"
                                 onClick={() => void toggleStatus(sup)}
-                                className="api-pill-btn px-2 py-1 text-[11px] cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2 py-1 text-[11px] cursor-pointer"
                               >
                                 {sup.status === 'active' ? 'Deactivate' : 'Activate'}
                               </button>
@@ -742,7 +742,7 @@ export default function SuppliersPage() {
                                     }
                                     setDeleteTarget(sup);
                                   }}
-                                  className="api-pill-btn p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
                                   title="Delete Supplier Permanently"
                                   aria-label={`Delete supplier ${sup.name} permanently`}
                                 >
@@ -767,7 +767,7 @@ export default function SuppliersPage() {
                 <div key={sup.supplierId} onClick={() => setSelectedSupplierId((prev) => (prev === sup.supplierId ? null : sup.supplierId))} className="p-3.5 space-y-2 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-bold text-[#172033] dark:text-white truncate">{sup.name}</p>
+                      <p className="font-bold text-[#0F172A] dark:text-white truncate">{sup.name}</p>
                       <p className="text-[11px] text-slate-500">{sup.contactPerson || sup.phone || '—'}</p>
                     </div>
                     <StatusBadge tone={sup.status === 'active' ? 'success' : 'neutral'}>{sup.status}</StatusBadge>
@@ -777,7 +777,7 @@ export default function SuppliersPage() {
                       Due: <strong className={balanceDue > 0 ? 'text-amber-600' : ''}>{formatMoney(balanceDue, currency)}</strong> · {m.orderCount} POs
                     </span>
                     {canManage && (
-                      <button type="button" onClick={(e) => { e.stopPropagation(); openEditModal(sup); }} className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold">Edit</button>
+                      <button type="button" onClick={(e) => { e.stopPropagation(); openEditModal(sup); }} className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-[11px] font-semibold">Edit</button>
                     )}
                   </div>
                 </div>
@@ -794,12 +794,12 @@ export default function SuppliersPage() {
 
         {/* Sticky Vendor Payable Statement Panel */}
         {selectedSupplier && selectedSummary && (
-          <div className="lg:col-span-5 api-glass-card p-4 space-y-3.5 lg:sticky lg:top-20">
+          <div className="lg:col-span-5 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-3.5 lg:sticky lg:top-20">
             <div className="flex items-start justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
                   <FileText className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0" />
-                  <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white truncate">
                     {selectedSupplier.name}
                   </h3>
                   <StatusBadge tone={selectedSupplier.status === 'active' ? 'success' : 'neutral'}>
@@ -843,18 +843,18 @@ export default function SuppliersPage() {
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-2 gap-2 text-xs">
-              <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] p-2.5">
+              <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] p-2.5">
                 <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                   Total Purchased
                 </p>
-                <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
+                <p className="text-sm font-bold tabular-nums text-[#0F172A] dark:text-white mt-0.5">
                   {formatMoney(selectedSummary.totalMinor, currency)}
                 </p>
                 <p className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
                   {selectedSummary.orderCount} PO(s)
                 </p>
               </div>
-              <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] p-2.5">
+              <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] p-2.5">
                 <p className="text-[10px] font-medium text-slate-500 dark:text-slate-400">
                   Total Paid
                 </p>
@@ -867,20 +867,20 @@ export default function SuppliersPage() {
               </div>
               <div
                 className={`rounded-xl border p-2.5 ${
-                  selectedSummary.balanceDueMinor > 0
-                    ? 'border-amber-200 dark:border-amber-900/70 bg-amber-50/70 dark:bg-amber-950/30'
-                    : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
-                }`}
+ selectedSummary.balanceDueMinor > 0
+ ? 'border-amber-200 dark:border-amber-900/70 bg-amber-50/70 dark:bg-amber-950/30'
+ : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320]'
+ }`}
               >
                 <p className="text-[10px] font-medium text-slate-600 dark:text-slate-300">
                   Balance Due
                 </p>
                 <p
                   className={`text-sm font-bold tabular-nums mt-0.5 ${
-                    selectedSummary.balanceDueMinor > 0
-                      ? 'text-amber-700 dark:text-amber-400'
-                      : 'text-[#172033] dark:text-white'
-                  }`}
+ selectedSummary.balanceDueMinor > 0
+ ? 'text-amber-700 dark:text-amber-400'
+ : 'text-[#0F172A] dark:text-white'
+ }`}
                 >
                   {formatMoney(selectedSummary.balanceDueMinor, currency)}
                 </p>
@@ -892,20 +892,20 @@ export default function SuppliersPage() {
               </div>
               <div
                 className={`rounded-xl border p-2.5 ${
-                  selectedSummary.aging && selectedSummary.aging.buckets.oldestDays > 30
-                    ? 'border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30'
-                    : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
-                }`}
+ selectedSummary.aging && selectedSummary.aging.buckets.oldestDays > 30
+ ? 'border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/30'
+ : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320]'
+ }`}
               >
                 <p className="text-[10px] font-medium text-slate-600 dark:text-slate-300">
                   Oldest Open Payable
                 </p>
                 <p
                   className={`text-sm font-bold tabular-nums mt-0.5 ${
-                    selectedSummary.aging && selectedSummary.aging.buckets.oldestDays > 30
-                      ? 'text-rose-700 dark:text-rose-400'
-                      : 'text-[#172033] dark:text-white'
-                  }`}
+ selectedSummary.aging && selectedSummary.aging.buckets.oldestDays > 30
+ ? 'text-rose-700 dark:text-rose-400'
+ : 'text-[#0F172A] dark:text-white'
+ }`}
                 >
                   {selectedSummary.aging ? `${selectedSummary.aging.buckets.oldestDays}d` : '—'}
                 </p>
@@ -918,14 +918,14 @@ export default function SuppliersPage() {
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <span className="text-[11px] font-bold text-[#172033] dark:text-white">
+              <span className="text-[11px] font-bold text-[#0F172A] dark:text-white">
                 Purchase &amp; Payable History
               </span>
               <select
                 value={statementRange}
                 onChange={(e) => setStatementRange(e.target.value as StatementRangePreset)}
                 aria-label="Statement date range"
-                className="px-2.5 py-1 text-[11px] font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="px-2.5 py-1 text-[11px] font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 {(Object.keys(STATEMENT_RANGE_LABELS) as StatementRangePreset[]).map((key) => (
                   <option key={key} value={key}>
@@ -954,7 +954,7 @@ export default function SuppliersPage() {
                   return (
                     <div key={po.purchaseId} className="p-2.5 text-xs space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono font-bold text-[#172033] dark:text-white">
+                        <span className="font-mono font-bold text-[#0F172A] dark:text-white">
                           {po.purchaseNumber}
                         </span>
                         <StatusBadge
@@ -1005,7 +1005,7 @@ export default function SuppliersPage() {
                 <button
                   type="button"
                   onClick={() => openEditModal(selectedSupplier)}
-                  className="api-pill-btn px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-semibold cursor-pointer"
                 >
                   <Edit2 className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                   Edit Profile
@@ -1013,7 +1013,7 @@ export default function SuppliersPage() {
                 <button
                   type="button"
                   onClick={() => void toggleStatus(selectedSupplier)}
-                  className="api-pill-btn px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-semibold cursor-pointer"
                 >
                   {selectedSupplier.status === 'active' ? 'Deactivate' : 'Activate'}
                 </button>
@@ -1026,12 +1026,12 @@ export default function SuppliersPage() {
       {/* Create / Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-4">
-          <div className="api-glass-card rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl">
             <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
-              <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+              <span className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
                 <Building className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
               </span>
-              <h3 className="text-base font-bold text-[#172033] dark:text-white">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
                 {editing ? 'Edit Supplier Profile' : 'Register New Supplier'}
               </h3>
             </div>
@@ -1045,7 +1045,7 @@ export default function SuppliersPage() {
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                   placeholder="e.g. Accra Wholesale Distributors Ltd."
                 />
               </div>
@@ -1059,7 +1059,7 @@ export default function SuppliersPage() {
                     type="text"
                     value={contactPerson}
                     onChange={(e) => setContactPerson(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                     placeholder="Account Rep Name"
                   />
                 </div>
@@ -1071,7 +1071,7 @@ export default function SuppliersPage() {
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                     placeholder="+233 ..."
                   />
                 </div>
@@ -1086,7 +1086,7 @@ export default function SuppliersPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                     placeholder="orders@supplier.com"
                   />
                 </div>
@@ -1098,7 +1098,7 @@ export default function SuppliersPage() {
                     type="text"
                     value={taxId}
                     onChange={(e) => setTaxId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                     placeholder="C00..."
                   />
                 </div>
@@ -1112,7 +1112,7 @@ export default function SuppliersPage() {
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                   placeholder="Street, city, region"
                 />
               </div>
@@ -1125,7 +1125,7 @@ export default function SuppliersPage() {
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as 'active' | 'inactive')}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     <option value="active">Active</option>
                     <option value="inactive">Inactive</option>
@@ -1137,7 +1137,7 @@ export default function SuppliersPage() {
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="api-pill-btn px-4 py-2 text-sm cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-sm cursor-pointer"
                 >
                   Cancel
                 </button>

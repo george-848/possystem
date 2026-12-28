@@ -141,17 +141,17 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="api-glass-card rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
         <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
-          <span className="api-medallion w-8 h-8 shrink-0">
+          <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 shrink-0">
             <ClipboardList className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
           </span>
-          <h3 className="text-base font-bold text-[#172033] dark:text-white">Create Purchase Order</h3>
+          <h3 className="text-base font-bold text-[#0F172A] dark:text-white">Create Purchase Order</h3>
         </div>
 
         <div className="space-y-3 mb-4">
@@ -173,7 +173,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                   );
                   setLines((prev) => prev.filter((l) => allowedIds.has(l.productId)));
                 }}
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 {authorizedBranches.map((b) => (
                   <option key={b.branchId} value={b.branchId}>
@@ -189,7 +189,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
               <select
                 value={poLocationId}
                 onChange={(e) => setPoLocationId(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 {inventoryLocations.filter(
                   (l) => l.branchId === poBranchId && l.status === 'active'
@@ -233,7 +233,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                 <select
                   value={supplierId}
                   onChange={(e) => setSupplierId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="">Select supplier...</option>
                   {activeSuppliers.map((s) => (
@@ -256,7 +256,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                 value={invoiceNumber}
                 onChange={(e) => setInvoiceNumber(e.target.value)}
                 placeholder="Optional reference"
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div>
@@ -270,7 +270,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                   setPaymentTermsDays(days);
                   setPoDueDate(addDaysToKey(getDateKey(), days));
                 }}
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value={0}>Immediate (Due on Receipt)</option>
                 <option value={7}>Net 7 Days</option>
@@ -288,7 +288,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                 type="date"
                 value={poDueDate}
                 onChange={(e) => setPoDueDate(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
           </div>
@@ -305,7 +305,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                 value={quickSupplierName}
                 onChange={(e) => setQuickSupplierName(e.target.value)}
                 placeholder="e.g. Accra Wholesale Ltd."
-                className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 border border-[#E2E8F0] dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 border border-[#E2E8F0] dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div className="sm:w-44 w-full">
@@ -317,7 +317,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                 value={quickSupplierPhone}
                 onChange={(e) => setQuickSupplierPhone(e.target.value)}
                 placeholder="+233..."
-                className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 border border-[#E2E8F0] dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-2.5 py-1.5 text-sm bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 border border-[#E2E8F0] dark:border-slate-700 rounded-xl focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <button
@@ -332,7 +332,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
         )}
 
         <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl overflow-hidden mb-4">
-          <div className="api-glass-header-strip px-3.5 py-2.5 flex items-center justify-between">
+          <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-3.5 py-2.5 flex items-center justify-between">
             <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">Order Line Items</span>
             <button
               type="button"
@@ -383,11 +383,11 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                       <select
                         value={line.productId}
                         onChange={(e) => updateLineProduct(idx, e.target.value)}
-                        className={`w-full px-2.5 py-1.5 text-sm border rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] ${
-                          lineLocCheck && !lineLocCheck.allowed
-                            ? 'border-rose-500 dark:border-rose-500'
-                            : 'border-[#E2E8F0] dark:border-slate-700'
-                        }`}
+                        className={`w-full px-2.5 py-1.5 text-sm border rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] ${
+ lineLocCheck && !lineLocCheck.allowed
+ ? 'border-rose-500 dark:border-rose-500'
+ : 'border-[#E2E8F0] dark:border-slate-700'
+ }`}
                       >
                         {activeProducts.map((p) => {
                           const optCheck = poLocationId
@@ -419,7 +419,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                       <select
                         value={line.unitCode}
                         onChange={(e) => updateLineUnit(idx, e.target.value)}
-                        className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                       >
                         {unitOptions.map((u) => (
                           <option key={u.unitCode} value={u.unitCode}>
@@ -450,7 +450,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                             )
                           );
                         }}
-                        className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                     <div className="sm:col-span-2">
@@ -469,7 +469,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                             )
                           )
                         }
-                        className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                     <div className="sm:col-span-1">
@@ -488,7 +488,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                             )
                           )
                         }
-                        className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                     <div className="sm:col-span-1">
@@ -505,7 +505,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                             prev.map((l, i) => (i === idx ? { ...l, taxStr: e.target.value } : l))
                           )
                         }
-                        className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                        className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                       />
                     </div>
                     <div className="sm:col-span-1 flex justify-end">
@@ -521,7 +521,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
                     <div className="sm:col-span-12 space-y-1">
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                         Base receipt:{' '}
-                        <strong className="text-[#172033] dark:text-slate-200">
+                        <strong className="text-[#0F172A] dark:text-slate-200">
                           {baseTotal} {line.baseUnit}
                         </strong>
                         {line.conversionFactor !== 1 && ` (${line.quantity} ${line.unitCode} × ${line.conversionFactor})`}
@@ -549,13 +549,13 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
           )}
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 mb-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 mb-5">
           <div className="flex flex-wrap gap-4 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
             <span>Subtotal: {formatMoney(draftSummary.subtotal, currency)}</span>
             <span>Discount: -{formatMoney(draftSummary.discount, currency)}</span>
             <span>Tax: {formatMoney(draftSummary.tax, currency)}</span>
           </div>
-          <div className="text-sm font-bold text-[#172033] dark:text-white tabular-nums">
+          <div className="text-sm font-bold text-[#0F172A] dark:text-white tabular-nums">
             Total: {formatMoney(draftSummary.total, currency)}
           </div>
         </div>
@@ -564,7 +564,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
           >
             Cancel
           </button>
@@ -572,7 +572,7 @@ export const PurchaseCreateModal = memo(function PurchaseCreateModal({
             type="button"
             disabled={submitting}
             onClick={() => onSubmit(false)}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-white disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-white disabled:opacity-50 cursor-pointer"
           >
             Save Draft
           </button>

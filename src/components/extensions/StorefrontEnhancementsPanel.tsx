@@ -111,10 +111,10 @@ export function StorefrontEnhancementsPanel({
 
   return (
     <div className="space-y-4">
-      <div className="api-glass-card p-5 space-y-4">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-[#172033] dark:text-white flex items-center gap-2">
+            <h2 className="text-sm font-bold text-[#0F172A] dark:text-white flex items-center gap-2">
               <MapPin className="w-4 h-4 text-[#2563EB]" />
               Delivery Zones &amp; Checkout Controls
             </h2>
@@ -165,7 +165,7 @@ export function StorefrontEnhancementsPanel({
               value={zoneName}
               onChange={(e) => setZoneName(e.target.value)}
               placeholder="Zone (e.g. East Legon)"
-              className="px-3 py-2 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-white"
+              className="px-3 py-2 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-white"
               required
             />
             <input
@@ -175,14 +175,14 @@ export function StorefrontEnhancementsPanel({
               value={zoneFeeStr}
               onChange={(e) => setZoneFeeStr(e.target.value)}
               placeholder={`Fee (${currencySymbol})`}
-              className="px-3 py-2 text-xs font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-white"
+              className="px-3 py-2 text-xs font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-white"
             />
             <input
               type="text"
               value={zoneEta}
               onChange={(e) => setZoneEta(e.target.value)}
               placeholder="ETA (e.g. 45 mins)"
-              className="px-3 py-2 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-white"
+              className="px-3 py-2 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-white"
             />
             <input
               type="number"
@@ -191,7 +191,7 @@ export function StorefrontEnhancementsPanel({
               value={zoneFreeStr}
               onChange={(e) => setZoneFreeStr(e.target.value)}
               placeholder={`Free above (${currencySymbol})`}
-              className="px-3 py-2 text-xs font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-white"
+              className="px-3 py-2 text-xs font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-white"
             />
             <button
               type="submit"
@@ -215,7 +215,7 @@ export function StorefrontEnhancementsPanel({
                 className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-slate-50/70 dark:bg-[#0B1320]/70 text-xs"
               >
                 <div className="min-w-0">
-                  <p className="font-semibold text-[#172033] dark:text-white truncate">{zone.name}</p>
+                  <p className="font-semibold text-[#0F172A] dark:text-white truncate">{zone.name}</p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                     {formatMoney(zone.feeMinor, currencySymbol)} · {zone.etaMinutes}
                     {zone.freeAboveMinor ? ` · Free ≥ ${formatMoney(zone.freeAboveMinor, currencySymbol)}` : ''}
@@ -238,9 +238,9 @@ export function StorefrontEnhancementsPanel({
       </div>
 
       {/* Rider Dispatch & Tracking Assignment */}
-      <div className="api-glass-card p-5 space-y-3">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3">
         <div>
-          <h2 className="text-sm font-bold text-[#172033] dark:text-white flex items-center gap-2">
+          <h2 className="text-sm font-bold text-[#0F172A] dark:text-white flex items-center gap-2">
             <Truck className="w-4 h-4 text-emerald-600" />
             Rider Dispatch &amp; Live Order Tracking Codes
           </h2>
@@ -272,7 +272,7 @@ export function StorefrontEnhancementsPanel({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-mono font-bold text-[#172033] dark:text-white">
+                      <p className="font-mono font-bold text-[#0F172A] dark:text-white">
                         {order.orderNumber} · {order.customerName}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -296,7 +296,7 @@ export function StorefrontEnhancementsPanel({
                           }))
                         }
                         placeholder="Rider name"
-                        className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#172033] dark:text-white"
+                        className="px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-white"
                       />
                       <input
                         type="text"
@@ -308,7 +308,7 @@ export function StorefrontEnhancementsPanel({
                           }))
                         }
                         placeholder="Rider phone"
-                        className="px-2.5 py-1.5 font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#172033] dark:text-white"
+                        className="px-2.5 py-1.5 font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-white"
                       />
                     </div>
                   )}
@@ -328,7 +328,7 @@ export function StorefrontEnhancementsPanel({
                         <button
                           type="button"
                           onClick={() => void handleCopyTrackingUrl(order, trackingCode)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-200 font-semibold"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-200 font-semibold"
                         >
                           {copiedId === order.orderId ? (
                             <Check className="w-3.5 h-3.5 text-emerald-600" />

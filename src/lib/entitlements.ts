@@ -423,6 +423,32 @@ export function getPlanPriceMinor(
   return billingCycle === 'annual' ? plan.annualPriceMinor : plan.monthlyPriceMinor;
 }
 
+export function getPlanAnnualSavings(plan: SubscriptionPlan): {
+  fullYearMinor: number;
+  savingsMinor: number;
+  savingsPct: number;
+  effectiveMonthlyMinor: number;
+  monthsFree: number;
+} {
+  const monthlyMinor = Math.max(0, Number(plan.monthlyPriceMinor) || 0);
+  const annualMinor = Math.max(0, Number(plan.annualPriceMinor) || 0);
+  const fullYearMinor = monthlyMinor * 12;
+  const savingsMinor = Math.max(0, fullYearMinor - annualMinor);
+  const savingsPct = fullYearMinor > 0 ? Math.round((savingsMinor / fullYearMinor) * 100) : 0;
+  const effectiveMonthlyMinor = annualMinor > 0 ? Math.round(annualMinor / 12) : 0;
+  const monthsFree =
+    monthlyMinor > 0 && savingsMinor > 0
+      ? Number((savingsMinor / monthlyMinor).toFixed(1))
+      : 0;
+  return {
+    fullYearMinor,
+    savingsMinor,
+    savingsPct,
+    effectiveMonthlyMinor,
+    monthsFree,
+  };
+}
+
 export function formatPlanProductLimit(limits: PlanLimits): string {
   if (limits.maxProducts !== null && limits.maxProducts !== undefined) {
     return limits.maxProducts.toLocaleString();

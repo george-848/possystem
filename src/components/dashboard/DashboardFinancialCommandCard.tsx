@@ -1,10 +1,8 @@
 import React, { memo } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'motion/react';
 import { ArrowLeftRight, CreditCard, RotateCcw, ShoppingBag } from 'lucide-react';
 import {
   AnimatedCounter,
-  CORP_EASE,
   RadialArcGauge,
   SwingIndicator,
 } from '../AnalyticsPrimitives';
@@ -51,12 +49,9 @@ export const DashboardFinancialCommandCard = memo(function DashboardFinancialCom
   pendingApprovals,
 }: DashboardFinancialCommandCardProps) {
   return (
-    <motion.section
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: CORP_EASE }}
+    <section
       aria-label="Executive Financial Summary"
-      className="api-hero-card relative overflow-hidden p-5 sm:p-6"
+      className="bg-gradient-to-br from-[#0F1F38] via-[#162D4E] to-[#1D4ED8] border border-blue-400/25 rounded-2xl text-white shadow-[0_12px_28px_-10px_rgba(15,31,56,0.35)] relative overflow-hidden p-5 sm:p-6 enterprise-fade-up"
     >
       <div
         aria-hidden="true"
@@ -145,7 +140,7 @@ export const DashboardFinancialCommandCard = memo(function DashboardFinancialCom
               className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-sky-500/12 hover:bg-sky-500/22 border border-sky-400/25 transition-colors"
             >
               <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
-                <ShoppingBag className="w-3.5 h-3.5 text-sky-300 enterprise-swing shrink-0" />
+                <ShoppingBag className="w-3.5 h-3.5 text-sky-300 shrink-0" />
                 Purchases
               </span>
               <span
@@ -161,7 +156,7 @@ export const DashboardFinancialCommandCard = memo(function DashboardFinancialCom
               className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-teal-500/12 hover:bg-teal-500/22 border border-teal-400/25 transition-colors"
             >
               <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
-                <ArrowLeftRight className="w-3.5 h-3.5 text-teal-300 enterprise-swing shrink-0" />
+                <ArrowLeftRight className="w-3.5 h-3.5 text-teal-300 shrink-0" />
                 Transfers
               </span>
               <span
@@ -179,7 +174,7 @@ export const DashboardFinancialCommandCard = memo(function DashboardFinancialCom
               className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-rose-500/12 hover:bg-rose-500/22 border border-rose-400/25 transition-colors"
             >
               <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
-                <CreditCard className="w-3.5 h-3.5 text-rose-300 enterprise-swing shrink-0" />
+                <CreditCard className="w-3.5 h-3.5 text-rose-300 shrink-0" />
                 Expenses
               </span>
               <span
@@ -195,7 +190,7 @@ export const DashboardFinancialCommandCard = memo(function DashboardFinancialCom
               className="group flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-500/12 hover:bg-amber-500/22 border border-amber-400/25 transition-colors"
             >
               <span className="inline-flex items-center gap-2 text-xs font-medium text-slate-100 truncate">
-                <RotateCcw className="w-3.5 h-3.5 text-amber-300 enterprise-swing shrink-0" />
+                <RotateCcw className="w-3.5 h-3.5 text-amber-300 shrink-0" />
                 Refunds
               </span>
               <span
@@ -209,6 +204,6 @@ export const DashboardFinancialCommandCard = memo(function DashboardFinancialCom
           </div>
         </div>
       </div>
-    </motion.section>
+    </section>
   );
 });

@@ -321,7 +321,7 @@ export default function GiftCardsPromosPage() {
                   setGcCode(generateGiftCardCode());
                   setIssueOpen(true);
                 }}
-                className="api-pill-btn px-3 py-2 text-xs font-semibold text-[#172033] dark:text-white cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-2 text-xs font-semibold text-[#0F172A] dark:text-white cursor-pointer"
               >
                 <Gift className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                 Issue Gift Card
@@ -371,7 +371,7 @@ export default function GiftCardsPromosPage() {
       </div>
 
       {/* Tabs + Search */}
-      <div className="api-glass-card p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <button
             type="button"
@@ -380,10 +380,10 @@ export default function GiftCardsPromosPage() {
               setPage(1);
             }}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-              tab === 'gift_cards'
-                ? 'bg-[#2563EB] text-white'
-                : 'bg-[#F5F7FB] dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-            }`}
+ tab === 'gift_cards'
+ ? 'bg-[#2563EB] text-white'
+ : 'bg-[#F8FAFC] dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+ }`}
           >
             Gift Cards ({giftCards.length})
           </button>
@@ -394,10 +394,10 @@ export default function GiftCardsPromosPage() {
               setPage(1);
             }}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
-              tab === 'promos'
-                ? 'bg-[#2563EB] text-white'
-                : 'bg-[#F5F7FB] dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-            }`}
+ tab === 'promos'
+ ? 'bg-[#2563EB] text-white'
+ : 'bg-[#F8FAFC] dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+ }`}
           >
             Promo Codes ({promoCodes.length})
           </button>
@@ -413,13 +413,13 @@ export default function GiftCardsPromosPage() {
               setPage(1);
             }}
             placeholder={tab === 'gift_cards' ? 'Search card code or holder...' : 'Search promo code...'}
-            className="w-full pl-9 pr-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+            className="w-full pl-9 pr-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
           />
         </div>
       </div>
 
       {/* Table Content */}
-      <div className="api-glass-card overflow-hidden">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         {tab === 'gift_cards' ? (
           filteredGiftCards.length === 0 ? (
             <EmptyState
@@ -430,7 +430,7 @@ export default function GiftCardsPromosPage() {
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
-                <thead className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <tr>
                     <th className="py-2.5 px-4">Card Code</th>
                     <th className="py-2.5 px-4">Issued To</th>
@@ -443,10 +443,10 @@ export default function GiftCardsPromosPage() {
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-xs">
                   {pagedGiftCards.map((gc) => (
-                    <tr key={gc.giftCardId} className="hover:bg-[#F5F7FB] dark:hover:bg-slate-800/40">
+                    <tr key={gc.giftCardId} className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40">
                       <td className="py-2.5 px-4">
                         <div className="inline-flex items-center gap-1.5">
-                          <span className="font-mono font-bold text-[#172033] dark:text-white">
+                          <span className="font-mono font-bold text-[#0F172A] dark:text-white">
                             {gc.code}
                           </span>
                           <button
@@ -468,7 +468,7 @@ export default function GiftCardsPromosPage() {
                       <td className="py-2.5 px-4 text-right tabular-nums text-slate-600 dark:text-slate-300">
                         {formatMoney(gc.initialBalanceMinor, currency)}
                       </td>
-                      <td className="py-2.5 px-4 text-right tabular-nums font-bold text-[#172033] dark:text-white">
+                      <td className="py-2.5 px-4 text-right tabular-nums font-bold text-[#0F172A] dark:text-white">
                         {formatMoney(gc.currentBalanceMinor, currency)}
                       </td>
                       <td className="py-2.5 px-4 font-mono text-slate-600 dark:text-slate-300">
@@ -497,7 +497,7 @@ export default function GiftCardsPromosPage() {
                                   setTopUpTarget(gc);
                                   setTopUpAmountStr('50.00');
                                 }}
-                                className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 cursor-pointer"
                               >
                                 Top Up
                               </button>
@@ -519,7 +519,7 @@ export default function GiftCardsPromosPage() {
                                     )
                                   )
                                 }
-                                className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                               >
                                 {gc.status === 'disabled' ? 'Enable' : 'Disable'}
                               </button>
@@ -529,7 +529,7 @@ export default function GiftCardsPromosPage() {
                                 <button
                                   type="button"
                                   onClick={() => setDeleteGiftCardTarget(gc)}
-                                  className="api-pill-btn p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
                                   title="Delete Gift Card Permanently"
                                   aria-label={`Delete gift card ${gc.code} permanently`}
                                 >
@@ -554,7 +554,7 @@ export default function GiftCardsPromosPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
                 <tr>
                   <th className="py-2.5 px-4">Promo Code</th>
                   <th className="py-2.5 px-4">Discount</th>
@@ -566,10 +566,10 @@ export default function GiftCardsPromosPage() {
               </thead>
               <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-xs">
                 {pagedPromos.map((pr) => (
-                  <tr key={pr.promoId} className="hover:bg-[#F5F7FB] dark:hover:bg-slate-800/40">
+                  <tr key={pr.promoId} className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40">
                     <td className="py-2.5 px-4">
                       <div className="inline-flex items-center gap-1.5">
-                        <span className="font-mono font-bold text-[#172033] dark:text-white">
+                        <span className="font-mono font-bold text-[#0F172A] dark:text-white">
                           {pr.code}
                         </span>
                         <button
@@ -604,7 +604,7 @@ export default function GiftCardsPromosPage() {
                         </div>
                       )}
                     </td>
-                    <td className="py-2.5 px-4 text-right tabular-nums text-[#172033] dark:text-white">
+                    <td className="py-2.5 px-4 text-right tabular-nums text-[#0F172A] dark:text-white">
                       {pr.usedCount}
                       {pr.maxUses ? ` / ${pr.maxUses}` : ' / ∞'}
                     </td>
@@ -633,7 +633,7 @@ export default function GiftCardsPromosPage() {
                                   )
                                 )
                               }
-                              className="api-pill-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                              className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                             >
                               {pr.status === 'active' ? (
                                 <>
@@ -652,7 +652,7 @@ export default function GiftCardsPromosPage() {
                             <button
                               type="button"
                               onClick={() => setDeletePromoTarget(pr)}
-                              className="api-pill-btn p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
                               title="Delete Promo Code Permanently"
                               aria-label={`Delete promo code ${pr.code} permanently`}
                             >
@@ -684,17 +684,17 @@ export default function GiftCardsPromosPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/70 p-4">
           <form
             onSubmit={(e) => void handleIssueGiftCard(e)}
-            className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+            className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-[#172033] dark:text-white flex items-center gap-2">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white flex items-center gap-2">
                 <Gift className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 Issue New Gift Card
               </h3>
               <button
                 type="button"
                 onClick={() => setIssueOpen(false)}
-                className="api-pill-btn p-1.5 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -710,12 +710,12 @@ export default function GiftCardsPromosPage() {
                   required
                   value={gcCode}
                   onChange={(e) => setGcCode(e.target.value.toUpperCase())}
-                  className="flex-1 px-3 py-2 text-sm font-mono uppercase border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="flex-1 px-3 py-2 text-sm font-mono uppercase border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
                 <button
                   type="button"
                   onClick={() => setGcCode(generateGiftCardCode())}
-                  className="api-pill-btn p-2 cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-2 cursor-pointer"
                   title="Generate Random Code"
                 >
                   <RefreshCw className="w-4 h-4 text-[#2563EB]" />
@@ -734,7 +734,7 @@ export default function GiftCardsPromosPage() {
                 required
                 value={gcBalanceStr}
                 onChange={(e) => setGcBalanceStr(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -746,7 +746,7 @@ export default function GiftCardsPromosPage() {
                 <select
                   value={gcCustomerId}
                   onChange={(e) => setGcCustomerId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="">Any / Bearer</option>
                   {customers.map((c) => (
@@ -764,7 +764,7 @@ export default function GiftCardsPromosPage() {
                   type="date"
                   value={gcExpiryDate}
                   onChange={(e) => setGcExpiryDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -778,7 +778,7 @@ export default function GiftCardsPromosPage() {
                 value={gcNotes}
                 onChange={(e) => setGcNotes(e.target.value)}
                 placeholder="e.g. Holiday gift voucher"
-                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -786,7 +786,7 @@ export default function GiftCardsPromosPage() {
               <button
                 type="button"
                 onClick={() => setIssueOpen(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -807,9 +807,9 @@ export default function GiftCardsPromosPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-4">
           <form
             onSubmit={(e) => void handleTopUp(e)}
-            className="api-glass-card rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4"
+            className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4"
           >
-            <h3 className="text-base font-bold text-[#172033] dark:text-white">
+            <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
               Top Up {topUpTarget.code}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -829,14 +829,14 @@ export default function GiftCardsPromosPage() {
                 required
                 value={topUpAmountStr}
                 onChange={(e) => setTopUpAmountStr(e.target.value)}
-                className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <div className="flex justify-end gap-2 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
               <button
                 type="button"
                 onClick={() => setTopUpTarget(null)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>
@@ -857,17 +857,17 @@ export default function GiftCardsPromosPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/70 p-4">
           <form
             onSubmit={(e) => void handleCreatePromo(e)}
-            className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4"
+            className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-              <h3 className="text-base font-bold text-[#172033] dark:text-white flex items-center gap-2">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white flex items-center gap-2">
                 <Ticket className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 Create Promo Voucher Code
               </h3>
               <button
                 type="button"
                 onClick={() => setPromoOpen(false)}
-                className="api-pill-btn p-1.5 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -884,7 +884,7 @@ export default function GiftCardsPromosPage() {
                   value={promoCodeStr}
                   onChange={(e) => setPromoCodeStr(e.target.value.toUpperCase())}
                   placeholder="e.g. SAVE15"
-                  className="w-full px-3 py-2 text-sm font-mono uppercase border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm font-mono uppercase border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -896,7 +896,7 @@ export default function GiftCardsPromosPage() {
                   value={promoDesc}
                   onChange={(e) => setPromoDesc(e.target.value)}
                   placeholder="Weekend Flash Sale"
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -906,7 +906,7 @@ export default function GiftCardsPromosPage() {
                 <select
                   value={promoType}
                   onChange={(e) => setPromoType(e.target.value as PromoDiscountType)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="percentage">Percentage (%)</option>
                   <option value="fixed">Fixed Amount ({currency})</option>
@@ -924,7 +924,7 @@ export default function GiftCardsPromosPage() {
                   step={promoType === 'percentage' ? '1' : '0.01'}
                   value={promoValueStr}
                   onChange={(e) => setPromoValueStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -938,7 +938,7 @@ export default function GiftCardsPromosPage() {
                   value={promoMinSpendStr}
                   onChange={(e) => setPromoMinSpendStr(e.target.value)}
                   placeholder="Optional"
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -952,7 +952,7 @@ export default function GiftCardsPromosPage() {
                   value={promoMaxDiscountStr}
                   onChange={(e) => setPromoMaxDiscountStr(e.target.value)}
                   placeholder="Optional"
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -966,7 +966,7 @@ export default function GiftCardsPromosPage() {
                   value={promoMaxUsesStr}
                   onChange={(e) => setPromoMaxUsesStr(e.target.value)}
                   placeholder="Unlimited"
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div className="grid grid-cols-2 gap-2">
@@ -978,7 +978,7 @@ export default function GiftCardsPromosPage() {
                     type="date"
                     value={promoStartsAt}
                     onChange={(e) => setPromoStartsAt(e.target.value)}
-                    className="w-full px-2 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100"
+                    className="w-full px-2 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100"
                   />
                 </div>
                 <div>
@@ -989,7 +989,7 @@ export default function GiftCardsPromosPage() {
                     type="date"
                     value={promoEndsAt}
                     onChange={(e) => setPromoEndsAt(e.target.value)}
-                    className="w-full px-2 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100"
+                    className="w-full px-2 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100"
                   />
                 </div>
               </div>
@@ -999,7 +999,7 @@ export default function GiftCardsPromosPage() {
               <button
                 type="button"
                 onClick={() => setPromoOpen(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold cursor-pointer"
               >
                 Cancel
               </button>

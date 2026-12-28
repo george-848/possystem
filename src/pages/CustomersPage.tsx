@@ -700,7 +700,7 @@ export default function CustomersPage() {
             <button
               type="button"
               onClick={handleExportDirectoryCsv}
-              className="api-pill-btn px-3 py-2 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-3 py-2 text-xs font-semibold cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
               Export CSV
@@ -708,7 +708,7 @@ export default function CustomersPage() {
             <button
               type="button"
               onClick={handleExportDirectoryPdf}
-              className="api-pill-btn px-3 py-2 text-xs font-semibold cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-3 py-2 text-xs font-semibold cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
               Aging PDF
@@ -719,7 +719,7 @@ export default function CustomersPage() {
                 onClick={openCreateModal}
                 className="group inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#1D4ED8] to-[#2563EB] hover:from-[#1E40AF] hover:to-[#1D4ED8] text-white text-xs font-semibold shadow-sm whitespace-nowrap shrink-0 transition-all cursor-pointer"
               >
-                <Plus className="w-4 h-4 enterprise-swing" />
+                <Plus className="w-4 h-4" />
                 Register Customer
               </button>
             )}
@@ -760,9 +760,9 @@ export default function CustomersPage() {
 
       {/* AR Aging 4-Bucket Strip (clickable quick filters) */}
       {arAging.totals.totalMinor > 0 && (
-        <div className="api-glass-card p-3.5 space-y-2.5">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3.5 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-white">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#0F172A] dark:text-white">
               <Clock className="w-4 h-4 text-[#F59E0B]" />
               <span>Accounts Receivable Aging</span>
             </div>
@@ -774,17 +774,17 @@ export default function CustomersPage() {
             <button
               type="button"
               onClick={() => setSegmentFilter('owes_credit')}
-              className="text-left rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-[#2563EB] px-3 py-2 transition-colors cursor-pointer"
+              className="text-left rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] hover:border-[#2563EB] px-3 py-2 transition-colors cursor-pointer"
             >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">0–30 Days</p>
-              <p className="text-sm font-bold tabular-nums text-[#172033] dark:text-white mt-0.5">
+              <p className="text-sm font-bold tabular-nums text-[#0F172A] dark:text-white mt-0.5">
                 {formatMoney(arAging.totals.current0To30Minor, currency)}
               </p>
             </button>
             <button
               type="button"
               onClick={() => setSegmentFilter('overdue_30')}
-              className="text-left rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-amber-400 px-3 py-2 transition-colors cursor-pointer"
+              className="text-left rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] hover:border-amber-400 px-3 py-2 transition-colors cursor-pointer"
             >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">31–60 Days</p>
               <p className="text-sm font-bold tabular-nums text-amber-700 dark:text-amber-400 mt-0.5">
@@ -794,7 +794,7 @@ export default function CustomersPage() {
             <button
               type="button"
               onClick={() => setSegmentFilter('overdue_30')}
-              className="text-left rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-orange-400 px-3 py-2 transition-colors cursor-pointer"
+              className="text-left rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] hover:border-orange-400 px-3 py-2 transition-colors cursor-pointer"
             >
               <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">61–90 Days</p>
               <p className="text-sm font-bold tabular-nums text-orange-700 dark:text-orange-400 mt-0.5">
@@ -816,7 +816,7 @@ export default function CustomersPage() {
       )}
 
       {/* Search, Segment Filters & Sort */}
-      <div className="api-glass-card p-3 space-y-2.5">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3 space-y-2.5">
         <div className="flex flex-col sm:flex-row gap-2.5">
           <div className="relative flex-1 min-w-0">
             <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -825,14 +825,14 @@ export default function CustomersPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search customers by name, phone, email, or branch..."
-              className="w-full pl-9 pr-8 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+              className="w-full pl-9 pr-8 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
             />
             {search && (
               <button
                 type="button"
                 aria-label="Clear customer search"
                 onClick={() => setSearch('')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-[#172033] dark:hover:text-white"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded text-slate-400 hover:text-[#0F172A] dark:hover:text-white"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -842,7 +842,7 @@ export default function CustomersPage() {
             aria-label="Sort customers"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as CustomerSortOption)}
-            className="sm:w-52 px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            className="sm:w-52 px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
           >
             <option value="balance_desc">Sort: Highest Balance Owed</option>
             <option value="name_asc">Sort: Name (A–Z)</option>
@@ -877,7 +877,7 @@ export default function CustomersPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className={selectedCustomer ? 'lg:col-span-7' : 'lg:col-span-12'}>
-          <div className="api-glass-card overflow-hidden">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
             {/* Mobile / Narrow Tablet Card List (< md) */}
             <div className="md:hidden divide-y divide-[#E2E8F0] dark:divide-slate-800">
               {filteredCustomers.length === 0 ? (
@@ -901,13 +901,13 @@ export default function CustomersPage() {
                       className={`p-3.5 space-y-2 cursor-pointer transition-colors ${
                         isSelected
                           ? 'bg-blue-50/70 dark:bg-blue-950/35 border-l-3 border-l-[#2563EB]'
-                          : 'hover:bg-[#F5F7FB] dark:hover:bg-slate-800/40'
+                          : 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="text-sm font-bold text-[#172033] dark:text-white truncate">
+                            <p className="text-sm font-bold text-[#0F172A] dark:text-white truncate">
                               {c.fullName}
                             </p>
                             {c.priceTier === 'wholesale' && (
@@ -928,7 +928,7 @@ export default function CustomersPage() {
                               openEditModal(c);
                             }}
                             aria-label={`Edit ${c.fullName}`}
-                            className="api-pill-btn p-1.5 shrink-0 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors p-1.5 shrink-0 cursor-pointer"
                           >
                             <Edit2 className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                           </button>
@@ -938,7 +938,7 @@ export default function CustomersPage() {
                       <div className="grid grid-cols-3 gap-2 text-[11px] pt-1">
                         <div>
                           <span className="text-slate-500 dark:text-slate-400 block">Balance Owed</span>
-                          <span className={`font-bold tabular-nums ${owed > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-[#172033] dark:text-slate-200'}`}>
+                          <span className={`font-bold tabular-nums ${owed > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-[#0F172A] dark:text-slate-200'}`}>
                             {owed > 0 ? formatMoney(owed, currency) : '—'}
                           </span>
                           {oldest > 0 && (
@@ -949,7 +949,7 @@ export default function CustomersPage() {
                         </div>
                         <div>
                           <span className="text-slate-500 dark:text-slate-400 block">Pts / Wallet</span>
-                          <span className="font-semibold tabular-nums text-[#172033] dark:text-slate-200">
+                          <span className="font-semibold tabular-nums text-[#0F172A] dark:text-slate-200">
                             {c.loyaltyPoints || 0} pts
                           </span>
                           {storeCredit > 0 && (
@@ -960,7 +960,7 @@ export default function CustomersPage() {
                         </div>
                         <div className="text-right">
                           <span className="text-slate-500 dark:text-slate-400 block">Lifetime</span>
-                          <span className="font-semibold tabular-nums text-[#172033] dark:text-white">
+                          <span className="font-semibold tabular-nums text-[#0F172A] dark:text-white">
                             {formatMoney(c.totalPurchasesMinor, currency)}
                           </span>
                           <span className="block text-[10px] text-slate-500 dark:text-slate-400">
@@ -977,7 +977,7 @@ export default function CustomersPage() {
             {/* Desktop & Landscape Tablet Table (md+) */}
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
-                <thead className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <tr>
                     <th className="py-2.5 px-4">Customer</th>
                     <th className="py-2.5 px-4">Contact</th>
@@ -1015,7 +1015,7 @@ export default function CustomersPage() {
                         >
                           <td className="py-2.5 px-4">
                             <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="text-xs font-semibold text-[#172033] dark:text-white">
+                              <p className="text-xs font-semibold text-[#0F172A] dark:text-white">
                                 {c.fullName}
                               </p>
                               {c.priceTier === 'wholesale' && (
@@ -1044,7 +1044,7 @@ export default function CustomersPage() {
                             {!c.phone && !c.email && <span>—</span>}
                           </td>
                           <td className="py-2.5 px-4 text-right text-xs tabular-nums">
-                            <p className="text-[#172033] dark:text-slate-200">{points} pts</p>
+                            <p className="text-[#0F172A] dark:text-slate-200">{points} pts</p>
                             {storeCredit > 0 && (
                               <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
                                 SC: {formatMoney(storeCredit, currency)}
@@ -1067,7 +1067,7 @@ export default function CustomersPage() {
                               <span className="text-slate-500 dark:text-slate-400">—</span>
                             )}
                           </td>
-                          <td className="py-2.5 px-4 text-right text-xs tabular-nums font-semibold text-[#172033] dark:text-white">
+                          <td className="py-2.5 px-4 text-right text-xs tabular-nums font-semibold text-[#0F172A] dark:text-white">
                             <p>{formatMoney(c.totalPurchasesMinor, currency)}</p>
                             <p className="text-[11px] font-normal text-slate-600 dark:text-slate-300">
                               {c.transactionCount} orders
@@ -1081,7 +1081,7 @@ export default function CustomersPage() {
                                   e.stopPropagation();
                                   openEditModal(c);
                                 }}
-                                className="api-pill-btn p-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors p-1.5 text-slate-700 dark:text-slate-200 cursor-pointer"
                                 title="Edit customer"
                               >
                                 <Edit2 className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
@@ -1107,11 +1107,11 @@ export default function CustomersPage() {
         {/* Purchase History, Statement & Credit Panel */}
         {selectedCustomer && (
           <div className="lg:col-span-5">
-            <div className="api-glass-card p-4 sm:p-5 lg:sticky lg:top-20 space-y-4">
+            <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 sm:p-5 lg:sticky lg:top-20 space-y-4">
               <div className="flex items-start justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <h3 className="text-base font-bold text-[#172033] dark:text-white truncate">
+                    <h3 className="text-base font-bold text-[#0F172A] dark:text-white truncate">
                       {selectedCustomer.fullName}
                     </h3>
                     {renderUtilizationBadge(selectedCustomer)}
@@ -1130,13 +1130,13 @@ export default function CustomersPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedCustomerId(null)}
-                  className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-2.5 py-1 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer shrink-0"
                 >
                   Close
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320] divide-x divide-y divide-[#E2E8F0] dark:divide-slate-800 overflow-hidden">
+              <div className="grid grid-cols-2 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] divide-x divide-y divide-[#E2E8F0] dark:divide-slate-800 overflow-hidden">
                 <div className="p-3">
                   <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Loyalty Points</p>
                   <p className="text-sm font-bold text-[#2563EB] dark:text-blue-400 tabular-nums mt-0.5">
@@ -1157,7 +1157,7 @@ export default function CustomersPage() {
                     className={`text-sm font-bold tabular-nums mt-0.5 ${
                       (selectedCustomer.creditBalanceMinor || 0) > 0
                         ? 'text-rose-700 dark:text-rose-400'
-                        : 'text-[#172033] dark:text-white'
+                        : 'text-[#0F172A] dark:text-white'
                     }`}
                   >
                     {formatMoney(selectedCustomer.creditBalanceMinor || 0, currency)}
@@ -1168,7 +1168,7 @@ export default function CustomersPage() {
                 </div>
                 <div className="p-3">
                   <p className="text-[11px] font-medium text-slate-600 dark:text-slate-300">Lifetime Spend</p>
-                  <p className="text-sm font-bold text-[#172033] dark:text-white tabular-nums mt-0.5">
+                  <p className="text-sm font-bold text-[#0F172A] dark:text-white tabular-nums mt-0.5">
                     {formatMoney(selectedCustomer.totalPurchasesMinor, currency)}
                   </p>
                   <p className="text-[10px] text-slate-600 dark:text-slate-300 tabular-nums">
@@ -1206,7 +1206,7 @@ export default function CustomersPage() {
                   <button
                     type="button"
                     onClick={() => void handleCopyReminder(selectedCustomer)}
-                    className="api-pill-btn px-3 py-2 text-xs font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-3 py-2 text-xs font-semibold cursor-pointer"
                     title="Copy payment reminder text for SMS or email"
                   >
                     {copiedReminderId === selectedCustomer.customerId ? (
@@ -1220,12 +1220,12 @@ export default function CustomersPage() {
               )}
 
               {/* Statement Controls */}
-              <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <select
                   aria-label="Statement period"
                   value={statementRange}
                   onChange={(e) => setStatementRange(e.target.value as StatementRangePreset)}
-                  className="px-2.5 py-1.5 text-[11px] font-semibold bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="px-2.5 py-1.5 text-[11px] font-semibold bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="last30">Last 30 Days</option>
                   <option value="last90">Last 90 Days</option>
@@ -1244,7 +1244,7 @@ export default function CustomersPage() {
                   <button
                     type="button"
                     onClick={() => handleExportStatementCsv(selectedCustomer)}
-                    className="api-pill-btn px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-2.5 py-1.5 text-[11px] font-semibold cursor-pointer"
                   >
                     <Download className="w-3 h-3 text-[#0D9488] dark:text-teal-400" />
                     CSV
@@ -1253,7 +1253,7 @@ export default function CustomersPage() {
               </div>
 
               <div>
-                <h4 className="text-xs font-bold text-[#172033] dark:text-white mb-2 flex items-center justify-between">
+                <h4 className="text-xs font-bold text-[#0F172A] dark:text-white mb-2 flex items-center justify-between">
                   <span>Purchase History</span>
                   <span className="text-[11px] font-mono font-normal text-slate-500 dark:text-slate-400">
                     {customerHistory.length} in period
@@ -1269,7 +1269,7 @@ export default function CustomersPage() {
                     customerHistory.map((sale) => (
                       <div key={sale.saleId} className="py-2 flex items-center justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-xs font-mono font-semibold text-[#172033] dark:text-white truncate">
+                          <p className="text-xs font-mono font-semibold text-[#0F172A] dark:text-white truncate">
                             {sale.transactionNumber}
                           </p>
                           <p className="text-[11px] text-slate-600 dark:text-slate-300">
@@ -1283,7 +1283,7 @@ export default function CustomersPage() {
                           </p>
                         </div>
                         <div className="text-right shrink-0">
-                          <p className="text-xs tabular-nums font-semibold text-[#172033] dark:text-white">
+                          <p className="text-xs tabular-nums font-semibold text-[#0F172A] dark:text-white">
                             {formatMoney(sale.totalMinor, currency)}
                           </p>
                           <p className="text-[11px] text-slate-600 dark:text-slate-300 capitalize">
@@ -1298,7 +1298,7 @@ export default function CustomersPage() {
 
               {selectedCreditPayments.length > 0 && (
                 <div className="pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
-                  <h4 className="text-xs font-bold text-[#172033] dark:text-white mb-2 flex items-center justify-between">
+                  <h4 className="text-xs font-bold text-[#0F172A] dark:text-white mb-2 flex items-center justify-between">
                     <span>Credit Repayments</span>
                     <span className="text-[11px] font-mono font-normal text-slate-500 dark:text-slate-400">
                       {selectedCreditPayments.length} payment(s)
@@ -1311,7 +1311,7 @@ export default function CustomersPage() {
                         className="py-2 flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
-                          <p className="font-semibold text-[#172033] dark:text-slate-200 capitalize truncate">
+                          <p className="font-semibold text-[#0F172A] dark:text-slate-200 capitalize truncate">
                             {p.paymentMethod.replace('_', ' ')}
                             {p.reference ? ` · ${p.reference}` : ''}
                           </p>
@@ -1335,20 +1335,20 @@ export default function CustomersPage() {
       {/* Create / Edit Modal */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-3 sm:p-4 overflow-y-auto">
-          <div className="api-glass-card rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-8 h-8 shrink-0">
+                <span className="inline-flex items-center justify-center rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#DCE4F0] dark:border-slate-700 text-[#2563EB] dark:text-blue-400 w-8 h-8 shrink-0">
                   <UserCheck className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h3 className="text-base font-bold text-[#172033] dark:text-white">
+                <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
                   {editing ? 'Edit Customer' : 'Register Customer'}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-xl text-slate-500 hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                className="p-1.5 rounded-xl text-slate-500 hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -1363,7 +1363,7 @@ export default function CustomersPage() {
                   required
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1375,7 +1375,7 @@ export default function CustomersPage() {
                     type="text"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
@@ -1386,7 +1386,7 @@ export default function CustomersPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </div>
@@ -1404,7 +1404,7 @@ export default function CustomersPage() {
                     disabled={!canAssignTier}
                     value={canAssignTier ? priceTier : editing?.priceTier || 'retail'}
                     onChange={(e) => setPriceTier(e.target.value as PriceTier)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
                   >
                     <option value="retail">Retail</option>
                     <option value="wholesale">Wholesale</option>
@@ -1426,7 +1426,7 @@ export default function CustomersPage() {
                     disabled={!canAssignCreditLimit}
                     value={creditLimitStr}
                     onChange={(e) => setCreditLimitStr(e.target.value)}
-                    className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
+                    className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB] disabled:bg-slate-100 dark:disabled:bg-slate-800/50 disabled:text-slate-400"
                   />
                 </div>
               </div>
@@ -1438,14 +1438,14 @@ export default function CustomersPage() {
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setModalOpen(false)}
-                  className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1467,27 +1467,27 @@ export default function CustomersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/70 p-3 sm:p-4 overflow-y-auto">
           <form
             onSubmit={(e) => void handleCollectCreditPayment(e)}
-            className="api-glass-card rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
+            className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="api-medallion w-8 h-8 shrink-0">
+                <span className="inline-flex items-center justify-center rounded-xl bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#DCE4F0] dark:border-slate-700 text-[#2563EB] dark:text-blue-400 w-8 h-8 shrink-0">
                   <CreditCard className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white truncate">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white truncate">
                   Collect Credit · {selectedCustomer.fullName}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setPaymentModalOpen(false)}
-                className="p-1.5 rounded-xl text-slate-500 hover:text-[#172033] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
+                className="p-1.5 rounded-xl text-slate-500 hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-3 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-xs">
+            <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-xs">
               <span className="text-slate-600 dark:text-slate-300">Current Balance Owed</span>
               <span className="font-bold text-rose-700 dark:text-rose-400 tabular-nums">
                 {formatMoney(selectedCustomer.creditBalanceMinor || 0, currency)}
@@ -1506,7 +1506,7 @@ export default function CustomersPage() {
                   required
                   value={payAmountStr}
                   onChange={(e) => setPayAmountStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -1516,7 +1516,7 @@ export default function CustomersPage() {
                 <select
                   value={payMethod}
                   onChange={(e) => setPayMethod(e.target.value as SinglePaymentMethod)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="cash">Cash (Open Shift Drawer)</option>
                   <option value="mobile_money">Mobile Money</option>
@@ -1542,7 +1542,7 @@ export default function CustomersPage() {
                   value={payReference}
                   onChange={(e) => setPayReference(e.target.value)}
                   placeholder="MoMo / Bank ref"
-                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -1554,7 +1554,7 @@ export default function CustomersPage() {
                   value={payNotes}
                   onChange={(e) => setPayNotes(e.target.value)}
                   placeholder="Installment / settlement"
-                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -1563,7 +1563,7 @@ export default function CustomersPage() {
               <button
                 type="button"
                 onClick={() => setPaymentModalOpen(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 Cancel
               </button>

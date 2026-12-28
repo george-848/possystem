@@ -39,19 +39,19 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <div
             key={t.id}
             role="status"
-            className="pointer-events-auto api-glass-card group flex items-start gap-3 p-3.5 text-[#172033] dark:text-white shadow-xl transition-opacity duration-200 animate-in fade-in slide-in-from-bottom-2"
+            className="pointer-events-auto bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl group flex items-start gap-3 p-3.5 text-[#0F172A] dark:text-white shadow-xl transition-opacity duration-200 animate-in fade-in slide-in-from-bottom-2"
           >
             {t.type === 'success' && (
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5 enterprise-swing" />
+              <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
             )}
             {t.type === 'error' && (
-              <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5 enterprise-swing" />
+              <AlertCircle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
             )}
             {t.type === 'info' && (
-              <Info className="w-5 h-5 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5 enterprise-swing" />
+              <Info className="w-5 h-5 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
             )}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-bold text-[#172033] dark:text-white">{t.title}</p>
+              <p className="text-sm font-bold text-[#0F172A] dark:text-white">{t.title}</p>
               {t.message && (
                 <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 break-words">
                   {t.message}

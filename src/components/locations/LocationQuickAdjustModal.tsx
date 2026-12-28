@@ -48,18 +48,18 @@ export const LocationQuickAdjustModal = memo(function LocationQuickAdjustModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
       <form
         onSubmit={onSubmit}
-        className="w-full max-w-md api-glass-card p-5 space-y-4"
+        className="w-full max-w-md bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4"
       >
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Adjust Location Stock
             </h3>
             <p className="text-xs text-slate-500">
@@ -124,7 +124,7 @@ export const LocationQuickAdjustModal = memo(function LocationQuickAdjustModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-3 py-1.5 text-xs font-medium"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium"
           >
             Cancel
           </button>

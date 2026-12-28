@@ -87,18 +87,18 @@ export function ScannerConfigModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 p-4">
       <form
         onSubmit={handleSubmit}
-        className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
+        className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] flex flex-col shadow-2xl overflow-hidden"
       >
-        <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+            <span className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
               <SlidersHorizontal className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 Barcode Scanner Input Configuration
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-400">
@@ -109,7 +109,7 @@ export function ScannerConfigModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn p-1.5"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5"
             aria-label="Close scanner settings"
           >
             <X className="w-4 h-4" />
@@ -120,7 +120,7 @@ export function ScannerConfigModal({
           {/* Speed Presets */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-[#172033] dark:text-slate-200">
+              <label className="text-xs font-semibold text-[#0F172A] dark:text-slate-200">
                 Scanner Speed Optimization Presets
               </label>
               <button
@@ -144,13 +144,13 @@ export function ScannerConfigModal({
                     type="button"
                     onClick={() => setDraft((prev) => ({ ...prev, ...preset.patch }))}
                     className={`text-left p-3 rounded-xl border transition-colors ${
-                      isActive
-                        ? 'border-[#2563EB] dark:border-blue-400 bg-[#EFF6FF] dark:bg-blue-950/40'
-                        : 'border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800'
-                    }`}
+ isActive
+ ? 'border-[#2563EB] dark:border-blue-400 bg-[#EFF6FF] dark:bg-blue-950/40'
+ : 'border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800'
+ }`}
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-[#172033] dark:text-white">{preset.label}</span>
+                      <span className="text-xs font-semibold text-[#0F172A] dark:text-white">{preset.label}</span>
                       {isActive && <CheckCircle2 className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 shrink-0" />}
                     </div>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">{preset.description}</p>
@@ -171,7 +171,7 @@ export function ScannerConfigModal({
                 value={draft.prefixStrip}
                 onChange={(e) => setDraft((prev) => ({ ...prev, prefixStrip: e.target.value }))}
                 placeholder="e.g. ]C1, $, BC-"
-                className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
               />
               <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
                 Separate multiple prefixes with commas (e.g. <span className="font-mono">]C1, ]E0</span>).
@@ -186,7 +186,7 @@ export function ScannerConfigModal({
                 value={draft.suffixStrip}
                 onChange={(e) => setDraft((prev) => ({ ...prev, suffixStrip: e.target.value }))}
                 placeholder="e.g. #, ;, !"
-                className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
               />
               <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
                 Stripped before lookup along with Enter/Tab/CR/LF.
@@ -231,7 +231,7 @@ export function ScannerConfigModal({
                       interKeyDelayMs: Math.max(20, Math.min(300, Number(e.target.value) || 75)),
                     }))
                   }
-                  className="w-16 px-2 py-1 text-xs font-mono tabular-nums border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-xl text-right focus:outline-none focus:border-[#2563EB]"
+                  className="w-16 px-2 py-1 text-xs font-mono tabular-nums border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 rounded-xl text-right focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
@@ -244,7 +244,7 @@ export function ScannerConfigModal({
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Idle Auto-Flush Delay (ms)
                 </label>
-                <span className="text-xs font-mono tabular-nums font-bold text-[#172033] dark:text-slate-200">
+                <span className="text-xs font-mono tabular-nums font-bold text-[#0F172A] dark:text-slate-200">
                   {draft.autoSubmitDelayMs === 0 ? 'Disabled' : `${draft.autoSubmitDelayMs} ms`}
                 </span>
               </div>
@@ -274,7 +274,7 @@ export function ScannerConfigModal({
                       autoSubmitDelayMs: Math.max(0, Math.min(500, Number(e.target.value) || 0)),
                     }))
                   }
-                  className="w-16 px-2 py-1 text-xs font-mono tabular-nums border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-xl text-right focus:outline-none focus:border-[#2563EB]"
+                  className="w-16 px-2 py-1 text-xs font-mono tabular-nums border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 rounded-xl text-right focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1">
@@ -296,7 +296,7 @@ export function ScannerConfigModal({
                     terminatorKey: e.target.value as ScannerTerminatorMode,
                   }))
                 }
-                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="enter_or_tab">Enter or Tab (Recommended)</option>
                 <option value="enter">Enter Key Only</option>
@@ -319,34 +319,34 @@ export function ScannerConfigModal({
                     minScanLength: Math.max(1, Math.min(16, Number(e.target.value) || 3)),
                   }))
                 }
-                className="w-full px-3 py-2 text-xs font-mono tabular-nums border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-mono tabular-nums border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
               />
             </div>
           </div>
 
           {/* Behavior Toggles */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3 border-t border-[#E2E8F0] dark:border-slate-800 text-xs">
-            <label className="flex items-center gap-2.5 p-2.5 border border-[#E2E8F0] dark:border-slate-700 rounded-xl cursor-pointer hover:bg-[#F5F7FB]/60 dark:hover:bg-slate-800/70 transition-colors">
+            <label className="flex items-center gap-2.5 p-2.5 border border-[#E2E8F0] dark:border-slate-700 rounded-xl cursor-pointer hover:bg-[#F8FAFC]/60 dark:hover:bg-slate-800/70 transition-colors">
               <input
                 type="checkbox"
                 checked={draft.wedgeEnabled}
                 onChange={(e) => setDraft((prev) => ({ ...prev, wedgeEnabled: e.target.checked }))}
                 className="rounded border-[#E2E8F0] dark:border-slate-600 text-[#2563EB] accent-[#2563EB]"
               />
-              <span className="font-medium text-[#172033] dark:text-slate-200">
+              <span className="font-medium text-[#0F172A] dark:text-slate-200">
                 Enable global hardware auto-scan capture
               </span>
             </label>
-            <label className="flex items-center gap-2.5 p-2.5 border border-[#E2E8F0] dark:border-slate-700 rounded-xl cursor-pointer hover:bg-[#F5F7FB]/60 dark:hover:bg-slate-800/70 transition-colors">
+            <label className="flex items-center gap-2.5 p-2.5 border border-[#E2E8F0] dark:border-slate-700 rounded-xl cursor-pointer hover:bg-[#F8FAFC]/60 dark:hover:bg-slate-800/70 transition-colors">
               <input
                 type="checkbox"
                 checked={draft.soundEnabled}
                 onChange={(e) => setDraft((prev) => ({ ...prev, soundEnabled: e.target.checked }))}
                 className="rounded border-[#E2E8F0] dark:border-slate-600 text-[#2563EB] accent-[#2563EB]"
               />
-              <span className="font-medium text-[#172033] dark:text-slate-200">Play audio tone on scan result</span>
+              <span className="font-medium text-[#0F172A] dark:text-slate-200">Play audio tone on scan result</span>
             </label>
-            <label className="flex items-center gap-2.5 p-2.5 border border-[#E2E8F0] dark:border-slate-700 rounded-xl cursor-pointer hover:bg-[#F5F7FB]/60 dark:hover:bg-slate-800/70 transition-colors">
+            <label className="flex items-center gap-2.5 p-2.5 border border-[#E2E8F0] dark:border-slate-700 rounded-xl cursor-pointer hover:bg-[#F8FAFC]/60 dark:hover:bg-slate-800/70 transition-colors">
               <input
                 type="checkbox"
                 checked={draft.stripLeadingZeros}
@@ -355,11 +355,11 @@ export function ScannerConfigModal({
                 }
                 className="rounded border-[#E2E8F0] dark:border-slate-600 text-[#2563EB] accent-[#2563EB]"
               />
-              <span className="font-medium text-[#172033] dark:text-slate-200">
+              <span className="font-medium text-[#0F172A] dark:text-slate-200">
                 Trim scanner-padded leading zeros
               </span>
             </label>
-            <label className="flex items-center gap-2.5 p-2.5 border border-[#E2E8F0] dark:border-slate-700 rounded-xl cursor-pointer hover:bg-[#F5F7FB]/60 dark:hover:bg-slate-800/70 transition-colors">
+            <label className="flex items-center gap-2.5 p-2.5 border border-[#E2E8F0] dark:border-slate-700 rounded-xl cursor-pointer hover:bg-[#F8FAFC]/60 dark:hover:bg-slate-800/70 transition-colors">
               <input
                 type="checkbox"
                 checked={draft.autoFocusAfterScan}
@@ -368,16 +368,16 @@ export function ScannerConfigModal({
                 }
                 className="rounded border-[#E2E8F0] dark:border-slate-600 text-[#2563EB] accent-[#2563EB]"
               />
-              <span className="font-medium text-[#172033] dark:text-slate-200">
+              <span className="font-medium text-[#0F172A] dark:text-slate-200">
                 Keep barcode input focused after actions
               </span>
             </label>
           </div>
 
           {/* Live Calibration & Prefix/Suffix Preview */}
-          <div className="p-3.5 rounded-2xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 space-y-2.5">
+          <div className="p-3.5 rounded-2xl bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 space-y-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200">
+              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200">
                 <Zap className="w-3.5 h-3.5 text-amber-500" />
                 Live Scanner Timing &amp; Output Test
               </span>
@@ -389,7 +389,7 @@ export function ScannerConfigModal({
                     setTestMetrics(null);
                     keyTimestampsRef.current = [];
                   }}
-                  className="text-[11px] text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-slate-200"
+                  className="text-[11px] text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-slate-200"
                 >
                   Clear Test
                 </button>
@@ -401,12 +401,12 @@ export function ScannerConfigModal({
               onKeyDown={handleTestKeyDown}
               onChange={(e) => setTestRaw(e.target.value)}
               placeholder="Click here and scan a product barcode to measure keystroke speed and test prefix/suffix..."
-              className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
             />
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
               <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800">
                 <span className="text-slate-600 dark:text-slate-400 block">Normalized Output</span>
-                <span className="font-mono font-semibold text-[#172033] dark:text-white break-all">
+                <span className="font-mono font-semibold text-[#0F172A] dark:text-white break-all">
                   {parsedTest.code
                     ? `${parsedTest.quantity > 1 ? `${parsedTest.quantity}× ` : ''}${parsedTest.code}`
                     : '—'}
@@ -425,7 +425,7 @@ export function ScannerConfigModal({
               <div className="px-2.5 py-1.5 rounded-xl bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-2">
                 <div>
                   <span className="text-slate-600 dark:text-slate-400 block">Measured Timing</span>
-                  <span className="font-mono tabular-nums text-[#172033] dark:text-slate-200">
+                  <span className="font-mono tabular-nums text-[#0F172A] dark:text-slate-200">
                     {testMetrics
                       ? `avg ${testMetrics.avgGapMs}ms · max ${testMetrics.maxGapMs}ms`
                       : 'Scan + Enter/Tab'}
@@ -450,11 +450,11 @@ export function ScannerConfigModal({
           </div>
         </div>
 
-        <div className="px-5 py-3.5 border-t border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip flex justify-end gap-2">
+        <div className="px-5 py-3.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-4 py-2 text-xs whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs whitespace-nowrap"
           >
             Cancel
           </button>

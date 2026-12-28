@@ -282,11 +282,11 @@ export default function PlatformAdminPage() {
 
   if (!isPlatformAdmin) {
     return (
-      <div className="api-glass-card p-8 max-w-lg mx-auto mt-10 text-center">
-        <span className="api-medallion w-12 h-12 text-rose-600 dark:text-rose-400 mx-auto mb-3">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-8 max-w-lg mx-auto mt-10 text-center">
+        <span className="w-12 h-12 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-rose-600 dark:text-rose-400 flex items-center justify-center mx-auto mb-3">
           <ShieldAlert className="w-6 h-6" />
         </span>
-        <h2 className="text-base font-bold text-[#172033] dark:text-white">
+        <h2 className="text-base font-bold text-[#0F172A] dark:text-white">
           Platform Super Admin Access Required
         </h2>
         <p className="text-sm text-slate-600 dark:text-slate-300 mt-1.5">
@@ -598,7 +598,7 @@ export default function PlatformAdminPage() {
               type="button"
               onClick={() => void handleRunRenewalSweep()}
               disabled={runningSweep || !isOnline}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-60 whitespace-nowrap shrink-0 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold text-[#0F172A] dark:text-slate-200 disabled:opacity-60 whitespace-nowrap shrink-0 transition-colors"
             >
               {runningSweep ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[#2563EB] dark:text-blue-400" />
@@ -611,7 +611,7 @@ export default function PlatformAdminPage() {
               type="button"
               onClick={() => void loadOverview()}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-60 whitespace-nowrap shrink-0 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold text-[#0F172A] dark:text-slate-200 disabled:opacity-60 whitespace-nowrap shrink-0 transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400 ${loading ? 'animate-spin' : ''}`} />
               Refresh
@@ -687,7 +687,7 @@ export default function PlatformAdminPage() {
               className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
                 active
                   ? 'border-[#2563EB] dark:border-blue-400 text-[#2563EB] dark:text-blue-400'
-                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white hover:border-[#E2E8F0] dark:hover:border-slate-700'
+                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:border-[#DCE4F0] dark:hover:border-slate-700'
               }`}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -704,11 +704,11 @@ export default function PlatformAdminPage() {
           label="Loading platform telemetry..."
         />
       ) : !overview ? (
-        <div className="api-glass-card p-8 text-center space-y-3">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-8 text-center space-y-3">
           <span className="w-11 h-11 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200 dark:border-amber-800/70 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
             <WifiOff className="w-5 h-5" />
           </span>
-          <h2 className="text-base font-bold text-[#172033] dark:text-white">
+          <h2 className="text-base font-bold text-[#0F172A] dark:text-white">
             {!isOnline
               ? 'Platform Telemetry Unavailable Offline'
               : 'Unable to Load Platform Overview'}
@@ -731,10 +731,10 @@ export default function PlatformAdminPage() {
 
       {/* TAB 1: TENANTS */}
       {overview && tab === 'tenants' && (
-        <div className="api-glass-card overflow-hidden">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
           <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-bold text-[#172033] dark:text-white">Registered Retail Tenants</h2>
+              <h2 className="text-sm font-bold text-[#0F172A] dark:text-white">Registered Retail Tenants</h2>
               <p className="text-xs text-slate-600 dark:text-slate-300">
                 Inspect usage quotas, assign plans, or suspend non-compliant accounts.
               </p>
@@ -744,14 +744,14 @@ export default function PlatformAdminPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder="Search business name, email, or tenant ID..."
-              className="w-full sm:w-72 px-3.5 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
+              className="w-full sm:w-72 px-3.5 py-2 text-xs border border-[#DCE4F0] dark:border-slate-700 rounded-lg bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
             />
           </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <tr className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <th className="px-4 py-2.5">Business & Owner</th>
                   <th className="px-4 py-2.5">Plan & Cycle</th>
                   <th className="px-4 py-2.5">Status / Expiry</th>
@@ -776,9 +776,9 @@ export default function PlatformAdminPage() {
                       tenant.status === 'suspended' || lifecycle.effectiveStatus === 'suspended';
 
                     return (
-                      <tr key={tenant.tenantId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
+                      <tr key={tenant.tenantId} className="hover:bg-[#F8FAFC]/80 dark:hover:bg-slate-800/50 transition-colors">
                         <td className="px-4 py-3">
-                          <div className="font-semibold text-[#172033] dark:text-slate-100">{tenant.businessName}</div>
+                          <div className="font-semibold text-[#0F172A] dark:text-slate-100">{tenant.businessName}</div>
                           <div className="text-xs text-slate-600 dark:text-slate-300">{tenant.ownerEmail}</div>
                           <div className="text-[11px] font-mono text-slate-400 dark:text-slate-500 mt-0.5">
                             {tenant.tenantId} · {tenant.deploymentMode || 'shared'}
@@ -822,7 +822,7 @@ export default function PlatformAdminPage() {
                               setMaintenanceFocus('edit');
                               setTab('maintenance');
                             }}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-indigo-700 dark:text-indigo-300 transition-colors"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold text-indigo-700 dark:text-indigo-300 transition-colors"
                           >
                             <Pencil className="w-3 h-3" />
                             Edit
@@ -830,7 +830,7 @@ export default function PlatformAdminPage() {
                           <button
                             type="button"
                             onClick={() => openManageSub(tenant)}
-                            className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] transition-colors px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
                           >
                             Manage Plan
                           </button>
@@ -928,9 +928,9 @@ export default function PlatformAdminPage() {
 
       {/* TAB 4: PAYMENTS & EXPIRIES */}
       {overview && tab === 'payments' && (
-        <div className="api-glass-card overflow-hidden">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
           <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800">
-            <h2 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h2 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Subscription Payments & Paystack Ledger
             </h2>
             <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -940,7 +940,7 @@ export default function PlatformAdminPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <tr className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <th className="px-4 py-2.5">Reference</th>
                   <th className="px-4 py-2.5">Tenant</th>
                   <th className="px-4 py-2.5">Plan & Channel</th>
@@ -958,16 +958,16 @@ export default function PlatformAdminPage() {
                   </tr>
                 ) : (
                   (overview.payments || []).map((p) => (
-                    <tr key={p.paymentId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
+                    <tr key={p.paymentId} className="hover:bg-[#F8FAFC]/80 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="px-4 py-2.5 font-mono text-xs text-slate-800 dark:text-slate-200">{p.reference}</td>
-                      <td className="px-4 py-2.5 font-medium text-[#172033] dark:text-slate-100">
+                      <td className="px-4 py-2.5 font-medium text-[#0F172A] dark:text-slate-100">
                         {tenantNameMap.get(p.tenantId) || p.tenantId}
                       </td>
                       <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-400 capitalize">
                         {p.planId} ({p.billingCycle}) · {p.channel.replace('_', ' ')}
                         {p.mobileMoneyNetwork ? ` (${p.mobileMoneyNetwork.toUpperCase()})` : ''}
                       </td>
-                      <td className="px-4 py-2.5 tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                      <td className="px-4 py-2.5 tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                         {formatMoney(p.amountMinor, 'GH₵')}
                       </td>
                       <td className="px-4 py-2.5">
@@ -1004,7 +1004,7 @@ export default function PlatformAdminPage() {
       {overview && tab === 'tickets' && (
         <div className="space-y-3">
           {(overview.tickets || []).length === 0 ? (
-            <div className="api-glass-card p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+            <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-8 text-center text-sm text-slate-500 dark:text-slate-400">
               No customer support tickets submitted yet.
             </div>
           ) : (
@@ -1017,14 +1017,14 @@ export default function PlatformAdminPage() {
               return (
                 <div
                   key={tk.ticketId}
-                  className="api-glass-card corp-card-hover p-4 space-y-2.5"
+                  className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-2.5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-400 capitalize">
                         {tk.tenantName} · {tk.category.replace('_', ' ')}
                       </div>
-                      <h3 className="text-base font-bold text-[#172033] dark:text-white mt-0.5">{tk.subject}</h3>
+                      <h3 className="text-base font-bold text-[#0F172A] dark:text-white mt-0.5">{tk.subject}</h3>
                       <p className="text-xs text-slate-600 dark:text-slate-300">
                         Submitted by {tk.createdByEmail || tk.createdBy} ·{' '}
                         {formatDateTime(tk.createdAt)}
@@ -1042,7 +1042,7 @@ export default function PlatformAdminPage() {
                             },
                           })
                         }
-                        className="px-2.5 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                        className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-lg focus:outline-none focus:border-[#2563EB]"
                       >
                         <option value="low">Low Priority</option>
                         <option value="medium">Medium Priority</option>
@@ -1060,7 +1060,7 @@ export default function PlatformAdminPage() {
                             },
                           })
                         }
-                        className="px-2.5 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl font-medium focus:outline-none focus:border-[#2563EB]"
+                        className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-lg font-medium focus:outline-none focus:border-[#2563EB]"
                       >
                         <option value="open">Open</option>
                         <option value="in_progress">In Progress</option>
@@ -1070,7 +1070,7 @@ export default function PlatformAdminPage() {
                     </div>
                   </div>
 
-                  <p className="text-sm text-slate-700 dark:text-slate-200 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3">
+                  <p className="text-sm text-slate-700 dark:text-slate-200 bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-800 rounded-lg p-3">
                     {tk.message}
                   </p>
 
@@ -1085,7 +1085,7 @@ export default function PlatformAdminPage() {
                           [tk.ticketId]: { ...draft, adminNotes: e.target.value },
                         })
                       }
-                      className="flex-1 min-w-[240px] px-3.5 py-2 text-sm bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
+                      className="flex-1 min-w-[240px] px-3.5 py-2 text-sm bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 rounded-lg focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
                     />
                     <button
                       type="button"
@@ -1105,16 +1105,16 @@ export default function PlatformAdminPage() {
 
       {/* TAB 6: PLATFORM AUDIT LOGS */}
       {overview && tab === 'audit' && (
-        <div className="api-glass-card overflow-hidden">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
           <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800">
-            <h2 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h2 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Platform Administration Audit Trail
             </h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
-                <tr className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <tr className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <th className="px-4 py-2.5">Timestamp</th>
                   <th className="px-4 py-2.5">Actor</th>
                   <th className="px-4 py-2.5">Action</th>
@@ -1131,14 +1131,14 @@ export default function PlatformAdminPage() {
                   </tr>
                 ) : (
                   (overview.auditLogs || []).map((log) => (
-                    <tr key={log.logId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
+                    <tr key={log.logId} className="hover:bg-[#F8FAFC]/80 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="px-4 py-3 text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
                         {formatDateTime(log.createdAt)}
                       </td>
                       <td className="px-4 py-3 text-xs font-mono text-slate-700 dark:text-slate-300">
                         {log.actorEmail || log.actorUid}
                       </td>
-                      <td className="px-4 py-3 text-xs font-semibold text-[#172033] dark:text-slate-100">
+                      <td className="px-4 py-3 text-xs font-semibold text-[#0F172A] dark:text-slate-100">
                         {log.action}
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">

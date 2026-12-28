@@ -178,7 +178,6 @@ export async function recordAuditLog(params: {
   const user = auth.currentUser;
   if (!user) return;
   const logId = makeId('log');
-  const path = `auditLogs/${logId}`;
   try {
     await setDoc(
       doc(db, 'auditLogs', logId),

@@ -277,7 +277,7 @@ export function StockConversionsTab({
     return (
       <div className="p-3 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#172033] dark:text-white">{title}</span>
+          <span className="text-xs font-bold text-[#0F172A] dark:text-white">{title}</span>
           <button
             type="button"
             disabled={list.length === 0}
@@ -426,12 +426,12 @@ export function StockConversionsTab({
 
   return (
     <div className="space-y-4">
-      <div className="api-glass-card overflow-hidden">
-        <div className="api-glass-header-strip px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+        <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <ArrowRightLeft className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
             <div>
-              <h3 className="text-xs font-bold text-[#172033] dark:text-white">
+              <h3 className="text-xs font-bold text-[#0F172A] dark:text-white">
                 Stock Conversions, Carton Breaks &amp; Repacking ({branchConversions.length})
               </h3>
               <p className="text-[11px] text-slate-600 dark:text-slate-400">
@@ -468,7 +468,7 @@ export function StockConversionsTab({
               {branchConversions.map((cnv) => (
                 <tr key={cnv.conversionId} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                   <td className="px-4 py-2.5">
-                    <p className="font-mono font-semibold text-[#172033] dark:text-white">
+                    <p className="font-mono font-semibold text-[#0F172A] dark:text-white">
                       {cnv.referenceNumber}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -560,20 +560,20 @@ export function StockConversionsTab({
       {/* Conversion Modal */}
       {showModal && (
         <div
-          className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 p-4"
           onClick={() => !submitting && setShowModal(false)}
         >
           <form
             onSubmit={(e) => void handleSubmit(e)}
             onClick={(e) => e.stopPropagation()}
-            className="api-glass-card rounded-2xl max-w-3xl w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto"
+            className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-3xl w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-8 h-8 text-[#2563EB] dark:text-blue-400">
+                <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 text-[#2563EB] dark:text-blue-400">
                   <ArrowRightLeft className="w-4 h-4" />
                 </span>
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                   Stock Conversion / Repacking / Transformation
                 </h3>
               </div>
@@ -581,7 +581,7 @@ export function StockConversionsTab({
                 type="button"
                 disabled={submitting}
                 onClick={() => setShowModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-[#172033] dark:hover:text-white"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-[#0F172A] dark:hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -687,7 +687,7 @@ export function StockConversionsTab({
                 type="button"
                 disabled={submitting}
                 onClick={() => setShowModal(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold"
               >
                 Cancel
               </button>

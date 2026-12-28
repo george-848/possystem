@@ -349,7 +349,7 @@ export default function CatalogExtensionsPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Filter SKU, serial, product..."
-            className="w-full pl-8 pr-3 py-1.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            className="w-full pl-8 pr-3 py-1.5 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
           />
         </div>
       </div>
@@ -357,14 +357,14 @@ export default function CatalogExtensionsPage() {
       {tab === 'variants' && (
         <div className="space-y-4">
           {canEdit && (
-            <form onSubmit={handleGenerateVariants} className="api-glass-card p-4 space-y-3 text-xs">
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">Add Variants</h3>
+            <form onSubmit={handleGenerateVariants} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-3 text-xs">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Add Variants</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
                 <select
                   required
                   value={varProductId}
                   onChange={(e) => setVarProductId(e.target.value)}
-                  className="lg:col-span-2 px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100"
+                  className="lg:col-span-2 px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100"
                 >
                   <option value="">Select base product...</option>
                   {products.map((p) => (
@@ -419,10 +419,10 @@ export default function CatalogExtensionsPage() {
             </form>
           )}
 
-          <div className="api-glass-card overflow-hidden">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200">
+                <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200">
                   <tr>
                     <th className="px-4 py-2.5 font-semibold">Product</th>
                     <th className="px-4 py-2.5 font-semibold">Variant SKU</th>
@@ -434,8 +434,8 @@ export default function CatalogExtensionsPage() {
                 </thead>
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                   {filteredVariants.map((v) => (
-                    <tr key={v.variantId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/40">
-                      <td className="px-4 py-2.5 font-semibold text-[#172033] dark:text-white">{v.productName}</td>
+                    <tr key={v.variantId} className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-2.5 font-semibold text-[#0F172A] dark:text-white">{v.productName}</td>
                       <td className="px-4 py-2.5 font-mono text-[#2563EB] dark:text-blue-400">{v.sku}</td>
                       <td className="px-4 py-2.5">
                         <div className="flex flex-wrap gap-1">
@@ -477,7 +477,7 @@ export default function CatalogExtensionsPage() {
                 <div key={v.variantId} className="p-3.5 space-y-2 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-bold text-[#172033] dark:text-white">{v.productName}</p>
+                      <p className="font-bold text-[#0F172A] dark:text-white">{v.productName}</p>
                       <p className="font-mono text-[#2563EB] dark:text-blue-400">{v.sku}</p>
                     </div>
                     <span className="font-mono font-bold">{formatMoney(v.sellingPriceMinor, sym)}</span>
@@ -505,8 +505,8 @@ export default function CatalogExtensionsPage() {
       {tab === 'modifiers' && (
         <div className="space-y-4">
           {canEdit && (
-            <form onSubmit={handleAddModifierGroup} className="api-glass-card p-4 space-y-3 text-xs">
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">New Add-on Group</h3>
+            <form onSubmit={handleAddModifierGroup} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-3 text-xs">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">New Add-on Group</h3>
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                 <input
                   required
@@ -550,10 +550,10 @@ export default function CatalogExtensionsPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {modifiers.map((g) => (
-              <div key={g.groupId} className="api-glass-card p-4 space-y-2.5 text-xs">
+              <div key={g.groupId} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-2.5 text-xs">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h4 className="text-sm font-bold text-[#172033] dark:text-white">{g.name}</h4>
+                    <h4 className="text-sm font-bold text-[#0F172A] dark:text-white">{g.name}</h4>
                     <p className="text-slate-500 capitalize">
                       {g.selectionMode} select · {g.required ? 'Required' : 'Optional'}
                     </p>
@@ -578,7 +578,7 @@ export default function CatalogExtensionsPage() {
               </div>
             ))}
             {modifiers.length === 0 && (
-              <div className="md:col-span-2 api-glass-card p-8 text-center text-xs text-slate-500">
+              <div className="md:col-span-2 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-8 text-center text-xs text-slate-500">
                 No restaurant modifier groups configured yet.
               </div>
             )}
@@ -590,8 +590,8 @@ export default function CatalogExtensionsPage() {
         <div className="space-y-4">
           {canEdit && (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <form onSubmit={handleRegisterSerial} className="api-glass-card p-4 space-y-3 text-xs">
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white">Add Serial / IMEI</h3>
+              <form onSubmit={handleRegisterSerial} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-3 text-xs">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Add Serial / IMEI</h3>
                 <select
                   required
                   value={serProductId}
@@ -637,8 +637,8 @@ export default function CatalogExtensionsPage() {
                 </button>
               </form>
 
-              <form onSubmit={handleCreateWarrantyClaim} className="api-glass-card p-4 space-y-3 text-xs">
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white">Log Warranty Claim</h3>
+              <form onSubmit={handleCreateWarrantyClaim} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-3 text-xs">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Log Warranty Claim</h3>
                 <select
                   required
                   value={claimSerialId}
@@ -677,10 +677,10 @@ export default function CatalogExtensionsPage() {
             </div>
           )}
 
-          <div className="api-glass-card overflow-hidden">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-xs text-left">
-                <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200">
+                <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200">
                   <tr>
                     <th className="px-4 py-2.5 font-semibold">Serial / IMEI</th>
                     <th className="px-4 py-2.5 font-semibold">Product</th>
@@ -693,8 +693,8 @@ export default function CatalogExtensionsPage() {
                   {filteredSerials.map((s) => {
                     const daysLeft = getWarrantyRemainingDays(s.warrantyExpiresAt);
                     return (
-                      <tr key={s.serialId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/40">
-                        <td className="px-4 py-2.5 font-mono font-semibold text-[#172033] dark:text-white">
+                      <tr key={s.serialId} className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/40">
+                        <td className="px-4 py-2.5 font-mono font-semibold text-[#0F172A] dark:text-white">
                           {s.serialNumber}
                           {s.imei2 && <span className="block text-[10px] text-slate-500">IMEI2: {s.imei2}</span>}
                         </td>
@@ -743,7 +743,7 @@ export default function CatalogExtensionsPage() {
                 <div key={s.serialId} className="p-3.5 space-y-2 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-mono font-bold text-[#172033] dark:text-white">{s.serialNumber}</p>
+                      <p className="font-mono font-bold text-[#0F172A] dark:text-white">{s.serialNumber}</p>
                       <p className="text-slate-600 dark:text-slate-300">{s.productName}</p>
                     </div>
                     <StatusBadge tone={SERIAL_STATUS_TONE[s.status]}>{s.status.replace('_', ' ')}</StatusBadge>
@@ -771,13 +771,13 @@ export default function CatalogExtensionsPage() {
           </div>
 
           {claims.length > 0 && (
-            <div className="api-glass-card p-4 space-y-2.5 text-xs">
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">Warranty Claims ({claims.length})</h3>
+            <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-2.5 text-xs">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Warranty Claims ({claims.length})</h3>
               <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                 {claims.map((c) => (
                   <div key={c.claimId} className="py-2.5 flex flex-wrap items-center justify-between gap-2">
                     <div>
-                      <p className="font-semibold text-[#172033] dark:text-white">
+                      <p className="font-semibold text-[#0F172A] dark:text-white">
                         <span className="font-mono text-[#2563EB]">{c.serialNumber}</span> — {c.productName} ({c.customerName})
                       </p>
                       <p className="text-slate-600 dark:text-slate-400">{c.issueDescription}</p>

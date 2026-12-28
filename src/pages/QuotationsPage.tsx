@@ -48,7 +48,7 @@ import {
   downloadQuotationPdf,
   updateQuotationStatus,
 } from '../services/vouchersService';
-import type { PriceTier, Product, Quotation, QuotationStatus, TaxCategory } from '../types/pos';
+import type { PriceTier, Quotation, QuotationStatus, TaxCategory } from '../types/pos';
 
 function addDaysToKey(dateKey: string, days: number): string {
   const [y, m, d] = dateKey.split('-').map((n) => Number(n));
@@ -421,7 +421,7 @@ export default function QuotationsPage() {
       </div>
 
       {/* Filters */}
-      <div className="api-glass-card p-3 flex flex-col sm:flex-row gap-2.5">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3 flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -432,7 +432,7 @@ export default function QuotationsPage() {
               setPage(1);
             }}
             placeholder="Search quote number, customer name, or phone..."
-            className="w-full pl-9 pr-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+            className="w-full pl-9 pr-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
           />
         </div>
         <select
@@ -441,7 +441,7 @@ export default function QuotationsPage() {
             setStatusFilter(e.target.value as 'all' | QuotationStatus);
             setPage(1);
           }}
-          className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+          className="px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
         >
           <option value="all">All Statuses</option>
           <option value="draft">Draft</option>
@@ -454,7 +454,7 @@ export default function QuotationsPage() {
       </div>
 
       {/* Quotations Table */}
-      <div className="api-glass-card overflow-hidden">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         {filteredQuotations.length === 0 ? (
           <EmptyState
             icon={<FileText className="w-5 h-5" />}
@@ -465,7 +465,7 @@ export default function QuotationsPage() {
           <>
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
-                <thead className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <tr>
                     <th className="py-2.5 px-4">Quote #</th>
                     <th className="py-2.5 px-4">Customer</th>
@@ -484,10 +484,10 @@ export default function QuotationsPage() {
                     return (
                       <tr
                         key={qt.quotationId}
-                        className="hover:bg-[#F5F7FB] dark:hover:bg-slate-800/40 transition-colors"
+                        className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/40 transition-colors"
                       >
                         <td className="py-2.5 px-4">
-                          <p className="font-mono font-semibold text-[#172033] dark:text-white">
+                          <p className="font-mono font-semibold text-[#0F172A] dark:text-white">
                             {qt.quoteNumber}
                           </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
@@ -495,7 +495,7 @@ export default function QuotationsPage() {
                           </p>
                         </td>
                         <td className="py-2.5 px-4">
-                          <p className="font-semibold text-[#172033] dark:text-white">
+                          <p className="font-semibold text-[#0F172A] dark:text-white">
                             {qt.customerName}
                           </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -518,7 +518,7 @@ export default function QuotationsPage() {
                         <td className="py-2.5 px-4 text-right tabular-nums text-slate-700 dark:text-slate-200">
                           {qt.items.length}
                         </td>
-                        <td className="py-2.5 px-4 text-right tabular-nums font-bold text-[#172033] dark:text-white">
+                        <td className="py-2.5 px-4 text-right tabular-nums font-bold text-[#0F172A] dark:text-white">
                           {formatMoney(qt.totalMinor, currency)}
                         </td>
                         <td className="py-2.5 px-4 capitalize">
@@ -537,7 +537,7 @@ export default function QuotationsPage() {
                                   })
                                 }
                                 title="Download Proforma Invoice PDF"
-                                className="api-pill-btn p-1.5 cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 cursor-pointer"
                               >
                                 <Download className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                               </button>
@@ -547,7 +547,7 @@ export default function QuotationsPage() {
                               target="_blank"
                               rel="noopener noreferrer"
                               title="Share Quote via WhatsApp"
-                              className="api-pill-btn p-1.5 text-emerald-600 dark:text-emerald-400"
+                              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 text-emerald-600 dark:text-emerald-400"
                             >
                               <MessageCircle className="w-3.5 h-3.5" />
                             </a>
@@ -555,7 +555,7 @@ export default function QuotationsPage() {
                               <button
                                 type="button"
                                 onClick={() => void handleStatusChange(qt, 'sent')}
-                                className="api-pill-btn px-2 py-1 text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2 py-1 text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 cursor-pointer"
                               >
                                 Mark Sent
                               </button>
@@ -566,7 +566,7 @@ export default function QuotationsPage() {
                                   type="button"
                                   onClick={() => void handleStatusChange(qt, 'accepted')}
                                   title="Accept Quote"
-                                  className="api-pill-btn p-1.5 text-emerald-600 dark:text-emerald-400 cursor-pointer"
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 text-emerald-600 dark:text-emerald-400 cursor-pointer"
                                 >
                                   <CheckCircle2 className="w-3.5 h-3.5" />
                                 </button>
@@ -574,7 +574,7 @@ export default function QuotationsPage() {
                                   type="button"
                                   onClick={() => void handleStatusChange(qt, 'declined')}
                                   title="Decline Quote"
-                                  className="api-pill-btn p-1.5 text-rose-600 dark:text-rose-400 cursor-pointer"
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 text-rose-600 dark:text-rose-400 cursor-pointer"
                                 >
                                   <XCircle className="w-3.5 h-3.5" />
                                 </button>
@@ -606,7 +606,7 @@ export default function QuotationsPage() {
                 <div key={qt.quotationId} className="p-3.5 space-y-2 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <p className="font-mono font-bold text-[#172033] dark:text-white">{qt.quoteNumber}</p>
+                      <p className="font-mono font-bold text-[#0F172A] dark:text-white">{qt.quoteNumber}</p>
                       <p className="text-slate-600 dark:text-slate-300">{qt.customerName} · Valid {qt.validUntil}</p>
                     </div>
                     <StatusBadge tone={statusTone(qt.status)}>{qt.status}</StatusBadge>
@@ -614,7 +614,7 @@ export default function QuotationsPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-mono font-bold text-sm">{formatMoney(qt.totalMinor, currency)}</span>
                     <div className="flex items-center gap-1.5">
-                      <a href={buildQuoteShareUrl(qt)} target="_blank" rel="noopener noreferrer" className="api-pill-btn px-2 py-1 text-[11px] text-emerald-600 font-semibold">WhatsApp</a>
+                      <a href={buildQuoteShareUrl(qt)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2 py-1 text-[11px] text-emerald-600 font-semibold">WhatsApp</a>
                       {qt.status !== 'converted' && qt.status !== 'declined' && qt.status !== 'expired' && canCreate && (
                         <button type="button" onClick={() => handleConvertToPos(qt)} className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold">
                           To POS
@@ -637,18 +637,18 @@ export default function QuotationsPage() {
 
       {/* Create Quotation Modal */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 p-4">
           <form
             onSubmit={(e) => void handleCreateQuotation(e)}
-            className="api-glass-card rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto my-auto space-y-4"
+            className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[92vh] overflow-y-auto my-auto space-y-4"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-8 h-8 shrink-0">
+                <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 shrink-0">
                   <FileText className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
                 <div>
-                  <h3 className="text-base font-bold text-[#172033] dark:text-white">
+                  <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
                     Create Customer Quotation / Proforma Invoice
                   </h3>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -659,7 +659,7 @@ export default function QuotationsPage() {
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="api-pill-btn p-1.5 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 cursor-pointer"
                 aria-label="Close quotation modal"
               >
                 <X className="w-4 h-4" />
@@ -687,7 +687,7 @@ export default function QuotationsPage() {
                     );
                     setDraftLines((prev) => prev.filter((l) => allowed.has(l.productId)));
                   }}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   {authorizedBranches.map((b) => (
                     <option key={b.branchId} value={b.branchId}>
@@ -703,7 +703,7 @@ export default function QuotationsPage() {
                 <select
                   value={selectedCustomerId}
                   onChange={(e) => handleSelectCustomer(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="">Walk-in / Custom Customer</option>
                   {customers.map((c) => (
@@ -722,7 +722,7 @@ export default function QuotationsPage() {
                   required
                   value={validUntil}
                   onChange={(e) => setValidUntil(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
 
@@ -736,7 +736,7 @@ export default function QuotationsPage() {
                   value={customerName}
                   onChange={(e) => setCustomerName(e.target.value)}
                   placeholder="e.g. Kofi Mensah Enterprises"
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -748,7 +748,7 @@ export default function QuotationsPage() {
                   value={customerPhone}
                   onChange={(e) => setCustomerPhone(e.target.value)}
                   placeholder="024..."
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -758,7 +758,7 @@ export default function QuotationsPage() {
                 <select
                   value={priceTier}
                   onChange={(e) => setPriceTier(e.target.value as PriceTier)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="retail">Retail Pricing</option>
                   <option value="wholesale">Wholesale Pricing</option>
@@ -768,7 +768,7 @@ export default function QuotationsPage() {
 
             {/* Line Items */}
             <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl overflow-hidden">
-              <div className="api-glass-header-strip px-3.5 py-2.5 flex items-center justify-between">
+              <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-3.5 py-2.5 flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
                   Quoted Products
                 </span>
@@ -838,7 +838,7 @@ export default function QuotationsPage() {
                                 )
                               );
                             }}
-                            className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                            className="w-full px-2.5 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                           >
                             {sellableBranchProducts.map((p) => (
                               <option key={p.productId} value={p.productId}>
@@ -860,7 +860,7 @@ export default function QuotationsPage() {
                                 )
                               )
                             }
-                            className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                            className="w-full px-2 py-1.5 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                           >
                             {unitOptions.map((u) => (
                               <option key={u.unitCode} value={u.unitCode}>
@@ -891,7 +891,7 @@ export default function QuotationsPage() {
                                 )
                               );
                             }}
-                            className="w-full px-2.5 py-1.5 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                            className="w-full px-2.5 py-1.5 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                           />
                         </div>
                         <div className="sm:col-span-2">
@@ -910,10 +910,10 @@ export default function QuotationsPage() {
                                 )
                               )
                             }
-                            className="w-full px-2.5 py-1.5 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                            className="w-full px-2.5 py-1.5 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                           />
                         </div>
-                        <div className="sm:col-span-1 text-right tabular-nums text-xs font-semibold text-[#172033] dark:text-white pb-2">
+                        <div className="sm:col-span-1 text-right tabular-nums text-xs font-semibold text-[#0F172A] dark:text-white pb-2">
                           {formatMoney(lineTotalMinor, currency)}
                         </div>
                         <div className="sm:col-span-1 flex justify-end pb-1">
@@ -946,7 +946,7 @@ export default function QuotationsPage() {
                   step="0.01"
                   value={orderDiscountStr}
                   onChange={(e) => setOrderDiscountStr(e.target.value)}
-                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -958,18 +958,18 @@ export default function QuotationsPage() {
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Optional delivery or payment terms"
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
 
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5">
               <div className="flex flex-wrap gap-4 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                 <span>Subtotal: {formatMoney(draftPreview.totals.subtotalMinor, currency)}</span>
                 <span>Discount: -{formatMoney(draftPreview.totals.discountMinor, currency)}</span>
                 <span>Tax: {formatMoney(draftPreview.totals.taxMinor, currency)}</span>
               </div>
-              <div className="text-sm font-bold text-[#172033] dark:text-white tabular-nums">
+              <div className="text-sm font-bold text-[#0F172A] dark:text-white tabular-nums">
                 Total: {formatMoney(draftPreview.totals.totalMinor, currency)}
               </div>
             </div>
@@ -978,7 +978,7 @@ export default function QuotationsPage() {
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 Cancel
               </button>

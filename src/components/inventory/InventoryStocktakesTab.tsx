@@ -88,7 +88,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
       description="Run barcode scan-as-you-go cycle counts, audit low-stock shelves, and enforce supervisor variance approval on the Professional plan and above."
     >
       <div className="space-y-3">
-        <div className="api-glass-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800">
           <div className="p-4">
             <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
               In Progress
@@ -146,7 +146,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
         </div>
 
         {(canPerformStocktake || trackedCount > 0) && (
-          <div className="api-glass-card p-3.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3.5 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-xs text-slate-600 dark:text-slate-400">
                 Run branch-specific cycle counts, blind shelf audits, or print counting sheets.
@@ -173,7 +173,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
                 <button
                   type="button"
                   onClick={onPrintAllTrackedSheet}
-                  className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#172033] dark:text-white"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white"
                 >
                   <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                   Print {stocktakeBlindMode ? 'Blind ' : ''}Sheet ({trackedCount})
@@ -184,7 +184,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
                   <button
                     type="button"
                     onClick={() => onOpenNewStocktake('empty')}
-                    className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3.5 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400"
                   >
                     <Barcode className="w-3.5 h-3.5" />
                     Scan-As-You-Go Count
@@ -192,7 +192,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
                   <button
                     type="button"
                     onClick={() => onOpenNewStocktake('low')}
-                    className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#172033] dark:text-white"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white"
                   >
                     Low-Stock Audit
                   </button>
@@ -211,7 +211,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
           </div>
         )}
 
-        <div className="api-glass-card overflow-hidden">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
           <div className="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
@@ -231,10 +231,10 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
                   type="button"
                   onClick={() => onStatusFilterChange(chip.id)}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
-                    stocktakeStatusFilter === chip.id
-                      ? 'bg-[#2563EB] text-white'
-                      : 'bg-[#F5F7FB] dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
-                  }`}
+ stocktakeStatusFilter === chip.id
+ ? 'bg-[#2563EB] text-white'
+ : 'bg-[#F8FAFC] dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700'
+ }`}
                 >
                   {chip.label}
                 </button>
@@ -262,7 +262,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
 
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs">
-              <thead className="api-glass-header-strip text-slate-500 dark:text-slate-400">
+              <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="text-left px-4 py-2.5 font-medium">Stocktake #</th>
                   <th className="text-left px-4 py-2.5 font-medium">Location</th>
@@ -482,7 +482,7 @@ export const InventoryStocktakesTab = memo(function InventoryStocktakesTab({
                       {stk.status.replace('_', ' ')}
                     </StatusBadge>
                   </div>
-                  <div className="flex items-center justify-between bg-[#F5F7FB] dark:bg-slate-900/60 rounded-lg px-3 py-2 font-mono text-[11px]">
+                  <div className="flex items-center justify-between bg-[#F8FAFC] dark:bg-slate-900/60 rounded-lg px-3 py-2 font-mono text-[11px]">
                     <span className="text-slate-600 dark:text-slate-400">
                       {stk.totalExpectedQty} →{' '}
                       <strong className="text-slate-900 dark:text-white">

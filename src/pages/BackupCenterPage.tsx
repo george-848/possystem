@@ -173,31 +173,31 @@ export default function BackupCenterPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <div className="api-glass-card p-5 space-y-3 text-xs">
-          <h3 className="text-sm font-bold text-[#172033] dark:text-white">Per-Module CSV Exports</h3>
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3 text-xs">
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Per-Module CSV Exports</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {moduleCounts.map((m) => (
               <button
                 key={m.key}
                 type="button"
                 onClick={() => handleExportModuleCsv(m.key, m.label, m.rows)}
-                className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 hover:bg-[#F5F7FB] dark:hover:bg-slate-800/60 transition-colors"
+                className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/60 transition-colors"
               >
-                <span className="font-semibold text-[#172033] dark:text-white">{m.label}</span>
+                <span className="font-semibold text-[#0F172A] dark:text-white">{m.label}</span>
                 <span className="font-mono text-slate-500">{m.rows.length} rows ↓</span>
               </button>
             ))}
           </div>
         </div>
 
-        <div className="api-glass-card p-5 space-y-3 text-xs">
-          <h3 className="text-sm font-bold text-[#172033] dark:text-white">Validate Backup Archive (Dry-Run Restore)</h3>
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3 text-xs">
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Validate Backup Archive (Dry-Run Restore)</h3>
           <p className="text-slate-500 dark:text-slate-400">
             Select a previously exported <code className="font-mono">skymaxpos-backup-*.json</code> file to verify schema integrity and confirm it belongs strictly to your tenant.
           </p>
           <label className="flex flex-col items-center justify-center gap-2 p-6 border-2 border-dashed border-[#E2E8F0] dark:border-slate-700 rounded-xl cursor-pointer hover:border-[#2563EB] transition-colors">
             <Upload className="w-6 h-6 text-[#2563EB]" />
-            <span className="font-semibold text-[#172033] dark:text-white">Choose Backup JSON File</span>
+            <span className="font-semibold text-[#0F172A] dark:text-white">Choose Backup JSON File</span>
             <input type="file" accept=".json,application/json" onChange={(e) => void handleInspectBackupFile(e)} className="hidden" />
           </label>
           {restorePreview && (
@@ -220,9 +220,9 @@ export default function BackupCenterPage() {
         </div>
       </div>
 
-      <div className="api-glass-card overflow-hidden">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800">
-          <h3 className="text-sm font-bold text-[#172033] dark:text-white">Backup Export History ({history.length})</h3>
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Backup Export History ({history.length})</h3>
         </div>
         <div className="divide-y divide-[#E2E8F0] dark:divide-slate-800 text-xs">
           {history.map((b) => (

@@ -186,14 +186,14 @@ export default function CustomerPaymentsPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <form onSubmit={handleSaveConfig} className="api-glass-card p-5 space-y-3.5 text-xs">
-          <h3 className="text-sm font-bold text-[#172033] dark:text-white">Payment Channels Configuration</h3>
+        <form onSubmit={handleSaveConfig} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3.5 text-xs">
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Payment Channels Configuration</h3>
           <p className="text-slate-500 dark:text-slate-400">
             Live Paystack checkout activates automatically when <code className="font-mono">PAYSTACK_SECRET_KEY</code> is set in the server environment. Never store secret keys in the browser.
           </p>
           <div className="space-y-2.5">
             <label className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700">
-              <span className="font-semibold text-[#172033] dark:text-white">Enable Mobile Money (MoMo)</span>
+              <span className="font-semibold text-[#0F172A] dark:text-white">Enable Mobile Money (MoMo)</span>
               <input
                 type="checkbox"
                 checked={config.momoEnabled}
@@ -208,7 +208,7 @@ export default function CustomerPaymentsPage() {
               className="w-full px-3 py-2 font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320]"
             />
             <label className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700">
-              <span className="font-semibold text-[#172033] dark:text-white">Enable Card Payments</span>
+              <span className="font-semibold text-[#0F172A] dark:text-white">Enable Card Payments</span>
               <input
                 type="checkbox"
                 checked={config.cardEnabled}
@@ -217,7 +217,7 @@ export default function CustomerPaymentsPage() {
               />
             </label>
             <label className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700">
-              <span className="font-semibold text-[#172033] dark:text-white">Enable Paystack Checkout Links</span>
+              <span className="font-semibold text-[#0F172A] dark:text-white">Enable Paystack Checkout Links</span>
               <input
                 type="checkbox"
                 checked={config.paystackEnabled}
@@ -226,7 +226,7 @@ export default function CustomerPaymentsPage() {
               />
             </label>
             <label className="flex items-center justify-between gap-2 p-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700">
-              <span className="font-semibold text-[#172033] dark:text-white">Allow Manual MoMo/Bank Confirmation</span>
+              <span className="font-semibold text-[#0F172A] dark:text-white">Allow Manual MoMo/Bank Confirmation</span>
               <input
                 type="checkbox"
                 checked={config.allowManualFallback}
@@ -245,9 +245,9 @@ export default function CustomerPaymentsPage() {
           )}
         </form>
 
-        <div className="api-glass-card p-5 space-y-4 text-xs">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4 text-xs">
           <form onSubmit={handleInitialize} className="space-y-3">
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">Initialize Checkout Link / Reference</h3>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Initialize Checkout Link / Reference</h3>
             <div className="grid grid-cols-2 gap-2.5">
               <div>
                 <label className="block font-semibold mb-1">Amount ({sym})</label>
@@ -308,7 +308,7 @@ export default function CustomerPaymentsPage() {
           </form>
 
           <div className="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 space-y-2">
-            <h4 className="font-bold text-[#172033] dark:text-white">Verify Reference</h4>
+            <h4 className="font-bold text-[#0F172A] dark:text-white">Verify Reference</h4>
             <div className="flex gap-2">
               <input
                 value={verifyRef}
@@ -329,13 +329,13 @@ export default function CustomerPaymentsPage() {
         </div>
       </div>
 
-      <div className="api-glass-card overflow-hidden">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="px-4 py-3 border-b border-[#E2E8F0] dark:border-slate-800">
-          <h3 className="text-sm font-bold text-[#172033] dark:text-white">Verification History ({logs.length})</h3>
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Verification History ({logs.length})</h3>
         </div>
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-xs text-left">
-            <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800">
+            <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800">
               <tr>
                 <th className="px-4 py-2.5 font-semibold">Reference</th>
                 <th className="px-4 py-2.5 font-semibold">Source · Provider</th>

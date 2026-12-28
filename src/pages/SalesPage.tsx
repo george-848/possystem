@@ -77,7 +77,6 @@ function isRefundedSale(s: Sale): boolean {
 
 export function SalesPage() {
   const {
-    userProfile,
     organization,
     branches,
     activeBranchId,
@@ -85,7 +84,7 @@ export function SalesPage() {
     hasPermission,
     systemSettings,
   } = useAuth();
-  const { sales, cashSessions } = useCoreData();
+  const { sales } = useCoreData();
   const { notify } = useToast();
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
   const canViewOrgOffline =
@@ -95,7 +94,6 @@ export function SalesPage() {
     hasPermission('reports.view');
   const {
     isOnline,
-    queuedSales,
     offlineTerminalCount,
     localQueuedCount,
     queuedCount: queuedOfflineCount,
@@ -337,7 +335,7 @@ export function SalesPage() {
       </div>
 
       {/* Filters, Date Presets, Payment Method & Sorting */}
-      <div className="api-glass-card p-3.5 space-y-2.5">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3.5 space-y-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[220px]">
             <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -346,7 +344,7 @@ export function SalesPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search receipt number, cashier, or customer..."
-              className="w-full pl-10 pr-8 py-2 text-xs rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
+              className="w-full pl-10 pr-8 py-2 text-xs rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
             />
             {search && (
               <button
@@ -364,7 +362,7 @@ export function SalesPage() {
             value={datePreset}
             onChange={(e) => setDatePreset(e.target.value as SalesDatePreset)}
             aria-label="Filter by date range"
-            className="px-3 py-2 text-xs font-semibold rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            className="px-3 py-2 text-xs font-semibold rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
           >
             {(Object.keys(DATE_PRESET_LABELS) as SalesDatePreset[]).map((key) => (
               <option key={key} value={key}>
@@ -377,7 +375,7 @@ export function SalesPage() {
             value={paymentFilter}
             onChange={(e) => setPaymentFilter(e.target.value as 'all' | PaymentMethod)}
             aria-label="Filter by payment method"
-            className="px-3 py-2 text-xs font-semibold rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            className="px-3 py-2 text-xs font-semibold rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
           >
             <option value="all">All Payments</option>
             <option value="cash">Cash</option>
@@ -393,7 +391,7 @@ export function SalesPage() {
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SalesSortOption)}
             aria-label="Sort sales"
-            className="px-3 py-2 text-xs font-semibold rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            className="px-3 py-2 text-xs font-semibold rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
           >
             <option value="newest">Newest First</option>
             <option value="oldest">Oldest First</option>
@@ -405,7 +403,7 @@ export function SalesPage() {
             <select
               value={branchFilter}
               onChange={(e) => setBranchFilter(e.target.value)}
-              className="px-3 py-2 text-xs font-semibold rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              className="px-3 py-2 text-xs font-semibold rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
             >
               <option value="active">Active Branch Only</option>
               <option value="all">All Branches</option>
@@ -426,7 +424,7 @@ export function SalesPage() {
                 type="date"
                 value={customStart}
                 onChange={(e) => setCustomStart(e.target.value)}
-                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
               />
             </label>
             <label className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 font-medium">
@@ -435,7 +433,7 @@ export function SalesPage() {
                 type="date"
                 value={customEnd}
                 onChange={(e) => setCustomEnd(e.target.value)}
-                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="px-2.5 py-1.5 text-xs rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
               />
             </label>
           </div>
@@ -453,7 +451,7 @@ export function SalesPage() {
                   className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                     active
                       ? 'bg-[#2563EB] text-white border-[#2563EB] shadow-xs'
-                      : 'bg-[#F5F7FB] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700 hover:border-[#2563EB]/50'
+                      : 'bg-[#F8FAFC] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#DCE4F0] dark:border-slate-700 hover:border-[#2563EB]/50'
                   }`}
                 >
                   <span>{chip.label}</span>
@@ -490,10 +488,10 @@ export function SalesPage() {
         </div>
       </div>
 
-      <div className="api-glass-card overflow-hidden">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="api-glass-header-strip text-xs text-slate-700 dark:text-slate-200">
+            <thead className="bg-[#F8FAFC] dark:bg-slate-900/70 border-b border-[#E2E8F0] dark:border-slate-800 text-[11px] uppercase tracking-wider text-[#64748B] dark:text-slate-400">
               <tr>
                 <th className="text-left px-4 py-3 font-semibold">Receipt No.</th>
                 <th className="text-left px-4 py-3 font-semibold">Date</th>
@@ -520,7 +518,7 @@ export function SalesPage() {
                   onClick={() => setSelectedSaleId(s.saleId)}
                   className="cursor-pointer transition-colors"
                 >
-                  <td className="px-4 py-2.5 font-mono text-xs font-bold text-[#172033] dark:text-white">
+                  <td className="px-4 py-2.5 font-mono text-xs font-bold text-[#0F172A] dark:text-white">
                     {s.transactionNumber}
                   </td>
                   <td className="px-4 py-2.5 font-mono text-xs text-slate-600 dark:text-slate-300">
@@ -551,7 +549,7 @@ export function SalesPage() {
                       {s.saleStatus.replace('_', ' ')}
                     </StatusBadge>
                   </td>
-                  <td className="px-4 py-2.5 text-right text-xs font-bold tabular-nums text-[#172033] dark:text-white">
+                  <td className="px-4 py-2.5 text-right text-xs font-bold tabular-nums text-[#0F172A] dark:text-white">
                     <div>{formatMoney(s.totalMinor, sym)}</div>
                     {(s.creditBalanceMinor || 0) > 0 && s.saleStatus !== 'cancelled' && s.saleStatus !== 'refunded' && (
                       <div className="text-[10px] font-medium text-amber-700 dark:text-amber-400">
@@ -564,7 +562,7 @@ export function SalesPage() {
                       <button
                         type="button"
                         onClick={() => void handleOpenReceipt(s)}
-                        className="api-pill-btn px-3 py-1 text-xs font-semibold text-[#0F172A] dark:text-slate-200 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] text-xs font-semibold text-[#0F172A] dark:text-slate-200 transition-colors cursor-pointer"
                       >
                         <ReceiptText className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                         View
@@ -572,9 +570,9 @@ export function SalesPage() {
                       <button
                         type="button"
                         onClick={() => void handleDirectPrintReceipt(s)}
-                        className="inline-flex items-center gap-1 px-3 py-1 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-xs font-semibold text-white shadow-sm shadow-blue-600/20 transition-all cursor-pointer"
+                        className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-xs font-semibold text-white shadow-sm shadow-blue-700/20 transition-colors cursor-pointer"
                       >
-                        <Printer className="w-3.5 h-3.5 enterprise-swing" />
+                        <Printer className="w-3.5 h-3.5" />
                         Print
                       </button>
                     </div>
@@ -601,7 +599,7 @@ export function SalesPage() {
             <div key={s.saleId} className="p-3.5 space-y-2 text-xs">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-mono font-bold text-[#172033] dark:text-white">{s.transactionNumber}</p>
+                  <p className="font-mono font-bold text-[#0F172A] dark:text-white">{s.transactionNumber}</p>
                   <p className="text-[11px] text-slate-500">{s.customerName || 'Walk-in'} · {formatDateTime(s.createdAt)}</p>
                 </div>
                 <StatusBadge tone={s.saleStatus === 'completed' ? 'success' : s.saleStatus === 'cancelled' ? 'danger' : 'warning'}>
@@ -610,12 +608,18 @@ export function SalesPage() {
               </div>
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="font-mono font-bold text-sm text-[#172033] dark:text-white">{formatMoney(s.totalMinor, sym)}</p>
+                  <p className="font-mono font-bold text-sm text-[#0F172A] dark:text-white">{formatMoney(s.totalMinor, sym)}</p>
                   <p className="text-[11px] capitalize text-slate-500">{s.paymentMethod.replace('_', ' ')} · {branchMap.get(s.branchId)?.branchName || 'Branch'}</p>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <button type="button" onClick={() => void handleOpenReceipt(s)} className="api-pill-btn px-2.5 py-1 text-xs font-semibold">View</button>
-                  <button type="button" onClick={() => void handleDirectPrintReceipt(s)} className="px-2.5 py-1 rounded-lg bg-[#2563EB] text-white text-xs font-semibold">Print</button>
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenReceipt(s)}
+                    className="px-2.5 py-1 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] text-xs font-semibold text-[#334155] dark:text-slate-200 transition-colors"
+                  >
+                    View
+                  </button>
+                  <button type="button" onClick={() => void handleDirectPrintReceipt(s)} className="px-2.5 py-1 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors">Print</button>
                 </div>
               </div>
             </div>

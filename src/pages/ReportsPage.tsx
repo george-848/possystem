@@ -1,25 +1,12 @@
 import { Suspense, lazy, useDeferredValue, useMemo, useState } from 'react';
-import { motion } from 'motion/react';
 import {
-  BarChart3,
   Download,
   FileText,
-  Layers,
-  Plus,
   Printer,
   RotateCcw,
-  Save,
   Search,
-  ShieldCheck,
-  Trash2,
-  TrendingUp,
   X,
 } from 'lucide-react';
-import {
-  AnimatedSegmentedControl,
-  CORP_EASE,
-} from '../components/AnalyticsPrimitives';
-import { FeatureGate } from '../components/FeatureGate';
 import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
 import { TabPanelFallback } from '../components/TabPanelFallback';
 import { PageHeader } from '../components/ui/EnterprisePrimitives';
@@ -203,7 +190,7 @@ const CUSTOM_DATASET_SCHEMAS: Record<
 };
 
 export default function ReportsPage() {
-  const { organization, systemSettings, authorizedBranches, branches, activeBranchId, isSuperAdmin, hasPermission } = useAuth();
+  const { organization, systemSettings, authorizedBranches, isSuperAdmin, hasPermission } = useAuth();
   const {
     sales,
     refunds,
@@ -241,7 +228,6 @@ export default function ReportsPage() {
     hasPermission('reports.view');
   const {
     isOnline,
-    queuedSales,
     offlineTerminalCount,
     localQueuedCount,
     queuedCount: queuedOfflineCount,
@@ -1831,7 +1817,7 @@ export default function ReportsPage() {
               <button
                 type="button"
                 onClick={() => setPrintOpen(true)}
-                className="api-pill-btn h-9 px-3.5 text-xs font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 h-9 px-3.5 text-xs font-semibold text-[#0F172A] dark:text-slate-100 whitespace-nowrap shrink-0"
               >
                 <Printer className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" /> Print
               </button>
@@ -1841,7 +1827,7 @@ export default function ReportsPage() {
                     type="button"
                     disabled={exporting}
                     onClick={() => void handleExportCsv()}
-                    className="api-pill-btn h-9 px-3.5 text-xs font-semibold text-[#172033] dark:text-slate-100 whitespace-nowrap shrink-0 disabled:opacity-50"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 h-9 px-3.5 text-xs font-semibold text-[#0F172A] dark:text-slate-100 whitespace-nowrap shrink-0 disabled:opacity-50"
                   >
                     <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" /> Export CSV
                   </button>
@@ -1850,7 +1836,7 @@ export default function ReportsPage() {
                     onClick={handleExportPdf}
                     className="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0"
                   >
-                    <FileText className="w-3.5 h-3.5 enterprise-swing" /> Export PDF
+                    <FileText className="w-3.5 h-3.5" /> Export PDF
                   </button>
                 </>
               )}
@@ -1860,9 +1846,9 @@ export default function ReportsPage() {
       </div>
 
       {/* Unified Tabs & Cross-Application Filter Control Panel */}
-      <div className="no-print api-glass-card overflow-hidden">
+      <div className="no-print bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         {/* Integrated Underline Tab Bar + Active Window Readout */}
-        <div className="bg-[#F5F7FB] dark:bg-[#0B1320] border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 px-4">
+        <div className="bg-[#F8FAFC] dark:bg-[#0B1320] border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 px-4">
           <div className="overflow-x-auto flex-1 min-w-0">
             <nav className="flex items-center gap-1 min-w-max" aria-label="Report sections">
               {TAB_ITEMS.map((item) => {
@@ -1873,17 +1859,15 @@ export default function ReportsPage() {
                     type="button"
                     onClick={() => setTab(item.key)}
                     className={`relative px-3 py-3 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
-                      active
-                        ? 'text-[#2563EB] dark:text-blue-400'
-                        : 'text-[#64748B] dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
-                    }`}
+ active
+ ? 'text-[#2563EB] dark:text-blue-400'
+ : 'text-[#64748B] dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white'
+ }`}
                   >
                     {item.label}
                     {active && (
-                      <motion.span
-                        layoutId="reportsTabUnderline"
-                        transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                        className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-[#2563EB] to-[#0D9488] rounded-t-full"
+                      <span
+                        className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-gradient-to-r from-[#2563EB] to-[#0D9488] rounded-t-full enterprise-fade-in"
                       />
                     )}
                   </button>
@@ -1903,7 +1887,7 @@ export default function ReportsPage() {
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold text-[#172033] dark:text-white whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-[11px] font-semibold text-[#0F172A] dark:text-white whitespace-nowrap shrink-0"
               >
                 <RotateCcw className="w-3 h-3 text-[#F59E0B]" />
                 Reset
@@ -1926,14 +1910,14 @@ export default function ReportsPage() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Receipt #, SKU, product, supplier, customer, audit..."
-                  className="w-full pl-9 pr-8 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full pl-9 pr-8 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Clear report search"
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-[#64748B] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-[#64748B] hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -1948,7 +1932,7 @@ export default function ReportsPage() {
               <select
                 value={datePreset}
                 onChange={(e) => setDatePreset(e.target.value as DatePreset)}
-                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="today">Today</option>
                 <option value="yesterday">Yesterday</option>
@@ -1967,7 +1951,7 @@ export default function ReportsPage() {
               <select
                 value={branchFilter}
                 onChange={(e) => setBranchFilter(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="all">All Authorized Branches</option>
                 {authorizedBranches.map((b) => (
@@ -1985,7 +1969,7 @@ export default function ReportsPage() {
               <select
                 value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="all">All Categories</option>
                 {categories.map((c) => (
@@ -2008,7 +1992,7 @@ export default function ReportsPage() {
                     type="date"
                     value={customStart}
                     onChange={(e) => setCustomStart(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div className="col-span-1 sm:col-span-2 lg:col-span-2">
@@ -2019,7 +2003,7 @@ export default function ReportsPage() {
                     type="date"
                     value={customEnd}
                     onChange={(e) => setCustomEnd(e.target.value)}
-                    className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </>
@@ -2032,7 +2016,7 @@ export default function ReportsPage() {
               <select
                 value={cashierFilter}
                 onChange={(e) => setCashierFilter(e.target.value)}
-                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="all">All Staff Members</option>
                 {users.map((u) => (
@@ -2050,7 +2034,7 @@ export default function ReportsPage() {
               <select
                 value={paymentMethodFilter}
                 onChange={(e) => setPaymentMethodFilter(e.target.value as 'all' | PaymentMethod)}
-                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="all">All Payment Methods</option>
                 <option value="cash">Cash</option>
@@ -2068,7 +2052,7 @@ export default function ReportsPage() {
               <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="all">All Statuses</option>
                 <option value="healthy_completed">Completed / Healthy Stock / Approved</option>
@@ -2212,13 +2196,11 @@ export default function ReportsPage() {
               branchMap={branchMap}
               arAgingReport={arAgingReport}
               apAgingReport={apAgingReport}
-              ease={CORP_EASE}
             />
           )}
 
           {tab === 'custom' && (
             <ReportsCustomBuilderTab
-              ease={CORP_EASE}
               datasetSchemas={CUSTOM_DATASET_SCHEMAS}
               customDataset={customDataset}
               onDatasetChange={handleCustomDatasetChange}

@@ -1,9 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
 import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import { formatMoney } from '../lib/money';
-
-export const CORP_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 interface AnimatedCounterProps {
   value: number;
@@ -215,7 +212,7 @@ export function RadialArcGauge({
           transform={`rotate(135 ${size / 2} ${size / 2})`}
         />
         {clamped > 0 ? (
-          <motion.circle
+          <circle
             cx={size / 2}
             cy={size / 2}
             r={radius}
@@ -223,9 +220,8 @@ export function RadialArcGauge({
             stroke={color}
             strokeWidth={strokeWidth}
             strokeLinecap="round"
-            initial={{ strokeDasharray: `0 ${circumference}` }}
-            animate={{ strokeDasharray: `${filledLength} ${circumference}` }}
-            transition={{ duration: 0.6, ease: CORP_EASE }}
+            strokeDasharray={`${filledLength} ${circumference}`}
+            className="transition-[stroke-dasharray] duration-500 ease-out"
             transform={`rotate(135 ${size / 2} ${size / 2})`}
           />
         ) : (
@@ -245,8 +241,8 @@ export function RadialArcGauge({
       <div className="absolute inset-0 flex items-center justify-center">
         <span
           className={`${size < 96 ? 'text-sm' : 'text-lg'} font-bold tabular-nums ${
-            onDark ? 'text-white' : 'text-[#172033] dark:text-white'
-          }`}
+ onDark ? 'text-white' : 'text-[#0F172A] dark:text-white'
+ }`}
         >
           {clamped}%
         </span>
@@ -310,7 +306,7 @@ export function CorporateChartTooltip({
                 />
                 <span className="truncate font-medium">{entry.name || keyStr}</span>
               </span>
-              <span className="tabular-nums font-bold text-[#172033] dark:text-white shrink-0">
+              <span className="tabular-nums font-bold text-[#0F172A] dark:text-white shrink-0">
                 {formatted}
               </span>
             </div>
@@ -330,17 +326,16 @@ interface AnimatedSegmentedControlProps<T extends string> {
   options: Array<SegmentedOption<T>>;
   value: T;
   onChange: (value: T) => void;
-  layoutId: string;
+  layoutId?: string;
 }
 
 export function AnimatedSegmentedControl<T extends string>({
   options,
   value,
   onChange,
-  layoutId,
 }: AnimatedSegmentedControlProps<T>) {
   return (
-    <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 shadow-2xs">
+    <div className="inline-flex items-center gap-0.5 p-0.5 rounded-lg bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 shadow-2xs">
       {options.map((opt) => {
         const active = value === opt.key;
         return (
@@ -349,16 +344,14 @@ export function AnimatedSegmentedControl<T extends string>({
             type="button"
             onClick={() => onChange(opt.key)}
             className={`relative px-2.5 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-              active
-                ? 'text-white'
-                : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-            }`}
+ active
+ ? 'text-white'
+ : 'text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
+ }`}
           >
             {active && (
-              <motion.span
-                layoutId={layoutId}
-                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
-                className="absolute inset-0 rounded-md bg-gradient-to-r from-[#14243A] to-[#2563EB] shadow-xs"
+              <span
+                className="absolute inset-0 rounded-md bg-gradient-to-r from-[#14243A] to-[#2563EB] shadow-xs enterprise-fade-in"
               />
             )}
             <span className="relative z-10">{opt.label}</span>
@@ -427,10 +420,10 @@ export function CorporateChartCard({
 }: ChartCardProps) {
   return (
     <div
-      className={`group api-glass-card corp-card-hover overflow-hidden flex flex-col h-full ${className}`}
+      className={`group bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden flex flex-col h-full ${className}`}
     >
       <div className={`h-[3px] w-full bg-gradient-to-r ${CHART_ACCENT_BARS[accentTone]}`} />
-      <div className="api-glass-header-strip px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
           {icon}
           <div className="min-w-0">
@@ -439,7 +432,7 @@ export function CorporateChartCard({
                 {kicker}
               </p>
             )}
-            <h3 className="text-sm font-semibold text-[#172033] dark:text-white truncate leading-snug">
+            <h3 className="text-sm font-semibold text-[#0F172A] dark:text-white truncate leading-snug">
               {title}
             </h3>
             {subtitle && (

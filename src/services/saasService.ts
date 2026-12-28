@@ -13,6 +13,7 @@ import { generateLocationCode, getDefaultLocationId } from '../lib/multiLocation
 import { DEFAULT_ROLE_PRESETS } from '../lib/permissions';
 import { DEFAULT_RECEIPT_VISIBLE_FIELDS } from '../lib/receiptConfig';
 import type {
+  BillingCycle,
   FeatureKey,
   PlanId,
   PosTerminal,
@@ -48,6 +49,7 @@ export interface TenantRegistrationInput {
   branchAddress?: string;
   branchPhone?: string;
   planId?: 'starter' | 'professional' | 'business' | 'enterprise' | 'solo' | 'growth';
+  billingCycle?: BillingCycle;
   seedStarterCategories: boolean;
 }
 
@@ -103,6 +105,7 @@ export async function registerTenantBusiness(
         body: JSON.stringify({
           ...input,
           planId: input.planId || 'professional',
+          billingCycle: input.billingCycle || 'monthly',
         }),
       });
       return { organizationId: data.organizationId, branchId: data.branchId };
@@ -254,7 +257,7 @@ export async function registerTenantBusiness(
       subscriptionId,
       tenantId: organizationId,
       planId: selectedPlan.planId as PlanId,
-      billingCycle: 'monthly',
+      billingCycle: input.billingCycle || 'monthly',
       status: 'trial',
       trialEndsAt,
       currentPeriodStart: nowIso,

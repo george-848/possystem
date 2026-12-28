@@ -1,7 +1,5 @@
 import React, { memo } from 'react';
-import { motion } from 'motion/react';
 import { TrendingUp } from 'lucide-react';
-import { CORP_EASE } from '../AnalyticsPrimitives';
 import { formatMoney } from '../../lib/money';
 
 export interface ReportsProductsTabProps {
@@ -18,19 +16,12 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
   productSalesVelocity,
 }: ReportsProductsTabProps) {
   return (
-    <motion.div
-      key="products"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.18, ease: CORP_EASE }}
-      className="space-y-3"
-    >
+    <div key="products" className="space-y-3 enterprise-fade-up">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-        <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs corp-card-hover p-4">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-4">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 Category Sales Velocity
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -56,17 +47,15 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
                         {cat.units} units
                       </span>
                     </span>
-                    <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                       {formatMoney(cat.revenueMinor, currency)} ({cat.sharePct}%)
                     </span>
                   </div>
-                  <div className="h-2 bg-[#F5F7FB] dark:bg-slate-800 rounded-full overflow-hidden">
-                    <motion.div
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: 1 }}
-                      transition={{ duration: 0.45, delay: idx * 0.04, ease: CORP_EASE }}
-                      className="h-full rounded-full"
+                  <div className="h-2 bg-[#F8FAFC] dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div
+                      className="h-full rounded-full enterprise-bar-grow"
                       style={{
+                        animationDelay: `${idx * 40}ms`,
                         transformOrigin: 'left',
                         width: `${Math.max(4, cat.sharePct)}%`,
                         backgroundColor: cat.hex,
@@ -79,10 +68,10 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
           )}
         </div>
 
-        <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs corp-card-hover p-4">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-4">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 Slow-Moving / Zero-Sale Stocked SKUs ({slowMovingInventory.length})
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -99,7 +88,7 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
               slowMovingInventory.map((item) => (
                 <div key={item.inventoryId} className="py-2.5 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="font-semibold text-[#172033] dark:text-slate-100 truncate">
+                    <p className="font-semibold text-[#0F172A] dark:text-slate-100 truncate">
                       {item.name}
                     </p>
                     <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono truncate">
@@ -107,7 +96,7 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
                     </p>
                   </div>
                   <div className="text-right tabular-nums shrink-0">
-                    <p className="font-semibold text-[#172033] dark:text-slate-100">
+                    <p className="font-semibold text-[#0F172A] dark:text-slate-100">
                       {formatMoney(item.tiedCapitalMinor, currency)}
                     </p>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">cost tied</p>
@@ -120,8 +109,8 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
       </div>
 
       <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-        <div className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-2.5 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+        <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-2.5 flex items-center justify-between">
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
             Top-Selling Products ({productSalesVelocity.length} SKUs sold)
           </h3>
           <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
@@ -130,7 +119,7 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
         </div>
         <div className="overflow-x-auto max-h-[420px]">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="sticky top-0 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 font-semibold text-slate-700 dark:text-slate-200 z-10">
+            <thead className="sticky top-0 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 font-semibold text-slate-700 dark:text-slate-200 z-10">
               <tr>
                 <th className="py-2.5 px-4">Product</th>
                 <th className="py-2.5 px-4">Category</th>
@@ -149,10 +138,10 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
                 return (
                   <tr
                     key={p.productId}
-                    className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors"
+                    className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/50 transition-colors"
                   >
                     <td className="py-2.5 px-4">
-                      <p className="font-semibold text-[#172033] dark:text-slate-100">{p.name}</p>
+                      <p className="font-semibold text-[#0F172A] dark:text-slate-100">{p.name}</p>
                       <p className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
                         {p.sku}
                       </p>
@@ -160,7 +149,7 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
                     <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
                       {p.categoryName}
                     </td>
-                    <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                    <td className="py-2.5 px-4 text-right tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                       {p.unitsSold}
                     </td>
                     <td className="py-2.5 px-4 text-right tabular-nums text-slate-800 dark:text-slate-200">
@@ -186,6 +175,6 @@ export const ReportsProductsTab = memo(function ReportsProductsTab({
           </table>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 });

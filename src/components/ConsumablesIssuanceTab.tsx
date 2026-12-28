@@ -336,7 +336,7 @@ export function ConsumablesIssuanceTab({
 
   return (
     <div className="space-y-4">
-      <div className="api-glass-card grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100 dark:divide-slate-800">
         <div className="p-4">
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
             Non-Sellable &amp; Supplies SKUs
@@ -385,10 +385,10 @@ export function ConsumablesIssuanceTab({
 
       {/* Non-Sellable Stock Snapshot Strip */}
       {nonSellableProducts.length > 0 && (
-        <div className="api-glass-card overflow-hidden">
-          <div className="api-glass-header-strip px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+          <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-xs font-bold text-[#172033] dark:text-white">
+              <h3 className="text-xs font-bold text-[#0F172A] dark:text-white">
                 Non-Sellable Stock Balances ({branchName})
               </h3>
               <p className="text-[11px] text-slate-600 dark:text-slate-400">
@@ -418,7 +418,7 @@ export function ConsumablesIssuanceTab({
                   className="p-3 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#172033] dark:text-white truncate">
+                    <p className="text-xs font-semibold text-[#0F172A] dark:text-white truncate">
                       {p.name}
                     </p>
                     <p className="text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
@@ -453,11 +453,11 @@ export function ConsumablesIssuanceTab({
       )}
 
       {/* Issuance Ledger */}
-      <div className="api-glass-card overflow-hidden">
-        <div className="api-glass-header-strip px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+        <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <PackageCheck className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
-            <h3 className="text-xs font-bold text-[#172033] dark:text-white">
+            <h3 className="text-xs font-bold text-[#0F172A] dark:text-white">
               Internal Issuance &amp; Consumption Ledger ({branchConsumptions.length})
             </h3>
           </div>
@@ -494,7 +494,7 @@ export function ConsumablesIssuanceTab({
                 return (
                   <tr key={c.consumptionId} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                     <td className="px-4 py-2.5">
-                      <p className="font-mono font-semibold text-[#172033] dark:text-white">
+                      <p className="font-mono font-semibold text-[#0F172A] dark:text-white">
                         {c.referenceNumber}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -502,7 +502,7 @@ export function ConsumablesIssuanceTab({
                       </p>
                     </td>
                     <td className="px-4 py-2.5">
-                      <p className="font-semibold text-[#172033] dark:text-slate-100">
+                      <p className="font-semibold text-[#0F172A] dark:text-slate-100">
                         {c.productName}
                       </p>
                       {c.sku && (
@@ -530,7 +530,7 @@ export function ConsumablesIssuanceTab({
                     </td>
                     <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300 max-w-xs">
                       {(c.locationName || c.department || c.destination) && (
-                        <p className="font-semibold text-[#172033] dark:text-slate-100">
+                        <p className="font-semibold text-[#0F172A] dark:text-slate-100">
                           {c.locationName ? `${c.locationName} · ` : ''}
                           {[c.department, c.destination].filter(Boolean).join(' → ')}
                         </p>
@@ -594,20 +594,20 @@ export function ConsumablesIssuanceTab({
       {/* Issuance Modal */}
       {showModal && (
         <div
-          className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 p-4"
           onClick={() => !submitting && setShowModal(false)}
         >
           <form
             onSubmit={(e) => void handleSubmit(e)}
             onClick={(e) => e.stopPropagation()}
-            className="api-glass-card rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto"
+            className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto my-auto"
           >
             <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
               <div className="flex items-center gap-2.5">
-                <span className="api-medallion w-8 h-8 text-[#0D9488] dark:text-teal-400">
+                <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 text-[#0D9488] dark:text-teal-400">
                   <PackageCheck className="w-4 h-4" />
                 </span>
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                   Record Internal Issuance / Consumption
                 </h3>
               </div>
@@ -615,7 +615,7 @@ export function ConsumablesIssuanceTab({
                 type="button"
                 disabled={submitting}
                 onClick={() => setShowModal(false)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-[#172033] dark:hover:text-white"
+                className="p-1.5 rounded-xl text-slate-400 hover:text-[#0F172A] dark:hover:text-white"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -788,7 +788,7 @@ export function ConsumablesIssuanceTab({
                 type="button"
                 disabled={submitting}
                 onClick={() => setShowModal(false)}
-                className="api-pill-btn px-4 py-2 text-xs font-semibold"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold"
               >
                 Cancel
               </button>

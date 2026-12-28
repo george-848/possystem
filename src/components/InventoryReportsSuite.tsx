@@ -1790,11 +1790,11 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
   const activeMeta = INVENTORY_REPORT_LIST.find((r) => r.id === activeReport)!;
 
   return (
-    <div className="api-glass-card overflow-hidden">
+    <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
       {/* Header + Controls */}
-      <div className="api-glass-header-strip px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 sm:px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-sm font-bold text-[#172033] dark:text-white flex items-center gap-2">
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white flex items-center gap-2">
             <activeMeta.icon className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
             Inventory &amp; Catalog Intelligence Suite ({INVENTORY_REPORT_LIST.length} Reports)
           </h3>
@@ -1809,7 +1809,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
               value={locationFilter}
               onChange={(e) => setLocationFilter(e.target.value)}
               aria-label="Filter by inventory location"
-              className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             >
               <option value="all">All Locations</option>
               {accessibleLocations.map((loc) => (
@@ -1824,7 +1824,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
             value={classificationFilter}
             onChange={(e) => setClassificationFilter(e.target.value as 'all' | ItemClassification)}
             aria-label="Filter by item classification"
-            className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+            className="px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
           >
             <option value="all">All Classifications</option>
             <option value="sellable">Sellable Products</option>
@@ -1861,7 +1861,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
                   },
                 });
               }}
-              className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-100 disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-100 disabled:opacity-50"
             >
               <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
               Print
@@ -1873,7 +1873,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
               <button
                 type="button"
                 onClick={handleExportReportCsv}
-                className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-100"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-100"
               >
                 <Download className="w-3.5 h-3.5 text-[#0D9488]" />
                 CSV
@@ -1893,7 +1893,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
       </div>
 
       {/* 14-Report Selector Grid */}
-      <div className="p-3 sm:px-5 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]">
+      <div className="p-3 sm:px-5 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320]">
         <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
           {INVENTORY_REPORT_LIST.map((rep) => {
             const selected = rep.id === activeReport;
@@ -1925,14 +1925,14 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
               <span className="text-slate-500 dark:text-slate-400 mr-1.5">{item.label}:</span>
               <span
                 className={`font-bold tabular-nums ${
-                  item.tone === 'good'
-                    ? 'text-emerald-700 dark:text-emerald-400'
-                    : item.tone === 'warn'
-                      ? 'text-amber-700 dark:text-amber-400'
-                      : item.tone === 'bad'
-                        ? 'text-rose-700 dark:text-rose-400'
-                        : 'text-[#172033] dark:text-white'
-                }`}
+ item.tone === 'good'
+ ? 'text-emerald-700 dark:text-emerald-400'
+ : item.tone === 'warn'
+ ? 'text-amber-700 dark:text-amber-400'
+ : item.tone === 'bad'
+ ? 'text-rose-700 dark:text-rose-400'
+ : 'text-[#0F172A] dark:text-white'
+ }`}
               >
                 {item.value}
               </span>
@@ -1947,7 +1947,7 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
       {/* Report Table */}
       <div className="overflow-x-auto max-h-[420px]">
         <table className="w-full text-left border-collapse text-xs">
-          <thead className="sticky top-0 bg-[#F5F7FB] dark:bg-[#0B1320] border-b border-[#E2E8F0] dark:border-slate-800 font-semibold text-slate-700 dark:text-slate-200 z-10">
+          <thead className="sticky top-0 bg-[#F8FAFC] dark:bg-[#0B1320] border-b border-[#E2E8F0] dark:border-slate-800 font-semibold text-slate-700 dark:text-slate-200 z-10">
             <tr>
               {reportDataset.headers.map((header, idx) => (
                 <th
@@ -1965,16 +1965,16 @@ export function InventoryReportsSuite(props: InventoryReportsSuiteProps) {
             {reportDataset.rows.slice(0, 150).map((row, rIdx) => (
               <tr
                 key={rIdx}
-                className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors"
+                className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/50 transition-colors"
               >
                 {row.map((cell, cIdx) => (
                   <td
                     key={cIdx}
                     className={`py-2 px-3 whitespace-nowrap ${
-                      reportDataset.numericCols.has(cIdx)
-                        ? 'text-right tabular-nums font-semibold text-[#172033] dark:text-slate-100'
-                        : 'text-slate-800 dark:text-slate-200'
-                    }`}
+ reportDataset.numericCols.has(cIdx)
+ ? 'text-right tabular-nums font-semibold text-[#0F172A] dark:text-slate-100'
+ : 'text-slate-800 dark:text-slate-200'
+ }`}
                   >
                     {cell}
                   </td>

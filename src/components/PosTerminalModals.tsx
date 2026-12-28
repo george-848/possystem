@@ -19,63 +19,20 @@ import { formatDateTime, formatMoney } from '../lib/money';
 import { verifySupervisorPin } from '../lib/pinHash';
 import type { CashSession, Sale } from '../types/pos';
 
-export interface HeldOrderLine {
-  productId: string;
-  sku: string;
-  productName: string;
-  unitCode?: string;
-  unitName?: string;
-  conversionFactor?: number;
-  quantity: number;
-  unitPriceMinor: number;
-  discountMinor: number;
-}
-
-export interface HeldOrderRecord {
-  holdId: string;
-  referenceLabel: string;
-  orderNote?: string;
-  customerId: string;
-  customerName?: string;
-  orderDiscountInput: string;
-  cashierName: string;
-  createdAt: string;
-  items: HeldOrderLine[];
-  itemCount: number;
-  totalMinor: number;
-}
-
-export function getHeldOrdersStorageKey(organizationId: string, branchId: string): string {
-  return `lb_held_orders_${organizationId}_${branchId}`;
-}
-
-export function loadHeldOrders(organizationId: string, branchId: string): HeldOrderRecord[] {
-  if (!organizationId || !branchId) return [];
-  try {
-    const raw = window.localStorage.getItem(getHeldOrdersStorageKey(organizationId, branchId));
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as HeldOrderRecord[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-export function saveHeldOrders(
-  organizationId: string,
-  branchId: string,
-  orders: HeldOrderRecord[]
-): void {
-  if (!organizationId || !branchId) return;
-  try {
-    window.localStorage.setItem(
-      getHeldOrdersStorageKey(organizationId, branchId),
-      JSON.stringify(orders)
-    );
-  } catch {
-    // Ignore storage quota errors gracefully
-  }
-}
+import {
+  type HeldOrderLine,
+  type HeldOrderRecord,
+  getHeldOrdersStorageKey,
+  loadHeldOrders,
+  saveHeldOrders,
+} from '../lib/heldOrders';
+export {
+  type HeldOrderLine,
+  type HeldOrderRecord,
+  getHeldOrdersStorageKey,
+  loadHeldOrders,
+  saveHeldOrders,
+};
 
 export function HoldOrderModal({
   open,
@@ -117,28 +74,28 @@ export function HoldOrderModal({
     <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/70 p-4">
       <form
         onSubmit={handleSubmit}
-        className="api-glass-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
+        className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
       >
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
-            <span className="api-medallion w-7 h-7 text-amber-700 dark:text-amber-400">
+            <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-7 h-7 text-amber-700 dark:text-amber-400">
               <PauseCircle className="w-3.5 h-3.5" />
             </span>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Hold / Park Current Order
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800"
             aria-label="Close hold modal"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-3 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 flex items-center justify-between text-xs">
+        <div className="p-3 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700/80 flex items-center justify-between text-xs">
           <span className="text-slate-700 dark:text-slate-300 font-medium">
             {itemCount} {itemCount === 1 ? 'item' : 'items'} in cart
           </span>
@@ -159,7 +116,7 @@ export function HoldOrderModal({
               onChange={(e) => setLabel(e.target.value)}
               placeholder="e.g. Counter 2, Blue Bag, Ama stepping out"
               maxLength={60}
-              className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
             />
           </div>
           <div>
@@ -172,7 +129,7 @@ export function HoldOrderModal({
               onChange={(e) => setNote(e.target.value)}
               placeholder="Gift wrap, waiting for transfer, etc."
               maxLength={120}
-              className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3.5 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
             />
           </div>
         </div>
@@ -181,7 +138,7 @@ export function HoldOrderModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
           >
             Cancel
           </button>
@@ -235,13 +192,13 @@ export function HeldOrdersModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/70 p-4">
-      <div className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[90vh] my-auto flex flex-col shadow-2xl overflow-hidden">
-        <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between gap-3">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] my-auto flex flex-col shadow-2xl overflow-hidden">
+        <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-5 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="api-medallion w-7 h-7 text-amber-600 dark:text-amber-400">
+            <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-7 h-7 text-amber-600 dark:text-amber-400">
               <PauseCircle className="w-3.5 h-3.5" />
             </span>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Held / Parked Orders ({heldOrders.length})
             </h3>
           </div>
@@ -258,7 +215,7 @@ export function HeldOrdersModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+              className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800"
               aria-label="Close held orders"
             >
               <X className="w-4 h-4" />
@@ -275,7 +232,7 @@ export function HeldOrdersModal({
                 value={queryText}
                 onChange={(e) => setQueryText(e.target.value)}
                 placeholder="Search held orders by label, customer, or item..."
-                className="w-full pl-9 pr-3.5 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                className="w-full pl-9 pr-3.5 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
               />
             </div>
           </div>
@@ -285,12 +242,12 @@ export function HeldOrdersModal({
           {filtered.map((order) => (
             <div
               key={order.holdId}
-              className="border border-[#E2E8F0] dark:border-slate-700/80 bg-[#F5F7FB] dark:bg-[#0B1320] rounded-2xl p-4 space-y-3 hover:border-[#2563EB]/60 transition-colors"
+              className="border border-[#E2E8F0] dark:border-slate-700/80 bg-[#F8FAFC] dark:bg-[#0B1320] rounded-2xl p-4 space-y-3 hover:border-[#2563EB]/60 transition-colors"
             >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm font-bold text-[#172033] dark:text-slate-100">
+                    <span className="text-sm font-bold text-[#0F172A] dark:text-slate-100">
                       {order.referenceLabel}
                     </span>
                     <span className="text-[11px] font-mono text-amber-800 dark:text-amber-400 font-semibold">
@@ -328,7 +285,7 @@ export function HeldOrdersModal({
                 {order.items.slice(0, 4).map((item, idx) => (
                   <div key={`${item.productId}_${item.unitCode || idx}`} className="flex items-center justify-between gap-2">
                     <span className="truncate">
-                      <span className="font-mono font-semibold text-[#172033] dark:text-slate-100">
+                      <span className="font-mono font-semibold text-[#0F172A] dark:text-slate-100">
                         {item.quantity} {item.unitCode || ''} ×
                       </span>{' '}
                       {item.productName}
@@ -359,7 +316,7 @@ export function HeldOrdersModal({
                     <button
                       type="button"
                       onClick={() => onResume(order, 'merge')}
-                      className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
                     >
                       <Layers className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                       Merge Into Cart
@@ -423,20 +380,20 @@ export function RecentReceiptsModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/70 p-4">
-      <div className="api-glass-card rounded-2xl max-w-2xl w-full max-h-[90vh] my-auto flex flex-col shadow-2xl overflow-hidden">
-        <div className="api-glass-header-strip px-5 py-3.5 flex items-center justify-between gap-3">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-2xl w-full max-h-[90vh] my-auto flex flex-col shadow-2xl overflow-hidden">
+        <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-5 py-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="api-medallion w-7 h-7 text-[#2563EB] dark:text-blue-400">
+            <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-7 h-7 text-[#2563EB] dark:text-blue-400">
               <Receipt className="w-3.5 h-3.5" />
             </span>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Recent Branch Receipts ({sales.length})
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800"
             aria-label="Close recent receipts"
           >
             <X className="w-4 h-4" />
@@ -451,7 +408,7 @@ export function RecentReceiptsModal({
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Search receipt #, customer, or cashier..."
-              className="w-full pl-9 pr-3.5 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+              className="w-full pl-9 pr-3.5 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
             />
           </div>
         </div>
@@ -460,11 +417,11 @@ export function RecentReceiptsModal({
           {filteredSales.map((s) => (
             <div
               key={s.saleId}
-              className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50 transition-colors"
+              className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50 transition-colors"
             >
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-[#172033] dark:text-white">
+                  <span className="font-mono text-xs font-bold text-[#0F172A] dark:text-white">
                     {s.transactionNumber}
                   </span>
                   <span
@@ -486,14 +443,14 @@ export function RecentReceiptsModal({
                 </p>
               </div>
               <div className="flex items-center gap-3 shrink-0">
-                <span className="text-sm font-bold tabular-nums text-[#172033] dark:text-white">
+                <span className="text-sm font-bold tabular-nums text-[#0F172A] dark:text-white">
                   {formatMoney(s.totalMinor, currencySymbol)}
                 </span>
                 <button
                   type="button"
                   disabled={loadingSaleId === s.saleId}
                   onClick={() => onSelectSale(s)}
-                  className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap disabled:opacity-50"
                 >
                   <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                   {loadingSaleId === s.saleId ? 'Loading...' : 'Reprint'}
@@ -532,20 +489,20 @@ export function ShiftDrawerModal({
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/70 p-4">
-      <div className="api-glass-card rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto">
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
-            <span className="api-medallion w-7 h-7 text-amber-700 dark:text-amber-400">
+            <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-7 h-7 text-amber-700 dark:text-amber-400">
               <Wallet className="w-3.5 h-3.5" />
             </span>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Shift Cash Drawer
             </h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800"
             aria-label="Close shift drawer modal"
           >
             <X className="w-4 h-4" />
@@ -577,16 +534,16 @@ export function ShiftDrawerModal({
               </div>
             )}
 
-            <div className="border border-[#E2E8F0] dark:border-slate-700/80 bg-[#F5F7FB] dark:bg-[#0B1320] rounded-xl divide-y divide-[#E2E8F0] dark:divide-slate-800">
+            <div className="border border-[#E2E8F0] dark:border-slate-700/80 bg-[#F8FAFC] dark:bg-[#0B1320] rounded-xl divide-y divide-[#E2E8F0] dark:divide-slate-800">
               <div className="px-3.5 py-2.5 flex justify-between">
                 <span className="text-slate-600 dark:text-slate-300 font-medium">Opened At</span>
-                <span className="text-[#172033] dark:text-white font-semibold">
+                <span className="text-[#0F172A] dark:text-white font-semibold">
                   {formatDateTime(session.openedAt)}
                 </span>
               </div>
               <div className="px-3.5 py-2.5 flex justify-between">
                 <span className="text-slate-600 dark:text-slate-300 font-medium">Opening Float</span>
-                <span className="tabular-nums text-[#172033] dark:text-white font-semibold">
+                <span className="tabular-nums text-[#0F172A] dark:text-white font-semibold">
                   {formatMoney(session.openingBalanceMinor, currencySymbol)}
                 </span>
               </div>
@@ -633,7 +590,7 @@ export function ShiftDrawerModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
           >
             Close
           </button>
@@ -712,19 +669,19 @@ export function SupervisorPinModal({
     <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/70 p-4">
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="api-glass-card rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
+        className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-sm w-full p-5 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
       >
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
-            <span className="api-medallion w-7 h-7 text-amber-600 dark:text-amber-400">
+            <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-7 h-7 text-amber-600 dark:text-amber-400">
               <ShieldCheck className="w-3.5 h-3.5" />
             </span>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">{title}</h3>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">{title}</h3>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800"
+            className="p-1.5 rounded-xl text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800"
             aria-label="Close PIN modal"
           >
             <X className="w-4 h-4" />
@@ -754,7 +711,7 @@ export function SupervisorPinModal({
               onChange={(e) => setPin(e.target.value)}
               placeholder="••••"
               maxLength={20}
-              className="w-full pl-9 pr-3.5 py-2 text-sm font-mono tracking-widest bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+              className="w-full pl-9 pr-3.5 py-2 text-sm font-mono tracking-widest bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
             />
           </div>
         </div>
@@ -769,7 +726,7 @@ export function SupervisorPinModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 whitespace-nowrap"
           >
             Cancel
           </button>

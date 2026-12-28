@@ -25,7 +25,7 @@ export function PWAInstallButton() {
       onClick={handleInstall}
       disabled={installing}
       title="Install offline-ready desktop or mobile POS app"
-      className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-300 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
+      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-300 cursor-pointer disabled:opacity-60 whitespace-nowrap shrink-0"
     >
       <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
       <span>{installing ? 'Installing...' : 'Install App'}</span>

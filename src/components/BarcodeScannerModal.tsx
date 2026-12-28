@@ -369,16 +369,16 @@ export function BarcodeScannerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#14243A]/65 backdrop-blur-xs p-4">
-      <div className="api-glass-card rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#14243A]/65 p-4">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-lg w-full overflow-hidden shadow-2xl">
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between api-glass-header-strip">
+        <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between bg-[#F8FAFC] dark:bg-slate-900/60">
           <div className="flex items-center gap-2.5">
-            <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+            <span className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
               <Camera className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 {title || (mode === 'capture' ? 'Scan Product Barcode' : 'Camera Barcode Scanner')}
               </h3>
               <p className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
@@ -395,10 +395,10 @@ export function BarcodeScannerModal({
                 type="button"
                 onClick={() => void handleToggleTorch()}
                 className={`p-2 rounded-xl border transition-colors ${
-                  torchEnabled
-                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
-                    : 'api-pill-btn'
-                }`}
+ torchEnabled
+ ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 dark:border-amber-700 text-amber-700 dark:text-amber-300'
+ : 'inline-flex items-center justify-center gap-1.5 border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0'
+ }`}
                 title={torchEnabled ? 'Turn off flashlight' : 'Turn on flashlight'}
                 aria-label="Toggle camera flashlight"
               >
@@ -409,7 +409,7 @@ export function BarcodeScannerModal({
               <button
                 type="button"
                 onClick={onToggleSound}
-                className="api-pill-btn p-2"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-2"
                 title={soundEnabled ? 'Mute scanner beep' : 'Enable scanner beep'}
                 aria-label={soundEnabled ? 'Mute scanner beep' : 'Enable scanner beep'}
               >
@@ -423,7 +423,7 @@ export function BarcodeScannerModal({
             <button
               type="button"
               onClick={() => onCloseRef.current()}
-              className="api-pill-btn p-2"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-2"
               aria-label="Close scanner"
             >
               <X className="w-4 h-4" />
@@ -517,7 +517,7 @@ export function BarcodeScannerModal({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="api-pill-btn px-2.5 py-1.5 text-xs"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1.5 text-xs"
                 title="Decode a barcode from an image file"
               >
                 <ImageUp className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
@@ -529,7 +529,7 @@ export function BarcodeScannerModal({
                   value={requestedDeviceId || activeDeviceId}
                   onChange={(e) => setRequestedDeviceId(e.target.value)}
                   aria-label="Select camera device"
-                  className="px-2.5 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-xs text-[#172033] dark:text-slate-200 max-w-[180px] focus:outline-none focus:border-[#2563EB]"
+                  className="px-2.5 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-xs text-[#0F172A] dark:text-slate-200 max-w-[180px] focus:outline-none focus:border-[#2563EB]"
                 >
                   {devices.map((d, idx) => (
                     <option key={d.deviceId} value={d.deviceId}>
@@ -582,7 +582,7 @@ export function BarcodeScannerModal({
                     ? 'Or type / paste barcode number...'
                     : 'Type EAN, SKU, or 3*code...'
                 }
-                className="w-full pl-9 pr-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
+                className="w-full pl-9 pr-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB]"
               />
             </div>
             <button
@@ -594,7 +594,7 @@ export function BarcodeScannerModal({
             <button
               type="button"
               onClick={() => onCloseRef.current()}
-              className="api-pill-btn px-3.5 py-2 text-xs"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3.5 py-2 text-xs"
             >
               Done
             </button>

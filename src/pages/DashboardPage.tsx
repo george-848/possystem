@@ -1,24 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AnimatePresence, motion } from 'motion/react';
 import {
   Activity,
   AlertTriangle,
   ArrowRight,
   BarChart2,
-  Building2,
-  CheckCircle2,
-  Clock,
   CreditCard,
   Eye,
   LayoutDashboard,
   Package,
-  PlusCircle,
   ReceiptText,
   ShoppingBag,
   ShoppingCart,
   TrendingUp,
-  UserCheck,
   Users,
   Wallet,
 } from 'lucide-react';
@@ -38,7 +32,6 @@ import {
 } from 'recharts';
 import {
   AnimatedCounter,
-  CORP_EASE,
   CorporateChartCard,
   CorporateChartTooltip,
   SwingIndicator,
@@ -77,8 +70,6 @@ import { sanitizeImageSrc } from '../lib/url';
 
 type PerfGranularity = 'daily' | 'weekly' | 'monthly' | 'yearly';
 type PerfMetricView = 'rev_tx' | 'profit_exp' | 'margin';
-
-const CHART_PALETTE = ['#2563EB', '#0D9488', '#3B82F6', '#16A34A', '#F59E0B', '#0EA5E9'];
 
 const PAYMENT_STYLES: Record<
   string,
@@ -1017,7 +1008,6 @@ export function DashboardPage() {
 
   const {
     isOnline,
-    queuedSales,
     offlineTerminalCount,
     localQueuedCount,
     queuedCount: queuedOfflineCount,
@@ -1044,14 +1034,6 @@ export function DashboardPage() {
       setSyncingOfflineQueue(false);
     }
   };
-
-  const scopedCashSessions = useMemo(
-    () =>
-      isSuperAdmin
-        ? cashSessions
-        : cashSessions.filter((c) => c.branchId === activeBranchId),
-    [cashSessions, isSuperAdmin, activeBranchId]
-  );
 
   // =========================================================================
   // CASHIER WORKSPACE DASHBOARD
@@ -1083,7 +1065,7 @@ export function DashboardPage() {
                 />
                 <Link
                   to="/cash-register"
-                  className="api-pill-btn px-3.5 py-2 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:border-[#2563EB]/60 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold text-[#334155] dark:text-slate-200 transition-colors"
                 >
                   <Wallet className="w-4 h-4 text-[#F59E0B]" />
                   Cash Register
@@ -1205,7 +1187,7 @@ export function DashboardPage() {
               subtitle={`Personal daily POS volume (${sym})`}
               icon={
                 <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
-                  <BarChart2 className="w-4 h-4 enterprise-swing" />
+                  <BarChart2 className="w-4 h-4" />
                 </span>
               }
             >
@@ -1247,7 +1229,7 @@ export function DashboardPage() {
               subtitle="Sales by payment type"
               icon={
                 <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#16A34A] to-[#15803D] text-white shadow-sm shadow-emerald-600/25 flex items-center justify-center shrink-0">
-                  <CreditCard className="w-4 h-4 enterprise-swing" />
+                  <CreditCard className="w-4 h-4" />
                 </span>
               }
             >
@@ -1280,7 +1262,7 @@ export function DashboardPage() {
                     </PieChart>
                   </ResponsiveContainer>
                   <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                    <span className="text-base font-bold tabular-nums text-[#172033] dark:text-white">
+                    <span className="text-base font-bold tabular-nums text-[#0F172A] dark:text-white">
                       {myTodaySales.length}
                     </span>
                     <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-slate-400">
@@ -1297,11 +1279,11 @@ export function DashboardPage() {
                     myPaymentMix.map((pm) => (
                       <div key={pm.method} className="space-y-1">
                         <div className="flex items-center justify-between text-xs">
-                          <span className="inline-flex items-center gap-2 font-semibold text-[#172033] dark:text-slate-200">
+                          <span className="inline-flex items-center gap-2 font-semibold text-[#0F172A] dark:text-slate-200">
                             <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: pm.hex }} />
                             {pm.label}
                           </span>
-                          <span className="font-bold text-[#172033] dark:text-white tabular-nums">
+                          <span className="font-bold text-[#0F172A] dark:text-white tabular-nums">
                             {formatMoney(pm.totalMinor, sym)} ({pm.pct}%)
                           </span>
                         </div>
@@ -1319,20 +1301,19 @@ export function DashboardPage() {
             </CorporateChartCard>
           </div>
 
-          <div className="api-glass-card corp-card-hover overflow-hidden">
-            <div className="h-[3px] w-full bg-gradient-to-r from-[#4F46E5] via-[#2563EB] to-[#3B82F6]" />
-            <div className="api-glass-header-strip px-4 py-3 flex items-center justify-between">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+            <div className="px-4 py-3 bg-[#F8FAFC] dark:bg-slate-900/70 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-2.5">
                 <span className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#4F46E5] to-[#4338CA] text-white shadow-sm shadow-indigo-600/20 flex items-center justify-center shrink-0">
-                  <ReceiptText className="w-4 h-4 enterprise-swing" />
+                  <ReceiptText className="w-4 h-4" />
                 </span>
-                <h3 className="text-[15px] font-bold text-[#172033] dark:text-white">
+                <h3 className="text-[14.5px] font-bold text-[#0F172A] dark:text-white">
                   My Recent Transactions
                 </h3>
               </div>
               <Link
                 to="/sales"
-                className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#2563EB] dark:text-blue-400"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] text-xs font-semibold text-[#2563EB] dark:text-blue-400 transition-colors"
               >
                 <Eye className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                 View All Sales
@@ -1341,7 +1322,7 @@ export function DashboardPage() {
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="text-xs border-b border-[#E2E8F0] dark:border-slate-800">
+                <thead className="bg-[#F8FAFC]/60 dark:bg-slate-900/40 text-[11px] uppercase tracking-wider text-[#64748B] dark:text-slate-400 border-b border-[#E2E8F0] dark:border-slate-800">
                   <tr>
                     <th className="text-left px-4 py-2.5 font-semibold">Transaction ID</th>
                     <th className="text-left px-4 py-2.5 font-semibold">Payment</th>
@@ -1361,7 +1342,7 @@ export function DashboardPage() {
                         onClick={() => setSelectedSaleId(s.saleId)}
                         className="cursor-pointer transition-colors"
                       >
-                        <td className="px-4 py-2.5 font-mono text-xs font-bold text-[#172033] dark:text-white">
+                        <td className="px-4 py-2.5 font-mono text-xs font-bold text-[#0F172A] dark:text-white">
                           {s.transactionNumber}
                         </td>
                         <td className="px-4 py-2.5 text-xs capitalize text-[#475569] dark:text-slate-300">
@@ -1372,7 +1353,7 @@ export function DashboardPage() {
                             {s.saleStatus.replace('_', ' ')}
                           </StatusBadge>
                         </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums text-xs font-bold text-[#172033] dark:text-white">
+                        <td className="px-4 py-2.5 text-right tabular-nums text-xs font-bold text-[#0F172A] dark:text-white">
                           {formatMoney(s.totalMinor, sym)}
                         </td>
                         <td className="px-4 py-2.5 text-right text-xs text-[#64748B] dark:text-slate-400 font-mono">
@@ -1468,7 +1449,7 @@ export function DashboardPage() {
           icon={<LayoutDashboard className="w-5 h-5" />}
           actions={
             <>
-              <div className="hidden sm:inline-flex items-center gap-0.5 p-1 rounded-lg bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
+              <div className="hidden sm:inline-flex items-center gap-0.5 p-1 rounded-lg bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-800">
                 {quickPresets.map((p) => {
                   const active = datePreset === p.key;
                   return (
@@ -1479,7 +1460,7 @@ export function DashboardPage() {
                       className={`px-2.5 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
                         active
                           ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-xs'
-                          : 'text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
+                          : 'text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
                       }`}
                     >
                       {p.label}
@@ -1493,7 +1474,7 @@ export function DashboardPage() {
                   aria-label="Selected Branch"
                   value={activeBranchId}
                   onChange={(e) => void setActiveBranchId(e.target.value)}
-                  className="px-3 py-1.5 text-xs font-semibold bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white max-w-[180px] truncate focus:outline-none focus:border-[#2563EB]"
+                  className="px-3 py-1.5 text-xs font-semibold bg-white dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-white max-w-[180px] truncate focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
                 >
                   {authorizedBranches.map((b) => (
                     <option key={b.branchId} value={b.branchId}>
@@ -1507,7 +1488,7 @@ export function DashboardPage() {
                 aria-label="Date Filter"
                 value={datePreset}
                 onChange={(e) => setDatePreset(e.target.value as DatePreset)}
-                className="px-3 py-1.5 text-xs font-semibold bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                className="px-3 py-1.5 text-xs font-semibold bg-white dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
               >
                 <option value="today">Today</option>
                 <option value="yesterday">Yesterday</option>
@@ -1524,14 +1505,14 @@ export function DashboardPage() {
                     type="date"
                     value={customStart}
                     onChange={(e) => setCustomStart(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                    className="px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
                   />
                   <span className="text-xs text-[#64748B]">to</span>
                   <input
                     type="date"
                     value={customEnd}
                     onChange={(e) => setCustomEnd(e.target.value)}
-                    className="px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                    className="px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
                   />
                 </div>
               )}
@@ -1551,7 +1532,7 @@ export function DashboardPage() {
                   to="/pos"
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/25 transition-all whitespace-nowrap"
                 >
-                  <ShoppingCart className="w-4 h-4 enterprise-swing" />
+                  <ShoppingCart className="w-4 h-4" />
                   Open POS
                 </Link>
               )}

@@ -24,12 +24,12 @@ export function ConfirmDialog({
   if (!open) return null;
 
   return (
-    <div className="no-print fixed inset-0 z-[70] flex items-center justify-center bg-[#14243A]/55 backdrop-blur-[3px] p-4 overflow-y-auto">
-      <div className="api-glass-card enterprise-modal-in max-w-md w-full p-6 shadow-2xl my-auto">
+    <div className="no-print fixed inset-0 z-[70] flex items-center justify-center bg-[#14243A]/55] p-4 overflow-y-auto">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl enterprise-modal-in max-w-md w-full p-6 shadow-2xl my-auto">
         <div className="flex items-start justify-between gap-4 mb-3">
           <div className="flex items-center gap-2.5">
-            {destructive && <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 enterprise-swing" />}
-            <h3 className="text-base font-bold text-[#172033] dark:text-white">{title}</h3>
+            {destructive && <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0" />}
+            <h3 className="text-base font-bold text-[#0F172A] dark:text-white">{title}</h3>
           </div>
           <button
             type="button"
@@ -46,7 +46,7 @@ export function ConfirmDialog({
             type="button"
             disabled={loading}
             onClick={onCancel}
-            className="api-pill-btn px-4 py-2 text-sm font-medium text-[#172033] dark:text-white whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-sm font-medium text-[#0F172A] dark:text-white whitespace-nowrap shrink-0"
           >
             Cancel
           </button>

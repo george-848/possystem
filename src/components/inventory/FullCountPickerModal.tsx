@@ -71,20 +71,20 @@ export function FullCountPickerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center bg-[#14243A]/60 p-4"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="api-glass-card rounded-2xl max-w-3xl w-full max-h-[88vh] my-auto flex flex-col shadow-2xl overflow-hidden"
+        className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-3xl w-full max-h-[88vh] my-auto flex flex-col shadow-2xl overflow-hidden"
       >
-        <div className="api-glass-header-strip flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800">
+        <div className="bg-[#F8FAFC] dark:bg-slate-900/60 flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800">
           <div className="flex items-center gap-2.5">
-            <span className="api-medallion w-8 h-8 text-[#2563EB] dark:text-blue-400">
+            <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 text-[#2563EB] dark:text-blue-400">
               <ClipboardCheck className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 Full Branch Count — Select Tracked Products
               </h3>
               <p className="text-[11px] text-slate-600 dark:text-slate-400">
@@ -96,7 +96,7 @@ export function FullCountPickerModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-xl text-slate-400 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/10 transition-colors"
+            className="p-1.5 rounded-xl text-slate-400 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-white/10 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -170,10 +170,10 @@ export function FullCountPickerModal({
                   type="button"
                   onClick={() => setFullCountFilter(f.id)}
                   className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors ${
-                    fullCountFilter === f.id
-                      ? 'bg-[#2563EB] text-white'
-                      : 'bg-[#F5F7FB] dark:bg-slate-800 text-slate-600 dark:text-slate-300'
-                  }`}
+ fullCountFilter === f.id
+ ? 'bg-[#2563EB] text-white'
+ : 'bg-[#F8FAFC] dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+ }`}
                 >
                   {f.label}
                 </button>
@@ -197,7 +197,7 @@ export function FullCountPickerModal({
                     return next;
                   })
                 }
-                className="px-2.5 py-1 rounded-lg bg-[#F5F7FB] dark:bg-slate-800 text-[#2563EB] dark:text-blue-400 font-semibold hover:bg-blue-50 dark:hover:bg-slate-700"
+                className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 text-[#2563EB] dark:text-blue-400 font-semibold hover:bg-blue-50 dark:hover:bg-slate-700"
               >
                 Select Visible ({filteredRows.length})
               </button>
@@ -212,7 +212,7 @@ export function FullCountPickerModal({
                     return next;
                   })
                 }
-                className="px-2.5 py-1 rounded-lg bg-[#F5F7FB] dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-700"
+                className="px-2.5 py-1 rounded-lg bg-[#F8FAFC] dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-700"
               >
                 Uncheck Visible
               </button>
@@ -257,7 +257,7 @@ export function FullCountPickerModal({
                     className="w-4 h-4 rounded border-slate-400 dark:border-slate-600 accent-[#2563EB] shrink-0"
                   />
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#172033] dark:text-white truncate">
+                    <p className="text-xs font-semibold text-[#0F172A] dark:text-white truncate">
                       {row.product.name}
                     </p>
                     <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
@@ -271,7 +271,7 @@ export function FullCountPickerModal({
                 </div>
                 <div className="text-right shrink-0">
                   {!stocktakeBlindMode && (
-                    <p className="text-xs font-semibold tabular-nums text-[#172033] dark:text-slate-200">
+                    <p className="text-xs font-semibold tabular-nums text-[#0F172A] dark:text-slate-200">
                       {stocktakeLocationId
                         ? getScopedLocationQty(row.product.productId, stocktakeLocationId)
                         : row.qty}{' '}
@@ -302,7 +302,7 @@ export function FullCountPickerModal({
           )}
         </div>
 
-        <div className="api-glass-header-strip px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-[11px] text-slate-500 dark:text-slate-400">
             Max 300 tracked items per session sheet
           </span>
@@ -310,7 +310,7 @@ export function FullCountPickerModal({
             <button
               type="button"
               onClick={onClose}
-              className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#1E293B] dark:text-white"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-[#1E293B] dark:text-white"
             >
               Cancel
             </button>
@@ -318,7 +318,7 @@ export function FullCountPickerModal({
               type="button"
               disabled={fullCountSelectedIds.size === 0 && filteredRows.length === 0}
               onClick={onPrintSelection}
-              className="api-pill-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#172033] dark:text-white disabled:opacity-50"
+              className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-white disabled:opacity-50"
             >
               <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
               Print Count Sheet (

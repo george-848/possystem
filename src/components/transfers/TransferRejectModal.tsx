@@ -35,7 +35,7 @@ export function TransferRejectModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 p-4"
       onClick={() => !submitting && onClose()}
     >
       <form
@@ -44,10 +44,10 @@ export function TransferRejectModal({
           onConfirm(transfer, reason);
         }}
         onClick={(e) => e.stopPropagation()}
-        className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
+        className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4"
       >
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
-          <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
             Reject Transfer — {transfer.transferNumber}
           </h3>
           <button
@@ -70,14 +70,14 @@ export function TransferRejectModal({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Explain why this transfer request is being rejected..."
-            className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-rose-500"
+            className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-rose-500"
           />
         </div>
         <div className="flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold"
           >
             Cancel
           </button>

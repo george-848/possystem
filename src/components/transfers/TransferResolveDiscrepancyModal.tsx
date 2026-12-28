@@ -45,17 +45,17 @@ export function TransferResolveDiscrepancyModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 p-4"
       onClick={() => !submitting && onClose()}
     >
       <form
         onSubmit={onSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4"
+        className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4"
       >
         <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Resolve Discrepancy — {transfer.transferNumber}
             </h3>
             <p className="text-xs text-slate-500">
@@ -97,10 +97,10 @@ export function TransferResolveDiscrepancyModal({
             <label
               key={opt.value}
               className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer ${
-                action === opt.value
-                  ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/30'
-                  : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]'
-              }`}
+ action === opt.value
+ ? 'border-[#2563EB] bg-blue-50/70 dark:bg-blue-950/30'
+ : 'border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320]'
+ }`}
             >
               <input
                 type="radio"
@@ -110,7 +110,7 @@ export function TransferResolveDiscrepancyModal({
                 className="mt-0.5"
               />
               <div>
-                <p className="text-xs font-semibold text-[#172033] dark:text-white">{opt.title}</p>
+                <p className="text-xs font-semibold text-[#0F172A] dark:text-white">{opt.title}</p>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">{opt.desc}</p>
               </div>
             </label>
@@ -127,7 +127,7 @@ export function TransferResolveDiscrepancyModal({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Investigation outcome, claim reference, or supervisor sign-off"
-            className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100"
+            className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100"
           />
         </div>
 
@@ -135,7 +135,7 @@ export function TransferResolveDiscrepancyModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold"
           >
             Cancel
           </button>

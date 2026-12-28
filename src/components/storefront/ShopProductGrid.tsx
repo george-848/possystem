@@ -37,7 +37,7 @@ export const ShopProductGrid = memo(function ShopProductGrid({
         </p>
       </div>
 
-      <div className="api-glass-card p-3 flex flex-col sm:flex-row gap-2.5">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3 flex flex-col sm:flex-row gap-2.5">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
@@ -45,13 +45,13 @@ export const ShopProductGrid = memo(function ShopProductGrid({
             value={searchTerm}
             onChange={(e) => onSearchTermChange(e.target.value)}
             placeholder="Search products by name or SKU..."
-            className="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB]"
+            className="w-full pl-10 pr-4 py-2 text-sm rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white placeholder:text-slate-500 focus:outline-none focus:border-[#2563EB]"
           />
         </div>
         <select
           value={selectedCategory}
           onChange={(e) => onSelectCategory(e.target.value)}
-          className="px-4 py-2 text-sm font-medium rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+          className="px-4 py-2 text-sm font-medium rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2563EB]"
         >
           {categories.map((cat) => (
             <option key={cat} value={cat}>
@@ -62,7 +62,7 @@ export const ShopProductGrid = memo(function ShopProductGrid({
       </div>
 
       {filteredCatalog.length === 0 ? (
-        <div className="api-glass-card p-10 text-center text-sm text-slate-600 dark:text-slate-400">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-10 text-center text-sm text-slate-600 dark:text-slate-400">
           No products match your search criteria.
         </div>
       ) : (
@@ -74,7 +74,7 @@ export const ShopProductGrid = memo(function ShopProductGrid({
             return (
               <div
                 key={item.productId}
-                className="api-glass-card corp-card-hover group p-4 flex flex-col justify-between gap-3.5 relative text-center"
+                className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] group p-4 flex flex-col justify-between gap-3.5 relative text-center"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
@@ -98,10 +98,10 @@ export const ShopProductGrid = memo(function ShopProductGrid({
                 </div>
 
                 <div className="flex flex-col items-center">
-                  <div className="api-medallion w-14 h-14 mb-2.5 text-[#2563EB] dark:text-blue-400">
+                  <div className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-14 h-14 mb-2.5 text-[#2563EB] dark:text-blue-400">
                     <Package className="w-6 h-6" />
                   </div>
-                  <h2 className="font-bold text-[#172033] dark:text-white text-sm leading-snug">
+                  <h2 className="font-bold text-[#0F172A] dark:text-white text-sm leading-snug">
                     {item.name}
                   </h2>
                   {item.sku && (
@@ -143,7 +143,7 @@ export const ShopProductGrid = memo(function ShopProductGrid({
                       type="button"
                       disabled={outOfStock}
                       onClick={() => onUpdateQty(item, 1)}
-                      className="api-pill-btn w-full py-2 px-4 text-xs font-semibold text-[#172033] dark:text-white disabled:opacity-40 cursor-pointer"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 w-full py-2 px-4 text-xs font-semibold text-[#0F172A] dark:text-white disabled:opacity-40 cursor-pointer"
                     >
                       <span>Add to Bag</span>
                       <span>→</span>

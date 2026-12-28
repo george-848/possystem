@@ -1,10 +1,7 @@
 import React from 'react';
 import { useInRouterContext, useLocation } from 'react-router-dom';
-import { motion } from 'motion/react';
 import { ChevronLeft, ChevronRight, Inbox, Search, X } from 'lucide-react';
 import { CATEGORY_COLOR_MAP, getRouteIconMeta, type CategoryColorTone } from '../../lib/routeIcons';
-
-const ENTERPRISE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 export type PageIconTone =
   | CategoryColorTone
@@ -54,7 +51,7 @@ function RouterAwarePageIcon({
     <div
       className={`w-11 h-11 rounded-xl border flex items-center justify-center shrink-0 ${badgeClass}`}
     >
-      <span className="enterprise-swing inline-flex items-center justify-center">
+      <span className="inline-flex items-center justify-center">
         {icon || <DefaultRouteIcon className="w-5 h-5" />}
       </span>
     </div>
@@ -144,12 +141,7 @@ export function PageHeader({
 }: PageHeaderProps) {
   const inRouter = useInRouterContext();
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: ENTERPRISE_EASE }}
-      className="group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1"
-    >
+    <div className="group flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-1 enterprise-fade-up">
       <div className="flex items-start sm:items-center gap-3.5 min-w-0">
         {inRouter ? (
           <RouterAwarePageIcon icon={icon} explicitTone={iconTone} />
@@ -159,7 +151,7 @@ export function PageHeader({
               PAGE_ICON_TONES[iconTone || 'blue']
             }`}
           >
-            <span className="enterprise-swing inline-flex items-center justify-center">
+            <span className="inline-flex items-center justify-center">
               {icon}
             </span>
           </div>
@@ -177,7 +169,7 @@ export function PageHeader({
                 {breadcrumb}
               </p>
             ))}
-          <h1 className="text-xl sm:text-2xl font-bold text-[#172033] dark:text-white tracking-tight leading-tight truncate">
+          <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A] dark:text-white tracking-tight leading-tight truncate">
             {title}
           </h1>
           {subtitle && (
@@ -190,7 +182,7 @@ export function PageHeader({
       {actions && (
         <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
       )}
-    </motion.div>
+    </div>
   );
 }
 
@@ -276,11 +268,8 @@ export function KpiCard({
   className = '',
 }: KpiCardProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: ENTERPRISE_EASE }}
-      className={`group relative overflow-hidden api-glass-card corp-card-hover ${KPI_SURFACE_TONES[iconTone]} flex flex-col justify-between ${className}`}
+    <div
+      className={`group relative overflow-hidden bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${KPI_SURFACE_TONES[iconTone]} flex flex-col justify-between enterprise-fade-up ${className}`}
     >
       <div className={`h-[3px] w-full bg-gradient-to-r ${KPI_TOP_BAR_TONES[iconTone]}`} />
       <div
@@ -293,7 +282,7 @@ export function KpiCard({
             <span
               className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-[1.04] ${KPI_MEDALLION_TONES[iconTone]}`}
             >
-              <span className="enterprise-swing inline-flex items-center justify-center">
+              <span className="inline-flex items-center justify-center">
                 {icon}
               </span>
             </span>
@@ -306,7 +295,7 @@ export function KpiCard({
 
         <div className="flex items-end justify-between gap-3 pt-0.5">
           <div className="min-w-0">
-            <div className="text-xl sm:text-2xl font-bold text-[#172033] dark:text-white tracking-tight tabular-nums leading-tight truncate">
+            <div className="text-xl sm:text-2xl font-bold text-[#0F172A] dark:text-white tracking-tight tabular-nums leading-tight truncate">
               {value}
             </div>
             {subtitle && (
@@ -318,7 +307,7 @@ export function KpiCard({
           {sparkline && <div className="w-22 h-10 shrink-0">{sparkline}</div>}
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -338,7 +327,7 @@ export function TableToolbar({
   actions,
 }: TableToolbarProps) {
   return (
-    <div className="api-glass-card bg-gradient-to-r from-white via-[#F8FAFF] to-white dark:from-[#111C2E] dark:via-[#142238] dark:to-[#111C2E] p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+    <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
       <div className="flex flex-1 flex-wrap items-center gap-2.5 min-w-0">
         <div className="relative flex-1 min-w-[200px] max-w-md group">
           <Search className="w-4 h-4 text-[#64748B] dark:text-slate-400 group-focus-within:text-[#2563EB] dark:group-focus-within:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none transition-colors" />
@@ -347,14 +336,14 @@ export function TableToolbar({
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={searchPlaceholder}
-            className="w-full pl-9 pr-8 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+            className="w-full pl-9 pr-8 py-1.5 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] dark:placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20"
           />
           {search && (
             <button
               type="button"
               onClick={() => onSearchChange('')}
               aria-label="Clear search"
-              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-[#64748B] hover:text-[#172033] dark:text-slate-400 dark:hover:text-white"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-[#64748B] hover:text-[#0F172A] dark:text-slate-400 dark:hover:text-white"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -390,30 +379,30 @@ export function TablePagination({
   if (totalItems === 0) return null;
 
   return (
-    <div className="px-4 py-3 border-t border-[#DCE4F0] dark:border-slate-800 bg-gradient-to-r from-[#F8FAFF] to-[#EEF3FB] dark:from-[#0E1829] dark:to-[#111C2E] flex flex-wrap items-center justify-between gap-3 text-xs text-[#64748B] dark:text-slate-300">
+    <div className="px-4 py-3 border-t border-[#DCE4F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 flex flex-wrap items-center justify-between gap-3 text-xs text-[#64748B] dark:text-slate-300">
       <span className="tabular-nums">
-        Showing <strong className="text-[#172033] dark:text-white">{startItem}</strong>–
-        <strong className="text-[#172033] dark:text-white">{endItem}</strong> of{' '}
-        <strong className="text-[#172033] dark:text-white">{totalItems}</strong>
+        Showing <strong className="text-[#0F172A] dark:text-white">{startItem}</strong>–
+        <strong className="text-[#0F172A] dark:text-white">{endItem}</strong> of{' '}
+        <strong className="text-[#0F172A] dark:text-white">{totalItems}</strong>
       </span>
       <div className="flex items-center gap-1.5">
         <button
           type="button"
           disabled={safePage <= 1}
           onClick={() => onPageChange(safePage - 1)}
-          className="api-pill-btn group px-2.5 py-1 text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+          className="group inline-flex items-center gap-1 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] text-[#334155] dark:text-slate-200 px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
           <ChevronLeft className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 group-hover:-translate-x-0.5 transition-transform" />
           Prev
         </button>
-        <span className="px-2 tabular-nums text-[11px] font-semibold text-[#172033] dark:text-slate-200">
+        <span className="px-2 tabular-nums text-[11px] font-semibold text-[#0F172A] dark:text-slate-200">
           {safePage} / {totalPages}
         </span>
         <button
           type="button"
           disabled={safePage >= totalPages}
           onClick={() => onPageChange(safePage + 1)}
-          className="api-pill-btn group px-2.5 py-1 text-xs font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+          className="group inline-flex items-center gap-1 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] text-[#334155] dark:text-slate-200 px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
         >
           Next
           <ChevronRight className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 group-hover:translate-x-0.5 transition-transform" />
@@ -432,23 +421,18 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
-    <motion.div
-      initial={{ opacity: 0, scale: 0.98 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.22, ease: ENTERPRISE_EASE }}
-      className="py-10 px-4 text-center flex flex-col items-center justify-center"
-    >
-      <div className="enterprise-float w-12 h-12 rounded-xl bg-gradient-to-br from-blue-50 via-indigo-50 to-blue-100/90 dark:from-blue-950/80 dark:to-[#16243A] border border-blue-200 dark:border-blue-800/70 text-[#2563EB] dark:text-blue-400 flex items-center justify-center mb-3 shadow-sm shadow-blue-600/10">
+    <div className="py-10 px-4 text-center flex flex-col items-center justify-center enterprise-fade-scale">
+      <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-50 via-indigo-50 to-blue-100/90 dark:from-blue-950/80 dark:to-[#16243A] border border-blue-200 dark:border-blue-800/70 text-[#2563EB] dark:text-blue-400 flex items-center justify-center mb-3 shadow-sm shadow-blue-600/10">
         {icon || <Inbox className="w-5 h-5" />}
       </div>
-      <p className="text-sm font-semibold text-[#172033] dark:text-white">{title}</p>
+      <p className="text-sm font-semibold text-[#0F172A] dark:text-white">{title}</p>
       {description && (
         <p className="text-xs text-[#64748B] dark:text-slate-400 mt-1 max-w-sm">
           {description}
         </p>
       )}
       {action && <div className="mt-4">{action}</div>}
-    </motion.div>
+    </div>
   );
 }
 

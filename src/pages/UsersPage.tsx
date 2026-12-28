@@ -12,7 +12,6 @@ import {
   Mail,
   MailPlus,
   RefreshCw,
-  Search,
   Send,
   ShieldCheck,
   UserCheck,
@@ -621,7 +620,7 @@ export default function UsersPage() {
                 type="button"
                 disabled={!staffQuotaAllowed}
                 onClick={openInviteModal}
-                className="api-pill-btn px-3.5 py-2 text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-3.5 py-2 text-xs font-semibold disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <MailPlus className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
                 Google Invite Link
@@ -683,10 +682,10 @@ export default function UsersPage() {
 
       {/* Pending Google Invite Links (if any exist) */}
       {pendingInvites.length > 0 && (
-        <div className="api-glass-card overflow-hidden">
-          <div className="px-5 py-3 api-glass-header-strip border-b border-[#E2E8F0] dark:border-slate-800 flex items-center gap-2">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+          <div className="px-5 py-3 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center gap-2">
             <MailPlus className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-            <h3 className="text-sm font-semibold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-semibold text-[#0F172A] dark:text-white">
               Pending Google Invite Links ({pendingInvites.length})
             </h3>
           </div>
@@ -697,10 +696,10 @@ export default function UsersPage() {
               return (
                 <div
                   key={inv.invitationId}
-                  className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50 transition-colors"
+                  className="px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50 transition-colors"
                 >
                   <div>
-                    <p className="font-semibold text-[#172033] dark:text-white">
+                    <p className="font-semibold text-[#0F172A] dark:text-white">
                       {inv.fullName}{' '}
                       <span className="font-normal text-[#64748B] dark:text-slate-400 font-mono">({inv.email})</span>
                     </p>
@@ -714,7 +713,7 @@ export default function UsersPage() {
                       <button
                         type="button"
                         onClick={() => void copyInviteLink(inv.invitationId, inviteUrl)}
-                        className="api-pill-btn px-3 py-1.5 text-xs cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-3 py-1.5 text-xs cursor-pointer"
                       >
                         {isCopied ? (
                           <>
@@ -745,7 +744,7 @@ export default function UsersPage() {
                       <button
                         type="button"
                         onClick={() => handleResendOrShare(inv)}
-                        className="api-pill-btn px-3 py-1.5 text-xs cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-3 py-1.5 text-xs cursor-pointer"
                       >
                         <Mail className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" /> Share
                       </button>
@@ -775,7 +774,7 @@ export default function UsersPage() {
       />
 
       {/* Staff Table */}
-      <div className="api-glass-card overflow-hidden">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         {filteredUsers.length === 0 ? (
           <EmptyState
             icon={<Users className="w-5 h-5" />}
@@ -787,7 +786,7 @@ export default function UsersPage() {
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="api-glass-header-strip text-[#64748B] dark:text-slate-300 border-b border-[#E2E8F0] dark:border-slate-800 text-[11px] uppercase tracking-wider font-semibold">
+                  <tr className="bg-[#F8FAFC] dark:bg-slate-900/60 text-[#64748B] dark:text-slate-300 border-b border-[#E2E8F0] dark:border-slate-800 text-[11px] uppercase tracking-wider font-semibold">
                     <th className="py-3 px-4">Staff Member</th>
                     <th className="py-3 px-4">Role</th>
                     <th className="py-3 px-4">Assigned Branches</th>
@@ -803,16 +802,16 @@ export default function UsersPage() {
                     const overrideCount =
                       (u.grantedPermissions?.length || 0) + (u.deniedPermissions?.length || 0);
                     return (
-                      <tr key={u.uid} className="hover:bg-[#F5F7FB] dark:hover:bg-slate-800/50 transition-colors">
+                      <tr key={u.uid} className="hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50 transition-colors">
                         <td className="py-3 px-4">
-                          <p className="font-semibold text-[#172033] dark:text-white">
+                          <p className="font-semibold text-[#0F172A] dark:text-white">
                             {u.fullName}{' '}
                             {isSelf && <span className="text-xs text-[#2563EB] dark:text-blue-400">(You)</span>}
                           </p>
                           <p className="text-[11px] text-[#64748B] dark:text-slate-400 font-mono">{u.email}</p>
                           {u.phone && <p className="text-[11px] text-[#64748B] dark:text-slate-500 font-mono">{u.phone}</p>}
                         </td>
-                        <td className="py-3 px-4 font-medium text-[#172033] dark:text-slate-200">
+                        <td className="py-3 px-4 font-medium text-[#0F172A] dark:text-slate-200">
                           {roleMap.get(u.roleId) || u.roleId}
                         </td>
                         <td className="py-3 px-4 text-xs text-[#64748B] dark:text-slate-400 max-w-[240px]">
@@ -837,7 +836,7 @@ export default function UsersPage() {
                               <button
                                 type="button"
                                 onClick={() => openEditUser(u)}
-                                className="api-pill-btn p-1.5 cursor-pointer"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors p-1.5 cursor-pointer"
                                 title="Edit details, role & branch access"
                               >
                                 <Edit2 className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
@@ -871,7 +870,7 @@ export default function UsersPage() {
                   <div key={u.uid} className="p-3.5 space-y-2 text-xs">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-bold text-[#172033] dark:text-white truncate">{u.fullName} {isSelf ? '(You)' : ''}</p>
+                        <p className="font-bold text-[#0F172A] dark:text-white truncate">{u.fullName} {isSelf ? '(You)' : ''}</p>
                         <p className="font-mono text-[11px] text-slate-500 truncate">{u.email}</p>
                       </div>
                       <StatusBadge tone={u.accountStatus === 'active' ? 'success' : 'danger'}>
@@ -882,7 +881,7 @@ export default function UsersPage() {
                       <span className="text-slate-600 dark:text-slate-300 truncate">{roleMap.get(u.roleId) || u.roleId}</span>
                       <div className="flex items-center gap-1.5 shrink-0">
                         {canEdit && (
-                          <button type="button" onClick={() => openEditUser(u)} className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold">Edit</button>
+                          <button type="button" onClick={() => openEditUser(u)} className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-2.5 py-1 text-[11px] font-semibold">Edit</button>
                         )}
                         {canSuspend && !isSelf && (
                           <button type="button" onClick={() => setConfirmSuspendUser(u)} className="px-2.5 py-1 rounded-lg border border-[#E2E8F0] dark:border-slate-700 text-[11px] font-semibold">
@@ -908,13 +907,13 @@ export default function UsersPage() {
       {/* Create Staff User Manually Modal */}
       {createOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/75 p-4">
-          <div className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <span className="w-8 h-8 rounded-lg bg-[#EFF6FF] dark:bg-blue-950/60 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 flex items-center justify-center shrink-0">
                 <UserPlus className="w-4 h-4" />
               </span>
               <div>
-                <h3 className="text-base font-bold text-[#172033] dark:text-white">Create Staff User</h3>
+                <h3 className="text-base font-bold text-[#0F172A] dark:text-white">Create Staff User</h3>
                 <p className="text-xs text-[#64748B] dark:text-slate-400">
                   Provision a staff account directly with an assigned login password, role, and branch permissions.
                 </p>
@@ -923,7 +922,7 @@ export default function UsersPage() {
             <form onSubmit={(e) => void handleCreateManualUser(e)} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                     Full Name *
                   </label>
                   <input
@@ -932,11 +931,11 @@ export default function UsersPage() {
                     value={newFullName}
                     onChange={(e) => setNewFullName(e.target.value)}
                     placeholder="e.g. Ama Mensah"
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                     Phone Number
                   </label>
                   <input
@@ -944,13 +943,13 @@ export default function UsersPage() {
                     value={newPhone}
                     onChange={(e) => setNewPhone(e.target.value)}
                     placeholder="+233 24 000 0000"
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                   Work Email Address *
                 </label>
                 <input
@@ -958,7 +957,7 @@ export default function UsersPage() {
                   required
                   value={newEmail}
                   onChange={(e) => setNewEmail(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
                   placeholder="cashier@company.com"
                 />
               </div>
@@ -966,7 +965,7 @@ export default function UsersPage() {
               <div className="space-y-3">
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300">
+                    <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300">
                       Login Password * <span className="font-normal text-[#64748B] dark:text-slate-400">(min 8 chars)</span>
                     </label>
                     <button
@@ -992,14 +991,14 @@ export default function UsersPage() {
                       minLength={8}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full pl-3 pr-10 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                      className="w-full pl-3 pr-10 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
                       placeholder="Assign initial password"
                     />
                     <button
                       type="button"
                       onClick={() => setShowNewPassword((prev) => !prev)}
                       aria-label={showNewPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#172033] dark:hover:text-slate-200 cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] dark:hover:text-slate-200 cursor-pointer"
                       title={showNewPassword ? 'Hide password' : 'Show password'}
                     >
                       {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1008,7 +1007,7 @@ export default function UsersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                     Confirm Password *
                   </label>
                   <div className="relative">
@@ -1020,7 +1019,7 @@ export default function UsersPage() {
                       value={confirmNewPassword}
                       onChange={(e) => setConfirmNewPassword(e.target.value)}
                       aria-invalid={confirmNewPassword.length > 0 && newPassword !== confirmNewPassword}
-                      className={`w-full pl-3 pr-10 py-2 text-sm font-mono border rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none ${
+                      className={`w-full pl-3 pr-10 py-2 text-sm font-mono border rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none ${
                         confirmNewPassword.length > 0 && newPassword !== confirmNewPassword
                           ? 'border-red-400 dark:border-red-500 focus:border-red-500'
                           : confirmNewPassword.length > 0 && newPassword === confirmNewPassword
@@ -1035,7 +1034,7 @@ export default function UsersPage() {
                       aria-label={
                         showConfirmNewPassword ? 'Hide confirm password' : 'Show confirm password'
                       }
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#172033] dark:hover:text-slate-200 cursor-pointer"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] dark:hover:text-slate-200 cursor-pointer"
                       title={showConfirmNewPassword ? 'Hide confirm password' : 'Show confirm password'}
                     >
                       {showConfirmNewPassword ? (
@@ -1071,13 +1070,13 @@ export default function UsersPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                     Assigned Role *
                   </label>
                   <select
                     value={newRoleId}
                     onChange={(e) => setNewRoleId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     {activeRoles.map((r) => (
                       <option key={r.roleId} value={r.roleId}>
@@ -1087,7 +1086,7 @@ export default function UsersPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                     Account Status
                   </label>
                   <select
@@ -1095,7 +1094,7 @@ export default function UsersPage() {
                     onChange={(e) =>
                       setNewAccountStatus(e.target.value === 'suspended' ? 'suspended' : 'active')
                     }
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     <option value="active">Active (Immediate Login)</option>
                     <option value="suspended">Suspended (Disabled)</option>
@@ -1104,12 +1103,12 @@ export default function UsersPage() {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1.5">
                   Authorized Branches *
                 </label>
-                <div className="space-y-1.5 max-h-40 overflow-y-auto border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320]/60 rounded-lg p-2.5">
+                <div className="space-y-1.5 max-h-40 overflow-y-auto border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320]/60 rounded-lg p-2.5">
                   {branches.map((b) => (
-                    <label key={b.branchId} className="flex items-center gap-2 text-sm text-[#172033] dark:text-slate-300">
+                    <label key={b.branchId} className="flex items-center gap-2 text-sm text-[#0F172A] dark:text-slate-300">
                       <input
                         type="checkbox"
                         checked={newBranchIds.includes(b.branchId)}
@@ -1126,13 +1125,13 @@ export default function UsersPage() {
 
               {newBranchIds.length > 0 && (
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                     Default Branch
                   </label>
                   <select
                     value={newDefaultBranchId}
                     onChange={(e) => setNewDefaultBranchId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     {newBranchIds.map((id) => (
                       <option key={id} value={id}>
@@ -1143,7 +1142,7 @@ export default function UsersPage() {
                 </div>
               )}
 
-              <p className="text-[11px] text-[#64748B] dark:text-slate-400 bg-[#F5F7FB] dark:bg-slate-800/60 border border-[#E2E8F0] dark:border-slate-800 rounded-lg px-3 py-2 leading-relaxed">
+              <p className="text-[11px] text-[#64748B] dark:text-slate-400 bg-[#F8FAFC] dark:bg-slate-800/60 border border-[#E2E8F0] dark:border-slate-800 rounded-lg px-3 py-2 leading-relaxed">
                 Staff sign in immediately on the login page using <strong>Work Email + Password</strong>.
                 Passwords are stored securely in the authentication vault and never written to the workspace database.
               </p>
@@ -1174,7 +1173,7 @@ export default function UsersPage() {
                 <button
                   type="button"
                   onClick={() => setCreateOpen(false)}
-                  className="api-pill-btn px-4 py-2 text-sm cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-sm cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1194,27 +1193,27 @@ export default function UsersPage() {
       {/* One-Time Credentials Confirmation Modal */}
       {createdCredentialsModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/75 p-4">
-          <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-2">
               <span className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-[#16A34A] dark:text-emerald-400 flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-4 h-4" />
               </span>
               <div>
-                <h3 className="text-base font-bold text-[#172033] dark:text-white">Staff Account Ready</h3>
+                <h3 className="text-base font-bold text-[#0F172A] dark:text-white">Staff Account Ready</h3>
                 <p className="text-xs text-[#64748B] dark:text-slate-400">
                   Save or share these credentials now — the password is hidden once you close this dialog.
                 </p>
               </div>
             </div>
 
-            <div className="mt-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
+            <div className="mt-4 bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 space-y-2 text-xs">
               <div className="flex justify-between gap-3">
                 <span className="text-[#64748B] dark:text-slate-400">Staff Name</span>
-                <span className="font-semibold text-[#172033] dark:text-white">{createdCredentialsModal.fullName}</span>
+                <span className="font-semibold text-[#0F172A] dark:text-white">{createdCredentialsModal.fullName}</span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-[#64748B] dark:text-slate-400">Work Email</span>
-                <span className="font-mono font-semibold text-[#172033] dark:text-white">
+                <span className="font-mono font-semibold text-[#0F172A] dark:text-white">
                   {createdCredentialsModal.email}
                 </span>
               </div>
@@ -1226,17 +1225,17 @@ export default function UsersPage() {
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-[#64748B] dark:text-slate-400">Role</span>
-                <span className="font-medium text-[#172033] dark:text-slate-200">{createdCredentialsModal.roleName}</span>
+                <span className="font-medium text-[#0F172A] dark:text-slate-200">{createdCredentialsModal.roleName}</span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-[#64748B] dark:text-slate-400">Branches</span>
-                <span className="font-medium text-[#172033] dark:text-slate-200 text-right">
+                <span className="font-medium text-[#0F172A] dark:text-slate-200 text-right">
                   {createdCredentialsModal.branchSummary}
                 </span>
               </div>
               <div className="flex justify-between gap-3">
                 <span className="text-[#64748B] dark:text-slate-400">Account Status</span>
-                <span className="font-semibold capitalize text-[#172033] dark:text-white">
+                <span className="font-semibold capitalize text-[#0F172A] dark:text-white">
                   {createdCredentialsModal.accountStatus}
                 </span>
               </div>
@@ -1254,7 +1253,7 @@ export default function UsersPage() {
               <button
                 type="button"
                 onClick={() => setCreatedCredentialsModal(null)}
-                className="api-pill-btn px-4 py-2 text-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-sm cursor-pointer"
               >
                 Done
               </button>
@@ -1266,13 +1265,13 @@ export default function UsersPage() {
       {/* Optional Google Invite Link Modal */}
       {inviteOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/75 p-4">
-          <div className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <span className="w-8 h-8 rounded-lg bg-[#EFF6FF] dark:bg-blue-950/60 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 flex items-center justify-center shrink-0">
                 <MailPlus className="w-4 h-4" />
               </span>
               <div>
-                <h3 className="text-base font-bold text-[#172033] dark:text-white">Issue Google Invite Link</h3>
+                <h3 className="text-base font-bold text-[#0F172A] dark:text-white">Issue Google Invite Link</h3>
                 <p className="text-xs text-[#64748B] dark:text-slate-400">
                   Optional onboarding link for staff who will sign in with their own Google account instead of a manual password.
                 </p>
@@ -1281,7 +1280,7 @@ export default function UsersPage() {
             <form onSubmit={(e) => void handleCreateInvitation(e)} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                     Full Name *
                   </label>
                   <input
@@ -1289,23 +1288,23 @@ export default function UsersPage() {
                     required
                     value={invFullName}
                     onChange={(e) => setInvFullName(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                     Phone
                   </label>
                   <input
                     type="text"
                     value={invPhone}
                     onChange={(e) => setInvPhone(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                   Staff Google Email *
                 </label>
                 <input
@@ -1313,18 +1312,18 @@ export default function UsersPage() {
                   required
                   value={invEmail}
                   onChange={(e) => setInvEmail(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-[#64748B] focus:outline-none focus:border-[#2563EB]"
                   placeholder="staff@gmail.com"
                 />
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                   Assigned Role *
                 </label>
                 <select
                   value={invRoleId}
                   onChange={(e) => setInvRoleId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   {activeRoles.map((r) => (
                     <option key={r.roleId} value={r.roleId}>
@@ -1334,12 +1333,12 @@ export default function UsersPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1.5">
                   Authorized Branches *
                 </label>
-                <div className="space-y-1.5 max-h-40 overflow-y-auto border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320]/60 rounded-lg p-2.5">
+                <div className="space-y-1.5 max-h-40 overflow-y-auto border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320]/60 rounded-lg p-2.5">
                   {branches.map((b) => (
-                    <label key={b.branchId} className="flex items-center gap-2 text-sm text-[#172033] dark:text-slate-300">
+                    <label key={b.branchId} className="flex items-center gap-2 text-sm text-[#0F172A] dark:text-slate-300">
                       <input
                         type="checkbox"
                         checked={invBranchIds.includes(b.branchId)}
@@ -1355,13 +1354,13 @@ export default function UsersPage() {
               </div>
               {invBranchIds.length > 0 && (
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                     Default Branch
                   </label>
                   <select
                     value={invDefaultBranchId}
                     onChange={(e) => setInvDefaultBranchId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     {invBranchIds.map((id) => (
                       <option key={id} value={id}>
@@ -1375,7 +1374,7 @@ export default function UsersPage() {
                 <button
                   type="button"
                   onClick={() => setInviteOpen(false)}
-                  className="api-pill-btn px-4 py-2 text-sm cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-sm cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1395,43 +1394,43 @@ export default function UsersPage() {
       {/* Edit User Modal */}
       {editingUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/75 p-4">
-          <div className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
               <span className="w-8 h-8 rounded-lg bg-[#EFF6FF] dark:bg-blue-950/60 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 flex items-center justify-center shrink-0">
                 <Edit2 className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#172033] dark:text-white truncate">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white truncate">
                 Edit Staff Access — {editingUser.email}
               </h3>
             </div>
             <form onSubmit={(e) => void handleSaveUserEdit(e)} className="space-y-4">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">Full Name</label>
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">Full Name</label>
                   <input
                     type="text"
                     required
                     value={editFullName}
                     onChange={(e) => setEditFullName(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">Phone</label>
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">Phone</label>
                   <input
                     type="text"
                     value={editPhone}
                     onChange={(e) => setEditPhone(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">Role</label>
+                <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">Role</label>
                 <select
                   value={editRoleId}
                   onChange={(e) => setEditRoleId(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   {activeRoles.map((r) => (
                     <option key={r.roleId} value={r.roleId}>
@@ -1441,12 +1440,12 @@ export default function UsersPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1.5">
+                <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1.5">
                   Assigned Branches
                 </label>
-                <div className="space-y-1.5 max-h-40 overflow-y-auto border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320]/60 rounded-lg p-2.5">
+                <div className="space-y-1.5 max-h-40 overflow-y-auto border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320]/60 rounded-lg p-2.5">
                   {branches.map((b) => (
-                    <label key={b.branchId} className="flex items-center gap-2 text-sm text-[#172033] dark:text-slate-300">
+                    <label key={b.branchId} className="flex items-center gap-2 text-sm text-[#0F172A] dark:text-slate-300">
                       <input
                         type="checkbox"
                         checked={editBranchIds.includes(b.branchId)}
@@ -1468,13 +1467,13 @@ export default function UsersPage() {
               </div>
               {editBranchIds.length > 0 && (
                 <div>
-                  <label className="block text-xs font-semibold text-[#172033] dark:text-slate-300 mb-1">
+                  <label className="block text-xs font-semibold text-[#0F172A] dark:text-slate-300 mb-1">
                     Default Branch
                   </label>
                   <select
                     value={editDefaultBranchId}
                     onChange={(e) => setEditDefaultBranchId(e.target.value)}
-                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     {editBranchIds.map((id) => (
                       <option key={id} value={id}>
@@ -1490,7 +1489,7 @@ export default function UsersPage() {
                   type="button"
                   disabled={resettingPassword}
                   onClick={() => void handleSendPasswordReset(editingUser.email)}
-                  className="api-pill-btn px-3 py-1.5 text-xs cursor-pointer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-3 py-1.5 text-xs cursor-pointer"
                 >
                   <KeyRound className="w-3.5 h-3.5 text-amber-500" />
                   {resettingPassword ? 'Sending Reset...' : 'Send Password Reset Email'}
@@ -1499,7 +1498,7 @@ export default function UsersPage() {
                   <button
                     type="button"
                     onClick={() => setEditingUser(null)}
-                    className="api-pill-btn px-4 py-2 text-sm cursor-pointer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-sm cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -1520,22 +1519,22 @@ export default function UsersPage() {
       {/* Share Invitation Link / Email Fallback Modal */}
       {shareModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/75 p-4">
-          <div className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
             <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-3">
               <span className="w-8 h-8 rounded-lg bg-[#EFF6FF] dark:bg-blue-950/60 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 flex items-center justify-center shrink-0">
                 <MailPlus className="w-4 h-4" />
               </span>
-              <h3 className="text-base font-bold text-[#172033] dark:text-white">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white">
                 Google Invite Link Ready
               </h3>
             </div>
             <p className="text-xs text-[#64748B] dark:text-slate-400 mb-4 leading-relaxed">
-              The onboarding link for <strong className="text-[#172033] dark:text-white">{shareModal.fullName}</strong> (
+              The onboarding link for <strong className="text-[#0F172A] dark:text-white">{shareModal.fullName}</strong> (
               <span className="font-mono">{shareModal.email}</span>) is saved.
             </p>
 
-            <div className="bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3 mb-4 space-y-2">
-              <p className="text-xs font-semibold text-[#172033] dark:text-slate-300">
+            <div className="bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3 mb-4 space-y-2">
+              <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-300">
                 1. Share this onboarding link with {shareModal.fullName}:
               </p>
               <div className="flex items-center gap-2">
@@ -1544,7 +1543,7 @@ export default function UsersPage() {
                   readOnly
                   value={shareModal.inviteUrl}
                   onFocus={(e) => e.target.select()}
-                  className="flex-1 px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-200 focus:outline-none focus:border-[#2563EB]"
+                  className="flex-1 px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-200 focus:outline-none focus:border-[#2563EB]"
                 />
                 <button
                   type="button"
@@ -1557,7 +1556,7 @@ export default function UsersPage() {
               </div>
               <p className="text-[11px] text-[#64748B] dark:text-slate-400">
                 2. Ask them to click <strong>Sign In with Google</strong> using{' '}
-                <span className="font-mono text-[#172033] dark:text-slate-200">{shareModal.email}</span> to claim their
+                <span className="font-mono text-[#0F172A] dark:text-slate-200">{shareModal.email}</span> to claim their
                 role ({shareModal.roleName}) immediately.
               </p>
             </div>
@@ -1573,7 +1572,7 @@ export default function UsersPage() {
               </button>
               <a
                 href={buildMailtoHref(shareModal)}
-                className="api-pill-btn px-4 py-2 text-sm"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-sm"
               >
                 <Mail className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 Open Email Draft
@@ -1581,7 +1580,7 @@ export default function UsersPage() {
               <button
                 type="button"
                 onClick={() => setShareModal(null)}
-                className="api-pill-btn px-4 py-2 text-sm cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-sm cursor-pointer"
               >
                 Done
               </button>

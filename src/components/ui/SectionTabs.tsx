@@ -56,7 +56,7 @@ export function SectionTabs({ hasPermission, hasFeature }: SectionTabsProps) {
                   ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400 font-semibold'
                   : isLocked
                     ? 'border-transparent text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300 font-medium'
-                    : 'border-transparent text-[#64748B] dark:text-slate-400 hover:text-[#172033] dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700 font-medium'
+                    : 'border-transparent text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700 font-medium'
               }`}
             >
               <Icon className="w-3.5 h-3.5 shrink-0" />

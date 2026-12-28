@@ -436,11 +436,11 @@ export default function PublicShopPage() {
   if (!storefront || offlineNotice) {
     return (
       <div className="min-h-screen bg-[#F4F5F6] dark:bg-[#101214] flex items-center justify-center p-6">
-        <div className="max-w-md w-full api-glass-card enterprise-modal-in p-8 text-center group">
+        <div className="max-w-md w-full bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] enterprise-modal-in p-8 text-center group">
           <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center mx-auto mb-3">
-            <Store className="w-6 h-6 enterprise-swing" />
+            <Store className="w-6 h-6" />
           </div>
-          <h1 className="text-lg font-bold text-[#172033] dark:text-white">
+          <h1 className="text-lg font-bold text-[#0F172A] dark:text-white">
             Storefront Unavailable
           </h1>
           <p className="text-sm text-slate-600 dark:text-slate-400 mt-1.5">
@@ -456,25 +456,25 @@ export default function PublicShopPage() {
   return (
     <div className="min-h-screen bg-[#F4F5F6] dark:bg-[#101214] text-[#0F172A] dark:text-white pb-24 lg:pb-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 space-y-4">
-        <header className="api-glass-header rounded-2xl px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
+        <header className="bg-white/95 dark:bg-[#0B1320]/95 border-b border-[#DCE4F0] dark:border-slate-800 rounded-2xl px-4 sm:px-5 py-3 flex items-center justify-between gap-3">
           <div className="group flex items-center gap-3 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-teal-500 text-white shadow-sm shadow-blue-600/25 flex items-center justify-center shrink-0">
-              <ShoppingBag className="w-4 h-4 enterprise-swing" />
+              <ShoppingBag className="w-4 h-4" />
             </span>
-            <span className="font-bold text-sm tracking-tight text-[#172033] dark:text-white truncate">
+            <span className="font-bold text-sm tracking-tight text-[#0F172A] dark:text-white truncate">
               {storefront.storeName}
             </span>
           </div>
           <div className="flex items-center gap-2 text-xs font-semibold">
             {storefront.pickupEnabled && (
-              <span className="group api-pill-btn px-3.5 py-1.5 text-[#172033] dark:text-white">
-                <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 enterprise-swing" />
+              <span className="group inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3.5 py-1.5 text-[#0F172A] dark:text-white">
+                <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                 <span className="hidden sm:inline">Store Pickup</span>
               </span>
             )}
             {storefront.deliveryEnabled && (
-              <span className="group api-pill-btn px-3.5 py-1.5 text-[#172033] dark:text-white">
-                <Truck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 enterprise-swing" />
+              <span className="group inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3.5 py-1.5 text-[#0F172A] dark:text-white">
+                <Truck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 <span>Delivery ({formatMoney(storefront.deliveryFeeMinor, sym)})</span>
               </span>
             )}
@@ -482,7 +482,7 @@ export default function PublicShopPage() {
         </header>
 
         <section
-          className="api-hero-card p-5 sm:p-7"
+          className="bg-gradient-to-br from-[#0F1F38] via-[#162D4E] to-[#1D4ED8] border border-blue-400/25 rounded-2xl text-white shadow-[0_12px_28px_-10px_rgba(15,31,56,0.35)] p-5 sm:p-7"
           style={
             brandColor !== '#2563EB'
               ? { background: `linear-gradient(140deg, ${brandColor} 0%, #14243A 100%)` }
@@ -507,9 +507,9 @@ export default function PublicShopPage() {
         </section>
 
         {trackParam && (
-          <div className="api-glass-card p-4 border-l-4 border-[#2563EB] flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 border-l-4 border-[#2563EB] flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="space-y-0.5">
-              <p className="font-bold text-[#172033] dark:text-white flex items-center gap-1.5">
+              <p className="font-bold text-[#0F172A] dark:text-white flex items-center gap-1.5">
                 <Truck className="w-4 h-4 text-[#2563EB]" />
                 Order Tracking Lookup: <span className="font-mono">{trackParam}</span>
               </p>
@@ -627,7 +627,7 @@ export default function PublicShopPage() {
 
       {/* Sticky mobile checkout bar */}
       {totalCartCount > 0 && (
-        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 p-3 bg-white/95 dark:bg-[#0B1320]/95 backdrop-blur border-t border-[#E2E8F0] dark:border-slate-800 shadow-lg">
+        <div className="lg:hidden fixed bottom-0 left-0 right-0 z-30 p-3 bg-white/95 dark:bg-[#0B1320]/95 border-t border-[#E2E8F0] dark:border-slate-800 shadow-lg">
           <button
             type="button"
             onClick={() => {

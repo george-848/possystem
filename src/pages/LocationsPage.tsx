@@ -7,7 +7,6 @@ import {
   ArrowLeftRight,
   Boxes,
   Building2,
-  CheckCircle2,
   Coins,
   Edit2,
   Eye,
@@ -898,7 +897,7 @@ export default function LocationsPage() {
             <button
               type="button"
               onClick={() => navigate('/locations')}
-              className="api-pill-btn px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+              className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               Back to Warehouses & Locations
@@ -915,7 +914,7 @@ export default function LocationsPage() {
           <button
             type="button"
             onClick={() => navigate('/locations')}
-            className="api-pill-btn px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+            className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             All Warehouses & Locations
@@ -925,7 +924,7 @@ export default function LocationsPage() {
               <button
                 type="button"
                 onClick={() => openAccessModal(selectedLocation)}
-                className="api-pill-btn px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+                className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
               >
                 <Shield className="w-3.5 h-3.5" />
                 Staff & Permissions
@@ -935,7 +934,7 @@ export default function LocationsPage() {
               <button
                 type="button"
                 onClick={() => openEditModal(selectedLocation)}
-                className="api-pill-btn px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+                className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
               >
                 <Edit2 className="w-3.5 h-3.5" />
                 Edit Location
@@ -973,30 +972,30 @@ export default function LocationsPage() {
         />
 
         {/* Location Info Bar */}
-        <div className="api-glass-card p-4 grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
           <div>
             <p className="text-[#64748B] dark:text-slate-400 font-medium">Assigned Branch</p>
-            <p className="font-semibold text-[#172033] dark:text-white mt-0.5 flex items-center gap-1.5">
+            <p className="font-semibold text-[#0F172A] dark:text-white mt-0.5 flex items-center gap-1.5">
               <Store className="w-3.5 h-3.5 text-teal-600" />
               {branchObj ? branchObj.branchName : 'Branch'}
             </p>
           </div>
           <div>
             <p className="text-[#64748B] dark:text-slate-400 font-medium">Location Manager</p>
-            <p className="font-semibold text-[#172033] dark:text-white mt-0.5 flex items-center gap-1.5">
+            <p className="font-semibold text-[#0F172A] dark:text-white mt-0.5 flex items-center gap-1.5">
               <UserCheck className="w-3.5 h-3.5 text-blue-600" />
               {selectedLocation.managerName || 'Unassigned'}
             </p>
           </div>
           <div>
             <p className="text-[#64748B] dark:text-slate-400 font-medium">Assigned Staff</p>
-            <p className="font-semibold text-[#172033] dark:text-white mt-0.5">
+            <p className="font-semibold text-[#0F172A] dark:text-white mt-0.5">
               {(selectedLocation.assignedUserIds || []).length} user(s) configured
             </p>
           </div>
           <div>
             <p className="text-[#64748B] dark:text-slate-400 font-medium">Negative Stock Policy</p>
-            <p className="font-semibold text-[#172033] dark:text-white mt-0.5">
+            <p className="font-semibold text-[#0F172A] dark:text-white mt-0.5">
               {selectedLocation.allowNegativeStock || organization?.allowNegativeInventory
                 ? 'Allowed by Policy'
                 : 'Strictly Blocked'}
@@ -1082,7 +1081,7 @@ export default function LocationsPage() {
               searchPlaceholder="Search product name, SKU, or bin..."
               filters={
                 <div className="flex flex-wrap items-center gap-2">
-                  <div className="inline-flex items-center rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] p-0.5 text-xs">
+                  <div className="inline-flex items-center rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] p-0.5 text-xs">
                     {(
                       [
                         { value: 'active', label: `Active (${activeLocationInvCount})` },
@@ -1098,10 +1097,10 @@ export default function LocationsPage() {
                           setInvPage(1);
                         }}
                         className={`px-2.5 py-1 rounded-md font-medium transition-colors cursor-pointer ${
-                          invArchiveFilter === opt.value
-                            ? 'bg-white dark:bg-[#17253B] text-[#172033] dark:text-white shadow-xs'
-                            : 'text-slate-500 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-                        }`}
+ invArchiveFilter === opt.value
+ ? 'bg-white dark:bg-[#17253B] text-[#0F172A] dark:text-white shadow-xs'
+ : 'text-slate-500 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
+ }`}
                       >
                         {opt.label}
                       </button>
@@ -1113,7 +1112,7 @@ export default function LocationsPage() {
                       setInvHealthFilter(e.target.value as typeof invHealthFilter);
                       setInvPage(1);
                     }}
-                    className="px-2.5 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
+                    className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
                   >
                     <option value="all">All Stock Status</option>
                     <option value="healthy">Healthy</option>
@@ -1123,7 +1122,7 @@ export default function LocationsPage() {
                   <select
                     value={invSort}
                     onChange={(e) => setInvSort(e.target.value as typeof invSort)}
-                    className="px-2.5 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
+                    className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
                   >
                     <option value="name">Sort: Product A–Z</option>
                     <option value="qty_desc">Sort: Highest Quantity</option>
@@ -1134,7 +1133,7 @@ export default function LocationsPage() {
               }
             />
 
-            <div className="api-glass-card overflow-hidden">
+            <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
@@ -1165,7 +1164,7 @@ export default function LocationsPage() {
                     ) : (
                       paginatedInvRows.map((row) => (
                         <tr key={row.locationInventoryId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
-                          <td className="py-2.5 px-4 font-semibold text-[#172033] dark:text-white">
+                          <td className="py-2.5 px-4 font-semibold text-[#0F172A] dark:text-white">
                             {row.productName}
                             {row.binLabel && (
                               <span className="ml-2 text-[10px] font-normal text-slate-500">
@@ -1274,7 +1273,7 @@ export default function LocationsPage() {
                                             ? `Archive ${row.productName} from ${selectedLocation.name} only`
                                             : `Archive ${row.productName} from ${selectedLocation.name} and Products & Catalog`
                                         }
-                                        className="api-pill-btn p-1.5 cursor-pointer"
+                                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 cursor-pointer"
                                       >
                                         <Archive className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                                       </button>
@@ -1299,7 +1298,7 @@ export default function LocationsPage() {
                                                 ? `Restore ${row.productName} here and in Products & Catalog`
                                                 : `Restore ${row.productName} to ${selectedLocation.name}`
                                             }
-                                            className="api-pill-btn p-1.5 cursor-pointer disabled:opacity-50"
+                                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 cursor-pointer disabled:opacity-50"
                                           >
                                             <RotateCcw className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
                                           </button>
@@ -1330,7 +1329,7 @@ export default function LocationsPage() {
                                             ? `Remove ${row.productName} from ${selectedLocation.name} only`
                                             : `Delete ${row.productName} permanently from ${selectedLocation.name} and Products & Catalog`
                                         }
-                                        className="api-pill-btn p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer disabled:opacity-50"
+                                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer disabled:opacity-50"
                                       >
                                         <Trash2 className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                                       </button>
@@ -1351,7 +1350,7 @@ export default function LocationsPage() {
                   <div key={row.locationInventoryId} className="p-3.5 space-y-2 text-xs">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="font-bold text-[#172033] dark:text-white truncate">{row.productName}</p>
+                        <p className="font-bold text-[#0F172A] dark:text-white truncate">{row.productName}</p>
                         <p className="font-mono text-[11px] text-slate-500">{row.sku}{row.binLabel ? ` · Bin ${row.binLabel}` : ''}</p>
                       </div>
                       <StatusBadge tone={row.health === 'out' ? 'danger' : row.health === 'low' ? 'warning' : row.health === 'untracked' ? 'neutral' : 'success'}>
@@ -1377,7 +1376,7 @@ export default function LocationsPage() {
 
         {/* Tab 2: Low & Out-of-Stock Alerts */}
         {detailTab === 'alerts' && (
-          <div className="api-glass-card overflow-hidden">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
             {alertInventoryRows.length === 0 ? (
               <EmptyState
                 icon={<PackageCheck className="w-6 h-6 text-emerald-600" />}
@@ -1435,9 +1434,9 @@ export default function LocationsPage() {
               { title: 'Recent Incoming Transfers', list: locationTransfers.incoming },
               { title: 'Recent Outgoing Transfers', list: locationTransfers.outgoing },
             ].map((group) => (
-              <div key={group.title} className="api-glass-card p-4 space-y-3">
+              <div key={group.title} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-bold text-[#172033] dark:text-white">{group.title}</h3>
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">{group.title}</h3>
                   <Link to="/transfers" className="text-xs font-semibold text-blue-600 hover:underline">
                     Open Transfers
                   </Link>
@@ -1452,7 +1451,7 @@ export default function LocationsPage() {
                         className="p-2.5 rounded-lg border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-2 text-xs"
                       >
                         <div className="min-w-0">
-                          <p className="font-semibold text-[#172033] dark:text-white truncate">
+                          <p className="font-semibold text-[#0F172A] dark:text-white truncate">
                             {t.transferNumber}
                             {t.transferType === 'intra_branch' && (
                               <span className="ml-1.5 text-[10px] font-semibold text-teal-600">
@@ -1505,7 +1504,7 @@ export default function LocationsPage() {
                       setMovTypeFilter(e.target.value);
                       setMovPage(1);
                     }}
-                    className="px-2.5 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
+                    className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
                   >
                     <option value="all">All Movement Types</option>
                     <option value="sale">Sale</option>
@@ -1524,7 +1523,7 @@ export default function LocationsPage() {
                       setMovDateFrom(e.target.value);
                       setMovPage(1);
                     }}
-                    className="px-2 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
+                    className="px-2 py-1.5 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
                     title="From date"
                   />
                   <input
@@ -1534,13 +1533,13 @@ export default function LocationsPage() {
                       setMovDateTo(e.target.value);
                       setMovPage(1);
                     }}
-                    className="px-2 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
+                    className="px-2 py-1.5 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
                     title="To date"
                   />
                   <select
                     value={movSort}
                     onChange={(e) => setMovSort(e.target.value as typeof movSort)}
-                    className="px-2.5 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
+                    className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
                   >
                     <option value="newest">Newest First</option>
                     <option value="oldest">Oldest First</option>
@@ -1550,7 +1549,7 @@ export default function LocationsPage() {
               }
             />
 
-            <div className="api-glass-card overflow-hidden">
+            <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
@@ -1578,7 +1577,7 @@ export default function LocationsPage() {
                             <td className="py-2.5 px-4 whitespace-nowrap text-slate-500">
                               {formatDateTime(m.createdAt)}
                             </td>
-                            <td className="py-2.5 px-3 font-semibold text-[#172033] dark:text-white">
+                            <td className="py-2.5 px-3 font-semibold text-[#0F172A] dark:text-white">
                               {prod?.name || m.productId}
                             </td>
                             <td className="py-2.5 px-3">
@@ -1649,7 +1648,7 @@ export default function LocationsPage() {
                 type="button"
                 onClick={handleRunMigration}
                 disabled={migrating}
-                className="api-pill-btn px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5"
+                className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${migrating ? 'animate-spin' : ''}`} />
                 {migrating ? 'Migrating...' : `Sync ${unmigratedBranchCount} Legacy Branch(es)`}
@@ -1659,7 +1658,7 @@ export default function LocationsPage() {
               <button
                 type="button"
                 onClick={() => setCustomTypeOpen(true)}
-                className="api-pill-btn px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
+                className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5"
               >
                 <FolderPlus className="w-3.5 h-3.5" />
                 Custom Type
@@ -1735,7 +1734,7 @@ export default function LocationsPage() {
                 setBranchFilter(e.target.value);
                 setPage(1);
               }}
-              className="px-2.5 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
+              className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
             >
               <option value="all">All Branches</option>
               {authorizedBranches.map((b) => (
@@ -1750,7 +1749,7 @@ export default function LocationsPage() {
                 setTypeFilter(e.target.value);
                 setPage(1);
               }}
-              className="px-2.5 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
+              className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
             >
               <option value="all">All Location Types</option>
               {PRESET_LOCATION_TYPES.map((t) => (
@@ -1765,7 +1764,7 @@ export default function LocationsPage() {
                 setStatusFilter(e.target.value as typeof statusFilter);
                 setPage(1);
               }}
-              className="px-2.5 py-1.5 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
+              className="px-2.5 py-1.5 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg"
             >
               <option value="all">All Statuses</option>
               <option value="active">Active Only</option>
@@ -1776,7 +1775,7 @@ export default function LocationsPage() {
       />
 
       {/* Locations Table */}
-      <div className="api-glass-card overflow-hidden">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         {paginatedSummaries.length === 0 ? (
           <EmptyState
             icon={<Warehouse className="w-6 h-6" />}
@@ -1819,7 +1818,7 @@ export default function LocationsPage() {
                           <div className="flex items-center gap-2">
                             <Link
                               to={`/locations/${loc.locationId}`}
-                              className="font-bold text-[#172033] dark:text-white hover:text-[#2563EB] dark:hover:text-blue-400"
+                              className="font-bold text-[#0F172A] dark:text-white hover:text-[#2563EB] dark:hover:text-blue-400"
                             >
                               {loc.name}
                             </Link>
@@ -1832,7 +1831,7 @@ export default function LocationsPage() {
                           )}
                         </td>
                         <td className="py-3 px-3">
-                          <p className="font-semibold text-[#172033] dark:text-slate-200">
+                          <p className="font-semibold text-[#0F172A] dark:text-slate-200">
                             {item.branchName}
                           </p>
                         </td>
@@ -1842,7 +1841,7 @@ export default function LocationsPage() {
                           </StatusBadge>
                         </td>
                         <td className="py-3 px-3">
-                          <p className="font-medium text-[#172033] dark:text-slate-200">
+                          <p className="font-medium text-[#0F172A] dark:text-slate-200">
                             {loc.managerName || '—'}
                           </p>
                           <p className="text-[11px] text-slate-500">
@@ -1850,14 +1849,14 @@ export default function LocationsPage() {
                           </p>
                         </td>
                         <td className="py-3 px-3 text-right tabular-nums">
-                          <p className="font-bold text-[#172033] dark:text-white">
+                          <p className="font-bold text-[#0F172A] dark:text-white">
                             {item.totalOnHandQty.toLocaleString()}
                           </p>
                           <p className="text-[11px] text-slate-500">
                             {item.distinctProducts} product(s)
                           </p>
                         </td>
-                        <td className="py-3 px-3 text-right font-bold tabular-nums text-[#172033] dark:text-white">
+                        <td className="py-3 px-3 text-right font-bold tabular-nums text-[#0F172A] dark:text-white">
                           {formatMoney(item.totalStockValueMinor, currency)}
                         </td>
                         <td className="py-3 px-3">

@@ -325,7 +325,7 @@ export default function CrmPage() {
               <button
                 type="button"
                 onClick={() => setLeadModalOpen(true)}
-                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-100 transition-colors"
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold text-[#0F172A] dark:text-slate-100 transition-colors"
               >
                 <Plus className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" /> Add Lead
               </button>
@@ -374,10 +374,10 @@ export default function CrmPage() {
             type="button"
             onClick={() => setTab('pipeline')}
             className={`px-3.5 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-              tab === 'pipeline'
-                ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-            }`}
+ tab === 'pipeline'
+ ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400'
+ : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
+ }`}
           >
             Sales Pipeline ({crmLeads.length})
           </button>
@@ -385,10 +385,10 @@ export default function CrmPage() {
             type="button"
             onClick={() => setTab('quotes')}
             className={`px-3.5 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 ${
-              tab === 'quotes'
-                ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-            }`}
+ tab === 'quotes'
+ ? 'border-[#2563EB] text-[#2563EB] dark:border-blue-400 dark:text-blue-400'
+ : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
+ }`}
           >
             Quotations &amp; Estimates ({crmQuotes.length})
           </button>
@@ -399,7 +399,7 @@ export default function CrmPage() {
         <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 uppercase">
+              <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 uppercase">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Lead / Company</th>
                   <th className="px-4 py-3 font-semibold">Contact</th>
@@ -418,9 +418,9 @@ export default function CrmPage() {
                   </tr>
                 ) : (
                   crmLeads.map((lead) => (
-                    <tr key={lead.leadId} className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors">
+                    <tr key={lead.leadId} className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/50 transition-colors">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-[#172033] dark:text-white">
+                        <p className="font-semibold text-[#0F172A] dark:text-white">
                           {lead.fullName}
                         </p>
                         {lead.companyName && (
@@ -439,7 +439,7 @@ export default function CrmPage() {
                           onChange={(e) =>
                             void handleStageChange(lead, e.target.value as CrmLeadStage)
                           }
-                          className="px-2 py-1 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 capitalize focus:outline-none focus:border-[#2563EB]"
+                          className="px-2 py-1 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 capitalize focus:outline-none focus:border-[#2563EB]"
                         >
                           {STAGES.map((s) => (
                             <option key={s} value={s}>
@@ -448,7 +448,7 @@ export default function CrmPage() {
                           ))}
                         </select>
                       </td>
-                      <td className="px-4 py-3 text-right tabular-nums font-semibold text-[#172033] dark:text-white">
+                      <td className="px-4 py-3 text-right tabular-nums font-semibold text-[#0F172A] dark:text-white">
                         {formatMoney(lead.estimatedValueMinor, sym)}
                       </td>
                       <td className="px-4 py-3 text-right">
@@ -481,7 +481,7 @@ export default function CrmPage() {
         <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 uppercase">
+              <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 uppercase">
                 <tr>
                   <th className="px-4 py-3 font-semibold">Quote #</th>
                   <th className="px-4 py-3 font-semibold">Customer</th>
@@ -518,10 +518,10 @@ export default function CrmPage() {
                     return (
                       <tr
                         key={quote.quoteId}
-                        className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors"
+                        className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/50 transition-colors"
                       >
                         <td className="px-4 py-3">
-                          <span className="font-mono font-semibold text-[#172033] dark:text-white">
+                          <span className="font-mono font-semibold text-[#0F172A] dark:text-white">
                             {quote.quoteNumber}
                           </span>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -529,7 +529,7 @@ export default function CrmPage() {
                           </p>
                         </td>
                         <td className="px-4 py-3">
-                          <div className="font-medium text-[#172033] dark:text-slate-100">{quote.customerName}</div>
+                          <div className="font-medium text-[#0F172A] dark:text-slate-100">{quote.customerName}</div>
                           <div className="text-[11px] text-slate-500 dark:text-slate-400">
                             {quote.items.length} line(s)
                           </div>
@@ -547,7 +547,7 @@ export default function CrmPage() {
                                 e.target.value as CrmQuoteStatus
                               )
                             }
-                            className="px-2 py-1 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 capitalize focus:outline-none focus:border-[#2563EB]"
+                            className="px-2 py-1 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 capitalize focus:outline-none focus:border-[#2563EB]"
                           >
                             {QUOTE_STATUSES.map((s) => (
                               <option key={s} value={s}>
@@ -556,7 +556,7 @@ export default function CrmPage() {
                             ))}
                           </select>
                         </td>
-                        <td className="px-4 py-3 text-right tabular-nums font-bold text-[#172033] dark:text-white">
+                        <td className="px-4 py-3 text-right tabular-nums font-bold text-[#0F172A] dark:text-white">
                           {formatMoney(quote.totalMinor, sym)}
                         </td>
                         <td className="px-4 py-3 text-right">
@@ -564,7 +564,7 @@ export default function CrmPage() {
                             <button
                               type="button"
                               onClick={() => handleDownloadQuotePdf(quote)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors px-2.5 py-1 text-xs font-semibold"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-2.5 py-1 text-xs font-semibold"
                             >
                               PDF
                             </button>
@@ -606,12 +606,12 @@ export default function CrmPage() {
                 <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
                   <Briefcase className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h2 className="font-bold text-sm text-[#172033] dark:text-white">Add Pipeline Lead</h2>
+                <h2 className="font-bold text-sm text-[#0F172A] dark:text-white">Add Pipeline Lead</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setLeadModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -624,7 +624,7 @@ export default function CrmPage() {
                     required
                     value={leadName}
                     onChange={(e) => setLeadName(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
@@ -632,7 +632,7 @@ export default function CrmPage() {
                   <input
                     value={leadCompany}
                     onChange={(e) => setLeadCompany(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
@@ -640,7 +640,7 @@ export default function CrmPage() {
                   <input
                     value={leadPhone}
                     onChange={(e) => setLeadPhone(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
@@ -649,7 +649,7 @@ export default function CrmPage() {
                     type="email"
                     value={leadEmail}
                     onChange={(e) => setLeadEmail(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
@@ -657,7 +657,7 @@ export default function CrmPage() {
                   <select
                     value={leadSource}
                     onChange={(e) => setLeadSource(e.target.value as CrmLead['source'])}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     <option value="whatsapp">WhatsApp</option>
                     <option value="walk_in">Walk-in</option>
@@ -674,7 +674,7 @@ export default function CrmPage() {
                     min="0"
                     value={leadValueStr}
                     onChange={(e) => setLeadValueStr(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </div>
@@ -684,7 +684,7 @@ export default function CrmPage() {
                   value={leadAssignee}
                   onChange={(e) => setLeadAssignee(e.target.value)}
                   placeholder="Optional rep name"
-                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -693,14 +693,14 @@ export default function CrmPage() {
                   rows={2}
                   value={leadNotes}
                   onChange={(e) => setLeadNotes(e.target.value)}
-                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div className="flex justify-end gap-2 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setLeadModalOpen(false)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold"
                 >
                   Cancel
                 </button>
@@ -725,12 +725,12 @@ export default function CrmPage() {
                 <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
                   <FileText className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
                 </span>
-                <h2 className="font-bold text-sm text-[#172033] dark:text-white">Create Quotation</h2>
+                <h2 className="font-bold text-sm text-[#0F172A] dark:text-white">Create Quotation</h2>
               </div>
               <button
                 type="button"
                 onClick={() => setQuoteModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+                className="p-1.5 rounded-lg text-slate-500 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -742,7 +742,7 @@ export default function CrmPage() {
                   <select
                     value={quoteLeadId}
                     onChange={(e) => applyLeadToQuote(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     <option value="">Manual customer entry</option>
                     {crmLeads.map((l) => (
@@ -759,7 +759,7 @@ export default function CrmPage() {
                     required
                     value={quoteValidUntil}
                     onChange={(e) => setQuoteValidUntil(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
@@ -768,7 +768,7 @@ export default function CrmPage() {
                     required
                     value={quoteCustomerName}
                     onChange={(e) => setQuoteCustomerName(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
@@ -776,14 +776,14 @@ export default function CrmPage() {
                   <input
                     value={quoteCustomerPhone}
                     onChange={(e) => setQuoteCustomerPhone(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </div>
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="font-semibold text-[#172033] dark:text-slate-200">Quotation Lines</label>
+                  <label className="font-semibold text-[#0F172A] dark:text-slate-200">Quotation Lines</label>
                   <button
                     type="button"
                     onClick={() =>
@@ -801,12 +801,12 @@ export default function CrmPage() {
                 {quoteLines.map((line, idx) => (
                   <div
                     key={idx}
-                    className="grid grid-cols-12 gap-2 items-center bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 p-2 rounded-xl"
+                    className="grid grid-cols-12 gap-2 items-center bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 p-2 rounded-xl"
                   >
                     <select
                       value={line.productId}
                       onChange={(e) => updateQuoteLine(idx, { productId: e.target.value })}
-                      className="col-span-12 sm:col-span-4 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                      className="col-span-12 sm:col-span-4 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                     >
                       <option value="">Custom item...</option>
                       {products.map((p) => (
@@ -820,7 +820,7 @@ export default function CrmPage() {
                       placeholder="Description"
                       value={line.description}
                       onChange={(e) => updateQuoteLine(idx, { description: e.target.value })}
-                      className="col-span-12 sm:col-span-3 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                      className="col-span-12 sm:col-span-3 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                     />
                     <input
                       type="number"
@@ -828,7 +828,7 @@ export default function CrmPage() {
                       placeholder="Qty"
                       value={line.quantity}
                       onChange={(e) => updateQuoteLine(idx, { quantity: e.target.value })}
-                      className="col-span-5 sm:col-span-2 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                      className="col-span-5 sm:col-span-2 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                     />
                     <input
                       type="number"
@@ -837,7 +837,7 @@ export default function CrmPage() {
                       placeholder="Price"
                       value={line.unitPriceStr}
                       onChange={(e) => updateQuoteLine(idx, { unitPriceStr: e.target.value })}
-                      className="col-span-5 sm:col-span-2 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                      className="col-span-5 sm:col-span-2 px-2 py-1.5 border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                     />
                     {quoteLines.length > 1 && (
                       <button
@@ -863,7 +863,7 @@ export default function CrmPage() {
                     min="0"
                     value={quoteDiscountStr}
                     onChange={(e) => setQuoteDiscountStr(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
                 <div>
@@ -874,7 +874,7 @@ export default function CrmPage() {
                     min="0"
                     value={quoteTaxStr}
                     onChange={(e) => setQuoteTaxStr(e.target.value)}
-                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 font-mono focus:outline-none focus:border-[#2563EB]"
                   />
                 </div>
               </div>
@@ -885,7 +885,7 @@ export default function CrmPage() {
                   value={quoteNotes}
                   onChange={(e) => setQuoteNotes(e.target.value)}
                   placeholder="Delivery timeline or payment terms"
-                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
 
@@ -893,7 +893,7 @@ export default function CrmPage() {
                 <button
                   type="button"
                   onClick={() => setQuoteModalOpen(false)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors px-4 py-2 text-xs font-semibold"
                 >
                   Cancel
                 </button>

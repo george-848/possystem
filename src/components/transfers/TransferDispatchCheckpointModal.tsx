@@ -63,21 +63,21 @@ export function TransferDispatchCheckpointModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 p-4"
       onClick={() => !submitting && onClose()}
     >
       <form
         onSubmit={onSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="api-glass-card rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
+        className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto my-auto"
       >
         <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2.5">
-            <span className="api-medallion w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
+            <span className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
               <Truck className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 {mode === 'dispatch'
                   ? `Confirm Dispatch — ${transfer.transferNumber}`
                   : `Update Transit Location — ${transfer.transferNumber}`}
@@ -90,7 +90,7 @@ export function TransferDispatchCheckpointModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-500 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-slate-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
@@ -115,7 +115,7 @@ export function TransferDispatchCheckpointModal({
               value={locFormSource}
               onChange={(e) => setLocFormSource(e.target.value)}
               disabled={mode === 'update_location'}
-              className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:bg-[#F5F7FB] dark:disabled:bg-slate-800/50 disabled:text-slate-500 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 disabled:bg-[#F8FAFC] dark:disabled:bg-slate-800/50 disabled:text-slate-500 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
           <div>
@@ -127,7 +127,7 @@ export function TransferDispatchCheckpointModal({
               maxLength={120}
               value={locFormDest}
               onChange={(e) => setLocFormDest(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
         </div>
@@ -144,7 +144,7 @@ export function TransferDispatchCheckpointModal({
             value={locFormTransit}
             onChange={(e) => setLocFormTransit(e.target.value)}
             placeholder="e.g., En route to Retail Store / Nkawkaw Transit Hub"
-            className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+            className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
           />
           <div className="flex flex-wrap gap-1.5 mt-2">
             {checkpointPresets.map((preset) => (
@@ -152,7 +152,7 @@ export function TransferDispatchCheckpointModal({
                 key={preset}
                 type="button"
                 onClick={() => setLocFormTransit(preset)}
-                className="api-pill-btn px-2.5 py-1 text-[11px]"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-[11px]"
               >
                 {preset}
               </button>
@@ -171,7 +171,7 @@ export function TransferDispatchCheckpointModal({
               value={locFormCarrier}
               onChange={(e) => setLocFormCarrier(e.target.value)}
               placeholder="Driver / Van / Staff Name"
-              className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
           <div>
@@ -184,7 +184,7 @@ export function TransferDispatchCheckpointModal({
               value={locFormEta}
               onChange={(e) => setLocFormEta(e.target.value)}
               placeholder="e.g., Today 17:00"
-              className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
         </div>
@@ -199,7 +199,7 @@ export function TransferDispatchCheckpointModal({
             value={locFormNotes}
             onChange={(e) => setLocFormNotes(e.target.value)}
             placeholder="Optional seal number or route remarks"
-            className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+            className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
           />
         </div>
 
@@ -207,7 +207,7 @@ export function TransferDispatchCheckpointModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold"
           >
             Cancel
           </button>

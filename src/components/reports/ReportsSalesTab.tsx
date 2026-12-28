@@ -1,5 +1,4 @@
 import React, { memo } from 'react';
-import { motion } from 'motion/react';
 import {
   Bar,
   CartesianGrid,
@@ -16,7 +15,6 @@ import {
 import { BarChart3 } from 'lucide-react';
 import {
   AnimatedCounter,
-  CORP_EASE,
   CorporateChartTooltip,
   SwingIndicator,
 } from '../AnalyticsPrimitives';
@@ -58,18 +56,11 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
   branchMap,
 }: ReportsSalesTabProps) {
   return (
-    <motion.div
-      key="sales"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.18, ease: CORP_EASE }}
-      className="space-y-3"
-    >
+    <div key="sales" className="space-y-3 enterprise-fade-up">
       <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 divide-y sm:divide-y-0 sm:divide-x divide-[#E2E8F0] dark:divide-slate-800">
         <div className="p-4">
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">Receipts</p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#0F172A] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.salesCount}
               formatter={(v) => Math.round(v).toLocaleString()}
@@ -90,7 +81,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Gross Revenue
           </p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#0F172A] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.grossRevenueMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -111,7 +102,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             Avg Order Value
           </p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#0F172A] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.aovMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -146,7 +137,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
           <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
             {taxLabel} ({taxInclusive ? 'Incl.' : 'Excl.'})
           </p>
-          <p className="text-xl font-bold text-[#172033] dark:text-white tabular-nums mt-1">
+          <p className="text-xl font-bold text-[#0F172A] dark:text-white tabular-nums mt-1">
             <AnimatedCounter
               value={financialSummary.taxMinor}
               formatter={(v) => formatMoney(Math.round(v), currency)}
@@ -180,10 +171,10 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
-        <div className="lg:col-span-2 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs corp-card-hover p-4">
+        <div className="lg:col-span-2 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-4">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 Peak Shopping Hours &amp; Revenue Density
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -236,9 +227,9 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
           </div>
         </div>
 
-        <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs corp-card-hover p-4 flex flex-col justify-between">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-4 flex flex-col justify-between">
           <div>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">Payment Method Mix</h3>
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Payment Method Mix</h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 mb-3">
               Tender share across {filteredSales.length} receipts
             </p>
@@ -270,7 +261,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
                 </PieChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-sm font-bold text-[#172033] dark:text-white tabular-nums">
+                <span className="text-sm font-bold text-[#0F172A] dark:text-white tabular-nums">
                   {filteredSales.length}
                 </span>
                 <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
@@ -294,7 +285,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
                     />
                     {pm.label} ({pm.count})
                   </span>
-                  <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-100">
+                  <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-100">
                     {formatMoney(pm.amountMinor, currency)} ({pm.sharePct}%)
                   </span>
                 </div>
@@ -307,8 +298,8 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         {/* Top Customers */}
         <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-          <div className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-2.5 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+          <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-2.5 flex items-center justify-between">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Top Customers ({filteredCustomers.length})
             </h3>
             <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
@@ -324,10 +315,10 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
               filteredCustomers.slice(0, 12).map((c) => (
                 <div
                   key={c.customerId}
-                  className="px-5 py-2.5 flex items-center justify-between hover:bg-[#F5F7FB]/60 dark:hover:bg-slate-800/40 transition-colors"
+                  className="px-5 py-2.5 flex items-center justify-between hover:bg-[#F8FAFC]/60 dark:hover:bg-slate-800/40 transition-colors"
                 >
                   <div>
-                    <p className="font-semibold text-[#172033] dark:text-slate-100">{c.fullName}</p>
+                    <p className="font-semibold text-[#0F172A] dark:text-slate-100">{c.fullName}</p>
                     <p className="text-[11px] text-slate-600 dark:text-slate-300 font-mono">
                       {c.transactionCount} visit(s)
                       {c.phone ? ` · ${c.phone}` : ''}
@@ -344,8 +335,8 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
 
         {/* Customer Refunds Ledger */}
         <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-          <div className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-2.5 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+          <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-2.5 flex items-center justify-between">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Refunds &amp; Returns ({filteredRefunds.length})
             </h3>
             <span className="text-xs tabular-nums text-rose-700 dark:text-rose-400 font-semibold">
@@ -361,10 +352,10 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
               filteredRefunds.slice(0, 15).map((r) => (
                 <div
                   key={r.refundId}
-                  className="px-5 py-2.5 flex items-center justify-between gap-2 hover:bg-[#F5F7FB]/60 dark:hover:bg-slate-800/40 transition-colors"
+                  className="px-5 py-2.5 flex items-center justify-between gap-2 hover:bg-[#F8FAFC]/60 dark:hover:bg-slate-800/40 transition-colors"
                 >
                   <div className="min-w-0">
-                    <p className="font-mono font-semibold text-[#172033] dark:text-slate-100 truncate">
+                    <p className="font-mono font-semibold text-[#0F172A] dark:text-slate-100 truncate">
                       {r.refundNumber} · {r.transactionNumber || r.saleId}
                     </p>
                     <p className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
@@ -383,8 +374,8 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
 
       {/* Audited Sales Ledger */}
       <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-        <div className="bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-2.5 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+        <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-2.5 flex items-center justify-between">
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
             Audited Sales Ledger ({filteredSales.length})
           </h3>
           <span className="text-xs text-slate-600 dark:text-slate-300 font-medium">
@@ -393,7 +384,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
         </div>
         <div className="overflow-x-auto max-h-[380px]">
           <table className="w-full text-left border-collapse text-xs">
-            <thead className="sticky top-0 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 font-semibold text-slate-700 dark:text-slate-200 z-10">
+            <thead className="sticky top-0 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 font-semibold text-slate-700 dark:text-slate-200 z-10">
               <tr>
                 <th className="py-2.5 px-4">Receipt #</th>
                 <th className="py-2.5 px-4">Branch</th>
@@ -410,9 +401,9 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
               {filteredSales.slice(0, 60).map((s) => (
                 <tr
                   key={s.saleId}
-                  className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors"
+                  className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/50 transition-colors"
                 >
-                  <td className="py-2.5 px-4 font-mono font-semibold text-[#172033] dark:text-slate-100">
+                  <td className="py-2.5 px-4 font-mono font-semibold text-[#0F172A] dark:text-slate-100">
                     {s.transactionNumber}
                   </td>
                   <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
@@ -445,7 +436,7 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
                   <td className="py-2.5 px-4 text-right tabular-nums text-slate-700 dark:text-slate-300">
                     {formatMoney(s.taxMinor, currency)}
                   </td>
-                  <td className="py-2.5 px-4 text-right tabular-nums font-bold text-[#172033] dark:text-slate-100">
+                  <td className="py-2.5 px-4 text-right tabular-nums font-bold text-[#0F172A] dark:text-slate-100">
                     {formatMoney(s.totalMinor, currency)}
                   </td>
                   <td className="py-2.5 px-4 text-right text-slate-600 dark:text-slate-300 tabular-nums">
@@ -464,6 +455,6 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
           </table>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 });

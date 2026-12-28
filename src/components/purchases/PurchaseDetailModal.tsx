@@ -51,15 +51,15 @@ export const PurchaseDetailModal = memo(function PurchaseDetailModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="api-glass-card rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-3xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
         <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
           <div>
-            <h3 className="text-base font-bold text-[#172033] dark:text-white font-mono">
+            <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-mono">
               {detailPo.purchaseNumber}
             </h3>
             <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
@@ -93,7 +93,7 @@ export const PurchaseDetailModal = memo(function PurchaseDetailModal({
                 const recQty = roundStockQty(Number(it.receivedQuantity || 0));
                 return (
                   <tr key={it.itemId}>
-                    <td className="py-2 font-medium text-[#172033] dark:text-white">{it.productName}</td>
+                    <td className="py-2 font-medium text-[#0F172A] dark:text-white">{it.productName}</td>
                     <td className="py-2 text-right tabular-nums text-slate-700 dark:text-slate-200">
                       {it.quantity} {it.unitCode || ''}
                       {factor !== 1 && (
@@ -108,7 +108,7 @@ export const PurchaseDetailModal = memo(function PurchaseDetailModal({
                     <td className="py-2 text-right tabular-nums text-slate-700 dark:text-slate-200">
                       {formatMoney(it.unitCostMinor, currency)}
                     </td>
-                    <td className="py-2 text-right tabular-nums font-semibold text-[#172033] dark:text-white">
+                    <td className="py-2 text-right tabular-nums font-semibold text-[#0F172A] dark:text-white">
                       {formatMoney(it.lineTotalMinor, currency)}
                     </td>
                     {(detailPo.status === 'received' || detailPo.status === 'partially_received') &&
@@ -118,7 +118,7 @@ export const PurchaseDetailModal = memo(function PurchaseDetailModal({
                             <button
                               type="button"
                               onClick={() => onOpenReturn(detailPo, it)}
-                              className="api-pill-btn inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 cursor-pointer"
+                              className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-semibold text-amber-700 dark:text-amber-300 cursor-pointer"
                               title="Return items to supplier"
                             >
                               <RotateCcw className="w-3 h-3" />
@@ -140,7 +140,7 @@ export const PurchaseDetailModal = memo(function PurchaseDetailModal({
           <div className="flex flex-wrap items-center gap-3 text-slate-600 dark:text-slate-300">
             <span>
               Paid:{' '}
-              <strong className="tabular-nums text-[#172033] dark:text-white">
+              <strong className="tabular-nums text-[#0F172A] dark:text-white">
                 {formatMoney(detailPo.paidMinor, currency)}
               </strong>
             </span>
@@ -151,7 +151,7 @@ export const PurchaseDetailModal = memo(function PurchaseDetailModal({
               </span>
             )}
           </div>
-          <span className="font-bold text-[#172033] dark:text-white tabular-nums">
+          <span className="font-bold text-[#0F172A] dark:text-white tabular-nums">
             Total: {formatMoney(detailPo.totalMinor, currency)}
           </span>
         </div>
@@ -161,7 +161,7 @@ export const PurchaseDetailModal = memo(function PurchaseDetailModal({
             type="button"
             disabled={loadingItems}
             onClick={onPrintPo}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200 disabled:opacity-50 cursor-pointer"
           >
             <Printer className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
             Print PO
@@ -169,7 +169,7 @@ export const PurchaseDetailModal = memo(function PurchaseDetailModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
           >
             Close
           </button>

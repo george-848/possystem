@@ -306,14 +306,6 @@ export default function TransfersPage() {
 
   const sourceBranchObj = branchesById.get(sourceBranchId);
   const destinationBranchObj = branchesById.get(destinationBranchId);
-  const sourceStorageZones = useMemo(
-    () => getBranchStorageLocations(sourceBranchObj),
-    [sourceBranchObj]
-  );
-  const destinationStorageZones = useMemo(
-    () => getBranchStorageLocations(destinationBranchObj),
-    [destinationBranchObj]
-  );
 
   const activeSourceLocations = useMemo(
     () =>
@@ -1682,10 +1674,10 @@ export default function TransfersPage() {
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap ${
-                active
-                  ? 'bg-[#2563EB] text-white shadow-xs'
-                  : 'bg-[#F5F7FB] dark:bg-[#0B1320] text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
-              }`}
+ active
+ ? 'bg-[#2563EB] text-white shadow-xs'
+ : 'bg-[#F8FAFC] dark:bg-[#0B1320] text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+ }`}
             >
               <span>{tab.label}</span>
               {tab.count !== undefined && (
@@ -1705,7 +1697,7 @@ export default function TransfersPage() {
       </div>
 
       {/* Location & Route Filter Toolbar */}
-      <div className="api-glass-card p-3.5 space-y-2.5">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3.5 space-y-2.5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2">
           <div className="lg:col-span-4 relative">
             <Search className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -1714,7 +1706,7 @@ export default function TransfersPage() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search transfer #, product, location, carrier..."
-              className="w-full pl-8 pr-3 py-2 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#172033]"
+              className="w-full pl-8 pr-3 py-2 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#0F172A]"
             />
           </div>
 
@@ -1726,7 +1718,7 @@ export default function TransfersPage() {
                 setLocationFilter('all');
                 if (e.target.value === 'all') setDirectionFilter('all');
               }}
-              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             >
               <option value="all">All Branches</option>
               {branches.map((b) => (
@@ -1741,7 +1733,7 @@ export default function TransfersPage() {
             <select
               value={locationFilter}
               onChange={(e) => setLocationFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             >
               <option value="all">All Warehouses / Locations</option>
               {filterLocationOptions.map((loc) => (
@@ -1757,7 +1749,7 @@ export default function TransfersPage() {
               value={directionFilter}
               disabled={branchFilter === 'all'}
               onChange={(e) => setDirectionFilter(e.target.value as TransferDirectionFilter)}
-              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:opacity-50 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 disabled:opacity-50 focus:outline-none focus:border-[#2563EB]"
             >
               <option value="all">All Routes</option>
               <option value="outbound">Outbound From</option>
@@ -1769,7 +1761,7 @@ export default function TransfersPage() {
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             >
               <option value="all">All Statuses</option>
               <option value="draft">Draft</option>
@@ -1790,18 +1782,18 @@ export default function TransfersPage() {
           <span>
             {activeTab === 'in_transit' ? (
               <>
-                Showing <strong className="font-mono text-[#172033] dark:text-slate-200">{inTransitRows.length}</strong>{' '}
+                Showing <strong className="font-mono text-[#0F172A] dark:text-slate-200">{inTransitRows.length}</strong>{' '}
                 product line(s) currently in transit
               </>
             ) : activeTab === 'discrepancies' ? (
               <>
-                Showing <strong className="font-mono text-[#172033] dark:text-slate-200">{discrepancyTransfers.length}</strong>{' '}
+                Showing <strong className="font-mono text-[#0F172A] dark:text-slate-200">{discrepancyTransfers.length}</strong>{' '}
                 transfer(s) with open variances
               </>
             ) : (
               <>
-                Showing <strong className="font-mono text-[#172033] dark:text-slate-200">{filteredTransfers.length}</strong>{' '}
-                of <strong className="font-mono text-[#172033] dark:text-slate-200">{stockTransfers.length}</strong>{' '}
+                Showing <strong className="font-mono text-[#0F172A] dark:text-slate-200">{filteredTransfers.length}</strong>{' '}
+                of <strong className="font-mono text-[#0F172A] dark:text-slate-200">{stockTransfers.length}</strong>{' '}
                 transfer(s)
               </>
             )}
@@ -1849,11 +1841,11 @@ export default function TransfersPage() {
         />
       ) : (
         /* Transfers Table */
-        <div className="api-glass-card overflow-hidden">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <tr className="border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 text-xs font-semibold text-slate-700 dark:text-slate-200">
                   <th className="py-3 px-4">Transfer # &amp; Type</th>
                   <th className="py-3 px-4">Origin Location</th>
                   <th className="py-3 px-4">Transit &amp; Carrier</th>
@@ -1890,7 +1882,7 @@ export default function TransfersPage() {
                       >
                         <td className="py-3 px-4">
                           <div className="flex items-center gap-1.5 flex-wrap">
-                            <p className="font-mono font-semibold text-[#172033] dark:text-slate-100">
+                            <p className="font-mono font-semibold text-[#0F172A] dark:text-slate-100">
                               {trf.transferNumber}
                             </p>
                             <StatusBadge tone={tType === 'intra_branch' ? 'teal' : 'blue'}>
@@ -1913,7 +1905,7 @@ export default function TransfersPage() {
                         </td>
 
                         <td className="py-3 px-4">
-                          <p className="text-xs font-semibold text-[#172033] dark:text-slate-100">
+                          <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
                             {srcLocLabel}
                           </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1959,7 +1951,7 @@ export default function TransfersPage() {
                         </td>
 
                         <td className="py-3 px-4">
-                          <p className="text-xs font-semibold text-[#172033] dark:text-slate-100">
+                          <p className="text-xs font-semibold text-[#0F172A] dark:text-slate-100">
                             {dstLocLabel}
                           </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1986,7 +1978,7 @@ export default function TransfersPage() {
                                 e.stopPropagation();
                                 void openInspectModal(trf, false);
                               }}
-                              className="api-pill-btn p-1.5"
+                              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5"
                               title="Inspect transfer items & route"
                             >
                               <Eye className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
@@ -1997,7 +1989,7 @@ export default function TransfersPage() {
                                 e.stopPropagation();
                                 void handleOpenWaybill(trf);
                               }}
-                              className="api-pill-btn p-1.5"
+                              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5"
                               title="Print transfer waybill / manifest"
                             >
                               <Printer className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
@@ -2046,7 +2038,7 @@ export default function TransfersPage() {
                                   className="p-1.5 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white hover:from-emerald-700 hover:to-teal-700 shadow-sm shadow-emerald-600/20"
                                   title="Approve"
                                 >
-                                  <CheckCircle2 className="w-3.5 h-3.5 enterprise-swing" />
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   type="button"
@@ -2059,7 +2051,7 @@ export default function TransfersPage() {
                                   className="p-1.5 rounded-xl bg-gradient-to-br from-rose-600 to-red-600 text-white hover:from-rose-700 hover:to-red-700 shadow-sm shadow-rose-600/20"
                                   title="Reject"
                                 >
-                                  <XCircle className="w-3.5 h-3.5 enterprise-swing" />
+                                  <XCircle className="w-3.5 h-3.5" />
                                 </button>
                               </>
                             )}
@@ -2076,7 +2068,7 @@ export default function TransfersPage() {
                                   }}
                                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/20 whitespace-nowrap"
                                 >
-                                  <Send className="w-3 h-3 enterprise-swing" />
+                                  <Send className="w-3 h-3" />
                                   Dispatch
                                 </button>
                               )}
@@ -2096,7 +2088,7 @@ export default function TransfersPage() {
                                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-sky-200 dark:border-sky-800/70 bg-sky-50 dark:bg-sky-950/50 text-sky-700 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900/50 text-xs font-semibold whitespace-nowrap"
                                       title="Update live transit checkpoint & carrier"
                                     >
-                                      <Navigation className="w-3 h-3 text-sky-600 dark:text-sky-400 enterprise-swing" />
+                                      <Navigation className="w-3 h-3 text-sky-600 dark:text-sky-400" />
                                       Track
                                     </button>
                                   )}
@@ -2109,7 +2101,7 @@ export default function TransfersPage() {
                                       }}
                                       className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-semibold shadow-sm shadow-emerald-600/20 whitespace-nowrap"
                                     >
-                                      <PackageCheck className="w-3.5 h-3.5 enterprise-swing" />
+                                      <PackageCheck className="w-3.5 h-3.5" />
                                       Receive
                                     </button>
                                   )}

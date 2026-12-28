@@ -109,16 +109,16 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 backdrop-blur-xs p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#14243A]/60 p-4"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="api-glass-card rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-4xl w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto my-auto">
         <div className="flex items-start justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-3.5 mb-4">
           <div>
             <div className="flex items-center gap-2">
-              <h3 className="text-base font-bold text-[#172033] dark:text-white font-mono">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white font-mono">
                 {activeTransfer.transferNumber}
               </h3>
               <StatusBadge tone={tType === 'intra_branch' ? 'teal' : 'blue'}>
@@ -136,7 +136,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
             <button
               type="button"
               onClick={() => onOpenWaybill(activeTransfer, transferItems)}
-              className="api-pill-btn inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold"
+              className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1 px-3 py-1 text-xs font-semibold"
             >
               <Printer className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" />
               Waybill
@@ -147,12 +147,12 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
         {/* Route Banner */}
         {tType === 'intra_branch' &&
         !['dispatched', 'in_transit', 'partially_received'].includes(activeTransfer.status) ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 text-xs">
             <div>
               <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                 1. Origin Location
               </p>
-              <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
+              <p className="font-semibold text-[#0F172A] dark:text-slate-100 mt-0.5">
                 {resolveSourceLocationLabel(activeTransfer)}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -164,7 +164,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
                 <ArrowRight className="w-3 h-3" />
                 2. Destination Location (Direct Internal Move)
               </p>
-              <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
+              <p className="font-semibold text-[#0F172A] dark:text-slate-100 mt-0.5">
                 {resolveDestinationLocationLabel(activeTransfer)}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -173,12 +173,12 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4 bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-3.5 text-xs">
             <div>
               <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                 1. Origin Location
               </p>
-              <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
+              <p className="font-semibold text-[#0F172A] dark:text-slate-100 mt-0.5">
                 {resolveSourceLocationLabel(activeTransfer)}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -191,7 +191,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
                 <ArrowRight className="w-3 h-3" />
                 2. Transit Checkpoint
               </p>
-              <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
+              <p className="font-semibold text-[#0F172A] dark:text-slate-100 mt-0.5">
                 {activeRouteSummary.transitCheckpoint}
               </p>
               <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-1 font-mono">
@@ -204,7 +204,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
               <p className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                 3. Destination Location
               </p>
-              <p className="font-semibold text-[#172033] dark:text-slate-100 mt-0.5">
+              <p className="font-semibold text-[#0F172A] dark:text-slate-100 mt-0.5">
                 {resolveDestinationLocationLabel(activeTransfer)}
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -238,7 +238,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
                       });
                     }
                   }}
-                  className="w-full px-3 py-2 text-sm border border-emerald-300 dark:border-emerald-800 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-emerald-600"
+                  className="w-full px-3 py-2 text-sm border border-emerald-300 dark:border-emerald-800 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-emerald-600"
                 >
                   {activeInventoryLocations
                     .filter((l) => l.branchId === activeTransfer.destinationBranchId)
@@ -260,7 +260,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
                   value={discrepancyNotes}
                   onChange={(e) => setDiscrepancyNotes(e.target.value)}
                   placeholder="Optional note on shortages or damaged cartons"
-                  className="w-full px-3 py-2 text-sm border border-emerald-300 dark:border-emerald-800 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
+                  className="w-full px-3 py-2 text-sm border border-emerald-300 dark:border-emerald-800 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600"
                 />
               </div>
             </div>
@@ -268,7 +268,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
 
           <div className="overflow-x-auto border border-[#E2E8F0] dark:border-slate-800 rounded-xl mb-5">
             <table className="w-full text-left border-collapse">
-              <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 text-xs">
+              <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 text-xs">
                 <tr>
                   <th className="py-2.5 px-3 font-semibold">Product</th>
                   <th className="py-2.5 px-3 font-semibold">Put-Away Bin</th>
@@ -317,7 +317,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
                       onFocusCapture={() => setActiveTransferItemId(it.itemId)}
                       className="cursor-pointer transition-colors"
                     >
-                      <td className="py-2.5 px-3 font-medium text-[#172033] dark:text-slate-100">
+                      <td className="py-2.5 px-3 font-medium text-[#0F172A] dark:text-slate-100">
                         <div>{it.productName}</div>
                         {destMatch?.matchType === 'new_to_branch' && (
                           <div className="text-[10px] font-normal text-blue-600 dark:text-blue-400">
@@ -341,7 +341,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
                                 },
                               }))
                             }
-                            className="w-28 px-2 py-1 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                            className="w-28 px-2 py-1 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                           />
                         ) : (
                           it.destinationLocation || activeRouteSummary.destinationZone
@@ -360,7 +360,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
                           </span>
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono text-[#172033] dark:text-slate-100">
+                      <td className="py-2.5 px-3 text-right font-mono text-[#0F172A] dark:text-slate-100">
                         {receiveMode ? (
                           <input
                             type="number"
@@ -378,13 +378,13 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
                                 },
                               }));
                             }}
-                            className="w-20 px-2 py-1 text-right border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                            className="w-20 px-2 py-1 text-right border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                           />
                         ) : (
                           `${it.receivedQuantity} ${it.unitCode || ''}`.trim()
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono text-[#172033] dark:text-slate-100">
+                      <td className="py-2.5 px-3 text-right font-mono text-[#0F172A] dark:text-slate-100">
                         {receiveMode ? (
                           <input
                             type="number"
@@ -402,13 +402,13 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
                                 },
                               }));
                             }}
-                            className="w-20 px-2 py-1 text-right border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                            className="w-20 px-2 py-1 text-right border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                           />
                         ) : (
                           `${it.damagedQuantity} ${it.unitCode || ''}`.trim()
                         )}
                       </td>
-                      <td className="py-2.5 px-3 text-right font-mono text-[#172033] dark:text-slate-100">
+                      <td className="py-2.5 px-3 text-right font-mono text-[#0F172A] dark:text-slate-100">
                         {receiveMode ? (
                           <input
                             type="number"
@@ -426,7 +426,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
                                 },
                               }));
                             }}
-                            className="w-20 px-2 py-1 text-right border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                            className="w-20 px-2 py-1 text-right border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                           />
                         ) : (
                           `${it.missingQuantity || 0} ${it.unitCode || ''}`.trim()
@@ -450,7 +450,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
             <button
               type="button"
               onClick={onClose}
-              className="api-pill-btn px-4 py-2 text-xs font-semibold"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold"
             >
               Close
             </button>
@@ -492,7 +492,7 @@ export const TransferInspectReceiveModal = memo(function TransferInspectReceiveM
                 <button
                   type="button"
                   onClick={() => onUpdateTransitLocation(activeTransfer)}
-                  className="api-pill-btn inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#2563EB] dark:text-blue-400"
+                  className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#2563EB] dark:text-blue-400"
                 >
                   <Navigation className="w-3.5 h-3.5" />
                   Update Transit Location

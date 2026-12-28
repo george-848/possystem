@@ -2,34 +2,19 @@ import React, { Suspense, lazy, useCallback, useDeferredValue, useEffect, useMem
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
-  Award,
   Barcode,
   Camera,
   CheckCircle2,
-  Clock,
-  CreditCard,
   ExternalLink,
-  FileSpreadsheet,
-  Gift,
   LayoutGrid,
   List,
   MapPin,
-  Minus,
   Monitor,
   MoreHorizontal,
-  Package,
   PauseCircle,
-  Percent,
-  Plus,
   Receipt,
   Search,
-  ShieldCheck,
-  ShoppingCart,
   SlidersHorizontal,
-  Table2,
-  Tag,
-  Trash2,
-  UserPlus,
   Volume2,
   VolumeX,
   Wallet,
@@ -41,23 +26,40 @@ const BarcodeScannerModal = lazy(() =>
   import('../components/BarcodeScannerModal').then((m) => ({ default: m.BarcodeScannerModal }))
 );
 import {
-  HeldOrdersModal,
-  HoldOrderModal,
-  RecentReceiptsModal,
-  ShiftDrawerModal,
-  SupervisorPinModal,
   loadHeldOrders,
   saveHeldOrders,
   type HeldOrderRecord,
-} from '../components/PosTerminalModals';
+} from '../lib/heldOrders';
 import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
-import { ReceiptModal } from '../components/ReceiptModal';
-import { ScannerConfigModal } from '../components/ScannerConfigModal';
 import { PosCartPanel } from '../components/pos/PosCartPanel';
 import { PosCatalogGrid } from '../components/pos/PosCatalogGrid';
 import { PosPaymentModal } from '../components/pos/PosPaymentModal';
-import { PosQuickCustomerModal } from '../components/pos/PosQuickCustomerModal';
 import { PosShortcutBar } from '../components/pos/PosShortcutBar';
+
+const HoldOrderModal = lazy(() =>
+  import('../components/PosTerminalModals').then((m) => ({ default: m.HoldOrderModal }))
+);
+const HeldOrdersModal = lazy(() =>
+  import('../components/PosTerminalModals').then((m) => ({ default: m.HeldOrdersModal }))
+);
+const RecentReceiptsModal = lazy(() =>
+  import('../components/PosTerminalModals').then((m) => ({ default: m.RecentReceiptsModal }))
+);
+const ShiftDrawerModal = lazy(() =>
+  import('../components/PosTerminalModals').then((m) => ({ default: m.ShiftDrawerModal }))
+);
+const SupervisorPinModal = lazy(() =>
+  import('../components/PosTerminalModals').then((m) => ({ default: m.SupervisorPinModal }))
+);
+const ReceiptModal = lazy(() =>
+  import('../components/ReceiptModal').then((m) => ({ default: m.ReceiptModal }))
+);
+const ScannerConfigModal = lazy(() =>
+  import('../components/ScannerConfigModal').then((m) => ({ default: m.ScannerConfigModal }))
+);
+const PosQuickCustomerModal = lazy(() =>
+  import('../components/pos/PosQuickCustomerModal').then((m) => ({ default: m.PosQuickCustomerModal }))
+);
 import { useAuth } from '../contexts/AuthContext';
 import { useCoreData } from '../contexts/DataContext';
 import { useEntitlements } from '../contexts/EntitlementContext';
@@ -72,7 +74,6 @@ import {
   saveScannerConfig,
   type ScannerInputConfig,
 } from '../lib/barcode';
-import { getEarliestBatchHint } from '../lib/batchFefo';
 import {
   type CustomerDisplayPayload,
   publishCustomerDisplayState,
@@ -83,7 +84,6 @@ import type { DiningTable } from '../types/extensions';
 import {
   computeBomCostAndAvailability,
   computeBundleCostMarginAndAvailability,
-  getSellableUnitsForProduct,
   ITEM_CLASSIFICATION_LABELS,
   normalizeProduct,
   resolveBarcodeOrSkuWithUnit,
@@ -94,7 +94,6 @@ import {
   calculateLineAmounts,
   calculateOrderTotals,
   formatMoney,
-  formatTaxDisplayValue,
   fromMinorUnits,
   resolveProductTaxCategory,
   toMinorUnits,
@@ -107,7 +106,6 @@ import {
   saveOfflineCatalog,
   shouldQueueOfflineError,
 } from '../lib/offlineQueue';
-import { sanitizeImageSrc } from '../lib/url';
 import {
   canUserAccessLocation,
   getLocationTypeLabel,
@@ -361,6 +359,17 @@ export function PosTerminalPage() {
   const cartRef = useRef<CartLine[]>(cart);
   cartRef.current = cart;
   const [confirmClearCart, setConfirmClearCart] = useState(false);
+  const [clearedCartSnapshot, setClearedCartSnapshot] = useState<{
+    cart: CartLine[];
+    orderDiscountInput: string;
+    orderNote: string;
+    tableNumber: string;
+    orderType: RestaurantOrderType;
+    selectedCustomerId: string;
+    loyaltyPointsInput: string;
+    storeCreditInput: string;
+    branchId: string;
+  } | null>(null);
   const [showCameraScanner, setShowCameraScanner] = useState(false);
   const [showScannerConfig, setShowScannerConfig] = useState(false);
   const [scannerConfig, setScannerConfig] = useState<ScannerInputConfig>(DEFAULT_SCANNER_CONFIG);
@@ -1093,6 +1102,22 @@ export function PosTerminalPage() {
     getProductAvailability,
   ]);
 
+  const cartQtyByProduct = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const line of cart) {
+      map.set(
+        line.product.productId,
+        roundStockQty((map.get(line.product.productId) || 0) + line.quantity, 4)
+      );
+    }
+    return map;
+  }, [cart]);
+
+  const highlightedCatalogProductId = useMemo(() => {
+    if (!highlightedProductId) return null;
+    return cart.find((line) => line.lineKey === highlightedProductId)?.product.productId || null;
+  }, [cart, highlightedProductId]);
+
   const highlightCartProduct = useCallback((lineKey: string) => {
     setHighlightedProductId(lineKey);
     window.setTimeout(() => {
@@ -1310,6 +1335,24 @@ export function PosTerminalPage() {
     const t = window.setTimeout(() => setConfirmClearCart(false), 4000);
     return () => window.clearTimeout(t);
   }, [confirmClearCart]);
+
+  useEffect(() => {
+    if (!clearedCartSnapshot) return;
+    const t = window.setTimeout(() => setClearedCartSnapshot(null), 10000);
+    return () => window.clearTimeout(t);
+  }, [clearedCartSnapshot]);
+
+  useEffect(() => {
+    if (cart.length > 0 && clearedCartSnapshot) {
+      setClearedCartSnapshot(null);
+    }
+  }, [cart.length, clearedCartSnapshot]);
+
+  useEffect(() => {
+    if (clearedCartSnapshot && clearedCartSnapshot.branchId !== activeBranchId) {
+      setClearedCartSnapshot(null);
+    }
+  }, [activeBranchId, clearedCartSnapshot]);
 
   // Global Hardware Keyboard-Wedge Scanner Listener + F2/F4/F8/F9/Ctrl+Enter/Esc shortcuts
   useEffect(() => {
@@ -3220,7 +3263,7 @@ export function PosTerminalPage() {
             >
               <span className="truncate">All</span>
               <span
-                className={`text-[10px] tabular-nums font-semibold shrink-0 ${
+                className={`min-w-[18px] text-right text-[10px] tabular-nums font-semibold shrink-0 ${
                   selectedCategory === 'all'
                     ? 'text-blue-100'
                     : 'text-[#64748B] dark:text-slate-400'
@@ -3234,6 +3277,7 @@ export function PosTerminalPage() {
               .filter((c) => c.status === 'active')
               .map((c) => {
                 const count = categoryCounts.byId.get(c.categoryId) || 0;
+                const isSelected = selectedCategory === c.categoryId;
                 return (
                   <button
                     key={c.categoryId}
@@ -3241,15 +3285,17 @@ export function PosTerminalPage() {
                     onClick={() => setSelectedCategory(c.categoryId)}
                     title={`${c.name} (${count})`}
                     className={`w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg text-left text-[11.5px] font-semibold transition-colors ${
-                      selectedCategory === c.categoryId
+                      isSelected
                         ? 'bg-[#2563EB] text-white shadow-sm shadow-blue-600/25'
-                        : 'text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 hover:text-[#0F172A] dark:hover:text-white'
+                        : count === 0
+                          ? 'text-[#64748B] dark:text-slate-500 opacity-60 hover:opacity-100 hover:bg-[#F1F5F9] dark:hover:bg-slate-800'
+                          : 'text-[#334155] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 hover:text-[#0F172A] dark:hover:text-white'
                     }`}
                   >
                     <span className="truncate">{c.name}</span>
                     <span
-                      className={`text-[10px] tabular-nums font-medium shrink-0 ${
-                        selectedCategory === c.categoryId
+                      className={`min-w-[18px] text-right text-[10px] tabular-nums font-medium shrink-0 ${
+                        isSelected
                           ? 'text-blue-100'
                           : 'text-[#94A3B8] dark:text-slate-500'
                       }`}
@@ -3484,6 +3530,8 @@ export function PosTerminalPage() {
               getProductLocationOptions={getProductLocationOptions}
               onAddProduct={addProductToCart}
               onShowAllBranchItems={toggleOnlyStockedAtLocation}
+              cartQtyByProduct={cartQtyByProduct}
+              highlightedProductId={highlightedCatalogProductId}
             />
           </div>
         </div>
@@ -3491,6 +3539,8 @@ export function PosTerminalPage() {
         {/* Zone 3: Full-Height Order & Pay Rail */}
         <PosCartPanel
         mobileTab={mobileTab}
+        heldOrdersCount={heldOrders.length}
+        onOpenHeldOrders={() => setShowHeldOrders(true)}
         activeBranchCode={activeBranch?.branchName}
         activeBranchId={activeBranchId}
         currencySymbol={sym}
@@ -3503,7 +3553,40 @@ export function PosTerminalPage() {
         totalCartItems={totalCartItems}
         confirmClearCart={confirmClearCart}
         setConfirmClearCart={setConfirmClearCart}
+        lastClearedCount={
+          clearedCartSnapshot
+            ? roundStockQty(
+                clearedCartSnapshot.cart.reduce((sum, l) => sum + l.quantity, 0),
+                4
+              )
+            : 0
+        }
+        onUndoClearCart={() => {
+          if (!clearedCartSnapshot) return;
+          setCart(clearedCartSnapshot.cart);
+          setOrderDiscountInput(clearedCartSnapshot.orderDiscountInput);
+          setOrderNote(clearedCartSnapshot.orderNote);
+          setTableNumber(clearedCartSnapshot.tableNumber);
+          setOrderType(clearedCartSnapshot.orderType);
+          setSelectedCustomerId(clearedCartSnapshot.selectedCustomerId);
+          setLoyaltyPointsInput(clearedCartSnapshot.loyaltyPointsInput);
+          setStoreCreditInput(clearedCartSnapshot.storeCreditInput);
+          setClearedCartSnapshot(null);
+        }}
         onClearCartConfirmed={() => {
+          if (cart.length > 0) {
+            setClearedCartSnapshot({
+              cart,
+              orderDiscountInput,
+              orderNote,
+              tableNumber,
+              orderType,
+              selectedCustomerId,
+              loyaltyPointsInput,
+              storeCreditInput,
+              branchId: activeBranchId,
+            });
+          }
           setConfirmClearCart(false);
           setCart([]);
           setOrderDiscountInput('0');
@@ -3669,77 +3752,97 @@ export function PosTerminalPage() {
         onConfirmSale={() => void handleCompleteSale()}
       />
 
-      <PosQuickCustomerModal
-        open={showNewCustomer}
-        onClose={() => setShowNewCustomer(false)}
-        name={newCustName}
-        onNameChange={setNewCustName}
-        phone={newCustPhone}
-        onPhoneChange={setNewCustPhone}
-        onSubmit={(e) => void handleQuickCreateCustomer(e)}
-      />
+      {showNewCustomer && (
+        <Suspense fallback={null}>
+          <PosQuickCustomerModal
+            open={showNewCustomer}
+            onClose={() => setShowNewCustomer(false)}
+            name={newCustName}
+            onNameChange={setNewCustName}
+            phone={newCustPhone}
+            onPhoneChange={setNewCustPhone}
+            onSubmit={(e) => void handleQuickCreateCustomer(e)}
+          />
+        </Suspense>
+      )}
 
-      <HoldOrderModal
-        open={showHoldModal}
-        onClose={() => {
-          setShowHoldModal(false);
-          window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
-        }}
-        onConfirm={handleParkOrder}
-        itemCount={cart.reduce((s, c) => s + c.quantity, 0)}
-        totalMinor={totals.totalMinor}
-        currencySymbol={sym}
-        defaultLabel={
-          selectedCustomer
-            ? selectedCustomer.fullName
-            : `HOLD-${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
-        }
-        defaultNote={orderNote}
-      />
+      {showHoldModal && (
+        <Suspense fallback={null}>
+          <HoldOrderModal
+            open={showHoldModal}
+            onClose={() => {
+              setShowHoldModal(false);
+              window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+            }}
+            onConfirm={handleParkOrder}
+            itemCount={cart.reduce((s, c) => s + c.quantity, 0)}
+            totalMinor={totals.totalMinor}
+            currencySymbol={sym}
+            defaultLabel={
+              selectedCustomer
+                ? selectedCustomer.fullName
+                : `HOLD-${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
+            }
+            defaultNote={orderNote}
+          />
+        </Suspense>
+      )}
 
-      <HeldOrdersModal
-        open={showHeldOrders}
-        onClose={() => {
-          setShowHeldOrders(false);
-          window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
-        }}
-        heldOrders={heldOrders}
-        hasActiveCart={cart.length > 0}
-        currencySymbol={sym}
-        onResume={handleResumeHeldOrder}
-        onDiscard={(holdId) => {
-          persistHeldOrders(heldOrders.filter((h) => h.holdId !== holdId));
-          notify('info', 'Held Order Discarded', 'Removed parked order from queue.');
-        }}
-        onClearAll={() => {
-          persistHeldOrders([]);
-          notify('info', 'Held Orders Cleared', 'All parked orders at this branch were removed.');
-        }}
-      />
+      {showHeldOrders && (
+        <Suspense fallback={null}>
+          <HeldOrdersModal
+            open={showHeldOrders}
+            onClose={() => {
+              setShowHeldOrders(false);
+              window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+            }}
+            heldOrders={heldOrders}
+            hasActiveCart={cart.length > 0}
+            currencySymbol={sym}
+            onResume={handleResumeHeldOrder}
+            onDiscard={(holdId) => {
+              persistHeldOrders(heldOrders.filter((h) => h.holdId !== holdId));
+              notify('info', 'Held Order Discarded', 'Removed parked order from queue.');
+            }}
+            onClearAll={() => {
+              persistHeldOrders([]);
+              notify('info', 'Held Orders Cleared', 'All parked orders at this branch were removed.');
+            }}
+          />
+        </Suspense>
+      )}
 
-      <RecentReceiptsModal
-        open={showRecentReceipts}
-        onClose={() => {
-          setShowRecentReceipts(false);
-          window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
-        }}
-        sales={branchSales}
-        currencySymbol={sym}
-        loadingSaleId={loadingReprintId}
-        onSelectSale={(sale) => void handleOpenRecentReceipt(sale)}
-      />
+      {showRecentReceipts && (
+        <Suspense fallback={null}>
+          <RecentReceiptsModal
+            open={showRecentReceipts}
+            onClose={() => {
+              setShowRecentReceipts(false);
+              window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+            }}
+            sales={branchSales}
+            currencySymbol={sym}
+            loadingSaleId={loadingReprintId}
+            onSelectSale={(sale) => void handleOpenRecentReceipt(sale)}
+          />
+        </Suspense>
+      )}
 
-      <ShiftDrawerModal
-        open={showShiftDrawer}
-        onClose={() => {
-          setShowShiftDrawer(false);
-          window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
-        }}
-        session={activeCashSession}
-        branchName={activeBranch?.branchName || 'Current Branch'}
-        currencySymbol={sym}
-        blindCloseEnabled={Boolean(systemSettings?.blindCloseEnabled)}
-      />
+      {showShiftDrawer && (
+        <Suspense fallback={null}>
+          <ShiftDrawerModal
+            open={showShiftDrawer}
+            onClose={() => {
+              setShowShiftDrawer(false);
+              window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+            }}
+            session={activeCashSession}
+            branchName={activeBranch?.branchName || 'Current Branch'}
+            currencySymbol={sym}
+            blindCloseEnabled={Boolean(systemSettings?.blindCloseEnabled)}
+          />
+        </Suspense>
+      )}
 
       {showCameraScanner && (
         <Suspense fallback={null}>
@@ -3762,65 +3865,77 @@ export function PosTerminalPage() {
         </Suspense>
       )}
 
-      <ScannerConfigModal
-        open={showScannerConfig}
-        onClose={() => {
-          setShowScannerConfig(false);
-          if (scannerConfig.autoFocusAfterScan) {
-            window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
-          }
-        }}
-        config={scannerConfig}
-        onSave={(next) => {
-          updateScannerConfig(next);
-          notify(
-            'success',
-            'Scanner Settings Saved',
-            `Delay ${next.interKeyDelayMs}ms · Terminator: ${next.terminatorKey.replace(/_/g, ' ')}`
-          );
-        }}
-        products={products}
-        activeBranchId={activeBranchId}
-      />
+      {showScannerConfig && (
+        <Suspense fallback={null}>
+          <ScannerConfigModal
+            open={showScannerConfig}
+            onClose={() => {
+              setShowScannerConfig(false);
+              if (scannerConfig.autoFocusAfterScan) {
+                window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+              }
+            }}
+            config={scannerConfig}
+            onSave={(next) => {
+              updateScannerConfig(next);
+              notify(
+                'success',
+                'Scanner Settings Saved',
+                `Delay ${next.interKeyDelayMs}ms · Terminator: ${next.terminatorKey.replace(/_/g, ' ')}`
+              );
+            }}
+            products={products}
+            activeBranchId={activeBranchId}
+          />
+        </Suspense>
+      )}
 
-      <ReceiptModal
-        open={Boolean(receiptSale)}
-        onClose={() => {
-          setReceiptSale(null);
-          if (scannerConfig.autoFocusAfterScan) {
-            window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
-          }
-        }}
-        organization={organization}
-        branch={activeBranch}
-        settings={systemSettings}
-        sale={receiptSale}
-        items={receiptItems}
-      />
+      {receiptSale && (
+        <Suspense fallback={null}>
+          <ReceiptModal
+            open={Boolean(receiptSale)}
+            onClose={() => {
+              setReceiptSale(null);
+              if (scannerConfig.autoFocusAfterScan) {
+                window.setTimeout(() => barcodeInputRef.current?.focus(), 50);
+              }
+            }}
+            organization={organization}
+            branch={activeBranch}
+            settings={systemSettings}
+            sale={receiptSale}
+            items={receiptItems}
+          />
+        </Suspense>
+      )}
 
-      <SupervisorPinModal
-        open={Boolean(pinModalContext)}
-        onClose={() => setPinModalContext(null)}
-        organizationId={organization?.organizationId || ''}
-        pinHash={systemSettings?.supervisorOverridePinHash}
-        title={pinModalContext?.title}
-        subtitle={pinModalContext?.subtitle}
-        onVerified={() => {
-          const approverLabel = `Supervisor PIN (${userProfile?.fullName || 'Authorized'})`;
-          setOverrideApprovedBy(approverLabel);
-          if (pinModalContext?.reason === 'discount') {
-            setDiscountOverrideGranted(true);
-            notify('success', 'Discount Override Unlocked', 'Discount limit raised to 100% for this sale.');
-          } else if (pinModalContext?.reason === 'wholesale') {
-            setWholesaleOverrideGranted(true);
-            applyPriceTierToCart('wholesale');
-            notify('success', 'Wholesale Pricing Unlocked', 'Wholesale pricing enabled for this order.');
-          } else if (pinModalContext?.reason === 'credit_sale' || pinModalContext?.reason === 'credit') {
-            setCreditOverrideGranted(true);
-            notify('success', 'Credit Override Unlocked', 'Customer credit sale approved for this order.');
-          }
-        }}
-      />
+      {pinModalContext && (
+        <Suspense fallback={null}>
+          <SupervisorPinModal
+            open={Boolean(pinModalContext)}
+            onClose={() => setPinModalContext(null)}
+            organizationId={organization?.organizationId || ''}
+            pinHash={systemSettings?.supervisorOverridePinHash}
+            title={pinModalContext?.title}
+            subtitle={pinModalContext?.subtitle}
+            onVerified={() => {
+              const approverLabel = `Supervisor PIN (${userProfile?.fullName || 'Authorized'})`;
+              setOverrideApprovedBy(approverLabel);
+              if (pinModalContext?.reason === 'discount') {
+                setDiscountOverrideGranted(true);
+                notify('success', 'Discount Override Unlocked', 'Discount limit raised to 100% for this sale.');
+              } else if (pinModalContext?.reason === 'wholesale') {
+                setWholesaleOverrideGranted(true);
+                applyPriceTierToCart('wholesale');
+                notify('success', 'Wholesale Pricing Unlocked', 'Wholesale pricing enabled for this order.');
+              } else if (pinModalContext?.reason === 'credit_sale' || pinModalContext?.reason === 'credit') {
+                setCreditOverrideGranted(true);
+                notify('success', 'Credit Override Unlocked', 'Customer credit sale approved for this order.');
+              }
+            }}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

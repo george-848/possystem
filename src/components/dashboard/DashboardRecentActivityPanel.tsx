@@ -55,15 +55,15 @@ export const DashboardRecentActivityPanel = memo(function DashboardRecentActivit
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
       {/* D. Recent Transactions Table */}
-      <div className="lg:col-span-7 api-glass-card corp-card-hover overflow-hidden flex flex-col">
+      <div className="lg:col-span-7 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden flex flex-col">
         <div className="h-[3px] w-full bg-gradient-to-r from-[#4F46E5] via-[#2563EB] to-[#3B82F6]" />
-        <div className="api-glass-header-strip px-4 py-3 flex items-center justify-between gap-2">
+        <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#4F46E5] to-[#4338CA] text-white shadow-sm shadow-indigo-600/25 flex items-center justify-center shrink-0">
-              <ReceiptText className="w-4 h-4 enterprise-swing" />
+              <ReceiptText className="w-4 h-4" />
             </span>
             <div className="min-w-0">
-              <h3 className="text-[15px] font-bold text-[#172033] dark:text-white truncate">
+              <h3 className="text-[15px] font-bold text-[#0F172A] dark:text-white truncate">
                 Recent Transactions
               </h3>
               <p className="text-[12px] text-[#64748B] dark:text-slate-400 truncate">
@@ -74,7 +74,7 @@ export const DashboardRecentActivityPanel = memo(function DashboardRecentActivit
           </div>
           <Link
             to="/sales"
-            className="api-pill-btn px-3 py-1.5 text-xs font-semibold text-[#172033] dark:text-white shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-white shrink-0"
           >
             <Eye className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
             View All
@@ -107,16 +107,16 @@ export const DashboardRecentActivityPanel = memo(function DashboardRecentActivit
                     onClick={() => onSelectSale(s.saleId)}
                     className="cursor-pointer transition-colors"
                   >
-                    <td className="px-4 py-2.5 font-mono text-xs font-bold text-[#172033] dark:text-white whitespace-nowrap">
+                    <td className="px-4 py-2.5 font-mono text-xs font-bold text-[#0F172A] dark:text-white whitespace-nowrap">
                       {s.transactionNumber}
                     </td>
                     <td className="px-4 py-2.5 text-xs font-medium text-[#475569] dark:text-slate-300 whitespace-nowrap">
                       {br?.branchName || 'Main Branch'}
                     </td>
-                    <td className="px-4 py-2.5 text-xs font-medium text-[#172033] dark:text-slate-200 truncate max-w-[120px]">
+                    <td className="px-4 py-2.5 text-xs font-medium text-[#0F172A] dark:text-slate-200 truncate max-w-[120px]">
                       {s.cashierName || 'Staff'}
                     </td>
-                    <td className="px-4 py-2.5 text-right tabular-nums text-xs font-bold text-[#172033] dark:text-white whitespace-nowrap">
+                    <td className="px-4 py-2.5 text-right tabular-nums text-xs font-bold text-[#0F172A] dark:text-white whitespace-nowrap">
                       {formatMoney(s.totalMinor, sym)}
                     </td>
                     <td className="px-4 py-2.5 text-xs capitalize text-[#475569] dark:text-slate-300 whitespace-nowrap">
@@ -155,15 +155,15 @@ export const DashboardRecentActivityPanel = memo(function DashboardRecentActivit
       </div>
 
       {/* F. Recent Activities Chronological Feed */}
-      <div className="lg:col-span-5 api-glass-card corp-card-hover overflow-hidden flex flex-col">
+      <div className="lg:col-span-5 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden flex flex-col">
         <div className="h-[3px] w-full bg-gradient-to-r from-[#0891B2] via-[#0D9488] to-[#14B8A6]" />
-        <div className="api-glass-header-strip px-4 py-3 flex items-center justify-between gap-2">
+        <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#0891B2] to-[#0E7490] text-white shadow-sm shadow-cyan-600/25 flex items-center justify-center shrink-0">
-              <Activity className="w-4 h-4 enterprise-swing" />
+              <Activity className="w-4 h-4" />
             </span>
             <div className="min-w-0">
-              <h3 className="text-[15px] font-bold text-[#172033] dark:text-white truncate">
+              <h3 className="text-[15px] font-bold text-[#0F172A] dark:text-white truncate">
                 Recent Activities
               </h3>
               <p className="text-[12px] text-[#64748B] dark:text-slate-400 truncate">
@@ -174,7 +174,7 @@ export const DashboardRecentActivityPanel = memo(function DashboardRecentActivit
           {canViewAuditLogs && (
             <Link
               to="/audit-logs"
-              className="api-pill-btn px-2.5 py-1 text-xs font-semibold text-[#172033] dark:text-white shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-xs font-semibold text-[#0F172A] dark:text-white shrink-0"
             >
               <Activity className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
               Audit Trail
@@ -219,10 +219,10 @@ export const DashboardRecentActivityPanel = memo(function DashboardRecentActivit
                     <span
                       className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${activityBadgeColor}`}
                     >
-                      <Icon className="w-4 h-4 enterprise-swing" />
+                      <Icon className="w-4 h-4" />
                     </span>
                     <div className="min-w-0">
-                      <p className="text-[13px] font-semibold text-[#172033] dark:text-white truncate">
+                      <p className="text-[13px] font-semibold text-[#0F172A] dark:text-white truncate">
                         {act.title}
                       </p>
                       <p className="text-[11.5px] text-[#475569] dark:text-slate-400 truncate">

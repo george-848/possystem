@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'motion/react';
 import { Save, Trash2 } from 'lucide-react';
 import { FeatureGate } from '../FeatureGate';
 import type { CustomReportDataset } from '../../types/pos';
@@ -20,7 +19,6 @@ export interface CustomReportTemplateLite {
 }
 
 export interface ReportsCustomBuilderTabProps {
-  ease: readonly [number, number, number, number];
   datasetSchemas: Record<CustomReportDataset, { label: string; columns: CustomColumnSchema[] }>;
   customDataset: CustomReportDataset;
   onDatasetChange: (dataset: CustomReportDataset) => void;
@@ -45,7 +43,6 @@ export interface ReportsCustomBuilderTabProps {
 }
 
 export function ReportsCustomBuilderTab({
-  ease,
   datasetSchemas,
   customDataset,
   onDatasetChange,
@@ -65,20 +62,14 @@ export function ReportsCustomBuilderTab({
   customBuiltReport,
 }: ReportsCustomBuilderTabProps) {
   return (
-    <motion.div
-      key="custom"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.18, ease }}
-    >
+    <div key="custom" className="enterprise-fade-up">
       <FeatureGate feature="custom_reports">
         <div className="space-y-3">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-8 api-glass-card p-5 space-y-4">
+            <div className="lg:col-span-8 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
                 <div>
-                  <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                     Custom Report Builder
                   </h3>
                   <p className="text-xs text-[#64748B] dark:text-slate-300">
@@ -99,7 +90,7 @@ export function ReportsCustomBuilderTab({
                   <select
                     value={customDataset}
                     onChange={(e) => onDatasetChange(e.target.value as CustomReportDataset)}
-                    className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     {(Object.keys(datasetSchemas) as CustomReportDataset[]).map((key) => (
                       <option key={key} value={key}>
@@ -115,7 +106,7 @@ export function ReportsCustomBuilderTab({
                   <select
                     value={customSortBy}
                     onChange={(e) => setCustomSortBy(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     {datasetSchemas[customDataset].columns.map((col) => (
                       <option key={col.key} value={col.key}>
@@ -131,7 +122,7 @@ export function ReportsCustomBuilderTab({
                   <select
                     value={customSortDir}
                     onChange={(e) => setCustomSortDir(e.target.value as 'asc' | 'desc')}
-                    className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     <option value="desc">Descending (High → Low)</option>
                     <option value="asc">Ascending (Low → High)</option>
@@ -150,10 +141,10 @@ export function ReportsCustomBuilderTab({
                       <label
                         key={col.key}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs cursor-pointer select-none transition-colors ${
-                          checked
-                            ? 'bg-blue-50/90 dark:bg-blue-950/60 border-[#2563EB]/40 dark:border-blue-500/40 text-[#1D4ED8] dark:text-blue-200 font-semibold'
-                            : 'bg-[#F5F7FB] dark:bg-[#0B1320] border-[#E2E8F0] dark:border-slate-700 text-slate-700 dark:text-slate-300'
-                        }`}
+ checked
+ ? 'bg-blue-50/90 dark:bg-blue-950/60 border-[#2563EB]/40 dark:border-blue-500/40 text-[#1D4ED8] dark:text-blue-200 font-semibold'
+ : 'bg-[#F8FAFC] dark:bg-[#0B1320] border-[#E2E8F0] dark:border-slate-700 text-slate-700 dark:text-slate-300'
+ }`}
                       >
                         <input
                           type="checkbox"
@@ -186,7 +177,7 @@ export function ReportsCustomBuilderTab({
                   value={customTemplateName}
                   onChange={(e) => setCustomTemplateName(e.target.value)}
                   placeholder="Template name (e.g., Weekly High-Value Accra Sales)"
-                  className="flex-1 min-w-[220px] px-3 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  className="flex-1 min-w-[220px] px-3 py-2 text-xs bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                 />
                 <button
                   type="submit"
@@ -199,9 +190,9 @@ export function ReportsCustomBuilderTab({
               </form>
             </div>
 
-            <div className="lg:col-span-4 api-glass-card p-5 space-y-3">
+            <div className="lg:col-span-4 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3">
               <div className="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-2.5">
-                <h4 className="text-xs font-bold text-[#172033] dark:text-white uppercase tracking-wide">
+                <h4 className="text-xs font-bold text-[#0F172A] dark:text-white uppercase tracking-wide">
                   Saved Report Templates ({customReports.length})
                 </h4>
               </div>
@@ -221,7 +212,7 @@ export function ReportsCustomBuilderTab({
                         onClick={() => onLoadTemplate(tpl)}
                         className="text-left min-w-0 flex-1 hover:text-[#2563EB] dark:hover:text-blue-400 transition-colors"
                       >
-                        <p className="font-semibold text-[#172033] dark:text-slate-100 truncate">
+                        <p className="font-semibold text-[#0F172A] dark:text-slate-100 truncate">
                           {tpl.name}
                         </p>
                         <p className="text-[11px] text-[#64748B] dark:text-slate-300">
@@ -244,9 +235,9 @@ export function ReportsCustomBuilderTab({
             </div>
           </div>
 
-          <div className="api-glass-card overflow-hidden">
-            <div className="api-glass-header-strip px-4 py-3 flex items-center justify-between">
-              <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
+            <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 py-3 flex items-center justify-between">
+              <h4 className="text-xs font-bold text-[#0F172A] dark:text-white">
                 {customBuiltReport.title}
               </h4>
               <span className="text-[11px] text-[#64748B] dark:text-slate-300 font-mono">
@@ -256,7 +247,7 @@ export function ReportsCustomBuilderTab({
             </div>
             <div className="overflow-x-auto max-h-[420px]">
               <table className="w-full text-left border-collapse text-xs">
-                <thead className="sticky top-0 bg-[#F5F7FB] dark:bg-[#0B1320] border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 font-semibold z-10">
+                <thead className="sticky top-0 bg-[#F8FAFC] dark:bg-[#0B1320] border-b border-[#E2E8F0] dark:border-slate-800 text-slate-700 dark:text-slate-200 font-semibold z-10">
                   <tr>
                     {customBuiltReport.columns.map((col) => (
                       <th
@@ -272,7 +263,7 @@ export function ReportsCustomBuilderTab({
                   {customBuiltReport.rows.slice(0, 100).map((row, idx) => (
                     <tr
                       key={idx}
-                      className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/50 transition-colors"
+                      className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/50 transition-colors"
                     >
                       {row.map((cell, cIdx) => {
                         const isNum = customBuiltReport.columns[cIdx]?.numeric;
@@ -307,6 +298,6 @@ export function ReportsCustomBuilderTab({
           </div>
         </div>
       </FeatureGate>
-    </motion.div>
+    </div>
   );
 }

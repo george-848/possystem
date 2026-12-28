@@ -129,15 +129,15 @@ export function ManageUomsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 backdrop-blur-xs p-4 overflow-y-auto">
-      <div className="api-glass-card rounded-2xl max-w-3xl w-full max-h-[90vh] my-auto flex flex-col overflow-hidden shadow-2xl">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B1320]/72 p-4 overflow-y-auto">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-3xl w-full max-h-[90vh] my-auto flex flex-col overflow-hidden shadow-2xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="api-medallion w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
+            <span className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-9 h-9 rounded-xl flex items-center justify-center shrink-0">
               <Ruler className="w-4 h-4 text-[#0D9488] dark:text-teal-400" />
             </span>
             <div className="min-w-0">
-              <h3 className="text-base font-bold text-[#172033] dark:text-white truncate">
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white truncate">
                 Units of Measurement (UOM) Registry
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5 truncate">
@@ -148,7 +148,7 @@ export function ManageUomsModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn p-1.5"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1.5"
             aria-label="Close UOM registry modal"
           >
             <X className="w-4 h-4" />
@@ -158,7 +158,7 @@ export function ManageUomsModal({
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="text-xs text-slate-600 dark:text-slate-400">
-              <strong className="tabular-nums text-[#172033] dark:text-white">{sortedUoms.length}</strong>{' '}
+              <strong className="tabular-nums text-[#0F172A] dark:text-white">{sortedUoms.length}</strong>{' '}
               configured unit(s)
               {missingPresetsCount > 0 && (
                 <span>
@@ -172,7 +172,7 @@ export function ManageUomsModal({
                 type="button"
                 disabled={seeding}
                 onClick={() => void handleSeed()}
-                className="api-pill-btn px-3.5 py-1.5 text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-50"
+                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3.5 py-1.5 text-xs font-semibold text-[#0F172A] dark:text-slate-200 disabled:opacity-50"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
                 {seeding ? 'Loading Presets...' : `Load 19 Standard Units (${missingPresetsCount})`}
@@ -183,7 +183,7 @@ export function ManageUomsModal({
           {canManage && (
             <form
               onSubmit={(e) => void handleCreate(e)}
-              className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3.5 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]"
+              className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 p-3.5 rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320]"
             >
               <div className="sm:col-span-3">
                 <label className="block text-[11px] font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -196,7 +196,7 @@ export function ManageUomsModal({
                   value={code}
                   onChange={(e) => setCode(e.target.value.toUpperCase())}
                   placeholder="CASE"
-                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-[#172033] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white"
+                  className="w-full px-2.5 py-1.5 text-xs font-mono bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-white"
                 />
               </div>
               <div className="sm:col-span-4">
@@ -210,7 +210,7 @@ export function ManageUomsModal({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Master Case"
-                  className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-[#172033] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white"
+                  className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-white"
                 />
               </div>
               <div className="sm:col-span-3">
@@ -220,7 +220,7 @@ export function ManageUomsModal({
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value as UomCategory)}
-                  className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-[#172033] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#172033] dark:text-white"
+                  className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-[#0F172A] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-white"
                 >
                   {UOM_CATEGORIES.map((c) => (
                     <option key={c.value} value={c.value}>
@@ -254,7 +254,7 @@ export function ManageUomsModal({
           <div className="border border-[#E2E8F0] dark:border-slate-800 rounded-xl overflow-hidden bg-white dark:bg-[#111C2E]">
             <div className="max-h-80 overflow-y-auto">
               <table className="w-full text-xs">
-                <thead className="api-glass-header-strip text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 sticky top-0">
+                <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800 sticky top-0">
                   <tr>
                     <th className="text-left px-3 py-2 font-semibold">Code</th>
                     <th className="text-left px-3 py-2 font-semibold">Unit Name</th>
@@ -267,7 +267,7 @@ export function ManageUomsModal({
                 <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
                   {sortedUoms.map((u) => (
                     <tr key={u.uomId}>
-                      <td className="px-3 py-2 font-mono font-semibold text-[#172033] dark:text-white">
+                      <td className="px-3 py-2 font-mono font-semibold text-[#0F172A] dark:text-white">
                         {u.code}
                       </td>
                       <td className="px-3 py-2 text-slate-700 dark:text-slate-300">{u.name}</td>
@@ -288,7 +288,7 @@ export function ManageUomsModal({
                             <button
                               type="button"
                               onClick={() => void handleToggleStatus(u)}
-                              className="api-pill-btn px-2.5 py-1 text-[11px] cursor-pointer"
+                              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-[11px] cursor-pointer"
                             >
                               {u.status === 'active' ? 'Deactivate' : 'Activate'}
                             </button>
@@ -296,7 +296,7 @@ export function ManageUomsModal({
                               <button
                                 type="button"
                                 onClick={() => setDeleteTarget(u)}
-                                className="api-pill-btn p-1 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
+                                className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 p-1 border-rose-200 dark:border-rose-900/70 hover:bg-rose-50 dark:hover:bg-rose-950/50 cursor-pointer"
                                 title="Delete Unit Permanently"
                                 aria-label={`Delete unit ${u.code} permanently`}
                               >
@@ -321,11 +321,11 @@ export function ManageUomsModal({
           </div>
         </div>
 
-        <div className="flex justify-end px-6 py-3.5 border-t border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip">
+        <div className="flex justify-end px-6 py-3.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800">
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-4 py-2 text-xs font-semibold text-[#172033] dark:text-slate-200"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-xs font-semibold text-[#0F172A] dark:text-slate-200"
           >
             Close
           </button>

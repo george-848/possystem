@@ -209,7 +209,7 @@ export function OfflineQueueModal({
 
   return (
     <div
-      className="no-print fixed inset-0 z-[70] flex items-center justify-center bg-[#0B1320]/70 backdrop-blur-[3px] p-3 sm:p-4 overflow-y-auto"
+      className="no-print fixed inset-0 z-[70] flex items-center justify-center bg-[#0B1320]/70] p-3 sm:p-4 overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="offline-queue-modal-title"
@@ -217,9 +217,9 @@ export function OfflineQueueModal({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="api-glass-card enterprise-modal-in w-full max-w-2xl overflow-hidden shadow-2xl my-auto flex flex-col max-h-[88vh]">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl enterprise-modal-in w-full max-w-2xl overflow-hidden shadow-2xl my-auto flex flex-col max-h-[88vh]">
         {/* Header */}
-        <div className="api-glass-header-strip px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 shrink-0">
+        <div className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <span
               className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border ${
@@ -233,12 +233,12 @@ export function OfflineQueueModal({
               {!isOnline ? <CloudOff className="w-4 h-4" /> : summary.failedCount > 0 ? <AlertTriangle className="w-4 h-4" /> : <Wifi className="w-4 h-4" />}
             </span>
             <div className="min-w-0">
-              <h2 id="offline-queue-modal-title" className="text-sm font-bold text-[#172033] dark:text-white truncate">
+              <h2 id="offline-queue-modal-title" className="text-sm font-bold text-[#0F172A] dark:text-white truncate">
                 Offline Receipt Queue &amp; Sync Recovery
               </h2>
               <p className="text-[11px] text-[#64748B] dark:text-slate-400 truncate">
                 {summary.total} queued · {summary.failedCount} need attention ·{' '}
-                <span className="tabular-nums font-semibold text-[#172033] dark:text-slate-200">
+                <span className="tabular-nums font-semibold text-[#0F172A] dark:text-slate-200">
                   {formatMoney(summary.totalMinor, currencySymbol)}
                 </span>
               </p>
@@ -248,7 +248,7 @@ export function OfflineQueueModal({
             type="button"
             onClick={onClose}
             aria-label="Close offline queue manager"
-            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#172033] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+            className="p-1.5 rounded-lg text-[#64748B] hover:text-[#0F172A] dark:hover:text-white hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -265,7 +265,7 @@ export function OfflineQueueModal({
               type="button"
               disabled={items.length === 0}
               onClick={handleExportBackup}
-              className="api-pill-btn px-3 py-1.5 text-xs font-semibold disabled:opacity-45 cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-3 py-1.5 text-xs font-semibold disabled:opacity-45 cursor-pointer"
             >
               <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
               Export Backup
@@ -289,7 +289,7 @@ export function OfflineQueueModal({
               <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 text-[#16A34A] dark:text-emerald-400 flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-5 h-5" />
               </div>
-              <p className="text-sm font-semibold text-[#172033] dark:text-white">All receipts are synced</p>
+              <p className="text-sm font-semibold text-[#0F172A] dark:text-white">All receipts are synced</p>
               <p className="text-xs text-[#64748B] dark:text-slate-400 max-w-sm mx-auto">
                 No offline checkouts are waiting on this device. Any sale processed while offline will appear here automatically.
               </p>
@@ -315,7 +315,7 @@ export function OfflineQueueModal({
                   <div className="p-3 sm:p-3.5 flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 flex-1 space-y-1">
                       <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-bold text-sm tabular-nums text-[#172033] dark:text-white">
+                        <span className="font-bold text-sm tabular-nums text-[#0F172A] dark:text-white">
                           {formatMoney(item.totalMinor, currencySymbol)}
                         </span>
                         <StatusBadge tone={isFailed ? 'danger' : isSyncing ? 'blue' : 'warning'}>
@@ -346,7 +346,7 @@ export function OfflineQueueModal({
                       <button
                         type="button"
                         onClick={() => setExpandedId(isExpanded ? null : item.queueId)}
-                        className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
                       >
                         {isExpanded ? 'Hide Items' : 'Details'}
                       </button>
@@ -371,7 +371,7 @@ export function OfflineQueueModal({
                           <button
                             type="button"
                             onClick={() => setConfirmDiscardId(null)}
-                            className="api-pill-btn px-2 py-1 text-[11px] font-semibold cursor-pointer"
+                            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2 py-1 text-[11px] font-semibold cursor-pointer"
                           >
                             Cancel
                           </button>
@@ -395,7 +395,7 @@ export function OfflineQueueModal({
                     <div className="px-3.5 pb-3.5 pt-2 border-t border-[#E2E8F0] dark:border-slate-800 space-y-2 text-[11px]">
                       <div className="space-y-1">
                         {item.lines.map((line, idx) => (
-                          <div key={`${item.queueId}-line-${idx}`} className="flex items-center justify-between gap-2 text-[#172033] dark:text-slate-200">
+                          <div key={`${item.queueId}-line-${idx}`} className="flex items-center justify-between gap-2 text-[#0F172A] dark:text-slate-200">
                             <span className="truncate">
                               <span className="font-mono font-semibold">{line.quantity}×</span> {line.productName}
                               {line.unitName ? ` (${line.unitName})` : ''}
@@ -409,7 +409,7 @@ export function OfflineQueueModal({
                       <div className="pt-1.5 border-t border-dashed border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[#64748B] dark:text-slate-400">
                         <span>
                           Payment:{' '}
-                          <strong className="text-[#172033] dark:text-slate-200">
+                          <strong className="text-[#0F172A] dark:text-slate-200">
                             {item.payments
                               .map((p) => `${p.method.replace('_', ' ').toUpperCase()} (${formatMoney(p.amountMinor, currencySymbol)})`)
                               .join(' + ')}
@@ -433,7 +433,7 @@ export function OfflineQueueModal({
           <button
             type="button"
             onClick={onClose}
-            className="api-pill-btn px-4 py-1.5 text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-1.5 text-xs font-semibold cursor-pointer"
           >
             Close
           </button>

@@ -28,11 +28,11 @@ export const TransfersDiscrepanciesTab = memo(function TransfersDiscrepanciesTab
   onResolveVariance,
 }: TransfersDiscrepanciesTabProps) {
   return (
-    <div className="api-glass-card overflow-hidden">
+    <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <tr className="border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 text-xs font-semibold text-slate-700 dark:text-slate-200">
               <th className="py-3 px-4">Transfer #</th>
               <th className="py-3 px-4">Route</th>
               <th className="py-3 px-4">Discrepancy Notes</th>
@@ -61,7 +61,7 @@ export const TransfersDiscrepanciesTab = memo(function TransfersDiscrepanciesTab
                 return (
                   <tr key={trf.transferId} className="align-top">
                     <td className="py-3 px-4">
-                      <p className="font-mono font-semibold text-[#172033] dark:text-slate-100">
+                      <p className="font-mono font-semibold text-[#0F172A] dark:text-slate-100">
                         {trf.transferNumber}
                       </p>
                       <p className="text-[11px] text-slate-500 font-mono">
@@ -69,7 +69,7 @@ export const TransfersDiscrepanciesTab = memo(function TransfersDiscrepanciesTab
                       </p>
                     </td>
                     <td className="py-3 px-4">
-                      <p className="font-semibold text-[#172033] dark:text-slate-100">
+                      <p className="font-semibold text-[#0F172A] dark:text-slate-100">
                         {resolveSourceLocationLabel(trf)} &rarr;{' '}
                         {resolveDestinationLocationLabel(trf)}
                       </p>
@@ -108,7 +108,7 @@ export const TransfersDiscrepanciesTab = memo(function TransfersDiscrepanciesTab
                       <button
                         type="button"
                         onClick={() => onInspect(trf)}
-                        className="api-pill-btn px-2.5 py-1 text-xs font-semibold"
+                        className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-xs font-semibold"
                       >
                         Inspect
                       </button>

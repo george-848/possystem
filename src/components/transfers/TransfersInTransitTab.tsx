@@ -26,11 +26,11 @@ export const TransfersInTransitTab = memo(function TransfersInTransitTab({
   onOpenReceive,
 }: TransfersInTransitTabProps) {
   return (
-    <div className="api-glass-card overflow-hidden">
+    <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
       <div className="hidden md:block overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <thead>
-            <tr className="border-b border-[#E2E8F0] dark:border-slate-800 api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <tr className="border-b border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/60 text-xs font-semibold text-slate-700 dark:text-slate-200">
               <th className="py-3 px-4">Transfer # &amp; Type</th>
               <th className="py-3 px-4">Product</th>
               <th className="py-3 px-4">Source &rarr; Destination</th>
@@ -61,7 +61,7 @@ export const TransfersInTransitTab = memo(function TransfersInTransitTab({
                 return (
                   <tr key={`${row.transferId}_${row.productId}`} className="align-middle">
                     <td className="py-3 px-4">
-                      <p className="font-mono font-semibold text-[#172033] dark:text-slate-100">
+                      <p className="font-mono font-semibold text-[#0F172A] dark:text-slate-100">
                         {row.transferNumber}
                       </p>
                       <StatusBadge
@@ -71,7 +71,7 @@ export const TransfersInTransitTab = memo(function TransfersInTransitTab({
                         {row.transferType === 'intra_branch' ? 'Internal' : 'Inter-Branch'}
                       </StatusBadge>
                     </td>
-                    <td className="py-3 px-4 font-semibold text-[#172033] dark:text-slate-100">
+                    <td className="py-3 px-4 font-semibold text-[#0F172A] dark:text-slate-100">
                       {row.productName}
                     </td>
                     <td className="py-3 px-4">
@@ -135,7 +135,7 @@ export const TransfersInTransitTab = memo(function TransfersInTransitTab({
             <div key={`${row.transferId}_${row.productId}`} className="p-3.5 space-y-2 text-xs">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-mono font-bold text-[#172033] dark:text-white">{row.transferNumber}</p>
+                  <p className="font-mono font-bold text-[#0F172A] dark:text-white">{row.transferNumber}</p>
                   <p className="font-semibold text-slate-600 dark:text-slate-300 truncate">{row.productName}</p>
                 </div>
                 <StatusBadge tone={statusBadgeTone(row.status)} className="capitalize">

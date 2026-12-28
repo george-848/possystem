@@ -119,6 +119,7 @@ export const TenantRegisterSchema = z.object({
   planId: z
     .enum(['starter', 'professional', 'business', 'enterprise', 'solo', 'growth'])
     .default('starter'),
+  billingCycle: z.enum(['monthly', 'annual']).default('monthly'),
   seedStarterCategories: z.boolean().default(true),
 });
 

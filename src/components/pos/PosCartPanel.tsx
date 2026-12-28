@@ -12,6 +12,7 @@ import {
   PauseCircle,
   Percent,
   Plus,
+  RotateCcw,
   ShieldCheck,
   ShoppingCart,
   Table2,
@@ -172,6 +173,10 @@ export interface PosCartPanelProps {
   blockingReason?: string | null;
   onQuickCash: (amtMinor: number) => void;
   onOpenPayment: () => void;
+  heldOrdersCount?: number;
+  onOpenHeldOrders?: () => void;
+  lastClearedCount?: number;
+  onUndoClearCart?: () => void;
 }
 
 export const PosCartPanel = memo(function PosCartPanel({
@@ -274,13 +279,22 @@ export const PosCartPanel = memo(function PosCartPanel({
   blockingReason,
   onQuickCash,
   onOpenPayment,
+  heldOrdersCount = 0,
+  onOpenHeldOrders,
+  lastClearedCount = 0,
+  onUndoClearCart,
 }: PosCartPanelProps) {
   const [showExtras, setShowExtras] = useState(false);
+  const [showDiscount, setShowDiscount] = useState(false);
   const [expandedLineKey, setExpandedLineKey] = useState<string | null>(null);
   const hasActiveExtras = Boolean(
     appliedPromo || appliedGiftCard || promoCodeInput || giftCardInput || orderNote
   );
+  const hasActiveDiscount = Boolean(
+    Number(orderDiscountInput) > 0 || discountOverrideGranted
+  );
   const extrasOpen = showExtras || hasActiveExtras;
+  const discountOpen = showDiscount || hasActiveDiscount;
 
   return (
     <div
@@ -546,6 +560,13 @@ export const PosCartPanel = memo(function PosCartPanel({
                       title="Has discount, note, or pack unit"
                     />
                   )}
+                  {hasLineDetails && (
+                    isExpanded ? (
+                      <ChevronUp className="w-3 h-3 text-[#94A3B8] group-hover:text-[#2563EB] dark:group-hover:text-blue-400 shrink-0 transition-colors" />
+                    ) : (
+                      <ChevronDown className="w-3 h-3 text-[#94A3B8] group-hover:text-[#2563EB] dark:group-hover:text-blue-400 shrink-0 transition-colors" />
+                    )
+                  )}
                 </button>
 
                 <div className="flex items-center border border-[#E2E8F0] dark:border-slate-700 rounded-md overflow-hidden shrink-0 h-6 bg-white dark:bg-[#0B1320]">
@@ -716,6 +737,28 @@ export const PosCartPanel = memo(function PosCartPanel({
             <p className="text-[11px] text-[#94A3B8] dark:text-slate-500">
               Tap a product or scan a barcode
             </p>
+            <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
+              {lastClearedCount > 0 && onUndoClearCart && (
+                <button
+                  type="button"
+                  onClick={onUndoClearCart}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#BFDBFE] dark:border-blue-800 bg-[#EFF6FF] dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 text-[#1D4ED8] dark:text-blue-200 text-[11px] font-semibold transition-colors"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Undo clear ({lastClearedCount} {lastClearedCount === 1 ? 'item' : 'items'})
+                </button>
+              )}
+              {heldOrdersCount > 0 && onOpenHeldOrders && (
+                <button
+                  type="button"
+                  onClick={onOpenHeldOrders}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/45 hover:bg-amber-100 dark:hover:bg-amber-900/50 text-amber-800 dark:text-amber-200 text-[11px] font-semibold transition-colors"
+                >
+                  <PauseCircle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  Resume {heldOrdersCount} held {heldOrdersCount === 1 ? 'order' : 'orders'}
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
@@ -780,68 +823,117 @@ export const PosCartPanel = memo(function PosCartPanel({
           </div>
         )}
 
-        {canApplyDiscounts && (
+        {/* Collapsible Discount & Extras Controls (only when cart has items) */}
+        {cart.length > 0 && (
           <div className="space-y-1.5">
-            <div className="flex items-center justify-between text-xs gap-2">
-              <span className="text-[#64748B] dark:text-slate-300 font-medium flex items-center gap-1">
-                <Percent className="w-3 h-3 text-[#F59E0B]" />
-                Order Discount ({sym})
-              </span>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                value={orderDiscountInput}
-                onChange={(e) => setOrderDiscountInput(e.target.value)}
-                className="w-24 px-2 py-1 text-right font-mono bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-md"
-              />
+            <div className="flex items-center justify-between gap-2">
+              {canApplyDiscounts && (
+                <button
+                  type="button"
+                  onClick={() => setShowDiscount((prev) => !prev)}
+                  className={`inline-flex items-center gap-1 text-[11px] font-semibold transition-colors ${
+                    discountOpen
+                      ? 'text-amber-700 dark:text-amber-300'
+                      : 'text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
+                  }`}
+                >
+                  <Percent className="w-3 h-3 text-[#F59E0B]" />
+                  <span>Discount</span>
+                  {hasActiveDiscount && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                  )}
+                  {discountOpen ? (
+                    <ChevronUp className="w-3 h-3" />
+                  ) : (
+                    <ChevronDown className="w-3 h-3" />
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowExtras((prev) => !prev)}
+                className={`inline-flex items-center gap-1 text-[11px] font-semibold transition-colors ${
+                  canApplyDiscounts ? 'ml-auto' : ''
+                } ${
+                  extrasOpen
+                    ? 'text-[#0D9488] dark:text-teal-300'
+                    : 'text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
+                }`}
+              >
+                <Tag className="w-3 h-3 text-[#0D9488]" />
+                <span>Note, promo &amp; gift card</span>
+                {hasActiveExtras && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488]" />
+                )}
+                {extrasOpen ? (
+                  <ChevronUp className="w-3 h-3" />
+                ) : (
+                  <ChevronDown className="w-3 h-3" />
+                )}
+              </button>
             </div>
-            {cart.length > 0 && (
-              <div className="flex items-center justify-between gap-1.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-[10px] font-medium text-[#64748B] dark:text-slate-400">
-                    Max {maxDiscountPct}% ({formatMoney(maxOrderDiscountMinor, sym)})
+
+            {canApplyDiscounts && discountOpen && (
+              <div className="p-2 rounded-lg bg-[#F8FAFC] dark:bg-slate-900/60 border border-[#E2E8F0] dark:border-slate-700/80 space-y-1.5">
+                <div className="flex items-center justify-between text-xs gap-2">
+                  <span className="text-[#475569] dark:text-slate-300 font-medium">
+                    Order Discount ({sym})
                   </span>
-                  {!discountOverrideGranted && canBypassLimitsDirectly && (
-                    <button
-                      type="button"
-                      onClick={onDirectDiscountBypass}
-                      className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"
-                    >
-                      <ShieldCheck className="w-3 h-3" />
-                      Bypass Cap
-                    </button>
-                  )}
-                  {!discountOverrideGranted && !canBypassLimitsDirectly && hasSupervisorPin && (
-                    <button
-                      type="button"
-                      onClick={onRequestDiscountPin}
-                      title={`Current cap is ${configuredMaxDiscountPct}%`}
-                      className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400 hover:underline"
-                    >
-                      <ShieldCheck className="w-3 h-3" />
-                      Override
-                    </button>
-                  )}
-                  {discountOverrideGranted && (
-                    <span className="text-[10px] font-semibold text-[#16A34A] dark:text-emerald-400">
-                      Override Active
-                    </span>
-                  )}
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={orderDiscountInput}
+                    onChange={(e) => setOrderDiscountInput(e.target.value)}
+                    className="w-24 px-2 py-1 text-right font-mono bg-white dark:bg-slate-800 border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-md focus:outline-none focus:border-[#2563EB]"
+                  />
                 </div>
-                <div className="flex items-center gap-1">
-                  {[0, 5, 10]
-                    .filter((pct) => pct <= maxDiscountPct)
-                    .map((pct) => (
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-medium text-[#64748B] dark:text-slate-400">
+                      Max {maxDiscountPct}% ({formatMoney(maxOrderDiscountMinor, sym)})
+                    </span>
+                    {!discountOverrideGranted && canBypassLimitsDirectly && (
                       <button
-                        key={pct}
                         type="button"
-                        onClick={() => applyOrderDiscountPct(pct)}
-                        className="px-2 py-0.5 text-[10px] font-mono font-medium rounded border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] text-[#0F172A] dark:text-slate-200 transition-colors"
+                        onClick={onDirectDiscountBypass}
+                        className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#2563EB] dark:text-blue-400 hover:underline"
                       >
-                        {pct === 0 ? 'Clear' : `${pct}%`}
+                        <ShieldCheck className="w-3 h-3" />
+                        Bypass Cap
                       </button>
-                    ))}
+                    )}
+                    {!discountOverrideGranted && !canBypassLimitsDirectly && hasSupervisorPin && (
+                      <button
+                        type="button"
+                        onClick={onRequestDiscountPin}
+                        title={`Current cap is ${configuredMaxDiscountPct}%`}
+                        className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-400 hover:underline"
+                      >
+                        <ShieldCheck className="w-3 h-3" />
+                        Override
+                      </button>
+                    )}
+                    {discountOverrideGranted && (
+                      <span className="text-[10px] font-semibold text-[#16A34A] dark:text-emerald-400">
+                        Override Active
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {[0, 5, 10]
+                      .filter((pct) => pct <= maxDiscountPct)
+                      .map((pct) => (
+                        <button
+                          key={pct}
+                          type="button"
+                          onClick={() => applyOrderDiscountPct(pct)}
+                          className="px-2 py-0.5 text-[10px] font-mono font-medium rounded border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] text-[#0F172A] dark:text-slate-200 transition-colors"
+                        >
+                          {pct === 0 ? 'Clear' : `${pct}%`}
+                        </button>
+                      ))}
+                  </div>
                 </div>
               </div>
             )}
@@ -923,26 +1015,8 @@ export const PosCartPanel = memo(function PosCartPanel({
             </div>
           )}
 
-        {cart.length > 0 && (
-          <div className="pt-1 border-t border-[#E2E8F0] dark:border-slate-800 space-y-1.5">
-            <button
-              type="button"
-              onClick={() => setShowExtras((prev) => !prev)}
-              className="w-full flex items-center justify-between text-[11px] font-semibold text-[#64748B] dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white transition-colors"
-            >
-              <span className="inline-flex items-center gap-1">
-                <Tag className="w-3 h-3 text-[#0D9488]" />
-                Order note, promo code &amp; gift card
-              </span>
-              {extrasOpen ? (
-                <ChevronUp className="w-3.5 h-3.5" />
-              ) : (
-                <ChevronDown className="w-3.5 h-3.5" />
-              )}
-            </button>
-
-            {extrasOpen && (
-              <div className="space-y-1.5 pt-0.5">
+        {cart.length > 0 && extrasOpen && (
+          <div className="p-2 rounded-lg bg-[#F8FAFC] dark:bg-slate-900/60 border border-[#E2E8F0] dark:border-slate-700/80 space-y-1.5">
                 <input
                   type="text"
                   value={orderNote}
@@ -1016,76 +1090,94 @@ export const PosCartPanel = memo(function PosCartPanel({
                     {promoEval.reason}
                   </p>
                 )}
-              </div>
-            )}
           </div>
         )}
 
-        <div className="flex justify-between text-xs text-[#64748B] dark:text-slate-300 font-medium">
-          <span>Subtotal</span>
-          <span className="tabular-nums text-[#0F172A] dark:text-white">
-            {formatMoney(totals.subtotalMinor, sym)}
-          </span>
-        </div>
-        <div className="flex justify-between text-xs text-[#64748B] dark:text-slate-300 font-medium">
-          <span>Discounts</span>
-          <span className="tabular-nums">
-            -{formatMoney(Math.max(0, totals.discountMinor - appliedPromoDiscountMinor), sym)}
-          </span>
-        </div>
-        {appliedPromoDiscountMinor > 0 && (
-          <div className="flex justify-between text-xs text-[#0D9488] dark:text-teal-400 font-medium">
-            <span>Promo ({appliedPromo?.code})</span>
-            <span className="tabular-nums">
-              -{formatMoney(appliedPromoDiscountMinor, sym)}
-            </span>
-          </div>
+        {cart.length > 0 && (
+          <>
+            <div className="flex justify-between text-xs text-[#64748B] dark:text-slate-300 font-medium pt-1.5 border-t border-[#E2E8F0] dark:border-slate-800">
+              <span>Subtotal</span>
+              <span className="tabular-nums text-[#0F172A] dark:text-white">
+                {formatMoney(totals.subtotalMinor, sym)}
+              </span>
+            </div>
+            {totals.discountMinor - appliedPromoDiscountMinor > 0 && (
+              <div className="flex justify-between text-xs text-[#64748B] dark:text-slate-300 font-medium">
+                <span>Discounts</span>
+                <span className="tabular-nums text-[#0D9488] dark:text-teal-400">
+                  -{formatMoney(Math.max(0, totals.discountMinor - appliedPromoDiscountMinor), sym)}
+                </span>
+              </div>
+            )}
+            {appliedPromoDiscountMinor > 0 && (
+              <div className="flex justify-between text-xs text-[#0D9488] dark:text-teal-400 font-medium">
+                <span>Promo ({appliedPromo?.code})</span>
+                <span className="tabular-nums">
+                  -{formatMoney(appliedPromoDiscountMinor, sym)}
+                </span>
+              </div>
+            )}
+            {loyaltyDiscountMinor > 0 && (
+              <div className="flex justify-between text-xs text-amber-700 dark:text-amber-300 font-medium">
+                <span>Loyalty Discount ({reqLoyaltyPoints} pts)</span>
+                <span className="tabular-nums">
+                  -{formatMoney(loyaltyDiscountMinor, sym)}
+                </span>
+              </div>
+            )}
+            {appliedStoreCreditMinor > 0 && (
+              <div className="flex justify-between text-xs text-[#2563EB] dark:text-blue-300 font-medium">
+                <span>Store Credit Applied</span>
+                <span className="tabular-nums">
+                  -{formatMoney(appliedStoreCreditMinor, sym)}
+                </span>
+              </div>
+            )}
+            {appliedGiftCardMinor > 0 && (
+              <div className="flex justify-between text-xs text-violet-700 dark:text-violet-300 font-medium">
+                <span>Gift Card ({appliedGiftCard?.code})</span>
+                <span className="tabular-nums">
+                  -{formatMoney(appliedGiftCardMinor, sym)}
+                </span>
+              </div>
+            )}
+            <div className="flex justify-between text-xs text-[#64748B] dark:text-slate-300 font-medium">
+              <span>
+                Tax ({taxLabel || 'VAT'}
+                {taxIncludedInPrice ? ' · Incl. in price' : ''})
+              </span>
+              <span className="tabular-nums text-[#0F172A] dark:text-white">
+                {formatTaxDisplayValue({
+                  taxMinor: totals.taxMinor,
+                  currencySymbol: sym,
+                  defaultTaxRateBps,
+                  taxDisplayMode,
+                })}
+              </span>
+            </div>
+          </>
         )}
-        {loyaltyDiscountMinor > 0 && (
-          <div className="flex justify-between text-xs text-amber-700 dark:text-amber-300 font-medium">
-            <span>Loyalty Discount ({reqLoyaltyPoints} pts)</span>
-            <span className="tabular-nums">
-              -{formatMoney(loyaltyDiscountMinor, sym)}
-            </span>
-          </div>
-        )}
-        {appliedStoreCreditMinor > 0 && (
-          <div className="flex justify-between text-xs text-[#2563EB] dark:text-blue-300 font-medium">
-            <span>Store Credit Applied</span>
-            <span className="tabular-nums">
-              -{formatMoney(appliedStoreCreditMinor, sym)}
-            </span>
-          </div>
-        )}
-        {appliedGiftCardMinor > 0 && (
-          <div className="flex justify-between text-xs text-violet-700 dark:text-violet-300 font-medium">
-            <span>Gift Card ({appliedGiftCard?.code})</span>
-            <span className="tabular-nums">
-              -{formatMoney(appliedGiftCardMinor, sym)}
-            </span>
-          </div>
-        )}
-        <div className="flex justify-between text-xs text-[#64748B] dark:text-slate-300 font-medium">
-          <span>
-            Tax ({taxLabel || 'VAT'}
-            {taxIncludedInPrice ? ' · Incl. in price' : ''})
-          </span>
-          <span className="tabular-nums text-[#0F172A] dark:text-white">
-            {formatTaxDisplayValue({
-              taxMinor: totals.taxMinor,
-              currencySymbol: sym,
-              defaultTaxRateBps,
-              taxDisplayMode,
-            })}
-          </span>
-        </div>
-        <div className="flex items-baseline justify-between pt-2.5 border-t border-[#E2E8F0] dark:border-slate-800">
-          <span className="text-xs font-bold tracking-wide text-[#475569] dark:text-slate-300">
+        <div
+          className={`flex items-baseline justify-between ${
+            cart.length > 0 ? 'pt-2.5 border-t border-[#E2E8F0] dark:border-slate-800' : 'pt-0.5'
+          }`}
+        >
+          <span
+            className={`text-xs font-bold tracking-wide ${
+              cart.length > 0 ? 'text-[#475569] dark:text-slate-300' : 'text-[#94A3B8] dark:text-slate-500'
+            }`}
+          >
             {appliedStoreCreditMinor > 0 || loyaltyDiscountMinor > 0 || appliedGiftCardMinor > 0
               ? 'Payable Total'
               : 'Total'}
           </span>
-          <span className="text-[22px] leading-none font-extrabold tracking-tight tabular-nums text-[#15803D] dark:text-emerald-400">
+          <span
+            className={`text-[22px] leading-none font-extrabold tracking-tight tabular-nums ${
+              cart.length > 0
+                ? 'text-[#15803D] dark:text-emerald-400'
+                : 'text-[#94A3B8] dark:text-slate-500'
+            }`}
+          >
             {formatMoney(netPayableDueMinor, sym)}
           </span>
         </div>
@@ -1132,11 +1224,14 @@ export const PosCartPanel = memo(function PosCartPanel({
             <button
               type="button"
               onClick={onOpenHoldModal}
-              className="h-11 px-3.5 rounded-xl border border-[#DCE4F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-[#334155] hover:text-amber-800 dark:text-slate-200 dark:hover:text-amber-200 text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors active:scale-[0.98]"
+              className="h-11 px-3 rounded-xl border border-[#DCE4F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-slate-800 hover:border-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-[#334155] hover:text-amber-800 dark:text-slate-200 dark:hover:text-amber-200 text-xs font-semibold whitespace-nowrap inline-flex items-center gap-1.5 transition-colors active:scale-[0.98]"
               title="Park current order (F4)"
             >
-              <PauseCircle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              Hold
+              <PauseCircle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>Hold</span>
+              <kbd className="hidden sm:inline-block px-1 py-0.5 text-[9.5px] font-mono font-semibold text-[#64748B] dark:text-slate-400 bg-white dark:bg-slate-900 border border-[#DCE4F0] dark:border-slate-600 rounded leading-none">
+                F4
+              </kbd>
             </button>
           )}
           <button

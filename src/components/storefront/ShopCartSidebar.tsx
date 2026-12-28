@@ -93,10 +93,10 @@ export function ShopCartSidebar({
   const totalQty = cartItems.reduce((s, c) => s + c.quantity, 0);
 
   return (
-    <div id="shop-checkout-panel" className="api-glass-card p-5 space-y-4">
+    <div id="shop-checkout-panel" className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4">
       <div className="flex items-center justify-between">
-        <h2 className="font-bold text-sm flex items-center gap-2 text-[#172033] dark:text-white">
-          <span className="api-medallion w-7 h-7 text-[#2563EB] dark:text-blue-400">
+        <h2 className="font-bold text-sm flex items-center gap-2 text-[#0F172A] dark:text-white">
+          <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-7 h-7 text-[#2563EB] dark:text-blue-400">
             <ShoppingCart className="w-3.5 h-3.5" />
           </span>
           Your Bag ({totalQty})
@@ -127,7 +127,7 @@ export function ShopCartSidebar({
                   className="py-2.5 flex items-center justify-between gap-2 text-xs"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="font-semibold truncate text-[#172033] dark:text-white">
+                    <p className="font-semibold truncate text-[#0F172A] dark:text-white">
                       {item.name}
                     </p>
                     <p className="text-slate-600 dark:text-slate-400 tabular-nums">
@@ -204,11 +204,11 @@ export function ShopCartSidebar({
                 value={customerName}
                 onChange={(e) => onCustomerNameChange(e.target.value)}
                 placeholder="Ama Mensah"
-                className={`w-full px-3.5 py-2 text-sm border rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB] ${
-                  fieldErrors.customerName
-                    ? 'border-rose-400 dark:border-rose-600'
-                    : 'border-[#E2E8F0] dark:border-slate-700'
-                }`}
+                className={`w-full px-3.5 py-2 text-sm border rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2563EB] ${
+ fieldErrors.customerName
+ ? 'border-rose-400 dark:border-rose-600'
+ : 'border-[#E2E8F0] dark:border-slate-700'
+ }`}
               />
               {fieldErrors.customerName && (
                 <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1">
@@ -227,11 +227,11 @@ export function ShopCartSidebar({
                 value={customerPhone}
                 onChange={(e) => onCustomerPhoneChange(e.target.value)}
                 placeholder="024 000 0000"
-                className={`w-full px-3.5 py-2 text-sm border rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB] ${
-                  fieldErrors.customerPhone
-                    ? 'border-rose-400 dark:border-rose-600'
-                    : 'border-[#E2E8F0] dark:border-slate-700'
-                }`}
+                className={`w-full px-3.5 py-2 text-sm border rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2563EB] ${
+ fieldErrors.customerPhone
+ ? 'border-rose-400 dark:border-rose-600'
+ : 'border-[#E2E8F0] dark:border-slate-700'
+ }`}
               />
               {fieldErrors.customerPhone && (
                 <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1">
@@ -250,7 +250,7 @@ export function ShopCartSidebar({
                 value={customerEmail}
                 onChange={(e) => onCustomerEmailChange(e.target.value)}
                 placeholder="customer@example.com"
-                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -300,7 +300,7 @@ export function ShopCartSidebar({
                     <select
                       value={activeZone?.zoneId || ''}
                       onChange={(e) => onSelectZoneId(e.target.value)}
-                      className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                      className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2563EB]"
                     >
                       {deliveryZones.map((z) => (
                         <option key={z.zoneId} value={z.zoneId}>
@@ -323,11 +323,11 @@ export function ShopCartSidebar({
                     value={deliveryAddress}
                     onChange={(e) => onDeliveryAddressChange(e.target.value)}
                     placeholder="Digital address / street / landmark..."
-                    className={`w-full px-3.5 py-2 text-sm border rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB] ${
-                      fieldErrors.deliveryAddress
-                        ? 'border-rose-400 dark:border-rose-600'
-                        : 'border-[#E2E8F0] dark:border-slate-700'
-                    }`}
+                    className={`w-full px-3.5 py-2 text-sm border rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2563EB] ${
+ fieldErrors.deliveryAddress
+ ? 'border-rose-400 dark:border-rose-600'
+ : 'border-[#E2E8F0] dark:border-slate-700'
+ }`}
                   />
                   {fieldErrors.deliveryAddress && (
                     <p className="text-[11px] text-rose-600 dark:text-rose-400 mt-1">
@@ -348,7 +348,7 @@ export function ShopCartSidebar({
                   value={promoOrGiftCode}
                   onChange={(e) => onPromoOrGiftCodeChange(e.target.value.toUpperCase())}
                   placeholder="SAVE10 or GC-XXXX"
-                  className="w-full px-3.5 py-2 text-sm font-mono uppercase border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3.5 py-2 text-sm font-mono uppercase border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             )}
@@ -368,7 +368,7 @@ export function ShopCartSidebar({
                 value={paymentReference}
                 onChange={(e) => onPaymentReferenceChange(e.target.value)}
                 placeholder="Transaction or Paystack reference"
-                className="w-full px-3.5 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3.5 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -381,7 +381,7 @@ export function ShopCartSidebar({
                 value={notes}
                 onChange={(e) => onNotesChange(e.target.value)}
                 placeholder="Preferred pickup time or delivery instructions"
-                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#172033] dark:text-white focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0F172A] text-[#0F172A] dark:text-white focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 

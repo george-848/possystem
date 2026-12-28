@@ -2495,6 +2495,7 @@ var TenantRegisterSchema = z.object({
   branchAddress: z.string().trim().max(300).optional(),
   branchPhone: z.string().trim().max(40).optional(),
   planId: z.enum(["starter", "professional", "business", "enterprise", "solo", "growth"]).default("starter"),
+  billingCycle: z.enum(["monthly", "annual"]).default("monthly"),
   seedStarterCategories: z.boolean().default(true)
 });
 var EntitlementCheckSchema = z.object({
@@ -7055,7 +7056,7 @@ saasRouter.post(
         subscriptionId,
         tenantId: organizationId,
         planId: selectedPlan.planId,
-        billingCycle: "monthly",
+        billingCycle: input.billingCycle || "monthly",
         status: "trial",
         trialEndsAt,
         currentPeriodStart: nowIso,

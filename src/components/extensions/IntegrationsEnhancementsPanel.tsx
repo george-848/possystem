@@ -186,10 +186,10 @@ export function IntegrationsEnhancementsPanel({
   return (
     <div className="space-y-4">
       {/* Dead-Letter / Failed Webhook Retry Queue */}
-      <div className="api-glass-card p-5 space-y-3">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-bold text-[#172033] dark:text-white flex items-center gap-2">
+            <h2 className="text-sm font-bold text-[#0F172A] dark:text-white flex items-center gap-2">
               <ShieldAlert className="w-4 h-4 text-amber-600" />
               Webhook Dead-Letter &amp; Retry Queue ({failedDeliveries.length})
             </h2>
@@ -210,7 +210,7 @@ export function IntegrationsEnhancementsPanel({
                 className="flex flex-wrap items-center justify-between gap-3 px-3.5 py-2.5 bg-white dark:bg-[#0B1320]/60 text-xs"
               >
                 <div className="min-w-0">
-                  <p className="font-semibold text-[#172033] dark:text-white truncate">
+                  <p className="font-semibold text-[#0F172A] dark:text-white truncate">
                     {d.endpointName} · <span className="font-mono">{d.event}</span>
                   </p>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -235,9 +235,9 @@ export function IntegrationsEnhancementsPanel({
       </div>
 
       {/* Scoped API Keys */}
-      <div className="api-glass-card p-5 space-y-4">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4">
         <div>
-          <h2 className="text-sm font-bold text-[#172033] dark:text-white flex items-center gap-2">
+          <h2 className="text-sm font-bold text-[#0F172A] dark:text-white flex items-center gap-2">
             <KeyRound className="w-4 h-4 text-[#2563EB]" />
             Scoped API Keys ({apiKeys.length})
           </h2>
@@ -286,7 +286,7 @@ export function IntegrationsEnhancementsPanel({
                 value={keyName}
                 onChange={(e) => setKeyName(e.target.value)}
                 placeholder="Key name (e.g. QuickBooks Sync)"
-                className="flex-1 min-w-[200px] px-3 py-2 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-white"
+                className="flex-1 min-w-[200px] px-3 py-2 text-xs rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-white"
                 required
               />
               <button
@@ -329,7 +329,7 @@ export function IntegrationsEnhancementsPanel({
               >
                 <div className="min-w-0 space-y-1">
                   <div className="flex items-center gap-2">
-                    <span className="font-bold text-[#172033] dark:text-white truncate">{k.name}</span>
+                    <span className="font-bold text-[#0F172A] dark:text-white truncate">{k.name}</span>
                     <StatusBadge tone={k.status === 'active' ? 'success' : 'danger'}>
                       {k.status}
                     </StatusBadge>
@@ -367,9 +367,9 @@ export function IntegrationsEnhancementsPanel({
       </div>
 
       {/* Native SMS & WhatsApp Business Provider Setup */}
-      <form onSubmit={handleSaveMessaging} className="api-glass-card p-5 space-y-4">
+      <form onSubmit={handleSaveMessaging} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4">
         <div>
-          <h2 className="text-sm font-bold text-[#172033] dark:text-white flex items-center gap-2">
+          <h2 className="text-sm font-bold text-[#0F172A] dark:text-white flex items-center gap-2">
             <MessageSquare className="w-4 h-4 text-emerald-600" />
             SMS &amp; WhatsApp Business Provider
           </h2>
@@ -389,7 +389,7 @@ export function IntegrationsEnhancementsPanel({
                   smsProvider: e.target.value as MessagingProviderConfig['smsProvider'],
                 })
               }
-              className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-white"
+              className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-white"
             >
               <option value="disabled">Disabled</option>
               <option value="arkesel">Arkesel (Ghana)</option>
@@ -407,7 +407,7 @@ export function IntegrationsEnhancementsPanel({
               disabled={!canManage}
               onChange={(e) => setMessaging({ ...messaging, smsSenderId: e.target.value })}
               placeholder="SkymaxPOS"
-              className="w-full px-3 py-2 font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-white"
+              className="w-full px-3 py-2 font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-white"
             />
           </label>
           <label className="space-y-1 block">
@@ -421,7 +421,7 @@ export function IntegrationsEnhancementsPanel({
                   whatsappMode: e.target.value as MessagingProviderConfig['whatsappMode'],
                 })
               }
-              className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-white"
+              className="w-full px-3 py-2 rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-white"
             >
               <option value="wa_me">Click-to-Chat (wa.me fallback)</option>
               <option value="cloud_api">Meta WhatsApp Cloud API</option>
@@ -437,7 +437,7 @@ export function IntegrationsEnhancementsPanel({
                 setMessaging({ ...messaging, whatsappBusinessAccountId: e.target.value })
               }
               placeholder="Optional reference ID"
-              className="w-full px-3 py-2 font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-white"
+              className="w-full px-3 py-2 font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-white"
             />
           </label>
         </div>

@@ -104,7 +104,7 @@ export function WhatsAppSetupWizardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/65"
       role="dialog"
       aria-modal="true"
       aria-labelledby="wa-wizard-title"
@@ -123,7 +123,7 @@ export function WhatsAppSetupWizardModal({
             <div className="min-w-0">
               <h2
                 id="wa-wizard-title"
-                className="text-sm font-bold text-[#172033] dark:text-white truncate"
+                className="text-sm font-bold text-[#0F172A] dark:text-white truncate"
               >
                 Meta WhatsApp Cloud API Setup Guide
               </h2>
@@ -180,7 +180,7 @@ export function WhatsAppSetupWizardModal({
             <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#EFF6FF] dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-400 font-bold text-[11px]">
               {step + 1}
             </span>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               {STEPS[step].title}
             </h3>
           </div>
@@ -263,7 +263,7 @@ export function WhatsAppSetupWizardModal({
               </ol>
 
               <div className="rounded-xl border border-blue-200 dark:border-blue-900/60 bg-blue-50/60 dark:bg-blue-950/25 p-3.5 space-y-2">
-                <label className="block text-[11px] font-semibold text-[#172033] dark:text-white">
+                <label className="block text-[11px] font-semibold text-[#0F172A] dark:text-white">
                   Paste your Phone Number ID here (optional — safe, not a secret):
                 </label>
                 <input
@@ -273,7 +273,7 @@ export function WhatsAppSetupWizardModal({
                   value={draftPhoneId}
                   onChange={(e) => setDraftPhoneId(e.target.value.replace(/\D/g, ''))}
                   placeholder="e.g. 123456789012345"
-                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
                 <p className="text-[11px] text-slate-600 dark:text-slate-400">
                   Clicking <strong>Finish &amp; Apply</strong> on the last step will copy this ID
@@ -363,7 +363,7 @@ export function WhatsAppSetupWizardModal({
                 </li>
               </ol>
               <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] p-3 text-[11px] text-slate-600 dark:text-slate-300 space-y-1">
-                <p className="font-semibold text-[#172033] dark:text-white">
+                <p className="font-semibold text-[#0F172A] dark:text-white">
                   Important Meta messaging rule
                 </p>
                 <p>
@@ -389,10 +389,10 @@ export function WhatsAppSetupWizardModal({
                   type="button"
                   onClick={() => setUsePerBusinessKeys(true)}
                   className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
-                    usePerBusinessKeys
-                      ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                      : 'bg-[#F5F7FB] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700'
-                  }`}
+ usePerBusinessKeys
+ ? 'bg-[#2563EB] text-white border-[#2563EB]'
+ : 'bg-[#F8FAFC] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700'
+ }`}
                 >
                   Per-Business Keys ({businessName})
                 </button>
@@ -400,10 +400,10 @@ export function WhatsAppSetupWizardModal({
                   type="button"
                   onClick={() => setUsePerBusinessKeys(false)}
                   className={`px-3 py-1.5 rounded-lg text-[11px] font-semibold border cursor-pointer transition-colors ${
-                    !usePerBusinessKeys
-                      ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                      : 'bg-[#F5F7FB] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700'
-                  }`}
+ !usePerBusinessKeys
+ ? 'bg-[#2563EB] text-white border-[#2563EB]'
+ : 'bg-[#F8FAFC] dark:bg-[#0B1320] text-slate-700 dark:text-slate-300 border-[#E2E8F0] dark:border-slate-700'
+ }`}
                 >
                   Global Default Keys
                 </button>
@@ -479,7 +479,7 @@ export function WhatsAppSetupWizardModal({
             type="button"
             disabled={step === 0}
             onClick={() => setStep((s) => Math.max(0, s - 1))}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-40 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] text-xs font-semibold text-[#0F172A] dark:text-slate-200 disabled:opacity-40 cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back

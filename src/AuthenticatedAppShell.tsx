@@ -80,9 +80,9 @@ function PlatformAdminRoute({ children }: { children: React.ReactNode }) {
   const { isPlatformAdmin } = useEntitlements();
   if (!isPlatformAdmin) {
     return (
-      <div className="api-glass-card p-8 max-w-lg mx-auto mt-10 text-center">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-8 max-w-lg mx-auto mt-10 text-center">
         <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-[#172033] dark:text-white">Platform Admin Access Required</h2>
+        <h2 className="text-base font-bold text-[#0F172A] dark:text-white">Platform Admin Access Required</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Only authorized platform administrators may access the SaaS control plane.
         </p>
@@ -103,9 +103,9 @@ function BusinessCreatorRoute({ children }: { children: React.ReactNode }) {
   if (!isOwner) {
     return (
       <div className="min-h-screen flex items-center justify-center p-6">
-        <div className="api-glass-card p-8 max-w-lg w-full text-center">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-8 max-w-lg w-full text-center">
           <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
-          <h2 className="text-base font-bold text-[#172033] dark:text-white">
+          <h2 className="text-base font-bold text-[#0F172A] dark:text-white">
             Business Owner Access Required
           </h2>
           <p className="text-sm text-slate-500 dark:text-slate-400 mt-1.5">
@@ -139,9 +139,9 @@ function PermissionRoute({
     : hasPermission(permission);
   if (!allowed) {
     return (
-      <div className="api-glass-card p-8 max-w-lg mx-auto mt-10 text-center">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-8 max-w-lg mx-auto mt-10 text-center">
         <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto mb-3" />
-        <h2 className="text-base font-bold text-[#172033] dark:text-white">Access Restricted</h2>
+        <h2 className="text-base font-bold text-[#0F172A] dark:text-white">Access Restricted</h2>
         <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
           Your role or permission overrides do not grant access to this module (
           <code className="font-mono text-xs">{anyPermissions?.join(' / ') || permission}</code>).

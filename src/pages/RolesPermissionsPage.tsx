@@ -264,7 +264,7 @@ export default function RolesPermissionsPage() {
                 type="button"
                 disabled={savingMatrix}
                 onClick={() => void handleSyncRoleDefaults()}
-                className="api-pill-btn inline-flex items-center gap-1.5 px-3 py-1.5 border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-xs font-semibold whitespace-nowrap disabled:opacity-50 cursor-pointer"
+                className="rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/60 text-xs font-semibold whitespace-nowrap disabled:opacity-50 cursor-pointer"
                 title="Add newly released default module permissions to built-in roles without removing custom choices"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
@@ -301,10 +301,10 @@ export default function RolesPermissionsPage() {
           type="button"
           onClick={() => setTab('matrix')}
           className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-            tab === 'matrix'
-              ? 'border-[#2563EB] dark:border-blue-400 text-[#2563EB] dark:text-blue-400'
-              : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-          }`}
+ tab === 'matrix'
+ ? 'border-[#2563EB] dark:border-blue-400 text-[#2563EB] dark:text-blue-400'
+ : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
+ }`}
         >
           <ShieldCheck className="w-3.5 h-3.5 text-[#2563EB] dark:text-blue-400" /> Role Permission Matrix
         </button>
@@ -313,10 +313,10 @@ export default function RolesPermissionsPage() {
             type="button"
             onClick={() => setTab('overrides')}
             className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              tab === 'overrides'
-                ? 'border-[#2563EB] dark:border-blue-400 text-[#2563EB] dark:text-blue-400'
-                : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#172033] dark:hover:text-white'
-            }`}
+ tab === 'overrides'
+ ? 'border-[#2563EB] dark:border-blue-400 text-[#2563EB] dark:text-blue-400'
+ : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F172A] dark:hover:text-white'
+ }`}
           >
             <UserCog className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" /> Individual User Overrides
           </button>
@@ -332,12 +332,12 @@ export default function RolesPermissionsPage() {
               return (
                 <div
                   key={role.roleId}
-                  className="api-glass-card corp-card-hover p-4 flex flex-col justify-between gap-2.5"
+                  className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 flex flex-col justify-between gap-2.5"
                 >
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <p className="text-sm font-bold text-[#172033] dark:text-white">{role.name}</p>
+                        <p className="text-sm font-bold text-[#0F172A] dark:text-white">{role.name}</p>
                         <p className="text-xs text-slate-600 dark:text-slate-400 capitalize">
                           Scope: {role.scope} · {assignedCount} staff
                         </p>
@@ -380,10 +380,10 @@ export default function RolesPermissionsPage() {
           </div>
 
           {/* Interactive Matrix Table */}
-          <div className="api-glass-card overflow-hidden">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-sm">
-                <thead className="api-glass-header-strip text-xs font-semibold text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
+                <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 text-xs font-semibold text-slate-700 dark:text-slate-200 border-b border-[#E2E8F0] dark:border-slate-800">
                   <tr>
                     <th className="py-3 px-4 min-w-[260px]">Module & Permission</th>
                     {roles.map((r) => (
@@ -408,9 +408,9 @@ export default function RolesPermissionsPage() {
                         </td>
                       </tr>
                       {perms.map((p) => (
-                        <tr key={p.id} className="hover:bg-[#F5F7FB]/80 dark:hover:bg-slate-800/50 transition-colors">
+                        <tr key={p.id} className="hover:bg-[#F8FAFC]/80 dark:hover:bg-slate-800/50 transition-colors">
                           <td className="py-2.5 px-4">
-                            <p className="font-medium text-[#172033] dark:text-white">{p.label}</p>
+                            <p className="font-medium text-[#0F172A] dark:text-white">{p.label}</p>
                             <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono">{p.id}</p>
                           </td>
                           {roles.map((r) => {
@@ -440,7 +440,7 @@ export default function RolesPermissionsPage() {
       )}
 
       {tab === 'overrides' && canManageUserOverrides && activeUserForOverride && (
-        <div className="api-glass-card p-4 sm:p-5 space-y-4">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 sm:p-5 space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
             <div className="flex-1 max-w-md">
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -453,7 +453,7 @@ export default function RolesPermissionsPage() {
                   setGrantedDraft(null);
                   setDeniedDraft(null);
                 }}
-                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 {users.map((u) => (
                   <option key={u.uid} value={u.uid}>
@@ -482,10 +482,10 @@ export default function RolesPermissionsPage() {
               return (
                 <div
                   key={p.id}
-                  className="p-3 border border-[#E2E8F0] dark:border-slate-800 bg-[#F5F7FB] dark:bg-[#0B1320]/70 rounded-xl flex items-center justify-between gap-3"
+                  className="p-3 border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320]/70 rounded-xl flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <p className="text-sm font-medium text-[#172033] dark:text-white truncate">{p.label}</p>
+                    <p className="text-sm font-medium text-[#0F172A] dark:text-white truncate">{p.label}</p>
                     <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono truncate">{p.id}</p>
                   </div>
                   <select
@@ -496,7 +496,7 @@ export default function RolesPermissionsPage() {
                         e.target.value as 'inherit' | 'grant' | 'deny'
                       )
                     }
-                    className="px-2.5 py-1.5 text-xs font-medium border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                    className="px-2.5 py-1.5 text-xs font-medium border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     <option value="inherit">Inherit Role</option>
                     <option value="grant">Explicit Grant</option>
@@ -511,13 +511,13 @@ export default function RolesPermissionsPage() {
 
       {/* Create Custom Role Modal */}
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 backdrop-blur-xs p-4">
-          <div className="api-glass-card rounded-2xl max-w-md w-full p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#14243A]/60 p-4">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center gap-2.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-3 mb-4">
-              <span className="api-medallion w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
+              <span className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-8 h-8 rounded-xl flex items-center justify-center shrink-0">
                 <ShieldCheck className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
               </span>
-              <h3 className="text-base font-bold text-[#172033] dark:text-white">Create Custom Role</h3>
+              <h3 className="text-base font-bold text-[#0F172A] dark:text-white">Create Custom Role</h3>
             </div>
             <form onSubmit={(e) => void handleCreateRole(e)} className="space-y-4">
               <div>
@@ -530,7 +530,7 @@ export default function RolesPermissionsPage() {
                   value={roleName}
                   onChange={(e) => setRoleName(e.target.value)}
                   placeholder="e.g. Inventory Auditor"
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -538,7 +538,7 @@ export default function RolesPermissionsPage() {
                 <select
                   value={roleScope}
                   onChange={(e) => setRoleScope(e.target.value as 'branch' | 'organization')}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 >
                   <option value="branch">Branch-Scoped</option>
                   <option value="organization">Organization-Wide</option>
@@ -552,14 +552,14 @@ export default function RolesPermissionsPage() {
                   rows={2}
                   value={roleDesc}
                   onChange={(e) => setRoleDesc(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#E2E8F0] dark:border-slate-800">
                 <button
                   type="button"
                   onClick={() => setCreateOpen(false)}
-                  className="api-pill-btn px-4 py-2 text-sm font-semibold cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-4 py-2 text-sm font-semibold cursor-pointer"
                 >
                   Cancel
                 </button>

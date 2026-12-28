@@ -30,9 +30,9 @@ export const PosShortcutBar = memo(function PosShortcutBar({
       <button
         type="button"
         onClick={onSearch}
-        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:text-[#172033] dark:hover:text-white transition-colors"
+        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:text-[#0F172A] dark:hover:text-white transition-colors"
       >
-        <kbd className="px-1 py-0.2 bg-[#F1F5F9] dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-600 rounded text-[10px] font-mono font-semibold text-[#172033] dark:text-slate-200">
+        <kbd className="px-1 py-0.2 bg-[#F1F5F9] dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-600 rounded text-[10px] font-mono font-semibold text-[#0F172A] dark:text-slate-200">
           F2
         </kbd>
         <Search className="w-3 h-3" />
@@ -43,9 +43,9 @@ export const PosShortcutBar = memo(function PosShortcutBar({
         type="button"
         onClick={onHold}
         disabled={!hasCartItems}
-        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-amber-500 hover:text-amber-700 dark:hover:text-amber-300 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
+        className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-amber-500 hover:text-amber-700 dark:hover:text-amber-300 transition-colors disabled:opacity-45 disabled:cursor-not-allowed"
       >
-        <kbd className="px-1 py-0.2 bg-[#F1F5F9] dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-600 rounded text-[10px] font-mono font-semibold text-[#172033] dark:text-slate-200">
+        <kbd className="px-1 py-0.2 bg-[#F1F5F9] dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-600 rounded text-[10px] font-mono font-semibold text-[#0F172A] dark:text-slate-200">
           F4
         </kbd>
         <PauseCircle className="w-3 h-3 text-amber-500" />
@@ -68,9 +68,9 @@ export const PosShortcutBar = memo(function PosShortcutBar({
       <button
         type="button"
         onClick={onScan}
-        className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#0D9488] hover:text-[#172033] dark:hover:text-white transition-colors"
+        className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#0D9488] hover:text-[#0F172A] dark:hover:text-white transition-colors"
       >
-        <kbd className="px-1 py-0.2 bg-[#F1F5F9] dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-600 rounded text-[10px] font-mono font-semibold text-[#172033] dark:text-slate-200">
+        <kbd className="px-1 py-0.2 bg-[#F1F5F9] dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-600 rounded text-[10px] font-mono font-semibold text-[#0F172A] dark:text-slate-200">
           F3
         </kbd>
         <ScanBarcode className="w-3 h-3 text-[#0D9488]" />
@@ -81,9 +81,9 @@ export const PosShortcutBar = memo(function PosShortcutBar({
         <button
           type="button"
           onClick={onCloseModal}
-          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-slate-400 transition-colors"
+          className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-slate-400 transition-colors"
         >
-          <kbd className="px-1 py-0.2 bg-[#F1F5F9] dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-600 rounded text-[10px] font-mono font-semibold text-[#172033] dark:text-slate-200">
+          <kbd className="px-1 py-0.2 bg-[#F1F5F9] dark:bg-slate-800 border border-[#CBD5E1] dark:border-slate-600 rounded text-[10px] font-mono font-semibold text-[#0F172A] dark:text-slate-200">
             Esc
           </kbd>
           <X className="w-3 h-3" />

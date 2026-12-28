@@ -23,10 +23,10 @@ export const InventoryMovementsTab = memo(function InventoryMovementsTab({
   onPageChange,
 }: InventoryMovementsTabProps) {
   return (
-    <div className="api-glass-card overflow-hidden">
+    <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead className="api-glass-header-strip text-xs text-slate-500 dark:text-slate-400">
+          <thead className="bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
             <tr>
               <th className="text-left px-4 py-2.5 font-medium">Timestamp</th>
               <th className="text-left px-4 py-2.5 font-medium">Location</th>

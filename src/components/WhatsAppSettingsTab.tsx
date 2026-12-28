@@ -332,7 +332,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
               <MessageCircle className="w-4 h-4" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 WhatsApp Business Settings &amp; Delivery
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -344,7 +344,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
             <button
               type="button"
               onClick={() => setWizardOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F5F7FB] dark:bg-[#0B1320] hover:border-emerald-400 text-[#172033] dark:text-slate-100 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] hover:border-emerald-400 text-[#0F172A] dark:text-slate-100 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer"
             >
               <HelpCircle className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               Meta Setup Guide
@@ -374,7 +374,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
               value={countryCode}
               onChange={(e) => setCountryCode(e.target.value.replace(/\D/g, ''))}
               placeholder="233"
-              className="w-full px-3.5 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3.5 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
 
@@ -389,7 +389,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
               value={businessPhone}
               onChange={(e) => setBusinessPhone(e.target.value)}
               placeholder="+233244123456"
-              className="w-full px-3.5 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3.5 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
 
@@ -403,7 +403,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
               onChange={(e) =>
                 setSendMode(e.target.value === 'cloud_api' ? 'cloud_api' : 'wa_me')
               }
-              className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
             >
               <option value="wa_me">One-Click wa.me Chat</option>
               <option value="cloud_api">Meta Cloud API (Auto-Send)</option>
@@ -421,7 +421,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
               value={phoneNumberId}
               onChange={(e) => setPhoneNumberId(e.target.value.replace(/\D/g, ''))}
               placeholder="Optional (digits)"
-              className="w-full px-3.5 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:opacity-50 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3.5 py-2 text-sm font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 disabled:opacity-50 focus:outline-none focus:border-[#2563EB]"
             />
           </div>
         </div>
@@ -437,7 +437,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
             value={receiptFooter}
             onChange={(e) => setReceiptFooter(e.target.value)}
             placeholder="Thank you for shopping with us! Present this message for warranty support."
-            className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
+            className="w-full px-3.5 py-2 text-sm border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
           />
         </div>
 
@@ -446,7 +446,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
             <div className="flex items-start gap-2.5 flex-1 min-w-[220px]">
               <ShieldCheck className="w-4 h-4 text-[#2563EB] dark:text-blue-400 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
-                <p className="font-semibold text-[#172033] dark:text-white">
+                <p className="font-semibold text-[#0F172A] dark:text-white">
                   Access Tokens stay on the server for security
                 </p>
                 <p>
@@ -469,7 +469,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
       <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-3">
           <div>
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Message Templates
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -483,10 +483,10 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
                 type="button"
                 onClick={() => setActiveTemplateKey(meta.key)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                  activeTemplateKey === meta.key
-                    ? 'bg-[#2563EB] text-white border-[#2563EB]'
-                    : 'bg-[#F5F7FB] dark:bg-[#0B1320] text-slate-700 dark:text-slate-200 border-[#E2E8F0] dark:border-slate-700 hover:border-blue-400'
-                }`}
+ activeTemplateKey === meta.key
+ ? 'bg-[#2563EB] text-white border-[#2563EB]'
+ : 'bg-[#F8FAFC] dark:bg-[#0B1320] text-slate-700 dark:text-slate-200 border-[#E2E8F0] dark:border-slate-700 hover:border-blue-400'
+ }`}
               >
                 {meta.label}
               </button>
@@ -517,7 +517,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
               disabled={!canManage}
               value={currentTemplateValue}
               onChange={(e) => setCurrentTemplateValue(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-xs font-mono leading-relaxed border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
+              className="w-full px-3.5 py-2.5 text-xs font-mono leading-relaxed border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 disabled:opacity-60 focus:outline-none focus:border-[#2563EB]"
             />
 
             <div className="space-y-1.5">
@@ -545,7 +545,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
               <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-2">
                 Live WhatsApp Preview
               </p>
-              <pre className="flex-1 whitespace-pre-wrap font-sans text-xs leading-relaxed text-[#172033] dark:text-slate-200 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-lg p-3 overflow-y-auto max-h-72">
+              <pre className="flex-1 whitespace-pre-wrap font-sans text-xs leading-relaxed text-[#0F172A] dark:text-slate-200 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-lg p-3 overflow-y-auto max-h-72">
                 {samplePreview}
               </pre>
             </div>
@@ -560,7 +560,7 @@ export function WhatsAppSettingsTab({ canManage }: { canManage: boolean }) {
                   value={testPhone}
                   onChange={(e) => setTestPhone(e.target.value)}
                   placeholder={businessPhone || `0244123456 or +${countryCode || '233'}...`}
-                  className="flex-1 min-w-0 px-3 py-1.5 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="flex-1 min-w-0 px-3 py-1.5 text-xs font-mono border border-[#E2E8F0] dark:border-slate-700 rounded-lg bg-white dark:bg-[#111C2E] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
                 <button
                   type="button"

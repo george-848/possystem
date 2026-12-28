@@ -169,12 +169,12 @@ export function OtpCodeInput({
             onKeyDown={(e) => handleKeyDown(index, e)}
             onPaste={(e) => handlePaste(index, e)}
             className={`w-8 h-8 sm:w-9 sm:h-9 shrink-0 p-0 text-center text-sm sm:text-base font-mono font-bold leading-none rounded-md border transition-all duration-150 focus:outline-none disabled:opacity-50 ${
-              hasError
-                ? 'bg-red-50/50 dark:bg-red-950/30 border-[#DC2626] dark:border-red-500 text-[#172033] dark:text-white focus:ring-2 focus:ring-red-500/20'
-                : isFilled
-                  ? 'bg-blue-50/50 dark:bg-blue-950/40 border-[#2563EB] dark:border-blue-500 text-[#172033] dark:text-white shadow-xs focus:ring-2 focus:ring-[#2563EB]/25'
-                  : 'bg-white dark:bg-[#0B1320] border-[#CBD5E1] dark:border-slate-700 text-[#172033] dark:text-slate-100 hover:border-slate-400 dark:hover:border-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20'
-            }`}
+ hasError
+ ? 'bg-red-50/50 dark:bg-red-950/30 border-[#DC2626] dark:border-red-500 text-[#0F172A] dark:text-white focus:ring-2 focus:ring-red-500/20'
+ : isFilled
+ ? 'bg-blue-50/50 dark:bg-blue-950/40 border-[#2563EB] dark:border-blue-500 text-[#0F172A] dark:text-white shadow-xs focus:ring-2 focus:ring-[#2563EB]/25'
+ : 'bg-white dark:bg-[#0B1320] border-[#CBD5E1] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 hover:border-slate-400 dark:hover:border-slate-500 focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/20'
+ }`}
           />
         );
       })}

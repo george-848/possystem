@@ -186,9 +186,9 @@ export function DocumentationPage() {
       />
 
       {/* Ready Static Downloads Strip */}
-      <div className="api-glass-card px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
         <div className="text-xs text-slate-600 dark:text-slate-300">
-          <span className="font-semibold text-[#172033] dark:text-white">
+          <span className="font-semibold text-[#0F172A] dark:text-white">
             10-Page Illustrated Training Pack
           </span>
           <span className="mx-2 text-slate-300 dark:text-slate-600">|</span>
@@ -260,14 +260,14 @@ export function DocumentationPage() {
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           {/* Left Column: Step-by-Step Guide */}
           <div className="xl:col-span-5 space-y-4">
-            <div className="api-glass-card p-5 space-y-3">
+            <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3">
               <div className="flex items-center justify-between gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#2563EB] dark:text-blue-400">
                 <span>Chapter {activeChapter.chapterNumber}</span>
                 <span className="font-mono text-[11px] normal-case tracking-normal text-slate-500 dark:text-slate-400">
                   {activeChapter.modulePath}
                 </span>
               </div>
-              <h2 className="text-lg font-bold text-[#172033] dark:text-white leading-snug">
+              <h2 className="text-lg font-bold text-[#0F172A] dark:text-white leading-snug">
                 {activeChapter.title}
               </h2>
               <p className="text-[13px] text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -298,7 +298,7 @@ export function DocumentationPage() {
                         {step.stepNumber}
                       </span>
                       <div className="min-w-0">
-                        <h3 className="text-[13px] font-bold text-[#172033] dark:text-white">
+                        <h3 className="text-[13px] font-bold text-[#0F172A] dark:text-white">
                           {step.title}
                         </h3>
                         <p className="text-xs text-slate-600 dark:text-slate-300 mt-1 leading-relaxed">
@@ -635,10 +635,10 @@ export function DocumentationPage() {
       {isQuickRef && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-5 space-y-5">
-            <div className="api-glass-card overflow-hidden">
+            <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
                 <Keyboard className="w-4 h-4 text-[#2563EB] dark:text-blue-400" />
-                <h2 className="text-sm font-bold text-[#172033] dark:text-white">
+                <h2 className="text-sm font-bold text-[#0F172A] dark:text-white">
                   POS Terminal Keyboard Shortcuts
                 </h2>
               </div>
@@ -664,9 +664,9 @@ export function DocumentationPage() {
               </table>
             </div>
 
-            <div className="api-glass-card overflow-hidden">
+            <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-                <h2 className="text-sm font-bold text-[#172033] dark:text-white">
+                <h2 className="text-sm font-bold text-[#0F172A] dark:text-white">
                   Standard UOM Conversion Examples
                 </h2>
               </div>
@@ -680,7 +680,7 @@ export function DocumentationPage() {
                 <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                   {UOM_EXAMPLES.map((item) => (
                     <tr key={item.product}>
-                      <td className="px-4 py-2.5 font-semibold text-[#172033] dark:text-white align-top whitespace-nowrap">
+                      <td className="px-4 py-2.5 font-semibold text-[#0F172A] dark:text-white align-top whitespace-nowrap">
                         {item.product}
                       </td>
                       <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
@@ -697,9 +697,9 @@ export function DocumentationPage() {
           </div>
 
           <div className="lg:col-span-7 space-y-5">
-            <div className="api-glass-card overflow-hidden">
+            <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800">
-                <h2 className="text-sm font-bold text-[#172033] dark:text-white">
+                <h2 className="text-sm font-bold text-[#0F172A] dark:text-white">
                   Product Classification Matrix
                 </h2>
               </div>
@@ -717,7 +717,7 @@ export function DocumentationPage() {
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                     {ITEM_CLASSIFICATION_CHEATSHEET.map((row) => (
                       <tr key={row.type}>
-                        <td className="px-4 py-2.5 font-semibold text-[#172033] dark:text-white whitespace-nowrap">
+                        <td className="px-4 py-2.5 font-semibold text-[#0F172A] dark:text-white whitespace-nowrap">
                           {row.type}
                         </td>
                         <td
@@ -782,7 +782,7 @@ export function DocumentationPage() {
           aria-modal="true"
           aria-label={`${activeChapter.chapterNumber}. ${activeChapter.title} UI Snapshot`}
           onClick={() => setLightboxOpen(false)}
-          className="fixed inset-0 z-[75] bg-slate-950/85 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-[75] bg-slate-950/85 flex items-center justify-center p-3 sm:p-6"
         >
           <div
             onClick={(e) => e.stopPropagation()}

@@ -478,14 +478,14 @@ export default function PlatformMaintenancePanel({
   return (
     <div className="space-y-6">
       {/* 1. Target Tenant Selector & Live Footprint */}
-      <div className="api-glass-card p-5 space-y-4">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="api-medallion w-10 h-10 text-blue-600 dark:text-blue-400">
+            <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-10 h-10 text-blue-600 dark:text-blue-400">
               <Building2 className="w-5 h-5" />
             </span>
             <div>
-              <h2 className="text-sm font-bold text-[#172033] dark:text-white">
+              <h2 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 Target Tenant Maintenance Scope
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -500,12 +500,12 @@ export default function PlatformMaintenancePanel({
               value={tenantFilter}
               onChange={(e) => setTenantFilter(e.target.value)}
               placeholder="Filter tenants..."
-              className="w-44 px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
+              className="w-44 px-3 py-2 text-xs border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB]"
             />
             <select
               value={selectedTenantId}
               onChange={(e) => onSelectTenantId(e.target.value)}
-              className="min-w-[230px] px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+              className="min-w-[230px] px-3 py-2 text-xs font-semibold border border-[#E2E8F0] dark:border-slate-700 rounded-xl bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
             >
               {filteredTenants.length === 0 ? (
                 <option value="">No tenants available</option>
@@ -521,7 +521,7 @@ export default function PlatformMaintenancePanel({
               type="button"
               disabled={!selectedTenantId || inspecting}
               onClick={() => void loadInspection(selectedTenantId)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-50 transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold text-[#0F172A] dark:text-slate-200 disabled:opacity-50 transition-colors"
             >
               <RefreshCw className={`w-3.5 h-3.5 text-teal-600 dark:text-teal-400 ${inspecting ? 'animate-spin' : ''}`} />
               Inspect
@@ -546,7 +546,7 @@ export default function PlatformMaintenancePanel({
                   <span>Operational</span>
                   <Receipt className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
                 </div>
-                <div className="mt-1 text-lg font-bold tabular-nums text-[#172033] dark:text-white">
+                <div className="mt-1 text-lg font-bold tabular-nums text-[#0F172A] dark:text-white">
                   {inspecting ? '—' : (inspection?.counts.operational ?? 0).toLocaleString()}
                 </div>
               </div>
@@ -556,7 +556,7 @@ export default function PlatformMaintenancePanel({
                   <span>Catalog & Stock</span>
                   <Package className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
                 </div>
-                <div className="mt-1 text-lg font-bold tabular-nums text-[#172033] dark:text-white">
+                <div className="mt-1 text-lg font-bold tabular-nums text-[#0F172A] dark:text-white">
                   {inspecting ? '—' : (inspection?.counts.catalog ?? 0).toLocaleString()}
                 </div>
               </div>
@@ -566,7 +566,7 @@ export default function PlatformMaintenancePanel({
                   <span>Branches & Roles</span>
                   <Layers className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
                 </div>
-                <div className="mt-1 text-lg font-bold tabular-nums text-[#172033] dark:text-white">
+                <div className="mt-1 text-lg font-bold tabular-nums text-[#0F172A] dark:text-white">
                   {inspecting ? '—' : (inspection?.counts.identity ?? 0).toLocaleString()}
                 </div>
               </div>
@@ -576,7 +576,7 @@ export default function PlatformMaintenancePanel({
                   <span>Users & SaaS</span>
                   <Users className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                 </div>
-                <div className="mt-1 text-lg font-bold tabular-nums text-[#172033] dark:text-white">
+                <div className="mt-1 text-lg font-bold tabular-nums text-[#0F172A] dark:text-white">
                   {inspecting
                     ? '—'
                     : (
@@ -590,7 +590,7 @@ export default function PlatformMaintenancePanel({
                   <span>Total Scoped</span>
                   <Database className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
                 </div>
-                <div className="mt-1 text-lg font-bold tabular-nums text-[#172033] dark:text-white">
+                <div className="mt-1 text-lg font-bold tabular-nums text-[#0F172A] dark:text-white">
                   {inspecting ? '—' : (inspection?.counts.total ?? 0).toLocaleString()}
                 </div>
               </div>
@@ -627,15 +627,15 @@ export default function PlatformMaintenancePanel({
         <form
           id="maintenance-edit-section"
           onSubmit={(e) => void handleSaveTenantEdit(e)}
-          className="api-glass-card overflow-hidden"
+          className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden"
         >
           <div className="px-5 py-3.5 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <span className="api-medallion w-9 h-9 text-indigo-600 dark:text-indigo-400">
+              <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-9 h-9 text-indigo-600 dark:text-indigo-400">
                 <Pencil className="w-4 h-4" />
               </span>
               <div>
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                   Edit Tenant & Organization Details
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -672,7 +672,7 @@ export default function PlatformMaintenancePanel({
                 onChange={(e) =>
                   setEditForm((prev) => ({ ...prev, businessName: e.target.value }))
                 }
-                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -688,7 +688,7 @@ export default function PlatformMaintenancePanel({
                 onChange={(e) =>
                   setEditForm((prev) => ({ ...prev, ownerEmail: e.target.value }))
                 }
-                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -704,7 +704,7 @@ export default function PlatformMaintenancePanel({
                   setEditForm((prev) => ({ ...prev, contactPhone: e.target.value }))
                 }
                 placeholder="+233..."
-                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -720,7 +720,7 @@ export default function PlatformMaintenancePanel({
                   setEditForm((prev) => ({ ...prev, registrationNumber: e.target.value }))
                 }
                 placeholder="CS-0001234"
-                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -736,7 +736,7 @@ export default function PlatformMaintenancePanel({
                   setEditForm((prev) => ({ ...prev, address: e.target.value }))
                 }
                 placeholder="Street, City, Region"
-                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -751,7 +751,7 @@ export default function PlatformMaintenancePanel({
                 onChange={(e) =>
                   setEditForm((prev) => ({ ...prev, country: e.target.value }))
                 }
-                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -771,7 +771,7 @@ export default function PlatformMaintenancePanel({
                       currency: e.target.value.toUpperCase(),
                     }))
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -786,7 +786,7 @@ export default function PlatformMaintenancePanel({
                   onChange={(e) =>
                     setEditForm((prev) => ({ ...prev, currencySymbol: e.target.value }))
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -802,7 +802,7 @@ export default function PlatformMaintenancePanel({
                 onChange={(e) =>
                   setEditForm((prev) => ({ ...prev, timezone: e.target.value }))
                 }
-                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -823,7 +823,7 @@ export default function PlatformMaintenancePanel({
                       defaultTaxRatePct: e.target.value,
                     }))
                   }
-                  className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
               <div>
@@ -838,7 +838,7 @@ export default function PlatformMaintenancePanel({
                     setEditForm((prev) => ({ ...prev, taxLabel: e.target.value }))
                   }
                   placeholder="VAT"
-                  className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -855,7 +855,7 @@ export default function PlatformMaintenancePanel({
                     deploymentMode: e.target.value as 'shared' | 'dedicated',
                   }))
                 }
-                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="shared">Shared Multi-Tenant</option>
                 <option value="dedicated">Dedicated Tenant</option>
@@ -874,7 +874,7 @@ export default function PlatformMaintenancePanel({
                   setEditForm((prev) => ({ ...prev, customDomain: e.target.value }))
                 }
                 placeholder="pos.retailer.com"
-                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
             </div>
 
@@ -890,7 +890,7 @@ export default function PlatformMaintenancePanel({
                     status: e.target.value as 'active' | 'suspended',
                   }))
                 }
-                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="active">Active</option>
                 <option value="suspended">Suspended</option>
@@ -918,7 +918,7 @@ export default function PlatformMaintenancePanel({
                     setEditForm((prev) => ({ ...prev, receiptTagline: e.target.value }))
                   }
                   placeholder="Receipt tagline..."
-                  className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#172033] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
+                  className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                 />
               </div>
             </div>
@@ -953,7 +953,7 @@ export default function PlatformMaintenancePanel({
                     setEditForm((prev) => ({ ...prev, suspensionReason: e.target.value }))
                   }
                   placeholder="Reason shown when tenant access is blocked..."
-                  className="w-full px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 text-[#172033] dark:text-slate-100 focus:outline-none focus:border-rose-500"
+                  className="w-full px-3 py-2 rounded-xl border border-rose-300 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-rose-500"
                 />
               </div>
             )}
@@ -968,13 +968,13 @@ export default function PlatformMaintenancePanel({
           className="grid grid-cols-1 lg:grid-cols-2 gap-6"
         >
           {/* Clean Tenant Data */}
-          <div className="api-glass-card p-5 space-y-4 border-l-4 border-l-amber-500">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4 border-l-4 border-l-amber-500">
             <div className="flex items-start gap-3">
-              <span className="api-medallion w-10 h-10 text-amber-600 dark:text-amber-400 shrink-0">
+              <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-10 h-10 text-amber-600 dark:text-amber-400 shrink-0">
                 <Eraser className="w-5 h-5" />
               </span>
               <div>
-                <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+                <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                   Clean Data for &ldquo;{selectedTenant.businessName}&rdquo;
                 </h3>
                 <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
@@ -986,7 +986,7 @@ export default function PlatformMaintenancePanel({
             <div className="space-y-3">
               <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-[#172033] dark:text-white">
+                  <div className="text-xs font-bold text-[#0F172A] dark:text-white">
                     Clean Operational Data Only
                   </div>
                   <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
@@ -1028,14 +1028,14 @@ export default function PlatformMaintenancePanel({
           </div>
 
           {/* Delete Tenant Permanently */}
-          <div className="api-glass-card p-5 space-y-4 border-l-4 border-l-rose-600 flex flex-col justify-between">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4 border-l-4 border-l-rose-600 flex flex-col justify-between">
             <div className="space-y-3">
               <div className="flex items-start gap-3">
-                <span className="api-medallion w-10 h-10 text-rose-600 dark:text-rose-400 shrink-0">
+                <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-10 h-10 text-rose-600 dark:text-rose-400 shrink-0">
                   <Trash2 className="w-5 h-5" />
                 </span>
                 <div>
-                  <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+                  <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                     Delete Tenant Permanently
                   </h3>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
@@ -1079,15 +1079,15 @@ export default function PlatformMaintenancePanel({
       {/* 4. Clean Platform Database */}
       <div
         id="maintenance-database-section"
-        className="api-glass-card overflow-hidden border-l-4 border-l-[#2563EB]"
+        className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden border-l-4 border-l-[#2563EB]"
       >
         <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="api-medallion w-10 h-10 text-blue-600 dark:text-blue-400">
+            <span className="inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-10 h-10 text-blue-600 dark:text-blue-400">
               <Database className="w-5 h-5" />
             </span>
             <div>
-              <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+              <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
                 Platform Database Cleanup &amp; Reset
               </h3>
               <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -1100,7 +1100,7 @@ export default function PlatformMaintenancePanel({
             type="button"
             disabled={loadingDbStats}
             onClick={() => void loadDbStats()}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F5F7FB] dark:hover:bg-slate-800 text-xs font-semibold text-[#172033] dark:text-slate-200 disabled:opacity-50 transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold text-[#0F172A] dark:text-slate-200 disabled:opacity-50 transition-colors"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-blue-600 dark:text-blue-400 ${loadingDbStats ? 'animate-spin' : ''}`} />
             Refresh DB Stats
@@ -1137,10 +1137,10 @@ export default function PlatformMaintenancePanel({
                 </div>
                 <div
                   className={`mt-0.5 text-base font-bold tabular-nums ${
-                    stat.highlight
-                      ? 'text-amber-700 dark:text-amber-300'
-                      : 'text-[#172033] dark:text-white'
-                  }`}
+ stat.highlight
+ ? 'text-amber-700 dark:text-amber-300'
+ : 'text-[#0F172A] dark:text-white'
+ }`}
                 >
                   {loadingDbStats ? '—' : stat.value.toLocaleString()}
                 </div>
@@ -1149,7 +1149,7 @@ export default function PlatformMaintenancePanel({
           </div>
 
           {activeOrg?.organizationId && (
-            <label className="flex items-center gap-2.5 px-4 py-3 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/50 dark:bg-blue-950/20 text-xs text-[#172033] dark:text-slate-200 cursor-pointer">
+            <label className="flex items-center gap-2.5 px-4 py-3 rounded-xl border border-blue-200 dark:border-blue-800/60 bg-blue-50/50 dark:bg-blue-950/20 text-xs text-[#0F172A] dark:text-slate-200 cursor-pointer">
               <input
                 type="checkbox"
                 checked={preserveActiveWorkspace}
@@ -1169,7 +1169,7 @@ export default function PlatformMaintenancePanel({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="rounded-xl border border-[#E2E8F0] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#0B1320] p-4 flex flex-col justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2 text-xs font-bold text-[#172033] dark:text-white">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#0F172A] dark:text-white">
                   <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400" />
                   1. Clean Orphans &amp; Stale Logs
                 </div>
@@ -1276,21 +1276,21 @@ export default function PlatformMaintenancePanel({
 
       {/* Typed Confirmation Modal */}
       {confirmDialog && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="api-glass-card w-full max-w-lg overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-700">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-[#111C2E] border-[#DCE4F0] dark:border-slate-800 rounded-xl w-full max-w-lg overflow-hidden shadow-2xl border border-slate-200 dark:border-slate-700">
             <div className="px-5 py-4 border-b border-[#E2E8F0] dark:border-slate-800 flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
                 <span
-                  className={`api-medallion w-9 h-9 shrink-0 ${
-                    confirmDialog.severity === 'danger'
-                      ? 'text-rose-600 dark:text-rose-400'
-                      : 'text-amber-600 dark:text-amber-400'
-                  }`}
+                  className={`inline-flex items-center justify-center rounded-lg bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-9 h-9 shrink-0 ${
+ confirmDialog.severity === 'danger'
+ ? 'text-rose-600 dark:text-rose-400'
+ : 'text-amber-600 dark:text-amber-400'
+ }`}
                 >
                   <AlertTriangle className="w-5 h-5" />
                 </span>
                 <div>
-                  <h4 className="text-sm font-bold text-[#172033] dark:text-white">
+                  <h4 className="text-sm font-bold text-[#0F172A] dark:text-white">
                     {confirmDialog.title}
                   </h4>
                   <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
@@ -1321,13 +1321,13 @@ export default function PlatformMaintenancePanel({
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                   Type{' '}
-                  <span className="font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[#172033] dark:text-white select-all">
+                  <span className="font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[#0F172A] dark:text-white select-all">
                     {confirmDialog.expectedPhrase}
                   </span>{' '}
                   {confirmDialog.alternatePhrase ? (
                     <>
                       or{' '}
-                      <span className="font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[#172033] dark:text-white select-all">
+                      <span className="font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[#0F172A] dark:text-white select-all">
                         {confirmDialog.alternatePhrase}
                       </span>{' '}
                     </>
@@ -1340,7 +1340,7 @@ export default function PlatformMaintenancePanel({
                   value={typedPhrase}
                   onChange={(e) => setTypedPhrase(e.target.value)}
                   placeholder={confirmDialog.expectedPhrase}
-                  className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#172033] dark:text-white focus:outline-none focus:border-rose-500"
+                  className="w-full px-3.5 py-2.5 text-xs rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-white focus:outline-none focus:border-rose-500"
                 />
               </div>
 

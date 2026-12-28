@@ -1,5 +1,4 @@
 import React from 'react';
-import { motion } from 'motion/react';
 import { formatMoney } from '../../lib/money';
 
 export interface AgingBuckets {
@@ -39,7 +38,6 @@ export interface ReportsAgingTabProps {
     totals: AgingBuckets;
     rows: ApAgingRow[];
   };
-  ease: readonly [number, number, number, number];
 }
 
 export function ReportsAgingTab({
@@ -47,21 +45,13 @@ export function ReportsAgingTab({
   branchMap,
   arAgingReport,
   apAgingReport,
-  ease,
 }: ReportsAgingTabProps) {
   return (
-    <motion.div
-      key="aging"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -4 }}
-      transition={{ duration: 0.18, ease }}
-      className="space-y-3"
-    >
+    <div key="aging" className="space-y-3 enterprise-fade-up">
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
         <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Accounts Receivable (AR) Aging
             </h3>
             <span className="text-xs tabular-nums font-bold text-rose-700 dark:text-rose-400">
@@ -69,19 +59,19 @@ export function ReportsAgingTab({
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
+            <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">0–30 Days</p>
-              <p className="tabular-nums font-bold text-[#172033] dark:text-white mt-0.5">
+              <p className="tabular-nums font-bold text-[#0F172A] dark:text-white mt-0.5">
                 {formatMoney(arAgingReport.totals.current0To30Minor, currency)}
               </p>
             </div>
-            <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
+            <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">31–60 Days</p>
               <p className="tabular-nums font-bold text-amber-700 dark:text-amber-400 mt-0.5">
                 {formatMoney(arAgingReport.totals.days31To60Minor, currency)}
               </p>
             </div>
-            <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
+            <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">61–90 Days</p>
               <p className="tabular-nums font-bold text-orange-700 dark:text-orange-400 mt-0.5">
                 {formatMoney(arAgingReport.totals.days61To90Minor, currency)}
@@ -98,7 +88,7 @@ export function ReportsAgingTab({
 
         <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold text-[#172033] dark:text-white">
+            <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">
               Accounts Payable (AP) Aging
             </h3>
             <span className="text-xs tabular-nums font-bold text-amber-700 dark:text-amber-400">
@@ -106,19 +96,19 @@ export function ReportsAgingTab({
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-            <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
+            <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">0–30 Days</p>
-              <p className="tabular-nums font-bold text-[#172033] dark:text-white mt-0.5">
+              <p className="tabular-nums font-bold text-[#0F172A] dark:text-white mt-0.5">
                 {formatMoney(apAgingReport.totals.current0To30Minor, currency)}
               </p>
             </div>
-            <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
+            <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">31–60 Days</p>
               <p className="tabular-nums font-bold text-amber-700 dark:text-amber-400 mt-0.5">
                 {formatMoney(apAgingReport.totals.days31To60Minor, currency)}
               </p>
             </div>
-            <div className="p-2.5 rounded-xl bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
+            <div className="p-2.5 rounded-xl bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800">
               <p className="text-[11px] text-slate-600 dark:text-slate-300">61–90 Days</p>
               <p className="tabular-nums font-bold text-orange-700 dark:text-orange-400 mt-0.5">
                 {formatMoney(apAgingReport.totals.days61To90Minor, currency)}
@@ -135,8 +125,8 @@ export function ReportsAgingTab({
       </div>
 
       <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-        <div className="px-4 py-2.5 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between">
-          <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+        <div className="px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between">
+          <h4 className="text-xs font-bold text-[#0F172A] dark:text-white">
             Customer Receivables Breakdown ({arAgingReport.rows.length})
           </h4>
           <span className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
@@ -167,9 +157,9 @@ export function ReportsAgingTab({
                 arAgingReport.rows.map((r) => (
                   <tr
                     key={r.customerId}
-                    className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/40"
+                    className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/40"
                   >
-                    <td className="py-2 px-4 font-semibold text-[#172033] dark:text-white">
+                    <td className="py-2 px-4 font-semibold text-[#0F172A] dark:text-white">
                       {r.customerName}
                       <p className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
                         {branchMap.get(r.branchId) || r.branchId}
@@ -190,7 +180,7 @@ export function ReportsAgingTab({
                     <td className="py-2 px-4 text-right tabular-nums text-[#DC2626] dark:text-red-400">
                       {formatMoney(r.buckets.days90PlusMinor, currency)}
                     </td>
-                    <td className="py-2 px-4 text-right tabular-nums font-bold text-[#172033] dark:text-white">
+                    <td className="py-2 px-4 text-right tabular-nums font-bold text-[#0F172A] dark:text-white">
                       {formatMoney(r.buckets.totalMinor, currency)}
                     </td>
                   </tr>
@@ -202,8 +192,8 @@ export function ReportsAgingTab({
       </div>
 
       <div className="bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-        <div className="px-4 py-2.5 bg-[#F5F7FB] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between">
-          <h4 className="text-xs font-bold text-[#172033] dark:text-white">
+        <div className="px-4 py-2.5 bg-[#F8FAFC] dark:bg-slate-900/60 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between">
+          <h4 className="text-xs font-bold text-[#0F172A] dark:text-white">
             Supplier Payables Breakdown ({apAgingReport.rows.length})
           </h4>
           <span className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
@@ -234,9 +224,9 @@ export function ReportsAgingTab({
                 apAgingReport.rows.map((r) => (
                   <tr
                     key={r.supplierId}
-                    className="hover:bg-[#F5F7FB]/70 dark:hover:bg-slate-800/40"
+                    className="hover:bg-[#F8FAFC]/70 dark:hover:bg-slate-800/40"
                   >
-                    <td className="py-2 px-4 font-semibold text-[#172033] dark:text-white">
+                    <td className="py-2 px-4 font-semibold text-[#0F172A] dark:text-white">
                       {r.supplierName}
                       <p className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
                         {r.openPoCount} open PO(s)
@@ -258,7 +248,7 @@ export function ReportsAgingTab({
                     <td className="py-2 px-4 text-right tabular-nums text-[#DC2626] dark:text-red-400">
                       {formatMoney(r.buckets.days90PlusMinor, currency)}
                     </td>
-                    <td className="py-2 px-4 text-right tabular-nums font-bold text-[#172033] dark:text-white">
+                    <td className="py-2 px-4 text-right tabular-nums font-bold text-[#0F172A] dark:text-white">
                       {formatMoney(r.buckets.totalMinor, currency)}
                     </td>
                   </tr>
@@ -268,6 +258,6 @@ export function ReportsAgingTab({
           </table>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }

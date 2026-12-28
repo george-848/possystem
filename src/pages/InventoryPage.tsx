@@ -1,23 +1,18 @@
 import React, { Suspense, lazy, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  AlertCircle,
   AlertTriangle,
   ArrowDownUp,
   ArrowRightLeft,
   Boxes,
   CalendarClock,
-  Camera,
   ClipboardCheck,
   Download,
   Layers,
   MapPin,
-  Minus,
   PackageCheck,
   Plus,
-  Printer,
   Search,
-  Trash2,
   X,
 } from 'lucide-react';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -91,7 +86,7 @@ import {
   normalizeProduct,
   roundStockQty,
 } from '../lib/inventoryEngineMath';
-import { formatDateTime, formatMoney, getDateKey, toMinorUnits } from '../lib/money';
+import { formatMoney, getDateKey, toMinorUnits } from '../lib/money';
 import {
   canUserAccessLocation,
   computeConsolidatedBranchStock,
@@ -1621,7 +1616,7 @@ export function InventoryPage() {
                 type="button"
                 onClick={handleExportCsv}
                 title={`Export ${currentBranchStock.length} filtered inventory item(s) as CSV`}
-                className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:border-[#2563EB]/60 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold text-[#334155] dark:text-slate-200 transition-colors whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 text-[#0D9488] dark:text-teal-400" />
                 Export CSV
@@ -1632,7 +1627,7 @@ export function InventoryPage() {
                 <button
                   type="button"
                   onClick={openBulkAdjustModal}
-                  className="api-pill-btn px-3.5 py-2 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#111C2E] hover:border-[#2563EB]/60 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 text-xs font-semibold text-[#334155] dark:text-slate-200 transition-colors whitespace-nowrap"
                 >
                   <Layers className="w-3.5 h-3.5 text-violet-600 dark:text-violet-400" />
                   Bulk Adjust
@@ -1649,9 +1644,9 @@ export function InventoryPage() {
                       );
                     }
                   }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-semibold shadow-sm shadow-blue-600/25 transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white text-xs font-bold shadow-sm shadow-blue-700/25 transition-colors whitespace-nowrap"
                 >
-                  <Plus className="w-3.5 h-3.5 enterprise-swing" />
+                  <Plus className="w-3.5 h-3.5" />
                   Adjust Stock
                 </button>
               </>
@@ -1661,7 +1656,7 @@ export function InventoryPage() {
       />
 
       {/* Global Real-Time Search & Section Tabs */}
-      <div className="api-glass-card p-3 space-y-2.5">
+      <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3 space-y-2.5">
         <div className="flex flex-wrap items-center gap-2.5">
           <div className="relative flex-1 min-w-[240px]">
             <Search className="w-4 h-4 text-[#2563EB] dark:text-blue-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -1671,7 +1666,7 @@ export function InventoryPage() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search inventory by product name, SKU, barcode, zone, or batch..."
               aria-label="Global inventory search by product name or SKU"
-              className="w-full pl-10 pr-9 py-2 text-xs bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-white placeholder:text-slate-500 rounded-xl focus:outline-none focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#172033]"
+              className="w-full pl-10 pr-9 py-2 text-xs bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 text-[#0F172A] dark:text-white placeholder:text-slate-500 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB] focus:bg-white dark:focus:bg-[#111C2E]"
             />
             {search && (
               <button
@@ -1691,7 +1686,7 @@ export function InventoryPage() {
                 aria-label="Filter inventory by location"
                 value={locationFilter}
                 onChange={(e) => setLocationFilter(e.target.value)}
-                className="px-3 py-2 text-xs font-semibold bg-[#F5F7FB] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#172033] dark:text-white rounded-xl focus:outline-none focus:border-[#2563EB]"
+                className="px-3 py-2 text-xs font-semibold bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 text-[#0F172A] dark:text-white rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
               >
                 <option value="all">All Locations (Consolidated)</option>
                 {branchLocations.map((loc) => (
@@ -1718,14 +1713,14 @@ export function InventoryPage() {
           </span>
         </div>
 
-        <nav className="flex items-center gap-1 overflow-x-auto pt-1 border-t border-[#E2E8F0]/70 dark:border-slate-800/80" aria-label="Inventory sections">
+        <nav className="flex items-center gap-1 overflow-x-auto pt-2 border-t border-[#E2E8F0] dark:border-slate-800/80" aria-label="Inventory sections">
           <button
             type="button"
             onClick={() => setTab('stock')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               tab === 'stock'
                 ? 'bg-[#2563EB] text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-white/5'
             }`}
           >
             Stock Levels
@@ -1733,10 +1728,10 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setTab('consumables')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               tab === 'consumables'
                 ? 'bg-[#2563EB] text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-white/5'
             }`}
           >
             <PackageCheck className="w-3.5 h-3.5" />
@@ -1746,10 +1741,10 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setTab('conversions')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               tab === 'conversions'
                 ? 'bg-[#2563EB] text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-white/5'
             }`}
           >
             <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -1759,10 +1754,10 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setTab('movements')}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               tab === 'movements'
                 ? 'bg-[#2563EB] text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-white/5'
             }`}
           >
             Stock Ledger ({branchMovements.length})
@@ -1770,10 +1765,10 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setTab('batches')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               tab === 'batches'
                 ? 'bg-[#2563EB] text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-white/5'
             }`}
           >
             <CalendarClock className="w-3.5 h-3.5" />
@@ -1782,10 +1777,10 @@ export function InventoryPage() {
           <button
             type="button"
             onClick={() => setTab('stocktakes')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 ${
               tab === 'stocktakes'
                 ? 'bg-[#2563EB] text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white hover:bg-[#F5F7FB] dark:hover:bg-white/5'
+                : 'text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white hover:bg-[#F8FAFC] dark:hover:bg-white/5'
             }`}
           >
             <ClipboardCheck className="w-3.5 h-3.5" />
@@ -1861,7 +1856,7 @@ export function InventoryPage() {
             </button>
           </div>
 
-          <div className="api-glass-card p-3 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
               {(
                 [
@@ -1881,14 +1876,14 @@ export function InventoryPage() {
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors ${
                     classificationFilter === opt.id
                       ? 'bg-[#2563EB] text-white'
-                      : 'bg-[#F5F7FB] dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#172033] dark:hover:text-white'
+                      : 'bg-[#F8FAFC] dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-[#0F172A] dark:hover:text-white'
                   }`}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
-            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#F5F7FB] dark:bg-slate-800/80 border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold text-[#172033] dark:text-slate-200 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#F8FAFC] dark:bg-slate-800/80 border border-[#DCE4F0] dark:border-slate-700 text-xs font-semibold text-[#0F172A] dark:text-slate-200 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={onlyLowStock}
@@ -1899,10 +1894,10 @@ export function InventoryPage() {
             </label>
           </div>
 
-          <div className="api-glass-card overflow-hidden">
+          <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
             <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-sm">
-                <thead className="api-glass-header-strip text-xs text-slate-700 dark:text-slate-200">
+                <thead className="bg-[#F8FAFC] dark:bg-slate-900/70 border-b border-[#E2E8F0] dark:border-slate-800 text-[11px] uppercase tracking-wider text-[#64748B] dark:text-slate-400">
                   <tr>
                     <th className="text-left px-4 py-2.5 font-semibold">Product · Classification</th>
                     <th className="text-left px-4 py-2.5 font-semibold">SKU</th>
@@ -1997,7 +1992,7 @@ export function InventoryPage() {
                                   row.inventory?.storageLocation || ''
                                 )
                               }
-                              className="api-pill-btn px-3 py-1 text-xs font-semibold text-[#0F172A] dark:text-white whitespace-nowrap"
+                              className="inline-flex items-center gap-1 px-3 py-1 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#0D9488] hover:bg-teal-50/60 dark:hover:bg-teal-950/30 text-xs font-semibold text-[#0F172A] dark:text-white transition-colors whitespace-nowrap"
                             >
                               <ArrowDownUp className="w-3 h-3 text-[#0D9488] dark:text-teal-400" />
                               Adjust
@@ -2026,7 +2021,7 @@ export function InventoryPage() {
                 <div key={row.product.productId} className="p-3.5 space-y-2 text-xs">
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <p className="font-bold text-[#172033] dark:text-white truncate">{row.product.name}</p>
+                      <p className="font-bold text-[#0F172A] dark:text-white truncate">{row.product.name}</p>
                       <p className="font-mono text-[11px] text-slate-500">{row.product.sku} · {row.locationBreakdown || 'Unassigned'}</p>
                     </div>
                     <StatusBadge tone={!row.norm.trackInventory ? 'neutral' : row.isOut ? 'danger' : row.isLow ? 'warning' : 'success'}>
@@ -2041,7 +2036,7 @@ export function InventoryPage() {
                       <button
                         type="button"
                         onClick={() => openAdjustFor(row.product.productId, row.reorder, row.inventory?.storageLocation || '')}
-                        className="api-pill-btn px-2.5 py-1 text-[11px] font-semibold"
+                        className="px-2.5 py-1 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#0D9488] text-[11px] font-semibold text-[#334155] dark:text-slate-200 transition-colors"
                       >
                         Adjust
                       </button>
@@ -2189,7 +2184,6 @@ export function InventoryPage() {
             onSubmit={(e) => void handleBulkSubmit(e)}
             bulkSaving={bulkSaving}
             branchName={activeBranch?.branchName}
-            branchCode={activeBranch?.branchCode}
             activeBranchLocations={activeBranchLocations}
             bulkLocationId={bulkLocationId}
             setBulkLocationId={setBulkLocationId}
