@@ -47,6 +47,7 @@ import type {
   ProductionRun,
   ProductionRunStatus,
 } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 const BomFormModal = lazy(() => import('../components/manufacturing/BomFormModal'));
 const ProductionOrderModal = lazy(() => import('../components/manufacturing/ProductionOrderModal'));
@@ -56,7 +57,8 @@ const PrintOptionsModal = lazy(() =>
 );
 
 export default function ManufacturingPage() {
-  const { organization, activeBranchId, activeBranch, authorizedBranches, hasPermission } = useAuth();
+  const { organization, activeBranchId, activeBranch, authorizedBranches, hasPermission, userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { manufacturingBoms, products, branchInventory } = useCoreData();
   const { productionRuns } = useBackOfficeData();
   const { notify } = useToast();
@@ -681,6 +683,7 @@ export default function ManufacturingPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <KpiCard
           title="Active BOM Recipes"
@@ -704,6 +707,7 @@ export default function ManufacturingPage() {
           subtitle="Materials & overhead absorbed"
         />
       </div>
+      )}
 
       <div className="flex items-center gap-1 border-b border-[#E2E8F0] dark:border-slate-800 overflow-x-auto">
         <button

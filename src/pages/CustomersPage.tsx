@@ -48,6 +48,7 @@ import {
   updateCustomer,
 } from '../services/operationsService';
 import type { Customer, PriceTier, SinglePaymentMethod } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 type CustomerSegmentFilter =
   | 'all'
@@ -83,8 +84,9 @@ function getCreditUtilizationPct(customer: Customer): number {
 }
 
 export default function CustomersPage() {
-  const { userProfile, organization, authorizedBranches, activeBranchId, hasPermission } =
+  const { userProfile, organization, authorizedBranches, activeBranchId, hasPermission, userRole, isSuperAdmin } =
     useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { customers, sales, cashSessions, customerCreditPayments } = useCoreData();
   const { hasFeature } = useEntitlements();
   const { notify } = useToast();
@@ -727,6 +729,7 @@ export default function CustomersPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <KpiCard
           title="Registered Customers"
@@ -757,6 +760,7 @@ export default function CustomersPage() {
           subtitle="Cumulative tracked orders"
         />
       </div>
+      )}
 
       {/* AR Aging 4-Bucket Strip (clickable quick filters) */}
       {arAging.totals.totalMinor > 0 && (

@@ -40,6 +40,7 @@ import {
 } from '../lib/restaurantRouting';
 import { dispatchStationTicketsAfterSale } from '../services/restaurantService';
 import type { Refund, RefundItem, RefundMethod, Sale, SaleItem } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 type RefundStatusChip = 'all' | 'pending' | 'processed' | 'rejected';
 type RefundSortOption = 'newest' | 'oldest' | 'highest_amount' | 'lowest_amount';
@@ -88,7 +89,8 @@ function matchesDatePreset(
 }
 
 export function RefundsPage() {
-  const { userProfile, organization, activeBranchId, activeBranch, systemSettings, hasPermission } = useAuth();
+  const { userProfile, organization, activeBranchId, activeBranch, systemSettings, hasPermission , userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { sales, refunds, cashSessions, inventoryLocations, products, printers } = useCoreData();
   const { notify } = useToast();
 
@@ -524,6 +526,7 @@ export function RefundsPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <KpiCard
           title="Pending Approval"
@@ -547,6 +550,7 @@ export function RefundsPage() {
           subtitle="Approved branch returns"
         />
       </div>
+      )}
 
       {/* Filters, Date Presets, Method & Sort */}
       <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3.5 space-y-2.5">

@@ -9,6 +9,7 @@ import type { FeatureKey } from '../../types/pos';
 interface SectionTabsProps {
   hasPermission: (permission: string) => boolean;
   hasFeature: (feature: FeatureKey) => boolean;
+  showLockedFeatures?: boolean;
 }
 
 /**
@@ -16,17 +17,26 @@ interface SectionTabsProps {
  * consolidated sub-pages (Products & Catalog, Sales & Receipts, Staff & Access,
  * System Settings).
  */
-export function SectionTabs({ hasPermission, hasFeature }: SectionTabsProps) {
+export function SectionTabs({
+  hasPermission,
+  hasFeature,
+  showLockedFeatures = true,
+}: SectionTabsProps) {
   const location = useLocation();
   const group = getTabGroupForPath(location.pathname);
 
   if (!group) return null;
 
   const visibleTabs = group.tabs.filter((tab) => {
-    if (tab.anyPermissions?.length) {
-      return tab.anyPermissions.some((perm) => hasPermission(perm));
+    const allowed = tab.anyPermissions?.length
+      ? tab.anyPermissions.some((perm) => hasPermission(perm))
+      : hasPermission(tab.permission);
+    if (!allowed) return false;
+    if (!showLockedFeatures) {
+      const reqFeature = ROUTE_FEATURE_REQUIREMENTS[tab.to];
+      if (reqFeature && !hasFeature(reqFeature)) return false;
     }
-    return hasPermission(tab.permission);
+    return true;
   });
 
   if (visibleTabs.length <= 1) return null;

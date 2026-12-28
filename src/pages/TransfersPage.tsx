@@ -71,6 +71,7 @@ import type {
   TransferItem,
   TransferType,
 } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 type TransfersViewTab =
   | 'all'
@@ -131,7 +132,9 @@ export default function TransfersPage() {
     activeBranchId,
     hasPermission,
     canAccessBranch,
+    isSuperAdmin,
   } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const {
     stockTransfers,
     products,
@@ -1633,6 +1636,7 @@ export default function TransfersPage() {
         </div>
       )}
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <KpiCard
           title="Total Transfers"
@@ -1663,6 +1667,7 @@ export default function TransfersPage() {
           subtitle="Verified into destination location"
         />
       </div>
+      )}
 
       {/* View Tabs */}
       <div className="flex flex-wrap items-center gap-1.5 border-b border-[#E2E8F0] dark:border-slate-800 pb-2">

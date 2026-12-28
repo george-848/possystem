@@ -25,9 +25,11 @@ import {
 import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
 import { apiRequest } from '../services/auditService';
 import type { CustomerPaymentConfig, PaymentVerificationRecord } from '../types/extensions';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 export default function CustomerPaymentsPage() {
-  const { organization, activeBranchId, hasPermission } = useAuth();
+  const { organization, activeBranchId, hasPermission, userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { notify } = useToast();
 
   const orgId = organization?.organizationId || '';
@@ -217,12 +219,14 @@ export default function CustomerPaymentsPage() {
         icon={<CreditCard className="w-5 h-5" />}
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard title="Verified Volume" value={formatMoney(verifiedTotal, sym)} icon={<CheckCircle2 className="w-4 h-4" />} iconTone="success" />
         <KpiCard title="Pending References" value={pendingCount} icon={<RefreshCw className="w-4 h-4" />} iconTone={pendingCount > 0 ? 'warning' : 'navy'} />
         <KpiCard title="MoMo Channel" value={config.momoEnabled ? 'Enabled' : 'Off'} icon={<Smartphone className="w-4 h-4" />} iconTone="teal" />
         <KpiCard title="Paystack Checkout" value={config.paystackEnabled ? 'Enabled' : 'Manual Mode'} icon={<ShieldCheck className="w-4 h-4" />} iconTone="blue" />
       </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <form onSubmit={handleSaveConfig} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3.5 text-xs">

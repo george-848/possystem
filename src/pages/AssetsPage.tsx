@@ -21,9 +21,11 @@ import {
   runMonthlyAssetDepreciation,
 } from '../services/enterpriseService';
 import type { DepreciationMethod } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 export default function AssetsPage() {
-  const { organization, authorizedBranches, activeBranchId, hasPermission } = useAuth();
+  const { organization, authorizedBranches, activeBranchId, hasPermission, userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { fixedAssets, accountingAccounts } = useBackOfficeData();
   const { notify } = useToast();
 
@@ -222,6 +224,7 @@ export default function AssetsPage() {
       />
 
       {/* KPI Strip */}
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard
           title="Gross Asset Cost"
@@ -248,6 +251,7 @@ export default function AssetsPage() {
           iconTone="teal"
         />
       </div>
+      )}
 
       {/* Monthly Depreciation Runner */}
       {canManage && (

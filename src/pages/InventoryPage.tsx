@@ -19,6 +19,7 @@ import { ConfirmDialog } from '../components/ConfirmDialog';
 import { TabPanelFallback } from '../components/TabPanelFallback';
 import type { PrintDocumentPayload } from '../components/PrintOptionsModal';
 import type { BulkAdjustRowState } from '../components/inventory/BulkStockAdjustmentModal';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 const BarcodeScannerModal = lazy(() =>
   import('../components/BarcodeScannerModal').then((m) => ({ default: m.BarcodeScannerModal }))
@@ -113,7 +114,8 @@ import type { ItemClassification, StockMovementType, StocktakeItem, StocktakeSes
 
 
 export function InventoryPage() {
-  const { userProfile, userRole, organization, activeBranchId, activeBranch, hasPermission } = useAuth();
+  const { userProfile, userRole, organization, activeBranchId, activeBranch, hasPermission, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const {
     products,
     categories,
@@ -1796,6 +1798,7 @@ export function InventoryPage() {
 
       {tab === 'stock' ? (
         <>
+          {!isCashierOnly && (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <KpiCard
               title="Branch Catalog SKUs"
@@ -1855,6 +1858,7 @@ export function InventoryPage() {
               />
             </button>
           </div>
+          )}
 
           <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3 flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex flex-wrap items-center gap-1.5">

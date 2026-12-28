@@ -31,6 +31,7 @@ import {
   syncPendingAccountingJournals,
 } from '../services/enterpriseService';
 import type { AccountType, JournalEntryLine } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 type AccountingTab =
   | 'coa'
@@ -48,7 +49,8 @@ interface DraftJournalLine {
 }
 
 export default function AccountingPage() {
-  const { organization, activeBranchId, systemSettings, hasPermission } = useAuth();
+  const { organization, activeBranchId, systemSettings, hasPermission, userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { sales, expenses, purchases } = useCoreData();
   const {
     accountingAccounts,
@@ -475,6 +477,7 @@ export default function AccountingPage() {
       )}
 
       {/* KPI Strip */}
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard
           title="Total Assets"
@@ -505,6 +508,7 @@ export default function AccountingPage() {
           iconTone={statements.trialBalance.isBalanced ? 'teal' : 'danger'}
         />
       </div>
+      )}
 
       {/* Sub-Tabs */}
       <div className="border-b border-[#E2E8F0] dark:border-slate-800 overflow-x-auto">

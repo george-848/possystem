@@ -16,6 +16,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { isCashierOnlyRole } from '../lib/permissions';
 const BarcodeScannerModal = lazy(() =>
   import('../components/BarcodeScannerModal').then((m) => ({ default: m.BarcodeScannerModal }))
 );
@@ -68,7 +69,8 @@ const CLASSIFICATION_TABS: Array<{ key: ClassificationFilterTab; label: string }
 ];
 
 export function ProductsPage() {
-  const { organization, branches, activeBranchId, hasPermission } = useAuth();
+  const { organization, branches, activeBranchId, hasPermission, userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const {
     products,
     categories,
@@ -569,6 +571,7 @@ export function ProductsPage() {
         </div>
       </div>
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <KpiCard
           title="Matching SKUs"
@@ -599,6 +602,7 @@ export function ProductsPage() {
           subtitle={catalogKpis.lowStockCount > 0 ? 'At or below reorder threshold' : 'All filtered SKUs healthy'}
         />
       </div>
+      )}
 
       <QuotaStatusBar resource="products" label="Product Catalog SKUs" />
 

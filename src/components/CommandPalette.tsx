@@ -26,6 +26,7 @@ interface CommandPaletteProps {
   onClose: () => void;
   navItems: RouteNavConfig[];
   hasFeature: (feature: FeatureKey) => boolean;
+  showLockedFeatures?: boolean;
   query: string;
   onQueryChange: (next: string) => void;
   dataResults: CommandSearchResult[];
@@ -50,6 +51,7 @@ export function CommandPalette({
   onClose,
   navItems,
   hasFeature,
+  showLockedFeatures = true,
   query,
   onQueryChange,
   dataResults,
@@ -115,14 +117,15 @@ export function CommandPalette({
     }
 
     for (const item of navItems) {
+      const req = ROUTE_FEATURE_REQUIREMENTS[item.to];
+      const locked = Boolean(req && !hasFeature(req));
+      if (locked && !showLockedFeatures) continue;
       if (
         !q ||
         item.label.toLowerCase().includes(q) ||
         item.section.toLowerCase().includes(q) ||
         item.to.toLowerCase().includes(q)
       ) {
-        const req = ROUTE_FEATURE_REQUIREMENTS[item.to];
-        const locked = Boolean(req && !hasFeature(req));
         list.push({
           key: `nav-${item.to}`,
           group: 'Pages & Modules',
@@ -150,7 +153,7 @@ export function CommandPalette({
     }
 
     return q ? list.slice(0, 24) : list.slice(0, 14);
-  }, [query, navItems, hasFeature, dataResults, canOpenPos, canOpenCashRegister, navigate, onOpenHelp]);
+  }, [query, navItems, hasFeature, showLockedFeatures, dataResults, canOpenPos, canOpenCashRegister, navigate, onOpenHelp]);
 
   useEffect(() => {
     setActiveIndex(0);

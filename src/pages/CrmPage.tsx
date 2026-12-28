@@ -35,6 +35,7 @@ import type {
   CrmQuoteItem,
   CrmQuoteStatus,
 } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 const STAGES: CrmLeadStage[] = ['new', 'contacted', 'qualified', 'proposal', 'won', 'lost'];
 const QUOTE_STATUSES: CrmQuoteStatus[] = ['draft', 'sent', 'accepted', 'declined', 'expired'];
@@ -47,7 +48,8 @@ interface QuoteDraftLine {
 }
 
 export default function CrmPage() {
-  const { organization, systemSettings, activeBranchId, hasPermission } = useAuth();
+  const { organization, systemSettings, activeBranchId, hasPermission, userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { products, branchInventory } = useCoreData();
   const { crmLeads, crmQuotes } = useBackOfficeData();
   const { notify } = useToast();
@@ -341,6 +343,7 @@ export default function CrmPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard
           title="Active Leads"
@@ -367,6 +370,7 @@ export default function CrmPage() {
           iconTone="blue"
         />
       </div>
+      )}
 
       <div className="border-b border-[#E2E8F0] dark:border-slate-800 overflow-x-auto">
         <nav className="flex items-center gap-1 min-w-max">

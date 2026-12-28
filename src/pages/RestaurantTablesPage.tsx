@@ -32,6 +32,7 @@ import {
   isRestaurantOrderDetailsActive,
 } from '../lib/restaurantRouting';
 import type { DiningTable, DiningTableStatus, StaffTipRecord, TableSplitShare } from '../types/extensions';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 const TABLE_TONE: Record<DiningTableStatus, 'success' | 'info' | 'warning' | 'neutral'> = {
   available: 'success',
@@ -41,7 +42,8 @@ const TABLE_TONE: Record<DiningTableStatus, 'success' | 'info' | 'warning' | 'ne
 };
 
 export default function RestaurantTablesPage() {
-  const { organization, systemSettings, activeBranchId, activeBranch } = useAuth();
+  const { organization, systemSettings, activeBranchId, activeBranch, userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { notify } = useToast();
 
   const orgId = organization?.organizationId || '';
@@ -255,12 +257,14 @@ export default function RestaurantTablesPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard title="Total Tables" value={tables.length} icon={<Table2 className="w-4 h-4" />} iconTone="blue" />
         <KpiCard title="Occupied / Check" value={occupiedCount} icon={<Users className="w-4 h-4" />} iconTone={occupiedCount > 0 ? 'warning' : 'success'} />
         <KpiCard title="Available" value={tables.filter((t) => t.status === 'available').length} icon={<CheckCircle2 className="w-4 h-4" />} iconTone="success" />
         <KpiCard title="Tips Logged" value={formatMoney(totalTipsMinor, sym)} icon={<Coins className="w-4 h-4" />} iconTone="teal" />
       </div>
+      )}
 
       <form onSubmit={handleAddTable} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs items-end">
         <div>

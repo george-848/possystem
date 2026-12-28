@@ -33,7 +33,7 @@ import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import { formatDateTime, formatMoney, fromMinorUnits, getDateKey, timestampToDate, toMinorUnits } from '../lib/money';
-import { isSuperAdminOrAccountOwner } from '../lib/permissions';
+import { isSuperAdminOrAccountOwner , isCashierOnlyRole } from '../lib/permissions';
 import { getShiftExpenseSummary } from '../lib/shiftExpenses';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import {
@@ -128,7 +128,9 @@ export function CashRegisterPage() {
     activeBranchId,
     activeBranch,
     hasPermission,
+    isSuperAdmin,
   } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { cashSessions, sales, refunds, expenses } = useCoreData();
   const { memberships } = useEntitlements();
   const { notify } = useToast();
@@ -617,6 +619,7 @@ export function CashRegisterPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <KpiCard
           title="Open Shifts"
@@ -647,6 +650,7 @@ export function CashRegisterPage() {
           subtitle="Across closed/approved shifts"
         />
       </div>
+      )}
 
       {/* Active / Reopened Shift Card */}
       {activeManagedSession ? (

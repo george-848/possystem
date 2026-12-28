@@ -25,6 +25,7 @@ import { useToast } from '../contexts/ToastContext';
 import { formatDateTime, formatMoney, getDateKey, timestampToDate, toMinorUnits } from '../lib/money';
 import { createExpense, decideExpense } from '../services/operationsService';
 import type { Expense, ExpensePaymentSource } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 const EXPENSE_CATEGORIES = [
   'Utilities & Power',
@@ -111,7 +112,10 @@ export default function ExpensesPage() {
     authorizedBranches,
     activeBranchId,
     hasPermission,
+    userRole,
+    isSuperAdmin,
   } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { expenses, cashSessions } = useCoreData();
   const { notify } = useToast();
 
@@ -403,6 +407,7 @@ export default function ExpensesPage() {
       />
 
       {/* Summary KPI Cards */}
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <KpiCard
           title="Approved Expenses"
@@ -433,6 +438,7 @@ export default function ExpensesPage() {
           subtitle={`Over ${formatMoney(approvalLimit, currency)}`}
         />
       </div>
+      )}
 
       {/* Filters, Date Presets, Payment Source & Sort */}
       <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3.5 space-y-2.5">

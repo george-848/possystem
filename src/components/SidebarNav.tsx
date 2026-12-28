@@ -46,6 +46,7 @@ export interface SidebarNavProps {
   switchingTenant: boolean;
   onTenantSwitch: (nextTenantId: string) => void;
   hasFeature: (feature: FeatureKey) => boolean;
+  showLockedFeatures?: boolean;
   isOnline: boolean;
   queuedOfflineCount: number;
   localQueuedCount: number;
@@ -90,6 +91,7 @@ export const SidebarNav = React.memo(function SidebarNav({
   switchingTenant,
   onTenantSwitch,
   hasFeature,
+  showLockedFeatures = true,
   isOnline,
   queuedOfflineCount,
   localQueuedCount,
@@ -109,19 +111,35 @@ export const SidebarNav = React.memo(function SidebarNav({
 
   const isCollapsed = !isMobileDrawer && collapsed;
 
+  const visibleSections = useMemo(() => {
+    if (showLockedFeatures) return sections;
+    return sections
+      .map(
+        ([sectionName, items]) =>
+          [
+            sectionName,
+            items.filter((item) => {
+              const reqFeature = ROUTE_FEATURE_REQUIREMENTS[item.to];
+              return !reqFeature || hasFeature(reqFeature);
+            }),
+          ] as [RouteNavConfig['section'], RouteNavConfig[]]
+      )
+      .filter(([, items]) => items.length > 0);
+  }, [sections, showLockedFeatures, hasFeature]);
+
   const effectivePath = useMemo(
     () => getEffectiveSidebarRoute(location.pathname),
     [location.pathname]
   );
 
   const activeSectionName = useMemo(() => {
-    for (const [sectionName, items] of sections) {
+    for (const [sectionName, items] of visibleSections) {
       if (items.some((item) => matchRoutePath(effectivePath, item.to))) {
         return sectionName;
       }
     }
     return null;
-  }, [sections, effectivePath]);
+  }, [visibleSections, effectivePath]);
 
   useEffect(() => {
     setTooltip(null);
@@ -305,7 +323,7 @@ export const SidebarNav = React.memo(function SidebarNav({
           isCollapsed ? 'px-2' : 'px-2.5'
         }`}
       >
-        {sections.map(([sectionName, items], sectionIdx) => {
+        {visibleSections.map(([sectionName, items], sectionIdx) => {
           const isGroupOpen =
             isCollapsed ||
             expandedSections.has(sectionName) ||

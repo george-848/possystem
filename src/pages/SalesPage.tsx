@@ -18,6 +18,7 @@ import { formatDateTime, formatMoney, timestampToDate } from '../lib/money';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import { fetchSaleItems } from '../services/posService';
 import type { PaymentMethod, Sale, SaleItem } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 type SalesDatePreset = 'allTime' | 'today' | 'last7' | 'last30' | 'thisYear' | 'custom';
 type SalesStatusFilter = 'all' | 'completed' | 'credit_partial' | 'refunded' | 'cancelled';
@@ -83,7 +84,9 @@ export function SalesPage() {
     isSuperAdmin,
     hasPermission,
     systemSettings,
+    userRole,
   } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { sales } = useCoreData();
   const { notify } = useToast();
   const [syncingOfflineQueue, setSyncingOfflineQueue] = useState(false);
@@ -306,6 +309,7 @@ export function SalesPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <KpiCard
           title="Filtered Sales Revenue"
@@ -333,6 +337,7 @@ export function SalesPage() {
           subtitle="Mean completed sale"
         />
       </div>
+      )}
 
       {/* Filters, Date Presets, Payment Method & Sorting */}
       <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3.5 space-y-2.5">

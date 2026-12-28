@@ -45,6 +45,7 @@ import {
   updateUserAccess,
 } from '../services/rbacService';
 import type { Invitation, UserProfile } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 function generateTemporaryPassword(length = 12): string {
   const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -90,7 +91,10 @@ export default function UsersPage() {
     gmailConnected,
     connectGmail,
     getGmailToken,
+    userRole,
+    isSuperAdmin,
   } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { users, roles } = useCoreData();
   const { invitations } = useBackOfficeData();
   const { checkQuota } = useEntitlements();
@@ -630,6 +634,7 @@ export default function UsersPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <KpiCard
           title="Total Staff"
@@ -660,6 +665,7 @@ export default function UsersPage() {
           subtitle="Users with non-default scopes"
         />
       </div>
+      )}
 
       <QuotaStatusBar resource="staff" label="Staff Accounts" />
 

@@ -40,6 +40,7 @@ import type {
   SerialUnitStatus,
   WarrantyClaim,
 } from '../types/extensions';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 type ActiveTab = 'variants' | 'modifiers' | 'serials';
 
@@ -53,7 +54,8 @@ const SERIAL_STATUS_TONE: Record<SerialUnitStatus, 'success' | 'info' | 'warning
 };
 
 export default function CatalogExtensionsPage() {
-  const { organization, activeBranchId, hasPermission } = useAuth();
+  const { organization, activeBranchId, hasPermission, userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { products } = useCoreData();
   const { notify } = useToast();
 
@@ -331,12 +333,14 @@ export default function CatalogExtensionsPage() {
         icon={<Layers className="w-5 h-5" />}
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard title="Product Variants" value={variants.length} icon={<Layers className="w-4 h-4" />} iconTone="teal" />
         <KpiCard title="Modifier Groups" value={modifiers.length} icon={<SlidersHorizontal className="w-4 h-4" />} iconTone="blue" />
         <KpiCard title="Tracked Serials / IMEI" value={serials.length} icon={<Cpu className="w-4 h-4" />} iconTone="indigo" />
         <KpiCard title="Warranties ≤ 30 Days" value={expiringSoonCount} icon={<ShieldCheck className="w-4 h-4" />} iconTone={expiringSoonCount > 0 ? 'warning' : 'success'} />
       </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-[#111C2E] border border-[#E2E8F0] dark:border-slate-800 rounded-xl p-2">
         <div className="flex flex-wrap gap-1">

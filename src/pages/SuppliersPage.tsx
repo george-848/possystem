@@ -35,6 +35,7 @@ import {
   updateSupplier,
 } from '../services/operationsService';
 import type { Supplier } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 type SupplierSegmentFilter = 'all' | 'owes_balance' | 'overdue_30' | 'active' | 'inactive';
 type SupplierSortOption = 'balance_desc' | 'name_asc' | 'purchased_desc' | 'recent_po_desc';
@@ -56,7 +57,8 @@ function resolveStatementStartDate(preset: StatementRangePreset): Date | null {
 }
 
 export default function SuppliersPage() {
-  const { organization, hasPermission } = useAuth();
+  const { organization, hasPermission, userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { suppliers, purchases } = useCoreData();
   const { notify } = useToast();
 
@@ -387,6 +389,7 @@ export default function SuppliersPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <KpiCard
           title="Registered Suppliers"
@@ -417,6 +420,7 @@ export default function SuppliersPage() {
           subtitle={`${segmentCounts.owes_balance} vendor(s) with open balance`}
         />
       </div>
+      )}
 
       {/* AP Aging 4-Bucket Strip (clickable filter cards) */}
       {apAging.totals.totalMinor > 0 && (

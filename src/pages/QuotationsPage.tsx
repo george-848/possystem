@@ -49,6 +49,7 @@ import {
   updateQuotationStatus,
 } from '../services/vouchersService';
 import type { PriceTier, Quotation, QuotationStatus, TaxCategory } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 function addDaysToKey(dateKey: string, days: number): string {
   const [y, m, d] = dateKey.split('-').map((n) => Number(n));
@@ -66,8 +67,9 @@ interface QuoteDraftLine {
 
 export default function QuotationsPage() {
   const navigate = useNavigate();
-  const { organization, authorizedBranches, activeBranchId, systemSettings, hasPermission } =
+  const { organization, authorizedBranches, activeBranchId, systemSettings, hasPermission, userRole, isSuperAdmin } =
     useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { quotations, customers, products, branchInventory } = useCoreData();
   const { notify } = useToast();
 
@@ -389,6 +391,7 @@ export default function QuotationsPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <KpiCard
           title="Total Quotations"
@@ -419,6 +422,7 @@ export default function QuotationsPage() {
           subtitle="Potential revenue from open quotes"
         />
       </div>
+      )}
 
       {/* Filters */}
       <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-3 flex flex-col sm:flex-row gap-2.5">

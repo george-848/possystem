@@ -24,12 +24,14 @@ import {
 } from '../services/catalogService';
 import { KpiCard, PageHeader, StatusBadge } from '../components/ui/EnterprisePrimitives';
 import type { Category } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 const CATEGORY_SWATCH =
   'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800/70';
 
 export default function CategoriesPage() {
-  const { organization, activeBranchId, hasPermission } = useAuth();
+  const { organization, activeBranchId, hasPermission, userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { categories, products, branchInventory } = useCoreData();
   const { notify } = useToast();
 
@@ -214,6 +216,7 @@ export default function CategoriesPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <KpiCard
           title="Total Categories"
@@ -241,6 +244,7 @@ export default function CategoriesPage() {
           subtitle={`${products.length} total catalog items`}
         />
       </div>
+      )}
 
       {/* Search & Underline Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-slate-800 pb-2">

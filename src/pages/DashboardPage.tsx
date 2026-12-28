@@ -66,6 +66,7 @@ import {
   timestampToDate,
 } from '../lib/money';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
+import { isCashierOnlyRole } from '../lib/permissions';
 import { sanitizeImageSrc } from '../lib/url';
 
 type PerfGranularity = 'daily' | 'weekly' | 'monthly' | 'yearly';
@@ -915,8 +916,7 @@ export function DashboardPage() {
     };
   }, [refunds, expenses, purchases, stockTransfers, isSuperAdmin, activeBranchId]);
 
-  const roleName = (userRole?.name || '').toLowerCase();
-  const isCashierOnly = !isSuperAdmin && roleName.includes('cashier');
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
 
   const myOpenSession = useMemo(
     () =>

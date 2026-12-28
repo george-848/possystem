@@ -261,3 +261,17 @@ export function isSuperAdminOrAccountOwner(params: {
       )
   );
 }
+
+/**
+ * True when the signed-in user holds a cashier role without super-admin scope.
+ * Used to keep summary KPI cards scoped to the Cashier Dashboard and hidden on
+ * other operational pages.
+ */
+export function isCashierOnlyRole(
+  userRole: Pick<Role, 'name'> | null | undefined,
+  isSuperAdmin: boolean
+): boolean {
+  if (isSuperAdmin) return false;
+  return (userRole?.name || '').toLowerCase().includes('cashier');
+}
+

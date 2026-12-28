@@ -18,9 +18,11 @@ import { createBranch, updateBranch } from '../services/orgService';
 import { createPosTerminal, updatePosTerminalStatus } from '../services/saasService';
 import { KpiCard, PageHeader, StatusBadge } from '../components/ui/EnterprisePrimitives';
 import type { Branch } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 export default function BranchesPage() {
-  const { organization, branches, hasPermission, isSuperAdmin, devicePin, pinDevice, unpinDevice } = useAuth();
+  const { organization, branches, hasPermission, isSuperAdmin, devicePin, pinDevice, unpinDevice, userRole } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { sales, branchInventory, products, inventoryLocations } = useCoreData();
   const { terminals, checkQuota, checkFeature } = useEntitlements();
   const { notify } = useToast();
@@ -306,6 +308,7 @@ export default function BranchesPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
         <KpiCard
           title="Active Branches"
@@ -336,6 +339,7 @@ export default function BranchesPage() {
           subtitle="Combined cost valuation"
         />
       </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         <QuotaStatusBar resource="branches" label="Active Branches" />

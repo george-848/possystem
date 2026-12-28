@@ -22,6 +22,7 @@ import {
 } from '../services/extensionsCloudService';
 import { formatDateTime } from '../lib/money';
 import type { BackupSnapshotMeta } from '../types/extensions';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 function triggerDownload(filename: string, content: string, mime: string) {
   const blob = new Blob([content], { type: mime });
@@ -41,7 +42,8 @@ function toCsv(rows: Array<Record<string, unknown>>): string {
 }
 
 export default function BackupCenterPage() {
-  const { organization, userProfile, hasPermission } = useAuth();
+  const { organization, userProfile, hasPermission, userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const data = useData();
   const { notify } = useToast();
 
@@ -213,12 +215,14 @@ export default function BackupCenterPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard title="Total Live Records" value={totalRecords.toLocaleString()} icon={<DatabaseBackup className="w-4 h-4" />} iconTone="blue" />
         <KpiCard title="Modules Covered" value={moduleCounts.length} icon={<FileSpreadsheet className="w-4 h-4" />} iconTone="teal" />
         <KpiCard title="Exported Archives" value={history.length} icon={<Download className="w-4 h-4" />} iconTone="indigo" />
         <KpiCard title="Tenant Scope" value={orgId.slice(0, 10) || '—'} icon={<ShieldCheck className="w-4 h-4" />} iconTone="success" />
       </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3 text-xs">

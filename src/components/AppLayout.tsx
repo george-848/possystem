@@ -708,6 +708,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     switchingTenant,
     onTenantSwitch: handleTenantSwitch,
     hasFeature,
+    showLockedFeatures: canCreateBusiness,
     isOnline,
     queuedOfflineCount,
     localQueuedCount,
@@ -1183,7 +1184,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 <div className="auth-progress-sweep h-full w-1/3 bg-gradient-to-r from-[#2563EB] via-[#0D9488] to-[#3B82F6]" />
               </div>
             )}
-            <SectionTabs hasPermission={hasPermission} hasFeature={hasFeature} />
+            <SectionTabs
+              hasPermission={hasPermission}
+              hasFeature={hasFeature}
+              showLockedFeatures={canCreateBusiness}
+            />
             <div>{children}</div>
           </main>
         </div>
@@ -1300,6 +1305,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
           onClose={() => setCommandPaletteOpen(false)}
           navItems={visibleNavItems}
           hasFeature={hasFeature}
+          showLockedFeatures={canCreateBusiness}
           query={searchTerm}
           onQueryChange={setSearchTerm}
           dataResults={globalSearchResults}

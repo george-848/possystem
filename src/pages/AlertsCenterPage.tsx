@@ -33,9 +33,11 @@ import {
 } from '../lib/whatsapp';
 import { apiRequest } from '../services/auditService';
 import type { AlertExecutionLog, AlertScheduleConfig, MessagingProviderConfig } from '../types/extensions';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 export default function AlertsCenterPage() {
-  const { organization, activeBranchId, systemSettings, authorizedBranches, hasPermission } = useAuth();
+  const { organization, activeBranchId, systemSettings, authorizedBranches, hasPermission, userRole, isSuperAdmin } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const { sales, expenses, refunds, branchInventory, products, cashSessions, stockBatches, customers } = useCoreData();
   const { notify } = useToast();
 
@@ -223,12 +225,14 @@ export default function AlertsCenterPage() {
         }
       />
 
+      {!isCashierOnly && (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard title="Today Sales" value={formatMoney(digest.grossSalesMinor, sym)} icon={<BellRing className="w-4 h-4" />} iconTone="blue" />
         <KpiCard title="Low / Out of Stock" value={`${digest.lowStockCount} / ${digest.outOfStockCount}`} icon={<TriangleAlert className="w-4 h-4" />} iconTone={digest.outOfStockCount > 0 ? 'danger' : 'warning'} />
         <KpiCard title={`Expiring ≤ ${cfg.expiryWarningDays}d`} value={expiringBatches.length} icon={<Clock className="w-4 h-4" />} iconTone={expiringBatches.length > 0 ? 'warning' : 'success'} />
         <KpiCard title="Debtors Eligible" value={indebtedCustomers.length} icon={<Mail className="w-4 h-4" />} iconTone="indigo" />
       </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <form onSubmit={handleSave} className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-4 text-xs">

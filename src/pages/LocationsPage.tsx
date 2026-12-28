@@ -66,6 +66,7 @@ import type {
   PresetLocationType,
   StockMovementType,
 } from '../types/pos';
+import { isCashierOnlyRole } from '../lib/permissions';
 
 const ALL_LOCATION_ACTIONS: Array<{ action: LocationPermissionAction; label: string }> = [
   { action: 'view', label: 'View Stock' },
@@ -114,7 +115,9 @@ export default function LocationsPage() {
     activeBranchId,
     hasPermission,
     isSuperAdmin,
+    userRole,
   } = useAuth();
+  const isCashierOnly = isCashierOnlyRole(userRole, isSuperAdmin);
   const {
     inventoryLocations,
     locationInventory,
@@ -1004,6 +1007,7 @@ export default function LocationsPage() {
         </div>
 
         {/* 6 KPI Cards */}
+        {!isCashierOnly && (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
           <KpiCard
             title="Distinct Products"
@@ -1042,6 +1046,7 @@ export default function LocationsPage() {
             iconTone={selectedSummary.outOfStockCount > 0 ? 'danger' : 'success'}
           />
         </div>
+        )}
 
         {/* Sub-navigation Tabs */}
         <div className="flex flex-wrap items-center gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-2">
@@ -1679,6 +1684,7 @@ export default function LocationsPage() {
       />
 
       {/* 6 Required Overview Cards */}
+      {!isCashierOnly && (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5">
         <KpiCard
           title="Total Branches"
@@ -1717,6 +1723,7 @@ export default function LocationsPage() {
           iconTone={overviewKpis.locationsWithLowStock > 0 ? 'warning' : 'success'}
         />
       </div>
+      )}
 
       {/* Filters & Toolbar */}
       <TableToolbar
