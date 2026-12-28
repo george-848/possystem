@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Cpu,
@@ -27,6 +27,10 @@ import {
   saveSerialUnits,
   saveWarrantyClaims,
 } from '../lib/extensionsStore';
+import {
+  saveExtensionDocCloud,
+  subscribeExtensionDocCloud,
+} from '../services/extensionsCloudService';
 import { formatMoney, toMinorUnits } from '../lib/money';
 import type {
   ModifierGroup,
@@ -88,24 +92,41 @@ export default function CatalogExtensionsPage() {
   const [claimIssue, setClaimIssue] = useState('');
   const [claimCustomer, setClaimCustomer] = useState('');
 
+  useEffect(() => {
+    if (!orgId) return;
+    const unsubs = [
+      subscribeExtensionDocCloud<ProductVariant[]>(orgId, 'variants', (v) => Array.isArray(v) && setVariants(v)),
+      subscribeExtensionDocCloud<ModifierGroup[]>(orgId, 'modifiers', (m) => Array.isArray(m) && setModifiers(m)),
+      subscribeExtensionDocCloud<SerialUnitRecord[]>(orgId, 'serial_units', (s) => Array.isArray(s) && setSerials(s)),
+      subscribeExtensionDocCloud<WarrantyClaim[]>(orgId, 'warranty_claims', (c) => Array.isArray(c) && setClaims(c)),
+    ];
+    return () => {
+      unsubs.forEach((u) => u());
+    };
+  }, [orgId]);
+
   const persistVariants = (next: ProductVariant[]) => {
     setVariants(next);
     saveProductVariants(orgId, next);
+    void saveExtensionDocCloud(orgId, 'variants', next).catch(() => {});
   };
 
   const persistModifiers = (next: ModifierGroup[]) => {
     setModifiers(next);
     saveModifierGroups(orgId, next);
+    void saveExtensionDocCloud(orgId, 'modifiers', next).catch(() => {});
   };
 
   const persistSerials = (next: SerialUnitRecord[]) => {
     setSerials(next);
     saveSerialUnits(orgId, next);
+    void saveExtensionDocCloud(orgId, 'serial_units', next).catch(() => {});
   };
 
   const persistClaims = (next: WarrantyClaim[]) => {
     setClaims(next);
     saveWarrantyClaims(orgId, next);
+    void saveExtensionDocCloud(orgId, 'warranty_claims', next).catch(() => {});
   };
 
   const handleGenerateVariants = (e: React.FormEvent) => {

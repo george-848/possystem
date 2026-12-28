@@ -27,6 +27,13 @@ import {
   fetchSaleItems,
   processRefundDecision,
 } from '../services/posService';
+import { triggerBusinessWebhook } from '../services/webhookClient';
+import {
+  loadExtensionDocCloud,
+  saveExtensionDocCloud,
+} from '../services/extensionsCloudService';
+import { loadSerialUnits, saveSerialUnits } from '../lib/extensionsStore';
+import type { SerialUnitRecord } from '../types/extensions';
 import {
   isRestaurantKdsActive,
   isRestaurantPrinterRoutingActive,
@@ -332,6 +339,95 @@ export function RefundsPage() {
         restockLocationName: chosenLoc?.name || undefined,
         activeCashSessionId: openSession?.sessionId,
       });
+
+      triggerBusinessWebhook({
+        organizationId: organization.organizationId,
+        event: 'refund.processed',
+        payload: {
+          refundId,
+          branchId: activeBranchId,
+          decision,
+        },
+      });
+
+      if (decision === 'approve') {
+        const refRecord = refunds.find((r) => r.refundId === refundId);
+        if (refRecord) {
+          void (async () => {
+            try {
+              const [refItems, allSerials] = await Promise.all([
+                fetchRefundItems(refundId, organization.organizationId),
+                loadExtensionDocCloud<SerialUnitRecord[]>(
+                  organization.organizationId,
+                  'serial_units',
+                  loadSerialUnits(organization.organizationId)
+                ),
+              ]);
+              if (!Array.isArray(allSerials) || allSerials.length === 0) return;
+
+              const origItemsForMatch = await fetchSaleItems(
+                refRecord.saleId,
+                organization.organizationId
+              ).catch(() => [] as SaleItem[]);
+              const origById = new Map(origItemsForMatch.map((si) => [si.itemId, si]));
+
+              const remainingQtyByProduct = new Map<string, number>();
+              const explicitSerialNumbers = new Set<string>();
+              for (const ri of refItems) {
+                const qty = Math.max(0, Math.round(ri.quantity || 0));
+                if (qty <= 0) continue;
+                remainingQtyByProduct.set(
+                  ri.productId,
+                  (remainingQtyByProduct.get(ri.productId) || 0) + qty
+                );
+                const note = origById.get(ri.saleItemId)?.itemNote || '';
+                const snMatch = /S\/N:\s*([^·]+)/i.exec(note);
+                if (snMatch && snMatch[1]) {
+                  snMatch[1]
+                    .split(',')
+                    .map((s) => s.trim().toUpperCase())
+                    .filter(Boolean)
+                    .forEach((s) => explicitSerialNumbers.add(s));
+                }
+              }
+
+              const nowIso = new Date().toISOString();
+              let updatedCount = 0;
+              const nextSerials = allSerials.map((unit) => {
+                if (unit.status !== 'sold' || unit.saleId !== refRecord.saleId) {
+                  return unit;
+                }
+                const remaining = remainingQtyByProduct.get(unit.productId) || 0;
+                if (remaining <= 0) return unit;
+                const serialUpper = unit.serialNumber.trim().toUpperCase();
+                if (explicitSerialNumbers.size > 0 && !explicitSerialNumbers.has(serialUpper)) {
+                  return unit;
+                }
+                remainingQtyByProduct.set(unit.productId, remaining - 1);
+                updatedCount += 1;
+                const returnNote = `Returned via refund ${refRecord.refundNumber}`;
+                return {
+                  ...unit,
+                  status: 'returned' as const,
+                  notes: unit.notes ? `${unit.notes} | ${returnNote}` : returnNote,
+                  updatedAtIso: nowIso,
+                };
+              });
+
+              if (updatedCount > 0) {
+                saveSerialUnits(organization.organizationId, nextSerials);
+                await saveExtensionDocCloud(
+                  organization.organizationId,
+                  'serial_units',
+                  nextSerials
+                );
+              }
+            } catch (err) {
+              console.warn('Serial unit return sync warning:', err);
+            }
+          })();
+        }
+      }
 
       if (
         decision === 'approve' &&

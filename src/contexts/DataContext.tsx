@@ -124,6 +124,7 @@ type BackOfficeGroup =
   | 'audit'
   | 'accounting'
   | 'hr'
+  | 'payroll'
   | 'assets'
   | 'storefront'
   | 'crm'
@@ -136,6 +137,7 @@ const ALL_BACKOFFICE_GROUPS: readonly BackOfficeGroup[] = [
   'audit',
   'accounting',
   'hr',
+  'payroll',
   'assets',
   'storefront',
   'crm',
@@ -155,7 +157,11 @@ function getRequiredBackOfficeGroups(pathname: string): BackOfficeGroup[] {
     groups.push('audit');
   }
   if (path.startsWith('/accounting')) groups.push('accounting');
-  if (path.startsWith('/hr') || path.startsWith('/reports')) groups.push('hr');
+  if (path.startsWith('/hr')) {
+    groups.push('hr', 'payroll');
+  } else if (path.startsWith('/reports')) {
+    groups.push('payroll');
+  }
   if (path.startsWith('/assets')) groups.push('assets');
   if (path.startsWith('/storefront')) groups.push('storefront');
   if (path.startsWith('/crm')) groups.push('crm');
@@ -797,7 +803,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       syncListener(canViewAccounting && activeGroups.has('accounting'), 'bankReconciliations', setBankReconciliations, (d) => sortByCreatedDesc(d as BankReconciliation[]), 200, true, undefined, { preserveCacheOnPause: canViewAccounting });
       syncListener(canViewHr && activeGroups.has('hr'), 'employees', setEmployees, (d) => d as Employee[], 300, true, undefined, { preserveCacheOnPause: canViewHr });
       syncListener(canViewHr && activeGroups.has('hr'), 'leaveRequests', setLeaveRequests, (d) => sortByCreatedDesc(d as LeaveRequest[]), 300, true, undefined, { preserveCacheOnPause: canViewHr });
-      syncListener((canViewHr || canViewReports) && activeGroups.has('hr'), 'payrollRuns', setPayrollRuns, (d) => sortByCreatedDesc(d as PayrollRun[]), 200, true, undefined, { preserveCacheOnPause: canViewHr || canViewReports });
+      syncListener((canViewHr || canViewReports) && activeGroups.has('payroll'), 'payrollRuns', setPayrollRuns, (d) => sortByCreatedDesc(d as PayrollRun[]), 200, true, undefined, { preserveCacheOnPause: canViewHr || canViewReports });
       syncListener(canViewAssets && activeGroups.has('assets'), 'fixedAssets', setFixedAssets, (d) => filterBranch(d as FixedAsset[]), 300, true, undefined, { branchScoped: true, preserveCacheOnPause: canViewAssets });
       syncListener(canViewStorefront && activeGroups.has('storefront'), 'storefrontConfigs', setStorefrontConfigs, (d) => d as StorefrontConfig[], 10, true, undefined, { preserveCacheOnPause: canViewStorefront });
       syncListener(canViewStorefront && activeGroups.has('storefront'), 'storefrontOrders', setStorefrontOrders, (d) => sortByCreatedDesc(d as StorefrontOrder[]), 400, true, 'createdAt', { preserveCacheOnPause: canViewStorefront });

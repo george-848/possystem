@@ -79,8 +79,27 @@ import {
   publishCustomerDisplayState,
   subscribeCustomerDisplaySyncRequests,
 } from '../lib/customerDisplayChannel';
-import { loadDiningTables, saveDiningTables } from '../lib/extensionsStore';
-import type { DiningTable } from '../types/extensions';
+import {
+  computeWarrantyExpiryDate,
+  loadDiningTables,
+  loadModifierGroups,
+  loadProductVariants,
+  loadSerialUnits,
+  saveDiningTables,
+  saveSerialUnits,
+} from '../lib/extensionsStore';
+import { PosExtensionPickerModal, type PosExtensionSelection } from '../components/pos/PosExtensionPickerModal';
+import {
+  saveExtensionDocCloud,
+  subscribeExtensionDocCloud,
+} from '../services/extensionsCloudService';
+import { triggerBusinessWebhook } from '../services/webhookClient';
+import type {
+  DiningTable,
+  ModifierGroup,
+  ProductVariant,
+  SerialUnitRecord,
+} from '../types/extensions';
 import {
   computeBomCostAndAvailability,
   computeBundleCostMarginAndAvailability,
@@ -163,6 +182,10 @@ interface CartLine {
   availableStock: number;
   trackStock: boolean;
   itemNote?: string;
+  variantId?: string;
+  modifierSelections?: Array<{ groupId: string; optionId: string }>;
+  serialIds?: string[];
+  serialNumbers?: string[];
 }
 
 export function PosTerminalPage() {
@@ -285,20 +308,93 @@ export function PosTerminalPage() {
   const [branchDiningTables, setBranchDiningTables] = useState<DiningTable[]>([]);
 
   useEffect(() => {
-    if (!restaurantOrderDetailsActive || !organization?.organizationId) {
+    const orgId = organization?.organizationId;
+    if (!restaurantOrderDetailsActive || !orgId) {
       setBranchDiningTables([]);
       return;
     }
     const targetBranch = activeBranchId || 'main';
-    const refresh = () => {
-      setBranchDiningTables(
-        loadDiningTables(organization.organizationId).filter((t) => t.branchId === targetBranch)
-      );
+    let active = true;
+    const apply = (all: DiningTable[]) => {
+      if (active) setBranchDiningTables(all.filter((t) => t.branchId === targetBranch));
     };
-    refresh();
-    window.addEventListener('focus', refresh);
-    return () => window.removeEventListener('focus', refresh);
+    apply(loadDiningTables(orgId));
+    const unsub = subscribeExtensionDocCloud<DiningTable[]>(orgId, 'dining_tables', (t) => {
+      if (Array.isArray(t)) apply(t);
+    });
+    return () => {
+      active = false;
+      unsub();
+    };
   }, [restaurantOrderDetailsActive, organization?.organizationId, activeBranchId]);
+
+  const [extVariants, setExtVariants] = useState<ProductVariant[]>([]);
+  const [extModifierGroups, setExtModifierGroups] = useState<ModifierGroup[]>([]);
+  const [extSerialUnits, setExtSerialUnits] = useState<SerialUnitRecord[]>([]);
+  const [extensionPickerState, setExtensionPickerState] = useState<{
+    product: Product;
+    explicitUnit?: ProductUnitConfig | null;
+    explicitLocationId?: string;
+    quantityToAdd: number;
+    basePriceMinor: number;
+    baseCostPriceMinor: number;
+    variants: ProductVariant[];
+    modifierGroups: ModifierGroup[];
+    serialUnits: SerialUnitRecord[];
+    initialVariantId?: string;
+    initialSerialIds?: string[];
+  } | null>(null);
+
+  useEffect(() => {
+    const orgId = organization?.organizationId;
+    if (!orgId) {
+      setExtVariants([]);
+      setExtModifierGroups([]);
+      setExtSerialUnits([]);
+      return;
+    }
+    let active = true;
+    const applyVariants = (list: ProductVariant[]) => {
+      if (active) setExtVariants(list.filter((v) => v.status === 'active'));
+    };
+    const applyModifiers = (list: ModifierGroup[]) => {
+      if (active) setExtModifierGroups(list.filter((g) => g.status === 'active'));
+    };
+    const applySerials = (list: SerialUnitRecord[]) => {
+      if (active) setExtSerialUnits(list);
+    };
+
+    applyVariants(loadProductVariants(orgId));
+    applyModifiers(loadModifierGroups(orgId));
+    applySerials(loadSerialUnits(orgId));
+
+    const unsubVariants = subscribeExtensionDocCloud<ProductVariant[]>(orgId, 'variants', (v) => {
+      if (Array.isArray(v)) applyVariants(v);
+    });
+    const unsubModifiers = subscribeExtensionDocCloud<ModifierGroup[]>(orgId, 'modifiers', (m) => {
+      if (Array.isArray(m)) applyModifiers(m);
+    });
+    const unsubSerials = subscribeExtensionDocCloud<SerialUnitRecord[]>(orgId, 'serial_units', (s) => {
+      if (Array.isArray(s)) applySerials(s);
+    });
+
+    return () => {
+      active = false;
+      unsubVariants();
+      unsubModifiers();
+      unsubSerials();
+    };
+  }, [organization?.organizationId]);
+
+  const cartSerialIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const line of cart) {
+      if (Array.isArray(line.serialIds)) {
+        for (const id of line.serialIds) ids.add(id);
+      }
+    }
+    return ids;
+  }, [cart]);
 
   useEffect(() => {
     if (!restaurantOrderDetailsActive) return;
@@ -587,20 +683,54 @@ export function PosTerminalPage() {
     setWholesaleOverrideGranted(false);
   }, [selectedCustomerId, selectedCustomer?.priceTier, wholesalePlanEnabled, applyPriceTierToCart]);
 
-  // Sync parked/held orders for current organization + branch
+  // Sync parked/held orders across registers for current organization + branch
+  const heldOrdersByBranchRef = useRef<Record<string, HeldOrderRecord[]>>({});
   useEffect(() => {
-    if (!organization?.organizationId || !activeBranchId) {
+    const orgId = organization?.organizationId;
+    if (!orgId || !activeBranchId) {
       setHeldOrders([]);
       return;
     }
-    setHeldOrders(loadHeldOrders(organization.organizationId, activeBranchId));
+    let active = true;
+    const localInitial = loadHeldOrders(orgId, activeBranchId);
+    heldOrdersByBranchRef.current = {
+      ...heldOrdersByBranchRef.current,
+      [activeBranchId]: localInitial,
+    };
+    setHeldOrders(localInitial);
+
+    const applyMap = (raw: Record<string, HeldOrderRecord[]> | null | undefined) => {
+      if (!active || !raw || typeof raw !== 'object') return;
+      heldOrdersByBranchRef.current = raw;
+      const list = Array.isArray(raw[activeBranchId]) ? raw[activeBranchId] : [];
+      saveHeldOrders(orgId, activeBranchId, list);
+      setHeldOrders(list);
+    };
+
+    const unsub = subscribeExtensionDocCloud<Record<string, HeldOrderRecord[]>>(
+      orgId,
+      'held_orders',
+      applyMap
+    );
+
+    return () => {
+      active = false;
+      unsub();
+    };
   }, [organization?.organizationId, activeBranchId]);
 
   const persistHeldOrders = useCallback(
     (next: HeldOrderRecord[]) => {
       setHeldOrders(next);
-      if (organization?.organizationId && activeBranchId) {
-        saveHeldOrders(organization.organizationId, activeBranchId, next);
+      const orgId = organization?.organizationId;
+      if (orgId && activeBranchId) {
+        saveHeldOrders(orgId, activeBranchId, next);
+        const nextMap: Record<string, HeldOrderRecord[]> = {
+          ...heldOrdersByBranchRef.current,
+          [activeBranchId]: next,
+        };
+        heldOrdersByBranchRef.current = nextMap;
+        void saveExtensionDocCloud(orgId, 'held_orders', nextMap).catch(() => {});
       }
     },
     [organization?.organizationId, activeBranchId]
@@ -1125,140 +1255,398 @@ export function PosTerminalPage() {
     }, 1400);
   }, []);
 
-  const addProductToCart = useCallback(
-    (
-      product: Product,
-      quantityToAdd = 1,
-      explicitUnit?: ProductUnitConfig | null,
-      explicitLocationId?: string
-    ): { ok: boolean; reason?: string; unitCode?: string; unitPriceMinor?: number } => {
-      const norm = normalizeProduct(product);
-      if (!norm.canSell) {
-        const reason = `${product.name} is classified as ${ITEM_CLASSIFICATION_LABELS[norm.itemType]} and cannot be sold on POS.`;
-        notify('error', 'Non-Sellable Item', reason);
-        return { ok: false, reason };
-      }
+      const commitExtensionSelection = (
+        product: Product,
+        explicitUnit: ProductUnitConfig | null | undefined,
+        explicitLocationId: string | undefined,
+        selection: PosExtensionSelection
+      ): { ok: boolean; reason?: string; unitCode?: string; unitPriceMinor?: number } => {
+        const norm = normalizeProduct(product);
+        const targetLoc = resolveTargetLocationForProduct(product, explicitLocationId);
+        const targetLocId = targetLoc?.locationId;
+        const targetLocName = targetLoc?.name;
+        const inv = targetLocId
+          ? perLocationInventoryMap.get(product.productId)?.get(targetLocId)
+          : inventoryByProduct.get(product.productId);
+        const avail = targetLocId
+          ? getProductAvailabilityForLocation(product, targetLocId)
+          : getProductAvailability(product);
+        const locAllowNegative = isAllowNegativeForLocation(targetLocId);
+        const unitCfg = resolveUnitConfigForProduct(
+          product,
+          explicitUnit?.unitCode,
+          activeBranchId,
+          inv || null
+        );
+        const addQty = Math.max(1, selection.quantity);
+        const modKey = selection.selectedModifiers
+          .map((m) => m.optionId)
+          .sort()
+          .join(',');
+        const serialKey = selection.selectedSerials
+          .map((s) => s.serialId)
+          .sort()
+          .join(',');
+        const extSuffix = [
+          selection.variant?.variantId || '',
+          modKey,
+          serialKey,
+        ]
+          .filter(Boolean)
+          .join('|');
+        const lineKey = [
+          product.productId,
+          unitCfg.unitCode,
+          targetLocId || '',
+          extSuffix,
+        ]
+          .filter(Boolean)
+          .join('::');
 
-      const targetLoc = resolveTargetLocationForProduct(product, explicitLocationId);
-      const targetLocId = targetLoc?.locationId;
-      const targetLocName = targetLoc?.name;
-      const inv = targetLocId
-        ? perLocationInventoryMap.get(product.productId)?.get(targetLocId)
-        : inventoryByProduct.get(product.productId);
-      const avail = targetLocId
-        ? getProductAvailabilityForLocation(product, targetLocId)
-        : getProductAvailability(product);
-      const locAllowNegative = isAllowNegativeForLocation(targetLocId);
+        const currentCart = cartRef.current;
+        const existing = serialKey ? undefined : currentCart.find((c) => c.lineKey === lineKey);
+        const nextLineQty = roundStockQty(
+          (existing?.quantity || 0) + addQty,
+          norm.allowDecimalQty ? 4 : 0
+        );
+        const otherLinesBaseQty = currentCart
+          .filter(
+            (c) =>
+              c.product.productId === product.productId &&
+              (c.locationId || '') === (targetLocId || '') &&
+              c.lineKey !== lineKey
+          )
+          .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
+        const nextTotalBaseQty = roundStockQty(
+          otherLinesBaseQty + nextLineQty * unitCfg.conversionFactor,
+          4
+        );
+        if (avail.trackStock && !locAllowNegative && nextTotalBaseQty > avail.availableBaseQty) {
+          const reason = `Only ${avail.availableBaseQty} ${norm.baseUnit} of ${product.name} available at ${targetLocName || 'this location'} (requested ${nextTotalBaseQty} ${norm.baseUnit}).`;
+          notify('error', 'Insufficient Stock', reason);
+          return { ok: false, reason };
+        }
 
-      if (avail.trackStock && !avail.hasRecord) {
-        const locationLabel =
-          targetLocName || (isAllLocationsMode ? 'your sellable locations' : activeBranch?.branchName || 'this location');
-        const reason = `${product.name} is not stocked or is archived at ${locationLabel}.`;
-        notify('error', 'Not Stocked Here', reason);
-        return { ok: false, reason };
-      }
+        const unitPriceMinor = selection.finalUnitPriceMinor;
+        const costPriceMinor =
+          selection.finalCostPriceMinor ?? Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
+        const minQty = unitCfg.minSellQty && unitCfg.minSellQty > 0 ? unitCfg.minSellQty : 1;
 
-      const unitCfg = resolveUnitConfigForProduct(
-        product,
-        explicitUnit?.unitCode,
-        activeBranchId,
-        inv || null
-      );
-      if (!unitCfg.allowSelling || !unitCfg.isActive) {
-        const reason = `Unit ${unitCfg.unitCode} is disabled for POS selling.`;
-        notify('error', 'Selling Unit Disabled', reason);
-        return { ok: false, reason };
-      }
+        const nextCart = existing
+          ? currentCart.map((c) =>
+              c.lineKey === lineKey
+                ? {
+                    ...c,
+                    quantity: nextLineQty,
+                    unitPriceMinor,
+                    costPriceMinor,
+                    itemNote: selection.labelSuffix || c.itemNote,
+                    availableStock: avail.availableBaseQty,
+                    trackStock: avail.trackStock,
+                  }
+                : c
+            )
+          : [
+              ...currentCart,
+              {
+                lineKey,
+                product,
+                locationId: targetLocId,
+                locationName: targetLocName,
+                unitCode: unitCfg.unitCode,
+                unitName: unitCfg.unitName,
+                conversionFactor: unitCfg.conversionFactor,
+                minSellQty: minQty,
+                quantity: addQty,
+                unitPriceMinor,
+                costPriceMinor,
+                discountMinor: 0,
+                availableStock: avail.availableBaseQty,
+                trackStock: avail.trackStock,
+                itemNote: selection.labelSuffix || undefined,
+                variantId: selection.variant?.variantId,
+                modifierSelections:
+                  selection.selectedModifiers.length > 0
+                    ? selection.selectedModifiers.map((m) => ({
+                        groupId: m.groupId,
+                        optionId: m.optionId,
+                      }))
+                    : undefined,
+                serialIds:
+                  selection.selectedSerials.length > 0
+                    ? selection.selectedSerials.map((s) => s.serialId)
+                    : undefined,
+                serialNumbers:
+                  selection.selectedSerials.length > 0
+                    ? selection.selectedSerials.map((s) => s.serialNumber)
+                    : undefined,
+              },
+            ];
 
-      const lineKey = targetLocId
-        ? `${product.productId}::${unitCfg.unitCode}::${targetLocId}`
-        : `${product.productId}::${unitCfg.unitCode}`;
-      const currentCart = cartRef.current;
-      const existing = currentCart.find((c) => c.lineKey === lineKey);
-      const minQty = unitCfg.minSellQty && unitCfg.minSellQty > 0 ? unitCfg.minSellQty : 1;
-      const addQty = existing ? quantityToAdd : Math.max(quantityToAdd, minQty);
-      const nextLineQty = roundStockQty((existing?.quantity || 0) + addQty, norm.allowDecimalQty ? 4 : 0);
+        cartRef.current = nextCart;
+        setCart(nextCart);
+        highlightCartProduct(lineKey);
+        return { ok: true, unitCode: unitCfg.unitCode, unitPriceMinor };
+      };
 
-      const otherLinesBaseQty = currentCart
-        .filter(
-          (c) =>
-            c.product.productId === product.productId &&
-            (c.locationId || '') === (targetLocId || '') &&
-            c.lineKey !== lineKey
-        )
-        .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
-      const nextTotalBaseQty = roundStockQty(otherLinesBaseQty + nextLineQty * unitCfg.conversionFactor, 4);
+      const addProductToCart = useCallback(
+        (
+          product: Product,
+          quantityToAdd = 1,
+          explicitUnit?: ProductUnitConfig | null,
+          explicitLocationId?: string,
+          bypassExtensionPicker = false
+        ): { ok: boolean; reason?: string; unitCode?: string; unitPriceMinor?: number } => {
+          const norm = normalizeProduct(product);
+          if (!norm.canSell) {
+            const reason = `${product.name} is classified as ${ITEM_CLASSIFICATION_LABELS[norm.itemType]} and cannot be sold on POS.`;
+            notify('error', 'Non-Sellable Item', reason);
+            return { ok: false, reason };
+          }
 
-      if (avail.trackStock && !locAllowNegative && nextTotalBaseQty > avail.availableBaseQty) {
-        const reason = `Only ${avail.availableBaseQty} ${norm.baseUnit} of ${product.name} available at ${targetLocName || 'this location'} (requested ${nextTotalBaseQty} ${norm.baseUnit}).`;
-        notify('error', 'Insufficient Stock', reason);
-        return { ok: false, reason };
-      }
+          const targetLoc = resolveTargetLocationForProduct(product, explicitLocationId);
+          const targetLocId = targetLoc?.locationId;
+          const targetLocName = targetLoc?.name;
+          const inv = targetLocId
+            ? perLocationInventoryMap.get(product.productId)?.get(targetLocId)
+            : inventoryByProduct.get(product.productId);
+          const avail = targetLocId
+            ? getProductAvailabilityForLocation(product, targetLocId)
+            : getProductAvailability(product);
+          const locAllowNegative = isAllowNegativeForLocation(targetLocId);
 
-      const unitPriceMinor = getUnitPriceForTier(product, inv, priceTier, unitCfg);
-      const costPriceMinor = Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
-      const nextCart = existing
-        ? currentCart.map((c) =>
-            c.lineKey === lineKey
-              ? {
-                  ...c,
-                  quantity: nextLineQty,
-                  unitPriceMinor,
-                  costPriceMinor,
+          if (avail.trackStock && !avail.hasRecord) {
+            const locationLabel =
+              targetLocName || (isAllLocationsMode ? 'your sellable locations' : activeBranch?.branchName || 'this location');
+            const reason = `${product.name} is not stocked or is archived at ${locationLabel}.`;
+            notify('error', 'Not Stocked Here', reason);
+            return { ok: false, reason };
+          }
+
+          const unitCfg = resolveUnitConfigForProduct(
+            product,
+            explicitUnit?.unitCode,
+            activeBranchId,
+            inv || null
+          );
+          if (!unitCfg.allowSelling || !unitCfg.isActive) {
+            const reason = `Unit ${unitCfg.unitCode} is disabled for POS selling.`;
+            notify('error', 'Selling Unit Disabled', reason);
+            return { ok: false, reason };
+          }
+
+          if (!bypassExtensionPicker) {
+            const matchingVariants = extVariants.filter(
+              (v) => v.productId === product.productId && v.status === 'active'
+            );
+            const matchingModifierGroups = extModifierGroups.filter(
+              (g) =>
+                g.status === 'active' &&
+                g.linkedProductIds.includes(product.productId) &&
+                g.options.length > 0
+            );
+            const matchingSerials = extSerialUnits.filter(
+              (s) =>
+                s.productId === product.productId &&
+                s.branchId === (activeBranchId || s.branchId) &&
+                s.status === 'in_stock' &&
+                !cartSerialIds.has(s.serialId)
+            );
+            if (
+              matchingVariants.length > 0 ||
+              matchingModifierGroups.length > 0 ||
+              matchingSerials.length > 0
+            ) {
+              const basePriceMinor = getUnitPriceForTier(product, inv, priceTier, unitCfg);
+              const baseCostPriceMinor = Math.round(
+                avail.unitCostBaseMinor * unitCfg.conversionFactor
+              );
+              setExtensionPickerState({
+                product,
+                explicitUnit,
+                explicitLocationId,
+                quantityToAdd,
+                basePriceMinor,
+                baseCostPriceMinor,
+                variants: matchingVariants,
+                modifierGroups: matchingModifierGroups,
+                serialUnits: matchingSerials,
+              });
+              return { ok: true, unitCode: unitCfg.unitCode, unitPriceMinor: basePriceMinor };
+            }
+          }
+
+          const lineKey = targetLocId
+            ? `${product.productId}::${unitCfg.unitCode}::${targetLocId}`
+            : `${product.productId}::${unitCfg.unitCode}`;
+          const currentCart = cartRef.current;
+          const existing = currentCart.find((c) => c.lineKey === lineKey);
+          const minQty = unitCfg.minSellQty && unitCfg.minSellQty > 0 ? unitCfg.minSellQty : 1;
+          const addQty = existing ? quantityToAdd : Math.max(quantityToAdd, minQty);
+          const nextLineQty = roundStockQty((existing?.quantity || 0) + addQty, norm.allowDecimalQty ? 4 : 0);
+
+          const otherLinesBaseQty = currentCart
+            .filter(
+              (c) =>
+                c.product.productId === product.productId &&
+                (c.locationId || '') === (targetLocId || '') &&
+                c.lineKey !== lineKey
+            )
+            .reduce((s, c) => s + c.quantity * c.conversionFactor, 0);
+          const nextTotalBaseQty = roundStockQty(otherLinesBaseQty + nextLineQty * unitCfg.conversionFactor, 4);
+
+          if (avail.trackStock && !locAllowNegative && nextTotalBaseQty > avail.availableBaseQty) {
+            const reason = `Only ${avail.availableBaseQty} ${norm.baseUnit} of ${product.name} available at ${targetLocName || 'this location'} (requested ${nextTotalBaseQty} ${norm.baseUnit}).`;
+            notify('error', 'Insufficient Stock', reason);
+            return { ok: false, reason };
+          }
+
+          const unitPriceMinor = getUnitPriceForTier(product, inv, priceTier, unitCfg);
+          const costPriceMinor = Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
+          const nextCart = existing
+            ? currentCart.map((c) =>
+                c.lineKey === lineKey
+                  ? {
+                      ...c,
+                      quantity: nextLineQty,
+                      unitPriceMinor,
+                      costPriceMinor,
+                      locationId: targetLocId,
+                      locationName: targetLocName,
+                      availableStock: avail.availableBaseQty,
+                      trackStock: avail.trackStock,
+                    }
+                  : c
+              )
+            : [
+                ...currentCart,
+                {
+                  lineKey,
+                  product,
                   locationId: targetLocId,
                   locationName: targetLocName,
+                  unitCode: unitCfg.unitCode,
+                  unitName: unitCfg.unitName,
+                  conversionFactor: unitCfg.conversionFactor,
+                  minSellQty: minQty,
+                  quantity: addQty,
+                  unitPriceMinor,
+                  costPriceMinor,
+                  discountMinor: 0,
                   availableStock: avail.availableBaseQty,
                   trackStock: avail.trackStock,
-                }
-              : c
-          )
-        : [
-            ...currentCart,
-            {
-              lineKey,
-              product,
-              locationId: targetLocId,
-              locationName: targetLocName,
-              unitCode: unitCfg.unitCode,
-              unitName: unitCfg.unitName,
-              conversionFactor: unitCfg.conversionFactor,
-              minSellQty: minQty,
-              quantity: addQty,
-              unitPriceMinor,
-              costPriceMinor,
-              discountMinor: 0,
-              availableStock: avail.availableBaseQty,
-              trackStock: avail.trackStock,
-            },
-          ];
+                },
+              ];
 
-      cartRef.current = nextCart;
-      setCart(nextCart);
+          cartRef.current = nextCart;
+          setCart(nextCart);
 
-      highlightCartProduct(lineKey);
-      return { ok: true, unitCode: unitCfg.unitCode, unitPriceMinor };
-    },
-    [
-      resolveTargetLocationForProduct,
-      perLocationInventoryMap,
-      inventoryByProduct,
-      getProductAvailabilityForLocation,
-      getProductAvailability,
-      isAllowNegativeForLocation,
-      isAllLocationsMode,
-      activeBranch,
-      activeBranchId,
-      notify,
-      highlightCartProduct,
-      getUnitPriceForTier,
-      priceTier,
-    ]
-  );
+          highlightCartProduct(lineKey);
+          return { ok: true, unitCode: unitCfg.unitCode, unitPriceMinor };
+        },
+        [
+          resolveTargetLocationForProduct,
+          perLocationInventoryMap,
+          inventoryByProduct,
+          getProductAvailabilityForLocation,
+          getProductAvailability,
+          isAllowNegativeForLocation,
+          isAllLocationsMode,
+          activeBranch,
+          activeBranchId,
+          notify,
+          highlightCartProduct,
+          getUnitPriceForTier,
+          priceTier,
+          extVariants,
+          extModifierGroups,
+          extSerialUnits,
+          cartSerialIds,
+        ]
+      );
 
   const processScannedCode = useCallback(
     (rawInput: string): boolean => {
       const { code, quantity } = parseScanInput(rawInput, scannerConfig);
       if (!code) return false;
+
+      const codeUpper = code.trim().toUpperCase();
+      const matchedVariant = extVariants.find(
+        (v) =>
+          v.status === 'active' &&
+          ((v.barcode && v.barcode.trim().toUpperCase() === codeUpper) ||
+            v.sku.trim().toUpperCase() === codeUpper)
+      );
+      const matchedSerial = !matchedVariant
+        ? extSerialUnits.find(
+            (s) =>
+              s.status === 'in_stock' &&
+              s.branchId === (activeBranchId || s.branchId) &&
+              !cartSerialIds.has(s.serialId) &&
+              (s.serialNumber.trim().toUpperCase() === codeUpper ||
+                (s.imei2 && s.imei2.trim().toUpperCase() === codeUpper))
+          )
+        : undefined;
+
+      if (matchedVariant || matchedSerial) {
+        const targetProductId = matchedVariant?.productId || matchedSerial?.productId;
+        const matchedExtProduct = effectiveProducts.find((p) => p.productId === targetProductId);
+        if (matchedExtProduct) {
+          const matchingVariants = extVariants.filter(
+            (v) => v.productId === matchedExtProduct.productId && v.status === 'active'
+          );
+          const matchingModifierGroups = extModifierGroups.filter(
+            (g) =>
+              g.status === 'active' &&
+              g.linkedProductIds.includes(matchedExtProduct.productId) &&
+              g.options.length > 0
+          );
+          const matchingSerials = extSerialUnits.filter(
+            (s) =>
+              s.productId === matchedExtProduct.productId &&
+              s.branchId === (activeBranchId || s.branchId) &&
+              s.status === 'in_stock' &&
+              !cartSerialIds.has(s.serialId)
+          );
+          const targetLoc = resolveTargetLocationForProduct(matchedExtProduct);
+          const inv = targetLoc?.locationId
+            ? perLocationInventoryMap.get(matchedExtProduct.productId)?.get(targetLoc.locationId)
+            : inventoryByProduct.get(matchedExtProduct.productId);
+          const avail = targetLoc?.locationId
+            ? getProductAvailabilityForLocation(matchedExtProduct, targetLoc.locationId)
+            : getProductAvailability(matchedExtProduct);
+          const unitCfg = resolveUnitConfigForProduct(
+            matchedExtProduct,
+            undefined,
+            activeBranchId,
+            inv || null
+          );
+          const basePriceMinor = getUnitPriceForTier(matchedExtProduct, inv, priceTier, unitCfg);
+          const baseCostPriceMinor = Math.round(avail.unitCostBaseMinor * unitCfg.conversionFactor);
+
+          setExtensionPickerState({
+            product: matchedExtProduct,
+            quantityToAdd: quantity,
+            basePriceMinor,
+            baseCostPriceMinor,
+            variants: matchingVariants,
+            modifierGroups: matchingModifierGroups,
+            serialUnits: matchingSerials,
+            initialVariantId: matchedVariant?.variantId,
+            initialSerialIds: matchedSerial ? [matchedSerial.serialId] : undefined,
+          });
+          if (soundEnabled) playScannerTone('success');
+          setLastScan({
+            status: 'success',
+            code,
+            message: matchedVariant
+              ? `Matched variant ${matchedVariant.sku} — confirm options to add.`
+              : `Matched S/N ${matchedSerial?.serialNumber} — confirm options to add.`,
+            timestamp: Date.now(),
+          });
+          return true;
+        }
+      }
 
       const scanMatch = resolveBarcodeOrSkuWithUnit(effectiveProducts, activeBranchId, code, {
         sellableOnly: true,
@@ -1309,6 +1697,17 @@ export function PosTerminalPage() {
       addProductToCart,
       notify,
       sym,
+      extVariants,
+      extModifierGroups,
+      extSerialUnits,
+      cartSerialIds,
+      resolveTargetLocationForProduct,
+      perLocationInventoryMap,
+      inventoryByProduct,
+      getProductAvailabilityForLocation,
+      getProductAvailability,
+      getUnitPriceForTier,
+      priceTier,
     ]
   );
 
@@ -1324,6 +1723,7 @@ export function PosTerminalPage() {
     showHeldOrders ||
     showRecentReceipts ||
     showShiftDrawer ||
+    Boolean(extensionPickerState) ||
     Boolean(pinModalContext) ||
     Boolean(receiptSale);
 
@@ -2595,6 +2995,38 @@ export function PosTerminalPage() {
         createdAt: new Date(),
       };
 
+      const offlineSoldSerialIds = new Set<string>();
+      for (const line of cart) {
+        if (Array.isArray(line.serialIds)) {
+          for (const sid of line.serialIds) offlineSoldSerialIds.add(sid);
+        }
+      }
+      if (offlineSoldSerialIds.size > 0) {
+        const currentSerials = loadSerialUnits(organization.organizationId);
+        const baseSerials = currentSerials.length > 0 ? currentSerials : extSerialUnits;
+        let serialsChanged = false;
+        const nextSerials = baseSerials.map((unit) => {
+          if (!offlineSoldSerialIds.has(unit.serialId)) return unit;
+          serialsChanged = true;
+          return {
+            ...unit,
+            status: 'sold' as const,
+            soldAtIso: queuedAtIso,
+            saleId: offlineSaleId,
+            transactionNumber: provisionalNumber,
+            customerId: custId,
+            customerName: custName,
+            warrantyExpiresAt: computeWarrantyExpiryDate(queuedAtIso, unit.warrantyMonths),
+            notes: unit.notes ? `${unit.notes} | Offline queued` : 'Offline queued',
+            updatedAtIso: queuedAtIso,
+          };
+        });
+        if (serialsChanged) {
+          saveSerialUnits(organization.organizationId, nextSerials);
+          setExtSerialUnits(nextSerials);
+        }
+      }
+
       setReceiptSale(provisionalSale);
       setReceiptItems(provisionalItems);
       setCart([]);
@@ -2672,6 +3104,10 @@ export function PosTerminalPage() {
           taxCategory: resolveProductTaxCategory(c.product, defaultTaxCategory),
           ...(c.itemNote?.trim() ? { itemNote: c.itemNote.trim().slice(0, 240) } : {}),
           ...(c.product.prepLocationId ? { prepLocationId: c.product.prepLocationId } : {}),
+          ...(c.variantId ? { variantId: c.variantId } : {}),
+          ...(c.modifierSelections && c.modifierSelections.length > 0
+            ? { modifierSelections: c.modifierSelections }
+            : {}),
         })),
         payments,
         idempotencyKey,
@@ -2784,8 +3220,56 @@ export function PosTerminalPage() {
         if (changed) {
           saveDiningTables(organization.organizationId, nextOrgTables);
           setBranchDiningTables(nextOrgTables.filter((t) => t.branchId === targetBranch));
+          void saveExtensionDocCloud(organization.organizationId, 'dining_tables', nextOrgTables).catch(() => {});
         }
       }
+
+      const soldSerialIds = new Set<string>();
+      for (const line of cart) {
+        if (Array.isArray(line.serialIds)) {
+          for (const sid of line.serialIds) soldSerialIds.add(sid);
+        }
+      }
+      if (soldSerialIds.size > 0) {
+        const soldAtIso = new Date().toISOString();
+        const currentSerials = loadSerialUnits(organization.organizationId);
+        const baseSerials = currentSerials.length > 0 ? currentSerials : extSerialUnits;
+        let serialsChanged = false;
+        const nextSerials = baseSerials.map((unit) => {
+          if (!soldSerialIds.has(unit.serialId)) return unit;
+          serialsChanged = true;
+          return {
+            ...unit,
+            status: 'sold' as const,
+            soldAtIso,
+            saleId: syntheticSale.saleId,
+            transactionNumber: syntheticSale.transactionNumber,
+            customerId: cust?.customerId,
+            customerName: cust?.fullName,
+            customerPhone: cust?.phone,
+            warrantyExpiresAt: computeWarrantyExpiryDate(soldAtIso, unit.warrantyMonths),
+            updatedAtIso: soldAtIso,
+          };
+        });
+        if (serialsChanged) {
+          saveSerialUnits(organization.organizationId, nextSerials);
+          setExtSerialUnits(nextSerials);
+          void saveExtensionDocCloud(organization.organizationId, 'serial_units', nextSerials).catch(() => {});
+        }
+      }
+
+      triggerBusinessWebhook({
+        organizationId: organization.organizationId,
+        event: 'sale.completed',
+        payload: {
+          saleId: syntheticSale.saleId,
+          transactionNumber: syntheticSale.transactionNumber,
+          branchId: syntheticSale.branchId,
+          paymentMethod: syntheticSale.paymentMethod,
+          totalMinor: syntheticSale.totalMinor,
+          itemCount: res.items.length,
+        },
+      });
 
       setReceiptSale(syntheticSale);
       setReceiptItems(res.items);
@@ -3935,6 +4419,32 @@ export function PosTerminalPage() {
             }}
           />
         </Suspense>
+      )}
+
+      {extensionPickerState && (
+        <PosExtensionPickerModal
+          open={Boolean(extensionPickerState)}
+          product={extensionPickerState.product}
+          basePriceMinor={extensionPickerState.basePriceMinor}
+          baseCostPriceMinor={extensionPickerState.baseCostPriceMinor}
+          currencySymbol={sym}
+          variants={extensionPickerState.variants}
+          modifierGroups={extensionPickerState.modifierGroups}
+          serialUnits={extensionPickerState.serialUnits}
+          alreadyCartSerialIds={cartSerialIds}
+          initialVariantId={extensionPickerState.initialVariantId}
+          initialSerialIds={extensionPickerState.initialSerialIds}
+          onCancel={() => setExtensionPickerState(null)}
+          onConfirm={(selection) => {
+            commitExtensionSelection(
+              extensionPickerState.product,
+              extensionPickerState.explicitUnit,
+              extensionPickerState.explicitLocationId,
+              selection
+            );
+            setExtensionPickerState(null);
+          }}
+        />
       )}
     </div>
   );

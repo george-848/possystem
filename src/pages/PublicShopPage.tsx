@@ -25,6 +25,10 @@ import { formatMoney } from '../lib/money';
 import { buildWhatsAppUrl, sanitizeWhatsAppPhone } from '../lib/whatsapp';
 import { apiRequest, isBackendFallbackError } from '../services/auditService';
 import { submitPublicStorefrontOrder } from '../services/enterpriseService';
+import {
+  loadPublicStorefrontSettingsCloud,
+  type PublicStorefrontSettingsPayload,
+} from '../services/extensionsCloudService';
 import type {
   StorefrontCatalogItem,
   StorefrontConfig,
@@ -43,6 +47,7 @@ interface PublicStorefrontPayload {
   defaultBranchId: string;
   publishedCatalog: StorefrontCatalogItem[];
   currencySymbol?: string;
+  publicSettings?: PublicStorefrontSettingsPayload | null;
 }
 
 interface SavedShopCustomer {
@@ -110,18 +115,45 @@ export default function PublicShopPage() {
   }>({});
   const [confirmedOrder, setConfirmedOrder] = useState<StorefrontOrder | null>(null);
 
-  const enhancements = useMemo(
+  const localFallback = useMemo(
     () => (orgId ? loadStorefrontEnhancements(orgId) : null),
     [orgId]
   );
 
+  const [cloudSettings, setCloudSettings] = useState<PublicStorefrontSettingsPayload | null>(null);
+
+  const enhancements = useMemo(() => {
+    if (cloudSettings) {
+      return {
+        organizationId: orgId || '',
+        deliveryZones: cloudSettings.deliveryZones || [],
+        allowPromoCodes: cloudSettings.allowPromoCodes,
+        allowGiftCards: cloudSettings.allowGiftCards,
+        requireOnlinePaymentForDelivery: cloudSettings.requireOnlinePaymentForDelivery,
+        orderDispatchByOrderId: {},
+      };
+    }
+    return localFallback;
+  }, [cloudSettings, localFallback, orgId]);
+
   const trackedDispatch = useMemo(() => {
-    if (!trackParam || !enhancements) return null;
-    const match = Object.entries(enhancements.orderDispatchByOrderId).find(
+    if (!trackParam) return null;
+    const cloudMatch = cloudSettings?.orderTracking?.[trackParam];
+    if (cloudMatch) {
+      return {
+        orderId: cloudMatch.orderNumber,
+        trackingCode: trackParam,
+        riderName: cloudMatch.riderName,
+        zoneName: cloudMatch.zoneName,
+        updatedAtIso: cloudMatch.updatedAtIso,
+      };
+    }
+    if (!localFallback) return null;
+    const match = Object.entries(localFallback.orderDispatchByOrderId).find(
       ([, info]) => info.trackingCode?.toUpperCase() === trackParam
     );
     return match ? { orderId: match[0], ...match[1] } : null;
-  }, [trackParam, enhancements]);
+  }, [trackParam, cloudSettings, localFallback]);
 
   useEffect(() => {
     let cancelled = false;
@@ -141,6 +173,13 @@ export default function PublicShopPage() {
         );
         if (!cancelled) {
           setStorefront(res.storefront);
+          if (res.storefront.publicSettings) {
+            setCloudSettings(res.storefront.publicSettings);
+          } else {
+            void loadPublicStorefrontSettingsCloud(orgId).then((ps) => {
+              if (!cancelled && ps) setCloudSettings(ps);
+            });
+          }
           if (!res.storefront.pickupEnabled && res.storefront.deliveryEnabled) {
             setFulfillmentType('delivery');
           }
@@ -160,7 +199,10 @@ export default function PublicShopPage() {
       }
 
       try {
-        const snap = await getDoc(doc(db, 'storefrontConfigs', orgId));
+        const [snap, pubSettings] = await Promise.all([
+          getDoc(doc(db, 'storefrontConfigs', orgId)),
+          loadPublicStorefrontSettingsCloud(orgId),
+        ]);
         if (!snap.exists()) {
           if (!cancelled) {
             setOfflineNotice('Online storefront not found.');
@@ -187,9 +229,11 @@ export default function PublicShopPage() {
           deliveryEnabled: cfg.deliveryEnabled,
           defaultBranchId: cfg.defaultBranchId,
           publishedCatalog: cfg.publishedCatalog || [],
+          publicSettings: pubSettings,
         };
         if (!cancelled) {
           setStorefront(payload);
+          if (pubSettings) setCloudSettings(pubSettings);
           if (!payload.pickupEnabled && payload.deliveryEnabled) {
             setFulfillmentType('delivery');
           }

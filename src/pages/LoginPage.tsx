@@ -25,8 +25,10 @@ import { SkymaxLogo } from '../components/SkymaxLogo';
 import { useAuth } from '../contexts/AuthContext';
 import { useToast } from '../contexts/ToastContext';
 import { extractAuthErrorCode, formatAuthErrorMessage } from '../lib/authErrors';
+import type { PublicTenantBranding } from '../lib/customDomains';
 import { OtpApiError } from '../lib/otpAuthClient';
 import { scheduleCoreRoutePrefetch } from '../lib/routePrefetch';
+import { fetchCustomDomainBranding } from '../services/domainClient';
 
 const AUTH_INTENT_STORAGE_KEY = 'pos_owner_auth_intent';
 
@@ -98,6 +100,19 @@ export function LoginPage() {
   const [otpStatusError, setOtpStatusError] = useState('');
   const [otpSentAtLeastOnce, setOtpSentAtLeastOnce] = useState(false);
   const autoSentOtpUidRef = useRef<string | null>(null);
+  const [domainBranding, setDomainBranding] = useState<PublicTenantBranding | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchCustomDomainBranding().then((res) => {
+      if (active && res.matched) {
+        setDomainBranding(res);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const isUnregisteredSignedIn = Boolean(
     firebaseUser &&
@@ -406,12 +421,41 @@ export function LoginPage() {
           {/* Left Column: Balanced Brand Statement & Live Bento Preview */}
           <div className="hidden lg:flex lg:col-span-6 flex-col justify-center gap-7 pr-3">
             <div className="space-y-5">
-              {/* SkymaxPOS Logo + Wordmark */}
+              {/* Tenant Custom Domain or Default SkymaxPOS Logo + Wordmark */}
               <div className="flex items-center gap-3.5">
-                <SkymaxLogo className="h-16 w-auto max-w-[176px]" roundedClassName="rounded-xl" />
-                <span className="text-[19px] font-bold tracking-tight text-white whitespace-nowrap">
-                  Skymax<span className="text-[#38BDF8]">POS</span>
-                </span>
+                {domainBranding?.matched && domainBranding.branding?.logoUrl ? (
+                  <img
+                    src={domainBranding.branding.logoUrl}
+                    alt={domainBranding.businessName || 'Workspace logo'}
+                    className="h-14 w-14 rounded-xl object-contain bg-white/95 p-1.5 border border-white/15 shrink-0"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <SkymaxLogo className="h-16 w-auto max-w-[176px]" roundedClassName="rounded-xl" />
+                )}
+                <div className="min-w-0">
+                  {domainBranding?.matched && domainBranding.businessName ? (
+                    <>
+                      <span className="block text-[20px] font-bold tracking-tight text-white truncate">
+                        {domainBranding.businessName}
+                      </span>
+                      <span
+                        className="inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-semibold text-white/90 bg-white/10 border border-white/15"
+                        style={
+                          domainBranding.branding?.primaryColor
+                            ? { borderColor: domainBranding.branding.primaryColor }
+                            : undefined
+                        }
+                      >
+                        Verified Workspace
+                      </span>
+                    </>
+                  ) : (
+                    <span className="text-[19px] font-bold tracking-tight text-white whitespace-nowrap">
+                      Skymax<span className="text-[#38BDF8]">POS</span>
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="space-y-2.5 max-w-xl">
@@ -462,10 +506,25 @@ export function LoginPage() {
           <div className="lg:col-span-6 flex flex-col items-center lg:items-end justify-center">
             {/* Compact Brand Header (Mobile / Tablet) */}
             <div className="flex lg:hidden items-center justify-center gap-2.5 mb-7">
-              <SkymaxLogo className="h-11 w-auto max-w-[116px]" roundedClassName="rounded-lg" />
-              <span className="text-[17px] font-bold tracking-tight text-white whitespace-nowrap">
-                Skymax<span className="text-[#38BDF8]">POS</span>
-              </span>
+              {domainBranding?.matched && domainBranding.branding?.logoUrl ? (
+                <img
+                  src={domainBranding.branding.logoUrl}
+                  alt={domainBranding.businessName || 'Workspace logo'}
+                  className="h-10 w-10 rounded-lg object-contain bg-white/95 p-1 border border-white/15 shrink-0"
+                  referrerPolicy="no-referrer"
+                />
+              ) : (
+                <SkymaxLogo className="h-11 w-auto max-w-[116px]" roundedClassName="rounded-lg" />
+              )}
+              {domainBranding?.matched && domainBranding.businessName ? (
+                <span className="text-[17px] font-bold tracking-tight text-white truncate max-w-[240px]">
+                  {domainBranding.businessName}
+                </span>
+              ) : (
+                <span className="text-[17px] font-bold tracking-tight text-white whitespace-nowrap">
+                  Skymax<span className="text-[#38BDF8]">POS</span>
+                </span>
+              )}
             </div>
 
             <div

@@ -642,18 +642,70 @@ export async function syncTenantUsageSnapshot(usage: UsageTracking): Promise<voi
   }
 }
 
+const DEPLOYMENT_MODE_CACHE_KEY = 'skymaxpos_deploy_mode_v1';
+const DEPLOYMENT_MODE_TTL_MS = 10 * 60 * 1000;
+let inFlightDeploymentMode: Promise<{
+  deploymentMode: 'shared' | 'dedicated';
+  dedicatedTenantId: string | null;
+  paystackConfigured: boolean;
+}> | null = null;
+
 export async function fetchDeploymentMode(): Promise<{
   deploymentMode: 'shared' | 'dedicated';
   dedicatedTenantId: string | null;
   paystackConfigured: boolean;
 }> {
-  try {
-    return await apiRequest('/api/system/deployment-mode', { timeoutMs: 2500 });
-  } catch {
-    return {
-      deploymentMode: 'shared',
-      dedicatedTenantId: null,
-      paystackConfigured: false,
-    };
+  if (typeof window !== 'undefined') {
+    try {
+      const raw = window.sessionStorage.getItem(DEPLOYMENT_MODE_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          expiresAt: number;
+          data: {
+            deploymentMode: 'shared' | 'dedicated';
+            dedicatedTenantId: string | null;
+            paystackConfigured: boolean;
+          };
+        };
+        if (parsed.expiresAt > Date.now() && parsed.data) {
+          return parsed.data;
+        }
+      }
+    } catch {
+      // Ignore cache read failures
+    }
   }
+
+  if (inFlightDeploymentMode) return inFlightDeploymentMode;
+
+  inFlightDeploymentMode = (async () => {
+    try {
+      const data = await apiRequest<{
+        deploymentMode: 'shared' | 'dedicated';
+        dedicatedTenantId: string | null;
+        paystackConfigured: boolean;
+      }>('/api/system/deployment-mode', { timeoutMs: 2500 });
+      if (typeof window !== 'undefined') {
+        try {
+          window.sessionStorage.setItem(
+            DEPLOYMENT_MODE_CACHE_KEY,
+            JSON.stringify({ expiresAt: Date.now() + DEPLOYMENT_MODE_TTL_MS, data })
+          );
+        } catch {
+          // Ignore cache write failures
+        }
+      }
+      return data;
+    } catch {
+      return {
+        deploymentMode: 'shared' as const,
+        dedicatedTenantId: null,
+        paystackConfigured: false,
+      };
+    } finally {
+      inFlightDeploymentMode = null;
+    }
+  })();
+
+  return inFlightDeploymentMode;
 }

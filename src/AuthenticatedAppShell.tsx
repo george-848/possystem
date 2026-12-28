@@ -6,8 +6,10 @@ import { FeatureGate } from './components/FeatureGate';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { DataProvider } from './contexts/DataContext';
 import { EntitlementProvider, useEntitlements } from './contexts/EntitlementContext';
+import { getActiveCustomHostname } from './lib/customDomains';
 import { lazyWithRetry } from './lib/lazyWithRetry';
 import { scheduleCoreRoutePrefetch } from './lib/routePrefetch';
+import { verifyCustomHostAccess } from './services/domainClient';
 
 import { LoginPage } from './pages/LoginPage';
 const AppLayout = lazyWithRetry(() =>
@@ -152,6 +154,77 @@ function PermissionRoute({
   return <>{children}</>;
 }
 
+function HostAccessGate({ children }: { children: React.ReactNode }) {
+  const { userProfile, logout } = useAuth();
+  const customHost = getActiveCustomHostname();
+  const orgId = userProfile?.organizationId || '';
+  const [state, setState] = useState<{
+    checkedKey: string;
+    allowed: boolean;
+    reason?: string;
+  }>(() => ({
+    checkedKey: customHost ? '' : 'default',
+    allowed: true,
+  }));
+
+  useEffect(() => {
+    if (!customHost || !orgId) return;
+    const key = `${customHost}::${orgId}`;
+    let active = true;
+    void verifyCustomHostAccess(orgId).then((res) => {
+      if (!active) return;
+      setState({
+        checkedKey: key,
+        allowed: res.allowed,
+        reason: res.reason,
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, [customHost, orgId]);
+
+  if (!customHost) return <>{children}</>;
+
+  const currentKey = `${customHost}::${orgId}`;
+  if (state.checkedKey !== currentKey) {
+    return (
+      <WorkspacePrepScreen
+        title="Verifying workspace domain"
+        subtitle="Confirming your account belongs to this domain..."
+      />
+    );
+  }
+
+  if (!state.allowed) {
+    return (
+      <div className="min-h-screen flex items-center justify-center p-6 bg-[#F8FAFC] dark:bg-[#0B1320]">
+        <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-2xl shadow-xl p-8 max-w-md w-full text-center space-y-4">
+          <ShieldAlert className="w-10 h-10 text-rose-600 mx-auto" />
+          <div className="space-y-1.5">
+            <h2 className="text-base font-bold text-[#0F172A] dark:text-white">
+              Wrong Workspace Domain
+            </h2>
+            <p className="text-xs text-[#64748B] dark:text-slate-300 leading-relaxed">
+              {state.reason ||
+                'Your signed-in account does not belong to the business assigned to this custom domain.'}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void logout()}
+            className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold transition-colors cursor-pointer"
+          >
+            Sign Out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
+
 function RedirectToLoginWithSearch() {
   const location = useLocation();
   return <Navigate to={{ pathname: '/login', search: location.search }} replace />;
@@ -254,6 +327,7 @@ function AppRoutes() {
 
   // Active authenticated workspace
   return (
+    <HostAccessGate>
     <Suspense fallback={<WorkspacePrepScreen title="Preparing your workspace" subtitle="Finalizing layout..." />}>
       <Routes>
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -630,6 +704,7 @@ function AppRoutes() {
         />
       </Routes>
     </Suspense>
+    </HostAccessGate>
   );
 }
 

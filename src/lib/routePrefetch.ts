@@ -58,10 +58,6 @@ const CORE_PREFETCH_PATHS = [
   '/dashboard',
   '/sales',
   '/products',
-  '/inventory',
-  '/customers',
-  '/cash-register',
-  '/reports',
 ];
 
 function isConstrainedConnection(): boolean {
@@ -84,7 +80,7 @@ export function scheduleCoreRoutePrefetch(): () => void {
       timers.push(
         window.setTimeout(() => {
           if (!cancelled) prefetchRouteModule(p);
-        }, idx * 320)
+        }, 600 + idx * 500)
       );
     });
   };

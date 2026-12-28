@@ -281,7 +281,11 @@ export const AdminTenantUpdateSchema = z.object({
   status: z.enum(['active', 'suspended']).optional(),
   suspensionReason: z.string().trim().max(300).optional(),
   deploymentMode: z.enum(['shared', 'dedicated']).optional(),
-  customDomain: z.string().trim().max(160).optional(),
+  customDomain: z
+    .string()
+    .trim()
+    .max(160)
+    .optional(),
   branding: z
     .object({
       primaryColor: z.string().trim().max(32).optional(),

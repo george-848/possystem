@@ -30,7 +30,9 @@ import {
   sendEmail,
 } from '../lib/mailer.ts';
 import { billingRouter } from './billingApi.ts';
+import { domainsRouter } from './domainsApi.ts';
 import { extensionsRouter } from './extensionsApi.ts';
+import { externalApiRouter } from './externalApi.ts';
 import { otpRouter } from './otpApi.ts';
 import { platformAdminRouter } from './platformAdminApi.ts';
 import { saasRouter } from './saasApi.ts';
@@ -38,10 +40,12 @@ import { saasRouter } from './saasApi.ts';
 export const apiRouter = Router();
 
 apiRouter.use(otpRouter);
+apiRouter.use(domainsRouter);
 apiRouter.use(saasRouter);
 apiRouter.use(billingRouter);
 apiRouter.use(platformAdminRouter);
 apiRouter.use(extensionsRouter);
+apiRouter.use('/v1', externalApiRouter);
 
 apiRouter.get('/health', (req: AuthenticatedRequest, res: Response) => {
   res.json({

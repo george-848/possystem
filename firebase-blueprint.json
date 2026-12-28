@@ -1660,6 +1660,71 @@
         "expiresAtMs": { "type": "number" }
       },
       "required": ["trustId", "uid", "deviceIdHash", "trustedAtMs", "expiresAtMs"]
+    },
+    "DomainMapping": {
+      "title": "DomainMapping",
+      "description": "Hostname-keyed custom domain registry enforcing unique tenant ownership and DNS TXT verification status.",
+      "type": "object",
+      "properties": {
+        "hostname": { "type": "string", "minLength": 4, "maxLength": 160, "pattern": "^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$" },
+        "tenantId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "status": { "type": "string", "enum": ["pending", "verified", "disabled"] },
+        "verificationToken": { "type": "string", "minLength": 8, "maxLength": 128 },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostname", "tenantId", "organizationId", "status", "verificationToken", "createdAt", "updatedAt"]
+    },
+    "TenantExtensionDoc": {
+      "title": "TenantExtensionDoc",
+      "description": "Cloud-synced tenant-scoped extension configuration or bounded collection document keyed by {organizationId}_{namespace}.",
+      "type": "object",
+      "properties": {
+        "docId": { "type": "string", "minLength": 4, "maxLength": 180, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "namespace": { "type": "string", "enum": ["variants", "modifiers", "serial_units", "warranty_claims", "customer_payments", "payment_verifications", "storefront_enhancements", "messaging_config", "alert_schedule", "alert_logs", "backup_history", "dining_tables", "staff_tips"] },
+        "payloadJson": { "type": "string", "maxLength": 400000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["docId", "organizationId", "namespace", "payloadJson", "updatedBy", "updatedAt"]
+    },
+    "PublicStorefrontSettings": {
+      "title": "PublicStorefrontSettings",
+      "description": "Public, non-PII storefront delivery zones, checkout toggles, and order tracking status index.",
+      "type": "object",
+      "properties": {
+        "organizationId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "deliveryZonesJson": { "type": "string", "maxLength": 50000 },
+        "allowPromoCodes": { "type": "boolean" },
+        "allowGiftCards": { "type": "boolean" },
+        "requireOnlinePaymentForDelivery": { "type": "boolean" },
+        "orderTrackingJson": { "type": "string", "maxLength": 100000 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["organizationId", "deliveryZonesJson", "allowPromoCodes", "allowGiftCards", "requireOnlinePaymentForDelivery", "orderTrackingJson", "updatedBy", "updatedAt"]
+    },
+    "ScopedApiKeyRecord": {
+      "title": "ScopedApiKeyRecord",
+      "description": "Hashed scoped API key record for external ERP/POS REST API access. Raw secrets are never stored.",
+      "type": "object",
+      "properties": {
+        "keyId": { "type": "string", "minLength": 4, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "organizationId": { "type": "string", "minLength": 2, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "keyPrefix": { "type": "string", "minLength": 8, "maxLength": 40 },
+        "keyHash": { "type": "string", "minLength": 64, "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "scopes": { "type": "array" },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "lastUsedAtIso": { "type": "string", "maxLength": 64 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["keyId", "organizationId", "name", "keyPrefix", "keyHash", "scopes", "status", "createdBy", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -1732,6 +1797,10 @@
     "/supportTickets/{ticketId}": { "schema": { "$ref": "#/entities/SupportTicket" }, "description": "Tenant support tickets." },
     "/terminalHeartbeats/{heartbeatId}": { "schema": { "$ref": "#/entities/TerminalHeartbeat" }, "description": "Real-time POS and cashier branch terminal connectivity heartbeats." },
     "/authOtpChallenges/{challengeId}": { "schema": { "$ref": "#/entities/AuthOtpChallenge" }, "description": "Server-only email OTP challenge hashes." },
-    "/authTrustedDevices/{trustId}": { "schema": { "$ref": "#/entities/AuthTrustedDevice" }, "description": "Server-only 3-day Google auth trusted device records." }
+    "/authTrustedDevices/{trustId}": { "schema": { "$ref": "#/entities/AuthTrustedDevice" }, "description": "Server-only 3-day Google auth trusted device records." },
+    "/domains/{hostname}": { "schema": { "$ref": "#/entities/DomainMapping" }, "description": "Custom domain registry keyed by normalized lowercase FQDN." },
+    "/tenantExtensionDocs/{docId}": { "schema": { "$ref": "#/entities/TenantExtensionDoc" }, "description": "Cloud-synced extension settings and operational extension collections per tenant." },
+    "/publicStorefrontSettings/{organizationId}": { "schema": { "$ref": "#/entities/PublicStorefrontSettings" }, "description": "Public non-PII storefront delivery zones, checkout flags, and order tracking status map." },
+    "/apiKeys/{keyId}": { "schema": { "$ref": "#/entities/ScopedApiKeyRecord" }, "description": "SHA-256 hashed scoped API keys for authenticated external REST API access." }
   }
 }

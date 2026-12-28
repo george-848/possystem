@@ -9,12 +9,23 @@ import {
   getDocs,
   limit,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
   writeBatch,
 } from 'firebase/firestore';
+import {
+  createClientVerificationToken,
+  type DomainMapping,
+  type DomainMappingSummary,
+  getVerificationRecordHost,
+  isReservedPlatformHost,
+  isValidCustomDomain,
+  normalizeCustomDomain,
+  sanitizeHexColor,
+} from '../lib/customDomains';
 import {
   DEFAULT_SAAS_PLANS,
   getPlanById,
@@ -970,10 +981,30 @@ export async function adminInspectTenant(
     const users = usersCountSnap ? usersCountSnap.data().count : 0;
     if (users > 0) breakdown.users = users;
 
+    const tenantData = tenantSnap && tenantSnap.exists() ? (tenantSnap.data() as Tenant) : null;
+    let domainMapping: DomainMappingSummary | null = null;
+    const currentDomain = normalizeCustomDomain(tenantData?.customDomain || '');
+    if (currentDomain && isValidCustomDomain(currentDomain)) {
+      const domainSnap = await getDoc(doc(db, 'domains', currentDomain)).catch(() => null);
+      if (domainSnap && domainSnap.exists()) {
+        const d = domainSnap.data() as DomainMapping;
+        if (d.tenantId === tenantId) {
+          domainMapping = {
+            hostname: d.hostname,
+            status: d.status,
+            verificationRecordHost: getVerificationRecordHost(d.hostname),
+            verificationToken: d.verificationToken,
+            verifiedAt: d.verifiedAt,
+          };
+        }
+      }
+    }
+
     return {
-      tenant: tenantSnap && tenantSnap.exists() ? (tenantSnap.data() as Tenant) : null,
+      tenant: tenantData,
       organization:
         orgSnap && orgSnap.exists() ? (orgSnap.data() as Organization) : null,
+      domainMapping,
       counts: {
         operational,
         catalog,
@@ -985,6 +1016,17 @@ export async function adminInspectTenant(
       },
     };
   }
+}
+
+export async function adminVerifyTenantDomain(tenantId: string): Promise<{
+  verified: boolean;
+  hostname: string;
+  status: 'verified';
+  recordHost: string;
+}> {
+  return apiRequest(`/api/platform/tenants/${encodeURIComponent(tenantId)}/domain/verify`, {
+    method: 'POST',
+  });
 }
 
 export async function adminUpdateTenantDetails(
@@ -1001,128 +1043,176 @@ export async function adminUpdateTenantDetails(
     if (!isBackendFallbackError(err)) throw err;
   }
 
+  let normalizedDomain: string | undefined;
+  if (input.customDomain !== undefined) {
+    const raw = input.customDomain.trim();
+    if (raw === '') {
+      normalizedDomain = '';
+    } else {
+      const candidate = normalizeCustomDomain(raw);
+      if (isReservedPlatformHost(candidate)) {
+        throw new Error('This hostname is reserved and cannot be assigned as a custom domain.');
+      }
+      if (!isValidCustomDomain(candidate)) {
+        throw new Error('Enter a valid domain name such as pos.retailer.com (no paths or ports).');
+      }
+      normalizedDomain = candidate;
+    }
+  }
+
   const tenantRef = doc(db, 'tenants', tenantId);
   const orgRef = doc(db, 'organizations', tenantId);
-  const [tenantSnap, orgSnap] = await Promise.all([getDoc(tenantRef), getDoc(orgRef)]);
 
-  if (!tenantSnap.exists() && !orgSnap.exists()) {
-    throw new Error('Tenant record not found.');
-  }
+  await runTransaction(db, async (tx) => {
+    const [tenantSnap, orgSnap] = await Promise.all([tx.get(tenantRef), tx.get(orgRef)]);
+    if (!tenantSnap.exists() && !orgSnap.exists()) {
+      throw new Error('Tenant record not found.');
+    }
 
-  const batch = writeBatch(db);
+    const existingTenant = tenantSnap.exists() ? (tenantSnap.data() as Tenant) : null;
+    const oldDomain = normalizeCustomDomain(existingTenant?.customDomain || '');
 
-  if (tenantSnap.exists()) {
-    const existing = tenantSnap.data() as Tenant;
-    const tenantUpdate: Record<string, unknown> = {
-      updatedAt: serverTimestamp(),
-    };
-    if (input.businessName !== undefined) {
-      tenantUpdate.businessName = input.businessName.trim().slice(0, 160);
-    }
-    if (input.ownerEmail !== undefined) {
-      tenantUpdate.ownerEmail = input.ownerEmail.trim().toLowerCase().slice(0, 160);
-    }
-    if (input.contactPhone !== undefined) {
-      const trimmed = input.contactPhone.trim().slice(0, 40);
-      tenantUpdate.contactPhone = trimmed ? trimmed : deleteField();
-    }
-    if (input.country !== undefined && input.country.trim().length >= 2) {
-      tenantUpdate.country = input.country.trim().slice(0, 80);
-    }
-    if (input.currency !== undefined && input.currency.trim().length >= 3) {
-      tenantUpdate.currency = input.currency.trim().toUpperCase().slice(0, 8);
-    }
-    if (input.currencySymbol !== undefined && input.currencySymbol.trim().length >= 1) {
-      tenantUpdate.currencySymbol = input.currencySymbol.trim().slice(0, 8);
-    }
-    if (input.status !== undefined) {
-      tenantUpdate.status = input.status;
-      tenantUpdate.suspensionReason =
-        input.status === 'suspended'
-          ? input.suspensionReason?.trim().slice(0, 300) ||
-            'Suspended by Platform Administrator.'
-          : deleteField();
-    } else if (input.suspensionReason !== undefined) {
-      const trimmed = input.suspensionReason.trim().slice(0, 300);
-      tenantUpdate.suspensionReason = trimmed ? trimmed : deleteField();
-    }
-    if (input.deploymentMode !== undefined) {
-      tenantUpdate.deploymentMode = input.deploymentMode;
-    }
-    if (input.customDomain !== undefined) {
-      const trimmed = input.customDomain.trim().slice(0, 160);
-      tenantUpdate.customDomain = trimmed ? trimmed : deleteField();
-    }
-    if (input.branding !== undefined) {
-      const nextBranding = cleanOptional({
-        ...(existing.branding || {}),
-        primaryColor: input.branding.primaryColor?.trim().slice(0, 32) || undefined,
-        logoUrl: input.branding.logoUrl?.trim().slice(0, 65536) || undefined,
-        receiptTagline: input.branding.receiptTagline?.trim().slice(0, 200) || undefined,
-      });
-      tenantUpdate.branding = nextBranding;
-    }
-    batch.update(tenantRef, tenantUpdate);
-  }
+    if (normalizedDomain !== undefined && tenantSnap.exists() && normalizedDomain !== oldDomain) {
+      const newDomainRef = normalizedDomain ? doc(db, 'domains', normalizedDomain) : null;
+      const oldDomainRef = oldDomain ? doc(db, 'domains', oldDomain) : null;
+      const [newDomainSnap, oldDomainSnap] = await Promise.all([
+        newDomainRef ? tx.get(newDomainRef) : Promise.resolve(null),
+        oldDomainRef ? tx.get(oldDomainRef) : Promise.resolve(null),
+      ]);
 
-  if (orgSnap.exists()) {
-    const orgUpdate: Record<string, unknown> = {
-      updatedAt: serverTimestamp(),
-    };
-    if (input.businessName !== undefined) {
-      orgUpdate.businessName = input.businessName.trim().slice(0, 160);
-    }
-    if (input.ownerEmail !== undefined) {
-      orgUpdate.email = input.ownerEmail.trim().toLowerCase().slice(0, 160);
-    }
-    if (input.contactPhone !== undefined) {
-      const trimmed = input.contactPhone.trim().slice(0, 40);
-      orgUpdate.phone = trimmed ? trimmed : deleteField();
-    }
-    if (input.registrationNumber !== undefined) {
-      const trimmed = input.registrationNumber.trim().slice(0, 80);
-      orgUpdate.registrationNumber = trimmed ? trimmed : deleteField();
-    }
-    if (input.address !== undefined) {
-      const trimmed = input.address.trim().slice(0, 300);
-      orgUpdate.address = trimmed ? trimmed : deleteField();
-    }
-    if (input.country !== undefined && input.country.trim().length >= 2) {
-      orgUpdate.country = input.country.trim().slice(0, 80);
-    }
-    if (input.currency !== undefined && input.currency.trim().length >= 3) {
-      orgUpdate.currency = input.currency.trim().toUpperCase().slice(0, 8);
-    }
-    if (input.currencySymbol !== undefined && input.currencySymbol.trim().length >= 1) {
-      orgUpdate.currencySymbol = input.currencySymbol.trim().slice(0, 8);
-    }
-    if (input.timezone !== undefined && input.timezone.trim().length >= 2) {
-      orgUpdate.timezone = input.timezone.trim().slice(0, 80);
-    }
-    if (input.defaultTaxRateBps !== undefined) {
-      orgUpdate.defaultTaxRateBps = Math.max(
-        0,
-        Math.min(5000, Math.round(input.defaultTaxRateBps))
-      );
-    }
-    if (input.taxLabel !== undefined) {
-      const trimmed = input.taxLabel.trim().slice(0, 40);
-      orgUpdate.taxLabel = trimmed ? trimmed : deleteField();
-    }
-    if (input.allowNegativeInventory !== undefined) {
-      orgUpdate.allowNegativeInventory = Boolean(input.allowNegativeInventory);
-    }
-    if (input.status !== undefined) {
-      orgUpdate.status = input.status;
-    }
-    batch.update(orgRef, orgUpdate);
-  }
+      if (newDomainSnap && newDomainSnap.exists()) {
+        const existingMapping = newDomainSnap.data() as DomainMapping;
+        if (existingMapping.tenantId && existingMapping.tenantId !== tenantId) {
+          throw new Error('This custom domain is already claimed by another tenant.');
+        }
+      }
 
-  try {
-    await batch.commit();
-  } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, `tenants/${tenantId}`);
-  }
+      if (newDomainRef) {
+        tx.set(newDomainRef, {
+          hostname: normalizedDomain,
+          tenantId,
+          organizationId: tenantId,
+          status: 'pending',
+          verificationToken: createClientVerificationToken(),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+
+      if (oldDomainRef && oldDomainSnap && oldDomainSnap.exists()) {
+        const oldMapping = oldDomainSnap.data() as DomainMapping;
+        if (oldMapping.tenantId === tenantId) {
+          tx.delete(oldDomainRef);
+        }
+      }
+    }
+
+    if (tenantSnap.exists() && existingTenant) {
+      const tenantUpdate: Record<string, unknown> = {
+        updatedAt: serverTimestamp(),
+      };
+      if (input.businessName !== undefined) {
+        tenantUpdate.businessName = input.businessName.trim().slice(0, 160);
+      }
+      if (input.ownerEmail !== undefined) {
+        tenantUpdate.ownerEmail = input.ownerEmail.trim().toLowerCase().slice(0, 160);
+      }
+      if (input.contactPhone !== undefined) {
+        const trimmed = input.contactPhone.trim().slice(0, 40);
+        tenantUpdate.contactPhone = trimmed ? trimmed : deleteField();
+      }
+      if (input.country !== undefined && input.country.trim().length >= 2) {
+        tenantUpdate.country = input.country.trim().slice(0, 80);
+      }
+      if (input.currency !== undefined && input.currency.trim().length >= 3) {
+        tenantUpdate.currency = input.currency.trim().toUpperCase().slice(0, 8);
+      }
+      if (input.currencySymbol !== undefined && input.currencySymbol.trim().length >= 1) {
+        tenantUpdate.currencySymbol = input.currencySymbol.trim().slice(0, 8);
+      }
+      if (input.status !== undefined) {
+        tenantUpdate.status = input.status;
+        tenantUpdate.suspensionReason =
+          input.status === 'suspended'
+            ? input.suspensionReason?.trim().slice(0, 300) ||
+              'Suspended by Platform Administrator.'
+            : deleteField();
+      } else if (input.suspensionReason !== undefined) {
+        const trimmed = input.suspensionReason.trim().slice(0, 300);
+        tenantUpdate.suspensionReason = trimmed ? trimmed : deleteField();
+      }
+      if (input.deploymentMode !== undefined) {
+        tenantUpdate.deploymentMode = input.deploymentMode;
+      }
+      if (normalizedDomain !== undefined) {
+        tenantUpdate.customDomain = normalizedDomain ? normalizedDomain : deleteField();
+      }
+      if (input.branding !== undefined) {
+        const safePrimaryColor =
+          input.branding.primaryColor !== undefined
+            ? sanitizeHexColor(input.branding.primaryColor)
+            : undefined;
+        const nextBranding = cleanOptional({
+          ...(existingTenant.branding || {}),
+          primaryColor: safePrimaryColor || existingTenant.branding?.primaryColor,
+          logoUrl: input.branding.logoUrl?.trim().slice(0, 65536) || undefined,
+          receiptTagline: input.branding.receiptTagline?.trim().slice(0, 200) || undefined,
+        });
+        tenantUpdate.branding = nextBranding;
+      }
+      tx.update(tenantRef, tenantUpdate);
+    }
+
+    if (orgSnap.exists()) {
+      const orgUpdate: Record<string, unknown> = {
+        updatedAt: serverTimestamp(),
+      };
+      if (input.businessName !== undefined) {
+        orgUpdate.businessName = input.businessName.trim().slice(0, 160);
+      }
+      if (input.ownerEmail !== undefined) {
+        orgUpdate.email = input.ownerEmail.trim().toLowerCase().slice(0, 160);
+      }
+      if (input.contactPhone !== undefined) {
+        const trimmed = input.contactPhone.trim().slice(0, 40);
+        orgUpdate.phone = trimmed ? trimmed : deleteField();
+      }
+      if (input.registrationNumber !== undefined) {
+        const trimmed = input.registrationNumber.trim().slice(0, 80);
+        orgUpdate.registrationNumber = trimmed ? trimmed : deleteField();
+      }
+      if (input.address !== undefined) {
+        const trimmed = input.address.trim().slice(0, 300);
+        orgUpdate.address = trimmed ? trimmed : deleteField();
+      }
+      if (input.country !== undefined && input.country.trim().length >= 2) {
+        orgUpdate.country = input.country.trim().slice(0, 80);
+      }
+      if (input.currency !== undefined && input.currency.trim().length >= 3) {
+        orgUpdate.currency = input.currency.trim().toUpperCase().slice(0, 8);
+      }
+      if (input.currencySymbol !== undefined && input.currencySymbol.trim().length >= 1) {
+        orgUpdate.currencySymbol = input.currencySymbol.trim().slice(0, 8);
+      }
+      if (input.timezone !== undefined && input.timezone.trim().length >= 2) {
+        orgUpdate.timezone = input.timezone.trim().slice(0, 80);
+      }
+      if (input.defaultTaxRateBps !== undefined) {
+        orgUpdate.defaultTaxRateBps = input.defaultTaxRateBps;
+      }
+      if (input.taxLabel !== undefined) {
+        const trimmed = input.taxLabel.trim().slice(0, 40);
+        orgUpdate.taxLabel = trimmed ? trimmed : deleteField();
+      }
+      if (input.allowNegativeInventory !== undefined) {
+        orgUpdate.allowNegativeInventory = input.allowNegativeInventory;
+      }
+      if (input.status !== undefined) {
+        orgUpdate.status = input.status;
+      }
+      tx.update(orgRef, orgUpdate);
+    }
+  });
 
   await writeClientPlatformAuditLog({
     targetTenantId: tenantId,

@@ -1,3 +1,4 @@
+import type { DomainMappingSummary } from './customDomains';
 import type { Organization, Tenant } from '../types/pos';
 
 export const PARENT_SUBCOLLECTIONS: Record<string, string> = {
@@ -49,7 +50,10 @@ export const TENANT_CATALOG_ORG_COLLECTIONS = [
   'locationInventory',
   'manufacturingBoms',
   'storefrontConfigs',
+  'publicStorefrontSettings',
   'webhookEndpoints',
+  'apiKeys',
+  'tenantExtensionDocs',
 ] as const;
 
 export const TENANT_IDENTITY_ORG_COLLECTIONS = [
@@ -79,6 +83,7 @@ export type DatabaseCleanMode =
 export interface TenantInspectionResult {
   tenant: Tenant | null;
   organization: Organization | null;
+  domainMapping?: DomainMappingSummary | null;
   counts: {
     operational: number;
     catalog: number;

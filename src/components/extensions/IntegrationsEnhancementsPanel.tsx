@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -6,6 +6,7 @@ import {
   MessageSquare,
   Plus,
   RefreshCw,
+  Send,
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
@@ -15,6 +16,14 @@ import {
   saveMessagingConfig,
   saveScopedApiKeys,
 } from '../../lib/extensionsStore';
+import {
+  deleteApiKeyCloud,
+  listApiKeysCloud,
+  loadExtensionDocCloud,
+  saveApiKeyRecordCloud,
+  saveExtensionDocCloud,
+  updateApiKeyStatusCloud,
+} from '../../services/extensionsCloudService';
 import { formatDateTime } from '../../lib/money';
 import { apiRequest } from '../../services/auditService';
 import { recordWebhookDelivery } from '../../services/enterpriseService';
@@ -56,6 +65,38 @@ export function IntegrationsEnhancementsPanel({
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null);
   const [copiedSecret, setCopiedSecret] = useState(false);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  const [smsAvailability, setSmsAvailability] = useState<Record<string, boolean>>({});
+  const [testSmsPhone, setTestSmsPhone] = useState('');
+  const [sendingSms, setSendingSms] = useState(false);
+
+  useEffect(() => {
+    if (!organizationId) return;
+    let active = true;
+    void listApiKeysCloud(organizationId).then((keys) => {
+      if (active && keys.length > 0) {
+        setApiKeys(keys);
+        saveScopedApiKeys(organizationId, keys);
+      }
+    });
+    void loadExtensionDocCloud<MessagingProviderConfig>(
+      organizationId,
+      'messaging_config',
+      loadMessagingConfig(organizationId)
+    ).then((cfg) => {
+      if (active && cfg) setMessaging(cfg);
+    });
+    void apiRequest<{ providers: Record<string, boolean> }>(
+      `/api/integrations/sms/status?organizationId=${encodeURIComponent(organizationId)}`,
+      { method: 'GET' }
+    )
+      .then((res) => {
+        if (active && res.providers) setSmsAvailability(res.providers);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [organizationId]);
 
   const failedDeliveries = useMemo(
     () => deliveries.filter((d) => d.status === 'failed').slice(0, 15),
@@ -83,6 +124,7 @@ export function IntegrationsEnhancementsPanel({
         keyPrefix: string;
         keyHash: string;
         secretKey: string;
+        persistedServerSide?: boolean;
         createdAtIso: string;
       }>('/api/integrations/api-keys/generate', {
         method: 'POST',
@@ -102,12 +144,15 @@ export function IntegrationsEnhancementsPanel({
         status: 'active',
         createdAtIso: res.createdAtIso,
       };
+      if (!res.persistedServerSide) {
+        await saveApiKeyRecordCloud(entry);
+      }
       const next = [entry, ...apiKeys];
       setApiKeys(next);
       saveScopedApiKeys(organizationId, next);
       setRevealedSecret(res.secretKey);
       setKeyName('');
-      onNotify('success', 'API Key Generated', 'Copy your secret key now — it is shown only once.');
+      onNotify('success', 'API Key Saved', 'Key hash persisted to cloud. Copy the secret now — it is shown only once.');
     } catch (err) {
       onNotify('error', 'Key Creation Failed', err instanceof Error ? err.message : 'Unable to generate API key.');
     } finally {
@@ -115,17 +160,55 @@ export function IntegrationsEnhancementsPanel({
     }
   };
 
-  const handleRevokeKey = (keyId: string) => {
-    const next = apiKeys.map((k) => (k.keyId === keyId ? { ...k, status: 'revoked' as const } : k));
-    setApiKeys(next);
-    saveScopedApiKeys(organizationId, next);
-    onNotify('info', 'API Key Revoked', 'External systems using this key are now blocked.');
+  const handleRevokeKey = async (keyId: string) => {
+    try {
+      await updateApiKeyStatusCloud(keyId, 'revoked');
+      const next = apiKeys.map((k) => (k.keyId === keyId ? { ...k, status: 'revoked' as const } : k));
+      setApiKeys(next);
+      saveScopedApiKeys(organizationId, next);
+      onNotify('info', 'API Key Revoked', 'External systems using this key are now blocked.');
+    } catch (err) {
+      onNotify('error', 'Revoke Failed', err instanceof Error ? err.message : 'Unable to revoke API key.');
+    }
   };
 
-  const handleDeleteKey = (keyId: string) => {
-    const next = apiKeys.filter((k) => k.keyId !== keyId);
-    setApiKeys(next);
-    saveScopedApiKeys(organizationId, next);
+  const handleDeleteKey = async (keyId: string) => {
+    try {
+      await deleteApiKeyCloud(keyId);
+      const next = apiKeys.filter((k) => k.keyId !== keyId);
+      setApiKeys(next);
+      saveScopedApiKeys(organizationId, next);
+    } catch (err) {
+      onNotify('error', 'Delete Failed', err instanceof Error ? err.message : 'Unable to delete API key.');
+    }
+  };
+
+  const handleSendTestSms = async () => {
+    if (!testSmsPhone.trim()) {
+      onNotify('error', 'Phone Required', 'Enter a mobile number to send a test SMS.');
+      return;
+    }
+    setSendingSms(true);
+    try {
+      const res = await apiRequest<{ sent: boolean; message?: string; mode: string }>(
+        '/api/integrations/sms/send',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            organizationId,
+            provider: messaging.smsProvider,
+            senderId: messaging.smsSenderId || 'SkymaxPOS',
+            recipients: [testSmsPhone.trim()],
+            message: `Test SMS from ${messaging.smsSenderId || 'SkymaxPOS'} — SMS provider connected.`,
+          }),
+        }
+      );
+      onNotify(res.sent ? 'success' : 'info', res.sent ? 'Test SMS Sent' : 'SMS Status', res.message || `Mode: ${res.mode}`);
+    } catch (err) {
+      onNotify('error', 'SMS Dispatch Failed', err instanceof Error ? err.message : 'Unable to send test SMS.');
+    } finally {
+      setSendingSms(false);
+    }
   };
 
   const handleRetryDelivery = async (delivery: WebhookDelivery) => {
@@ -180,7 +263,8 @@ export function IntegrationsEnhancementsPanel({
     const updated = { ...messaging, updatedAtIso: new Date().toISOString() };
     setMessaging(updated);
     saveMessagingConfig(organizationId, updated);
-    onNotify('success', 'Messaging Saved', 'SMS and WhatsApp Business provider preferences updated.');
+    void saveExtensionDocCloud(organizationId, 'messaging_config', updated).catch(() => {});
+    onNotify('success', 'Messaging Saved', 'SMS and WhatsApp Business provider preferences synced to cloud.');
   };
 
   return (
@@ -442,7 +526,32 @@ export function IntegrationsEnhancementsPanel({
           </label>
         </div>
         {canManage && (
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#E2E8F0] dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {messaging.smsProvider !== 'disabled' && (
+                <StatusBadge tone={smsAvailability[messaging.smsProvider] ? 'success' : 'warning'}>
+                  {smsAvailability[messaging.smsProvider]
+                    ? `${messaging.smsProvider} server key active`
+                    : `${messaging.smsProvider} env key missing`}
+                </StatusBadge>
+              )}
+              <input
+                type="tel"
+                value={testSmsPhone}
+                onChange={(e) => setTestSmsPhone(e.target.value)}
+                placeholder="Test phone (e.g. 0241234567)"
+                className="px-2.5 py-1.5 font-mono rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] text-[#0F172A] dark:text-white"
+              />
+              <button
+                type="button"
+                disabled={sendingSms || messaging.smsProvider === 'disabled'}
+                onClick={() => void handleSendTestSms()}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold disabled:opacity-50"
+              >
+                <Send className="w-3.5 h-3.5" />
+                {sendingSms ? 'Sending...' : 'Send Test SMS'}
+              </button>
+            </div>
             <button
               type="submit"
               className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold"

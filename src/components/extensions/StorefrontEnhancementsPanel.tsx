@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -13,6 +13,12 @@ import {
   loadStorefrontEnhancements,
   saveStorefrontEnhancements,
 } from '../../lib/extensionsStore';
+import {
+  loadExtensionDocCloud,
+  saveExtensionDocCloud,
+  savePublicStorefrontSettingsCloud,
+  subscribeExtensionDocCloud,
+} from '../../services/extensionsCloudService';
 import { formatMoney, toMinorUnits } from '../../lib/money';
 import { buildWhatsAppUrl, sanitizeWhatsAppPhone } from '../../lib/whatsapp';
 import type { DeliveryZone, StorefrontEnhancements } from '../../types/extensions';
@@ -44,9 +50,36 @@ export function StorefrontEnhancementsPanel({
   const [riderDraft, setRiderDraft] = useState<Record<string, { name: string; phone: string }>>({});
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!organizationId) return;
+    let active = true;
+    void loadExtensionDocCloud<StorefrontEnhancements>(
+      organizationId,
+      'storefront_enhancements',
+      loadStorefrontEnhancements(organizationId)
+    ).then((loaded) => {
+      if (active && loaded) setState(loaded);
+    });
+    const unsub = subscribeExtensionDocCloud<StorefrontEnhancements>(
+      organizationId,
+      'storefront_enhancements',
+      (cloud) => setState(cloud)
+    );
+    return () => {
+      active = false;
+      unsub();
+    };
+  }, [organizationId]);
+
   const persist = (next: StorefrontEnhancements) => {
     setState(next);
     saveStorefrontEnhancements(organizationId, next);
+    void saveExtensionDocCloud(organizationId, 'storefront_enhancements', next).catch((err) => {
+      onNotify('error', 'Cloud Sync Failed', err instanceof Error ? err.message : 'Unable to save storefront settings.');
+    });
+    void savePublicStorefrontSettingsCloud(organizationId, next, orders).catch(() => {
+      // Non-fatal mirror error
+    });
   };
 
   const handleAddZone = (e: React.FormEvent) => {

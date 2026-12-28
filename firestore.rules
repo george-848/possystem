@@ -37,6 +37,13 @@ service cloud.firestore {
       return id is string && id.matches('^[a-zA-Z0-9_\\-]{2,128}$');
     }
 
+    function isValidHostname(host) {
+      return host is string &&
+        host.size() >= 4 &&
+        host.size() <= 160 &&
+        host.matches('^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$');
+    }
+
     function isRefId(id) {
       return id is string && id.size() >= 2 && id.size() <= 128;
     }
@@ -883,6 +890,17 @@ service cloud.firestore {
         optStr(data, 'suspensionReason', 300);
     }
 
+    function isValidDomainMapping(data) {
+      return data.keys().hasAll(['hostname', 'tenantId', 'organizationId', 'status', 'verificationToken', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['hostname', 'tenantId', 'organizationId', 'status', 'verificationToken', 'verifiedAt', 'createdAt', 'updatedAt']) &&
+        isValidHostname(data.hostname) &&
+        isRefId(data.tenantId) && isRefId(data.organizationId) &&
+        data.tenantId == data.organizationId &&
+        data.status in ['pending', 'verified', 'disabled'] &&
+        isStr(data.verificationToken, 8, 128) &&
+        (!('verifiedAt' in data) || data.verifiedAt is timestamp);
+    }
+
     function isValidTenantMembership(data) {
       return data.keys().hasAll(['membershipId', 'tenantId', 'uid', 'email', 'fullName', 'roleId', 'branchIds', 'defaultBranchId', 'isOwner', 'status', 'createdAt', 'updatedAt']) &&
         data.keys().hasOnly(['membershipId', 'tenantId', 'uid', 'email', 'fullName', 'roleId', 'branchIds', 'defaultBranchId', 'isOwner', 'status', 'createdAt', 'updatedAt']) &&
@@ -1030,10 +1048,29 @@ service cloud.firestore {
             incoming().createdAt == existing().createdAt &&
             hasPermission(tenantId, 'settings.manage') &&
             isTenantOperational(tenantId) &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'contactPhone', 'country', 'currency', 'currencySymbol', 'branding', 'customDomain', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['businessName', 'contactPhone', 'country', 'currency', 'currencySymbol', 'branding', 'updatedAt'])
           )
         );
       allow delete: if false;
+    }
+
+    match /domains/{hostname} {
+      allow get: if isValidHostname(hostname) && isSignedIn() && (
+        isPlatformAdmin() ||
+        isTenantMember(existing().tenantId)
+      );
+      allow list: if isPlatformAdmin();
+      allow create, update: if isValidHostname(hostname) &&
+        isPlatformAdmin() &&
+        isValidDomainMapping(incoming()) &&
+        incoming().hostname == hostname &&
+        incoming().updatedAt == request.time &&
+        (
+          resource == null
+            ? incoming().createdAt == request.time
+            : incoming().createdAt == existing().createdAt
+        );
+      allow delete: if isValidHostname(hostname) && isPlatformAdmin();
     }
 
     match /tenantMemberships/{membershipId} {
@@ -3063,6 +3100,130 @@ service cloud.firestore {
 
     match /authTrustedDevices/{trustId} {
       allow read, write: if false;
+    }
+
+    function isValidTenantExtensionDoc(data) {
+      return data.keys().hasAll(['docId', 'organizationId', 'namespace', 'payloadJson', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['docId', 'organizationId', 'namespace', 'payloadJson', 'updatedBy', 'updatedAt']) &&
+        isValidCompositeId(data.docId) &&
+        isRefId(data.organizationId) &&
+        data.namespace in [
+          'variants', 'modifiers', 'serial_units', 'warranty_claims',
+          'customer_payments', 'payment_verifications', 'storefront_enhancements',
+          'messaging_config', 'alert_schedule', 'alert_logs', 'backup_history',
+          'dining_tables', 'staff_tips', 'held_orders'
+        ] &&
+        data.payloadJson is string && data.payloadJson.size() <= 400000 &&
+        isRefId(data.updatedBy);
+    }
+
+    match /tenantExtensionDocs/{docId} {
+      allow get: if isValidCompositeId(docId) && (
+        (resource == null && isSignedIn()) ||
+        (resource != null && isOrgMember(existing().organizationId))
+      );
+      allow list: if hasUserProfile() && existing().organizationId == currentUser().organizationId;
+      allow create, update: if isValidCompositeId(docId) && isSignedIn() &&
+        isValidTenantExtensionDoc(incoming()) &&
+        isTenantOperational(incoming().organizationId) &&
+        docId == (incoming().organizationId + '_' + incoming().namespace) &&
+        incoming().docId == docId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        isOrgMember(incoming().organizationId) &&
+        (
+          resource == null ||
+          (
+            incoming().organizationId == existing().organizationId &&
+            incoming().namespace == existing().namespace
+          )
+        ) &&
+        (
+          incoming().namespace in ['dining_tables', 'staff_tips', 'held_orders', 'payment_verifications', 'serial_units', 'warranty_claims', 'alert_logs', 'backup_history'] ||
+          isOwnerAccount(incoming().organizationId) ||
+          hasAnyPermission(incoming().organizationId, ['settings.manage', 'settings.edit', 'products.edit', 'products.create', 'inventory.adjust', 'storefront.manage', 'integrations.manage', 'reports.view', 'sales.create'])
+        );
+      allow delete: if isValidCompositeId(docId) && isOwnerAccount(existing().organizationId);
+    }
+
+    function isValidPublicStorefrontSettings(data) {
+      return data.keys().hasAll(['organizationId', 'deliveryZonesJson', 'allowPromoCodes', 'allowGiftCards', 'requireOnlinePaymentForDelivery', 'orderTrackingJson', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly(['organizationId', 'deliveryZonesJson', 'allowPromoCodes', 'allowGiftCards', 'requireOnlinePaymentForDelivery', 'orderTrackingJson', 'updatedBy', 'updatedAt']) &&
+        isRefId(data.organizationId) &&
+        data.deliveryZonesJson is string && data.deliveryZonesJson.size() <= 50000 &&
+        data.allowPromoCodes is bool &&
+        data.allowGiftCards is bool &&
+        data.requireOnlinePaymentForDelivery is bool &&
+        data.orderTrackingJson is string && data.orderTrackingJson.size() <= 100000 &&
+        isRefId(data.updatedBy);
+    }
+
+    match /publicStorefrontSettings/{organizationId} {
+      allow get: if isValidId(organizationId);
+      allow list: if false;
+      allow create, update: if isValidId(organizationId) && isSignedIn() &&
+        isValidPublicStorefrontSettings(incoming()) &&
+        incoming().organizationId == organizationId &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        isTenantOperational(organizationId) &&
+        (
+          isOwnerAccount(organizationId) ||
+          hasAnyPermission(organizationId, ['storefront.manage', 'settings.manage', 'settings.edit', 'sales.approve'])
+        ) &&
+        (resource == null || incoming().organizationId == existing().organizationId);
+      allow delete: if isValidId(organizationId) && isOwnerAccount(organizationId);
+    }
+
+    function isValidScopedApiKey(data) {
+      return data.keys().hasAll(['keyId', 'organizationId', 'name', 'keyPrefix', 'keyHash', 'scopes', 'status', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['keyId', 'organizationId', 'name', 'keyPrefix', 'keyHash', 'scopes', 'status', 'lastUsedAtIso', 'createdBy', 'createdAt', 'updatedAt']) &&
+        isRefId(data.keyId) &&
+        isRefId(data.organizationId) &&
+        isStr(data.name, 2, 80) &&
+        isStr(data.keyPrefix, 8, 40) &&
+        data.keyHash is string && data.keyHash.matches('^[a-f0-9]{64}$') &&
+        data.scopes is list && data.scopes.size() >= 1 && data.scopes.size() <= 20 &&
+        data.scopes[0] is string &&
+        data.status in ['active', 'revoked'] &&
+        optStr(data, 'lastUsedAtIso', 64) &&
+        isRefId(data.createdBy);
+    }
+
+    match /apiKeys/{keyId} {
+      allow get: if isValidId(keyId) && (
+        isOwnerAccount(existing().organizationId) ||
+        hasPermission(existing().organizationId, 'integrations.manage')
+      );
+      allow list: if hasUserProfile() &&
+        existing().organizationId == currentUser().organizationId &&
+        (isOwnerAccount(existing().organizationId) || hasPermission(existing().organizationId, 'integrations.manage'));
+      allow create, update: if isValidId(keyId) && isSignedIn() &&
+        isValidScopedApiKey(incoming()) &&
+        isTenantOperational(incoming().organizationId) &&
+        incoming().keyId == keyId &&
+        incoming().updatedAt == request.time &&
+        (isOwnerAccount(incoming().organizationId) || hasPermission(incoming().organizationId, 'integrations.manage')) &&
+        (
+          (
+            resource == null &&
+            incoming().createdBy == request.auth.uid &&
+            incoming().status == 'active' &&
+            incoming().createdAt == request.time
+          ) || (
+            resource != null &&
+            incoming().organizationId == existing().organizationId &&
+            incoming().keyHash == existing().keyHash &&
+            incoming().keyPrefix == existing().keyPrefix &&
+            incoming().createdBy == existing().createdBy &&
+            incoming().createdAt == existing().createdAt &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'name', 'scopes', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(keyId) && (
+        isOwnerAccount(existing().organizationId) ||
+        hasPermission(existing().organizationId, 'integrations.manage')
+      );
     }
   }
 }

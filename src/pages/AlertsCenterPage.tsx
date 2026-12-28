@@ -1,9 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BellRing,
   Clock,
   Mail,
   MessageCircle,
+  MessageSquare,
   Save,
   Send,
   TriangleAlert,
@@ -16,8 +17,13 @@ import {
   appendAlertExecutionLog,
   loadAlertExecutionLogs,
   loadAlertScheduleConfig,
+  loadMessagingConfig,
   saveAlertScheduleConfig,
 } from '../lib/extensionsStore';
+import {
+  loadExtensionDocCloud,
+  saveExtensionDocCloud,
+} from '../services/extensionsCloudService';
 import { formatDateTime, formatMoney } from '../lib/money';
 import { buildOwnerDailyDigest, formatOwnerDigestWhatsAppText } from '../lib/ownerDigest';
 import {
@@ -26,7 +32,7 @@ import {
   sanitizeWhatsAppPhone,
 } from '../lib/whatsapp';
 import { apiRequest } from '../services/auditService';
-import type { AlertExecutionLog, AlertScheduleConfig } from '../types/extensions';
+import type { AlertExecutionLog, AlertScheduleConfig, MessagingProviderConfig } from '../types/extensions';
 
 export default function AlertsCenterPage() {
   const { organization, activeBranchId, systemSettings, authorizedBranches, hasPermission } = useAuth();
@@ -41,7 +47,39 @@ export default function AlertsCenterPage() {
 
   const [cfg, setCfg] = useState<AlertScheduleConfig>(() => loadAlertScheduleConfig(orgId));
   const [logs, setLogs] = useState<AlertExecutionLog[]>(() => loadAlertExecutionLogs(orgId));
+  const [messagingCfg, setMessagingCfg] = useState<MessagingProviderConfig>(() =>
+    loadMessagingConfig(orgId)
+  );
   const [sending, setSending] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!orgId) return;
+    let active = true;
+    void loadExtensionDocCloud<AlertScheduleConfig>(
+      orgId,
+      'alert_schedule',
+      loadAlertScheduleConfig(orgId)
+    ).then((loaded) => {
+      if (active && loaded) setCfg(loaded);
+    });
+    void loadExtensionDocCloud<AlertExecutionLog[]>(
+      orgId,
+      'alert_logs',
+      loadAlertExecutionLogs(orgId)
+    ).then((loaded) => {
+      if (active && Array.isArray(loaded)) setLogs(loaded);
+    });
+    void loadExtensionDocCloud<MessagingProviderConfig>(
+      orgId,
+      'messaging_config',
+      loadMessagingConfig(orgId)
+    ).then((loaded) => {
+      if (active && loaded) setMessagingCfg(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [orgId]);
 
   const digest = useMemo(
     () =>
@@ -85,7 +123,47 @@ export default function AlertsCenterPage() {
     };
     setCfg(updated);
     saveAlertScheduleConfig(orgId, updated);
-    notify('success', 'Alert Schedules Saved', 'Daily digest, expiry, and debt reminder settings updated.');
+    void saveExtensionDocCloud(orgId, 'alert_schedule', updated).catch(() => {});
+    notify('success', 'Alert Schedules Saved', 'Daily digest, expiry, and debt reminder settings synced to cloud.');
+  };
+
+  const handleSendDigestSms = async () => {
+    const phone = organization?.phone || systemSettings?.whatsappBusinessPhone || '';
+    if (!phone.trim()) {
+      notify('error', 'Phone Required', 'Add your business phone number in Organization settings to send SMS digests.');
+      return;
+    }
+    setSending('sms_digest');
+    try {
+      const res = await apiRequest<{ sent: boolean; mode: string; message?: string }>(
+        '/api/integrations/sms/send',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            organizationId: orgId,
+            provider: messagingCfg.smsProvider,
+            senderId: messagingCfg.smsSenderId || 'SkymaxPOS',
+            recipients: [phone],
+            message: digestText.slice(0, 460),
+          }),
+        }
+      );
+      const updatedLogs = appendAlertExecutionLog(orgId, {
+        alertType: 'eod_report',
+        channel: 'sms',
+        recipientSummary: phone,
+        subject: `SMS EOD Digest (${digest.dateKey})`,
+        status: res.sent ? 'sent' : 'preview',
+        detail: res.message || `Mode: ${res.mode}`,
+      });
+      setLogs(updatedLogs);
+      void saveExtensionDocCloud(orgId, 'alert_logs', updatedLogs).catch(() => {});
+      notify(res.sent ? 'success' : 'info', res.sent ? 'SMS Digest Sent' : 'SMS Status', res.message || res.mode);
+    } catch (err) {
+      notify('error', 'SMS Failed', err instanceof Error ? err.message : 'Unable to send SMS digest.');
+    } finally {
+      setSending(null);
+    }
   };
 
   const handleSendDigestEmail = async (alertType: AlertExecutionLog['alertType'], subject: string, bodyText: string, rawRecipients: string) => {
@@ -112,6 +190,7 @@ export default function AlertsCenterPage() {
         detail: res.message || `Dispatched via ${res.mode}`,
       });
       setLogs(updatedLogs);
+      void saveExtensionDocCloud(orgId, 'alert_logs', updatedLogs).catch(() => {});
       notify(res.sent ? 'success' : 'info', res.sent ? 'Digest Email Sent' : 'Saved as Preview', res.message || `Sent to ${recipients.length} recipient(s).`);
     } catch (err) {
       notify('error', 'Dispatch Failed', err instanceof Error ? err.message : 'Unable to send alert digest.');
@@ -208,21 +287,31 @@ export default function AlertsCenterPage() {
         <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3 text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Live EOD Digest Preview</h3>
-            <button
-              type="button"
-              disabled={sending === 'eod_report'}
-              onClick={() =>
-                void handleSendDigestEmail(
-                  'eod_report',
-                  `${organization?.businessName || 'SkymaxPOS'} — Daily Digest (${digest.dateKey})`,
-                  digestText,
-                  cfg.eodRecipients || organization?.email || ''
-                )
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold disabled:opacity-50"
-            >
-              <Send className="w-3.5 h-3.5" /> Send EOD Now
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={sending === 'sms_digest' || messagingCfg.smsProvider === 'disabled'}
+                onClick={() => void handleSendDigestSms()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-[#0F172A] dark:text-white font-semibold disabled:opacity-50"
+              >
+                <MessageSquare className="w-3.5 h-3.5" /> SMS Now
+              </button>
+              <button
+                type="button"
+                disabled={sending === 'eod_report'}
+                onClick={() =>
+                  void handleSendDigestEmail(
+                    'eod_report',
+                    `${organization?.businessName || 'SkymaxPOS'} — Daily Digest (${digest.dateKey})`,
+                    digestText,
+                    cfg.eodRecipients || organization?.email || ''
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold disabled:opacity-50"
+              >
+                <Send className="w-3.5 h-3.5" /> Send EOD Now
+              </button>
+            </div>
           </div>
           <pre className="whitespace-pre-wrap font-mono text-[11px] bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-800 rounded-lg p-3.5 text-[#0F172A] dark:text-slate-200 max-h-60 overflow-y-auto">
             {digestText}

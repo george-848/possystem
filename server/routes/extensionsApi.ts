@@ -1,5 +1,4 @@
 import crypto from 'crypto';
-import net from 'net';
 import { Router, type Response } from 'express';
 import { FieldValue } from 'firebase-admin/firestore';
 import {
@@ -23,56 +22,18 @@ import {
   isEmailProviderConfigured,
   sendEmail,
 } from '../lib/mailer.ts';
+import {
+  dispatchSms,
+  getSmsProviderAvailability,
+} from '../services/smsService.ts';
+import {
+  dispatchEventWebhooksServer,
+  signAndDeliverWebhook,
+} from '../services/webhookDispatcher.ts';
 import type { StorefrontConfig } from '../../src/types/pos.ts';
 import { sanitizeWhatsAppPhone, buildWhatsAppUrl } from '../../src/lib/whatsapp.ts';
 
 export const extensionsRouter = Router();
-
-function isBlockedPrivateIp(ip: string): boolean {
-  if (net.isIPv4(ip)) {
-    const parts = ip.split('.').map(Number);
-    const [a, b] = parts;
-    if (a === 10 || a === 127 || a === 0) return true;
-    if (a === 169 && b === 254) return true;
-    if (a === 172 && b >= 16 && b <= 31) return true;
-    if (a === 192 && b === 168) return true;
-    if (a === 100 && b >= 64 && b <= 127) return true;
-    return false;
-  }
-  if (net.isIPv6(ip)) {
-    const lower = ip.toLowerCase();
-    if (
-      lower === '::1' ||
-      lower === '::' ||
-      lower.startsWith('fc') ||
-      lower.startsWith('fd') ||
-      lower.startsWith('fe80:')
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-function assertSafeOutboundWebhookUrl(rawUrl: string): URL {
-  const parsed = new URL(rawUrl);
-  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
-    throw new Error('Only HTTP/HTTPS webhook destinations are allowed.');
-  }
-  const hostname = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
-  if (
-    hostname === 'localhost' ||
-    hostname === 'metadata.google.internal' ||
-    hostname.endsWith('.local') ||
-    hostname.endsWith('.internal')
-  ) {
-    throw new Error('Private or internal webhook hostnames are blocked.');
-  }
-  if (net.isIP(hostname) && isBlockedPrivateIp(hostname)) {
-    throw new Error('Private or loopback IP webhook targets are blocked.');
-  }
-  return parsed;
-}
 
 extensionsRouter.post(
   '/integrations/whatsapp-notify',
@@ -209,65 +170,116 @@ extensionsRouter.post(
       return;
     }
 
-    let safeUrl: URL;
     try {
-      safeUrl = assertSafeOutboundWebhookUrl(targetUrl);
+      const outcome = await signAndDeliverWebhook({
+        targetUrl,
+        organizationId,
+        event,
+        isTest: true,
+        payload: payload || {
+          sampleSaleNumber: 'TXN-TEST-001',
+          totalMinor: 12500,
+          currency: 'GHS',
+        },
+      });
+      res.json({
+        ...outcome,
+        requestId: req.requestId,
+      });
     } catch (err) {
       res.status(400).json({
         error: err instanceof Error ? err.message : 'Blocked webhook destination.',
         requestId: req.requestId,
       });
+    }
+  }
+);
+
+const WebhookDispatchEventSchema = z.object({
+  organizationId: z.string().min(2).max(128),
+  event: z.string().min(2).max(80),
+  payload: z.record(z.string(), z.unknown()),
+  endpoints: z
+    .array(
+      z.object({
+        endpointId: z.string().min(1).max(128),
+        name: z.string().min(1).max(120),
+        targetUrl: z.string().url().max(500),
+        events: z.array(z.string().min(1).max(80)).max(30),
+        isActive: z.boolean(),
+      })
+    )
+    .max(20)
+    .optional(),
+});
+
+extensionsRouter.post(
+  '/integrations/webhooks/dispatch',
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = WebhookDispatchEventSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid webhook event payload.', requestId: req.requestId });
       return;
     }
-
-    const envelope = {
-      event,
-      organizationId,
-      deliveredAt: new Date().toISOString(),
-      test: true,
-      data: payload || {
-        sampleSaleNumber: 'TXN-TEST-001',
-        totalMinor: 12500,
-        currency: 'GHS',
-      },
-    };
-    const bodyString = JSON.stringify(envelope);
-    const signingSecret =
-      process.env.WEBHOOK_SIGNING_SECRET?.trim() || 'skymaxpos-dev-webhook-key';
-    const signature = crypto
-      .createHmac('sha256', signingSecret)
-      .update(bodyString)
-      .digest('hex');
-
-    try {
-      const response = await fetch(safeUrl.toString(), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-SkymaxPOS-Event': event,
-          'X-SkymaxPOS-Signature': `sha256=${signature}`,
-        },
-        body: bodyString,
-        signal: AbortSignal.timeout(7000),
-      });
-
-      const responseText = await response.text().catch(() => '');
-      res.json({
-        delivered: response.ok,
-        httpStatus: response.status,
-        responsePreview: responseText.slice(0, 240),
-        signaturePreview: `sha256=${signature.slice(0, 12)}...`,
-        requestId: req.requestId,
-      });
-    } catch (err) {
-      res.json({
-        delivered: false,
-        httpStatus: 0,
-        responsePreview:
-          err instanceof Error ? err.message : 'Failed to reach webhook target.',
-        requestId: req.requestId,
-      });
+    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+      res.status(403).json({ error: 'Cross-tenant webhook event denied.', requestId: req.requestId });
+      return;
     }
+    const result = await dispatchEventWebhooksServer({
+      organizationId: parsed.data.organizationId,
+      event: parsed.data.event,
+      payload: parsed.data.payload,
+      explicitEndpoints: parsed.data.endpoints,
+    });
+    res.json({ ...result, requestId: req.requestId });
+  }
+);
+
+extensionsRouter.get(
+  '/integrations/sms/status',
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  (req: AuthenticatedRequest, res: Response) => {
+    const orgId =
+      req.tenantContext?.tenantId ||
+      (typeof req.query.organizationId === 'string' ? req.query.organizationId.trim() : '');
+    if (!orgId) {
+      res.status(400).json({ error: 'organizationId is required.', requestId: req.requestId });
+      return;
+    }
+    res.json({
+      providers: getSmsProviderAvailability(orgId),
+      requestId: req.requestId,
+    });
+  }
+);
+
+const SmsSendSchema = z.object({
+  organizationId: z.string().min(2).max(128),
+  provider: z.enum(['disabled', 'arkesel', 'hubtel', 'twilio', 'termii']),
+  senderId: z.string().min(1).max(20).default('SkymaxPOS'),
+  recipients: z.array(z.string().min(7).max(24)).min(1).max(50),
+  message: z.string().min(1).max(480),
+});
+
+extensionsRouter.post(
+  '/integrations/sms/send',
+  requireFirebaseAuth,
+  requireTenantAccess({ allowStarterFallback: true }),
+  async (req: AuthenticatedRequest, res: Response) => {
+    const parsed = SmsSendSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid SMS dispatch payload.', requestId: req.requestId });
+      return;
+    }
+    if (req.tenantContext && req.tenantContext.tenantId !== parsed.data.organizationId) {
+      res.status(403).json({ error: 'Cross-tenant SMS dispatch denied.', requestId: req.requestId });
+      return;
+    }
+    const result = await dispatchSms(parsed.data);
+    res.json({ ...result, requestId: req.requestId });
   }
 );
 
@@ -299,6 +311,29 @@ extensionsRouter.get('/public/shop/:orgId', async (req: AuthenticatedRequest, re
       return;
     }
 
+    let publicSettings: {
+      deliveryZones: unknown[];
+      allowPromoCodes: boolean;
+      allowGiftCards: boolean;
+      requireOnlinePaymentForDelivery: boolean;
+      orderTracking: Record<string, unknown>;
+    } | null = null;
+    try {
+      const pubSnap = await adminDb.collection('publicStorefrontSettings').doc(orgId).get();
+      if (pubSnap.exists) {
+        const pd = pubSnap.data() as Record<string, unknown>;
+        publicSettings = {
+          deliveryZones: JSON.parse(String(pd.deliveryZonesJson || '[]')) as unknown[],
+          allowPromoCodes: Boolean(pd.allowPromoCodes ?? true),
+          allowGiftCards: Boolean(pd.allowGiftCards ?? true),
+          requireOnlinePaymentForDelivery: Boolean(pd.requireOnlinePaymentForDelivery ?? false),
+          orderTracking: JSON.parse(String(pd.orderTrackingJson || '{}')) as Record<string, unknown>,
+        };
+      }
+    } catch {
+      publicSettings = null;
+    }
+
     res.setHeader('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
     res.json({
       storefront: {
@@ -312,6 +347,7 @@ extensionsRouter.get('/public/shop/:orgId', async (req: AuthenticatedRequest, re
         deliveryEnabled: config.deliveryEnabled,
         defaultBranchId: config.defaultBranchId,
         publishedCatalog: config.publishedCatalog || [],
+        publicSettings,
       },
       requestId: req.requestId,
     });
@@ -424,6 +460,18 @@ extensionsRouter.post('/public/shop/:orgId/orders', async (req: AuthenticatedReq
       updatedAt: FieldValue.serverTimestamp(),
     });
 
+    void dispatchEventWebhooksServer({
+      organizationId: orgId,
+      event: 'order.created',
+      payload: {
+        orderId,
+        orderNumber,
+        fulfillmentType: parsed.data.fulfillmentType,
+        totalMinor,
+        itemCount: orderItems.length,
+      },
+    });
+
     res.status(201).json({
       orderId,
       orderNumber,
@@ -469,14 +517,39 @@ extensionsRouter.post(
     const rawSecret = `sk_live_${crypto.randomBytes(24).toString('base64url')}`;
     const keyHash = crypto.createHash('sha256').update(rawSecret).digest('hex');
     const keyPrefix = `${rawSecret.slice(0, 14)}...${rawSecret.slice(-4)}`;
+    const keyId = `key_${crypto.randomBytes(8).toString('hex')}`;
+    const createdAtIso = new Date().toISOString();
+
+    let persistedServerSide = false;
+    if (adminDb && req.authUser?.uid) {
+      try {
+        await adminDb.collection('apiKeys').doc(keyId).set({
+          keyId,
+          organizationId: parsed.data.organizationId,
+          name: parsed.data.name,
+          keyPrefix,
+          keyHash,
+          scopes: parsed.data.scopes,
+          status: 'active',
+          createdBy: req.authUser.uid,
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+        persistedServerSide = true;
+      } catch {
+        persistedServerSide = false;
+      }
+    }
+
     res.status(201).json({
-      keyId: `key_${crypto.randomBytes(8).toString('hex')}`,
+      keyId,
       name: parsed.data.name,
       scopes: parsed.data.scopes,
       keyPrefix,
       keyHash,
       secretKey: rawSecret,
-      createdAtIso: new Date().toISOString(),
+      persistedServerSide,
+      createdAtIso,
       requestId: req.requestId,
     });
   }
@@ -698,3 +771,136 @@ extensionsRouter.post(
   }
 );
 
+extensionsRouter.all('/cron/run-scheduled-alerts', async (req: AuthenticatedRequest, res: Response) => {
+  const configuredSecret = process.env.CRON_SECRET?.trim() || '';
+  const authHeader = req.headers.authorization || '';
+  const provided = authHeader.startsWith('Bearer ') ? authHeader.slice('Bearer '.length).trim() : '';
+
+  if (!configuredSecret) {
+    res.status(503).json({
+      error: 'CRON_SECRET is not configured on this server.',
+      requestId: req.requestId,
+    });
+    return;
+  }
+
+  const secretOk =
+    provided.length === configuredSecret.length &&
+    crypto.timingSafeEqual(Buffer.from(provided), Buffer.from(configuredSecret));
+  if (!secretOk) {
+    res.status(401).json({ error: 'Unauthorized cron trigger.', requestId: req.requestId });
+    return;
+  }
+
+  if (!adminDb) {
+    res.status(503).json({
+      error: 'Scheduled alert sweep requires Admin Firestore access.',
+      code: 'admin_sdk_iam_required',
+      requestId: req.requestId,
+    });
+    return;
+  }
+
+  try {
+    const schedulesSnap = await adminDb
+      .collection('tenantExtensionDocs')
+      .where('namespace', '==', 'alert_schedule')
+      .limit(100)
+      .get();
+
+    let processed = 0;
+    let emailsSent = 0;
+    let smsSent = 0;
+
+    for (const docSnap of schedulesSnap.docs) {
+      const data = docSnap.data() as Record<string, unknown>;
+      const orgId = String(data.organizationId || '');
+      if (!orgId) continue;
+
+      let cfg: Record<string, unknown> = {};
+      try {
+        cfg = JSON.parse(String(data.payloadJson || '{}')) as Record<string, unknown>;
+      } catch {
+        continue;
+      }
+
+      if (!cfg.eodReportEnabled && !cfg.lowStockDigestEnabled) continue;
+      processed += 1;
+
+      const salesSnap = await adminDb
+        .collection('sales')
+        .where('organizationId', '==', orgId)
+        .limit(200)
+        .get();
+      const completed = salesSnap.docs
+        .map((d) => d.data() as Record<string, unknown>)
+        .filter((s) => s.saleStatus === 'completed');
+      const totalMinor = completed.reduce((sum, s) => sum + (Number(s.totalMinor) || 0), 0);
+      const summaryText = `Scheduled Alert Digest (${new Date().toISOString().slice(0, 10)})\nCompleted sales tracked: ${completed.length}\nTotal value (minor units): ${totalMinor}`;
+
+      const channels = (cfg.channels || {}) as Record<string, boolean>;
+      const recipients = String(cfg.eodRecipients || cfg.lowStockRecipients || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter((s) => s.includes('@'));
+
+      if (channels.email && recipients.length > 0 && isEmailProviderConfigured()) {
+        const content = buildAlertDigestEmail({
+          subject: 'SkymaxPOS Scheduled Daily Digest',
+          bodyText: summaryText,
+        });
+        const mailRes = await sendEmail({
+          to: recipients.join(','),
+          subject: content.subject,
+          text: content.text,
+          html: content.html,
+        });
+        if (mailRes.emailed) emailsSent += 1;
+      }
+
+      if (channels.sms) {
+        try {
+          const msgSnap = await adminDb
+            .collection('tenantExtensionDocs')
+            .doc(`${orgId}_messaging_config`)
+            .get();
+          if (msgSnap.exists) {
+            const msgCfg = JSON.parse(String(msgSnap.data()?.payloadJson || '{}')) as {
+              smsProvider?: 'disabled' | 'arkesel' | 'hubtel' | 'twilio' | 'termii';
+              smsSenderId?: string;
+            };
+            const phoneRecipients = String(cfg.eodRecipients || '')
+              .split(',')
+              .map((s) => s.trim())
+              .filter((s) => !s.includes('@') && s.length >= 9);
+            if (msgCfg.smsProvider && msgCfg.smsProvider !== 'disabled' && phoneRecipients.length > 0) {
+              const smsRes = await dispatchSms({
+                organizationId: orgId,
+                provider: msgCfg.smsProvider,
+                senderId: msgCfg.smsSenderId || 'SkymaxPOS',
+                recipients: phoneRecipients,
+                message: summaryText,
+              });
+              if (smsRes.sent) smsSent += 1;
+            }
+          }
+        } catch {
+          // Non-fatal SMS sweep error
+        }
+      }
+    }
+
+    res.json({
+      ok: true,
+      processed,
+      emailsSent,
+      smsSent,
+      requestId: req.requestId,
+    });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Scheduled alert sweep failed.',
+      requestId: req.requestId,
+    });
+  }
+});

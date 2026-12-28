@@ -24,6 +24,10 @@ import { useToast } from '../contexts/ToastContext';
 import { formatDateTime } from '../lib/money';
 import { printEscPosLines, printLinesViaBrowser } from '../lib/escposPrinter';
 import { loadDiningTables, saveDiningTables } from '../lib/extensionsStore';
+import {
+  saveExtensionDocCloud,
+  subscribeExtensionDocCloud,
+} from '../services/extensionsCloudService';
 import { getStationTypeLabel } from '../lib/restaurantRouting';
 import { updateSystemSettings } from '../services/orgService';
 import {
@@ -117,9 +121,15 @@ export function RestaurantSettingsTab({ canManage }: RestaurantSettingsTabProps)
   const [newTableSeats, setNewTableSeats] = useState('4');
 
   useEffect(() => {
-    setOrgTables(
-      organization?.organizationId ? loadDiningTables(organization.organizationId) : []
-    );
+    const orgId = organization?.organizationId;
+    setOrgTables(orgId ? loadDiningTables(orgId) : []);
+    if (!orgId) return;
+    const unsub = subscribeExtensionDocCloud<DiningTable[]>(orgId, 'dining_tables', (t) => {
+      if (Array.isArray(t)) setOrgTables(t);
+    });
+    return () => {
+      unsub();
+    };
   }, [organization?.organizationId]);
 
   useEffect(() => {
@@ -206,6 +216,7 @@ export function RestaurantSettingsTab({ canManage }: RestaurantSettingsTabProps)
     const next = [...orgTables, created];
     setOrgTables(next);
     saveDiningTables(organization.organizationId, next);
+    void saveExtensionDocCloud(organization.organizationId, 'dining_tables', next).catch(() => {});
     setNewTableNumber('');
     notify('success', 'Table Added', `Table ${created.tableNumber} added to ${created.zone}.`);
   };
@@ -215,6 +226,7 @@ export function RestaurantSettingsTab({ canManage }: RestaurantSettingsTabProps)
     const next = orgTables.filter((t) => t.tableId !== tableId);
     setOrgTables(next);
     saveDiningTables(organization.organizationId, next);
+    void saveExtensionDocCloud(organization.organizationId, 'dining_tables', next).catch(() => {});
     notify('info', 'Table Removed', 'Dining table removed from this branch.');
   };
 

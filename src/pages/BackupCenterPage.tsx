@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   DatabaseBackup,
   Download,
   FileSpreadsheet,
+  RotateCcw,
   ShieldCheck,
   Upload,
 } from 'lucide-react';
@@ -14,6 +15,11 @@ import {
   appendBackupHistory,
   loadBackupHistory,
 } from '../lib/extensionsStore';
+import {
+  loadExtensionDocCloud,
+  restoreTenantBackupToFirestore,
+  saveExtensionDocCloud,
+} from '../services/extensionsCloudService';
 import { formatDateTime } from '../lib/money';
 import type { BackupSnapshotMeta } from '../types/extensions';
 
@@ -35,19 +41,38 @@ function toCsv(rows: Array<Record<string, unknown>>): string {
 }
 
 export default function BackupCenterPage() {
-  const { organization, userProfile } = useAuth();
+  const { organization, userProfile, hasPermission } = useAuth();
   const data = useData();
   const { notify } = useToast();
 
   const orgId = organization?.organizationId || '';
+  const canRestore = hasPermission('settings.manage');
   const [history, setHistory] = useState<BackupSnapshotMeta[]>(() => loadBackupHistory(orgId));
+  const [restoring, setRestoring] = useState(false);
+  const [restoreProgress, setRestoreProgress] = useState('');
   const [restorePreview, setRestorePreview] = useState<{
     filename: string;
     organizationId?: string;
     createdAt?: string;
     counts: Array<{ module: string; count: number }>;
+    rawCollections: Record<string, unknown[]>;
     valid: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    if (!orgId) return;
+    let active = true;
+    void loadExtensionDocCloud<BackupSnapshotMeta[]>(
+      orgId,
+      'backup_history',
+      loadBackupHistory(orgId)
+    ).then((loaded) => {
+      if (active && Array.isArray(loaded)) setHistory(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [orgId]);
 
   const moduleCounts = useMemo(
     () => [
@@ -92,6 +117,7 @@ export default function BackupCenterPage() {
       createdAtIso: new Date().toISOString(),
     });
     setHistory(updated);
+    void saveExtensionDocCloud(orgId, 'backup_history', updated).catch(() => {});
     notify('success', 'Full Backup Exported', `Downloaded ${totalRecords.toLocaleString()} record(s) to ${filename}.`);
   };
 
@@ -138,20 +164,42 @@ export default function BackupCenterPage() {
         organizationId: parsed.organizationId,
         createdAt: parsed.exportedAtIso,
         counts,
+        rawCollections: collections,
         valid,
       });
-      notify(valid ? 'success' : 'error', valid ? 'Backup Validated' : 'Validation Failed', valid ? 'Tenant archive matches your organization.' : 'Archive format or tenant ID does not match.');
+      setRestoreProgress('');
+      notify(valid ? 'success' : 'error', valid ? 'Backup Validated' : 'Validation Failed', valid ? 'Tenant archive matches your organization. Ready to restore.' : 'Archive format or tenant ID does not match.');
     } catch {
       notify('error', 'Invalid File', 'Selected file is not valid JSON.');
     }
     e.target.value = '';
   };
 
+  const handleExecuteRestore = async () => {
+    if (!restorePreview?.valid || !canRestore) return;
+    setRestoring(true);
+    setRestoreProgress('Starting cloud restore...');
+    try {
+      const res = await restoreTenantBackupToFirestore(
+        orgId,
+        restorePreview.rawCollections,
+        (colName, count) => setRestoreProgress(`Restored ${count.toLocaleString()} record(s) (latest: ${colName})`)
+      );
+      setRestoreProgress(`Completed: ${res.restoredCount.toLocaleString()} restored, ${res.skippedCount} skipped.`);
+      notify('success', 'Backup Restored', `Merged ${res.restoredCount.toLocaleString()} record(s) into Cloud Firestore.`);
+    } catch (err) {
+      setRestoreProgress('');
+      notify('error', 'Restore Failed', err instanceof Error ? err.message : 'Unable to restore archive.');
+    } finally {
+      setRestoring(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       <PageHeader
         title="Backup & Export"
-        subtitle="Download backups, export CSV files, and check restore files."
+        subtitle="Download backups, export CSV files, and restore validated tenant archives."
         breadcrumb="Admin / Backup"
         icon={<DatabaseBackup className="w-5 h-5" />}
         actions={
@@ -191,9 +239,9 @@ export default function BackupCenterPage() {
         </div>
 
         <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-5 space-y-3 text-xs">
-          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Validate Backup Archive (Dry-Run Restore)</h3>
+          <h3 className="text-sm font-bold text-[#0F172A] dark:text-white">Validate &amp; Restore Backup Archive</h3>
           <p className="text-slate-500 dark:text-slate-400">
-            Select a previously exported <code className="font-mono">skymaxpos-backup-*.json</code> file to verify schema integrity and confirm it belongs strictly to your tenant.
+            Select a previously exported <code className="font-mono">skymaxpos-backup-*.json</code> file to validate integrity and safely merge records back into your tenant database.
           </p>
           <label className="flex flex-col items-center justify-center gap-2 p-6 border-2 border-dashed border-[#E2E8F0] dark:border-slate-700 rounded-xl cursor-pointer hover:border-[#2563EB] transition-colors">
             <Upload className="w-6 h-6 text-[#2563EB]" />
@@ -201,7 +249,7 @@ export default function BackupCenterPage() {
             <input type="file" accept=".json,application/json" onChange={(e) => void handleInspectBackupFile(e)} className="hidden" />
           </label>
           {restorePreview && (
-            <div className="p-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 space-y-2">
+            <div className="p-3 rounded-lg border border-[#E2E8F0] dark:border-slate-700 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-mono font-bold truncate">{restorePreview.filename}</span>
                 <StatusBadge tone={restorePreview.valid ? 'success' : 'danger'}>
@@ -215,6 +263,20 @@ export default function BackupCenterPage() {
                   </div>
                 ))}
               </div>
+              {restoreProgress && (
+                <p className="text-[11px] font-medium text-[#2563EB]">{restoreProgress}</p>
+              )}
+              {restorePreview.valid && canRestore && (
+                <button
+                  type="button"
+                  disabled={restoring}
+                  onClick={() => void handleExecuteRestore()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-50"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  {restoring ? 'Restoring...' : 'Restore Into Cloud Database'}
+                </button>
+              )}
             </div>
           )}
         </div>

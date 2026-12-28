@@ -49,6 +49,7 @@ import type {
   TenderMethod,
   UserProfile,
 } from '../types/pos';
+import type { ModifierGroup, ProductVariant } from '../types/extensions';
 import {
   canUserAccessLocation,
   getDefaultLocationId,
@@ -73,6 +74,8 @@ export interface PosCartItemInput {
   taxCategory: TaxCategory;
   itemNote?: string;
   prepLocationId?: string;
+  variantId?: string;
+  modifierSelections?: Array<{ groupId: string; optionId: string }>;
 }
 
 export interface PosPaymentSplit {
@@ -452,6 +455,55 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         });
       }
 
+      const needsVariantsDoc = input.items.some((item) => Boolean(item.variantId));
+      const needsModifiersDoc = input.items.some(
+        (item) => Array.isArray(item.modifierSelections) && item.modifierSelections.length > 0
+      );
+      const [variantsExtSnap, modifiersExtSnap] = await Promise.all([
+        needsVariantsDoc
+          ? tx.get(doc(db, 'tenantExtensionDocs', `${input.organizationId}_variants`))
+          : Promise.resolve(null),
+        needsModifiersDoc
+          ? tx.get(doc(db, 'tenantExtensionDocs', `${input.organizationId}_modifiers`))
+          : Promise.resolve(null),
+      ]);
+      const variantById = new Map<string, ProductVariant>();
+      if (variantsExtSnap && variantsExtSnap.exists()) {
+        const raw = variantsExtSnap.data()?.payloadJson;
+        if (typeof raw === 'string') {
+          try {
+            const parsed = JSON.parse(raw) as ProductVariant[];
+            if (Array.isArray(parsed)) {
+              for (const v of parsed) {
+                if (v && v.variantId && v.organizationId === input.organizationId && v.status === 'active') {
+                  variantById.set(v.variantId, v);
+                }
+              }
+            }
+          } catch {
+            // Ignore malformed extension payload
+          }
+        }
+      }
+      const modifierGroupById = new Map<string, ModifierGroup>();
+      if (modifiersExtSnap && modifiersExtSnap.exists()) {
+        const raw = modifiersExtSnap.data()?.payloadJson;
+        if (typeof raw === 'string') {
+          try {
+            const parsed = JSON.parse(raw) as ModifierGroup[];
+            if (Array.isArray(parsed)) {
+              for (const g of parsed) {
+                if (g && g.groupId && g.organizationId === input.organizationId && g.status === 'active') {
+                  modifierGroupById.set(g.groupId, g);
+                }
+              }
+            }
+          } catch {
+            // Ignore malformed extension payload
+          }
+        }
+      }
+
       const priceTier: PriceTier = input.priceTier === 'wholesale' ? 'wholesale' : 'retail';
 
       // Build authoritative line items using DB-stored prices & unit conversion factors
@@ -629,14 +681,50 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         const wholesaleUnitCandidate = Number(unitConfig.wholesalePriceMinor || 0);
         const wholesaleProductCandidate =
           unitConfig.conversionFactor === 1 ? Number(prod.wholesalePriceMinor || 0) : 0;
-        const unitPriceMinor =
+        const baseUnitPriceMinor =
           priceTier === 'wholesale' && (wholesaleUnitCandidate > 0 || wholesaleProductCandidate > 0)
             ? wholesaleUnitCandidate > 0
               ? wholesaleUnitCandidate
               : wholesaleProductCandidate
             : retailUnitPriceMinor;
 
-        const costPriceMinor = Math.round(effectiveUnitCostBaseMinor * unitConfig.conversionFactor);
+        let resolvedVariantPriceMinor: number | null = null;
+        let resolvedVariantCostMinor: number | null = null;
+        if (item.variantId) {
+          const variant = variantById.get(item.variantId);
+          if (variant && variant.productId === prod.productId) {
+            if (variant.sellingPriceMinor > 0) {
+              resolvedVariantPriceMinor = Math.round(variant.sellingPriceMinor);
+            }
+            if (variant.costPriceMinor > 0) {
+              resolvedVariantCostMinor = Math.round(variant.costPriceMinor);
+            }
+          }
+        }
+
+        let modifierDeltaMinor = 0;
+        if (Array.isArray(item.modifierSelections) && item.modifierSelections.length > 0) {
+          for (const sel of item.modifierSelections) {
+            const grp = modifierGroupById.get(sel.groupId);
+            if (!grp) continue;
+            if (grp.linkedProductIds.length > 0 && !grp.linkedProductIds.includes(prod.productId)) {
+              continue;
+            }
+            const opt = grp.options.find((o) => o.optionId === sel.optionId);
+            if (opt && Number.isFinite(opt.priceDeltaMinor)) {
+              modifierDeltaMinor += Math.round(opt.priceDeltaMinor);
+            }
+          }
+        }
+
+        const unitPriceMinor = Math.max(
+          0,
+          (resolvedVariantPriceMinor ?? baseUnitPriceMinor) + modifierDeltaMinor
+        );
+        const costPriceMinor =
+          resolvedVariantCostMinor !== null
+            ? resolvedVariantCostMinor
+            : Math.round(effectiveUnitCostBaseMinor * unitConfig.conversionFactor);
 
         return {
           item,

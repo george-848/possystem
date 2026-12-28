@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
+  Copy,
   Database,
   Eraser,
   Layers,
@@ -14,6 +15,7 @@ import {
   Save,
   Server,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Users,
@@ -35,6 +37,7 @@ import {
   adminFetchDatabaseStats,
   adminInspectTenant,
   adminUpdateTenantDetails,
+  adminVerifyTenantDomain,
 } from '../services/platformAdminService';
 import { migrateAllPlatformLegacyBrands } from '../services/brandMigrationService';
 import type { Tenant } from '../types/pos';
@@ -77,6 +80,7 @@ export default function PlatformMaintenancePanel({
 
   // Edit tenant details form
   const [savingEdit, setSavingEdit] = useState(false);
+  const [verifyingDomain, setVerifyingDomain] = useState(false);
   const [editForm, setEditForm] = useState({
     businessName: '',
     ownerEmail: '',
@@ -265,6 +269,37 @@ export default function PlatformMaintenancePanel({
       );
     } finally {
       setSavingEdit(false);
+    }
+  };
+
+  const handleVerifyDomain = async () => {
+    if (!selectedTenantId) return;
+    setVerifyingDomain(true);
+    try {
+      const res = await adminVerifyTenantDomain(selectedTenantId);
+      notify(
+        'success',
+        'Domain Verified',
+        `${res.hostname} passed DNS TXT verification and is now active.`
+      );
+      await loadInspection(selectedTenantId);
+    } catch (err) {
+      notify(
+        'error',
+        'Verification Failed',
+        err instanceof Error ? err.message : 'Unable to verify DNS TXT record yet.'
+      );
+    } finally {
+      setVerifyingDomain(false);
+    }
+  };
+
+  const handleCopyText = async (value: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      notify('success', 'Copied', `${label} copied to clipboard.`);
+    } catch {
+      notify('error', 'Copy Failed', 'Unable to access clipboard in this browser.');
     }
   };
 
@@ -863,9 +898,23 @@ export default function PlatformMaintenancePanel({
             </div>
 
             <div>
-              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Custom Domain
-              </label>
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                  Custom Domain
+                </label>
+                {inspection?.domainMapping && (
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                      inspection.domainMapping.status === 'verified'
+                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
+                    <ShieldCheck className="w-3 h-3" />
+                    {inspection.domainMapping.status === 'verified' ? 'Verified' : 'Pending DNS'}
+                  </span>
+                )}
+              </div>
               <input
                 type="text"
                 maxLength={160}
@@ -876,6 +925,73 @@ export default function PlatformMaintenancePanel({
                 placeholder="pos.retailer.com"
                 className="w-full px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-[#F8FAFC] dark:bg-[#0B1320] text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               />
+              {inspection?.domainMapping && (
+                <div className="mt-2 p-2.5 rounded-xl border border-[#DCE4F0] dark:border-slate-700/80 bg-[#F8FAFC] dark:bg-[#0B1320] space-y-2 text-[11px]">
+                  <p className="text-slate-600 dark:text-slate-300">
+                    {inspection.domainMapping.status === 'verified'
+                      ? 'DNS ownership verified. Login branding and host pinning are active for this hostname.'
+                      : 'Add this TXT record at the domain registrar, then click Verify DNS.'}
+                  </p>
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-slate-500 dark:text-slate-400 w-10 shrink-0">Host:</span>
+                      <code className="flex-1 truncate font-mono text-[#0F172A] dark:text-slate-100 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-[#E2E8F0] dark:border-slate-700">
+                        {inspection.domainMapping.verificationRecordHost}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleCopyText(
+                            inspection.domainMapping!.verificationRecordHost,
+                            'TXT host'
+                          )
+                        }
+                        className="p-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800"
+                        title="Copy TXT host"
+                      >
+                        <Copy className="w-3 h-3" />
+                      </button>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <span className="text-slate-500 dark:text-slate-400 w-10 shrink-0">Value:</span>
+                      <code className="flex-1 truncate font-mono text-[#0F172A] dark:text-slate-100 bg-white dark:bg-slate-900 px-2 py-0.5 rounded border border-[#E2E8F0] dark:border-slate-700">
+                        {inspection.domainMapping.verificationToken}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void handleCopyText(
+                            inspection.domainMapping!.verificationToken,
+                            'TXT token'
+                          )
+                        }
+                        className="p-1 rounded-md border border-[#E2E8F0] dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-white dark:hover:bg-slate-800"
+                        title="Copy TXT value"
+                      >
+                        <Copy className="w-3 h-3" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-0.5">
+                    <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                      Save changes first if you edited the hostname.
+                    </span>
+                    <button
+                      type="button"
+                      disabled={verifyingDomain || savingEdit}
+                      onClick={() => void handleVerifyDomain()}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white font-semibold disabled:opacity-50"
+                    >
+                      {verifyingDomain ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <ShieldCheck className="w-3 h-3" />
+                      )}
+                      {inspection.domainMapping.status === 'verified' ? 'Re-verify' : 'Verify DNS'}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>

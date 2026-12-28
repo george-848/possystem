@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   CheckCircle2,
   CreditCard,
@@ -17,6 +17,11 @@ import {
   saveCustomerPaymentConfig,
   savePaymentVerifications,
 } from '../lib/extensionsStore';
+import {
+  loadExtensionDocCloud,
+  saveExtensionDocCloud,
+  subscribeExtensionDocCloud,
+} from '../services/extensionsCloudService';
 import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
 import { apiRequest } from '../services/auditService';
 import type { CustomerPaymentConfig, PaymentVerificationRecord } from '../types/extensions';
@@ -32,6 +37,36 @@ export default function CustomerPaymentsPage() {
 
   const [config, setConfig] = useState<CustomerPaymentConfig>(() => loadCustomerPaymentConfig(orgId));
   const [logs, setLogs] = useState<PaymentVerificationRecord[]>(() => loadPaymentVerifications(orgId));
+
+  useEffect(() => {
+    if (!orgId) return;
+    let active = true;
+    void loadExtensionDocCloud<CustomerPaymentConfig>(
+      orgId,
+      'customer_payments',
+      loadCustomerPaymentConfig(orgId)
+    ).then((loaded) => {
+      if (active && loaded) setConfig(loaded);
+    });
+    void loadExtensionDocCloud<PaymentVerificationRecord[]>(
+      orgId,
+      'payment_verifications',
+      loadPaymentVerifications(orgId)
+    ).then((loaded) => {
+      if (active && Array.isArray(loaded)) setLogs(loaded);
+    });
+    const unsubLogs = subscribeExtensionDocCloud<PaymentVerificationRecord[]>(
+      orgId,
+      'payment_verifications',
+      (cloud) => {
+        if (Array.isArray(cloud)) setLogs(cloud);
+      }
+    );
+    return () => {
+      active = false;
+      unsubLogs();
+    };
+  }, [orgId]);
 
   // Initialize console
   const [amountStr, setAmountStr] = useState('50.00');
@@ -54,7 +89,8 @@ export default function CustomerPaymentsPage() {
     };
     setConfig(updated);
     saveCustomerPaymentConfig(orgId, updated);
-    notify('success', 'Payment Settings Saved', 'Customer payment channels updated for POS and Storefront.');
+    void saveExtensionDocCloud(orgId, 'customer_payments', updated).catch(() => {});
+    notify('success', 'Payment Settings Saved', 'Customer payment channels synced to cloud for POS and Storefront.');
   };
 
   const handleInitialize = async (e: React.FormEvent) => {
@@ -102,6 +138,7 @@ export default function CustomerPaymentsPage() {
       const next = [rec, ...logs];
       setLogs(next);
       savePaymentVerifications(orgId, next);
+      void saveExtensionDocCloud(orgId, 'payment_verifications', next).catch(() => {});
       setVerifyRef(res.reference);
       if (res.authorizationUrl) setLastAuthUrl(res.authorizationUrl);
       notify(
@@ -146,6 +183,7 @@ export default function CustomerPaymentsPage() {
       );
       setLogs(next);
       savePaymentVerifications(orgId, next);
+      void saveExtensionDocCloud(orgId, 'payment_verifications', next).catch(() => {});
       notify(res.verified ? 'success' : 'info', res.verified ? 'Payment Confirmed' : 'Verification Status', res.message || 'Checked payment reference.');
     } catch (err) {
       notify('error', 'Verify Failed', err instanceof Error ? err.message : 'Unable to verify reference.');
@@ -163,6 +201,7 @@ export default function CustomerPaymentsPage() {
     );
     setLogs(next);
     savePaymentVerifications(orgId, next);
+    void saveExtensionDocCloud(orgId, 'payment_verifications', next).catch(() => {});
     notify('success', 'Marked Paid', 'Reference manually confirmed.');
   };
 

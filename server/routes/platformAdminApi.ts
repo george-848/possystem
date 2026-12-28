@@ -1,6 +1,15 @@
 import { Router, type Response } from 'express';
 import { FieldValue } from 'firebase-admin/firestore';
 import {
+  type DomainMapping,
+  type DomainMappingSummary,
+  getVerificationRecordHost,
+  isReservedPlatformHost,
+  isValidCustomDomain,
+  normalizeCustomDomain,
+  sanitizeHexColor,
+} from '../../src/lib/customDomains.ts';
+import {
   getPlanById,
   resolveSubscriptionLifecycle,
 } from '../../src/lib/entitlements.ts';
@@ -25,6 +34,11 @@ import {
   requireFirebaseAuth,
   requirePlatformAdmin,
 } from '../middleware/auth.ts';
+import {
+  generateDomainVerificationToken,
+  invalidateDomainCache,
+  verifyDomainDnsTxt,
+} from '../services/domainService.ts';
 import {
   ensureDefaultPlansSeeded,
   makeServerId,
@@ -1080,9 +1094,29 @@ platformAdminRouter.get(
       const users = usersSnap.data().count;
       if (users > 0) breakdown.users = users;
 
+      const tenantData = tenantSnap.exists ? (tenantSnap.data() as Tenant) : null;
+      let domainMapping: DomainMappingSummary | null = null;
+      const currentDomain = normalizeCustomDomain(tenantData?.customDomain || '');
+      if (currentDomain && isValidCustomDomain(currentDomain)) {
+        const domainSnap = await adminDb.collection('domains').doc(currentDomain).get();
+        if (domainSnap.exists) {
+          const d = domainSnap.data() as DomainMapping;
+          if (d.tenantId === tenantId) {
+            domainMapping = {
+              hostname: d.hostname,
+              status: d.status,
+              verificationRecordHost: getVerificationRecordHost(d.hostname),
+              verificationToken: d.verificationToken,
+              verifiedAt: d.verifiedAt,
+            };
+          }
+        }
+      }
+
       res.json({
-        tenant: tenantSnap.exists ? (tenantSnap.data() as Tenant) : null,
+        tenant: tenantData,
         organization: orgSnap.exists ? (orgSnap.data() as Organization) : null,
+        domainMapping,
         counts: {
           operational,
           catalog,
@@ -1132,92 +1166,185 @@ const handleTenantEdit = async (req: AuthenticatedRequest, res: Response) => {
   const tenantId = tenantIdParsed.data;
   const input = parsed.data;
 
+  // Normalize & validate customDomain before entering transaction
+  let normalizedDomain: string | undefined;
+  if (input.customDomain !== undefined) {
+    const raw = input.customDomain.trim();
+    if (raw === '') {
+      normalizedDomain = '';
+    } else {
+      const candidate = normalizeCustomDomain(raw);
+      if (isReservedPlatformHost(candidate)) {
+        res.status(400).json({
+          error: 'This hostname is reserved and cannot be assigned as a custom domain.',
+          requestId: req.requestId,
+        });
+        return;
+      }
+      if (!isValidCustomDomain(candidate)) {
+        res.status(400).json({
+          error: 'Enter a valid domain name such as pos.retailer.com (no paths or ports).',
+          requestId: req.requestId,
+        });
+        return;
+      }
+      normalizedDomain = candidate;
+    }
+  }
+
+  let previousDomainToInvalidate = '';
+  let nextDomainToInvalidate = '';
+  let domainConflict = false;
+  let notFound = false;
+
   try {
     const tenantRef = adminDb.collection('tenants').doc(tenantId);
     const orgRef = adminDb.collection('organizations').doc(tenantId);
-    const [tenantSnap, orgSnap] = await Promise.all([tenantRef.get(), orgRef.get()]);
 
-    if (!tenantSnap.exists && !orgSnap.exists) {
+    await adminDb.runTransaction(async (tx) => {
+      const [tenantSnap, orgSnap] = await Promise.all([tx.get(tenantRef), tx.get(orgRef)]);
+      if (!tenantSnap.exists && !orgSnap.exists) {
+        notFound = true;
+        return;
+      }
+
+      const currentTenant = tenantSnap.exists ? (tenantSnap.data() as Tenant) : null;
+      const oldDomain = normalizeCustomDomain(currentTenant?.customDomain || '');
+      previousDomainToInvalidate = oldDomain;
+
+      if (normalizedDomain !== undefined && tenantSnap.exists) {
+        nextDomainToInvalidate = normalizedDomain;
+        if (normalizedDomain !== oldDomain) {
+          const newDomainRef = normalizedDomain
+            ? adminDb!.collection('domains').doc(normalizedDomain)
+            : null;
+          const oldDomainRef = oldDomain
+            ? adminDb!.collection('domains').doc(oldDomain)
+            : null;
+          const [newDomainSnap, oldDomainSnap] = await Promise.all([
+            newDomainRef ? tx.get(newDomainRef) : Promise.resolve(null),
+            oldDomainRef ? tx.get(oldDomainRef) : Promise.resolve(null),
+          ]);
+
+          if (newDomainSnap && newDomainSnap.exists) {
+            const existingMapping = newDomainSnap.data() as DomainMapping;
+            if (existingMapping.tenantId && existingMapping.tenantId !== tenantId) {
+              domainConflict = true;
+              return;
+            }
+          }
+
+          if (newDomainRef) {
+            tx.set(newDomainRef, {
+              hostname: normalizedDomain,
+              tenantId,
+              organizationId: tenantId,
+              status: 'pending',
+              verificationToken: generateDomainVerificationToken(),
+              createdAt: FieldValue.serverTimestamp(),
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+          }
+
+          if (oldDomainRef && oldDomainSnap && oldDomainSnap.exists) {
+            const oldMapping = oldDomainSnap.data() as DomainMapping;
+            if (oldMapping.tenantId === tenantId) {
+              tx.delete(oldDomainRef);
+            }
+          }
+        }
+      }
+
+      if (tenantSnap.exists && currentTenant) {
+        const tenantUpdate: Record<string, unknown> = {
+          updatedAt: FieldValue.serverTimestamp(),
+        };
+        if (input.businessName !== undefined) tenantUpdate.businessName = input.businessName;
+        if (input.ownerEmail !== undefined) tenantUpdate.ownerEmail = input.ownerEmail.toLowerCase();
+        if (input.contactPhone !== undefined) {
+          tenantUpdate.contactPhone = input.contactPhone || FieldValue.delete();
+        }
+        if (input.country !== undefined) tenantUpdate.country = input.country;
+        if (input.currency !== undefined) tenantUpdate.currency = input.currency.toUpperCase();
+        if (input.currencySymbol !== undefined) tenantUpdate.currencySymbol = input.currencySymbol;
+        if (input.status !== undefined) {
+          tenantUpdate.status = input.status;
+          tenantUpdate.suspensionReason =
+            input.status === 'suspended'
+              ? input.suspensionReason || 'Suspended by Platform Administrator.'
+              : FieldValue.delete();
+        } else if (input.suspensionReason !== undefined) {
+          tenantUpdate.suspensionReason = input.suspensionReason || FieldValue.delete();
+        }
+        if (input.deploymentMode !== undefined) tenantUpdate.deploymentMode = input.deploymentMode;
+        if (normalizedDomain !== undefined) {
+          tenantUpdate.customDomain = normalizedDomain ? normalizedDomain : FieldValue.delete();
+        }
+        if (input.branding !== undefined) {
+          const currentBranding = currentTenant.branding || {};
+          const safePrimaryColor =
+            input.branding.primaryColor !== undefined
+              ? sanitizeHexColor(input.branding.primaryColor)
+              : undefined;
+          tenantUpdate.branding = {
+            ...currentBranding,
+            ...(safePrimaryColor ? { primaryColor: safePrimaryColor } : {}),
+            ...(input.branding.logoUrl !== undefined ? { logoUrl: input.branding.logoUrl } : {}),
+            ...(input.branding.receiptTagline !== undefined
+              ? { receiptTagline: input.branding.receiptTagline }
+              : {}),
+          };
+        }
+        tx.update(tenantRef, tenantUpdate);
+      }
+
+      if (orgSnap.exists) {
+        const orgUpdate: Record<string, unknown> = {
+          updatedAt: FieldValue.serverTimestamp(),
+        };
+        if (input.businessName !== undefined) orgUpdate.businessName = input.businessName;
+        if (input.ownerEmail !== undefined) orgUpdate.email = input.ownerEmail.toLowerCase();
+        if (input.contactPhone !== undefined) {
+          orgUpdate.phone = input.contactPhone || FieldValue.delete();
+        }
+        if (input.registrationNumber !== undefined) {
+          orgUpdate.registrationNumber = input.registrationNumber || FieldValue.delete();
+        }
+        if (input.address !== undefined) {
+          orgUpdate.address = input.address || FieldValue.delete();
+        }
+        if (input.country !== undefined) orgUpdate.country = input.country;
+        if (input.currency !== undefined) orgUpdate.currency = input.currency.toUpperCase();
+        if (input.currencySymbol !== undefined) orgUpdate.currencySymbol = input.currencySymbol;
+        if (input.timezone !== undefined) orgUpdate.timezone = input.timezone;
+        if (input.defaultTaxRateBps !== undefined) {
+          orgUpdate.defaultTaxRateBps = input.defaultTaxRateBps;
+        }
+        if (input.taxLabel !== undefined) {
+          orgUpdate.taxLabel = input.taxLabel || FieldValue.delete();
+        }
+        if (input.allowNegativeInventory !== undefined) {
+          orgUpdate.allowNegativeInventory = input.allowNegativeInventory;
+        }
+        if (input.status !== undefined) orgUpdate.status = input.status;
+        tx.update(orgRef, orgUpdate);
+      }
+    });
+
+    if (notFound) {
       res.status(404).json({ error: 'Tenant not found.', requestId: req.requestId });
       return;
     }
-
-    const batch = adminDb.batch();
-
-    if (tenantSnap.exists) {
-      const tenantUpdate: Record<string, unknown> = {
-        updatedAt: FieldValue.serverTimestamp(),
-      };
-      if (input.businessName !== undefined) tenantUpdate.businessName = input.businessName;
-      if (input.ownerEmail !== undefined) tenantUpdate.ownerEmail = input.ownerEmail.toLowerCase();
-      if (input.contactPhone !== undefined) {
-        tenantUpdate.contactPhone = input.contactPhone || FieldValue.delete();
-      }
-      if (input.country !== undefined) tenantUpdate.country = input.country;
-      if (input.currency !== undefined) tenantUpdate.currency = input.currency.toUpperCase();
-      if (input.currencySymbol !== undefined) tenantUpdate.currencySymbol = input.currencySymbol;
-      if (input.status !== undefined) {
-        tenantUpdate.status = input.status;
-        tenantUpdate.suspensionReason =
-          input.status === 'suspended'
-            ? input.suspensionReason || 'Suspended by Platform Administrator.'
-            : FieldValue.delete();
-      } else if (input.suspensionReason !== undefined) {
-        tenantUpdate.suspensionReason = input.suspensionReason || FieldValue.delete();
-      }
-      if (input.deploymentMode !== undefined) tenantUpdate.deploymentMode = input.deploymentMode;
-      if (input.customDomain !== undefined) {
-        tenantUpdate.customDomain = input.customDomain || FieldValue.delete();
-      }
-      if (input.branding !== undefined) {
-        const currentBranding = (tenantSnap.data() as Tenant).branding || {};
-        tenantUpdate.branding = {
-          ...currentBranding,
-          ...(input.branding.primaryColor !== undefined
-            ? { primaryColor: input.branding.primaryColor }
-            : {}),
-          ...(input.branding.logoUrl !== undefined ? { logoUrl: input.branding.logoUrl } : {}),
-          ...(input.branding.receiptTagline !== undefined
-            ? { receiptTagline: input.branding.receiptTagline }
-            : {}),
-        };
-      }
-      batch.update(tenantRef, tenantUpdate);
+    if (domainConflict) {
+      res.status(409).json({
+        error: 'This custom domain is already claimed by another tenant.',
+        requestId: req.requestId,
+      });
+      return;
     }
 
-    if (orgSnap.exists) {
-      const orgUpdate: Record<string, unknown> = {
-        updatedAt: FieldValue.serverTimestamp(),
-      };
-      if (input.businessName !== undefined) orgUpdate.businessName = input.businessName;
-      if (input.ownerEmail !== undefined) orgUpdate.email = input.ownerEmail.toLowerCase();
-      if (input.contactPhone !== undefined) {
-        orgUpdate.phone = input.contactPhone || FieldValue.delete();
-      }
-      if (input.registrationNumber !== undefined) {
-        orgUpdate.registrationNumber = input.registrationNumber || FieldValue.delete();
-      }
-      if (input.address !== undefined) {
-        orgUpdate.address = input.address || FieldValue.delete();
-      }
-      if (input.country !== undefined) orgUpdate.country = input.country;
-      if (input.currency !== undefined) orgUpdate.currency = input.currency.toUpperCase();
-      if (input.currencySymbol !== undefined) orgUpdate.currencySymbol = input.currencySymbol;
-      if (input.timezone !== undefined) orgUpdate.timezone = input.timezone;
-      if (input.defaultTaxRateBps !== undefined) {
-        orgUpdate.defaultTaxRateBps = input.defaultTaxRateBps;
-      }
-      if (input.taxLabel !== undefined) {
-        orgUpdate.taxLabel = input.taxLabel || FieldValue.delete();
-      }
-      if (input.allowNegativeInventory !== undefined) {
-        orgUpdate.allowNegativeInventory = input.allowNegativeInventory;
-      }
-      if (input.status !== undefined) orgUpdate.status = input.status;
-      batch.update(orgRef, orgUpdate);
-    }
-
-    await batch.commit();
+    invalidateDomainCache(previousDomainToInvalidate);
+    invalidateDomainCache(nextDomainToInvalidate);
 
     await writePlatformAuditLog({
       actorUid: req.platformAdmin.uid,
@@ -1241,6 +1368,107 @@ const handleTenantEdit = async (req: AuthenticatedRequest, res: Response) => {
 
 platformAdminRouter.patch('/platform/tenants/:tenantId', handleTenantEdit);
 platformAdminRouter.post('/platform/tenants/:tenantId/edit', handleTenantEdit);
+
+platformAdminRouter.post(
+  '/platform/tenants/:tenantId/domain/verify',
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!adminDb || !req.platformAdmin) {
+      res.status(503).json({
+        error: 'Database unavailable.',
+        code: 'admin_sdk_iam_required',
+        requestId: req.requestId,
+      });
+      return;
+    }
+
+    const tenantIdParsed = PlanIdSchema.safeParse(String(req.params.tenantId || ''));
+    if (!tenantIdParsed.success) {
+      res.status(400).json({ error: 'Invalid tenant ID.', requestId: req.requestId });
+      return;
+    }
+    const tenantId = tenantIdParsed.data;
+
+    try {
+      const tenantSnap = await adminDb.collection('tenants').doc(tenantId).get();
+      if (!tenantSnap.exists) {
+        res.status(404).json({ error: 'Tenant not found.', requestId: req.requestId });
+        return;
+      }
+
+      const tenant = tenantSnap.data() as Tenant;
+      const hostname = normalizeCustomDomain(tenant.customDomain || '');
+      if (!hostname || !isValidCustomDomain(hostname)) {
+        res.status(400).json({
+          error: 'No valid custom domain is configured for this tenant.',
+          requestId: req.requestId,
+        });
+        return;
+      }
+
+      const domainRef = adminDb.collection('domains').doc(hostname);
+      const domainSnap = await domainRef.get();
+      if (!domainSnap.exists) {
+        res.status(404).json({
+          error: 'Domain registry entry not found. Save the tenant custom domain first.',
+          requestId: req.requestId,
+        });
+        return;
+      }
+
+      const mapping = domainSnap.data() as DomainMapping;
+      if (mapping.tenantId !== tenantId) {
+        res.status(409).json({
+          error: 'This domain belongs to a different tenant.',
+          requestId: req.requestId,
+        });
+        return;
+      }
+
+      const result = await verifyDomainDnsTxt(hostname, mapping.verificationToken);
+      if (!result.verified) {
+        res.status(422).json({
+          verified: false,
+          hostname,
+          recordHost: result.recordHost,
+          error: result.error || 'DNS TXT verification failed.',
+          requestId: req.requestId,
+        });
+        return;
+      }
+
+      await domainRef.update({
+        status: 'verified',
+        verifiedAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      invalidateDomainCache(hostname);
+
+      await writePlatformAuditLog({
+        actorUid: req.platformAdmin.uid,
+        actorEmail: req.platformAdmin.email,
+        targetTenantId: tenantId,
+        action: 'platform.domain_verified',
+        resourceType: 'domain',
+        resourceId: hostname,
+        details: `Verified custom domain DNS ownership for ${hostname}.`,
+      });
+
+      res.json({
+        verified: true,
+        hostname,
+        status: 'verified',
+        recordHost: result.recordHost,
+        requestId: req.requestId,
+      });
+    } catch (err) {
+      res.status(isAdminFirestorePermissionError(err) ? 503 : 500).json({
+        error: 'Unable to verify custom domain.',
+        code: isAdminFirestorePermissionError(err) ? 'admin_sdk_iam_required' : 'domain_verify_error',
+        requestId: req.requestId,
+      });
+    }
+  }
+);
 
 platformAdminRouter.post(
   '/platform/tenants/:tenantId/clean-data',
@@ -1406,7 +1634,19 @@ const handleDeleteTenant = async (req: AuthenticatedRequest, res: Response) => {
       }
     }
 
-    // 3. Delete root docs: usageTracking, organizations, tenants
+    // 3. Delete any custom domain registry mappings belonging to this tenant
+    const domainSnaps = await adminDb
+      .collection('domains')
+      .where('tenantId', '==', tenantId)
+      .get();
+    for (const d of domainSnaps.docs) {
+      await d.ref.delete();
+      invalidateDomainCache(d.id);
+      deletedDocs += 1;
+      collectionsAffected += 1;
+    }
+
+    // 4. Delete root docs: usageTracking, organizations, tenants
     const rootRefs = [
       adminDb.collection('usageTracking').doc(tenantId),
       adminDb.collection('organizations').doc(tenantId),

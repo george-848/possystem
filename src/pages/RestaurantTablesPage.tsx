@@ -22,6 +22,10 @@ import {
   saveDiningTables,
   saveStaffTips,
 } from '../lib/extensionsStore';
+import {
+  saveExtensionDocCloud,
+  subscribeExtensionDocCloud,
+} from '../services/extensionsCloudService';
 import { formatDateTime, formatMoney, toMinorUnits } from '../lib/money';
 import {
   isRestaurantKdsActive,
@@ -54,6 +58,17 @@ export default function RestaurantTablesPage() {
     setAllTables(loadDiningTables(orgId));
     setAllTips(loadStaffTips(orgId));
     setSelectedTableId(null);
+    if (!orgId) return;
+    const unsubTables = subscribeExtensionDocCloud<DiningTable[]>(orgId, 'dining_tables', (t) => {
+      if (Array.isArray(t)) setAllTables(t);
+    });
+    const unsubTips = subscribeExtensionDocCloud<StaffTipRecord[]>(orgId, 'staff_tips', (t) => {
+      if (Array.isArray(t)) setAllTips(t);
+    });
+    return () => {
+      unsubTables();
+      unsubTips();
+    };
   }, [orgId, branchId]);
 
   const tables = useMemo(
@@ -84,11 +99,13 @@ export default function RestaurantTablesPage() {
   const persistAllTables = (next: DiningTable[]) => {
     setAllTables(next);
     saveDiningTables(orgId, next);
+    void saveExtensionDocCloud(orgId, 'dining_tables', next).catch(() => {});
   };
 
   const persistAllTips = (next: StaffTipRecord[]) => {
     setAllTips(next);
     saveStaffTips(orgId, next);
+    void saveExtensionDocCloud(orgId, 'staff_tips', next).catch(() => {});
   };
 
   const handleAddTable = (e: React.FormEvent) => {
