@@ -298,7 +298,7 @@ export const PosCartPanel = memo(function PosCartPanel({
 
   return (
     <div
-      className={`w-full lg:w-[380px] xl:w-[420px] 2xl:w-[440px] shrink-0 bg-white dark:bg-[#111C2E] border border-[#CBD5E1] dark:border-slate-800 rounded-xl shadow-[0_6px_18px_-8px_rgba(15,31,56,0.18)] overflow-hidden flex flex-col lg:h-[calc(100%-3rem)] lg:self-start lg:min-h-0 ${
+      className={`w-full lg:w-[380px] xl:w-[420px] 2xl:w-[440px] shrink-0 bg-white dark:bg-[#111C2E] border border-[#CBD5E1] dark:border-slate-800 rounded-xl shadow-[0_6px_18px_-8px_rgba(15,31,56,0.18)] overflow-hidden flex flex-col lg:h-full lg:min-h-0 ${
         mobileTab === 'catalog' ? 'hidden lg:flex' : 'flex'
       }`}
     >
