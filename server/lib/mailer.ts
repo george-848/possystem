@@ -22,6 +22,8 @@ interface SmtpConfig {
   user: string;
   pass: string;
   fromAddress: string;
+  fromDisplayName?: string;
+  replyTo?: string;
 }
 
 let cachedTransportKey = '';
@@ -34,6 +36,68 @@ export function escapeHtml(value: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function sanitizeHeaderValue(value: string): string {
+  return value.replace(/["\r\n<>]/g, '').trim();
+}
+
+export function extractBareEmail(raw: string): string {
+  const trimmed = raw.trim();
+  const angleMatch = trimmed.match(/<([^<>\s]+@[^<>\s]+)>/);
+  const candidate = (angleMatch ? angleMatch[1] : trimmed).trim().toLowerCase();
+  return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(candidate) ? candidate : '';
+}
+
+function extractDisplayName(raw: string): string {
+  const trimmed = raw.trim();
+  const angleIdx = trimmed.indexOf('<');
+  if (angleIdx <= 0) return '';
+  return sanitizeHeaderValue(trimmed.slice(0, angleIdx));
+}
+
+function isGmailSmtpHost(host: string): boolean {
+  const normalized = host.trim().toLowerCase();
+  return normalized === 'smtp.gmail.com' || normalized === 'smtp.googlemail.com';
+}
+
+export function resolveConfiguredFromAddress(params: {
+  smtpHost: string;
+  smtpUser: string;
+  emailFrom?: string;
+}): { address: string; displayName: string } {
+  const userBare = extractBareEmail(params.smtpUser) || params.smtpUser.trim();
+  const rawFrom = params.emailFrom?.trim() || '';
+  const fromBare = rawFrom ? extractBareEmail(rawFrom) : '';
+  const fromDisplayName = rawFrom ? extractDisplayName(rawFrom) : '';
+
+  if (!fromBare) {
+    return { address: userBare, displayName: fromDisplayName };
+  }
+
+  // Gmail SMTP rewrites or fails DMARC when sending from a different unverified domain.
+  if (isGmailSmtpHost(params.smtpHost) && fromBare !== userBare.toLowerCase()) {
+    return { address: userBare, displayName: fromDisplayName };
+  }
+
+  return { address: fromBare, displayName: fromDisplayName };
+}
+
+function getSafeEmailLogoUrl(): string {
+  const raw = process.env.EMAIL_LOGO_URL?.trim() || '';
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:') return '';
+    // Never embed third-party free image hosts in security emails (major spam trigger).
+    const host = parsed.hostname.toLowerCase();
+    if (host.endsWith('imgur.com') || host.endsWith('postimg.cc') || host.endsWith('ibb.co')) {
+      return '';
+    }
+    return parsed.toString();
+  } catch {
+    return '';
+  }
 }
 
 function getSmtpConfig(): SmtpConfig | null {
@@ -53,7 +117,12 @@ function getSmtpConfig(): SmtpConfig | null {
 
   // Gmail displays 16-character App Passwords in groups of 4 separated by spaces.
   const pass = rawPass.replace(/\s+/g, '');
-  const fromAddress = process.env.EMAIL_FROM?.trim() || user;
+  const resolvedFrom = resolveConfiguredFromAddress({
+    smtpHost: host,
+    smtpUser: user,
+    emailFrom: process.env.EMAIL_FROM,
+  });
+  const replyToBare = extractBareEmail(process.env.EMAIL_REPLY_TO || '');
 
   return {
     host,
@@ -61,7 +130,9 @@ function getSmtpConfig(): SmtpConfig | null {
     secure,
     user,
     pass,
-    fromAddress,
+    fromAddress: resolvedFrom.address,
+    fromDisplayName: resolvedFrom.displayName || undefined,
+    replyTo: replyToBare || extractBareEmail(resolvedFrom.address) || undefined,
   };
 }
 
@@ -78,12 +149,13 @@ export function isEmailProviderConfigured(): boolean {
 }
 
 function getOrCreateSmtpTransporter(cfg: SmtpConfig): Transporter {
+  const isServerless = Boolean(process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME);
   const passFingerprint = crypto
     .createHash('sha256')
     .update(cfg.pass)
     .digest('hex')
     .slice(0, 12);
-  const key = `${cfg.host}:${cfg.port}:${cfg.secure}:${cfg.user}:${passFingerprint}`;
+  const key = `${cfg.host}:${cfg.port}:${cfg.secure}:${cfg.user}:${passFingerprint}:${isServerless ? 'sl' : 'pool'}`;
   if (cachedTransporter && cachedTransportKey === key) {
     return cachedTransporter;
   }
@@ -94,9 +166,9 @@ function getOrCreateSmtpTransporter(cfg: SmtpConfig): Transporter {
     host: cfg.host,
     port: cfg.port,
     secure: cfg.secure,
-    pool: true,
-    maxConnections: 3,
-    maxMessages: 50,
+    requireTLS: !cfg.secure && cfg.port === 587,
+    pool: !isServerless,
+    ...(isServerless ? {} : { maxConnections: 3, maxMessages: 50 }),
     auth: {
       user: cfg.user,
       pass: cfg.pass,
@@ -114,26 +186,29 @@ export async function sendEmail(input: EmailSendInput): Promise<EmailSendResult>
   if (smtp) {
     try {
       const transporter = getOrCreateSmtpTransporter(smtp);
-      const displayName = (input.fromName || 'SkymaxPOS').replace(/["\r\n<>]/g, '').trim();
-      const fromHeader = displayName ? `"${displayName}" <${smtp.user}>` : smtp.user;
+      const displayName = sanitizeHeaderValue(
+        smtp.fromDisplayName || input.fromName || 'SkymaxPOS'
+      );
+      const fromHeader = displayName
+        ? `"${displayName}" <${smtp.fromAddress}>`
+        : smtp.fromAddress;
       const entityRefId = crypto.randomUUID();
 
-      // Let Gmail/SMTP generate authentic Date & Message-ID headers and omit
-      // X-Priority / Importance / Priority: urgent headers that trigger spam filters.
+      // Let the SMTP relay generate authentic Date & Message-ID headers and omit
+      // automated/bulk/urgency headers (Auto-Submitted, X-Auto-Response-Suppress,
+      // X-Priority) that push first-time messages into Spam folders.
       await transporter.sendMail({
         from: fromHeader,
-        replyTo: smtp.user,
+        replyTo: smtp.replyTo || smtp.fromAddress,
         to: input.to,
         envelope: {
-          from: smtp.user,
+          from: smtp.fromAddress,
           to: input.to,
         },
         subject: input.subject,
         text: input.text,
         html: input.html,
         headers: {
-          'Auto-Submitted': 'auto-generated',
-          'X-Auto-Response-Suppress': 'OOF, AutoReply',
           'X-Entity-Ref-ID': entityRefId,
         },
       });
@@ -155,7 +230,11 @@ export async function sendEmail(input: EmailSendInput): Promise<EmailSendResult>
   try {
     const emailFrom =
       process.env.EMAIL_FROM?.trim() ||
-      `${input.fromName || 'SkymaxPOS'} <onboarding@resend.dev>`;
+      `${sanitizeHeaderValue(input.fromName || 'SkymaxPOS')} <onboarding@resend.dev>`;
+    const fromBare = extractBareEmail(emailFrom);
+    const replyToBare =
+      extractBareEmail(process.env.EMAIL_REPLY_TO || '') ||
+      (fromBare && !fromBare.endsWith('@resend.dev') ? fromBare : '');
 
     const resendRes = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -165,13 +244,12 @@ export async function sendEmail(input: EmailSendInput): Promise<EmailSendResult>
       },
       body: JSON.stringify({
         from: emailFrom,
+        ...(replyToBare ? { reply_to: replyToBare } : {}),
         to: [input.to],
         subject: input.subject,
         html: input.html,
         text: input.text,
         headers: {
-          'Auto-Submitted': 'auto-generated',
-          'X-Auto-Response-Suppress': 'OOF, AutoReply',
           'X-Entity-Ref-ID': crypto.randomUUID(),
         },
       }),
@@ -194,25 +272,30 @@ export async function sendEmail(input: EmailSendInput): Promise<EmailSendResult>
   }
 }
 
-export const SKYMAX_EMAIL_LOGO_URL = 'https://i.imgur.com/qp4tkqX.png';
-
-function buildEmailLogoHeaderHtml(brandLabel: string, labelColor: string): string {
+function buildBrandHeaderHtml(brandLabel: string, color: string): string {
   const safeBrand = escapeHtml(brandLabel);
-  return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0;">
+  const logoUrl = getSafeEmailLogoUrl();
+  if (logoUrl) {
+    return `<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0;">
                 <tr>
                   <td valign="middle" style="padding-right:10px;">
-                    <img src="${SKYMAX_EMAIL_LOGO_URL}" alt="${safeBrand}" height="38" style="display:block;border:0;outline:none;text-decoration:none;height:38px;width:auto;max-width:110px;border-radius:8px;" />
+                    <img src="${escapeHtml(logoUrl)}" alt="${safeBrand}" height="32" style="display:block;border:0;outline:none;text-decoration:none;height:32px;width:auto;max-width:110px;border-radius:6px;" />
                   </td>
                   <td valign="middle">
-                    <p style="margin:0;font-size:13px;font-weight:700;letter-spacing:0.06em;color:${labelColor};text-transform:uppercase;line-height:1.2;">
-                      ${safeBrand}
-                    </p>
+                    <span style="font-size:15px;font-weight:700;color:${color};line-height:1.2;">${safeBrand}</span>
                   </td>
                 </tr>
               </table>`;
+  }
+  return `<p style="margin:0;font-size:15px;font-weight:700;color:${color};letter-spacing:0.01em;line-height:1.2;">${safeBrand}</p>`;
 }
 
-function buildStyledSecurityEmailHtml(params: {
+/**
+ * Minimal, high-text-ratio HTML layout for one-time security codes.
+ * Avoids third-party image hosts, heavy colored banners, and phishing-like
+ * styling fingerprints so first-time emails clear spam filters reliably.
+ */
+function buildMinimalSecurityEmailHtml(params: {
   brandLabel: string;
   title: string;
   recipientEmail: string;
@@ -220,10 +303,7 @@ function buildStyledSecurityEmailHtml(params: {
   code: string;
   expiresInMinutes: number;
   retentionNote: string;
-  headerBg: string;
-  codeBg: string;
-  codeBorder: string;
-  codeColor: string;
+  accentColor: string;
   warningText: string;
 }): string {
   const safeCode = escapeHtml(params.code);
@@ -235,59 +315,33 @@ function buildStyledSecurityEmailHtml(params: {
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
   <title>${escapeHtml(params.title)}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#eef2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eef2f7;padding:24px 12px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
-          <tr>
-            <td style="background-color:${params.headerBg};padding:20px 26px;">
-              ${buildEmailLogoHeaderHtml(params.brandLabel, '#e0f2fe')}
-              <h1 style="margin:10px 0 0;font-size:20px;font-weight:700;color:#ffffff;line-height:1.3;">
-                ${escapeHtml(params.title)}
-              </h1>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:24px 26px 20px;background-color:#ffffff;">
-              <p style="margin:0 0 12px;font-size:14px;color:#0f172a;font-weight:600;">Hello,</p>
-              <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">
-                ${params.introText}
-              </p>
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 18px;">
-                <tr>
-                  <td align="center" style="background-color:${params.codeBg};border:1px solid ${params.codeBorder};border-radius:10px;padding:16px 14px;">
-                    <p style="margin:0 0 4px;font-size:11px;font-weight:600;color:#475569;text-transform:uppercase;letter-spacing:0.08em;">
-                      One-Time Verification Code
-                    </p>
-                    <p style="margin:0;font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;font-size:30px;font-weight:700;letter-spacing:7px;color:${params.codeColor};line-height:1.25;">
-                      ${safeCode}
-                    </p>
-                    <p style="margin:6px 0 0;font-size:12px;color:#475569;">
-                      Valid for ${params.expiresInMinutes} minute${params.expiresInMinutes === 1 ? '' : 's'}
-                    </p>
-                  </td>
-                </tr>
-              </table>
-              <p style="margin:0 0 14px;font-size:13px;line-height:1.6;color:#334155;">
-                ${escapeHtml(params.retentionNote)}
-              </p>
-              <p style="margin:0;padding:12px 14px;background-color:#f8fafc;border-left:3px solid ${params.codeBorder};border-radius:4px;font-size:12px;line-height:1.55;color:#475569;">
-                ${escapeHtml(params.warningText)}
-              </p>
-            </td>
-          </tr>
-          <tr>
-            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 26px;">
-              <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">
-                This email was sent to ${safeRecipient} for your SkymaxPOS account. If you need help, you can reply directly to this message.
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
+<body style="margin:0;padding:0;background-color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <div style="max-width:520px;margin:0 auto;padding:24px 20px;">
+    <div style="padding-bottom:16px;border-bottom:1px solid #e2e8f0;">
+      ${buildBrandHeaderHtml(params.brandLabel, params.accentColor)}
+    </div>
+    <div style="padding:22px 0 18px;">
+      <p style="margin:0 0 12px;font-size:15px;font-weight:600;color:#0f172a;">${escapeHtml(params.title)}</p>
+      <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#334155;">Hello,</p>
+      <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">
+        ${params.introText}
+      </p>
+      <p style="margin:0 0 18px;padding:14px 16px;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;font-size:26px;font-weight:700;letter-spacing:4px;color:#0f172a;text-align:center;">
+        ${safeCode}
+      </p>
+      <p style="margin:0 0 12px;font-size:13px;line-height:1.6;color:#475569;">
+        This code expires in ${params.expiresInMinutes} minute${params.expiresInMinutes === 1 ? '' : 's'}. ${escapeHtml(params.retentionNote)}
+      </p>
+      <p style="margin:0;font-size:13px;line-height:1.6;color:#475569;">
+        ${escapeHtml(params.warningText)}
+      </p>
+    </div>
+    <div style="padding-top:14px;border-top:1px solid #e2e8f0;">
+      <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">
+        Sent to ${safeRecipient} for your SkymaxPOS account. Reply to this email if you need help.
+      </p>
+    </div>
+  </div>
 </body>
 </html>`;
 }
@@ -307,37 +361,34 @@ export function buildGoogleOtpEmail(params: {
       : params.provider === 'email'
         ? 'admin/owner sign-in'
         : 'sign-in';
-  const subject = `${params.code} is your SkymaxPOS verification code`;
+  const subject = `Your SkymaxPOS verification code: ${params.code}`;
 
-  const html = buildStyledSecurityEmailHtml({
+  const html = buildMinimalSecurityEmailHtml({
     brandLabel: 'SkymaxPOS',
     title: 'Verification Code',
     recipientEmail: params.recipientEmail,
-    introText: `Use the code below to complete your ${escapeHtml(actionLabel)} for ${escapeHtml(params.recipientEmail)}.`,
+    introText: `Use the verification code below to complete your ${escapeHtml(actionLabel)} for ${escapeHtml(params.recipientEmail)}.`,
     code: params.code,
     expiresInMinutes: params.expiresInMinutes,
-    retentionNote: 'Once verified, this browser will be remembered as trusted for 3 days.',
-    headerBg: '#1d4ed8',
-    codeBg: '#eff6ff',
-    codeBorder: '#3b82f6',
-    codeColor: '#0f172a',
+    retentionNote: 'Once verified, this browser will stay trusted for 3 days.',
+    accentColor: '#1d4ed8',
     warningText:
-      'For your account safety, please do not share this code with anyone. If you did not request it, you can ignore this email and no changes will be made.',
+      'If you did not request this code, you can safely ignore this email. No changes will be made to your account.',
   });
 
   const text = [
     'SkymaxPOS Verification Code',
     '',
     'Hello,',
-    `Use the code below to complete your ${actionLabel} for ${params.recipientEmail}:`,
+    `Use the verification code below to complete your ${actionLabel} for ${params.recipientEmail}:`,
     '',
     params.code,
     '',
-    `This code is valid for ${params.expiresInMinutes} minutes. Once verified, this browser will be remembered as trusted for 3 days.`,
+    `This code expires in ${params.expiresInMinutes} minute${params.expiresInMinutes === 1 ? '' : 's'}. Once verified, this browser will stay trusted for 3 days.`,
     '',
-    'For your account safety, please do not share this code with anyone. If you did not request it, you can ignore this email and no changes will be made.',
+    'If you did not request this code, you can safely ignore this email. No changes will be made to your account.',
     '',
-    'If you need help, you can reply directly to this message.',
+    'Reply to this email if you need help.',
   ].join('\n');
 
   return { subject, html, text };
@@ -350,9 +401,9 @@ export function buildPasswordResetOtpEmail(params: {
   code: string;
   expiresInMinutes: number;
 }): { subject: string; html: string; text: string } {
-  const subject = `${params.code} is your SkymaxPOS password reset code`;
+  const subject = `Your SkymaxPOS password reset code: ${params.code}`;
 
-  const html = buildStyledSecurityEmailHtml({
+  const html = buildMinimalSecurityEmailHtml({
     brandLabel: 'SkymaxPOS',
     title: 'Password Reset Code',
     recipientEmail: params.recipientEmail,
@@ -360,10 +411,7 @@ export function buildPasswordResetOtpEmail(params: {
     code: params.code,
     expiresInMinutes: params.expiresInMinutes,
     retentionNote: 'Enter this 6-digit code along with your new password to sign back in.',
-    headerBg: '#0f766e',
-    codeBg: '#f0fdfa',
-    codeBorder: '#14b8a6',
-    codeColor: '#0f172a',
+    accentColor: '#0f766e',
     warningText:
       'If you did not request a password reset, you can safely ignore this email and your current password will remain unchanged.',
   });
@@ -376,11 +424,11 @@ export function buildPasswordResetOtpEmail(params: {
     '',
     params.code,
     '',
-    `This code is valid for ${params.expiresInMinutes} minutes. Enter this 6-digit code along with your new password to sign back in.`,
+    `This code expires in ${params.expiresInMinutes} minute${params.expiresInMinutes === 1 ? '' : 's'}. Enter this 6-digit code along with your new password to sign back in.`,
     '',
     'If you did not request a password reset, you can safely ignore this email and your current password will remain unchanged.',
     '',
-    'If you need help, you can reply directly to this message.',
+    'Reply to this email if you need help.',
   ].join('\n');
 
   return { subject, html, text };
@@ -400,7 +448,7 @@ export function buildStaffInvitationEmail(params: {
   const safeBranches = escapeHtml(params.branchSummary);
   const safeRecipient = escapeHtml(params.recipientEmail);
   const safeUrl = escapeHtml(params.inviteUrl);
-  const subject = `Staff Invitation: Join ${params.organizationName} on SkymaxPOS`;
+  const subject = `Invitation to join ${params.organizationName} on SkymaxPOS`;
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -409,62 +457,40 @@ export function buildStaffInvitationEmail(params: {
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
   <title>${escapeHtml(subject)}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#eef2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eef2f7;padding:24px 12px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:540px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
-          <tr>
-            <td style="background-color:#0f172a;padding:20px 26px;">
-              ${buildEmailLogoHeaderHtml('SkymaxPOS', '#38bdf8')}
-              <h1 style="margin:10px 0 0;font-size:20px;font-weight:700;color:#ffffff;line-height:1.3;">
-                You're invited to ${safeOrg}
-              </h1>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:24px 26px 20px;background-color:#ffffff;">
-              <p style="margin:0 0 12px;font-size:14px;color:#0f172a;font-weight:600;">Hello ${safeName},</p>
-              <p style="margin:0 0 18px;font-size:14px;line-height:1.6;color:#334155;">
-                An administrator has invited you to join <strong>${safeOrg}</strong> on SkymaxPOS.
-              </p>
-              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 22px;">
-                <tr>
-                  <td style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:14px 16px;">
-                    <p style="margin:0 0 6px;font-size:13px;color:#0f172a;line-height:1.5;">
-                      <strong>Role:</strong> ${safeRole}
-                    </p>
-                    <p style="margin:0;font-size:13px;color:#0f172a;line-height:1.5;">
-                      <strong>Branch Access:</strong> ${safeBranches}
-                    </p>
-                  </td>
-                </tr>
-              </table>
-              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:0 0 20px;">
-                <tr>
-                  <td align="center" style="border-radius:8px;background-color:#059669;">
-                    <a href="${safeUrl}" style="background-color:#059669;color:#ffffff;padding:12px 22px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;display:inline-block;">
-                      Accept Staff Invitation
-                    </a>
-                  </td>
-                </tr>
-              </table>
-              <p style="margin:0;font-size:13px;line-height:1.55;color:#475569;">
-                Sign in using your verified email address (<strong>${safeRecipient}</strong>) to activate your account.
-              </p>
-            </td>
-          </tr>
-          <tr>
-            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 26px;">
-              <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">
-                This invitation was sent to ${safeRecipient} via SkymaxPOS. If you were not expecting it, you can safely ignore this email.
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
+<body style="margin:0;padding:0;background-color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <div style="max-width:540px;margin:0 auto;padding:24px 20px;">
+    <div style="padding-bottom:16px;border-bottom:1px solid #e2e8f0;">
+      ${buildBrandHeaderHtml('SkymaxPOS', '#0f172a')}
+    </div>
+    <div style="padding:22px 0 18px;">
+      <p style="margin:0 0 12px;font-size:16px;font-weight:700;color:#0f172a;">You're invited to ${safeOrg}</p>
+      <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#334155;">Hello ${safeName},</p>
+      <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">
+        An administrator has invited you to join <strong>${safeOrg}</strong> on SkymaxPOS.
+      </p>
+      <div style="background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin:0 0 18px;">
+        <p style="margin:0 0 6px;font-size:13px;color:#0f172a;line-height:1.5;">
+          <strong>Role:</strong> ${safeRole}
+        </p>
+        <p style="margin:0;font-size:13px;color:#0f172a;line-height:1.5;">
+          <strong>Branch Access:</strong> ${safeBranches}
+        </p>
+      </div>
+      <p style="margin:0 0 18px;">
+        <a href="${safeUrl}" style="background-color:#059669;color:#ffffff;padding:11px 20px;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600;display:inline-block;">
+          Accept Staff Invitation
+        </a>
+      </p>
+      <p style="margin:0;font-size:13px;line-height:1.55;color:#475569;">
+        Sign in using your verified email address (<strong>${safeRecipient}</strong>) to activate your account.
+      </p>
+    </div>
+    <div style="padding-top:14px;border-top:1px solid #e2e8f0;">
+      <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">
+        This invitation was sent to ${safeRecipient} via SkymaxPOS. If you were not expecting it, you can safely ignore this email.
+      </p>
+    </div>
+  </div>
 </body>
 </html>`;
 
@@ -497,38 +523,23 @@ export function buildAlertDigestEmail(params: {
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
   <title>${safeSubject}</title>
 </head>
-<body style="margin:0;padding:0;background-color:#eef2f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
-  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#eef2f7;padding:24px 12px;">
-    <tr>
-      <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:620px;background-color:#ffffff;border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;">
-          <tr>
-            <td style="background-color:#0f172a;padding:20px 26px;">
-              ${buildEmailLogoHeaderHtml('SkymaxPOS', '#38bdf8')}
-              <h1 style="margin:10px 0 0;font-size:18px;font-weight:700;color:#ffffff;line-height:1.3;">
-                ${safeSubject}
-              </h1>
-            </td>
-          </tr>
-          <tr>
-            <td style="padding:22px 26px;background-color:#ffffff;">
-              <pre style="white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;font-size:13px;line-height:1.55;background:#f8fafc;padding:16px;border-radius:8px;border:1px solid #e2e8f0;margin:0;color:#0f172a;">${safeBody}</pre>
-            </td>
-          </tr>
-          <tr>
-            <td style="background-color:#f8fafc;border-top:1px solid #e2e8f0;padding:14px 26px;">
-              <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">
-                Automated daily digest sent by SkymaxPOS.
-              </p>
-            </td>
-          </tr>
-        </table>
-      </td>
-    </tr>
-  </table>
+<body style="margin:0;padding:0;background-color:#ffffff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1e293b;">
+  <div style="max-width:620px;margin:0 auto;padding:24px 20px;">
+    <div style="padding-bottom:16px;border-bottom:1px solid #e2e8f0;">
+      ${buildBrandHeaderHtml('SkymaxPOS', '#0f172a')}
+    </div>
+    <div style="padding:20px 0 18px;">
+      <p style="margin:0 0 14px;font-size:16px;font-weight:700;color:#0f172a;">${safeSubject}</p>
+      <pre style="white-space:pre-wrap;font-family:ui-monospace,SFMono-Regular,Consolas,Menlo,monospace;font-size:13px;line-height:1.55;background:#f8fafc;padding:16px;border-radius:8px;border:1px solid #e2e8f0;margin:0;color:#0f172a;">${safeBody}</pre>
+    </div>
+    <div style="padding-top:14px;border-top:1px solid #e2e8f0;">
+      <p style="margin:0;font-size:12px;line-height:1.5;color:#64748b;">
+        Daily digest sent by SkymaxPOS.
+      </p>
+    </div>
+  </div>
 </body>
 </html>`;
 
   return { subject: params.subject, html, text: params.bodyText };
 }
-

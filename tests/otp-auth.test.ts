@@ -8,6 +8,7 @@ import {
   buildPasswordResetOtpEmail,
   escapeHtml,
   isEmailProviderConfigured,
+  resolveConfiguredFromAddress,
 } from '../server/lib/mailer.ts';
 import {
   clearOtpChallenge,
@@ -272,12 +273,14 @@ async function runTests() {
     purpose: 'signin',
   });
   assert.ok(googleEmail.subject.includes('482910'));
+  assert.ok(!/^\d{6}\b/.test(googleEmail.subject), 'Subject should not start with a raw 6-digit OTP code');
   assert.ok(googleEmail.html.includes('user+&lt;tag&gt;@gmail.com'));
   assert.ok(googleEmail.html.includes('3 days'));
   assert.ok(!/important/i.test(googleEmail.subject));
   assert.ok(!/important/i.test(googleEmail.html));
   assert.ok(!/important/i.test(googleEmail.text));
   assert.ok(!/display\s*:\s*none/i.test(googleEmail.html));
+  assert.ok(!/imgur\.com/i.test(googleEmail.html), 'OTP emails must not hotlink Imgur images');
 
   const resetEmail = buildPasswordResetOtpEmail({
     recipientEmail: 'staff@company.com',
@@ -285,9 +288,28 @@ async function runTests() {
     expiresInMinutes: 10,
   });
   assert.ok(resetEmail.subject.includes('739104'));
+  assert.ok(!/^\d{6}\b/.test(resetEmail.subject), 'Reset subject should not start with a raw 6-digit OTP code');
   assert.ok(resetEmail.html.includes('staff@company.com'));
   assert.ok(!/important/i.test(resetEmail.subject));
   assert.ok(!/display\s*:\s*none/i.test(resetEmail.html));
+  assert.ok(!/imgur\.com/i.test(resetEmail.html), 'Reset emails must not hotlink Imgur images');
+
+  // Verify Gmail SMTP protects against mismatched EMAIL_FROM while custom-domain SMTP honors EMAIL_FROM
+  const gmailResolved = resolveConfiguredFromAddress({
+    smtpHost: 'smtp.gmail.com',
+    smtpUser: 'owner@gmail.com',
+    emailFrom: 'SkymaxPOS <noreply@otherdomain.com>',
+  });
+  assert.equal(gmailResolved.address, 'owner@gmail.com');
+  assert.equal(gmailResolved.displayName, 'SkymaxPOS');
+
+  const customSmtpResolved = resolveConfiguredFromAddress({
+    smtpHost: 'smtp-relay.brevo.com',
+    smtpUser: '7a8b9c@smtp-brevo.com',
+    emailFrom: 'SkymaxPOS <noreply@skymaxpos.com>',
+  });
+  assert.equal(customSmtpResolved.address, 'noreply@skymaxpos.com');
+  assert.equal(customSmtpResolved.displayName, 'SkymaxPOS');
 
   const ownerEmailSignIn = buildLoginOtpEmail({
     recipientEmail: 'admin@company.com',
