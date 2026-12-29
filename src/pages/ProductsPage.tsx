@@ -350,15 +350,34 @@ export function ProductsPage() {
   const handleCameraBarcodeDetected = (rawCode: string): boolean => {
     const cleanCode = normalizeScannerInput(rawCode);
     if (!cleanCode) return false;
+    const lower = cleanCode.toLowerCase();
+    const isUpcOrEan = /^\d{12,13}$/.test(cleanCode);
+    const ean13Eq = isUpcOrEan && cleanCode.length === 12 ? `0${cleanCode}` : cleanCode;
+    const upc12Eq =
+      isUpcOrEan && cleanCode.length === 13 && cleanCode.startsWith('0')
+        ? cleanCode.slice(1)
+        : cleanCode;
+
+    const barcodeMatches = (candidate?: string): boolean => {
+      if (!candidate) return false;
+      const norm = normalizeScannerInput(candidate);
+      if (!norm) return false;
+      if (norm.toLowerCase() === lower) return true;
+      if (isUpcOrEan && /^\d{12,13}$/.test(norm)) {
+        const as13 = norm.length === 12 ? `0${norm}` : norm;
+        return as13 === ean13Eq || norm === upc12Eq;
+      }
+      return false;
+    };
 
     const existing = products.find(
       (p) =>
-        (p.barcode && normalizeScannerInput(p.barcode).toLowerCase() === cleanCode.toLowerCase()) ||
-        normalizeScannerInput(p.sku).toLowerCase() === cleanCode.toLowerCase() ||
-        p.units?.some((u) => u.barcode && normalizeScannerInput(u.barcode).toLowerCase() === cleanCode.toLowerCase())
+        barcodeMatches(p.barcode) ||
+        normalizeScannerInput(p.sku).toLowerCase() === lower ||
+        p.units?.some((u) => u.isActive !== false && barcodeMatches(u.barcode))
     );
     if (existing) {
-      setSearch(cleanCode);
+      setSearch(existing.barcode || existing.sku);
       notify('info', 'Item Found', `Matched "${existing.name}" (${existing.sku}).`);
       return true;
     }

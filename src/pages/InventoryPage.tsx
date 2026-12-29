@@ -1089,10 +1089,28 @@ export function InventoryPage() {
     const clean = normalizeScannerInput(rawCode);
     if (!clean) return false;
     const norm = clean.toLowerCase();
+    const isUpcOrEan = /^\d{12,13}$/.test(clean);
+    const ean13Eq = isUpcOrEan && clean.length === 12 ? `0${clean}` : clean;
+    const upc12Eq =
+      isUpcOrEan && clean.length === 13 && clean.startsWith('0') ? clean.slice(1) : clean;
+
+    const barcodeMatches = (candidate?: string): boolean => {
+      if (!candidate) return false;
+      const cleanedCandidate = normalizeScannerInput(candidate);
+      if (!cleanedCandidate) return false;
+      if (cleanedCandidate.toLowerCase() === norm) return true;
+      if (isUpcOrEan && /^\d{12,13}$/.test(cleanedCandidate)) {
+        const as13 = cleanedCandidate.length === 12 ? `0${cleanedCandidate}` : cleanedCandidate;
+        return as13 === ean13Eq || cleanedCandidate === upc12Eq;
+      }
+      return false;
+    };
+
     const exactMatch = trackedBranchStockRows.find(
       (r) =>
         r.product.sku.toLowerCase() === norm ||
-        (r.product.barcode && normalizeScannerInput(r.product.barcode).toLowerCase() === norm) ||
+        barcodeMatches(r.product.barcode) ||
+        r.product.units?.some((u) => u.isActive !== false && barcodeMatches(u.barcode)) ||
         r.product.name.toLowerCase() === norm
     );
     if (exactMatch) {
