@@ -298,7 +298,7 @@ export const PosCartPanel = memo(function PosCartPanel({
 
   return (
     <div
-      className={`w-full lg:w-[380px] xl:w-[420px] 2xl:w-[440px] shrink-0 bg-white dark:bg-[#111C2E] border border-[#BFCFE4] dark:border-slate-800 rounded-xl shadow-[0_6px_22px_-8px_rgba(15,31,56,0.2)] overflow-hidden flex flex-col lg:h-full lg:min-h-0 ${
+      className={`w-full lg:w-[380px] xl:w-[420px] 2xl:w-[440px] shrink-0 bg-white dark:bg-[#111C2E] border border-[#BFCFE4] dark:border-slate-800 rounded-xl shadow-[0_6px_22px_-8px_rgba(15,31,56,0.2)] overflow-hidden flex flex-col lg:h-[calc(100%-3rem)] lg:self-start lg:min-h-0 ${
         mobileTab === 'catalog' ? 'hidden lg:flex' : 'flex'
       }`}
     >
@@ -474,7 +474,7 @@ export const PosCartPanel = memo(function PosCartPanel({
       )}
 
       {/* Cart Items — Compact Single Row per Product */}
-      <div className="pos-scroll flex-1 min-h-0 px-2.5 py-1 max-h-[340px] lg:max-h-none overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
+      <div className="pos-scroll flex-1 min-h-0 px-2.5 py-1 max-h-[292px] lg:max-h-none overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
         {cart.map((line) => {
           const norm = normalizeProduct(line.product);
           const inv = inventoryByProduct.get(line.product.productId);
@@ -727,7 +727,7 @@ export const PosCartPanel = memo(function PosCartPanel({
         })}
 
         {cart.length === 0 && (
-          <div className="h-full min-h-[140px] flex flex-col items-center justify-center gap-2 py-8 px-4 text-center">
+          <div className="h-full min-h-[96px] flex flex-col items-center justify-center gap-2 py-5 px-4 text-center">
             <span className="w-10 h-10 rounded-full bg-[#F1F5F9] dark:bg-slate-800/80 flex items-center justify-center text-[#94A3B8] dark:text-slate-500">
               <ShoppingCart className="w-4.5 h-4.5" />
             </span>
