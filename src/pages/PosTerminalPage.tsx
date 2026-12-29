@@ -1205,6 +1205,31 @@ export function PosTerminalPage() {
     getProductAvailability,
   ]);
 
+  const sellableCategoryIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const p of effectiveProducts) {
+      if (!p.categoryId) continue;
+      if (!isProductAvailableAtBranch(p, activeBranchId)) continue;
+      if (!normalizeProduct(p).canSell) continue;
+      ids.add(p.categoryId);
+    }
+    return ids;
+  }, [effectiveProducts, activeBranchId]);
+
+  const visiblePosCategories = useMemo(
+    () =>
+      effectiveCategories.filter(
+        (c) => c.status === 'active' && sellableCategoryIds.has(c.categoryId)
+      ),
+    [effectiveCategories, sellableCategoryIds]
+  );
+
+  useEffect(() => {
+    if (selectedCategory !== 'all' && !sellableCategoryIds.has(selectedCategory)) {
+      setSelectedCategory('all');
+    }
+  }, [selectedCategory, sellableCategoryIds]);
+
   const branchProducts = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     return effectiveProducts.filter((p) => {
@@ -3730,7 +3755,7 @@ export function PosTerminalPage() {
               Categories
             </span>
             <span className="text-[10px] font-semibold tabular-nums text-[#64748B] dark:text-slate-400 shrink-0">
-              {effectiveCategories.filter((c) => c.status === 'active').length + 1}
+              {visiblePosCategories.length + 1}
             </span>
           </div>
 
@@ -3757,9 +3782,7 @@ export function PosTerminalPage() {
               </span>
             </button>
 
-            {effectiveCategories
-              .filter((c) => c.status === 'active')
-              .map((c) => {
+            {visiblePosCategories.map((c) => {
                 const count = categoryCounts.byId.get(c.categoryId) || 0;
                 const isSelected = selectedCategory === c.categoryId;
                 return (
@@ -3931,9 +3954,7 @@ export function PosTerminalPage() {
                 >
                   All ({categoryCounts.all})
                 </button>
-                {effectiveCategories
-                  .filter((c) => c.status === 'active')
-                  .map((c) => (
+                {visiblePosCategories.map((c) => (
                     <button
                       key={c.categoryId}
                       type="button"
