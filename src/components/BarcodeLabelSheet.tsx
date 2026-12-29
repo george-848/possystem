@@ -26,16 +26,57 @@ export interface BarcodeLabelConfig {
   showCodeText: boolean;
 }
 
+export function QrCodeSvg({
+  value,
+  className = 'w-14 h-14 mx-auto',
+}: {
+  value: string;
+  className?: string;
+}) {
+  const encoded = encodeBarcodeValue(value, 'qr');
+  const matrix = encoded.qrMatrix || [];
+  const size = Math.max(1, matrix.length);
+
+  return (
+    <svg
+      viewBox={`0 0 ${size} ${size}`}
+      shapeRendering="crispEdges"
+      className={className}
+      role="img"
+      aria-label={`QR code ${encoded.displayValue}`}
+    >
+      <rect x={0} y={0} width={size} height={size} fill="#ffffff" />
+      {matrix.map((row, y) =>
+        row.map((dark, x) =>
+          dark ? (
+            <rect key={`${x}_${y}`} x={x} y={y} width={1} height={1} fill="#000000" />
+          ) : null
+        )
+      )}
+    </svg>
+  );
+}
+
 export function BarcodeSvg({
   value,
   symbology,
-  className = 'w-full h-11',
+  className,
 }: {
   value: string;
   symbology: BarcodeSymbology;
   className?: string;
 }) {
   const encoded = encodeBarcodeValue(value, symbology);
+
+  if (encoded.format === 'QR_CODE') {
+    return (
+      <QrCodeSvg
+        value={encoded.displayValue}
+        className={className || 'w-14 h-14 mx-auto'}
+      />
+    );
+  }
+
   const runs = getBarcodeBarRuns(encoded.modules);
   const quietZone = 8;
   const totalWidth = encoded.modules.length + quietZone * 2;
@@ -45,7 +86,7 @@ export function BarcodeSvg({
       viewBox={`0 0 ${totalWidth} 44`}
       preserveAspectRatio="none"
       shapeRendering="crispEdges"
-      className={className}
+      className={className || 'w-full h-11'}
       role="img"
       aria-label={`Barcode ${encoded.displayValue}`}
     >
@@ -64,7 +105,9 @@ export function BarcodeSvg({
   );
 }
 
-export function expandBarcodeLabels(items: BarcodeLabelItem[]): Array<BarcodeLabelItem & { copyIndex: number }> {
+export function expandBarcodeLabels(
+  items: BarcodeLabelItem[]
+): Array<BarcodeLabelItem & { copyIndex: number }> {
   const expanded: Array<BarcodeLabelItem & { copyIndex: number }> = [];
   for (const item of items) {
     const count = Math.max(1, Math.min(100, Math.round(item.copies) || 1));
@@ -93,7 +136,7 @@ export function BarcodeLabelsSheet({
   if (labels.length === 0) {
     return (
       <div className="p-8 text-center text-xs text-slate-500">
-        Add at least one product or custom code to preview printable barcode labels.
+        Add at least one product or custom code to preview printable barcode or QR labels.
       </div>
     );
   }
@@ -110,10 +153,12 @@ export function BarcodeLabelsSheet({
       <div className={gridClass}>
         {labels.map((label) => {
           const encoded = encodeBarcodeValue(label.code, config.symbology);
+          const isQr = encoded.format === 'QR_CODE';
+          const isLongCode = encoded.displayValue.length >= 14;
           return (
             <div
-              key={`${label.id}_${label.copyIndex}`}
-              className="border border-dashed border-slate-300 rounded px-2.5 py-2 flex flex-col items-center justify-between text-center bg-white break-inside-avoid"
+              key={`${label.id}_${label.copyIndex}_${config.symbology}`}
+              className="border border-dashed border-slate-300 rounded px-2 py-2 flex flex-col items-center justify-between text-center bg-white break-inside-avoid"
             >
               {config.showBusinessName && (
                 <p className="text-[9px] font-semibold uppercase tracking-wide text-slate-600 truncate w-full">
@@ -125,15 +170,27 @@ export function BarcodeLabelsSheet({
                   {label.productName}
                 </p>
               )}
-              <div className="w-full my-1">
+              <div className={`w-full my-1 flex items-center justify-center ${isQr ? 'py-0.5' : ''}`}>
                 <BarcodeSvg
                   value={label.code}
                   symbology={config.symbology}
-                  className={config.layout === 'a4_4col' ? 'w-full h-9' : 'w-full h-11'}
+                  className={
+                    isQr
+                      ? config.layout === 'a4_4col'
+                        ? 'w-14 h-14'
+                        : 'w-16 h-16'
+                      : config.layout === 'a4_4col'
+                        ? 'w-full h-9'
+                        : 'w-full h-11'
+                  }
                 />
               </div>
               {config.showCodeText && (
-                <p className="text-[9px] font-mono tabular-nums text-slate-800 tracking-wider truncate w-full">
+                <p
+                  className={`font-mono tabular-nums text-slate-800 truncate w-full ${
+                    isLongCode ? 'text-[7.5px] tracking-normal' : 'text-[9px] tracking-wider'
+                  }`}
+                >
                   {encoded.displayValue}
                 </p>
               )}
@@ -148,6 +205,26 @@ export function BarcodeLabelsSheet({
       </div>
     </div>
   );
+}
+
+function drawQrCodeOnPdf(
+  doc: { setFillColor: (r: number, g: number, b: number) => void; rect: (x: number, y: number, w: number, h: number, style?: string) => void },
+  matrix: boolean[][],
+  centerX: number,
+  topY: number,
+  boxSize: number
+) {
+  const n = Math.max(1, matrix.length);
+  const cell = boxSize / n;
+  const startX = centerX - boxSize / 2;
+  doc.setFillColor(0, 0, 0);
+  for (let r = 0; r < n; r++) {
+    for (let c = 0; c < n; c++) {
+      if (matrix[r][c]) {
+        doc.rect(startX + c * cell, topY + r * cell, cell + 0.02, cell + 0.02, 'F');
+      }
+    }
+  }
 }
 
 export async function downloadBarcodeLabelsPdf(params: {
@@ -172,41 +249,49 @@ export async function downloadBarcodeLabelsPdf(params: {
     labels.forEach((label, idx) => {
       if (idx > 0) doc.addPage([labelW, labelH], 'landscape');
       const encoded = encodeBarcodeValue(label.code, config.symbology);
-      const runs = getBarcodeBarRuns(encoded.modules);
 
-      let y = 3.5;
+      let y = 3.2;
       if (config.showBusinessName) {
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(5.5);
         doc.text(businessName.slice(0, 28), labelW / 2, y, { align: 'center' });
-        y += 2.6;
+        y += 2.5;
       }
       if (config.showProductName) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(6.5);
         doc.text(label.productName.slice(0, 26), labelW / 2, y, { align: 'center' });
-        y += 2.5;
+        y += 2.4;
       }
 
-      const barAreaW = labelW - 6;
-      const barH = Math.max(8, 18 - (y - 3.5));
-      const modW = barAreaW / Math.max(1, encoded.modules.length);
-      doc.setFillColor(0, 0, 0);
-      for (const run of runs) {
-        doc.rect(3 + run.x * modW, y, Math.max(0.15, run.w * modW), barH, 'F');
+      const bottomReserved = (config.showCodeText ? 2.8 : 0) + (config.showPrice ? 3.2 : 0) + 1.8;
+      const graphicH = Math.max(8, labelH - y - bottomReserved);
+
+      if (encoded.format === 'QR_CODE' && encoded.qrMatrix) {
+        const qrSize = Math.min(graphicH, 16);
+        drawQrCodeOnPdf(doc, encoded.qrMatrix, labelW / 2, y + (graphicH - qrSize) / 2, qrSize);
+        y += graphicH + 2.2;
+      } else {
+        const runs = getBarcodeBarRuns(encoded.modules);
+        const barAreaW = labelW - 5;
+        const modW = barAreaW / Math.max(1, encoded.modules.length);
+        doc.setFillColor(0, 0, 0);
+        for (const run of runs) {
+          doc.rect(2.5 + run.x * modW, y, Math.max(0.12, run.w * modW), graphicH, 'F');
+        }
+        y += graphicH + 2.5;
       }
-      y += barH + 2.8;
 
       if (config.showCodeText) {
         doc.setFont('courier', 'normal');
-        doc.setFontSize(6);
-        doc.text(encoded.displayValue.slice(0, 24), labelW / 2, y, { align: 'center' });
-        y += 2.8;
+        doc.setFontSize(encoded.displayValue.length >= 14 ? 5.2 : 6);
+        doc.text(encoded.displayValue.slice(0, 32), labelW / 2, y, { align: 'center' });
+        y += 2.6;
       }
       if (config.showPrice) {
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(7.5);
-        doc.text(formatMoney(label.priceMinor, sym), labelW / 2, Math.min(labelH - 1.5, y), {
+        doc.text(formatMoney(label.priceMinor, sym), labelW / 2, Math.min(labelH - 1.4, y), {
           align: 'center',
         });
       }
@@ -231,7 +316,6 @@ export async function downloadBarcodeLabelsPdf(params: {
   const cellH = (pageH - marginY * 2 - gapY * (rowsPerPage - 1)) / rowsPerPage;
 
   labels.forEach((label, idx) => {
-    const pageIndex = Math.floor(idx / perPage);
     const indexOnPage = idx % perPage;
     if (idx > 0 && indexOnPage === 0) {
       doc.addPage('a4', 'portrait');
@@ -247,55 +331,67 @@ export async function downloadBarcodeLabelsPdf(params: {
     doc.rect(x, y, cellW, cellH);
 
     const encoded = encodeBarcodeValue(label.code, config.symbology);
-    const runs = getBarcodeBarRuns(encoded.modules);
 
-    let cursorY = y + 4;
+    let cursorY = y + 3.8;
     if (config.showBusinessName) {
       doc.setFont('helvetica', 'normal');
-      doc.setFontSize(6);
+      doc.setFontSize(5.8);
       doc.setTextColor(71, 85, 105);
       doc.text(businessName.slice(0, cols === 4 ? 22 : 30), x + cellW / 2, cursorY, {
         align: 'center',
       });
-      cursorY += 3;
+      cursorY += 2.8;
     }
     if (config.showProductName) {
       doc.setFont('helvetica', 'bold');
-      doc.setFontSize(cols === 4 ? 6.8 : 7.8);
+      doc.setFontSize(cols === 4 ? 6.6 : 7.6);
       doc.setTextColor(15, 23, 42);
       doc.text(label.productName.slice(0, cols === 4 ? 22 : 28), x + cellW / 2, cursorY, {
         align: 'center',
       });
-      cursorY += 2.5;
+      cursorY += 2.4;
     }
 
-    const barMaxW = cellW - 8;
-    const bottomReserved = (config.showCodeText ? 3.5 : 0) + (config.showPrice ? 4 : 0) + 2;
-    const barH = Math.max(6, cellH - (cursorY - y) - bottomReserved);
-    const modW = barMaxW / Math.max(1, encoded.modules.length);
-    doc.setFillColor(0, 0, 0);
-    for (const run of runs) {
-      doc.rect(x + 4 + run.x * modW, cursorY, Math.max(0.15, run.w * modW), barH, 'F');
+    const barMaxW = cellW - 6;
+    const bottomReserved = (config.showCodeText ? 3.2 : 0) + (config.showPrice ? 3.8 : 0) + 1.8;
+    const graphicH = Math.max(6, cellH - (cursorY - y) - bottomReserved);
+
+    if (encoded.format === 'QR_CODE' && encoded.qrMatrix) {
+      const qrSize = Math.min(graphicH, cellW - 10, cols === 4 ? 14 : 18);
+      drawQrCodeOnPdf(
+        doc,
+        encoded.qrMatrix,
+        x + cellW / 2,
+        cursorY + (graphicH - qrSize) / 2,
+        qrSize
+      );
+      cursorY += graphicH + 2.6;
+    } else {
+      const runs = getBarcodeBarRuns(encoded.modules);
+      const modW = barMaxW / Math.max(1, encoded.modules.length);
+      doc.setFillColor(0, 0, 0);
+      for (const run of runs) {
+        doc.rect(x + 3 + run.x * modW, cursorY, Math.max(0.12, run.w * modW), graphicH, 'F');
+      }
+      cursorY += graphicH + 2.8;
     }
-    cursorY += barH + 3;
 
     if (config.showCodeText) {
       doc.setFont('courier', 'normal');
-      doc.setFontSize(cols === 4 ? 6 : 6.8);
+      const isLong = encoded.displayValue.length >= 14;
+      doc.setFontSize(cols === 4 ? (isLong ? 5 : 5.8) : isLong ? 5.8 : 6.6);
       doc.setTextColor(30, 41, 59);
-      doc.text(encoded.displayValue.slice(0, 24), x + cellW / 2, cursorY, { align: 'center' });
-      cursorY += 3.5;
+      doc.text(encoded.displayValue.slice(0, 32), x + cellW / 2, cursorY, { align: 'center' });
+      cursorY += 3.2;
     }
     if (config.showPrice) {
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(cols === 4 ? 7.5 : 8.5);
       doc.setTextColor(15, 23, 42);
-      doc.text(formatMoney(label.priceMinor, sym), x + cellW / 2, Math.min(y + cellH - 1.8, cursorY), {
+      doc.text(formatMoney(label.priceMinor, sym), x + cellW / 2, Math.min(y + cellH - 1.6, cursorY), {
         align: 'center',
       });
     }
-
-    void pageIndex;
   });
 
   doc.save(`barcode-labels-${config.layout}.pdf`);
