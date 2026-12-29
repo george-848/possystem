@@ -298,7 +298,7 @@ export const PosCartPanel = memo(function PosCartPanel({
 
   return (
     <div
-      className={`w-full lg:w-[380px] xl:w-[420px] 2xl:w-[440px] shrink-0 bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_2px_10px_-4px_rgba(15,23,42,0.08)] overflow-hidden flex flex-col lg:h-full lg:min-h-0 ${
+      className={`w-full lg:w-[380px] xl:w-[420px] 2xl:w-[440px] shrink-0 bg-white dark:bg-[#111C2E] border border-[#BFCFE4] dark:border-slate-800 rounded-xl shadow-[0_6px_22px_-8px_rgba(15,31,56,0.2)] overflow-hidden flex flex-col lg:h-full lg:min-h-0 ${
         mobileTab === 'catalog' ? 'hidden lg:flex' : 'flex'
       }`}
     >
@@ -370,7 +370,7 @@ export const PosCartPanel = memo(function PosCartPanel({
       )}
 
       {/* Customer Selection & Price Tier */}
-      <div className="shrink-0 px-3 py-1.5 border-b border-[#E2E8F0] dark:border-slate-800 space-y-1.5 bg-[#F8FAFC] dark:bg-slate-900/40">
+      <div className="shrink-0 px-3 py-1.5 border-b border-[#D0DDEE] dark:border-slate-800 space-y-1.5 bg-[#EEF4FC] dark:bg-slate-900/40">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
             Price Tier
@@ -465,7 +465,7 @@ export const PosCartPanel = memo(function PosCartPanel({
 
       {/* Cart Column Micro-Header */}
       {cart.length > 0 && (
-        <div className="shrink-0 px-3 py-1.5 bg-[#F8FAFC] dark:bg-slate-900/50 border-b border-slate-100 dark:border-slate-800/80 flex items-center gap-1.5 text-[10.5px] font-semibold text-[#64748B] dark:text-slate-400">
+        <div className="shrink-0 px-3 py-1.5 bg-[#E4EDF9] dark:bg-slate-900/50 border-b border-[#D0DDEE] dark:border-slate-800/80 flex items-center gap-1.5 text-[10.5px] font-semibold text-[#334155] dark:text-slate-400">
           <span className="flex-1 min-w-0">Item</span>
           <span className="w-[78px] text-center shrink-0">Qty</span>
           <span className="w-[68px] text-right shrink-0">Amount</span>
@@ -764,7 +764,7 @@ export const PosCartPanel = memo(function PosCartPanel({
       </div>
 
       {/* Totals & Checkout */}
-      <div className="shrink-0 p-3.5 border-t border-[#E2E8F0] dark:border-slate-800 bg-white dark:bg-[#0E1729] space-y-2 shadow-[0_-6px_20px_-14px_rgba(15,23,42,0.16)]">
+      <div className="shrink-0 p-3.5 border-t border-[#C4D3E6] dark:border-slate-800 bg-gradient-to-b from-[#F5F9FF] to-[#EBF2FB] dark:bg-none dark:bg-[#0E1729] space-y-2 shadow-[0_-6px_20px_-14px_rgba(15,31,56,0.2)]">
         {cart.length > 0 && restaurantOrderDetailsActive && (
           <div className="flex items-center gap-2">
             <div className="inline-flex rounded-lg border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-800 p-0.5 shrink-0">

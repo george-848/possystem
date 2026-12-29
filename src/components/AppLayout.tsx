@@ -750,8 +750,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <div className="flex-1 flex flex-col min-w-0 relative overflow-x-clip">
           <WorkspaceBackdrop />
           <header
-            className={`no-print sticky top-0 z-30 bg-white/95 dark:bg-[#0B1320]/95 border-b border-[#DCE4F0] dark:border-slate-800 px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 ${
-              isPosRoute ? 'h-14 lg:px-3.5' : 'h-16 lg:px-6'
+            className={`no-print sticky top-0 z-30 border-b px-2.5 sm:px-4 flex items-center justify-between gap-2 sm:gap-3 ${
+              isPosRoute
+                ? 'h-14 lg:px-3.5 bg-gradient-to-r from-[#EEF4FC] via-[#F7FAFE] to-[#EDF5F5] dark:bg-none dark:bg-[#0B1320]/95 border-[#C4D3E6] dark:border-slate-800'
+                : 'h-16 lg:px-6 bg-white/95 dark:bg-[#0B1320]/95 border-[#DCE4F0] dark:border-slate-800'
             }`}
           >
             {/* Left: Sidebar Toggle + Breadcrumb & Page Title + Date */}
@@ -1173,7 +1175,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
 
           <main
             className={`relative flex-1 w-full mx-auto ${
-              isPosRoute ? 'p-2 lg:p-2.5 max-w-none' : 'p-4 lg:p-6 max-w-[1600px]'
+              isPosRoute
+                ? 'p-2 lg:p-2.5 max-w-none bg-gradient-to-br from-[#D9E5F4] via-[#E4ECF6] to-[#DCEBE9] dark:bg-none'
+                : 'p-4 lg:p-6 max-w-[1600px]'
             }`}
           >
             {loadingData && (

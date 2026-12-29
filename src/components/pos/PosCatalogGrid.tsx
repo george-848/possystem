@@ -59,11 +59,12 @@ export interface PosCatalogGridProps {
 }
 
 const THUMB_TINTS = [
-  'bg-gradient-to-br from-blue-50 to-slate-100 text-blue-700 dark:from-blue-950/60 dark:to-slate-900 dark:text-blue-300',
-  'bg-gradient-to-br from-teal-50 to-slate-100 text-teal-700 dark:from-teal-950/60 dark:to-slate-900 dark:text-teal-300',
-  'bg-gradient-to-br from-indigo-50 to-slate-100 text-indigo-700 dark:from-indigo-950/60 dark:to-slate-900 dark:text-indigo-300',
-  'bg-gradient-to-br from-slate-100 to-slate-200/70 text-slate-700 dark:from-slate-800/80 dark:to-slate-900 dark:text-slate-300',
-  'bg-gradient-to-br from-emerald-50 to-slate-100 text-emerald-700 dark:from-emerald-950/60 dark:to-slate-900 dark:text-emerald-300',
+  'bg-gradient-to-br from-[#DBEAFE] via-[#E0EEFF] to-[#BFDBFE]/80 border-[#93C5FD]/60 text-[#1E40AF] dark:from-blue-950/60 dark:via-blue-950/40 dark:to-slate-900 dark:border-slate-800 dark:text-blue-300',
+  'bg-gradient-to-br from-[#CCFBF1] via-[#E0FBF6] to-[#99F6E4]/75 border-[#5EEAD4]/60 text-[#0F766E] dark:from-teal-950/60 dark:via-teal-950/40 dark:to-slate-900 dark:border-slate-800 dark:text-teal-300',
+  'bg-gradient-to-br from-[#E0E7FF] via-[#EAEFFF] to-[#C7D2FE]/80 border-[#A5B4FC]/60 text-[#3730A3] dark:from-indigo-950/60 dark:via-indigo-950/40 dark:to-slate-900 dark:border-slate-800 dark:text-indigo-300',
+  'bg-gradient-to-br from-[#FEF3C7] via-[#FFF8E1] to-[#FDE68A]/75 border-[#FCD34D]/65 text-[#B45309] dark:from-amber-950/50 dark:via-amber-950/35 dark:to-slate-900 dark:border-slate-800 dark:text-amber-300',
+  'bg-gradient-to-br from-[#D1FAE5] via-[#E5FCEF] to-[#A7F3D0]/80 border-[#6EE7B7]/65 text-[#047857] dark:from-emerald-950/60 dark:via-emerald-950/40 dark:to-slate-900 dark:border-slate-800 dark:text-emerald-300',
+  'bg-gradient-to-br from-[#E0F2FE] via-[#EDF8FF] to-[#BAE6FD]/80 border-[#7DD3FC]/65 text-[#0369A1] dark:from-sky-950/60 dark:via-sky-950/40 dark:to-slate-900 dark:border-slate-800 dark:text-sky-300',
 ] as const;
 
 function getThumbTint(seed: string): string {
@@ -113,8 +114,8 @@ const ProductThumb = memo(function ProductThumb({
 
   return (
     <div
-      className={`w-full h-22 rounded-lg overflow-hidden relative flex items-center justify-center shrink-0 border border-[#E2E8F0]/70 dark:border-slate-800 ${
-        showImg ? 'bg-slate-100 dark:bg-slate-900' : getThumbTint(seed)
+      className={`w-full h-22 rounded-lg overflow-hidden relative flex items-center justify-center shrink-0 border ${
+        showImg ? 'bg-slate-100 dark:bg-slate-900 border-[#C4D3E6] dark:border-slate-800' : getThumbTint(seed)
       }`}
     >
       {showImg ? (
@@ -129,7 +130,7 @@ const ProductThumb = memo(function ProductThumb({
             }`}
           />
           <span
-            className={`absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-white/92 dark:bg-slate-950/88 text-[10px] tabular-nums font-semibold shadow-xs ${toneClass}`}
+            className={`absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-white/94 dark:bg-slate-950/88 text-[10px] tabular-nums font-bold shadow-xs ${toneClass}`}
           >
             {stockLabel}
           </span>
@@ -137,14 +138,14 @@ const ProductThumb = memo(function ProductThumb({
       ) : (
         <>
           <span
-            className={`text-xl font-extrabold tracking-tight opacity-85 select-none transition-transform duration-200 ${
+            className={`text-xl font-extrabold tracking-tight opacity-90 select-none transition-transform duration-200 ${
               disabled ? '' : 'group-hover:scale-105'
             }`}
           >
             {getInitials(name)}
           </span>
           <span
-            className={`absolute bottom-1.5 right-2 text-[10px] tabular-nums font-semibold ${toneClass}`}
+            className={`absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-white/82 dark:bg-slate-950/65 text-[10px] tabular-nums font-bold ${toneClass}`}
           >
             {stockLabel}
           </span>
@@ -245,14 +246,14 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
               type="button"
               disabled={outOfStock}
               onClick={() => onAddProduct(p, 1, defaultUnit)}
-              className={`group text-left bg-white dark:bg-[#111C2E] border rounded-xl p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 transition-[border-color,box-shadow,background-color,transform] duration-150 flex flex-col justify-between gap-2 disabled:opacity-55 disabled:cursor-not-allowed disabled:hover:border-[#DCE4F0] dark:disabled:hover:border-slate-800 disabled:hover:shadow-none ${
+              className={`group text-left bg-white dark:bg-[#111C2E] border rounded-xl p-2 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 transition-[border-color,box-shadow,background-color,transform] duration-150 flex flex-col justify-between gap-2 disabled:opacity-55 disabled:cursor-not-allowed disabled:hover:border-[#C0D1E6] dark:disabled:hover:border-slate-800 disabled:hover:shadow-none ${
                 outOfStock
-                  ? 'border-[#DCE4F0] dark:border-slate-800'
+                  ? 'border-[#C4D3E6] dark:border-slate-800'
                   : isJustAdded
-                    ? 'active:scale-[0.985] border-[#2563EB] dark:border-blue-400 ring-2 ring-[#2563EB]/30 bg-blue-50/40 dark:bg-blue-950/30 shadow-[0_8px_20px_-8px_rgba(37,99,235,0.32)]'
+                    ? 'active:scale-[0.985] border-[#2563EB] dark:border-blue-400 ring-2 ring-[#2563EB]/30 bg-blue-50/70 dark:bg-blue-950/30 shadow-[0_8px_22px_-8px_rgba(37,99,235,0.38)]'
                     : inCartQty > 0
-                      ? 'active:scale-[0.985] border-[#2563EB]/65 dark:border-blue-500/65 ring-1 ring-[#2563EB]/15 dark:ring-blue-500/20 shadow-[0_2px_8px_-4px_rgba(37,99,235,0.2)]'
-                      : 'active:scale-[0.985] border-[#DCE4F0] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] hover:border-[#2563EB] dark:hover:border-blue-400 hover:shadow-[0_8px_20px_-8px_rgba(37,99,235,0.28)]'
+                      ? 'active:scale-[0.985] border-[#2563EB] dark:border-blue-500/65 ring-1 ring-[#2563EB]/20 dark:ring-blue-500/20 bg-[#F4F8FF] dark:bg-[#111C2E] shadow-[0_4px_12px_-6px_rgba(37,99,235,0.28)]'
+                      : 'active:scale-[0.985] border-[#C0D1E6] dark:border-slate-800 shadow-[0_2px_6px_-2px_rgba(15,31,56,0.08)] hover:border-[#2563EB] dark:hover:border-blue-400 hover:shadow-[0_10px_22px_-10px_rgba(37,99,235,0.34)]'
               }`}
             >
               <ProductThumb
@@ -297,16 +298,16 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
                 )}
               </div>
 
-              <div className="pt-1.5 px-0.5 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-1.5">
+              <div className="pt-1.5 pb-2 px-2.5 -mx-2 -mb-2 mt-0.5 bg-[#EFF5FC] dark:bg-slate-900/35 border-t border-[#D6E2F0] dark:border-slate-800/80 flex items-center justify-between gap-1.5">
                 <div className="min-w-0 truncate">
                   <span
-                    className={`text-[13.5px] font-bold tabular-nums text-[#0F172A] dark:text-white transition-colors ${
-                      outOfStock ? '' : 'group-hover:text-[#2563EB] dark:group-hover:text-blue-400'
+                    className={`text-[13.5px] font-extrabold tabular-nums text-[#0F1F38] dark:text-white transition-colors ${
+                      outOfStock ? '' : 'group-hover:text-[#1D4ED8] dark:group-hover:text-blue-400'
                     }`}
                   >
                     {formatMoney(price, sym)}
                   </span>
-                  <span className="ml-0.5 text-[10px] text-[#64748B] dark:text-slate-400">
+                  <span className="ml-0.5 text-[10px] font-medium text-[#5B7290] dark:text-slate-400">
                     /{defaultUnit.unitCode}
                   </span>
                   {isWholesale && (
@@ -316,10 +317,10 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
                   )}
                 </div>
                 <span
-                  className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-sm font-bold leading-none transition-colors shrink-0 ${
+                  className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-sm font-bold leading-none transition-colors shrink-0 border ${
                     outOfStock
-                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'
-                      : 'bg-[#EFF6FF] dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-300 group-hover:bg-[#2563EB] group-hover:text-white'
+                      ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500'
+                      : 'bg-[#DBEAFE] dark:bg-blue-950/60 border-[#93C5FD]/80 dark:border-blue-800/70 text-[#1D4ED8] dark:text-blue-300 group-hover:bg-[#2563EB] group-hover:border-[#2563EB] group-hover:text-white'
                   }`}
                 >
                   +
@@ -330,7 +331,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
         })}
 
         {branchProducts.length === 0 && (
-          <div className="col-span-full bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl p-12 flex flex-col items-center justify-center gap-2.5 text-center">
+          <div className="col-span-full bg-white dark:bg-[#111C2E] border border-[#C0D1E6] dark:border-slate-800 rounded-xl p-12 flex flex-col items-center justify-center gap-2.5 text-center shadow-xs">
             <span className="w-11 h-11 rounded-full bg-[#F1F5F9] dark:bg-slate-800 flex items-center justify-center text-[#94A3B8]">
               <Package className="w-5 h-5" />
             </span>
@@ -353,9 +354,9 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
   }
 
   return (
-    <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl overflow-hidden shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+    <div className="bg-white dark:bg-[#111C2E] border border-[#C0D1E6] dark:border-slate-800 rounded-xl overflow-hidden shadow-[0_3px_12px_-6px_rgba(15,31,56,0.16)]">
       {branchProducts.length > 0 && (
-        <div className="sticky top-0 z-10 px-4 py-2 bg-[#F8FAFC] dark:bg-slate-900/90 border-b border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
+        <div className="sticky top-0 z-10 px-4 py-2 bg-gradient-to-r from-[#0F1F38] to-[#1E3352] dark:bg-none dark:bg-slate-900/90 border-b border-white/10 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-blue-100 dark:text-slate-400">
           <span>Product</span>
           <div className="flex items-center gap-4 shrink-0">
             <span className="w-20 text-right">Stock</span>
@@ -364,7 +365,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
           </div>
         </div>
       )}
-      <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
+      <div className="divide-y divide-[#DCE6F2] dark:divide-slate-800/80">
         {branchProducts.map((p) => {
           const inv = inventoryByProduct.get(p.productId);
           const norm = normalizeProduct(p);
@@ -396,12 +397,12 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
               onClick={() => onAddProduct(p, 1, defaultUnit)}
               className={`group w-full px-4 py-2.5 text-left transition-colors flex items-center justify-between gap-3 disabled:opacity-55 disabled:cursor-not-allowed ${
                 outOfStock
-                  ? ''
+                  ? 'even:bg-[#F4F8FD] dark:even:bg-transparent'
                   : isJustAdded
-                    ? 'bg-blue-50 dark:bg-blue-950/45'
+                    ? 'bg-blue-100/80 dark:bg-blue-950/45'
                     : inCartQty > 0
-                      ? 'bg-blue-50/45 dark:bg-blue-950/20 hover:bg-blue-50/80 dark:hover:bg-blue-950/35'
-                      : 'hover:bg-[#F8FAFC] dark:hover:bg-slate-800/50'
+                      ? 'bg-[#EFF6FF] dark:bg-blue-950/20 hover:bg-[#DBEAFE]/80 dark:hover:bg-blue-950/35'
+                      : 'even:bg-[#F4F8FD] dark:even:bg-transparent hover:bg-[#E6F0FD] dark:hover:bg-slate-800/50'
               }`}
             >
               <div className="min-w-0 flex-1 flex items-center gap-2.5">
@@ -463,8 +464,8 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
                         : 'Unstocked'}
                 </span>
                 <span
-                  className={`text-[13px] font-bold tabular-nums text-[#0F172A] dark:text-white w-24 text-right transition-colors ${
-                    outOfStock ? '' : 'group-hover:text-[#2563EB] dark:group-hover:text-blue-400'
+                  className={`text-[13px] font-extrabold tabular-nums text-[#0F1F38] dark:text-white w-24 text-right transition-colors ${
+                    outOfStock ? '' : 'group-hover:text-[#1D4ED8] dark:group-hover:text-blue-400'
                   }`}
                 >
                   {formatMoney(price, sym)}
@@ -473,10 +474,10 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
                   )}
                 </span>
                 <span
-                  className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-sm font-bold leading-none transition-colors shrink-0 ${
+                  className={`inline-flex items-center justify-center w-6 h-6 rounded-lg text-sm font-bold leading-none transition-colors shrink-0 border ${
                     outOfStock
-                      ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500'
-                      : 'bg-[#EFF6FF] dark:bg-blue-950/60 text-[#2563EB] dark:text-blue-300 group-hover:bg-[#2563EB] group-hover:text-white'
+                      ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-400 dark:text-slate-500'
+                      : 'bg-[#DBEAFE] dark:bg-blue-950/60 border-[#93C5FD]/80 dark:border-blue-800/70 text-[#1D4ED8] dark:text-blue-300 group-hover:bg-[#2563EB] group-hover:border-[#2563EB] group-hover:text-white'
                   }`}
                 >
                   +
