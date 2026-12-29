@@ -3,7 +3,6 @@ import express from "express";
 
 // server/lib/firebaseAdmin.ts
 import { getApp, getApps, initializeApp } from "firebase-admin/app";
-import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 
 // server/lib/firebaseTokenVerifier.ts
@@ -61,15 +60,18 @@ var cachedAdminAuthAttempted = false;
 var cachedAdminAuthInstance = null;
 async function getSafeAdminAuth() {
   if (!resolvedFirebaseProjectId) return null;
+  if (Boolean(process.env.VERCEL) && !process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim()) {
+    return null;
+  }
   if (cachedAdminAuthAttempted) return cachedAdminAuthInstance;
   cachedAdminAuthAttempted = true;
   try {
-    const [{ getApp: getApp2, getApps: getApps2, initializeApp: initializeApp2 }, { getAuth: getAuth2 }] = await Promise.all([
+    const [{ getApp: getApp2, getApps: getApps2, initializeApp: initializeApp2 }, { getAuth }] = await Promise.all([
       import("firebase-admin/app"),
       import("firebase-admin/auth")
     ]);
     const app = getApps2().length > 0 ? getApp2() : initializeApp2({ projectId: resolvedFirebaseProjectId });
-    cachedAdminAuthInstance = getAuth2(app);
+    cachedAdminAuthInstance = getAuth(app);
     return cachedAdminAuthInstance;
   } catch {
     cachedAdminAuthInstance = null;
@@ -181,7 +183,8 @@ async function verifyFirebaseIdToken(token) {
 // server/lib/firebaseAdmin.ts
 var firebaseProjectId = resolvedFirebaseProjectId;
 var firestoreDatabaseId = resolvedFirestoreDatabaseId;
-var adminApp = firebaseProjectId ? getApps().length > 0 ? getApp() : initializeApp({ projectId: firebaseProjectId }) : null;
+var shouldSkipEagerAdminInit = Boolean(process.env.VERCEL) && !process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim();
+var adminApp = !shouldSkipEagerAdminInit && firebaseProjectId ? getApps().length > 0 ? getApp() : initializeApp({ projectId: firebaseProjectId }) : null;
 var adminDb = adminApp ? firestoreDatabaseId && firestoreDatabaseId !== "(default)" ? getFirestore(adminApp, firestoreDatabaseId) : getFirestore(adminApp) : null;
 function getDeploymentRuntimeConfig() {
   const mode = process.env.DEPLOYMENT_MODE?.trim().toLowerCase() === "dedicated" ? "dedicated" : "shared";
@@ -9308,7 +9311,8 @@ function createVercelApiApp() {
     }
   });
   app.use((req, res, next) => {
-    if (req.body && typeof req.body === "object" && Object.keys(req.body).length > 0) {
+    const hasPreParsedBody = req.body !== void 0 && req.body !== null && typeof req.body === "object" && !Buffer.isBuffer(req.body) || Boolean(req.readableEnded);
+    if (hasPreParsedBody) {
       next();
       return;
     }

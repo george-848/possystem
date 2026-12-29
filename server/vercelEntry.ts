@@ -32,7 +32,13 @@ function createVercelApiApp(): Express {
     },
   });
   app.use((req, res, next) => {
-    if (req.body && typeof req.body === 'object' && Object.keys(req.body as object).length > 0) {
+    const hasPreParsedBody =
+      (req.body !== undefined &&
+        req.body !== null &&
+        typeof req.body === 'object' &&
+        !Buffer.isBuffer(req.body)) ||
+      Boolean((req as { readableEnded?: boolean }).readableEnded);
+    if (hasPreParsedBody) {
       next();
       return;
     }

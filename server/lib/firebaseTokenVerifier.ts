@@ -96,6 +96,12 @@ let cachedAdminAuthInstance: import('firebase-admin/auth').Auth | null = null;
 
 export async function getSafeAdminAuth(): Promise<import('firebase-admin/auth').Auth | null> {
   if (!resolvedFirebaseProjectId) return null;
+  if (
+    Boolean(process.env.VERCEL) &&
+    !process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim()
+  ) {
+    return null;
+  }
   if (cachedAdminAuthAttempted) return cachedAdminAuthInstance;
   cachedAdminAuthAttempted = true;
   try {

@@ -1,5 +1,4 @@
 import { getApp, getApps, initializeApp, type App } from 'firebase-admin/app';
-import { getAuth, type Auth } from 'firebase-admin/auth';
 import { getFirestore, type Firestore } from 'firebase-admin/firestore';
 import {
   getConfiguredPlatformAdminEmails,
@@ -15,21 +14,21 @@ export const firebaseProjectId: string | null = resolvedFirebaseProjectId;
 
 export const firestoreDatabaseId: string = resolvedFirestoreDatabaseId;
 
-export const adminApp: App | null = firebaseProjectId
-  ? getApps().length > 0
-    ? getApp()
-    : initializeApp({ projectId: firebaseProjectId })
-  : null;
+const shouldSkipEagerAdminInit =
+  Boolean(process.env.VERCEL) && !process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim();
+
+export const adminApp: App | null =
+  !shouldSkipEagerAdminInit && firebaseProjectId
+    ? getApps().length > 0
+      ? getApp()
+      : initializeApp({ projectId: firebaseProjectId })
+    : null;
 
 export const adminDb: Firestore | null = adminApp
   ? firestoreDatabaseId && firestoreDatabaseId !== '(default)'
     ? getFirestore(adminApp, firestoreDatabaseId)
     : getFirestore(adminApp)
   : null;
-
-export function getAdminAuth(): Auth | null {
-  return adminApp ? getAuth(adminApp) : null;
-}
 
 export interface DeploymentRuntimeConfig {
   deploymentMode: 'shared' | 'dedicated';
