@@ -298,7 +298,7 @@ export const PosCartPanel = memo(function PosCartPanel({
 
   return (
     <div
-      className={`w-full lg:w-[380px] xl:w-[420px] 2xl:w-[440px] shrink-0 bg-white dark:bg-[#111C2E] border border-[#BFCFE4] dark:border-slate-800 rounded-xl shadow-[0_6px_22px_-8px_rgba(15,31,56,0.2)] overflow-hidden flex flex-col lg:h-[calc(100%-3rem)] lg:self-start lg:min-h-0 ${
+      className={`w-full lg:w-[380px] xl:w-[420px] 2xl:w-[440px] shrink-0 bg-white dark:bg-[#111C2E] border border-[#CBD5E1] dark:border-slate-800 rounded-xl shadow-[0_6px_18px_-8px_rgba(15,31,56,0.18)] overflow-hidden flex flex-col lg:h-[calc(100%-3rem)] lg:self-start lg:min-h-0 ${
         mobileTab === 'catalog' ? 'hidden lg:flex' : 'flex'
       }`}
     >
@@ -370,7 +370,7 @@ export const PosCartPanel = memo(function PosCartPanel({
       )}
 
       {/* Customer Selection & Price Tier */}
-      <div className="shrink-0 px-3 py-1.5 border-b border-[#D0DDEE] dark:border-slate-800 space-y-1.5 bg-[#EEF4FC] dark:bg-slate-900/40">
+      <div className="shrink-0 px-3 py-1.5 border-b border-[#CFDCEB] dark:border-slate-800 space-y-1.5 bg-[#F1F5FA] dark:bg-slate-900/40">
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-semibold text-[#64748B] dark:text-slate-400">
             Price Tier
@@ -465,7 +465,7 @@ export const PosCartPanel = memo(function PosCartPanel({
 
       {/* Cart Column Micro-Header */}
       {cart.length > 0 && (
-        <div className="shrink-0 px-3 py-1.5 bg-[#E4EDF9] dark:bg-slate-900/50 border-b border-[#D0DDEE] dark:border-slate-800/80 flex items-center gap-1.5 text-[10.5px] font-semibold text-[#334155] dark:text-slate-400">
+        <div className="shrink-0 px-3 py-1.5 bg-[#E8EEF6] dark:bg-slate-900/50 border-b border-[#CFDCEB] dark:border-slate-800/80 flex items-center gap-1.5 text-[10.5px] font-semibold text-[#334155] dark:text-slate-400">
           <span className="flex-1 min-w-0">Item</span>
           <span className="w-[78px] text-center shrink-0">Qty</span>
           <span className="w-[68px] text-right shrink-0">Amount</span>
@@ -569,11 +569,11 @@ export const PosCartPanel = memo(function PosCartPanel({
                   )}
                 </button>
 
-                <div className="flex items-center border border-[#E2E8F0] dark:border-slate-700 rounded-md overflow-hidden shrink-0 h-6 bg-white dark:bg-[#0B1320]">
+                <div className="flex items-center border border-[#DCE4F0] dark:border-slate-700 rounded-md overflow-hidden shrink-0 h-6 bg-white dark:bg-[#0B1320]">
                   <button
                     type="button"
                     onClick={() => updateCartQty(line.lineKey, norm.allowDecimalQty ? -0.5 : -1)}
-                    className="w-5 h-full flex items-center justify-center text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors"
+                    className="w-5 h-full flex items-center justify-center text-[#475569] dark:text-slate-300 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors"
                     aria-label={`Decrease quantity for ${line.product.name}`}
                   >
                     <Minus className="w-2.5 h-2.5" />
@@ -585,12 +585,12 @@ export const PosCartPanel = memo(function PosCartPanel({
                     aria-label={`Quantity for ${line.product.name}`}
                     value={line.quantity}
                     onChange={(e) => setCartLineQty(line.lineKey, e.target.value)}
-                    className="w-9 h-full text-center text-[11px] tabular-nums font-semibold bg-transparent text-[#0F172A] dark:text-slate-100 border-x border-[#E2E8F0] dark:border-slate-700 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                    className="w-9 h-full text-center text-[11px] tabular-nums font-semibold bg-transparent text-[#0F172A] dark:text-slate-100 border-x border-[#DCE4F0] dark:border-slate-700 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                   />
                   <button
                     type="button"
                     onClick={() => updateCartQty(line.lineKey, norm.allowDecimalQty ? 0.5 : 1)}
-                    className="w-5 h-full flex items-center justify-center text-[#475569] dark:text-slate-300 hover:bg-[#F1F5F9] dark:hover:bg-slate-800 transition-colors"
+                    className="w-5 h-full flex items-center justify-center text-[#475569] dark:text-slate-300 hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors"
                     aria-label={`Increase quantity for ${line.product.name}`}
                   >
                     <Plus className="w-2.5 h-2.5" />
@@ -1157,11 +1157,7 @@ export const PosCartPanel = memo(function PosCartPanel({
             </div>
           </>
         )}
-        <div
-          className={`flex items-baseline justify-between ${
-            cart.length > 0 ? 'pt-2.5 border-t border-[#E2E8F0] dark:border-slate-800' : 'pt-0.5'
-          }`}
-        >
+        <div className="flex items-baseline justify-between">
           <span
             className={`text-xs font-bold tracking-wide ${
               cart.length > 0 ? 'text-[#475569] dark:text-slate-300' : 'text-[#94A3B8] dark:text-slate-500'

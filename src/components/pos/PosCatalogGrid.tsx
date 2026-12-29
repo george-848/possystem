@@ -105,17 +105,17 @@ const ProductThumb = memo(function ProductThumb({
 
   const toneClass =
     stockTone === 'service'
-      ? 'text-indigo-700 dark:text-indigo-300'
+      ? 'text-[#3730A3] bg-white/90 dark:bg-slate-950/75 dark:text-indigo-300'
       : stockTone === 'out'
-        ? 'text-[#DC2626] dark:text-red-400'
+        ? 'text-[#B91C1C] bg-white/90 dark:bg-slate-950/75 dark:text-red-400'
         : stockTone === 'low'
-          ? 'text-amber-700 dark:text-amber-400'
-          : 'text-[#15803D] dark:text-emerald-400';
+          ? 'text-[#B45309] bg-white/90 dark:bg-slate-950/75 dark:text-amber-400'
+          : 'text-[#047857] bg-white/90 dark:bg-slate-950/75 dark:text-emerald-400';
 
   return (
     <div
       className={`w-full h-22 rounded-lg overflow-hidden relative flex items-center justify-center shrink-0 border ${
-        showImg ? 'bg-slate-100 dark:bg-slate-900 border-[#C4D3E6] dark:border-slate-800' : getThumbTint(seed)
+        showImg ? 'bg-slate-100 dark:bg-slate-900 border-[#CBD5E1] dark:border-slate-800' : getThumbTint(seed)
       }`}
     >
       {showImg ? (
@@ -130,7 +130,7 @@ const ProductThumb = memo(function ProductThumb({
             }`}
           />
           <span
-            className={`absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-white/94 dark:bg-slate-950/88 text-[10px] tabular-nums font-bold shadow-xs ${toneClass}`}
+            className={`absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] tabular-nums font-bold shadow-2xs leading-none ${toneClass}`}
           >
             {stockLabel}
           </span>
@@ -145,7 +145,7 @@ const ProductThumb = memo(function ProductThumb({
             {getInitials(name)}
           </span>
           <span
-            className={`absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded bg-white/82 dark:bg-slate-950/65 text-[10px] tabular-nums font-bold ${toneClass}`}
+            className={`absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md text-[10px] tabular-nums font-bold shadow-2xs leading-none ${toneClass}`}
           >
             {stockLabel}
           </span>
@@ -154,7 +154,7 @@ const ProductThumb = memo(function ProductThumb({
       {inCartQty > 0 && (
         <span
           aria-label={`${inCartQty} in cart`}
-          className="absolute top-1.5 right-1.5 min-w-[20px] h-5 px-1.5 rounded-md bg-[#2563EB] text-white text-[10.5px] font-bold tabular-nums leading-none inline-flex items-center justify-center shadow-sm shadow-blue-700/35"
+          className="absolute top-1.5 right-1.5 min-w-[20px] h-5 px-1.5 rounded-md bg-[#2563EB] text-white text-[10.5px] font-bold tabular-nums leading-none inline-flex items-center justify-center shadow-sm shadow-blue-700/30"
         >
           {inCartQty}
         </span>
@@ -246,14 +246,14 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
               type="button"
               disabled={outOfStock}
               onClick={() => onAddProduct(p, 1, defaultUnit)}
-              className={`group text-left bg-white dark:bg-[#111C2E] border rounded-xl p-2 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 transition-[border-color,box-shadow,background-color,transform] duration-150 flex flex-col justify-between gap-2 disabled:opacity-55 disabled:cursor-not-allowed disabled:hover:border-[#C0D1E6] dark:disabled:hover:border-slate-800 disabled:hover:shadow-none ${
+              className={`group text-left bg-white dark:bg-[#111C2E] border rounded-xl p-2 overflow-hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]/40 transition-[border-color,box-shadow,background-color,transform] duration-150 flex flex-col justify-between gap-2 disabled:opacity-55 disabled:cursor-not-allowed disabled:hover:border-[#CBD5E1] dark:disabled:hover:border-slate-800 disabled:hover:shadow-none ${
                 outOfStock
-                  ? 'border-[#C4D3E6] dark:border-slate-800'
+                  ? 'border-[#CBD5E1] dark:border-slate-800 bg-[#F8FAFC] dark:bg-[#111C2E]'
                   : isJustAdded
-                    ? 'active:scale-[0.985] border-[#2563EB] dark:border-blue-400 ring-2 ring-[#2563EB]/30 bg-blue-50/70 dark:bg-blue-950/30 shadow-[0_8px_22px_-8px_rgba(37,99,235,0.38)]'
+                    ? 'active:scale-[0.985] border-[#2563EB] dark:border-blue-400 ring-2 ring-[#2563EB]/25 bg-[#EFF6FF]/85 dark:bg-blue-950/30 shadow-[0_8px_22px_-8px_rgba(37,99,235,0.34)]'
                     : inCartQty > 0
-                      ? 'active:scale-[0.985] border-[#2563EB] dark:border-blue-500/65 ring-1 ring-[#2563EB]/20 dark:ring-blue-500/20 bg-[#F4F8FF] dark:bg-[#111C2E] shadow-[0_4px_12px_-6px_rgba(37,99,235,0.28)]'
-                      : 'active:scale-[0.985] border-[#C0D1E6] dark:border-slate-800 shadow-[0_2px_6px_-2px_rgba(15,31,56,0.08)] hover:border-[#2563EB] dark:hover:border-blue-400 hover:shadow-[0_10px_22px_-10px_rgba(37,99,235,0.34)]'
+                      ? 'active:scale-[0.985] border-[#3B82F6] dark:border-blue-500/65 ring-1 ring-[#2563EB]/18 dark:ring-blue-500/20 bg-[#F0F7FF] dark:bg-[#111C2E] shadow-xs'
+                      : 'active:scale-[0.985] border-[#CBD5E1] dark:border-slate-800 shadow-[0_1px_2px_rgba(15,31,56,0.06)] hover:border-[#2563EB] dark:hover:border-blue-400 hover:shadow-[0_6px_16px_-6px_rgba(37,99,235,0.28)]'
               }`}
             >
               <ProductThumb
@@ -298,7 +298,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
                 )}
               </div>
 
-              <div className="pt-1.5 pb-2 px-2.5 -mx-2 -mb-2 mt-0.5 bg-[#EFF5FC] dark:bg-slate-900/35 border-t border-[#D6E2F0] dark:border-slate-800/80 flex items-center justify-between gap-1.5">
+              <div className="pt-1.5 pb-2 px-2.5 -mx-2 -mb-2 mt-0.5 bg-[#F1F5FA] dark:bg-slate-900/35 border-t border-[#CFDCEB] dark:border-slate-800/80 flex items-center justify-between gap-1.5">
                 <div className="min-w-0 truncate">
                   <span
                     className={`text-[13.5px] font-extrabold tabular-nums text-[#0F1F38] dark:text-white transition-colors ${
@@ -307,11 +307,11 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
                   >
                     {formatMoney(price, sym)}
                   </span>
-                  <span className="ml-0.5 text-[10px] font-medium text-[#5B7290] dark:text-slate-400">
+                  <span className="ml-0.5 text-[10px] font-medium text-[#526987] dark:text-slate-400">
                     /{defaultUnit.unitCode}
                   </span>
                   {isWholesale && (
-                    <span className="ml-1 text-[10px] text-[#0D9488] dark:text-teal-400 font-bold">
+                    <span className="ml-1 text-[9.5px] text-[#0D9488] font-bold">
                       W
                     </span>
                   )}
@@ -331,7 +331,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
         })}
 
         {branchProducts.length === 0 && (
-          <div className="col-span-full bg-white dark:bg-[#111C2E] border border-[#C0D1E6] dark:border-slate-800 rounded-xl p-12 flex flex-col items-center justify-center gap-2.5 text-center shadow-xs">
+          <div className="col-span-full bg-white dark:bg-[#111C2E] border border-[#CFDCEB] dark:border-slate-800 rounded-xl p-12 flex flex-col items-center justify-center gap-2.5 text-center">
             <span className="w-11 h-11 rounded-full bg-[#F1F5F9] dark:bg-slate-800 flex items-center justify-center text-[#94A3B8]">
               <Package className="w-5 h-5" />
             </span>
@@ -354,7 +354,7 @@ export const PosCatalogGrid = memo(function PosCatalogGrid({
   }
 
   return (
-    <div className="bg-white dark:bg-[#111C2E] border border-[#C0D1E6] dark:border-slate-800 rounded-xl overflow-hidden shadow-[0_3px_12px_-6px_rgba(15,31,56,0.16)]">
+    <div className="bg-white dark:bg-[#111C2E] border border-[#CFDCEB] dark:border-slate-800 rounded-xl overflow-hidden shadow-xs">
       {branchProducts.length > 0 && (
         <div className="sticky top-0 z-10 px-4 py-2 bg-gradient-to-r from-[#0F1F38] to-[#1E3352] dark:bg-none dark:bg-slate-900/90 border-b border-white/10 dark:border-slate-800 flex items-center justify-between text-[11px] font-semibold text-blue-100 dark:text-slate-400">
           <span>Product</span>

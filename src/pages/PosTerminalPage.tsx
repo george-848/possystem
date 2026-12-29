@@ -3464,7 +3464,7 @@ export function PosTerminalPage() {
   return (
     <div className="flex flex-col gap-2 lg:h-[calc(100dvh-4.75rem)] lg:overflow-hidden">
       {/* Mobile / Portrait-Tablet Segmented Switcher (< lg) */}
-      <div className="lg:hidden bg-[#EAF1FA] dark:bg-[#111C2E] border border-[#C0D1E6] dark:border-slate-800 rounded-xl shadow-[0_2px_6px_-2px_rgba(15,31,56,0.1)] p-1 grid grid-cols-2 gap-1 shrink-0">
+      <div className="lg:hidden bg-[#F1F5FA] dark:bg-[#111C2E] border border-[#CFDCEB] dark:border-slate-800 rounded-xl shadow-xs p-1 grid grid-cols-2 gap-1 shrink-0">
         <button
           type="button"
           onClick={() => setMobileTab('catalog')}
@@ -3832,13 +3832,13 @@ export function PosTerminalPage() {
         {/* Zone 1 (Desktop lg+): Vertical Touch Category Rail */}
         <aside
           aria-label="Product categories"
-          className="hidden lg:flex flex-col w-32 xl:w-36 shrink-0 lg:h-[calc(100%-3rem)] lg:self-start lg:min-h-0 bg-[#EEF4FC] dark:bg-[#111C2E] border border-[#C0D1E6] dark:border-slate-800 rounded-xl shadow-[0_4px_14px_-6px_rgba(15,31,56,0.16)] overflow-hidden"
+          className="hidden lg:flex flex-col w-32 xl:w-36 shrink-0 lg:h-[calc(100%-3rem)] lg:self-start lg:min-h-0 bg-[#EFF4FA] dark:bg-[#111C2E] border border-[#CFDCEB] dark:border-slate-800 rounded-xl shadow-xs overflow-hidden"
         >
           <div className="px-2.5 py-2.5 bg-gradient-to-r from-[#0F1F38] to-[#1E3352] dark:bg-none border-b border-white/10 dark:border-slate-800 shrink-0 flex items-center justify-between gap-1">
             <span className="text-[11px] font-bold tracking-tight text-white dark:text-slate-300 truncate">
               Categories
             </span>
-            <span className="px-1.5 py-0.5 rounded bg-white/15 dark:bg-transparent text-[10px] font-semibold tabular-nums text-blue-100 dark:text-slate-400 shrink-0 leading-none">
+            <span className="text-[10px] font-semibold tabular-nums text-blue-100 dark:text-slate-400 shrink-0">
               {visiblePosCategories.length + 1}
             </span>
           </div>
@@ -3853,16 +3853,16 @@ export function PosTerminalPage() {
               title={`All (${categoryCounts.all})`}
               className={`w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg text-left text-[11.5px] font-semibold transition-colors ${
                 selectedCategory === 'all'
-                  ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-sm shadow-blue-700/30'
-                  : 'text-[#1E3352] dark:text-slate-200 hover:bg-[#DAE7F7] dark:hover:bg-slate-800'
+                  ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-sm shadow-blue-700/25'
+                  : 'text-[#1E3352] dark:text-slate-200 hover:bg-white/85 dark:hover:bg-slate-800'
               }`}
             >
               <span className="truncate">All</span>
               <span
-                className={`min-w-[18px] text-right text-[10px] tabular-nums font-semibold shrink-0 ${
+                className={`text-[10px] tabular-nums font-semibold shrink-0 ${
                   selectedCategory === 'all'
                     ? 'text-blue-100'
-                    : 'text-[#475569] dark:text-slate-400'
+                    : 'text-[#526987] dark:text-slate-400'
                 }`}
               >
                 {categoryCounts.all}
@@ -3883,18 +3883,18 @@ export function PosTerminalPage() {
                     title={`${c.name} (${count})`}
                     className={`w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg text-left text-[11.5px] font-semibold transition-colors ${
                       isSelected
-                        ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-sm shadow-blue-700/30'
+                        ? 'bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] text-white shadow-sm shadow-blue-700/25'
                         : count === 0
-                          ? 'text-[#64748B] dark:text-slate-500 opacity-60 hover:opacity-100 hover:bg-[#DAE7F7] dark:hover:bg-slate-800'
-                          : 'text-[#1E3352] dark:text-slate-300 hover:bg-[#DAE7F7] dark:hover:bg-slate-800 hover:text-[#0F1F38] dark:hover:text-white'
+                          ? 'text-[#64748B] dark:text-slate-500 opacity-60 hover:opacity-100 hover:bg-white/80 dark:hover:bg-slate-800'
+                          : 'text-[#1E3352] dark:text-slate-300 hover:bg-white/85 dark:hover:bg-slate-800 hover:text-[#0F1F38] dark:hover:text-white'
                     }`}
                   >
                     <span className="truncate">{c.name}</span>
                     <span
-                      className={`min-w-[18px] text-right text-[10px] tabular-nums font-semibold shrink-0 ${
+                      className={`text-[10px] tabular-nums font-semibold shrink-0 ${
                         isSelected
                           ? 'text-blue-100'
-                          : 'text-[#5B7290] dark:text-slate-500'
+                          : 'text-[#526987] dark:text-slate-500'
                       }`}
                     >
                       {count}
@@ -3904,7 +3904,7 @@ export function PosTerminalPage() {
               })}
           </div>
 
-          <div className="p-1.5 border-t border-[#C4D3E6] dark:border-slate-800 shrink-0 space-y-1.5 bg-[#E1EBF8] dark:bg-slate-900/40">
+          <div className="p-1.5 border-t border-[#CFDCEB] dark:border-slate-800 shrink-0 space-y-1.5 bg-[#E6EDF6] dark:bg-slate-900/40">
             {(activeSellingLocation || isAllLocationsMode) && (
               <button
                 type="button"
@@ -3966,7 +3966,7 @@ export function PosTerminalPage() {
           }`}
         >
           {/* Unified Barcode & Search Bar (single always-mounted refs for F2/F3) */}
-          <div className="bg-[#F2F7FD] dark:bg-[#111C2E] border border-[#C0D1E6] dark:border-slate-800 rounded-xl shadow-[0_3px_10px_-5px_rgba(15,31,56,0.14)] p-2 space-y-2 shrink-0">
+          <div className="bg-[#F4F7FB] dark:bg-[#111C2E] border border-[#CFDCEB] dark:border-slate-800 rounded-xl shadow-xs p-2 space-y-2 shrink-0">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
               <form onSubmit={handleBarcodeSubmit} className="md:col-span-6 flex items-center gap-1.5">
                 <div className="relative flex-1 min-w-0">
@@ -4086,15 +4086,15 @@ export function PosTerminalPage() {
             {activeParentCategory && activeParentSubcategories.length > 0 && (
               <div
                 aria-label={`${activeParentCategory.name} subcategories`}
-                className="flex items-center gap-1.5 overflow-x-auto pt-1.5 border-t border-[#D2E0F2] dark:border-slate-800"
+                className="flex items-center gap-1.5 overflow-x-auto pt-1.5 border-t border-[#CFDCEB] dark:border-slate-800"
               >
                 <button
                   type="button"
                   onClick={() => setSelectedSubcategory('all')}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
                     selectedSubcategory === 'all'
-                      ? 'bg-gradient-to-r from-[#0F1F38] to-[#1E3352] dark:bg-none dark:bg-slate-100 text-white dark:text-[#0F172A] shadow-xs'
-                      : 'bg-white dark:bg-slate-800/80 border border-[#C4D3E6] dark:border-transparent text-[#1E3352] dark:text-slate-300 hover:bg-[#E2EEFC] dark:hover:bg-slate-700'
+                      ? 'bg-[#0F1F38] dark:bg-slate-100 text-white dark:text-[#0F172A]'
+                      : 'bg-white dark:bg-slate-800/80 border border-[#CBD5E1] dark:border-transparent text-[#1E3352] dark:text-slate-300 hover:bg-[#E2E8F0] dark:hover:bg-slate-700'
                   }`}
                 >
                   All in {activeParentCategory.name} ({parentRolledUpCount.get(activeParentCategory.categoryId) || 0})
@@ -4106,8 +4106,8 @@ export function PosTerminalPage() {
                     onClick={() => setSelectedSubcategory(sub.categoryId)}
                     className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
                       selectedSubcategory === sub.categoryId
-                        ? 'bg-gradient-to-r from-[#0F1F38] to-[#1E3352] dark:bg-none dark:bg-slate-100 text-white dark:text-[#0F172A] shadow-xs'
-                        : 'bg-white dark:bg-slate-800/80 border border-[#C4D3E6] dark:border-transparent text-[#1E3352] dark:text-slate-300 hover:bg-[#E2EEFC] dark:hover:bg-slate-700'
+                        ? 'bg-[#0F1F38] dark:bg-slate-100 text-white dark:text-[#0F172A]'
+                        : 'bg-white dark:bg-slate-800/80 border border-[#CBD5E1] dark:border-transparent text-[#1E3352] dark:text-slate-300 hover:bg-[#E2E8F0] dark:hover:bg-slate-700'
                     }`}
                   >
                     {sub.name} ({categoryCounts.byId.get(sub.categoryId) || 0})
@@ -4121,7 +4121,7 @@ export function PosTerminalPage() {
             <div
               className={`shrink-0 px-3 py-1.5 rounded-lg border text-xs flex items-center justify-between gap-2 ${
                 lastScan.status === 'success'
-                  ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-200 dark:border-blue-800 text-[#0F172A] dark:text-blue-200'
+                  ? 'bg-[#EFF6FF] dark:bg-blue-950/40 border-[#BFDBFE] dark:border-blue-800 text-[#0F1F38] dark:text-blue-200'
                   : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-[#DC2626] dark:text-red-200'
               }`}
             >
