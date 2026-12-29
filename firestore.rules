@@ -404,10 +404,11 @@ service cloud.firestore {
 
     function isValidCategory(data) {
       return data.keys().hasAll(['categoryId', 'organizationId', 'name', 'status', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['categoryId', 'organizationId', 'name', 'description', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['categoryId', 'organizationId', 'name', 'description', 'parentCategoryId', 'status', 'createdAt', 'updatedAt']) &&
         isRefId(data.categoryId) && isRefId(data.organizationId) &&
         isStr(data.name, 1, 120) &&
         optStr(data, 'description', 300) &&
+        optStr(data, 'parentCategoryId', 128) &&
         data.status in ['active', 'archived'];
     }
 
@@ -1473,7 +1474,7 @@ service cloud.firestore {
             hasPermission(existing().organizationId, 'products.edit') &&
             incoming().organizationId == existing().organizationId &&
             incoming().createdAt == existing().createdAt &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'status', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'parentCategoryId', 'status', 'updatedAt'])
           )
         );
       allow delete: if existing().status == 'archived' &&

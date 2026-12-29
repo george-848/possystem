@@ -75,6 +75,12 @@ import {
   type ScannerInputConfig,
 } from '../lib/barcode';
 import {
+  buildCategoryMap,
+  getEffectiveParentId,
+  getSubcategories,
+  getTopLevelCategories,
+} from '../lib/categoryHierarchy';
+import {
   type CustomerDisplayPayload,
   publishCustomerDisplayState,
   subscribeCustomerDisplaySyncRequests,
@@ -277,6 +283,7 @@ export function PosTerminalPage() {
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string>('all');
   const [menuView, setMenuView] = useState<'compact' | 'list'>('compact');
   const [onlyStockedAtLocation, setOnlyStockedAtLocation] = useState<boolean>(() => {
     try {
@@ -1205,37 +1212,114 @@ export function PosTerminalPage() {
     getProductAvailability,
   ]);
 
-  const sellableCategoryIds = useMemo(() => {
-    const ids = new Set<string>();
+  const categoryById = useMemo(
+    () => buildCategoryMap(effectiveCategories),
+    [effectiveCategories]
+  );
+
+  const activeSubcategoriesByParent = useMemo(() => {
+    const map = new Map<string, typeof effectiveCategories>();
+    for (const c of effectiveCategories) {
+      if (c.status !== 'active') continue;
+      const pid = getEffectiveParentId(c, categoryById);
+      if (!pid) continue;
+      const list = map.get(pid) || [];
+      list.push(c);
+      map.set(pid, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => a.name.localeCompare(b.name));
+    }
+    return map;
+  }, [effectiveCategories, categoryById]);
+
+  const sellableCountByDirectCategory = useMemo(() => {
+    const byId = new Map<string, number>();
     for (const p of effectiveProducts) {
       if (!p.categoryId) continue;
       if (!isProductAvailableAtBranch(p, activeBranchId)) continue;
       if (!normalizeProduct(p).canSell) continue;
-      ids.add(p.categoryId);
+      byId.set(p.categoryId, (byId.get(p.categoryId) || 0) + 1);
     }
-    return ids;
+    return byId;
   }, [effectiveProducts, activeBranchId]);
 
-  const visiblePosCategories = useMemo(
+  const visiblePosCategories = useMemo(() => {
+    return getTopLevelCategories(effectiveCategories).filter((c) => {
+      if (c.status !== 'active') return false;
+      if ((sellableCountByDirectCategory.get(c.categoryId) || 0) > 0) return true;
+      const kids = activeSubcategoriesByParent.get(c.categoryId) || [];
+      return kids.some((k) => (sellableCountByDirectCategory.get(k.categoryId) || 0) > 0);
+    });
+  }, [effectiveCategories, sellableCountByDirectCategory, activeSubcategoriesByParent]);
+
+  const activeParentCategory = useMemo(
     () =>
-      effectiveCategories.filter(
-        (c) => c.status === 'active' && sellableCategoryIds.has(c.categoryId)
-      ),
-    [effectiveCategories, sellableCategoryIds]
+      selectedCategory === 'all'
+        ? null
+        : visiblePosCategories.find((c) => c.categoryId === selectedCategory) || null,
+    [selectedCategory, visiblePosCategories]
   );
 
-  useEffect(() => {
-    if (selectedCategory !== 'all' && !sellableCategoryIds.has(selectedCategory)) {
-      setSelectedCategory('all');
+  const activeParentSubcategories = useMemo(() => {
+    if (selectedCategory === 'all') return [];
+    return getSubcategories(effectiveCategories, selectedCategory).filter(
+      (c) => c.status === 'active' && (sellableCountByDirectCategory.get(c.categoryId) || 0) > 0
+    );
+  }, [selectedCategory, effectiveCategories, sellableCountByDirectCategory]);
+
+  const parentRolledUpCount = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const parent of visiblePosCategories) {
+      let total = categoryCounts.byId.get(parent.categoryId) || 0;
+      const kids = activeSubcategoriesByParent.get(parent.categoryId) || [];
+      for (const kid of kids) {
+        total += categoryCounts.byId.get(kid.categoryId) || 0;
+      }
+      map.set(parent.categoryId, total);
     }
-  }, [selectedCategory, sellableCategoryIds]);
+    return map;
+  }, [visiblePosCategories, categoryCounts.byId, activeSubcategoriesByParent]);
+
+  useEffect(() => {
+    if (
+      selectedCategory !== 'all' &&
+      !visiblePosCategories.some((c) => c.categoryId === selectedCategory)
+    ) {
+      setSelectedCategory('all');
+      setSelectedSubcategory('all');
+    }
+  }, [selectedCategory, visiblePosCategories]);
+
+  useEffect(() => {
+    if (
+      selectedSubcategory !== 'all' &&
+      !activeParentSubcategories.some((c) => c.categoryId === selectedSubcategory)
+    ) {
+      setSelectedSubcategory('all');
+    }
+  }, [selectedSubcategory, activeParentSubcategories]);
+
+  const activeCategoryMatchIds = useMemo(() => {
+    if (selectedCategory === 'all') return null;
+    if (selectedSubcategory !== 'all') {
+      return new Set<string>([selectedSubcategory]);
+    }
+    const ids = new Set<string>([selectedCategory]);
+    for (const kid of activeParentSubcategories) {
+      ids.add(kid.categoryId);
+    }
+    return ids;
+  }, [selectedCategory, selectedSubcategory, activeParentSubcategories]);
 
   const branchProducts = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     return effectiveProducts.filter((p) => {
       if (!isProductAvailableAtBranch(p, activeBranchId)) return false;
       if (!normalizeProduct(p).canSell) return false;
-      if (selectedCategory !== 'all' && p.categoryId !== selectedCategory) return false;
+      if (activeCategoryMatchIds && (!p.categoryId || !activeCategoryMatchIds.has(p.categoryId))) {
+        return false;
+      }
       if (onlyStockedAtLocation && (activeSellingLocation || isAllLocationsMode)) {
         const avail = getProductAvailability(p);
         if (avail.trackStock && (!avail.hasRecord || avail.availableBaseQty <= 0)) {
@@ -1249,7 +1333,7 @@ export function PosTerminalPage() {
     effectiveProducts,
     productSearchIndex,
     activeBranchId,
-    selectedCategory,
+    activeCategoryMatchIds,
     deferredSearch,
     onlyStockedAtLocation,
     activeSellingLocation,
@@ -3762,7 +3846,10 @@ export function PosTerminalPage() {
           <div className="pos-scroll flex-1 min-h-0 overflow-y-auto p-1.5 space-y-0.5">
             <button
               type="button"
-              onClick={() => setSelectedCategory('all')}
+              onClick={() => {
+                setSelectedCategory('all');
+                setSelectedSubcategory('all');
+              }}
               title={`All (${categoryCounts.all})`}
               className={`w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg text-left text-[11.5px] font-semibold transition-colors ${
                 selectedCategory === 'all'
@@ -3783,13 +3870,16 @@ export function PosTerminalPage() {
             </button>
 
             {visiblePosCategories.map((c) => {
-                const count = categoryCounts.byId.get(c.categoryId) || 0;
+                const count = parentRolledUpCount.get(c.categoryId) || 0;
                 const isSelected = selectedCategory === c.categoryId;
                 return (
                   <button
                     key={c.categoryId}
                     type="button"
-                    onClick={() => setSelectedCategory(c.categoryId)}
+                    onClick={() => {
+                      setSelectedCategory(c.categoryId);
+                      setSelectedSubcategory('all');
+                    }}
                     title={`${c.name} (${count})`}
                     className={`w-full flex items-center justify-between gap-1 px-2 py-1.5 rounded-lg text-left text-[11.5px] font-semibold transition-colors ${
                       isSelected
@@ -3945,7 +4035,10 @@ export function PosTerminalPage() {
               <div className="flex items-center gap-1 overflow-x-auto pb-0.5 flex-1 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setSelectedCategory('all')}
+                  onClick={() => {
+                    setSelectedCategory('all');
+                    setSelectedSubcategory('all');
+                  }}
                   className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
                     selectedCategory === 'all'
                       ? 'bg-[#2563EB] text-white shadow-xs'
@@ -3958,14 +4051,17 @@ export function PosTerminalPage() {
                     <button
                       key={c.categoryId}
                       type="button"
-                      onClick={() => setSelectedCategory(c.categoryId)}
+                      onClick={() => {
+                        setSelectedCategory(c.categoryId);
+                        setSelectedSubcategory('all');
+                      }}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
                         selectedCategory === c.categoryId
                           ? 'bg-[#2563EB] text-white shadow-xs'
                           : 'bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700/80 text-slate-600 dark:text-slate-300'
                       }`}
                     >
-                      {c.name} ({categoryCounts.byId.get(c.categoryId) || 0})
+                      {c.name} ({parentRolledUpCount.get(c.categoryId) || 0})
                     </button>
                   ))}
               </div>
@@ -3986,6 +4082,39 @@ export function PosTerminalPage() {
                 )}
               </div>
             </div>
+
+            {activeParentCategory && activeParentSubcategories.length > 0 && (
+              <div
+                aria-label={`${activeParentCategory.name} subcategories`}
+                className="flex items-center gap-1.5 overflow-x-auto pt-1.5 border-t border-slate-100 dark:border-slate-800"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedSubcategory('all')}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                    selectedSubcategory === 'all'
+                      ? 'bg-[#0F172A] dark:bg-slate-100 text-white dark:text-[#0F172A]'
+                      : 'bg-[#F1F5F9] dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  All in {activeParentCategory.name} ({parentRolledUpCount.get(activeParentCategory.categoryId) || 0})
+                </button>
+                {activeParentSubcategories.map((sub) => (
+                  <button
+                    key={sub.categoryId}
+                    type="button"
+                    onClick={() => setSelectedSubcategory(sub.categoryId)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                      selectedSubcategory === sub.categoryId
+                        ? 'bg-[#0F172A] dark:bg-slate-100 text-white dark:text-[#0F172A]'
+                        : 'bg-[#F1F5F9] dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    }`}
+                  >
+                    {sub.name} ({categoryCounts.byId.get(sub.categoryId) || 0})
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
 
           {lastScan && (

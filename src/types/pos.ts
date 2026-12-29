@@ -251,6 +251,7 @@ export interface Category {
   organizationId: string;
   name: string;
   description?: string;
+  parentCategoryId?: string;
   status: ProductStatus;
   createdAt?: unknown;
   updatedAt?: unknown;

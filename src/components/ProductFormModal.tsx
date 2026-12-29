@@ -25,6 +25,7 @@ import {
   roundStockQty,
 } from '../lib/inventoryEngineMath';
 import { formatMoney, fromMinorUnits, TAX_CATEGORY_LABELS, toMinorUnits } from '../lib/money';
+import { getOrderedCategoryOptions } from '../lib/categoryHierarchy';
 import { sanitizeImageSrc } from '../lib/url';
 import { createProduct, updateProduct } from '../services/catalogService';
 import { resolveEffectiveBranchLocation } from '../services/locationService';
@@ -975,13 +976,13 @@ export function ProductFormModal({
                     className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
                   >
                     <option value="">Uncategorized</option>
-                    {categories
-                      .filter((c) => c.status === 'active')
-                      .map((c) => (
+                    {getOrderedCategoryOptions(categories, { activeOnly: true }).map(
+                      ({ category: c, label }) => (
                         <option key={c.categoryId} value={c.categoryId}>
-                          {c.name}
+                          {label}
                         </option>
-                      ))}
+                      )
+                    )}
                   </select>
                 </div>
 

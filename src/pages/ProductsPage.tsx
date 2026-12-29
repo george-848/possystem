@@ -39,6 +39,11 @@ import {
 } from '../lib/inventoryEngineMath';
 import { computeConsolidatedBranchStock } from '../lib/multiLocationInventory';
 import { formatMoney } from '../lib/money';
+import {
+  buildCategoryLabelMap,
+  getCategoryFilterIds,
+  getOrderedCategoryOptions,
+} from '../lib/categoryHierarchy';
 import { sanitizeImageSrc } from '../lib/url';
 import {
   createCategory,
@@ -129,8 +134,10 @@ export function ProductsPage() {
   const canArchive = hasPermission('products.delete');
   const canAdjustStock = hasPermission('inventory.adjust');
 
-  const categoryMap = useMemo(
-    () => new Map(categories.map((c) => [c.categoryId, c.name])),
+  const categoryMap = useMemo(() => buildCategoryLabelMap(categories), [categories]);
+
+  const orderedCategoryOptions = useMemo(
+    () => getOrderedCategoryOptions(categories),
     [categories]
   );
 
@@ -256,7 +263,10 @@ export function ProductsPage() {
     return products.filter((p) => {
       const norm = normalizeProduct(p);
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
-      if (catFilter !== 'all' && p.categoryId !== catFilter) return false;
+      if (catFilter !== 'all') {
+        const matchIds = getCategoryFilterIds(catFilter, categories);
+        if (!p.categoryId || !matchIds.has(p.categoryId)) return false;
+      }
       if (branchFilter !== 'all' && !isProductAssignedToBranch(p, branchFilter)) return false;
       if (classFilter === 'bundle') {
         if (!p.isBundle) return false;
@@ -276,7 +286,7 @@ export function ProductsPage() {
         locMatch
       );
     });
-  }, [products, statusFilter, catFilter, branchFilter, classFilter, deferredSearch, productLocationsMap]);
+  }, [products, categories, statusFilter, catFilter, branchFilter, classFilter, deferredSearch, productLocationsMap]);
 
   useEffect(() => {
     setPage(1);
@@ -525,9 +535,9 @@ export function ProductsPage() {
             className="px-3 py-1.5 text-xs font-semibold bg-[#F8FAFC] dark:bg-[#0B1320] border border-[#DCE4F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-[#2563EB]"
           >
             <option value="all">All Categories</option>
-            {categories.map((c) => (
+            {orderedCategoryOptions.map(({ category: c, label }) => (
               <option key={c.categoryId} value={c.categoryId}>
-                {c.name}
+                {label}
               </option>
             ))}
           </select>

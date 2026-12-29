@@ -40,7 +40,7 @@ import { getDefaultLocationId, getLocationInventoryDocId } from '../lib/multiLoc
 
 export async function createCategory(
   organizationId: string,
-  data: { name: string; description?: string }
+  data: { name: string; description?: string; parentCategoryId?: string }
 ): Promise<string> {
   const categoryId = makeId('cat');
   const path = `categories/${categoryId}`;
@@ -52,6 +52,7 @@ export async function createCategory(
         organizationId,
         name: data.name.trim(),
         description: data.description?.trim(),
+        parentCategoryId: data.parentCategoryId?.trim() || undefined,
         status: 'active',
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
@@ -62,7 +63,9 @@ export async function createCategory(
       action: 'category.create',
       resourceType: 'category',
       resourceId: categoryId,
-      details: `Created product category "${data.name}"`,
+      details: data.parentCategoryId?.trim()
+        ? `Created subcategory "${data.name}" under ${data.parentCategoryId.trim()}`
+        : `Created product category "${data.name}"`,
     });
     return categoryId;
   } catch (error) {
@@ -73,7 +76,7 @@ export async function createCategory(
 export async function updateCategory(
   categoryId: string,
   organizationId: string,
-  updates: Partial<Pick<Category, 'name' | 'description' | 'status'>>
+  updates: Partial<Pick<Category, 'name' | 'description' | 'parentCategoryId' | 'status'>>
 ): Promise<void> {
   const path = `categories/${categoryId}`;
   try {
@@ -81,6 +84,10 @@ export async function updateCategory(
       name: updates.name !== undefined ? updates.name.trim() : undefined,
       description:
         updates.description !== undefined ? updates.description.trim() || deleteField() : undefined,
+      parentCategoryId:
+        updates.parentCategoryId !== undefined
+          ? updates.parentCategoryId.trim() || deleteField()
+          : undefined,
       status: updates.status,
       updatedAt: serverTimestamp(),
     });
@@ -100,7 +107,7 @@ export async function updateCategory(
 export async function deleteArchivedCategory(params: {
   categoryId: string;
   organizationId: string;
-}): Promise<{ clearedProductsCount: number }> {
+}): Promise<{ clearedProductsCount: number; promotedSubcategoriesCount: number }> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('Authentication required.');
   const path = `categories/${params.categoryId}`;
@@ -119,31 +126,50 @@ export async function deleteArchivedCategory(params: {
   }
 
   try {
-    const linkedProductsSnap = await getDocs(
-      query(
-        collection(db, 'products'),
-        where('organizationId', '==', params.organizationId),
-        where('categoryId', '==', params.categoryId)
-      )
-    );
+    const [linkedProductsSnap, childCatsSnap] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, 'products'),
+          where('organizationId', '==', params.organizationId),
+          where('categoryId', '==', params.categoryId)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, 'categories'),
+          where('organizationId', '==', params.organizationId),
+          where('parentCategoryId', '==', params.categoryId)
+        )
+      ),
+    ]);
     const linkedDocs = linkedProductsSnap.docs;
+    const childDocs = childCatsSnap.docs;
+    const allUpdates: Array<{
+      ref: typeof catRef;
+      data: Record<string, unknown>;
+    }> = [
+      ...linkedDocs.map((pDoc) => ({
+        ref: pDoc.ref,
+        data: { categoryId: deleteField(), updatedAt: serverTimestamp() },
+      })),
+      ...childDocs.map((cDoc) => ({
+        ref: cDoc.ref,
+        data: { parentCategoryId: deleteField(), updatedAt: serverTimestamp() },
+      })),
+    ];
 
-    if (linkedDocs.length === 0) {
+    if (allUpdates.length === 0) {
       const batch = writeBatch(db);
       batch.delete(catRef);
       await batch.commit();
     } else {
-      for (let i = 0; i < linkedDocs.length; i += 400) {
-        const chunk = linkedDocs.slice(i, i + 400);
+      for (let i = 0; i < allUpdates.length; i += 400) {
+        const chunk = allUpdates.slice(i, i + 400);
         const batch = writeBatch(db);
-        for (const pDoc of chunk) {
-          batch.update(pDoc.ref, {
-            categoryId: deleteField(),
-            updatedAt: serverTimestamp(),
-          });
+        for (const u of chunk) {
+          batch.update(u.ref, u.data);
         }
-        const isLast = i + 400 >= linkedDocs.length;
-        if (isLast) {
+        if (i + 400 >= allUpdates.length) {
           batch.delete(catRef);
         }
         await batch.commit();
@@ -155,10 +181,13 @@ export async function deleteArchivedCategory(params: {
       action: 'category.delete',
       resourceType: 'category',
       resourceId: params.categoryId,
-      details: `Permanently deleted archived category "${cat.name}" (cleared from ${linkedDocs.length} product(s))`,
+      details: `Permanently deleted archived category "${cat.name}" (cleared from ${linkedDocs.length} product(s), promoted ${childDocs.length} subcategory(ies))`,
     });
 
-    return { clearedProductsCount: linkedDocs.length };
+    return {
+      clearedProductsCount: linkedDocs.length,
+      promotedSubcategoriesCount: childDocs.length,
+    };
   } catch (error) {
     handleFirestoreError(error, OperationType.DELETE, path);
   }

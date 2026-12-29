@@ -53,6 +53,11 @@ import { useTheme } from '../contexts/ThemeContext';
 import { useToast } from '../contexts/ToastContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import { computeApAgingReport, computeArAgingReport } from '../lib/agingReports';
+import {
+  buildCategoryLabelMap,
+  getCategoryFilterIds,
+  getOrderedCategoryOptions,
+} from '../lib/categoryHierarchy';
 import { getBatchExpiryClassification } from '../lib/batchExpiry';
 import { downloadCsvFile } from '../lib/csv';
 import { normalizeProduct } from '../lib/inventoryEngineMath';
@@ -355,11 +360,17 @@ export default function ReportsPage() {
     return map;
   }, [products]);
 
-  const categoryMap = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const c of categories) map.set(c.categoryId, c.name);
-    return map;
-  }, [categories]);
+  const categoryMap = useMemo(() => buildCategoryLabelMap(categories), [categories]);
+
+  const orderedCategoryOptions = useMemo(
+    () => getOrderedCategoryOptions(categories),
+    [categories]
+  );
+
+  const categoryFilterMatchIds = useMemo(
+    () => (categoryFilter === 'all' ? null : getCategoryFilterIds(categoryFilter, categories)),
+    [categoryFilter, categories]
+  );
 
   const invPriceMap = useMemo(() => {
     const map = new Map<string, { costMinor: number; sellMinor: number }>();
@@ -445,7 +456,9 @@ export default function ReportsPage() {
       if (branchFilter !== 'all' && inv.branchId !== branchFilter) return false;
       const prod = productMap.get(inv.productId);
       if (!prod || !normalizeProduct(prod).trackInventory) return false;
-      if (categoryFilter !== 'all' && prod.categoryId !== categoryFilter) return false;
+      if (categoryFilterMatchIds && (!prod.categoryId || !categoryFilterMatchIds.has(prod.categoryId))) {
+        return false;
+      }
       if (statusFilter === 'healthy_completed' && inv.quantityAvailable <= inv.reorderLevel) {
         return false;
       }
@@ -459,13 +472,15 @@ export default function ReportsPage() {
       }
       return true;
     });
-  }, [branchInventory, branchFilter, categoryFilter, statusFilter, normalizedQuery, productMap, categoryMap]);
+  }, [branchInventory, branchFilter, categoryFilterMatchIds, statusFilter, normalizedQuery, productMap, categoryMap]);
 
   const filteredMovements = useMemo(() => {
     return stockMovements.filter((m) => {
       if (branchFilter !== 'all' && m.branchId !== branchFilter) return false;
       const prod = productMap.get(m.productId);
-      if (categoryFilter !== 'all' && prod?.categoryId !== categoryFilter) return false;
+      if (categoryFilterMatchIds && (!prod?.categoryId || !categoryFilterMatchIds.has(prod.categoryId))) {
+        return false;
+      }
       if (normalizedQuery) {
         const hay = `${prod?.name || ''} ${prod?.sku || ''} ${m.movementType} ${m.reason || ''}`.toLowerCase();
         if (!hay.includes(normalizedQuery)) return false;
@@ -473,7 +488,7 @@ export default function ReportsPage() {
       const d = timestampToDate(m.createdAt);
       return d >= range.start && d <= range.end;
     });
-  }, [stockMovements, branchFilter, categoryFilter, normalizedQuery, productMap, range]);
+  }, [stockMovements, branchFilter, categoryFilterMatchIds, normalizedQuery, productMap, range]);
 
   const filteredTransfers = useMemo(() => {
     return stockTransfers.filter((tr) => {
@@ -1263,7 +1278,9 @@ export default function ReportsPage() {
       for (const inv of branchInventory) {
         if (branchFilter !== 'all' && inv.branchId !== branchFilter) continue;
         const prod = productMap.get(inv.productId);
-        if (categoryFilter !== 'all' && prod?.categoryId !== categoryFilter) continue;
+        if (categoryFilterMatchIds && (!prod?.categoryId || !categoryFilterMatchIds.has(prod.categoryId))) {
+          continue;
+        }
         const costVal = inv.quantityAvailable * inv.costPriceMinor;
         const retailVal = inv.quantityAvailable * inv.sellingPriceMinor;
         rawRows.push({
@@ -1364,7 +1381,7 @@ export default function ReportsPage() {
     filteredSales,
     branchInventory,
     branchFilter,
-    categoryFilter,
+    categoryFilterMatchIds,
     productMap,
     categoryMap,
     branchMap,
@@ -1972,9 +1989,9 @@ export default function ReportsPage() {
                 className="w-full px-3 py-2 text-xs font-medium bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 rounded-lg text-[#0F172A] dark:text-slate-100 focus:outline-none focus:border-[#2563EB]"
               >
                 <option value="all">All Categories</option>
-                {categories.map((c) => (
+                {orderedCategoryOptions.map(({ category: c, label }) => (
                   <option key={c.categoryId} value={c.categoryId}>
-                    {c.name}
+                    {label}
                   </option>
                 ))}
               </select>

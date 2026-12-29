@@ -18,6 +18,14 @@ import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime } from '../lib/money';
 import {
+  buildCategoryMap,
+  getEffectiveParentId,
+  getOrderedCategoryOptions,
+  getSubcategories,
+  getTopLevelCategories,
+  validateParentCategoryAssignment,
+} from '../lib/categoryHierarchy';
+import {
   createCategory,
   deleteArchivedCategory,
   updateCategory,
@@ -41,6 +49,7 @@ export default function CategoriesPage() {
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [parentCategoryId, setParentCategoryId] = useState('');
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -72,38 +81,72 @@ export default function CategoriesPage() {
     return map;
   }, [products, branchStockByProduct]);
 
+  const categoryById = useMemo(() => buildCategoryMap(categories), [categories]);
+
+  const subcategoriesByParent = useMemo(() => {
+    const map = new Map<string, Category[]>();
+    for (const c of categories) {
+      const pid = getEffectiveParentId(c, categoryById);
+      if (!pid) continue;
+      const list = map.get(pid) || [];
+      list.push(c);
+      map.set(pid, list);
+    }
+    return map;
+  }, [categories, categoryById]);
+
+  const topLevelParentOptions = useMemo(
+    () =>
+      getTopLevelCategories(categories).filter(
+        (c) => c.categoryId !== editingCategory?.categoryId && c.status === 'active'
+      ),
+    [categories, editingCategory?.categoryId]
+  );
+
+  const editingHasChildren = useMemo(
+    () =>
+      Boolean(
+        editingCategory &&
+          (subcategoriesByParent.get(editingCategory.categoryId)?.length || 0) > 0
+      ),
+    [editingCategory, subcategoriesByParent]
+  );
+
   const uncategorizedCount = categoryStats.get('__uncategorized__')?.totalProducts || 0;
 
-  const filteredCategories = useMemo(() => {
+  const filteredCategoryEntries = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return categories
-      .filter((c) => {
-        if (statusFilter !== 'all' && c.status !== statusFilter) return false;
-        if (!q) return true;
-        return (
-          c.name.toLowerCase().includes(q) ||
-          (c.description && c.description.toLowerCase().includes(q))
-        );
-      })
-      .sort((a, b) => a.name.localeCompare(b.name));
+    const ordered = getOrderedCategoryOptions(categories);
+    return ordered.filter(({ category: c, parentName }) => {
+      if (statusFilter !== 'all' && c.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        Boolean(parentName && parentName.toLowerCase().includes(q)) ||
+        (c.description && c.description.toLowerCase().includes(q))
+      );
+    });
   }, [categories, statusFilter, search]);
 
   const summary = useMemo(() => {
     const activeCount = categories.filter((c) => c.status === 'active').length;
     const archivedCount = categories.length - activeCount;
+    const subCount = categories.filter((c) => getEffectiveParentId(c, categoryById) !== null).length;
     const categorizedProducts = products.filter((p) => Boolean(p.categoryId)).length;
     return {
       total: categories.length,
       activeCount,
       archivedCount,
+      subCount,
       categorizedProducts,
     };
-  }, [categories, products]);
+  }, [categories, categoryById, products]);
 
-  const openCreateModal = () => {
+  const openCreateModal = (presetParentId = '') => {
     setEditingCategory(null);
     setName('');
     setDescription('');
+    setParentCategoryId(presetParentId);
     setModalOpen(true);
   };
 
@@ -111,26 +154,42 @@ export default function CategoriesPage() {
     setEditingCategory(c);
     setName(c.name);
     setDescription(c.description || '');
+    setParentCategoryId(getEffectiveParentId(c, categoryById) || '');
     setModalOpen(true);
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!organization || !name.trim()) return;
+    const parentCheck = validateParentCategoryAssignment({
+      categoryId: editingCategory?.categoryId,
+      parentCategoryId,
+      categories,
+    });
+    if (!parentCheck.valid) {
+      notify('error', 'Invalid Parent Category', parentCheck.error);
+      return;
+    }
     setSaving(true);
     try {
       if (editingCategory) {
         await updateCategory(editingCategory.categoryId, organization.organizationId, {
           name: name.trim(),
           description: description.trim(),
+          parentCategoryId: parentCategoryId.trim(),
         });
         notify('success', 'Category Updated', `"${name.trim()}" saved.`);
       } else {
         await createCategory(organization.organizationId, {
           name: name.trim(),
           description: description.trim() || undefined,
+          parentCategoryId: parentCategoryId.trim() || undefined,
         });
-        notify('success', 'Category Created', `"${name.trim()}" is now available in catalog & POS.`);
+        notify(
+          'success',
+          parentCategoryId ? 'Subcategory Created' : 'Category Created',
+          `"${name.trim()}" is now available in catalog & POS.`
+        );
       }
       setModalOpen(false);
     } catch (err) {
@@ -147,6 +206,19 @@ export default function CategoriesPage() {
   const handleToggleStatus = async (c: Category) => {
     if (!organization) return;
     const nextStatus = c.status === 'active' ? 'archived' : 'active';
+    if (nextStatus === 'archived') {
+      const activeChildren = getSubcategories(categories, c.categoryId).filter(
+        (child) => child.status === 'active'
+      );
+      if (activeChildren.length > 0) {
+        notify(
+          'error',
+          'Subcategories Still Active',
+          `Archive or move the ${activeChildren.length} active subcategory(ies) under "${c.name}" first.`
+        );
+        return;
+      }
+    }
     try {
       await updateCategory(c.categoryId, organization.organizationId, { status: nextStatus });
       notify('info', 'Category Status Updated', `"${c.name}" marked ${nextStatus}.`);
@@ -167,11 +239,18 @@ export default function CategoriesPage() {
         categoryId: deleteTarget.categoryId,
         organizationId: organization.organizationId,
       });
+      const notes: string[] = [];
+      if (res.clearedProductsCount > 0) {
+        notes.push(`${res.clearedProductsCount} product(s) moved to Uncategorized`);
+      }
+      if (res.promotedSubcategoriesCount > 0) {
+        notes.push(`${res.promotedSubcategoriesCount} subcategory(ies) moved to top-level`);
+      }
       notify(
         'success',
         'Category Deleted',
-        res.clearedProductsCount > 0
-          ? `"${deleteTarget.name}" permanently deleted; ${res.clearedProductsCount} product(s) moved to Uncategorized.`
+        notes.length > 0
+          ? `"${deleteTarget.name}" permanently deleted; ${notes.join(' and ')}.`
           : `"${deleteTarget.name}" permanently deleted.`
       );
       setDeleteTarget(null);
@@ -205,7 +284,7 @@ export default function CategoriesPage() {
             {canCreate && (
               <button
                 type="button"
-                onClick={openCreateModal}
+                onClick={() => openCreateModal()}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-semibold hover:bg-[#1D4ED8] shadow-xs transition-colors whitespace-nowrap"
               >
                 <FolderPlus className="w-3.5 h-3.5" />
@@ -223,7 +302,7 @@ export default function CategoriesPage() {
           value={summary.total}
           icon={<Tags className="w-4 h-4" />}
           iconTone="teal"
-          subtitle={`${summary.activeCount} active · ${summary.archivedCount} archived`}
+          subtitle={`${summary.activeCount} active · ${summary.subCount} subcategor${summary.subCount === 1 ? 'y' : 'ies'}`}
         />
         <KpiCard
           title="Categorized SKUs"
@@ -277,7 +356,7 @@ export default function CategoriesPage() {
       </div>
 
       {/* Category Cards Grid */}
-      {filteredCategories.length === 0 ? (
+      {filteredCategoryEntries.length === 0 ? (
         <div className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-10 text-center space-y-3">
           <div className="inline-flex items-center justify-center bg-[#EFF6FF] dark:bg-blue-950/50 border border-[#DBEAFE] dark:border-blue-800/60 text-[#2563EB] dark:text-blue-400 w-12 h-12 rounded-xl flex items-center justify-center mx-auto">
             <Tags className="w-5 h-5 text-[#2563EB] dark:text-blue-400" />
@@ -295,7 +374,7 @@ export default function CategoriesPage() {
           {categories.length === 0 && canCreate && (
             <button
               type="button"
-              onClick={openCreateModal}
+              onClick={() => openCreateModal()}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 shadow-sm transition-colors"
             >
               <FolderPlus className="w-3.5 h-3.5" />
@@ -305,17 +384,32 @@ export default function CategoriesPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
-          {filteredCategories.map((c, idx) => {
-            const stats = categoryStats.get(c.categoryId) || {
+          {filteredCategoryEntries.map(({ category: c, depth, parentName }, idx) => {
+            const directStats = categoryStats.get(c.categoryId) || {
               totalProducts: 0,
               activeProducts: 0,
               stockUnits: 0,
             };
+            const children = subcategoriesByParent.get(c.categoryId) || [];
+            const rolledUpActive =
+              directStats.activeProducts +
+              children.reduce(
+                (sum, ch) => sum + (categoryStats.get(ch.categoryId)?.activeProducts || 0),
+                0
+              );
+            const rolledUpUnits =
+              directStats.stockUnits +
+              children.reduce(
+                (sum, ch) => sum + (categoryStats.get(ch.categoryId)?.stockUnits || 0),
+                0
+              );
             return (
               <div
                 key={c.categoryId}
                 style={{ animationDelay: `${Math.min(idx * 25, 200)}ms` }}
-                className="bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 flex flex-col justify-between gap-3 group enterprise-fade-up"
+                className={`bg-white dark:bg-[#111C2E] border border-[#DCE4F0] dark:border-slate-800 rounded-xl shadow-[0_1px_2px_rgba(15,23,42,0.03)] p-4 flex flex-col justify-between gap-3 group enterprise-fade-up ${
+                  depth === 1 ? 'border-l-[3px] border-l-[#2563EB]/60' : ''
+                }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
@@ -323,7 +417,9 @@ export default function CategoriesPage() {
                       <div
                         className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
                           c.status === 'active'
-                            ? CATEGORY_SWATCH
+                            ? depth === 1
+                              ? 'bg-blue-50 dark:bg-blue-950/50 text-[#2563EB] dark:text-blue-400 border-blue-200 dark:border-blue-800/70'
+                              : CATEGORY_SWATCH
                             : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border-[#E2E8F0] dark:border-slate-700'
                         }`}
                       >
@@ -336,8 +432,12 @@ export default function CategoriesPage() {
                             {c.status}
                           </StatusBadge>
                         </div>
-                        <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">
-                          Updated {formatDateTime(c.updatedAt)}
+                        <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5 truncate">
+                          {parentName
+                            ? `Inside ${parentName}`
+                            : children.length > 0
+                              ? `${children.length} subcategor${children.length === 1 ? 'y' : 'ies'}`
+                              : `Updated ${formatDateTime(c.updatedAt)}`}
                         </p>
                       </div>
                     </div>
@@ -389,23 +489,35 @@ export default function CategoriesPage() {
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-3 text-slate-600 dark:text-slate-400 tabular-nums">
+                <div className="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2.5 text-slate-600 dark:text-slate-400 tabular-nums min-w-0">
                     <span>
-                      <strong className="font-mono text-[#0F172A] dark:text-white">{stats.activeProducts}</strong> active SKUs
+                      <strong className="font-mono text-[#0F172A] dark:text-white">{rolledUpActive}</strong> active SKUs
                     </span>
                     <span aria-hidden="true">·</span>
                     <span>
-                      <strong className="font-mono text-[#0F172A] dark:text-white">{stats.stockUnits}</strong> branch units
+                      <strong className="font-mono text-[#0F172A] dark:text-white">{rolledUpUnits}</strong> units
                     </span>
                   </div>
-                  <Link
-                    to={`/products?category=${encodeURIComponent(c.categoryId)}`}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400 whitespace-nowrap"
-                  >
-                    Products
-                    <ArrowRight className="w-3 h-3 text-[#2563EB] dark:text-blue-400" />
-                  </Link>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {canCreate && depth === 0 && c.status === 'active' && (
+                      <button
+                        type="button"
+                        onClick={() => openCreateModal(c.categoryId)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap px-2 py-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+                        title={`Add subcategory inside ${c.name}`}
+                      >
+                        + Sub
+                      </button>
+                    )}
+                    <Link
+                      to={`/products?category=${encodeURIComponent(c.categoryId)}`}
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] hover:bg-[#F8FAFC] dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 px-2.5 py-1 text-xs font-semibold text-[#2563EB] dark:text-blue-400"
+                    >
+                      Products
+                      <ArrowRight className="w-3 h-3 text-[#2563EB] dark:text-blue-400" />
+                    </Link>
+                  </div>
                 </div>
               </div>
             );
@@ -453,6 +565,33 @@ export default function CategoriesPage() {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Parent Category (Optional)
+              </label>
+              <select
+                value={parentCategoryId}
+                onChange={(e) => setParentCategoryId(e.target.value)}
+                disabled={editingHasChildren}
+                className="w-full px-3 py-2 text-sm bg-white dark:bg-[#0B1320] border border-[#E2E8F0] dark:border-slate-700 text-[#0F172A] dark:text-slate-100 rounded-xl focus:outline-none focus:border-[#2563EB] dark:focus:border-blue-400 disabled:opacity-60"
+              >
+                <option value="">None (Top-Level Category)</option>
+                {topLevelParentOptions.map((parent) => (
+                  <option key={parent.categoryId} value={parent.categoryId}>
+                    {parent.name}
+                  </option>
+                ))}
+              </select>
+              {editingHasChildren ? (
+                <p className="text-[11px] text-amber-600 dark:text-amber-400 mt-1">
+                  This category has subcategories, so it must stay top-level.
+                </p>
+              ) : (
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Leave empty for a main category, or pick a parent to make it a subcategory.
+                </p>
+              )}
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Description
               </label>
               <textarea
@@ -494,8 +633,12 @@ export default function CategoriesPage() {
           deleteTarget
             ? (() => {
                 const count = categoryStats.get(deleteTarget.categoryId)?.totalProducts || 0;
-                return count > 0
-                  ? `This will permanently delete "${deleteTarget.name}" and move its ${count} assigned product(s) to Uncategorized. This action cannot be undone.`
+                const childCount = subcategoriesByParent.get(deleteTarget.categoryId)?.length || 0;
+                const parts: string[] = [];
+                if (count > 0) parts.push(`move its ${count} assigned product(s) to Uncategorized`);
+                if (childCount > 0) parts.push(`promote its ${childCount} subcategory(ies) to top-level`);
+                return parts.length > 0
+                  ? `This will permanently delete "${deleteTarget.name}" and ${parts.join(' and ')}. This action cannot be undone.`
                   : `This will permanently delete the archived category "${deleteTarget.name}". This action cannot be undone.`;
               })()
             : ''
