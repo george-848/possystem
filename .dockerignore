@@ -1,0 +1,27 @@
+# Dependencies & build outputs
+node_modules
+dist
+build
+coverage
+server.js
+api/index.mjs
+
+# Environment files & local secrets (never copy into container image)
+.env
+.env.*
+!.env.example
+
+# Version control & local tooling
+.git
+.gitignore
+.aistudio
+.vscode
+.idea
+
+# Tests, docs & logs (not required inside production container)
+tests
+*.log
+*.md
+Dockerfile
+cloudbuild.yaml
+vercel.json

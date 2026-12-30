@@ -1,0 +1,229 @@
+# Google Cloud Build pipeline for deploying the Multi-Branch POS Platform to Cloud Run
+# with persistent Firebase/Firestore bindings.
+#
+# Quick manual deploy:
+#   gcloud builds submit --config=cloudbuild.yaml .
+#
+# Override environment values or target project/database:
+#   gcloud builds submit --config=cloudbuild.yaml \
+#     --substitutions=_REGION=europe-west2,_SERVICE_NAME=skymaxpos,_APP_URL=https://pos.yourdomain.com
+#
+# One-time prerequisites for the Cloud Build service account (if using a non-default account):
+#   - roles/run.admin
+#   - roles/iam.serviceAccountUser
+#   - roles/artifactregistry.admin (or writer once the repo exists)
+#   - roles/iam.serviceAccountAdmin + roles/resourcemanager.projectIamAdmin (only if you want
+#     step 2 to auto-create the runner SA and grant Firestore IAM bindings automatically)
+#
+# Recommended secrets to attach in Cloud Run (Google Secret Manager) — preserved across deploys
+# because this pipeline uses --update-env-vars instead of --set-env-vars:
+#   SMTP_USER, SMTP_PASS, RESEND_API_KEY, OTP_SIGNING_SECRET,
+#   PAYSTACK_SECRET_KEY, PAYSTACK_WEBHOOK_SECRET, WEBHOOK_SIGNING_SECRET, CRON_SECRET
+
+substitutions:
+  _REGION: europe-west2
+  _AR_REPO: cloud-run-source-deploy
+  _SERVICE_NAME: skymaxpos
+  _RUNNER_SA_NAME: pos-saas-runner
+
+  # Persistent Firebase / Firestore bindings (keep unchanged to preserve live data & auth)
+  _FIREBASE_PROJECT_ID: fast-wares-5f900
+  _FIRESTORE_DATABASE_ID: ai-studio-c407e108-91a5-4af6-afa9-6e7048272a3f
+
+  # Tenant & build-time branding configuration
+  _DEPLOYMENT_MODE: shared
+  _DEDICATED_TENANT_ID: ""
+  _APP_BRAND_NAME: Multi-Branch POS System
+  _APP_URL: ""
+  _PLATFORM_ADMIN_EMAILS: appiahkubi848@gmail.com
+
+  # Non-secret SMTP settings (store SMTP_USER / SMTP_PASS in Secret Manager)
+  _SMTP_HOST: smtp.gmail.com
+  _SMTP_PORT: "465"
+  _EMAIL_FROM: ""
+  _EMAIL_REPLY_TO: ""
+
+  # Cloud Run scaling & sizing
+  _MIN_INSTANCES: "0"
+  _MAX_INSTANCES: "10"
+  _CPU: "1"
+  _MEMORY: 512Mi
+  _CONCURRENCY: "80"
+  _TIMEOUT: 300s
+  _ALLOW_UNAUTHENTICATED: "true"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  env:
+    - DOCKER_BUILDKIT=1
+
+steps:
+  # 1. Ensure Artifact Registry Docker repository exists (idempotent)
+  - id: ensure-artifact-repo
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -euo
+      - pipefail
+      - -c
+      - |
+        if ! gcloud artifacts repositories describe "${_AR_REPO}" \
+          --project="${PROJECT_ID}" \
+          --location="${_REGION}" >/dev/null 2>&1; then
+          gcloud artifacts repositories create "${_AR_REPO}" \
+            --project="${PROJECT_ID}" \
+            --location="${_REGION}" \
+            --repository-format=docker \
+            --description="Container images for ${_SERVICE_NAME} Cloud Run deployments"
+        fi
+
+  # 2. Ensure dedicated runtime service account & persistent Firestore IAM bindings
+  #    Works for both same-project and cross-project Firestore bindings when Cloud Build has IAM rights.
+  - id: ensure-firestore-iam
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -euo
+      - pipefail
+      - -c
+      - |
+        SA_EMAIL="${_RUNNER_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+
+        if ! gcloud iam service-accounts describe "$${SA_EMAIL}" --project="${PROJECT_ID}" >/dev/null 2>&1; then
+          gcloud iam service-accounts create "${_RUNNER_SA_NAME}" \
+            --project="${PROJECT_ID}" \
+            --display-name="Multi-Branch POS Cloud Run Runner"
+        fi
+
+        # Grant logging in the Cloud Run host project
+        gcloud projects add-iam-policy-binding "${PROJECT_ID}" \
+          --member="serviceAccount:$${SA_EMAIL}" \
+          --role="roles/logging.logWriter" \
+          --condition=None >/dev/null || echo "Note: ensure $${SA_EMAIL} has roles/logging.logWriter in ${PROJECT_ID}."
+
+        # Grant Firestore access in the target Firebase project (same-project or cross-project)
+        gcloud projects add-iam-policy-binding "${_FIREBASE_PROJECT_ID}" \
+          --member="serviceAccount:$${SA_EMAIL}" \
+          --role="roles/datastore.user" \
+          --condition=None >/dev/null || echo "Note: ensure $${SA_EMAIL} has roles/datastore.user in ${_FIREBASE_PROJECT_ID}."
+
+  # 3. Build optimized multi-stage image with layer caching and Vite build-time env vars
+  - id: build-image
+    name: gcr.io/cloud-builders/docker
+    waitFor:
+      - ensure-artifact-repo
+    entrypoint: bash
+    args:
+      - -euo
+      - pipefail
+      - -c
+      - |
+        IMAGE_BASE="${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}"
+        docker pull "$${IMAGE_BASE}:latest" || true
+
+        docker build \
+          --cache-from "$${IMAGE_BASE}:latest" \
+          --build-arg BUILDKIT_INLINE_CACHE=1 \
+          --build-arg VITE_DEPLOYMENT_MODE="${_DEPLOYMENT_MODE}" \
+          --build-arg VITE_DEDICATED_TENANT_ID="${_DEDICATED_TENANT_ID}" \
+          --build-arg VITE_APP_BRAND_NAME="${_APP_BRAND_NAME}" \
+          -t "$${IMAGE_BASE}:${BUILD_ID}" \
+          -t "$${IMAGE_BASE}:latest" \
+          .
+
+  # 4. Push versioned and latest image tags to Artifact Registry
+  - id: push-image
+    name: gcr.io/cloud-builders/docker
+    waitFor:
+      - build-image
+    entrypoint: bash
+    args:
+      - -euo
+      - pipefail
+      - -c
+      - |
+        IMAGE_BASE="${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}"
+        docker push "$${IMAGE_BASE}:${BUILD_ID}"
+        docker push "$${IMAGE_BASE}:latest"
+
+  # 5. Deploy to Cloud Run with persistent Firestore bindings & preserved Secret Manager vars
+  - id: deploy-cloud-run
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    waitFor:
+      - ensure-firestore-iam
+      - push-image
+    entrypoint: bash
+    args:
+      - -euo
+      - pipefail
+      - -c
+      - |
+        IMAGE="${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:${BUILD_ID}"
+        SA_EMAIL="${_RUNNER_SA_NAME}@${PROJECT_ID}.iam.gserviceaccount.com"
+
+        AUTH_FLAG="--no-allow-unauthenticated"
+        if [ "${_ALLOW_UNAUTHENTICATED}" = "true" ]; then
+          AUTH_FLAG="--allow-unauthenticated"
+        fi
+
+        # Use a custom delimiter (^::^) so comma-separated values like PLATFORM_ADMIN_EMAILS stay intact
+        ENV_VARS="^::^NODE_ENV=production::DEPLOYMENT_MODE=${_DEPLOYMENT_MODE}::FIREBASE_PROJECT_ID=${_FIREBASE_PROJECT_ID}::FIRESTORE_DATABASE_ID=${_FIRESTORE_DATABASE_ID}::PLATFORM_ADMIN_EMAILS=${_PLATFORM_ADMIN_EMAILS}::SMTP_HOST=${_SMTP_HOST}::SMTP_PORT=${_SMTP_PORT}"
+
+        if [ -n "${_DEDICATED_TENANT_ID}" ]; then
+          ENV_VARS="$${ENV_VARS}::DEDICATED_TENANT_ID=${_DEDICATED_TENANT_ID}"
+        fi
+        if [ -n "${_APP_URL}" ]; then
+          ENV_VARS="$${ENV_VARS}::APP_URL=${_APP_URL}"
+        fi
+        if [ -n "${_EMAIL_FROM}" ]; then
+          ENV_VARS="$${ENV_VARS}::EMAIL_FROM=${_EMAIL_FROM}"
+        fi
+        if [ -n "${_EMAIL_REPLY_TO}" ]; then
+          ENV_VARS="$${ENV_VARS}::EMAIL_REPLY_TO=${_EMAIL_REPLY_TO}"
+        fi
+
+        gcloud run deploy "${_SERVICE_NAME}" \
+          --project="${PROJECT_ID}" \
+          --image="$${IMAGE}" \
+          --region="${_REGION}" \
+          --platform=managed \
+          --execution-environment=gen2 \
+          --port=3000 \
+          --service-account="$${SA_EMAIL}" \
+          --cpu="${_CPU}" \
+          --memory="${_MEMORY}" \
+          --cpu-boost \
+          --concurrency="${_CONCURRENCY}" \
+          --min-instances="${_MIN_INSTANCES}" \
+          --max-instances="${_MAX_INSTANCES}" \
+          --timeout="${_TIMEOUT}" \
+          --update-env-vars="$${ENV_VARS}" \
+          "$${AUTH_FLAG}" \
+          --quiet
+
+  # 6. Smoke-test /api/health on the deployed Cloud Run revision
+  - id: verify-health
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    waitFor:
+      - deploy-cloud-run
+    entrypoint: bash
+    args:
+      - -euo
+      - pipefail
+      - -c
+      - |
+        SERVICE_URL="$(gcloud run services describe "${_SERVICE_NAME}" \
+          --project="${PROJECT_ID}" \
+          --region="${_REGION}" \
+          --format='value(status.url)')"
+        echo "Deployed URL: $${SERVICE_URL}"
+        echo "Verify this domain is listed in Firebase Console -> Authentication -> Authorized domains."
+
+        if [ "${_ALLOW_UNAUTHENTICATED}" = "true" ]; then
+          curl --fail --silent --show-error --retry 3 --retry-delay 2 "$${SERVICE_URL}/api/health"
+          echo ""
+        fi
+
+images:
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:${BUILD_ID}
+  - ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:latest
