@@ -1,5 +1,10 @@
 import type { CrmQuote, Quotation, Sale, SaleItem, StorefrontOrder } from '../types/pos';
 import { formatMoney } from './money';
+import {
+  formatPaymentMethodLabel,
+  formatSalePaymentSummary,
+  getSalePaymentBreakdown,
+} from './paymentBreakdown';
 
 export const DEFAULT_WHATSAPP_TEMPLATES = {
   receipt: [
@@ -203,7 +208,21 @@ export function buildReceiptWhatsAppMessage(params: {
       params.sale.creditBalanceMinor && params.sale.creditBalanceMinor > 0
         ? `Balance On Credit: ${formatMoney(params.sale.creditBalanceMinor, params.currencySymbol)}`
         : '',
-    paymentMethod: params.sale.paymentMethod.replace('_', ' ').toUpperCase(),
+    paymentMethod: (() => {
+      const summary = formatSalePaymentSummary(params.sale, undefined, {
+        uppercase: true,
+        includeSplitPrefix: true,
+      });
+      const breakdown = getSalePaymentBreakdown(params.sale);
+      if (breakdown.length <= 1) return summary;
+      const details = breakdown
+        .map(
+          (e) =>
+            `${formatPaymentMethodLabel(e.method)}${e.reference ? ` (${e.reference})` : ''}: ${formatMoney(e.amountMinor, params.currencySymbol)}`
+        )
+        .join(', ');
+      return `${summary} (${details})`;
+    })(),
     footer: params.footer || 'Thank you for shopping with us!',
     businessPhoneLine: params.businessPhone ? `WhatsApp: ${params.businessPhone}` : '',
   });

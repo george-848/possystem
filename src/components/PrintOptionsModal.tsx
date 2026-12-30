@@ -3,8 +3,13 @@ import { createPortal } from 'react-dom';
 import { AlertCircle, Download, ExternalLink, Printer, X } from 'lucide-react';
 import { useToast } from '../contexts/ToastContext';
 import { formatDateTime, formatMoney, formatTaxDisplayValue } from '../lib/money';
+import {
+  formatPaymentMethodLabel,
+  formatSalePaymentSummary,
+  getSalePaymentBreakdown,
+} from '../lib/paymentBreakdown';
 import { downloadStructuredPdf } from '../lib/printPdf';
-import { resolveReceiptFields } from '../lib/receiptConfig';
+import { PLATFORM_RECEIPT_ATTRIBUTION, resolveReceiptFields } from '../lib/receiptConfig';
 import { sanitizeImageSrc } from '../lib/url';
 import type { Branch, Organization, Sale, SaleItem, SystemSettings } from '../types/pos';
 import {
@@ -68,6 +73,7 @@ export interface PrintDocumentPayload {
     settings: SystemSettings | null;
     sale: Sale;
     items: SaleItem[];
+    showPlatformAttribution?: boolean;
   };
   productionOrderData?: ProductionOrderPrintData;
   tableData?: {
@@ -148,7 +154,7 @@ function ReceiptSheet({
         monochrome ? 'text-black grayscale' : 'text-slate-800'
       }`}
     >
-      <div className="text-center space-y-1 border-b border-dashed border-slate-400 pb-3">
+      <div className="text-center space-y-1 border-b border-dashed border-slate-400 pb-1.5">
         {rf.logo && sanitizeImageSrc(organization.logoUrl) && (
           <img
             src={sanitizeImageSrc(organization.logoUrl)!}
@@ -172,7 +178,7 @@ function ReceiptSheet({
         )}
       </div>
 
-      <div className="space-y-1 border-b border-dashed border-slate-400 py-2.5">
+      <div className="space-y-1 border-b border-dashed border-slate-400 py-1.5">
         <div className="flex justify-between gap-2">
           <span className="text-slate-500">Receipt No:</span>
           <span className="font-bold text-slate-950">{sale.transactionNumber}</span>
@@ -197,39 +203,48 @@ function ReceiptSheet({
         )}
       </div>
 
-      <div className="space-y-2 border-b border-dashed border-slate-400 py-2.5">
-        <div className="flex justify-between font-bold text-slate-700">
+      <div className="space-y-1.5 border-b border-dashed border-slate-400 py-1.5">
+        <div className="flex justify-between gap-2 font-bold text-slate-700">
           <span>Item</span>
           <span>Amount</span>
         </div>
-        {items.map((item) => (
-          <div key={item.itemId} className="space-y-0.5">
-            <div className="flex justify-between gap-2 text-slate-950">
-              <span className="font-medium">{item.productName}</span>
-              <span className="tabular-nums font-semibold shrink-0">
-                {formatMoney(item.lineTotalMinor, sym)}
-              </span>
-            </div>
-            {(rf.itemBreakdown || (rf.itemSku && item.sku)) && (
-              <div className="text-[10px] text-slate-600 flex justify-between gap-2">
-                <span>
-                  {rf.itemBreakdown
-                    ? `${item.quantity} × ${formatMoney(item.unitPriceMinor, sym)}`
-                    : ''}
-                  {rf.itemSku && item.sku
-                    ? `${rf.itemBreakdown ? ' · ' : ''}SKU: ${item.sku}`
-                    : ''}
+        {items.map((item) => {
+          const unitLabel = item.unitCode ? item.unitCode.trim().toLowerCase() : '';
+          const hasSku = Boolean(rf.itemSku && item.sku);
+          const hasDiscount = Boolean(rf.itemBreakdown && item.discountMinor > 0);
+          const hasExtraLine = hasSku || hasDiscount;
+          return (
+            <div key={item.itemId} className="space-y-0.5">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-slate-950">
+                <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0">
+                  <span className="font-medium break-words max-w-full">{item.productName}</span>
+                  {rf.itemBreakdown && (
+                    <span className="text-[0.82em] leading-tight font-normal text-slate-600 tabular-nums whitespace-nowrap">
+                      {item.quantity}
+                      {unitLabel}
+                      <span className="mx-0.5">×</span>
+                      {formatMoney(item.unitPriceMinor, sym)}
+                    </span>
+                  )}
                 </span>
-                {rf.itemBreakdown && item.discountMinor > 0 && (
-                  <span>Disc: -{formatMoney(item.discountMinor, sym)}</span>
-                )}
+                <span className="ml-auto tabular-nums font-semibold text-slate-950 whitespace-nowrap shrink-0">
+                  {formatMoney(item.lineTotalMinor, sym)}
+                </span>
               </div>
-            )}
-          </div>
-        ))}
+              {hasExtraLine && (
+                <div className="text-[10px] text-slate-600 flex justify-between gap-2">
+                  <span>{hasSku ? `SKU: ${item.sku}` : ''}</span>
+                  {hasDiscount && (
+                    <span className="shrink-0">Disc: -{formatMoney(item.discountMinor, sym)}</span>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
-      <div className="space-y-1 border-b border-dashed border-slate-400 py-2.5">
+      <div className="space-y-1 border-b border-dashed border-slate-400 py-1.5">
         <div className="flex justify-between">
           <span className="text-slate-600">Subtotal</span>
           <span className="tabular-nums">{formatMoney(sale.subtotalMinor, sym)}</span>
@@ -263,11 +278,33 @@ function ReceiptSheet({
       </div>
 
       {rf.paymentMethod && (
-        <div className="space-y-1 py-2.5 text-[10px]">
-          <div className="flex justify-between">
+        <div className="space-y-1 py-1.5 text-[10px]">
+          <div className="flex justify-between gap-2">
             <span className="text-slate-600">Payment Method</span>
-            <span className="uppercase font-semibold">{sale.paymentMethod.replace('_', ' ')}</span>
+            <span className="uppercase font-semibold text-right">
+              {formatSalePaymentSummary(sale, undefined, {
+                uppercase: true,
+                includeSplitPrefix: true,
+              })}
+            </span>
           </div>
+          {getSalePaymentBreakdown(sale).length > 1 && (
+            <div className="pl-2 border-l border-slate-200 space-y-0.5 text-[9.5px] text-slate-600">
+              {getSalePaymentBreakdown(sale)
+                .filter((entry) => entry.method !== 'credit')
+                .map((entry, idx) => (
+                  <div key={`${entry.method}-${idx}`} className="flex justify-between gap-2">
+                    <span className="truncate">
+                      {formatPaymentMethodLabel(entry.method)}
+                      {entry.reference ? ` (${entry.reference})` : ''}
+                    </span>
+                    <span className="tabular-nums shrink-0 font-medium text-slate-900">
+                      {formatMoney(entry.amountMinor, sym)}
+                    </span>
+                  </div>
+                ))}
+            </div>
+          )}
           {sale.amountTenderedMinor !== undefined && (
             <div className="flex justify-between">
               <span className="text-slate-600">Amount Received</span>
@@ -285,12 +322,18 @@ function ReceiptSheet({
 
       {((rf.returnPolicy && settings?.returnPolicy) ||
         (rf.receiptFooter && settings?.receiptFooter)) && (
-        <div className="text-center text-[10px] text-slate-600 pt-2.5 border-t border-dashed border-slate-400 space-y-1">
+        <div className="text-center text-[10px] text-slate-600 pt-1.5 border-t border-dashed border-slate-400 space-y-1">
           {rf.returnPolicy && settings?.returnPolicy && <p>{settings.returnPolicy}</p>}
           {rf.receiptFooter && settings?.receiptFooter && (
             <p className="font-semibold text-slate-800">{settings.receiptFooter}</p>
           )}
         </div>
+      )}
+
+      {data.showPlatformAttribution && (
+        <p className="text-center text-[8.5px] text-slate-400 pt-1 tracking-tight">
+          {PLATFORM_RECEIPT_ATTRIBUTION}
+        </p>
       )}
     </div>
   );

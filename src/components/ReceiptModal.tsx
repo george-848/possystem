@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCoreData } from '../contexts/DataContext';
+import { useEntitlements } from '../contexts/EntitlementContext';
 import { useToast } from '../contexts/ToastContext';
 import {
   isWebSerialSupported,
@@ -23,7 +24,12 @@ import {
   type ThermalWidth,
 } from '../lib/escposPrinter';
 import { formatDateTime, formatMoney, formatTaxDisplayValue } from '../lib/money';
-import { resolveReceiptFields } from '../lib/receiptConfig';
+import {
+  formatPaymentMethodLabel,
+  formatSalePaymentSummary,
+  getSalePaymentBreakdown,
+} from '../lib/paymentBreakdown';
+import { PLATFORM_RECEIPT_ATTRIBUTION, resolveReceiptFields } from '../lib/receiptConfig';
 import { buildTicketLinesFromTicket } from '../lib/restaurantRouting';
 import { sanitizeImageSrc } from '../lib/url';
 import {
@@ -32,9 +38,17 @@ import {
   sanitizeWhatsAppPhone,
 } from '../lib/whatsapp';
 import { apiRequest } from '../services/auditService';
-import { downloadReceiptPdf } from '../services/posService';
+import { downloadReceiptPdf, fetchSalePayments } from '../services/posService';
 import { reprintOrderTicket } from '../services/restaurantService';
-import type { Branch, OrderTicket, Organization, Sale, SaleItem, SystemSettings } from '../types/pos';
+import type {
+  Branch,
+  OrderTicket,
+  Organization,
+  PaymentRecord,
+  Sale,
+  SaleItem,
+  SystemSettings,
+} from '../types/pos';
 import { PrintOptionsModal } from './PrintOptionsModal';
 
 interface ReceiptModalProps {
@@ -59,7 +73,9 @@ export function ReceiptModal({
   customerPhone,
 }: ReceiptModalProps) {
   const { customers, orderTickets, printers } = useCoreData();
+  const { entitlements } = useEntitlements();
   const { notify } = useToast();
+  const showPlatformAttribution = Boolean(entitlements.inTrial);
   const [printOpen, setPrintOpen] = useState(false);
   const [showWhatsAppPanel, setShowWhatsAppPanel] = useState(false);
   const [showThermalBar, setShowThermalBar] = useState(false);
@@ -74,8 +90,43 @@ export function ReceiptModal({
   const [escPosBusy, setEscPosBusy] = useState(false);
   const [escPosError, setEscPosError] = useState<string | null>(null);
   const [reprintingTicketId, setReprintingTicketId] = useState<string | null>(null);
+  const [fallbackPayments, setFallbackPayments] = useState<PaymentRecord[]>([]);
   const webUsbAvailable = isWebUsbSupported();
   const webSerialAvailable = isWebSerialSupported();
+
+  // Fetch payments on demand for older split sales that don't yet carry paymentBreakdown
+  useEffect(() => {
+    if (!open || !sale?.saleId || !organization?.organizationId) {
+      setFallbackPayments([]);
+      return;
+    }
+    const hasEmbedded = Array.isArray(sale.paymentBreakdown) && sale.paymentBreakdown.length > 0;
+    if (hasEmbedded || sale.paymentMethod !== 'split') {
+      setFallbackPayments([]);
+      return;
+    }
+    let active = true;
+    void fetchSalePayments(sale.saleId, organization.organizationId).then((rows) => {
+      if (active) setFallbackPayments(rows);
+    });
+    return () => {
+      active = false;
+    };
+  }, [open, sale?.saleId, sale?.paymentMethod, sale?.paymentBreakdown, organization?.organizationId]);
+
+  const effectiveBreakdown = useMemo(
+    () => (sale ? getSalePaymentBreakdown(sale, fallbackPayments) : []),
+    [sale, fallbackPayments]
+  );
+
+  const effectiveSale = useMemo<Sale | null>(() => {
+    if (!sale) return null;
+    if (Array.isArray(sale.paymentBreakdown) && sale.paymentBreakdown.length > 0) return sale;
+    if (effectiveBreakdown.length > 1) {
+      return { ...sale, paymentBreakdown: effectiveBreakdown };
+    }
+    return sale;
+  }, [sale, effectiveBreakdown]);
 
   const saleTickets = useMemo(() => {
     if (!settings?.restaurantModuleEnabled || !sale?.saleId) return [];
@@ -148,7 +199,7 @@ export function ReceiptModal({
     businessName: organization.businessName,
     branchName: branch ? branch.branchName : undefined,
     currencySymbol: sym,
-    sale,
+    sale: effectiveSale || sale,
     items,
     footer: settings?.whatsappReceiptFooter || settings?.receiptFooter,
     businessPhone: settings?.whatsappBusinessPhone || organization.phone,
@@ -220,11 +271,12 @@ export function ReceiptModal({
         organization,
         branch,
         settings,
-        sale,
+        sale: effectiveSale || sale,
         items,
         width: thermalWidth,
         transport: thermalTransport,
         openDrawer,
+        showPlatformAttribution,
       });
       notify(
         'success',
@@ -311,7 +363,14 @@ export function ReceiptModal({
               <button
                 type="button"
                 onClick={() => {
-                  void downloadReceiptPdf({ organization, branch, settings, sale, items });
+                  void downloadReceiptPdf({
+                    organization,
+                    branch,
+                    settings,
+                    sale: effectiveSale || sale,
+                    items,
+                    showPlatformAttribution,
+                  });
                 }}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#DCE4F0] dark:border-slate-700 bg-white dark:bg-[#0B1320] hover:border-[#2563EB] text-xs font-semibold text-[#334155] dark:text-slate-200 transition-colors whitespace-nowrap"
               >
@@ -483,8 +542,8 @@ export function ReceiptModal({
 
           {/* Thermal Paper Preview Well */}
           <div className="pos-scroll flex-1 min-h-0 overflow-y-auto bg-[#F1F5F9] dark:bg-[#0B1320] p-4 sm:p-5">
-            <div className="p-5 sm:p-6 font-mono text-xs bg-white text-slate-800 space-y-4 rounded-xl border border-[#DCE4F0] dark:border-slate-700 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.18)]">
-              <div className="text-center space-y-1 border-b border-dashed border-slate-300 pb-4">
+            <div className="p-5 sm:p-6 font-mono text-xs bg-white text-slate-800 space-y-2 rounded-xl border border-[#DCE4F0] dark:border-slate-700 shadow-[0_6px_24px_-12px_rgba(15,23,42,0.18)]">
+              <div className="text-center space-y-1 border-b border-dashed border-slate-300 pb-2">
                 {rf.logo && sanitizeImageSrc(organization.logoUrl) && (
                   <img
                     src={sanitizeImageSrc(organization.logoUrl)!}
@@ -510,7 +569,7 @@ export function ReceiptModal({
                 )}
               </div>
 
-              <div className="space-y-1 border-b border-dashed border-slate-300 pb-3">
+              <div className="space-y-1 border-b border-dashed border-slate-300 pb-2">
                 <div className="flex justify-between">
                   <span className="text-slate-500">Receipt No:</span>
                   <span className="font-semibold text-slate-900">{sale.transactionNumber}</span>
@@ -538,43 +597,61 @@ export function ReceiptModal({
                 )}
               </div>
 
-              <div className="space-y-2 border-b border-dashed border-slate-300 pb-3">
-                <div className="flex justify-between font-semibold text-slate-600">
+              <div className="space-y-1.5 border-b border-dashed border-slate-300 pb-2">
+                <div className="flex justify-between gap-2 font-semibold text-slate-600">
                   <span>Item</span>
                   <span>Amount</span>
                 </div>
-                {items.map((item) => (
-                  <div key={item.itemId} className="space-y-0.5">
-                    <div className="flex justify-between gap-2 text-slate-900">
-                      <span className="font-medium">{item.productName}</span>
-                      <span className="tabular-nums font-semibold shrink-0">
-                        {formatMoney(item.lineTotalMinor, sym)}
-                      </span>
-                    </div>
-                    {(rf.itemBreakdown || (rf.itemSku && item.sku)) && (
-                      <div className="text-[11px] text-slate-500 flex justify-between gap-2">
-                        <span>
-                          {rf.itemBreakdown
-                            ? `${item.quantity}${item.unitCode ? ` ${item.unitCode}` : ''} × ${formatMoney(item.unitPriceMinor, sym)}${
-                                item.conversionFactor && item.conversionFactor > 1 && item.baseQuantity
-                                  ? ` (${item.baseQuantity} base)`
-                                  : ''
-                              }`
-                            : ''}
-                          {rf.itemSku && item.sku
-                            ? `${rf.itemBreakdown ? ' · ' : ''}SKU: ${item.sku}`
-                            : ''}
+                {items.map((item) => {
+                  const unitLabel = item.unitCode ? item.unitCode.trim().toLowerCase() : '';
+                  const hasBaseQty = Boolean(
+                    rf.itemBreakdown &&
+                      item.conversionFactor &&
+                      item.conversionFactor > 1 &&
+                      item.baseQuantity
+                  );
+                  const hasSku = Boolean(rf.itemSku && item.sku);
+                  const hasDiscount = Boolean(rf.itemBreakdown && item.discountMinor > 0);
+                  const hasExtraLine = hasBaseQty || hasSku || hasDiscount;
+                  return (
+                    <div key={item.itemId} className="space-y-0.5">
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-slate-900">
+                        <span className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 min-w-0">
+                          <span className="font-medium break-words max-w-full">
+                            {item.productName}
+                          </span>
+                          {rf.itemBreakdown && (
+                            <span className="text-[10px] leading-tight font-normal text-slate-500 tabular-nums whitespace-nowrap">
+                              {item.quantity}
+                              {unitLabel}
+                              <span className="mx-0.5">×</span>
+                              {formatMoney(item.unitPriceMinor, sym)}
+                            </span>
+                          )}
                         </span>
-                        {rf.itemBreakdown && item.discountMinor > 0 && (
-                          <span>Disc: -{formatMoney(item.discountMinor, sym)}</span>
-                        )}
+                        <span className="ml-auto tabular-nums font-semibold text-slate-900 whitespace-nowrap shrink-0">
+                          {formatMoney(item.lineTotalMinor, sym)}
+                        </span>
                       </div>
-                    )}
-                  </div>
-                ))}
+                      {hasExtraLine && (
+                        <div className="text-[10px] text-slate-500 flex justify-between gap-2">
+                          <span>
+                            {hasBaseQty ? `${item.baseQuantity} base` : ''}
+                            {hasSku ? `${hasBaseQty ? ' · ' : ''}SKU: ${item.sku}` : ''}
+                          </span>
+                          {hasDiscount && (
+                            <span className="shrink-0">
+                              Disc: -{formatMoney(item.discountMinor, sym)}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
 
-              <div className="space-y-1.5 border-b border-dashed border-slate-300 pb-3">
+              <div className="space-y-1 border-b border-dashed border-slate-300 pb-2">
                 <div className="flex justify-between">
                   <span className="text-slate-500">Subtotal</span>
                   <span className="tabular-nums">{formatMoney(sale.subtotalMinor, sym)}</span>
@@ -627,29 +704,52 @@ export function ReceiptModal({
 
               {rf.paymentMethod && (
                 <div className="space-y-1 text-[11px]">
-                  <div className="flex justify-between">
+                  <div className="flex justify-between gap-2">
                     <span className="text-slate-500">Payment Method</span>
-                    <span className="uppercase font-medium">
-                      {sale.paymentMethod.replace('_', ' ')}
+                    <span className="uppercase font-medium text-right">
+                      {formatSalePaymentSummary(effectiveSale || sale, fallbackPayments, {
+                        uppercase: true,
+                        includeSplitPrefix: true,
+                      })}
                     </span>
                   </div>
-                  {(sale.storeCreditUsedMinor || 0) > 0 && (
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Store Credit Applied</span>
-                      <span className="tabular-nums">
-                        {formatMoney(sale.storeCreditUsedMinor || 0, sym)}
-                      </span>
+                  {effectiveBreakdown.length > 1 ? (
+                    <div className="pl-2 border-l border-slate-200 space-y-0.5 text-[10.5px] text-slate-600">
+                      {effectiveBreakdown
+                        .filter((entry) => entry.method !== 'credit')
+                        .map((entry, idx) => (
+                          <div key={`${entry.method}-${idx}`} className="flex justify-between gap-2">
+                            <span className="truncate">
+                              {formatPaymentMethodLabel(entry.method)}
+                              {entry.reference ? ` (${entry.reference})` : ''}
+                            </span>
+                            <span className="tabular-nums shrink-0 font-medium text-slate-800">
+                              {formatMoney(entry.amountMinor, sym)}
+                            </span>
+                          </div>
+                        ))}
                     </div>
-                  )}
-                  {(sale.giftCardUsedMinor || 0) > 0 && (
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">
-                        Gift Card ({sale.giftCardCode || 'Applied'})
-                      </span>
-                      <span className="tabular-nums">
-                        {formatMoney(sale.giftCardUsedMinor || 0, sym)}
-                      </span>
-                    </div>
+                  ) : (
+                    <>
+                      {(sale.storeCreditUsedMinor || 0) > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">Store Credit Applied</span>
+                          <span className="tabular-nums">
+                            {formatMoney(sale.storeCreditUsedMinor || 0, sym)}
+                          </span>
+                        </div>
+                      )}
+                      {(sale.giftCardUsedMinor || 0) > 0 && (
+                        <div className="flex justify-between">
+                          <span className="text-slate-500">
+                            Gift Card ({sale.giftCardCode || 'Applied'})
+                          </span>
+                          <span className="tabular-nums">
+                            {formatMoney(sale.giftCardUsedMinor || 0, sym)}
+                          </span>
+                        </div>
+                      )}
+                    </>
                   )}
                   {sale.amountTenderedMinor !== undefined && (
                     <div className="flex justify-between">
@@ -692,12 +792,18 @@ export function ReceiptModal({
 
               {((rf.returnPolicy && settings?.returnPolicy) ||
                 (rf.receiptFooter && settings?.receiptFooter)) && (
-                <div className="text-center text-[11px] text-slate-500 pt-3 border-t border-dashed border-slate-300 space-y-1.5">
+                <div className="text-center text-[11px] text-slate-500 pt-2 border-t border-dashed border-slate-300 space-y-1">
                   {rf.returnPolicy && settings?.returnPolicy && <p>{settings.returnPolicy}</p>}
                   {rf.receiptFooter && settings?.receiptFooter && (
                     <p className="font-medium text-slate-700">{settings.receiptFooter}</p>
                   )}
                 </div>
+              )}
+
+              {showPlatformAttribution && (
+                <p className="text-center text-[9.5px] text-slate-400 pt-1 tracking-tight">
+                  {PLATFORM_RECEIPT_ATTRIBUTION}
+                </p>
               )}
             </div>
           </div>
@@ -729,6 +835,7 @@ export function ReceiptModal({
             settings,
             sale,
             items,
+            showPlatformAttribution,
           },
         }}
       />

@@ -15,6 +15,13 @@ import { useCoreData } from '../contexts/DataContext';
 import { useToast } from '../contexts/ToastContext';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
 import { formatDateTime, formatMoney, timestampToDate } from '../lib/money';
+import {
+  formatPaymentMethodLabel,
+  formatSalePaymentSummary,
+  getSalePaymentBreakdown,
+  getSalePaymentSearchText,
+  saleMatchesPaymentFilter,
+} from '../lib/paymentBreakdown';
 import { replayOfflineSalesQueue } from '../services/offlineSyncService';
 import { fetchSaleItems } from '../services/posService';
 import type { PaymentMethod, Sale, SaleItem } from '../types/pos';
@@ -155,13 +162,14 @@ export function SalesPage() {
       if (isSuperAdmin && branchFilter === 'active' && s.branchId !== activeBranchId) return false;
       if (isSuperAdmin && branchFilter !== 'all' && branchFilter !== 'active' && s.branchId !== branchFilter)
         return false;
-      if (paymentFilter !== 'all' && s.paymentMethod !== paymentFilter) return false;
+      if (!saleMatchesPaymentFilter(s, paymentFilter)) return false;
       if (!matchesDatePreset(s.createdAt, datePreset, customStart, customEnd)) return false;
       if (!q) return true;
       return (
         s.transactionNumber.toLowerCase().includes(q) ||
         (s.cashierName && s.cashierName.toLowerCase().includes(q)) ||
-        (s.customerName && s.customerName.toLowerCase().includes(q))
+        (s.customerName && s.customerName.toLowerCase().includes(q)) ||
+        getSalePaymentSearchText(s).includes(q)
       );
     });
   }, [
@@ -538,8 +546,28 @@ export function SalesPage() {
                   <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300">
                     {s.customerName || 'Walk-in'}
                   </td>
-                  <td className="px-4 py-2.5 text-xs capitalize text-slate-600 dark:text-slate-300">
-                    {s.paymentMethod.replace('_', ' ')}
+                  <td className="px-4 py-2.5 text-xs text-slate-600 dark:text-slate-300">
+                    {(() => {
+                      const breakdown = getSalePaymentBreakdown(s);
+                      const summary = formatSalePaymentSummary(s);
+                      return (
+                        <div>
+                          <div className="font-medium text-slate-700 dark:text-slate-200">
+                            {summary}
+                          </div>
+                          {breakdown.length > 1 && (
+                            <div className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
+                              {breakdown
+                                .map(
+                                  (e) =>
+                                    `${formatPaymentMethodLabel(e.method)}: ${formatMoney(e.amountMinor, sym)}`
+                                )
+                                .join(' · ')}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </td>
                   <td className="px-4 py-2.5 text-xs capitalize">
                     <StatusBadge
@@ -614,7 +642,9 @@ export function SalesPage() {
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="font-mono font-bold text-sm text-[#0F172A] dark:text-white">{formatMoney(s.totalMinor, sym)}</p>
-                  <p className="text-[11px] capitalize text-slate-500">{s.paymentMethod.replace('_', ' ')} · {branchMap.get(s.branchId)?.branchName || 'Branch'}</p>
+                  <p className="text-[11px] text-slate-500">
+                    {formatSalePaymentSummary(s)} · {branchMap.get(s.branchId)?.branchName || 'Branch'}
+                  </p>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button

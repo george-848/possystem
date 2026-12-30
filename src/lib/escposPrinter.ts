@@ -1,4 +1,10 @@
 import { formatDateTime, formatMoney } from './money';
+import {
+  formatPaymentMethodLabel,
+  formatSalePaymentSummary,
+  getSalePaymentBreakdown,
+} from './paymentBreakdown';
+import { PLATFORM_RECEIPT_ATTRIBUTION } from './receiptConfig';
 import type { Branch, Organization, Sale, SaleItem, SystemSettings } from '../types/pos';
 
 export type ThermalWidth = '58mm' | '80mm';
@@ -95,6 +101,7 @@ export function formatEscPosReceiptLines(params: {
   sale: Sale;
   items: SaleItem[];
   width?: ThermalWidth;
+  showPlatformAttribution?: boolean;
 }): { headerLines: string[]; bodyLines: string[]; footerLines: string[]; cols: number } {
   const cols = params.width === '58mm' ? 32 : 48;
   const divider = '-'.repeat(cols);
@@ -123,11 +130,19 @@ export function formatEscPosReceiptLines(params: {
   bodyLines.push(divider);
 
   for (const item of params.items) {
-    bodyLines.push(item.productName.slice(0, cols));
-    const unitLabel = item.unitCode ? ` ${item.unitCode}` : '';
-    const left = `  ${item.quantity}${unitLabel} x ${money(item.unitPriceMinor)}`;
+    const unitLabel = item.unitCode ? item.unitCode.trim().toLowerCase() : '';
+    const qtyPrice = `${item.quantity}${unitLabel} x ${money(item.unitPriceMinor)}`;
     const right = money(item.lineTotalMinor);
-    bodyLines.push(padTwoColumns(left, right, cols));
+    const cleanName = item.productName.trim();
+    const leftCombined = `${cleanName} ${qtyPrice}`;
+    if (leftCombined.length + 1 + right.length <= cols) {
+      bodyLines.push(padTwoColumns(leftCombined, right, cols));
+    } else {
+      for (let i = 0; i < Math.max(1, cleanName.length); i += cols) {
+        bodyLines.push(cleanName.slice(i, i + cols));
+      }
+      bodyLines.push(padTwoColumns(qtyPrice, right, cols));
+    }
   }
 
   bodyLines.push(divider);
@@ -159,9 +174,29 @@ export function formatEscPosReceiptLines(params: {
   bodyLines.push(divider);
   bodyLines.push(padTwoColumns('TOTAL', money(params.sale.totalMinor), cols));
   bodyLines.push(
-    padTwoColumns('Method', params.sale.paymentMethod.replace('_', ' ').toUpperCase(), cols)
+    padTwoColumns(
+      'Method',
+      formatSalePaymentSummary(params.sale, undefined, {
+        uppercase: true,
+        includeSplitPrefix: true,
+      }).slice(0, Math.max(12, cols - 8)),
+      cols
+    )
   );
-  if ((params.sale.giftCardUsedMinor || 0) > 0) {
+  const escBreakdown = getSalePaymentBreakdown(params.sale);
+  if (escBreakdown.length > 1) {
+    for (const entry of escBreakdown) {
+      if (entry.method === 'credit') continue;
+      const refLabel = entry.reference ? ` (${entry.reference})` : '';
+      bodyLines.push(
+        padTwoColumns(
+          `  ${formatPaymentMethodLabel(entry.method)}${refLabel}`,
+          money(entry.amountMinor),
+          cols
+        )
+      );
+    }
+  } else if ((params.sale.giftCardUsedMinor || 0) > 0) {
     bodyLines.push(
       padTwoColumns(
         `Gift Card (${params.sale.giftCardCode || 'GC'})`,
@@ -183,6 +218,13 @@ export function formatEscPosReceiptLines(params: {
     footerLines.push(params.settings.returnPolicy.slice(0, cols));
   }
   footerLines.push((params.settings?.receiptFooter || 'Thank you for shopping with us!').slice(0, cols));
+  if (params.showPlatformAttribution) {
+    const attributionLine =
+      cols <= 32
+        ? PLATFORM_RECEIPT_ATTRIBUTION.replace(' · ', '-')
+        : PLATFORM_RECEIPT_ATTRIBUTION.replace('·', '-');
+    footerLines.push(attributionLine.slice(0, cols));
+  }
 
   return { headerLines, bodyLines, footerLines, cols };
 }
@@ -195,6 +237,7 @@ export function buildEscPosReceiptBytes(params: {
   items: SaleItem[];
   width?: ThermalWidth;
   openDrawer?: boolean;
+  showPlatformAttribution?: boolean;
 }): Uint8Array {
   const { headerLines, bodyLines, footerLines } = formatEscPosReceiptLines(params);
   const chunks: Uint8Array[] = [ESC_INIT, ESC_ALIGN_CENTER, ESC_BOLD_ON];
@@ -291,6 +334,7 @@ export async function printEscPosReceipt(params: {
   width?: ThermalWidth;
   transport: 'serial' | 'usb';
   openDrawer?: boolean;
+  showPlatformAttribution?: boolean;
 }): Promise<void> {
   const bytes = buildEscPosReceiptBytes(params);
   await dispatchEscPosBytes(bytes, params.transport);

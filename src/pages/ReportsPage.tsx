@@ -62,6 +62,14 @@ import { getBatchExpiryClassification } from '../lib/batchExpiry';
 import { downloadCsvFile } from '../lib/csv';
 import { normalizeProduct } from '../lib/inventoryEngineMath';
 import {
+  aggregateSalePaymentMethods,
+  formatPaymentMethodLabel,
+  formatSalePaymentSummary,
+  getSalePaymentBreakdown,
+  getSalePaymentSearchText,
+  saleMatchesPaymentFilter,
+} from '../lib/paymentBreakdown';
+import {
   type DatePreset,
   formatDateTime,
   formatMoney,
@@ -388,7 +396,7 @@ export default function ReportsPage() {
       if (s.saleStatus === 'cancelled') return false;
       if (branchFilter !== 'all' && s.branchId !== branchFilter) return false;
       if (cashierFilter !== 'all' && s.cashierId !== cashierFilter) return false;
-      if (paymentMethodFilter !== 'all' && s.paymentMethod !== paymentMethodFilter) return false;
+      if (!saleMatchesPaymentFilter(s, paymentMethodFilter)) return false;
       if (statusFilter === 'healthy_completed' && s.saleStatus !== 'completed') return false;
       if (
         statusFilter === 'attention_flagged' &&
@@ -399,7 +407,7 @@ export default function ReportsPage() {
       }
       if (statusFilter === 'pending_transit' && s.paymentStatus !== 'partial') return false;
       if (normalizedQuery) {
-        const hay = `${s.transactionNumber} ${s.cashierName || ''} ${s.customerName || ''} ${s.paymentMethod}`.toLowerCase();
+        const hay = `${s.transactionNumber} ${s.cashierName || ''} ${s.customerName || ''} ${getSalePaymentSearchText(s)}`.toLowerCase();
         if (!hay.includes(normalizedQuery)) return false;
       }
       const d = timestampToDate(s.createdAt);
@@ -654,7 +662,7 @@ export default function ReportsPage() {
       if (s.saleStatus === 'cancelled') continue;
       if (branchFilter !== 'all' && s.branchId !== branchFilter) continue;
       if (cashierFilter !== 'all' && s.cashierId !== cashierFilter) continue;
-      if (paymentMethodFilter !== 'all' && s.paymentMethod !== paymentMethodFilter) continue;
+      if (!saleMatchesPaymentFilter(s, paymentMethodFilter)) continue;
       const d = timestampToDate(s.createdAt);
       if (d < prevRange.start || d > prevRange.end) continue;
       grossRevenueMinor += s.totalMinor || 0;
@@ -704,28 +712,13 @@ export default function ReportsPage() {
   }, [sales, refunds, expenses, branchFilter, cashierFilter, paymentMethodFilter, prevRange]);
 
   const paymentMethodAnalytics = useMemo(() => {
-    const map = new Map<string, { method: string; amountMinor: number; count: number }>();
-    let grandMinor = 0;
-    for (const s of filteredSales) {
-      grandMinor += s.totalMinor;
-      const entry = map.get(s.paymentMethod) || {
-        method: s.paymentMethod,
-        amountMinor: 0,
-        count: 0,
-      };
-      entry.amountMinor += s.totalMinor;
-      entry.count += 1;
-      map.set(s.paymentMethod, entry);
-    }
-    return Array.from(map.values())
-      .map((row, idx) => ({
-        ...row,
-        label: row.method.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
-        amount: Number((row.amountMinor / 100).toFixed(2)),
-        sharePct: grandMinor > 0 ? Math.round((row.amountMinor / grandMinor) * 1000) / 10 : 0,
-        hex: CHART_COLORS[idx % CHART_COLORS.length],
-      }))
-      .sort((a, b) => b.amountMinor - a.amountMinor);
+    const { rows, grandMinor } = aggregateSalePaymentMethods(filteredSales);
+    return rows.map((row, idx) => ({
+      ...row,
+      amount: Number((row.amountMinor / 100).toFixed(2)),
+      sharePct: grandMinor > 0 ? Math.round((row.amountMinor / grandMinor) * 1000) / 10 : 0,
+      hex: CHART_COLORS[idx % CHART_COLORS.length],
+    }));
   }, [filteredSales]);
 
   const timelineSeries = useMemo(() => {
@@ -1265,7 +1258,10 @@ export default function ReportsPage() {
           branch: { display: branchMap.get(s.branchId) || s.branchId, sortValue: s.branchId },
           cashier: { display: s.cashierName || s.cashierId, sortValue: s.cashierName || s.cashierId },
           customer: { display: s.customerName || 'Walk-in', sortValue: s.customerName || 'Walk-in' },
-          paymentMethod: { display: s.paymentMethod, sortValue: s.paymentMethod },
+          paymentMethod: (() => {
+            const summary = formatSalePaymentSummary(s);
+            return { display: summary, sortValue: summary };
+          })(),
           itemCount: { display: s.itemCount || 0, sortValue: s.itemCount || 0 },
           discount: { display: (s.discountMinor / 100).toFixed(2), sortValue: s.discountMinor },
           tax: { display: (s.taxMinor / 100).toFixed(2), sortValue: s.taxMinor },
@@ -1476,7 +1472,18 @@ export default function ReportsPage() {
           s.cashierName || s.cashierId,
           s.customerName || 'Walk-in',
           s.itemCount || 0,
-          s.paymentMethod,
+          (() => {
+            const summary = formatSalePaymentSummary(s);
+            const breakdown = getSalePaymentBreakdown(s);
+            if (breakdown.length <= 1) return summary;
+            const detail = breakdown
+              .map(
+                (e) =>
+                  `${formatPaymentMethodLabel(e.method)}: ${(e.amountMinor / 100).toFixed(2)}`
+              )
+              .join(', ');
+            return `${summary} (${detail})`;
+          })(),
           s.saleStatus,
           (s.discountMinor / 100).toFixed(2),
           (s.taxMinor / 100).toFixed(2),

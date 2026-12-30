@@ -12,6 +12,23 @@ export type PaymentMethod =
   | 'store_credit';
 export type SinglePaymentMethod = 'cash' | 'mobile_money' | 'card' | 'bank_transfer';
 export type TenderMethod = SinglePaymentMethod | 'store_credit';
+export type SalePaymentBreakdownMethod = PaymentMethod | 'gift_card';
+export interface SalePaymentBreakdownEntry {
+  method: SalePaymentBreakdownMethod;
+  amountMinor: number;
+  reference?: string;
+}
+export interface PaymentRecord {
+  paymentId: string;
+  organizationId: string;
+  branchId: string;
+  saleId: string;
+  method: TenderMethod;
+  amountMinor: number;
+  reference?: string;
+  status: 'settled' | 'manual_unintegrated' | 'refunded';
+  createdAt?: unknown;
+}
 export type RefundMethod = SinglePaymentMethod | 'store_credit';
 export type PriceTier = 'retail' | 'wholesale';
 export type SaleStatus = 'completed' | 'cancelled' | 'refunded' | 'partially_refunded';
@@ -422,6 +439,7 @@ export interface Sale {
   quotationId?: string;
   overrideApprovedBy?: string;
   paymentMethod: PaymentMethod;
+  paymentBreakdown?: SalePaymentBreakdownEntry[];
   paymentStatus: 'paid' | 'partial' | 'credit' | 'refunded';
   saleStatus: SaleStatus;
   orderType?: RestaurantOrderType;

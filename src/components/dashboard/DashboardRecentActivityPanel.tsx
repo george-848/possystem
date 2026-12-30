@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { EmptyState, StatusBadge } from '../ui/EnterprisePrimitives';
 import { formatDateTime, formatMoney } from '../../lib/money';
+import { formatSalePaymentSummary, getSalePaymentBreakdown } from '../../lib/paymentBreakdown';
 import type { Branch, Sale } from '../../types/pos';
 
 export interface DashboardActivityItem {
@@ -97,7 +98,9 @@ export const DashboardRecentActivityPanel = memo(function DashboardRecentActivit
             <tbody className="divide-y divide-[#E2E8F0] dark:divide-slate-800">
               {recentSales.map((s) => {
                 const br = branchById.get(s.branchId);
-                const pmStyle = paymentStyles[s.paymentMethod];
+                const breakdown = getSalePaymentBreakdown(s);
+                const primaryMethod = breakdown[0]?.method || s.paymentMethod;
+                const pmStyle = paymentStyles[primaryMethod] || paymentStyles[s.paymentMethod];
                 const isRowActive = selectedSaleId === s.saleId;
                 return (
                   <tr
@@ -119,13 +122,13 @@ export const DashboardRecentActivityPanel = memo(function DashboardRecentActivit
                     <td className="px-4 py-2.5 text-right tabular-nums text-xs font-bold text-[#0F172A] dark:text-white whitespace-nowrap">
                       {formatMoney(s.totalMinor, sym)}
                     </td>
-                    <td className="px-4 py-2.5 text-xs capitalize text-[#475569] dark:text-slate-300 whitespace-nowrap">
+                    <td className="px-4 py-2.5 text-xs text-[#475569] dark:text-slate-300 whitespace-nowrap">
                       <span className="inline-flex items-center gap-1.5">
                         <span
                           className="w-2 h-2 rounded-full shrink-0"
                           style={{ backgroundColor: pmStyle?.hex || '#64748B' }}
                         />
-                        {s.paymentMethod.replace('_', ' ')}
+                        {formatSalePaymentSummary(s)}
                       </span>
                     </td>
                     <td className="px-4 py-2.5 text-xs font-mono text-[#64748B] dark:text-slate-400 whitespace-nowrap">

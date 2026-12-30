@@ -35,6 +35,7 @@ import type {
   LocationInventory,
   ManufacturingBom,
   OrderTicket,
+  PaymentRecord,
   PayrollRun,
   PrinterStation,
   PrintJob,
@@ -77,6 +78,7 @@ export interface CoreDataContextValue {
   stockBatches: StockBatch[];
   stocktakes: StocktakeSession[];
   sales: Sale[];
+  payments: PaymentRecord[];
   customers: Customer[];
   customerCreditPayments: CustomerCreditPayment[];
   suppliers: Supplier[];
@@ -260,7 +262,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [stockConversions, setStockConversions] = useState<StockConversion[]>([]);
   const [stockBatches, setStockBatches] = useState<StockBatch[]>([]);
   const [stocktakes, setStocktakes] = useState<StocktakeSession[]>([]);
-  const [sales, setSales] = useState<Sale[]>([]);
+  const [rawSales, setSales] = useState<Sale[]>([]);
+  const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [customerCreditPayments, setCustomerCreditPayments] = useState<CustomerCreditPayment[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
@@ -382,6 +385,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setList(setStockBatches, []);
       setList(setStocktakes, []);
       setList(setSales, []);
+      setList(setPayments, []);
       setList(setCustomers, []);
       setList(setCustomerCreditPayments, []);
       setList(setSuppliers, []);
@@ -618,6 +622,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
         true,
         'createdAt'
       );
+      safeSub('payments', (d) => setList(setPayments, filterBranch(d as PaymentRecord[])), 1200, true, 'createdAt', true);
       safeSub('refunds', (d) => setList(setRefunds, sortByCreatedDesc(filterBranch(d as Refund[]))), 300, true, 'createdAt', true);
       safeSub('branchDailySummaries', (d) => setList(setDailySummaries, filterBranch(d as BranchDailySummary[])), 400, true, undefined, true);
     };
@@ -895,6 +900,50 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     loadingData,
   ]);
 
+  const sales = useMemo<Sale[]>(() => {
+    if (rawSales.length === 0 || payments.length === 0) return rawSales;
+    const bySaleId = new Map<string, PaymentRecord[]>();
+    for (const p of payments) {
+      if (!p.saleId || p.amountMinor <= 0) continue;
+      const list = bySaleId.get(p.saleId);
+      if (list) list.push(p);
+      else bySaleId.set(p.saleId, [p]);
+    }
+    let anyChanged = false;
+    const enriched = rawSales.map((s) => {
+      if (Array.isArray(s.paymentBreakdown) && s.paymentBreakdown.length > 0) return s;
+      const rows = bySaleId.get(s.saleId);
+      if (!rows || rows.length === 0) return s;
+      const needsEnrich =
+        s.paymentMethod === 'split' ||
+        rows.length > 1 ||
+        (s.giftCardUsedMinor || 0) > 0 ||
+        (s.creditBalanceMinor || 0) > 0;
+      if (!needsEnrich) return s;
+      const breakdown: NonNullable<Sale['paymentBreakdown']> = rows.map((r) => ({
+        method: r.method,
+        amountMinor: r.amountMinor,
+        ...(r.reference ? { reference: r.reference } : {}),
+      }));
+      if ((s.giftCardUsedMinor || 0) > 0) {
+        breakdown.push({
+          method: 'gift_card',
+          amountMinor: s.giftCardUsedMinor || 0,
+          ...(s.giftCardCode ? { reference: s.giftCardCode } : {}),
+        });
+      }
+      if ((s.creditBalanceMinor || 0) > 0) {
+        breakdown.push({
+          method: 'credit',
+          amountMinor: s.creditBalanceMinor || 0,
+        });
+      }
+      anyChanged = true;
+      return { ...s, paymentBreakdown: breakdown };
+    });
+    return anyChanged ? enriched : rawSales;
+  }, [rawSales, payments]);
+
   const coreValue = useMemo<CoreDataContextValue>(
     () => ({
       roles,
@@ -911,6 +960,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       stockBatches,
       stocktakes,
       sales,
+      payments,
       customers,
       customerCreditPayments,
       suppliers,
@@ -945,6 +995,7 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       stockBatches,
       stocktakes,
       sales,
+      payments,
       customers,
       customerCreditPayments,
       suppliers,

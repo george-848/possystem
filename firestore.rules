@@ -505,7 +505,7 @@ service cloud.firestore {
 
     function isValidSale(data) {
       return data.keys().hasAll(['saleId', 'transactionNumber', 'idempotencyKey', 'organizationId', 'branchId', 'cashierId', 'itemCount', 'subtotalMinor', 'discountMinor', 'taxMinor', 'totalMinor', 'cogsMinor', 'paymentMethod', 'paymentStatus', 'saleStatus', 'createdAt', 'updatedAt']) &&
-        data.keys().hasOnly(['saleId', 'transactionNumber', 'idempotencyKey', 'organizationId', 'branchId', 'locationId', 'locationName', 'terminalId', 'cashierId', 'cashierName', 'cashSessionId', 'customerId', 'customerName', 'itemCount', 'subtotalMinor', 'discountMinor', 'taxMinor', 'totalMinor', 'cogsMinor', 'amountTenderedMinor', 'changeMinor', 'priceTier', 'loyaltyPointsEarned', 'loyaltyPointsUsed', 'loyaltyDiscountMinor', 'storeCreditUsedMinor', 'creditBalanceMinor', 'promoCode', 'promoDiscountMinor', 'giftCardCode', 'giftCardUsedMinor', 'quotationId', 'overrideApprovedBy', 'paymentMethod', 'paymentStatus', 'saleStatus', 'orderType', 'tableNumber', 'orderNote', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['saleId', 'transactionNumber', 'idempotencyKey', 'organizationId', 'branchId', 'locationId', 'locationName', 'terminalId', 'cashierId', 'cashierName', 'cashSessionId', 'customerId', 'customerName', 'itemCount', 'subtotalMinor', 'discountMinor', 'taxMinor', 'totalMinor', 'cogsMinor', 'amountTenderedMinor', 'changeMinor', 'priceTier', 'loyaltyPointsEarned', 'loyaltyPointsUsed', 'loyaltyDiscountMinor', 'storeCreditUsedMinor', 'creditBalanceMinor', 'promoCode', 'promoDiscountMinor', 'giftCardCode', 'giftCardUsedMinor', 'quotationId', 'overrideApprovedBy', 'paymentMethod', 'paymentBreakdown', 'paymentStatus', 'saleStatus', 'orderType', 'tableNumber', 'orderNote', 'createdAt', 'updatedAt']) &&
         isRefId(data.saleId) &&
         isStr(data.transactionNumber, 1, 80) &&
         isStr(data.idempotencyKey, 2, 160) &&
@@ -528,6 +528,7 @@ service cloud.firestore {
         data.paymentStatus in ['paid', 'partial', 'credit', 'refunded'] &&
         data.saleStatus in ['completed', 'cancelled', 'refunded', 'partially_refunded'] &&
         (!('orderType' in data) || data.orderType in ['dine_in', 'takeaway', 'delivery']) &&
+        (!('paymentBreakdown' in data) || (data.paymentBreakdown is list && data.paymentBreakdown.size() <= 20)) &&
         optStr(data, 'tableNumber', 40) &&
         optStr(data, 'orderNote', 300);
     }

@@ -126,3 +126,6 @@ export function resolveReceiptFields(settings?: SystemSettings | null): Resolved
     receiptFooter: active.has('receiptFooter'),
   };
 }
+
+export const PLATFORM_RECEIPT_ATTRIBUTION = 'Powered by SkymaxPOS · 0545452076';
+

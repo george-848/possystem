@@ -18,7 +18,13 @@ import {
   getDateKey,
   resolveProductTaxCategory,
 } from '../lib/money';
-import { resolveReceiptFields } from '../lib/receiptConfig';
+import { PLATFORM_RECEIPT_ATTRIBUTION, resolveReceiptFields } from '../lib/receiptConfig';
+import {
+  buildNetPaymentBreakdown,
+  formatPaymentMethodLabel,
+  formatSalePaymentSummary,
+  getSalePaymentBreakdown,
+} from '../lib/paymentBreakdown';
 import { allocateFefoBatches } from '../lib/batchFefo';
 import {
   computeBomComponentBaseQty,
@@ -34,6 +40,7 @@ import type {
   ManufacturingBom,
   Organization,
   PaymentMethod,
+  PaymentRecord,
   PriceTier,
   Product,
   PromoCode,
@@ -43,6 +50,7 @@ import type {
   Sale,
   SaleItem,
   SaleItemBatchAllocation,
+  SalePaymentBreakdownEntry,
   StockBatch,
   SystemSettings,
   TaxCategory,
@@ -136,6 +144,7 @@ export interface CreateSaleResult {
   quotationId?: string;
   creditBalanceMinor?: number;
   overrideApprovedBy?: string;
+  paymentBreakdown?: SalePaymentBreakdownEntry[];
   items: SaleItem[];
 }
 
@@ -1058,6 +1067,14 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         paymentMethod = 'store_credit';
       }
 
+      const paymentBreakdown = buildNetPaymentBreakdown({
+        tenderEntries,
+        changeMinor,
+        giftCardUsedMinor: appliedGiftCardMinor,
+        giftCardCode: validatedGiftCard ? validatedGiftCard.code : undefined,
+        creditBalanceMinor: creditAddedMinor,
+      });
+
       const paymentStatus: Sale['paymentStatus'] =
         creditAddedMinor > 0
           ? tenderEntries.length > 0 || appliedGiftCardMinor > 0
@@ -1119,6 +1136,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
           quotationId: input.quotationId || undefined,
           overrideApprovedBy: input.overrideApprovedBy?.trim() || undefined,
           paymentMethod,
+          paymentBreakdown: paymentBreakdown.length > 0 ? paymentBreakdown : undefined,
           paymentStatus,
           saleStatus: 'completed',
           ...(input.orderType ? { orderType: input.orderType } : {}),
@@ -1448,6 +1466,7 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
         quotationId: input.quotationId || undefined,
         creditBalanceMinor: creditAddedMinor,
         overrideApprovedBy: input.overrideApprovedBy,
+        paymentBreakdown,
         items: builtItems,
       };
     });
@@ -1545,6 +1564,24 @@ export async function fetchSaleItems(
     return snap.docs.map((d) => d.data() as SaleItem);
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
+  }
+}
+
+export async function fetchSalePayments(
+  saleId: string,
+  organizationId: string
+): Promise<PaymentRecord[]> {
+  try {
+    const snap = await getDocs(
+      query(
+        collection(db, 'payments'),
+        where('organizationId', '==', organizationId),
+        where('saleId', '==', saleId)
+      )
+    );
+    return snap.docs.map((d) => d.data() as PaymentRecord);
+  } catch {
+    return [];
   }
 }
 
@@ -1989,6 +2026,7 @@ export async function downloadReceiptPdf(params: {
   sale: Sale;
   items: SaleItem[];
   paperSize?: 'thermal_80' | 'thermal_58' | 'a4_portrait';
+  showPlatformAttribution?: boolean;
 }): Promise<void> {
   const { jsPDF } = await import('jspdf');
   const mode = params.paperSize || 'thermal_80';
@@ -2080,12 +2118,29 @@ export async function downloadReceiptPdf(params: {
       y += 15;
     }
     if (rf.paymentMethod) {
-      docPdf.text(
-        `Payment: ${params.sale.paymentMethod.replace('_', ' ').toUpperCase()}`,
-        margin,
-        y
-      );
-      y += 18;
+      const paymentSummary = formatSalePaymentSummary(params.sale, undefined, {
+        uppercase: true,
+        includeSplitPrefix: true,
+      });
+      docPdf.text(`Payment: ${paymentSummary}`, margin, y);
+      y += 14;
+      const breakdown = getSalePaymentBreakdown(params.sale);
+      if (breakdown.length > 1) {
+        docPdf.setFontSize(8.5);
+        docPdf.setTextColor(71, 85, 105);
+        for (const entry of breakdown) {
+          const refLabel = entry.reference ? ` (${entry.reference})` : '';
+          docPdf.text(
+            `  - ${formatPaymentMethodLabel(entry.method)}${refLabel}: ${formatMoney(entry.amountMinor, sym)}`,
+            margin,
+            y
+          );
+          y += 12;
+        }
+        docPdf.setFontSize(9.5);
+        docPdf.setTextColor(15, 23, 42);
+      }
+      y += 4;
     } else {
       y += 6;
     }
@@ -2094,36 +2149,75 @@ export async function downloadReceiptPdf(params: {
     docPdf.rect(margin, y, pageW - margin * 2, 22, 'F');
     docPdf.setFont('helvetica', 'bold');
     docPdf.text('Item', margin + 8, y + 15);
-    if (rf.itemBreakdown) {
-      docPdf.text('Qty x Price', pageW - 190, y + 15, { align: 'right' });
-    }
     docPdf.text('Total', pageW - margin - 8, y + 15, { align: 'right' });
     y += 28;
 
+    const a4BodyFontSize = 9.5;
+    const a4QtyFontSize = 7.5;
+    const a4XGap = 1.4;
+    const measureA4Qty = (qtyPart: string, pricePart: string) =>
+      docPdf.getTextWidth(qtyPart) + a4XGap + docPdf.getTextWidth('x') + a4XGap + docPdf.getTextWidth(pricePart);
+    const drawA4Qty = (qtyPart: string, pricePart: string, xStart: number, yPos: number) => {
+      docPdf.text(qtyPart, xStart, yPos);
+      const xPos = xStart + docPdf.getTextWidth(qtyPart) + a4XGap;
+      docPdf.text('x', xPos, yPos);
+      docPdf.text(pricePart, xPos + docPdf.getTextWidth('x') + a4XGap, yPos);
+    };
     docPdf.setFont('helvetica', 'normal');
+    docPdf.setFontSize(a4BodyFontSize);
     for (const item of params.items) {
       if (y > 750) {
         docPdf.addPage();
         y = 48;
       }
       const itemLabel =
-        rf.itemSku && item.sku
-          ? `${item.productName} [${item.sku}]`.slice(0, 48)
-          : item.productName.slice(0, 48);
-      docPdf.text(itemLabel, margin + 8, y);
-      if (rf.itemBreakdown) {
-        docPdf.text(
-          `${item.quantity} x ${formatMoney(item.unitPriceMinor, sym)}`,
-          pageW - 190,
-          y,
-          { align: 'right' }
-        );
+        rf.itemSku && item.sku ? `${item.productName} [${item.sku}]` : item.productName;
+      const unitLabel = item.unitCode ? item.unitCode.trim().toLowerCase() : '';
+      const qtyPart = `${item.quantity}${unitLabel}`;
+      const pricePart = formatMoney(item.unitPriceMinor, sym);
+      const totalText = formatMoney(item.lineTotalMinor, sym);
+      const availW = pageW - margin * 2 - 16;
+
+      docPdf.setFontSize(a4BodyFontSize);
+      const labelW = docPdf.getTextWidth(itemLabel);
+      const totalW = docPdf.getTextWidth(totalText);
+      docPdf.setFontSize(a4QtyFontSize);
+      const qtyW = rf.itemBreakdown ? measureA4Qty(qtyPart, pricePart) : 0;
+      const gapAfterLabel = rf.itemBreakdown ? 6 : 0;
+      const fitsOneLine = labelW + gapAfterLabel + qtyW + 10 + totalW <= availW;
+
+      if (fitsOneLine) {
+        docPdf.setFontSize(a4BodyFontSize);
+        docPdf.setTextColor(15, 23, 42);
+        docPdf.text(itemLabel, margin + 8, y);
+        if (rf.itemBreakdown) {
+          docPdf.setFontSize(a4QtyFontSize);
+          docPdf.setTextColor(100, 116, 139);
+          drawA4Qty(qtyPart, pricePart, margin + 8 + labelW + gapAfterLabel, y);
+        }
+        docPdf.setFontSize(a4BodyFontSize);
+        docPdf.setTextColor(15, 23, 42);
+        docPdf.text(totalText, pageW - margin - 8, y, { align: 'right' });
+        y += 18;
+      } else {
+        docPdf.setFontSize(a4BodyFontSize);
+        docPdf.setTextColor(15, 23, 42);
+        const wrapped = docPdf.splitTextToSize(itemLabel, availW);
+        docPdf.text(wrapped, margin + 8, y);
+        y += wrapped.length * 13;
+        if (rf.itemBreakdown) {
+          docPdf.setFontSize(a4QtyFontSize);
+          docPdf.setTextColor(100, 116, 139);
+          drawA4Qty(qtyPart, pricePart, margin + 8, y);
+        }
+        docPdf.setFontSize(a4BodyFontSize);
+        docPdf.setTextColor(15, 23, 42);
+        docPdf.text(totalText, pageW - margin - 8, y, { align: 'right' });
+        y += 16;
       }
-      docPdf.text(formatMoney(item.lineTotalMinor, sym), pageW - margin - 8, y, {
-        align: 'right',
-      });
-      y += 18;
     }
+    docPdf.setFontSize(a4BodyFontSize);
+    docPdf.setTextColor(15, 23, 42);
 
     y += 6;
     docPdf.line(margin, y, pageW - margin, y);
@@ -2212,6 +2306,14 @@ export async function downloadReceiptPdf(params: {
     }
     if (rf.receiptFooter && params.settings?.receiptFooter) {
       docPdf.text(params.settings.receiptFooter, pageW / 2, y, { align: 'center' });
+      y += 12;
+    }
+    if (params.showPlatformAttribution) {
+      docPdf.setFont('helvetica', 'normal');
+      docPdf.setFontSize(7.5);
+      docPdf.setTextColor(148, 163, 184);
+      docPdf.text(PLATFORM_RECEIPT_ATTRIBUTION.replace('·', '-'), pageW / 2, y + 6, { align: 'center' });
+      docPdf.setTextColor(15, 23, 42);
     }
     docPdf.save(`${params.sale.transactionNumber}.pdf`);
     return;
@@ -2271,8 +2373,9 @@ export async function downloadReceiptPdf(params: {
   }
 
   const divider = mode === 'thermal_58' ? '------------------------------' : '------------------------------------------';
+  y -= 0.8;
   docPdf.text(divider, centerX, y, { align: 'center' });
-  y += 4;
+  y += 3.0;
   docPdf.text(`Receipt: ${params.sale.transactionNumber}`, leftX, y);
   y += 3.8;
   if (rf.date) {
@@ -2287,28 +2390,92 @@ export async function downloadReceiptPdf(params: {
     docPdf.text(`Customer: ${params.sale.customerName || 'Walk-in Customer'}`, leftX, y);
     y += 3.8;
   }
+  y -= 0.8;
   docPdf.text(divider, centerX, y, { align: 'center' });
-  y += 4;
+  y += 3.0;
 
+  const thermalBodyFontSize = mode === 'thermal_58' ? 7 : 8;
+  const thermalQtyFontSize = mode === 'thermal_58' ? 5.7 : 6.4;
+  const thermalXGap = 0.4;
+  const measureThermalQty = (qtyPart: string, pricePart: string) =>
+    docPdf.getTextWidth(qtyPart) + thermalXGap + docPdf.getTextWidth('x') + thermalXGap + docPdf.getTextWidth(pricePart);
+  const drawThermalQty = (qtyPart: string, pricePart: string, xStart: number, yPos: number) => {
+    docPdf.text(qtyPart, xStart, yPos);
+    const xPos = xStart + docPdf.getTextWidth(qtyPart) + thermalXGap;
+    docPdf.text('x', xPos, yPos);
+    docPdf.text(pricePart, xPos + docPdf.getTextWidth('x') + thermalXGap, yPos);
+  };
   for (const item of params.items) {
-    docPdf.setFont('helvetica', 'bold');
     const title =
       rf.itemSku && item.sku ? `${item.productName} (${item.sku})` : item.productName;
-    docPdf.text(title.slice(0, mode === 'thermal_58' ? 24 : 34), leftX, y);
+    const unitLabel = item.unitCode ? item.unitCode.trim().toLowerCase() : '';
+    const qtyPart = `${item.quantity}${unitLabel}`;
+    const pricePart = formatMoney(item.unitPriceMinor, sym);
+    const amountText = formatMoney(item.lineTotalMinor, sym);
+
+    docPdf.setFontSize(thermalBodyFontSize);
+    docPdf.setFont('helvetica', 'bold');
+    const titleW = docPdf.getTextWidth(title);
+    const amountW = docPdf.getTextWidth(amountText);
+
     if (!rf.itemBreakdown) {
-      docPdf.text(formatMoney(item.lineTotalMinor, sym), rightX, y, { align: 'right' });
-      y += 4.2;
+      if (titleW + 2 + amountW <= maxTextWidth) {
+        docPdf.text(title, leftX, y);
+        docPdf.text(amountText, rightX, y, { align: 'right' });
+        y += 4.2;
+      } else {
+        const titleLines = docPdf.splitTextToSize(title, maxTextWidth);
+        docPdf.text(titleLines, leftX, y);
+        y += titleLines.length * 3.4;
+        docPdf.text(amountText, rightX, y, { align: 'right' });
+        y += 4.2;
+      }
     } else {
-      y += 3.4;
+      docPdf.setFontSize(thermalQtyFontSize);
       docPdf.setFont('helvetica', 'normal');
-      docPdf.text(`${item.quantity} x ${formatMoney(item.unitPriceMinor, sym)}`, leftX, y);
-      docPdf.text(formatMoney(item.lineTotalMinor, sym), rightX, y, { align: 'right' });
-      y += 4.3;
+      const qtyW = measureThermalQty(qtyPart, pricePart);
+      const fitsOneLine = titleW + 1.4 + qtyW + 2 + amountW <= maxTextWidth;
+
+      if (fitsOneLine) {
+        docPdf.setFontSize(thermalBodyFontSize);
+        docPdf.setFont('helvetica', 'bold');
+        docPdf.setTextColor(0, 0, 0);
+        docPdf.text(title, leftX, y);
+        docPdf.setFontSize(thermalQtyFontSize);
+        docPdf.setFont('helvetica', 'normal');
+        docPdf.setTextColor(90, 90, 90);
+        drawThermalQty(qtyPart, pricePart, leftX + titleW + 1.4, y);
+        docPdf.setFontSize(thermalBodyFontSize);
+        docPdf.setFont('helvetica', 'bold');
+        docPdf.setTextColor(0, 0, 0);
+        docPdf.text(amountText, rightX, y, { align: 'right' });
+        y += 4.2;
+      } else {
+        docPdf.setFontSize(thermalBodyFontSize);
+        docPdf.setFont('helvetica', 'bold');
+        docPdf.setTextColor(0, 0, 0);
+        const titleLines = docPdf.splitTextToSize(title, maxTextWidth);
+        docPdf.text(titleLines, leftX, y);
+        y += titleLines.length * 3.4;
+        docPdf.setFontSize(thermalQtyFontSize);
+        docPdf.setFont('helvetica', 'normal');
+        docPdf.setTextColor(90, 90, 90);
+        drawThermalQty(qtyPart, pricePart, leftX, y);
+        docPdf.setFontSize(thermalBodyFontSize);
+        docPdf.setFont('helvetica', 'bold');
+        docPdf.setTextColor(0, 0, 0);
+        docPdf.text(amountText, rightX, y, { align: 'right' });
+        y += 4.3;
+      }
     }
   }
+  docPdf.setFontSize(thermalBodyFontSize);
+  docPdf.setFont('helvetica', 'normal');
+  docPdf.setTextColor(0, 0, 0);
 
+  y -= 0.8;
   docPdf.text(divider, centerX, y, { align: 'center' });
-  y += 4;
+  y += 3.0;
   docPdf.text('Subtotal:', leftX, y);
   docPdf.text(formatMoney(params.sale.subtotalMinor, sym), rightX, y, { align: 'right' });
   y += 3.8;
@@ -2342,15 +2509,33 @@ export async function downloadReceiptPdf(params: {
   docPdf.setFont('helvetica', 'normal');
   docPdf.setFontSize(mode === 'thermal_58' ? 7 : 8);
   if (rf.paymentMethod) {
-    docPdf.text(`Payment: ${params.sale.paymentMethod.replace('_', ' ').toUpperCase()}`, leftX, y);
-    y += 3.8;
-    if ((params.sale.storeCreditUsedMinor || 0) > 0) {
-      docPdf.text(`Store Credit: ${formatMoney(params.sale.storeCreditUsedMinor || 0, sym)}`, leftX, y);
-      y += 3.8;
-    }
-    if ((params.sale.giftCardUsedMinor || 0) > 0) {
-      docPdf.text(`Gift Card (${params.sale.giftCardCode || 'CARD'}): ${formatMoney(params.sale.giftCardUsedMinor || 0, sym)}`, leftX, y);
-      y += 3.8;
+    const paymentSummary = formatSalePaymentSummary(params.sale, undefined, {
+      uppercase: true,
+      includeSplitPrefix: true,
+    });
+    const summaryLines = docPdf.splitTextToSize(`Payment: ${paymentSummary}`, maxTextWidth);
+    docPdf.text(summaryLines, leftX, y);
+    y += summaryLines.length * 3.6;
+
+    const breakdown = getSalePaymentBreakdown(params.sale);
+    const hasMultiple = breakdown.length > 1;
+    if (hasMultiple) {
+      for (const entry of breakdown) {
+        if (entry.method === 'credit') continue;
+        const refLabel = entry.reference ? ` (${entry.reference})` : '';
+        docPdf.text(`${formatPaymentMethodLabel(entry.method)}${refLabel}:`, leftX + 2, y);
+        docPdf.text(formatMoney(entry.amountMinor, sym), rightX, y, { align: 'right' });
+        y += 3.6;
+      }
+    } else {
+      if ((params.sale.storeCreditUsedMinor || 0) > 0) {
+        docPdf.text(`Store Credit: ${formatMoney(params.sale.storeCreditUsedMinor || 0, sym)}`, leftX, y);
+        y += 3.8;
+      }
+      if ((params.sale.giftCardUsedMinor || 0) > 0) {
+        docPdf.text(`Gift Card (${params.sale.giftCardCode || 'CARD'}): ${formatMoney(params.sale.giftCardUsedMinor || 0, sym)}`, leftX, y);
+        y += 3.8;
+      }
     }
     if (params.sale.amountTenderedMinor !== undefined) {
       docPdf.text(`Tendered: ${formatMoney(params.sale.amountTenderedMinor, sym)}`, leftX, y);
@@ -2380,6 +2565,15 @@ export async function downloadReceiptPdf(params: {
     y += 2;
     const footerLines = docPdf.splitTextToSize(params.settings.receiptFooter, maxTextWidth);
     docPdf.text(footerLines, centerX, y, { align: 'center' });
+    y += footerLines.length * 3.4;
+  }
+  if (params.showPlatformAttribution) {
+    y += 2.2;
+    docPdf.setFont('helvetica', 'normal');
+    docPdf.setFontSize(mode === 'thermal_58' ? 5.6 : 6.1);
+    docPdf.setTextColor(148, 163, 184);
+    docPdf.text(PLATFORM_RECEIPT_ATTRIBUTION.replace('·', '-'), centerX, y, { align: 'center' });
+    docPdf.setTextColor(0, 0, 0);
   }
 
   docPdf.save(`${params.sale.transactionNumber}.pdf`);

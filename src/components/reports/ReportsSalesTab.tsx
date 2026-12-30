@@ -18,6 +18,11 @@ import {
   CorporateChartTooltip,
   SwingIndicator,
 } from '../AnalyticsPrimitives';
+import {
+  formatPaymentMethodLabel,
+  formatSalePaymentSummary,
+  getSalePaymentBreakdown,
+} from '../../lib/paymentBreakdown';
 import { formatDateTime, formatMoney } from '../../lib/money';
 
 export interface ReportsSalesTabProps {
@@ -415,8 +420,27 @@ export const ReportsSalesTab = memo(function ReportsSalesTab({
                       {s.customerName || 'Walk-in'}
                     </span>
                   </td>
-                  <td className="py-2.5 px-4 capitalize text-slate-700 dark:text-slate-300">
-                    {s.paymentMethod.replace('_', ' ')} ·{' '}
+                  <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">
+                    {(() => {
+                      const breakdown = getSalePaymentBreakdown(s);
+                      const summary = formatSalePaymentSummary(s);
+                      return (
+                        <span
+                          title={
+                            breakdown.length > 1
+                              ? breakdown
+                                  .map(
+                                    (e) =>
+                                      `${formatPaymentMethodLabel(e.method)}: ${formatMoney(e.amountMinor, currency)}`
+                                  )
+                                  .join(' · ')
+                              : undefined
+                          }
+                        >
+                          {summary}
+                        </span>
+                      );
+                    })()} ·{' '}
                     <span
                       className={
                         s.saleStatus === 'completed'

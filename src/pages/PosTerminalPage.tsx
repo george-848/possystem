@@ -80,6 +80,7 @@ import {
   getSubcategories,
   getTopLevelCategories,
 } from '../lib/categoryHierarchy';
+import { buildNetPaymentBreakdown } from '../lib/paymentBreakdown';
 import {
   type CustomerDisplayPayload,
   publishCustomerDisplayState,
@@ -3099,6 +3100,10 @@ export function PosTerminalPage() {
         amountTenderedMinor: totalTenderedMinor,
         changeMinor: Math.max(0, totalTenderedMinor - totals.totalMinor),
         paymentMethod: payments.length > 1 ? 'split' : (payments[0]?.method || 'cash'),
+        paymentBreakdown: buildNetPaymentBreakdown({
+          tenderEntries: payments,
+          changeMinor: Math.max(0, totalTenderedMinor - totals.totalMinor),
+        }),
         paymentStatus: 'paid',
         saleStatus: 'completed',
         createdAt: new Date(),
@@ -3276,6 +3281,21 @@ export function PosTerminalPage() {
         creditBalanceMinor: res.creditBalanceMinor,
         overrideApprovedBy: res.overrideApprovedBy,
         paymentMethod: resolvedMethod,
+        paymentBreakdown:
+          res.paymentBreakdown && res.paymentBreakdown.length > 0
+            ? res.paymentBreakdown
+            : buildNetPaymentBreakdown({
+                tenderEntries: [
+                  ...payments,
+                  ...(appliedStoreCreditMinor > 0
+                    ? [{ method: 'store_credit' as const, amountMinor: appliedStoreCreditMinor, reference: 'STORE-CREDIT' }]
+                    : []),
+                ],
+                changeMinor: res.changeMinor,
+                giftCardUsedMinor: res.giftCardUsedMinor,
+                giftCardCode: res.giftCardCode,
+                creditBalanceMinor: res.creditBalanceMinor,
+              }),
         paymentStatus: hasCredit ? (tenderCount > 0 ? 'partial' : 'credit') : 'paid',
         saleStatus: 'completed',
         ...(restaurantOrderDetailsActive
@@ -3298,6 +3318,7 @@ export function PosTerminalPage() {
           products,
           locations: inventoryLocations,
           printers,
+          showPlatformAttribution: Boolean(entitlements.inTrial),
         }).then((dispatched) => {
           if (dispatched.ticketsCreated > 0 || dispatched.printJobsCreated > 0) {
             const stations = Array.from(new Set(dispatched.stationNames)).join(', ');

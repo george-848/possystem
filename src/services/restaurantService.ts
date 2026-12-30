@@ -248,6 +248,7 @@ export async function dispatchStationTicketsAfterSale(params: {
   printers: PrinterStation[];
   ticketType?: 'order' | 'void';
   includeFullReceiptPrinters?: boolean;
+  showPlatformAttribution?: boolean;
 }): Promise<{ ticketsCreated: number; printJobsCreated: number; stationNames: string[] }> {
   const kdsEnabled = isRestaurantKdsActive(params.settings);
   const printerRoutingEnabled = isRestaurantPrinterRoutingActive(params.settings);
@@ -371,6 +372,7 @@ export async function dispatchStationTicketsAfterSale(params: {
       items: params.items,
       currencySymbol: params.currencySymbol,
       width: printer.width,
+      showPlatformAttribution: params.showPlatformAttribution,
     });
     const jobData: Record<string, unknown> = {
       jobId,

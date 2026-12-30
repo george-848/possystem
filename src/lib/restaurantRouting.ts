@@ -1,4 +1,10 @@
 import { formatDateTime } from './money';
+import {
+  formatPaymentMethodLabel,
+  formatSalePaymentSummary,
+  getSalePaymentBreakdown,
+} from './paymentBreakdown';
+import { PLATFORM_RECEIPT_ATTRIBUTION } from './receiptConfig';
 import type {
   InventoryLocation,
   OrderTicket,
@@ -289,10 +295,11 @@ export function buildTicketLinesFromTicket(ticket: OrderTicket, width: ThermalWi
 export function buildReceiptSummaryLinesForQueue(params: {
   businessName: string;
   branchName?: string;
-  sale: Pick<Sale, 'transactionNumber' | 'cashierName' | 'customerName' | 'orderType' | 'tableNumber' | 'orderNote' | 'totalMinor' | 'paymentMethod' | 'createdAt'>;
+  sale: Pick<Sale, 'transactionNumber' | 'cashierName' | 'customerName' | 'orderType' | 'tableNumber' | 'orderNote' | 'totalMinor' | 'paymentMethod' | 'paymentBreakdown' | 'storeCreditUsedMinor' | 'giftCardUsedMinor' | 'giftCardCode' | 'creditBalanceMinor' | 'createdAt'>;
   items: Array<Pick<SaleItem, 'productName' | 'quantity' | 'unitCode' | 'itemNote' | 'lineTotalMinor'>>;
   currencySymbol: string;
   width: ThermalWidth;
+  showPlatformAttribution?: boolean;
 }): string[] {
   const cols = params.width === '58mm' ? 32 : 48;
   const divider = '-'.repeat(cols);
@@ -321,18 +328,52 @@ export function buildReceiptSummaryLinesForQueue(params: {
   }
   lines.push(divider);
   for (const item of params.items) {
-    const unit = item.unitCode ? ` ${item.unitCode}` : '';
-    lines.push(pad(`${item.quantity}${unit} x ${item.productName}`, fmt(item.lineTotalMinor)));
+    const unit = item.unitCode ? item.unitCode.trim().toLowerCase() : '';
+    const qtyLabel = `${item.quantity}${unit}`;
+    const amtLabel = fmt(item.lineTotalMinor);
+    const cleanName = item.productName.trim();
+    const leftCombined = `${cleanName} ${qtyLabel}`;
+    if (leftCombined.length + 1 + amtLabel.length <= cols) {
+      lines.push(pad(leftCombined, amtLabel));
+    } else {
+      for (let i = 0; i < Math.max(1, cleanName.length); i += cols) {
+        lines.push(cleanName.slice(i, i + cols));
+      }
+      lines.push(pad(qtyLabel, amtLabel));
+    }
     if (item.itemNote) lines.push(`  Note: ${item.itemNote}`.slice(0, cols));
   }
   lines.push(divider);
   lines.push(pad('TOTAL', fmt(params.sale.totalMinor)));
-  lines.push(pad('Method', params.sale.paymentMethod.replace('_', ' ').toUpperCase()));
+  lines.push(
+    pad(
+      'Method',
+      formatSalePaymentSummary(params.sale, undefined, {
+        uppercase: true,
+        includeSplitPrefix: true,
+      })
+    )
+  );
+  const breakdown = getSalePaymentBreakdown(params.sale);
+  if (breakdown.length > 1) {
+    for (const entry of breakdown) {
+      if (entry.method === 'credit') continue;
+      const refLabel = entry.reference ? ` (${entry.reference})` : '';
+      lines.push(pad(`  ${formatPaymentMethodLabel(entry.method)}${refLabel}`, fmt(entry.amountMinor)));
+    }
+  }
   if (params.sale.orderNote) {
     lines.push(divider);
     lines.push(`Note: ${params.sale.orderNote}`.slice(0, cols));
   }
   lines.push(divider);
   lines.push('Thank you for your business!'.slice(0, cols));
+  if (params.showPlatformAttribution) {
+    const attributionLine =
+      cols <= 32
+        ? PLATFORM_RECEIPT_ATTRIBUTION.replace(' · ', '-')
+        : PLATFORM_RECEIPT_ATTRIBUTION.replace('·', '-');
+    lines.push(attributionLine.slice(0, cols));
+  }
   return lines;
 }

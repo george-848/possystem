@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatDateTime, formatMoney } from '../lib/money';
+import { formatSalePaymentSummary } from '../lib/paymentBreakdown';
 import { verifySupervisorPin } from '../lib/pinHash';
 import type { CashSession, Sale } from '../types/pos';
 
@@ -433,8 +434,8 @@ export function RecentReceiptsModal({
                   >
                     · {s.saleStatus.replace('_', ' ')}
                   </span>
-                  <span className="text-[11px] text-slate-600 dark:text-slate-300 capitalize">
-                    · {s.paymentMethod.replace('_', ' ')}
+                  <span className="text-[11px] text-slate-600 dark:text-slate-300">
+                    · {formatSalePaymentSummary(s)}
                   </span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">

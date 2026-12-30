@@ -43,6 +43,10 @@ import { DashboardPerformanceBreakdowns } from '../components/dashboard/Dashboar
 import { DashboardRecentActivityPanel } from '../components/dashboard/DashboardRecentActivityPanel';
 import { OfflineConnectivityBadge } from '../components/OfflineStatusIndicator';
 import {
+  aggregateSalePaymentMethods,
+  formatSalePaymentSummary,
+} from '../lib/paymentBreakdown';
+import {
   EmptyState,
   KpiCard,
   PageHeader,
@@ -83,6 +87,7 @@ const PAYMENT_STYLES: Record<
   split: { label: 'Split Payment', bar: 'bg-[#16A34A]', hex: '#16A34A' },
   credit: { label: 'Credit', bar: 'bg-[#64748B]', hex: '#64748B' },
   store_credit: { label: 'Store Credit', bar: 'bg-[#3B82F6]', hex: '#3B82F6' },
+  gift_card: { label: 'Gift Card', bar: 'bg-[#8B5CF6]', hex: '#8B5CF6' },
 };
 
 function getSaleStatusTone(status: string): 'success' | 'danger' | 'warning' | 'neutral' {
@@ -713,28 +718,16 @@ export function DashboardPage() {
 
   // Payment Mix
   const paymentMixData = useMemo(() => {
-    const map = new Map<string, { method: string; totalMinor: number; count: number }>();
-    let grand = 0;
-    for (const s of scopedSales) {
-      grand += s.totalMinor;
-      const curr = map.get(s.paymentMethod) || {
-        method: s.paymentMethod,
-        totalMinor: 0,
-        count: 0,
-      };
-      curr.totalMinor += s.totalMinor;
-      curr.count += 1;
-      map.set(s.paymentMethod, curr);
-    }
-    return Array.from(map.values())
-      .map((row) => ({
-        ...row,
-        value: fromMinorUnits(row.totalMinor),
-        label: PAYMENT_STYLES[row.method]?.label || row.method.replace('_', ' '),
-        hex: PAYMENT_STYLES[row.method]?.hex || '#64748B',
-        pct: grand > 0 ? Math.round((row.totalMinor / grand) * 100) : 0,
-      }))
-      .sort((a, b) => b.totalMinor - a.totalMinor);
+    const { rows, grandMinor } = aggregateSalePaymentMethods(scopedSales);
+    return rows.map((row) => ({
+      method: row.method,
+      totalMinor: row.amountMinor,
+      count: row.count,
+      value: fromMinorUnits(row.amountMinor),
+      label: PAYMENT_STYLES[row.method]?.label || row.label,
+      hex: PAYMENT_STYLES[row.method]?.hex || '#64748B',
+      pct: grandMinor > 0 ? Math.round((row.amountMinor / grandMinor) * 100) : 0,
+    }));
   }, [scopedSales]);
 
   // Hourly velocity
@@ -775,7 +768,7 @@ export function DashboardPage() {
         type: 'sale',
         title: `Sale ${s.transactionNumber}`,
         detail: `${br?.branchName || 'Main Branch'} · ${s.cashierName || 'Cashier'} · ${formatMoney(s.totalMinor, sym)}`,
-        badge: s.paymentMethod.replace('_', ' '),
+        badge: formatSalePaymentSummary(s),
         badgeTone: s.saleStatus === 'cancelled' ? 'danger' : 'success',
         timestampMs: timestampToDate(s.createdAt).getTime(),
         createdAt: s.createdAt,
@@ -984,25 +977,15 @@ export function DashboardPage() {
   }, [sales, activeBranchId, userProfile]);
 
   const myPaymentMix = useMemo(() => {
-    const map = new Map<string, { method: string; totalMinor: number; count: number }>();
-    let total = 0;
-    for (const s of myTodaySales) {
-      total += s.totalMinor;
-      const curr = map.get(s.paymentMethod) || {
-        method: s.paymentMethod,
-        totalMinor: 0,
-        count: 0,
-      };
-      curr.totalMinor += s.totalMinor;
-      curr.count += 1;
-      map.set(s.paymentMethod, curr);
-    }
-    return Array.from(map.values()).map((row) => ({
-      ...row,
-      value: fromMinorUnits(row.totalMinor),
-      label: PAYMENT_STYLES[row.method]?.label || row.method.replace('_', ' '),
+    const { rows, grandMinor } = aggregateSalePaymentMethods(myTodaySales);
+    return rows.map((row) => ({
+      method: row.method,
+      totalMinor: row.amountMinor,
+      count: row.count,
+      value: fromMinorUnits(row.amountMinor),
+      label: PAYMENT_STYLES[row.method]?.label || row.label,
       hex: PAYMENT_STYLES[row.method]?.hex || '#64748B',
-      pct: total > 0 ? Math.round((row.totalMinor / total) * 100) : 0,
+      pct: grandMinor > 0 ? Math.round((row.amountMinor / grandMinor) * 100) : 0,
     }));
   }, [myTodaySales]);
 
@@ -1345,8 +1328,8 @@ export function DashboardPage() {
                         <td className="px-4 py-2.5 font-mono text-xs font-bold text-[#0F172A] dark:text-white">
                           {s.transactionNumber}
                         </td>
-                        <td className="px-4 py-2.5 text-xs capitalize text-[#475569] dark:text-slate-300">
-                          {s.paymentMethod.replace('_', ' ')}
+                        <td className="px-4 py-2.5 text-xs text-[#475569] dark:text-slate-300">
+                          {formatSalePaymentSummary(s)}
                         </td>
                         <td className="px-4 py-2.5">
                           <StatusBadge tone={getSaleStatusTone(s.saleStatus)}>

@@ -15,6 +15,10 @@ import { collection, getDocs, query, where } from 'firebase/firestore';
 import { useToast } from '../contexts/ToastContext';
 import { db } from '../lib/firebase';
 import { formatDateTime, formatMoney, formatTaxDisplayValue, timestampToDate } from '../lib/money';
+import {
+  formatSalePaymentSummary,
+  getSalePaymentBreakdown,
+} from '../lib/paymentBreakdown';
 import { getShiftExpenseSummary } from '../lib/shiftExpenses';
 import { sanitizeImageSrc } from '../lib/url';
 import { fetchSaleItems } from '../services/posService';
@@ -725,7 +729,7 @@ function ShiftSalesReportSheet({
                 </div>
                 <div className="flex justify-between gap-2 text-slate-500">
                   <span className="truncate">
-                    {formatPaymentMethodLabel(sale.paymentMethod)}
+                    {formatSalePaymentSummary(sale)}
                     {sale.customerName ? ` · ${sale.customerName}` : ''}
                     {receiptItemCounts[sale.saleId] ? ` · ${receiptItemCounts[sale.saleId]} qty` : ''}
                   </span>
@@ -759,7 +763,7 @@ function ShiftSalesReportSheet({
                     {sale.customerName || 'Walk-in'}
                   </td>
                   <td className="py-1 pr-2 text-slate-700">
-                    {formatPaymentMethodLabel(sale.paymentMethod)}
+                    {formatSalePaymentSummary(sale)}
                   </td>
                   <td className="py-1 text-right tabular-nums text-slate-600">
                     {receiptItemCounts[sale.saleId] ?? '—'}
@@ -884,9 +888,26 @@ export function CashClosingReportModal({
       empty.taxMinor += s.taxMinor || 0;
       empty.netSalesMinor += s.totalMinor || 0;
 
-      if (s.paymentMethod in empty.byMethod) {
-        empty.byMethod[s.paymentMethod] += s.totalMinor || 0;
-        empty.countByMethod[s.paymentMethod] += 1;
+      const breakdown = getSalePaymentBreakdown(s);
+      const countedMethods = new Set<keyof ShiftMetrics['byMethod']>();
+      for (const entry of breakdown) {
+        const key =
+          entry.method === 'gift_card'
+            ? 'store_credit'
+            : (entry.method as keyof ShiftMetrics['byMethod']);
+        if (key in empty.byMethod) {
+          empty.byMethod[key] += entry.amountMinor || 0;
+          if (!countedMethods.has(key)) {
+            empty.countByMethod[key] += 1;
+            countedMethods.add(key);
+          }
+        } else {
+          empty.byMethod.split += entry.amountMinor || 0;
+          if (!countedMethods.has('split')) {
+            empty.countByMethod.split += 1;
+            countedMethods.add('split');
+          }
+        }
       }
     }
 
@@ -1387,7 +1408,7 @@ export function CashClosingReportModal({
           `Receipt Sales Log (${shiftSales.length} receipts)`,
           shiftSales.length > 0
             ? shiftSales.map((s): [string, string] => [
-                `${s.transactionNumber || s.saleId} · ${formatPaymentMethodLabel(s.paymentMethod)}${s.customerName ? ` · ${s.customerName}` : ''}`.slice(
+                `${s.transactionNumber || s.saleId} · ${formatSalePaymentSummary(s)}${s.customerName ? ` · ${s.customerName}` : ''}`.slice(
                   0,
                   56
                 ),
@@ -1651,7 +1672,7 @@ export function CashClosingReportModal({
           docPdf.setFont('helvetica', 'normal');
           docPdf.setFontSize(7);
           docPdf.text(
-            `  ${formatPaymentMethodLabel(s.paymentMethod)} · ${formatDateTime(s.createdAt)}`.slice(0, 38),
+            `  ${formatSalePaymentSummary(s)} · ${formatDateTime(s.createdAt)}`.slice(0, 38),
             leftX,
             y
           );
