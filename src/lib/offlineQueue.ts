@@ -90,7 +90,7 @@ const CATALOG_KEY_PREFIX = 'skymaxpos_offline_catalog_v1_';
 const TERMINALS_KEY_PREFIX = 'skymaxpos_offline_terminals_v1_';
 const TAB_ID_STORAGE_KEY = 'skymaxpos_terminal_tab_id_v1';
 const TERMINAL_PRESENCE_TTL_MS = 90_000;
-const STALE_SYNCING_MS = 20_000;
+const STALE_SYNCING_MS = 15_000;
 
 export const OFFLINE_QUEUE_UPDATED_EVENT = 'skymaxpos-offline-queue-updated';
 export const OFFLINE_BROADCAST_CHANNEL = 'skymaxpos_offline_sync_v1';

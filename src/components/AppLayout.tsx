@@ -47,7 +47,7 @@ import {
 } from '../lib/routeIcons';
 import { sanitizeImageSrc } from '../lib/url';
 import { useOfflineQueueState } from '../hooks/useOfflineQueueState';
-import { getEffectiveOnlineStatus } from '../hooks/useOnlineStatus';
+import { getEffectiveOnlineStatus, probeConnectivityNow } from '../hooks/useOnlineStatus';
 import { formatDateTime, formatMoney } from '../lib/money';
 import {
   clearOfflineTerminalPresence,
@@ -196,37 +196,45 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener(OFFLINE_QUEUE_MANAGER_OPEN_EVENT, handleOpenQueue);
   }, []);
 
-  const handleSyncOfflineQueue = useCallback(async () => {
-    const orgId = activeOrgId;
-    if (!orgId || syncingOfflineQueueRef.current) return;
-    const queueLen = getOfflineSalesQueue(orgId).length;
-    if (queueLen === 0) return;
+  const handleSyncOfflineQueue = useCallback(
+    async (options?: { includeFailed?: boolean }) => {
+      const orgId = activeOrgId;
+      if (!orgId || syncingOfflineQueueRef.current) return;
+      const includeFailed = options?.includeFailed ?? false;
+      const queue = getOfflineSalesQueue(orgId);
+      const hasSyncable = includeFailed
+        ? queue.length > 0
+        : queue.some((q) => q.syncStatus !== 'failed');
+      if (!hasSyncable) return;
 
-    syncingOfflineQueueRef.current = true;
-    setSyncingOfflineQueue(true);
-    try {
-      const res = await replayOfflineSalesQueue({
-        organizationId: orgId,
-        settingId: systemSettings?.settingId,
-      });
-      if (res.syncedCount > 0) {
-        notify(
-          'success',
-          'Offline Sales Synced',
-          `Automatically synced ${res.syncedCount} queued checkout(s)${res.failedCount > 0 ? ` (${res.failedCount} failed)` : ''}.`
-        );
-      } else if (res.failedCount > 0) {
-        notify(
-          'error',
-          'Offline Sync Needs Attention',
-          `${res.failedCount} queued checkout(s) could not be synced automatically.`
-        );
+      syncingOfflineQueueRef.current = true;
+      setSyncingOfflineQueue(true);
+      try {
+        const res = await replayOfflineSalesQueue({
+          organizationId: orgId,
+          settingId: systemSettings?.settingId,
+          includeFailed,
+        });
+        if (res.syncedCount > 0) {
+          notify(
+            'success',
+            'Offline Sales Synced',
+            `Automatically synced ${res.syncedCount} queued checkout(s)${res.failedCount > 0 ? ` (${res.failedCount} failed)` : ''}.`
+          );
+        } else if (res.failedCount > 0) {
+          notify(
+            'error',
+            'Offline Sync Needs Attention',
+            `${res.failedCount} queued checkout(s) could not be synced automatically.`
+          );
+        }
+      } finally {
+        syncingOfflineQueueRef.current = false;
+        setSyncingOfflineQueue(false);
       }
-    } finally {
-      syncingOfflineQueueRef.current = false;
-      setSyncingOfflineQueue(false);
-    }
-  }, [activeOrgId, systemSettings?.settingId, notify]);
+    },
+    [activeOrgId, systemSettings?.settingId, notify]
+  );
 
   // Publish this terminal/shift presence across browser tabs AND to the server for remote Admin visibility
   const myOpenCashSessionId = useMemo(() => {
@@ -350,8 +358,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     const orgId = activeOrgId;
     if (!orgId) return;
 
+    let cancelled = false;
     let pollInterval: number | null = null;
-    let reconnectTimer: number | null = null;
+
+    const hasPendingSyncable = () =>
+      getOfflineSalesQueue(orgId).some((q) => q.syncStatus !== 'failed');
 
     const stopPolling = () => {
       if (pollInterval !== null) {
@@ -361,35 +372,39 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     };
 
     const ensurePollingWhileQueued = () => {
-      const hasQueued = getOfflineSalesQueue(orgId).length > 0;
-      if (!hasQueued) {
+      if (!hasPendingSyncable()) {
         stopPolling();
         return;
       }
       if (pollInterval === null) {
         pollInterval = window.setInterval(() => {
-          if (getOfflineSalesQueue(orgId).length === 0) {
+          if (!hasPendingSyncable()) {
             stopPolling();
             return;
           }
           if (getEffectiveOnlineStatus()) {
-            void handleSyncOfflineQueue();
+            void handleSyncOfflineQueue({ includeFailed: false });
           }
-        }, 8000);
+        }, 2500);
       }
     };
 
     const triggerAutoSync = () => {
       ensurePollingWhileQueued();
-      if (getEffectiveOnlineStatus() && getOfflineSalesQueue(orgId).length > 0) {
-        void handleSyncOfflineQueue();
+      if (getEffectiveOnlineStatus() && hasPendingSyncable()) {
+        void handleSyncOfflineQueue({ includeFailed: false });
       }
     };
 
     const onOnline = () => {
-      triggerAutoSync();
-      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
-      reconnectTimer = window.setTimeout(triggerAutoSync, 1500);
+      if (getEffectiveOnlineStatus()) {
+        triggerAutoSync();
+      }
+      void probeConnectivityNow({ force: true }).then((ok) => {
+        if (!cancelled && ok) {
+          triggerAutoSync();
+        }
+      });
     };
 
     const onFocusOrVisible = () => {
@@ -402,6 +417,9 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
       const detail = (event as CustomEvent<{ organizationId?: string }>).detail;
       if (detail?.organizationId && detail.organizationId !== orgId) return;
       ensurePollingWhileQueued();
+      if (getEffectiveOnlineStatus() && hasPendingSyncable()) {
+        void handleSyncOfflineQueue({ includeFailed: false });
+      }
     };
 
     const onStorageEvent = (event: StorageEvent) => {
@@ -418,15 +436,15 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     triggerAutoSync();
 
     return () => {
+      cancelled = true;
       window.removeEventListener('online', onOnline);
       window.removeEventListener('focus', onFocusOrVisible);
       document.removeEventListener('visibilitychange', onFocusOrVisible);
       window.removeEventListener(OFFLINE_QUEUE_UPDATED_EVENT, onQueueEvent);
       window.removeEventListener('storage', onStorageEvent);
       stopPolling();
-      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
     };
-  }, [activeOrgId, handleSyncOfflineQueue]);
+  }, [activeOrgId, isOnline, handleSyncOfflineQueue]);
 
   const toggleSidebarCollapse = useCallback(() => {
     setSidebarCollapsed((prev) => {
@@ -899,7 +917,11 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
                 failedCount={failedOfflineCount}
                 offlineTerminalCount={offlineTerminalCount}
                 syncing={syncingOfflineQueue}
-                onSyncNow={localQueuedCount > 0 ? () => void handleSyncOfflineQueue() : undefined}
+                onSyncNow={
+                  localQueuedCount > 0
+                    ? () => void handleSyncOfflineQueue({ includeFailed: true })
+                    : undefined
+                }
                 compact
                 showWhenOnline={false}
               />

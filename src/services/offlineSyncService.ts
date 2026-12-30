@@ -19,10 +19,14 @@ import {
   shouldQueueOfflineError,
   type QueuedOfflineSale,
 } from '../lib/offlineQueue';
-import { processPosSale } from './posService';
+import {
+  prefetchSaleContextsForBranches,
+  processPosSale,
+  type PrefetchedSaleBranchContext,
+} from './posService';
 
 const activeSyncOrgs = new Set<string>();
-const RECEIPT_SYNC_TIMEOUT_MS = 8_000;
+const RECEIPT_SYNC_TIMEOUT_MS = 12_000;
 
 export async function syncCashSessionOfflineMarker(params: {
   sessionId?: string;
@@ -47,12 +51,7 @@ export async function syncCashSessionOfflineMarker(params: {
 }
 
 async function isServerReachable(): Promise<boolean> {
-  if (isRecentlyConfirmedOnline(25_000)) {
-    return true;
-  }
-  // Avoid an extra /api/health round-trip before replaying when the browser is already online;
-  // Firestore calls themselves fail fast and re-queue safely if connectivity drops.
-  if (getEffectiveOnlineStatus()) {
+  if (isRecentlyConfirmedOnline(25_000) || getEffectiveOnlineStatus()) {
     return true;
   }
   return probeConnectivityNow({ force: true });
@@ -61,38 +60,60 @@ async function isServerReachable(): Promise<boolean> {
 export async function replayOfflineSalesQueue(params: {
   organizationId: string;
   settingId?: string;
+  includeFailed?: boolean;
 }): Promise<{ syncedCount: number; failedCount: number; remainingCount: number }> {
-  const queue = getOfflineSalesQueue(params.organizationId);
-  if (queue.length === 0) {
-    return { syncedCount: 0, failedCount: 0, remainingCount: 0 };
-  }
-
+  const includeFailed = params.includeFailed ?? true;
   if (activeSyncOrgs.has(params.organizationId)) {
-    return { syncedCount: 0, failedCount: 0, remainingCount: queue.length };
+    return {
+      syncedCount: 0,
+      failedCount: 0,
+      remainingCount: getOfflineSalesQueue(params.organizationId).length,
+    };
   }
 
   recoverStaleSyncingSales(params.organizationId);
+  const queue = getOfflineSalesQueue(params.organizationId);
+  const targetQueue = includeFailed
+    ? queue
+    : queue.filter((q) => q.syncStatus !== 'failed');
+  if (targetQueue.length === 0) {
+    return { syncedCount: 0, failedCount: 0, remainingCount: queue.length };
+  }
 
   const reachable = await isServerReachable();
   if (!reachable) {
     return { syncedCount: 0, failedCount: 0, remainingCount: queue.length };
   }
 
+  if (activeSyncOrgs.has(params.organizationId)) {
+    return {
+      syncedCount: 0,
+      failedCount: 0,
+      remainingCount: getOfflineSalesQueue(params.organizationId).length,
+    };
+  }
+
   activeSyncOrgs.add(params.organizationId);
   let syncedCount = 0;
   let failedCount = 0;
   const touchedSessionIds = new Set<string>();
-  for (const q of queue) {
+  for (const q of targetQueue) {
     if (q.cashSessionId) touchedSessionIds.add(q.cashSessionId);
   }
 
   try {
-    for (const item of queue) {
+    const branchContextMap = await prefetchSaleContextsForBranches({
+      organizationId: params.organizationId,
+      branchIds: targetQueue.map((q) => q.branchId),
+    }).catch(() => new Map<string, PrefetchedSaleBranchContext>());
+
+    for (const item of targetQueue) {
       markOfflineSaleStatus(params.organizationId, item.queueId, 'syncing');
+      const prefetchedContext = branchContextMap.get(item.branchId);
       let timeoutId: ReturnType<typeof globalThis.setTimeout> | undefined;
       try {
         await Promise.race([
-          syncSingleQueuedSale(item, params.settingId),
+          syncSingleQueuedSale(item, params.settingId, prefetchedContext),
           new Promise<never>((_, reject) => {
             timeoutId = globalThis.setTimeout(() => {
               reject(new Error('Connection timed out while reaching server.'));
@@ -235,7 +256,11 @@ export async function retrySingleQueuedSale(params: {
   }
 }
 
-async function syncSingleQueuedSale(item: QueuedOfflineSale, settingId?: string) {
+async function syncSingleQueuedSale(
+  item: QueuedOfflineSale,
+  settingId?: string,
+  prefetchedContext?: PrefetchedSaleBranchContext
+) {
   await processPosSale({
     organizationId: item.organizationId,
     branchId: item.branchId,
@@ -251,6 +276,9 @@ async function syncSingleQueuedSale(item: QueuedOfflineSale, settingId?: string)
     orderType: item.orderType,
     tableNumber: item.tableNumber,
     orderNote: item.orderNote,
+    saleBoms: prefetchedContext?.saleBoms,
+    prefetchedBatchIdsByProduct: prefetchedContext?.batchIdsByProduct,
+    prefetchedBranchProductsWithLocRows: prefetchedContext?.branchProductsWithLocRows,
     items: item.lines.map((l) => ({
       productId: l.productId,
       productName: l.productName,

@@ -108,6 +108,8 @@ export interface CreateSaleInput {
   payments: PosPaymentSplit[];
   idempotencyKey: string;
   saleBoms?: ManufacturingBom[];
+  prefetchedBatchIdsByProduct?: Map<string, string[]>;
+  prefetchedBranchProductsWithLocRows?: Set<string>;
   orderType?: 'dine_in' | 'takeaway' | 'delivery';
   tableNumber?: string;
   orderNote?: string;
@@ -137,6 +139,93 @@ export interface CreateSaleResult {
   items: SaleItem[];
 }
 
+export interface PrefetchedSaleBranchContext {
+  saleBoms?: ManufacturingBom[];
+  batchIdsByProduct?: Map<string, string[]>;
+  branchProductsWithLocRows?: Set<string>;
+}
+
+/**
+ * Prefetches shared read-only org/branch lookup data once in parallel before
+ * replaying multiple offline queued receipts so each receipt skips 3 full-collection queries.
+ */
+export async function prefetchSaleContextsForBranches(params: {
+  organizationId: string;
+  branchIds: string[];
+}): Promise<Map<string, PrefetchedSaleBranchContext>> {
+  const uniqueBranchIds = Array.from(new Set(params.branchIds.filter(Boolean)));
+  const result = new Map<string, PrefetchedSaleBranchContext>();
+  if (uniqueBranchIds.length === 0) return result;
+
+  const [bomSnap, ...branchResults] = await Promise.all([
+    getDocs(
+      query(
+        collection(db, 'manufacturingBoms'),
+        where('organizationId', '==', params.organizationId),
+        where('status', '==', 'active')
+      )
+    ).catch(() => null),
+    ...uniqueBranchIds.map(async (branchId) => {
+      const [batchSnap, locInvSnap] = await Promise.all([
+        getDocs(
+          query(
+            collection(db, 'stockBatches'),
+            where('organizationId', '==', params.organizationId),
+            where('branchId', '==', branchId),
+            where('status', '==', 'active')
+          )
+        ).catch(() => null),
+        getDocs(
+          query(
+            collection(db, 'locationInventory'),
+            where('organizationId', '==', params.organizationId),
+            where('branchId', '==', branchId)
+          )
+        ).catch(() => null),
+      ]);
+      let batchIdsByProduct: Map<string, string[]> | undefined;
+      if (batchSnap) {
+        batchIdsByProduct = new Map<string, string[]>();
+        for (const d of batchSnap.docs) {
+          const b = d.data() as StockBatch;
+          if (!b.productId || !b.batchId) continue;
+          const list = batchIdsByProduct.get(b.productId) || [];
+          list.push(b.batchId);
+          batchIdsByProduct.set(b.productId, list);
+        }
+      }
+      let branchProductsWithLocRows: Set<string> | undefined;
+      if (locInvSnap) {
+        branchProductsWithLocRows = new Set<string>();
+        for (const d of locInvSnap.docs) {
+          const data = d.data() as { productId?: string };
+          if (data.productId) {
+            branchProductsWithLocRows.add(data.productId);
+          }
+        }
+      }
+      return { branchId, batchIdsByProduct, branchProductsWithLocRows };
+    }),
+  ]);
+
+  const saleBoms = bomSnap
+    ? bomSnap.docs
+        .map((d) => d.data() as ManufacturingBom)
+        .filter((b) => b.workflowType === 'sale_deduction')
+    : undefined;
+
+  for (const br of branchResults) {
+    result.set(br.branchId, {
+      ...(saleBoms !== undefined ? { saleBoms } : {}),
+      ...(br.batchIdsByProduct !== undefined ? { batchIdsByProduct: br.batchIdsByProduct } : {}),
+      ...(br.branchProductsWithLocRows !== undefined
+        ? { branchProductsWithLocRows: br.branchProductsWithLocRows }
+        : {}),
+    });
+  }
+  return result;
+}
+
 export async function processPosSale(input: CreateSaleInput): Promise<CreateSaleResult> {
   const currentUser = auth.currentUser;
   if (!currentUser) throw new Error('You must be signed in to process sales.');
@@ -154,26 +243,87 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
   let resolvedTaxCategories: TaxCategory[] = [];
   let lowStockNotificationsEnabled = true;
   const lowStockAlertsTriggered: Array<{ productName: string; newQty: number; threshold: number }> = [];
+  const normalizedPromoCode = input.promoCode?.trim().toUpperCase() || '';
+  const normalizedGiftCardCode = input.giftCardCode?.trim().toUpperCase() || '';
 
-  // Load active sale_deduction BOMs so recipe deductions happen atomically during checkout
+  // Fetch independent pre-transaction lookup datasets in parallel (or reuse prefetched queue-replay context)
+  const needsBomFetch = !input.saleBoms;
+  const needsBatchFetch = !input.prefetchedBatchIdsByProduct;
+  const needsLocRowsFetch = !input.prefetchedBranchProductsWithLocRows;
+  const cartProductSet = new Set(input.items.map((i) => i.productId));
+
   let activeSaleBoms = (input.saleBoms || []).filter(
     (b) => b.status === 'active' && b.workflowType === 'sale_deduction'
   );
-  if (!input.saleBoms) {
-    try {
-      const bomSnap = await getDocs(
-        query(
-          collection(db, 'manufacturingBoms'),
-          where('organizationId', '==', input.organizationId),
-          where('status', '==', 'active')
-        )
-      );
-      activeSaleBoms = bomSnap.docs
-        .map((d) => d.data() as ManufacturingBom)
-        .filter((b) => b.workflowType === 'sale_deduction');
-    } catch {
-      // Proceed with empty BOM list if org has no BOM collection permissions or records
+  let promoDocId: string | null = null;
+  let giftCardDocId: string | null = null;
+  const candidateBatchIds: string[] = [];
+  const branchProductsWithLocRows = new Set<string>(
+    input.prefetchedBranchProductsWithLocRows || []
+  );
+
+  if (input.prefetchedBatchIdsByProduct) {
+    for (const pid of cartProductSet) {
+      const ids = input.prefetchedBatchIdsByProduct.get(pid);
+      if (ids?.length) {
+        candidateBatchIds.push(...ids);
+      }
     }
+  }
+
+  const [bomSnap, promoSnapLookup, giftCardSnapLookup, batchSnap, locInvSnap] = await Promise.all([
+    needsBomFetch
+      ? getDocs(
+          query(
+            collection(db, 'manufacturingBoms'),
+            where('organizationId', '==', input.organizationId),
+            where('status', '==', 'active')
+          )
+        ).catch(() => null)
+      : Promise.resolve(null),
+    normalizedPromoCode
+      ? getDocs(
+          query(
+            collection(db, 'promoCodes'),
+            where('organizationId', '==', input.organizationId),
+            where('code', '==', normalizedPromoCode)
+          )
+        )
+      : Promise.resolve(null),
+    normalizedGiftCardCode
+      ? getDocs(
+          query(
+            collection(db, 'giftCards'),
+            where('organizationId', '==', input.organizationId),
+            where('code', '==', normalizedGiftCardCode)
+          )
+        )
+      : Promise.resolve(null),
+    needsBatchFetch
+      ? getDocs(
+          query(
+            collection(db, 'stockBatches'),
+            where('organizationId', '==', input.organizationId),
+            where('branchId', '==', input.branchId),
+            where('status', '==', 'active')
+          )
+        ).catch(() => null)
+      : Promise.resolve(null),
+    needsLocRowsFetch
+      ? getDocs(
+          query(
+            collection(db, 'locationInventory'),
+            where('organizationId', '==', input.organizationId),
+            where('branchId', '==', input.branchId)
+          )
+        ).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+
+  if (bomSnap) {
+    activeSaleBoms = bomSnap.docs
+      .map((d) => d.data() as ManufacturingBom)
+      .filter((b) => b.workflowType === 'sale_deduction');
   }
   const saleBomByOutputProductId = new Map<string, ManufacturingBom>();
   for (const bom of activeSaleBoms) {
@@ -183,77 +333,36 @@ export async function processPosSale(input: CreateSaleInput): Promise<CreateSale
     }
   }
 
-  const normalizedPromoCode = input.promoCode?.trim().toUpperCase() || '';
-  const normalizedGiftCardCode = input.giftCardCode?.trim().toUpperCase() || '';
-  let promoDocId: string | null = null;
-  let giftCardDocId: string | null = null;
-  const candidateBatchIds: string[] = [];
-
   if (normalizedPromoCode) {
-    const pSnap = await getDocs(
-      query(
-        collection(db, 'promoCodes'),
-        where('organizationId', '==', input.organizationId),
-        where('code', '==', normalizedPromoCode)
-      )
-    );
-    if (pSnap.empty) {
+    if (!promoSnapLookup || promoSnapLookup.empty) {
       throw new Error(`Promo code "${normalizedPromoCode}" was not found.`);
     }
-    promoDocId = (pSnap.docs[0].data() as PromoCode).promoId;
+    promoDocId = (promoSnapLookup.docs[0].data() as PromoCode).promoId;
   }
 
   if (normalizedGiftCardCode) {
-    const gcSnap = await getDocs(
-      query(
-        collection(db, 'giftCards'),
-        where('organizationId', '==', input.organizationId),
-        where('code', '==', normalizedGiftCardCode)
-      )
-    );
-    if (gcSnap.empty) {
+    if (!giftCardSnapLookup || giftCardSnapLookup.empty) {
       throw new Error(`Gift card "${normalizedGiftCardCode}" was not found.`);
     }
-    giftCardDocId = (gcSnap.docs[0].data() as GiftCard).giftCardId;
+    giftCardDocId = (giftCardSnapLookup.docs[0].data() as GiftCard).giftCardId;
   }
 
-  const cartProductSet = new Set(input.items.map((i) => i.productId));
-  try {
-    const batchSnap = await getDocs(
-      query(
-        collection(db, 'stockBatches'),
-        where('organizationId', '==', input.organizationId),
-        where('branchId', '==', input.branchId),
-        where('status', '==', 'active')
-      )
-    );
+  if (batchSnap) {
     for (const d of batchSnap.docs) {
       const b = d.data() as StockBatch;
       if (cartProductSet.has(b.productId)) {
         candidateBatchIds.push(b.batchId);
       }
     }
-  } catch {
-    // Proceed cleanly if no stock batch records exist for this branch
   }
 
-  const branchProductsWithLocRows = new Set<string>();
-  try {
-    const locInvSnap = await getDocs(
-      query(
-        collection(db, 'locationInventory'),
-        where('organizationId', '==', input.organizationId),
-        where('branchId', '==', input.branchId)
-      )
-    );
+  if (locInvSnap) {
     for (const d of locInvSnap.docs) {
       const data = d.data() as { productId?: string };
       if (data.productId) {
         branchProductsWithLocRows.add(data.productId);
       }
     }
-  } catch {
-    // Proceed cleanly if no locationInventory records exist for this branch yet
   }
 
   try {
